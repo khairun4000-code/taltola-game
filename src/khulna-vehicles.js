@@ -538,6 +538,19 @@ export function createKhulnaTraffic(parent) {
       bank.taillight.emissiveIntensity = 0.9 + nf * 2.2;
       bank.amber.emissiveIntensity = 0.5 + nf * 1.4;
     },
+    setEnvironmentMap(envTex = null) {
+      const nextEnv = envTex || null;
+      for (const m of [
+        bank.rim, bank.chrome, bank.windshield, bank.cngGreen, bank.cngYellow,
+        bank.easyTeal, bank.easyCrimson, bank.sedanSilver, bank.sedanWhite,
+        bank.sedanBurgundy, bank.sedanBlue, bank.truckCab, bank.rickshawRed,
+      ]) {
+        if (m && m.envMap !== nextEnv) {
+          m.envMap = nextEnv;
+          m.needsUpdate = true;
+        }
+      }
+    },
     setVisible(v) {
       group.visible = v;
     },

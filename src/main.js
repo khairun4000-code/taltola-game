@@ -233,6 +233,7 @@ function applyTimeOfDay(nextId) {
   const heroEnv = skySystem?.getEnvTexture?.() || null;
   const staticEnv = quality === 'low' ? null : selectiveEnv;
   sceneMaterials?.setEnvironmentMap?.(staticEnv);
+  environment?.setEnvironmentMap?.(staticEnv);
   environment?.tower?.setEnvironmentMap?.(staticEnv);
   if (Object.keys(characterActors).length) {
     for (const actor of Object.values(characterActors)) {
@@ -1385,11 +1386,11 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
   const snapX = Math.round(focusPos.x / worldUnitsPerTexel) * worldUnitsPerTexel;
   const snapZ = Math.round(focusPos.z / worldUnitsPerTexel) * worldUnitsPerTexel;
 
-  const moveThresh = quality === 'ultra' ? 0.85 : (quality === 'high' ? 0.90 : 1.10);
+  const moveThresh = quality === 'ultra' ? 1.15 : (quality === 'high' ? 1.20 : 1.35);
   const anchorMoved = Math.abs(snapX - lastSunAnchorX) > moveThresh || Math.abs(snapZ - lastSunAnchorZ) > moveThresh;
   const activeDrivingSpeed = Math.abs(getDrivingCar()?.state?.speed || 0);
-  const baseCadence = quality === 'ultra' ? 85 : (quality === 'high' ? 95 : (quality === 'medium' ? 140 : 220));
-  const driveCadence = quality === 'ultra' ? 95 : (quality === 'high' ? 110 : 165);
+  const baseCadence = quality === 'ultra' ? 115 : (quality === 'high' ? 125 : (quality === 'medium' ? 170 : 260));
+  const driveCadence = quality === 'ultra' ? 125 : (quality === 'high' ? 135 : 190);
   const shadowCadenceMs = activeDrivingSpeed > 4.0 ? Math.max(baseCadence, driveCadence) : baseCadence;
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
   if (anchorMoved && (lastShadowUpdateAt === 0 || elapsedSinceShadow >= shadowCadenceMs)) {
@@ -1424,10 +1425,10 @@ function applyQuality(nextQuality) {
   // 4 Game-Style Presets: sharp QHD+ resolution with 60 FPS GPU fillrate balance across Low Smooth -> Ultra 4K
   // ONLY Low Smooth uses dynamic CPU scaling on software renderers; Medium, High & Ultra 4K ALWAYS render at full 100%+ sharp resolution with real shadows & PBR!
   const ratios = {
-    low: (softwareRendererDetected && !urlForcedQuality) ? 0.62 : Math.min(dpr, 1.15),
-    medium: Math.max(1.0, Math.min(dpr, 1.25)),
-    high: Math.max(1.10, Math.min(dpr, 1.40)),
-    ultra: Math.max(1.35, Math.min(dpr * 1.35, 1.65)),
+    low: (softwareRendererDetected && !urlForcedQuality) ? 0.62 : Math.min(dpr, 1.0),
+    medium: Math.min(dpr, 1.08),
+    high: Math.max(1.0, Math.min(dpr, 1.22)),
+    ultra: Math.max(1.18, Math.min(dpr, 1.40)),
   };
   const shadowSizes = { low: 1024, medium: 1024, high: 1536, ultra: 2048 };
   const useShadows = shadowsOverride === 'on'
@@ -3278,14 +3279,15 @@ async function initialize() {
         }
       }
       controls.getHorizontalVectors(forwardVec, rightVec);
-      const dist = baseCfg.isRickshaw ? 3.8 : 5.6;
-      const sideStep = baseCfg.isRickshaw ? 2.2 : 3.4;
+      const dist = baseCfg.isRickshaw ? 3.8 : (baseCfg.isBus ? 6.8 : 5.6);
+      const sideStep = baseCfg.isRickshaw ? 2.4 : (baseCfg.isBus ? 13.0 : 5.8);
+      const minSpacing = baseCfg.isRickshaw ? 2.4 : (baseCfg.isBus ? 9.0 : 4.8);
       let sx = playerPos.x + forwardVec.x * dist;
       let sz = playerPos.z + forwardVec.z * dist;
       for (const slot of [0, 1, -1, 2, -2]) {
         const candX = playerPos.x + forwardVec.x * dist + rightVec.x * sideStep * slot;
         const candZ = playerPos.z + forwardVec.z * dist + rightVec.z * sideStep * slot;
-        if (!cheatSpawnedCars.some((c) => Math.hypot(c.state.pos.x - candX, c.state.pos.z - candZ) < 3.2)) {
+        if (!cheatSpawnedCars.some((c) => Math.hypot(c.state.pos.x - candX, c.state.pos.z - candZ) < minSpacing)) {
           sx = candX;
           sz = candZ;
           break;

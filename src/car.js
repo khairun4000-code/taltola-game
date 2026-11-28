@@ -693,7 +693,9 @@ export const CAR_FLEET_CONFIGS = [
     spawnHeading: 0.0,
     paintPresets: BIKE_PAINT_PRESETS,
     bodyPaintMats: ['main_body'],
-    glassMats: ['ClearGlass', 'BlackGlass'],
+    clearGlassMats: ['ClearGlass'],
+    smokedGlassMats: ['BlackGlass'],
+    amberBulbMats: ['Indicator_Bulb_Yellow'],
     headlightMats: ['HeadLight'],
     tailMats: ['tail'],
     dashGlowMats: ['Instrumental_cluster'],
@@ -712,6 +714,7 @@ export const CAR_FLEET_CONFIGS = [
     exhaustTip: [-0.245, 0.395, -0.795],
     isBMW: false,
     isBike: true,
+    nativeBikeLights: true,
     bikeSportLean: true,
     bikeSplitMergedWheels: false,
     bikeWheelNodes: {
@@ -733,8 +736,20 @@ export const CAR_FLEET_CONFIGS = [
       steerPivot: [0, 1.00, 0.43],
       gripL: [0.305, 0.038, -0.217],
       gripR: [-0.305, 0.038, -0.217],
-      headlight: { pos: [0.005, 0.854, 0.692], width: 0.19, height: 0.13, shape: 'rect' },
-      taillight: { pos: [0.004, 0.835, -0.935], width: 0.10, height: 0.07 },
+      headlight: {
+        pos: [0.005, 0.842, 0.648],
+        pilotL: [0.095, 0.916, 0.620],
+        pilotR: [-0.086, 0.916, 0.620],
+        beamZ: 0.055,
+        nativeWolfEye: true,
+      },
+      taillight: {
+        pos: [0.005, 0.868, -0.868],
+        tiltX: -0.87,
+        width: 0.106,
+        height: 0.078,
+        nativeTwinStrip: true,
+      },
       frontDisc: { sideX: -0.065, radius: 0.141 },
       dash: [0, 1.03, 0.45],
       povEye: [0, 1.54, -0.37],
@@ -849,6 +864,41 @@ export const CAR_FLEET_CONFIGS = [
     hoodForward: 3.15,
     isBMW: false,
     isTata2515: true,
+    soundProfile: 'truck_diesel',
+  },
+  {
+    id: 'hanif_bus',
+    name: 'Hanif Enterprise AC Coach',
+    badge: 'HANIF ENTERPRISE AC COACH',
+    assetUrl: './assets/hanif_bus.glb',
+    targetLength: 11.81,
+    width: 2.59,
+    rotateY: 0,
+    spawnPos: [TALTOLA_HOUSE_OFFSET.x - 1.00, 0.01, TALTOLA_HOUSE_OFFSET.z + 33.5],
+    spawnHeading: 0.0,
+    paintPresets: [
+      { name: 'Hanif AC Livery White', hex: '#ffffff' },
+    ],
+    glassMats: ['Bus_Window_Glass'],
+    clearGlassMats: ['Bus_Clear_Lens'],
+    chromeMats: ['Bus_Chrome'],
+    rimMats: ['Bus_Alloy_Rim'],
+    tireMats: ['Bus_Tire_Rubber'],
+    hasBuiltInSteeringWheel: true,
+    gearCount: 6,
+    maxSpeed: 34.5,
+    boostMaxSpeed: 37.5,
+    engineForce: 14.5,
+    engineBaseFreq: 22,
+    engineRangeFreq: 58,
+    hornFreqs: [185, 232],
+    camBack: 14.5,
+    camHeight: 5.2,
+    hoodHeight: 2.38,
+    hoodForward: 5.45,
+    isBMW: false,
+    isBus: true,
+    isGameReadyBus: true,
     soundProfile: 'truck_diesel',
   },
 ];
@@ -1021,6 +1071,10 @@ function batchStaticCarMeshes(orientedWrapper, skipMeshesSet) {
   const invRoot = new THREE.Matrix4().copy(orientedWrapper.matrixWorld).invert();
   const mat4 = new THREE.Matrix4();
   const buckets = new Map();
+  const skipGeos = new Set();
+  for (const m of skipMeshesSet) {
+    if (m?.geometry) skipGeos.add(m.geometry);
+  }
 
   orientedWrapper.traverse((child) => {
     if (!child.isMesh || !child.visible || child.isSkinnedMesh) return;
@@ -1090,7 +1144,12 @@ function batchStaticCarMeshes(orientedWrapper, skipMeshesSet) {
     mesh.renderOrder = b.order;
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
-    for (const old of b.meshes) old.removeFromParent();
+    for (const old of b.meshes) {
+      old.removeFromParent();
+      if (old.geometry && !skipMeshesSet.has(old) && !skipGeos.has(old.geometry)) {
+        old.geometry.dispose?.();
+      }
+    }
     staticGroup.add(mesh);
   }
 }
@@ -1257,6 +1316,10 @@ function rigGenericCarWheels(orientedWrapper, wheelRegex, wheelMatRegex = null) 
       } else {
         spinPivot.attach(mesh);
       }
+    }
+
+    if (spinPivot.children.length > 1) {
+      batchStaticCarMeshes(spinPivot, new Set());
     }
 
     builtWheels.push({
@@ -2007,7 +2070,7 @@ export function createDrivableCar(scene, manager, config) {
   if (!config.isRickshaw) {
     const hlOffsets = (config.isBike || config.isCNG) ? [0] : [-(config.width || 1.85) * 0.34, (config.width || 1.85) * 0.34];
     const hlZ = (config.targetLength || 4.4) * 0.48;
-    const hlY = config.isBike ? 0.88 : (config.isCNG ? 0.72 : 0.76);
+    const hlY = config.isBike ? 0.88 : (config.isCNG ? 0.72 : (config.isBus ? 0.96 : 0.76));
     for (const ox of hlOffsets) {
       const src = new THREE.Object3D();
       src.position.set(ox, hlY, hlZ);
@@ -2026,6 +2089,8 @@ export function createDrivableCar(scene, manager, config) {
   let cngParts = null;
   let tataTruckApi = null;
   let corollaParts = null;
+  let busParts = null;
+  const busLightMats = { hl: [], fog: [], tail: [], brake: [], rev: [], ind: [], marker: [] };
   let bikeDriverRig = null;
   let bikeKickstandPivot = null;
   let bikeKickstandTipAnchor = null;
@@ -2127,6 +2192,7 @@ export function createDrivableCar(scene, manager, config) {
       toyota_hiace:    { x:  0.34, y: 0.62, z:  0.88, wy: 0.32, wz: 0.44 },
       toyota_townace:  { x:  0.33, y: 0.78, z:  0.38, wy: 0.34, wz: 0.42 },
       bangladeshi_cng: { x:  0.00, y: 0.84, z:  0.22, wy: 0.26, wz: 0.32 },
+      hanif_bus:       { x: -0.66, y: 1.38, z:  4.42, wy: 0.36, wz: 0.62 },
     };
     const sp = seatPresets[baseCarId] || { x: 0.33, y: 0.40, z: 0.14, wy: 0.32, wz: 0.42 };
     const seatX = sp.x;
@@ -2373,7 +2439,7 @@ export function createDrivableCar(scene, manager, config) {
 
   // Multi-Profile Realistic Web Audio Synthesizer (distinct voice per vehicle class, zero harsh limiter bounce!)
   const soundProfile = config.soundProfile || (
-    config.isTata2515 ? 'truck_diesel'
+    (config.isTata2515 || config.isBus) ? 'truck_diesel'
       : (config.isCNG ? 'cng_putput'
         : (config.isBicycle ? 'pedal_bicycle'
           : (config.isVan ? 'pedal_van'
@@ -3569,6 +3635,9 @@ export function createDrivableCar(scene, manager, config) {
         // Generic high-detail Sketchfab car setup (Toyota Alphard 2025, Toyota Corolla 2017, Toyota TownAce GL 2005, etc.)
         const bodySet = new Set(config.bodyPaintMats || []);
         const glassSet = new Set(config.glassMats || []);
+        const clearGlassSet = new Set(config.clearGlassMats || []);
+        const smokedGlassSet = new Set(config.smokedGlassMats || []);
+        const amberBulbSet = new Set(config.amberBulbMats || []);
         const tailSet = new Set(config.tailMats || []);
         const hlSet = new Set(config.headlightMats || []);
         const reverseSet = new Set(config.reverseMats || []);
@@ -3613,7 +3682,7 @@ export function createDrivableCar(scene, manager, config) {
           const srcMats = isArray ? child.material : [child.material];
           const firstName = srcMats[0]?.name || '';
 
-          const isGlass = glassSet.has(firstName);
+          const isGlass = glassSet.has(firstName) || clearGlassSet.has(firstName) || smokedGlassSet.has(firstName);
           const isBody = bodySet.has(firstName);
           const isTinyDetail = /spoke|chain|bolt|nut|rivet|nipple/i.test(`${child.name || ''} ${firstName}`);
           const shouldCast = Boolean(config.isRickshaw) && !isGlass && !isTinyDetail && (
@@ -3629,8 +3698,23 @@ export function createDrivableCar(scene, manager, config) {
               if ((mat.metalness ?? 0) >= 0.45) glossyMaterials.push(mat);
               return mat;
             }
-            if (clonedMatCache.has(mat)) return clonedMatCache.get(mat);
             const mName = mat.name || '';
+            if (config.nativeBikeLights && child.name === 'Object_865' && tailSet.has(mName)) {
+              const reflMat = new THREE.MeshPhysicalMaterial({
+                name: 'RearPassiveReflector',
+                color: new THREE.Color('#c81422'),
+                emissive: new THREE.Color('#4d050a'),
+                emissiveIntensity: 0.14,
+                roughness: 0.12,
+                metalness: 0.32,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.04,
+                envMapIntensity: 1.6,
+              });
+              glossyMaterials.push(reflMat);
+              return reflMat;
+            }
+            if (clonedMatCache.has(mat)) return clonedMatCache.get(mat);
             let out;
 
             if (bodySet.has(mName)) {
@@ -3661,6 +3745,50 @@ export function createDrivableCar(scene, manager, config) {
                 clearcoat: 1.0,
                 clearcoatRoughness: 0.04,
                 envMapIntensity: 1.45,
+              });
+              glossyMaterials.push(out);
+            } else if (clearGlassSet.has(mName)) {
+              out = new THREE.MeshPhysicalMaterial({
+                name: mName,
+                color: new THREE.Color('#f4f8ff'),
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.14,
+                depthWrite: false,
+                metalness: 0.08,
+                roughness: 0.03,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.02,
+                reflectivity: 1.0,
+                envMapIntensity: 1.45,
+              });
+              glossyMaterials.push(out);
+            } else if (smokedGlassSet.has(mName)) {
+              out = new THREE.MeshPhysicalMaterial({
+                name: mName,
+                color: new THREE.Color('#070b12'),
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.80,
+                depthWrite: false,
+                metalness: 0.24,
+                roughness: 0.04,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.03,
+                reflectivity: 1.0,
+                envMapIntensity: 1.85,
+              });
+              glossyMaterials.push(out);
+            } else if (amberBulbSet.has(mName)) {
+              out = new THREE.MeshPhysicalMaterial({
+                name: mName,
+                color: new THREE.Color('#ff8c00'),
+                emissive: new THREE.Color('#ff6a00'),
+                emissiveIntensity: 0.35,
+                roughness: 0.14,
+                metalness: 0.45,
+                clearcoat: 0.8,
+                envMapIntensity: 1.5,
               });
               glossyMaterials.push(out);
             } else if (glassSet.has(mName)) {
@@ -3728,6 +3856,37 @@ export function createDrivableCar(scene, manager, config) {
                 metalness: 0.25,
                 envMapIntensity: 1.0,
               });
+            } else if (config.isGameReadyBus && /^(Light_Headlight|Light_Fog|Light_Taillight|Light_Brake|Light_Reverse|Light_Indicator|Light_Marker)$/.test(mName)) {
+              out = mat.clone();
+              if (mName === 'Light_Headlight') {
+                out.emissive = new THREE.Color('#fff5e0');
+                out.emissiveIntensity = 0.0;
+                busLightMats.hl.push(out);
+              } else if (mName === 'Light_Fog') {
+                out.emissive = new THREE.Color('#ffeaad');
+                out.emissiveIntensity = 0.0;
+                busLightMats.fog.push(out);
+              } else if (mName === 'Light_Taillight') {
+                out.emissive = new THREE.Color('#ff141c');
+                out.emissiveIntensity = 0.12;
+                busLightMats.tail.push(out);
+              } else if (mName === 'Light_Brake') {
+                out.emissive = new THREE.Color('#ff1a1a');
+                out.emissiveIntensity = 0.12;
+                busLightMats.brake.push(out);
+              } else if (mName === 'Light_Reverse') {
+                out.emissive = new THREE.Color('#f8fbff');
+                out.emissiveIntensity = 0.0;
+                busLightMats.rev.push(out);
+              } else if (mName === 'Light_Indicator') {
+                out.emissive = new THREE.Color('#ff8c08');
+                out.emissiveIntensity = 0.15;
+                busLightMats.ind.push(out);
+              } else if (mName === 'Light_Marker') {
+                out.emissive = new THREE.Color('#ff8c0a');
+                out.emissiveIntensity = 0.25;
+                busLightMats.marker.push(out);
+              }
             } else if (dashGlowSet.has(mName)) {
               out = mat.clone();
               if (config.isGameReadyCorolla) {
@@ -3741,15 +3900,35 @@ export function createDrivableCar(scene, manager, config) {
             } else if (tailSet.has(mName)) {
               out = mat.clone();
               if ('transmission' in out && out.transmission > 0) out.transmission = 0;
-              out.color = new THREE.Color('#d61424');
-              out.emissive = new THREE.Color('#ff1228');
-              out.emissiveIntensity = config.isGameReadyCorolla ? 1.5 : 2.1;
+              if (config.nativeBikeLights) {
+                out.color = new THREE.Color('#ffffff');
+                out.emissive = new THREE.Color('#ff1424');
+                if (out.map) out.emissiveMap = out.map;
+                out.emissiveIntensity = 0.0;
+                out.roughness = 0.18;
+                out.metalness = 0.25;
+              } else {
+                out.color = new THREE.Color('#d61424');
+                out.emissive = new THREE.Color('#ff1228');
+                out.emissiveIntensity = config.isGameReadyCorolla ? 1.5 : 2.1;
+              }
               tailMats.push(out);
             } else if (hlSet.has(mName)) {
               out = mat.clone();
               if ('transmission' in out && out.transmission > 0) out.transmission = 0;
-              out.emissive = new THREE.Color('#fff5e0');
-              out.emissiveIntensity = config.isGameReadyCorolla ? 1.55 : 2.0;
+              if (config.nativeBikeLights) {
+                out.color = new THREE.Color('#ffffff');
+                out.emissive = new THREE.Color('#fff4db');
+                if (out.map) out.emissiveMap = out.map;
+                out.emissiveIntensity = 0.0;
+                out.metalness = 0.45;
+                out.roughness = 0.14;
+                out.envMapIntensity = 1.9;
+                glossyMaterials.push(out);
+              } else {
+                out.emissive = new THREE.Color('#fff5e0');
+                out.emissiveIntensity = config.isGameReadyCorolla ? 1.55 : 2.0;
+              }
               drlMats.push(out);
             } else if (reverseSet.has(mName)) {
               out = mat.clone();
@@ -4083,7 +4262,47 @@ export function createDrivableCar(scene, manager, config) {
               side: THREE.DoubleSide,
             });
 
-            if (hlSpec.shape === 'round') {
+            if (hlSpec.nativeWolfEye) {
+              // Authentic Bajaj Pulsar 150 Wolf-Eye inner H4 bulb + chrome shield + twin pilot park LEDs tucked INSIDE the real curved glass (zero floating slabs!)
+              const pilotMat = new THREE.MeshStandardMaterial({
+                color: 0xe6f2ff,
+                emissive: new THREE.Color(0xdbeafe),
+                emissiveIntensity: 0.0,
+                roughness: 0.10,
+                metalness: 0.25,
+              });
+              const h4Shield = new THREE.Mesh(
+                new THREE.SphereGeometry(0.017, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.48),
+                reflectorMat,
+              );
+              h4Shield.rotation.x = Math.PI * 0.5;
+              h4Shield.position.z = 0.012;
+              hlGroup.add(h4Shield);
+
+              const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.014, 16, 12), bulbMat);
+              bulb.scale.set(1.0, 1.0, 1.25);
+              bulb.position.z = 0.002;
+              hlGroup.add(bulb);
+
+              for (const pPos of [hlSpec.pilotL, hlSpec.pilotR]) {
+                if (!pPos) continue;
+                const pLed = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 12, 10), pilotMat);
+                pLed.scale.set(1.45, 0.72, 1.15);
+                pLed.position.set(pPos[0] - hlSpec.pos[0], pPos[1] - hlSpec.pos[1], pPos[2] - hlSpec.pos[2]);
+                hlGroup.add(pLed);
+              }
+
+              if (headlightBeams.length > 0) {
+                const b = headlightBeams[0];
+                b.src.position.set(0, 0, hlSpec.beamZ || 0.055);
+                b.tgt.position.set(0, -0.78, 18);
+                b.hlZ = 0;
+                b.ox = 0;
+                hlGroup.add(b.src, b.tgt);
+              }
+              hlParent.add(hlGroup);
+              bikeHeadlightUnit = { group: hlGroup, bulbMat, pilotMat, haloMat: null, reflectorMat };
+            } else if (hlSpec.shape === 'round') {
               const r = hlSpec.radius || 0.072;
               const refl = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r * 0.45, 0.024, 24, 1, true), reflectorMat);
               refl.rotation.x = Math.PI * 0.5;
@@ -4108,6 +4327,17 @@ export function createDrivableCar(scene, manager, config) {
               const halo = new THREE.Mesh(new THREE.CircleGeometry(r * 1.15, 24), haloMat);
               halo.position.z = 0.024;
               hlGroup.add(halo);
+
+              if (headlightBeams.length > 0) {
+                const b = headlightBeams[0];
+                b.src.position.set(0, 0, 0.04);
+                b.tgt.position.set(0, -0.78, 18);
+                b.hlZ = 0;
+                b.ox = 0;
+                hlGroup.add(b.src, b.tgt);
+              }
+              hlParent.add(hlGroup);
+              bikeHeadlightUnit = { group: hlGroup, bulbMat, haloMat, reflectorMat };
             } else {
               const hw = hlSpec.width || 0.108;
               const hh = hlSpec.height || 0.062;
@@ -4127,19 +4357,19 @@ export function createDrivableCar(scene, manager, config) {
               const halo = new THREE.Mesh(new THREE.PlaneGeometry(hw * 1.25, hh * 1.35), haloMat);
               halo.position.z = 0.018;
               hlGroup.add(halo);
-            }
 
-            // Re-parent motorcycle headlight beam anchor onto steering headlight assembly so pooled beam turns with handlebar!
-            if (headlightBeams.length > 0) {
-              const b = headlightBeams[0];
-              b.src.position.set(0, 0, 0.04);
-              b.tgt.position.set(0, -0.78, 18);
-              b.hlZ = 0;
-              b.ox = 0;
-              hlGroup.add(b.src, b.tgt);
+              // Re-parent motorcycle headlight beam anchor onto steering headlight assembly so pooled beam turns with handlebar!
+              if (headlightBeams.length > 0) {
+                const b = headlightBeams[0];
+                b.src.position.set(0, 0, 0.04);
+                b.tgt.position.set(0, -0.78, 18);
+                b.hlZ = 0;
+                b.ox = 0;
+                hlGroup.add(b.src, b.tgt);
+              }
+              hlParent.add(hlGroup);
+              bikeHeadlightUnit = { group: hlGroup, bulbMat, haloMat, reflectorMat };
             }
-            hlParent.add(hlGroup);
-            bikeHeadlightUnit = { group: hlGroup, bulbMat, haloMat, reflectorMat };
           }
 
           // 2) AAA CNC Machined Stainless-Steel Front Brake Disc + Drilled Ventilation Ring + Anodized Caliper + Ultra Steel Sheen!
@@ -4249,12 +4479,13 @@ export function createDrivableCar(scene, manager, config) {
             frontWheelEntry.wheelRoot.add(caliper);
           }
 
-          // 3) Real 3D Transparent Ruby-Red Taillight + Chrome Reflector + Inner LED Bulb + Dynamic Brake Light Flare!
+          // 3) Real 3D Transparent Ruby-Red Taillight + Chrome Reflector + Inner LED Bulb / Pulsar Twin Vertical LED Strips!
           const tlSpec = config.bikeRig?.taillight;
           if (tlSpec) {
             const tlGroup = new THREE.Group();
             tlGroup.name = `BikeTaillightAssembly_${config.id}`;
             tlGroup.position.set(tlSpec.pos[0], tlSpec.pos[1], tlSpec.pos[2]);
+            if (tlSpec.tiltX) tlGroup.rotation.x = tlSpec.tiltX;
 
             const tw = tlSpec.width || 0.118;
             const th = tlSpec.height || 0.044;
@@ -4292,39 +4523,71 @@ export function createDrivableCar(scene, manager, config) {
               side: THREE.DoubleSide,
             });
 
-            // Make existing GLB rear taillight lens transparent ruby glass too
-            orientedWrapper.traverse((ch) => {
-              if (!ch.isMesh || !ch.material) return;
-              const pName = ch.parent?.name || '';
-              if (config.id === 'bike_125cc' && /Cube022/i.test(pName)) {
-                ch.material = tlGlassMat;
+            if (tlSpec.nativeTwinStrip) {
+              // Seated flush inside the contoured rear ClearGlass lens (Object_218) matching the Pulsar 150 twin vertical LED light bars!
+              const dividerMat = new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.45, metalness: 0.35 });
+              const divider = new THREE.Mesh(new THREE.BoxGeometry(0.015, th * 0.92, 0.004), dividerMat);
+              divider.position.z = -0.002;
+              tlGroup.add(divider);
+
+              const stripMat = new THREE.MeshStandardMaterial({
+                color: 0xb91c28,
+                emissive: new THREE.Color(0xff1022),
+                emissiveIntensity: 0.0,
+                roughness: 0.16,
+                metalness: 0.22,
+              });
+              const stripGeo = new THREE.BoxGeometry(0.012, th * 0.90, 0.004);
+              const diodeGeo = new THREE.SphereGeometry(0.0042, 10, 8);
+              for (const sx of [-0.033, 0.033]) {
+                const bar = new THREE.Mesh(stripGeo, stripMat);
+                bar.position.set(sx, 0, -0.005);
+                tlGroup.add(bar);
+                for (let d = 0; d < 5; d++) {
+                  const dy = (d - 2) * (th * 0.17);
+                  const diode = new THREE.Mesh(diodeGeo, tlBulbMat);
+                  diode.position.set(sx, dy, -0.0075);
+                  tlGroup.add(diode);
+                }
               }
-            });
 
-            const tlBack = new THREE.Mesh(new THREE.PlaneGeometry(tw * 0.90, th * 0.84), tlReflMat);
-            tlBack.rotation.y = Math.PI;
-            tlBack.position.z = 0.008;
-            tlGroup.add(tlBack);
+              bodyTiltGroup.add(tlGroup);
+              bikeTaillightUnit = { group: tlGroup, bulbMat: tlBulbMat, stripMat, glassMat: null, haloMat: null, glowLight: null };
+            } else {
+              // Make existing GLB rear taillight lens transparent ruby glass too
+              orientedWrapper.traverse((ch) => {
+                if (!ch.isMesh || !ch.material) return;
+                const pName = ch.parent?.name || '';
+                if (config.id === 'bike_125cc' && /Cube022/i.test(pName)) {
+                  ch.material = tlGlassMat;
+                }
+              });
 
-            // Inner glowing dual-LED / filament bulb visible through the transparent ruby lens!
-            const tlBulbL = new THREE.Mesh(new THREE.SphereGeometry(Math.min(tw, th) * 0.34, 12, 10), tlBulbMat);
-            tlBulbL.position.set(-tw * 0.22, 0, -0.002);
-            const tlBulbR = new THREE.Mesh(new THREE.SphereGeometry(Math.min(tw, th) * 0.34, 12, 10), tlBulbMat);
-            tlBulbR.position.set(tw * 0.22, 0, -0.002);
-            tlGroup.add(tlBulbL, tlBulbR);
+              const tlBack = new THREE.Mesh(new THREE.PlaneGeometry(tw * 0.90, th * 0.84), tlReflMat);
+              tlBack.rotation.y = Math.PI;
+              tlBack.position.z = 0.008;
+              tlGroup.add(tlBack);
 
-            const tlLens = new THREE.Mesh(new THREE.BoxGeometry(tw, th, 0.016), tlGlassMat);
-            tlLens.position.z = -0.012;
-            tlGroup.add(tlLens);
+              // Inner glowing dual-LED / filament bulb visible through the transparent ruby lens!
+              const tlBulbL = new THREE.Mesh(new THREE.SphereGeometry(Math.min(tw, th) * 0.34, 12, 10), tlBulbMat);
+              tlBulbL.position.set(-tw * 0.22, 0, -0.002);
+              const tlBulbR = new THREE.Mesh(new THREE.SphereGeometry(Math.min(tw, th) * 0.34, 12, 10), tlBulbMat);
+              tlBulbR.position.set(tw * 0.22, 0, -0.002);
+              tlGroup.add(tlBulbL, tlBulbR);
 
-            const tlHalo = new THREE.Mesh(new THREE.PlaneGeometry(tw * 1.12, th * 1.22), tlHaloMat);
-            tlHalo.rotation.y = Math.PI;
-            tlHalo.position.z = -0.024;
-            tlGroup.add(tlHalo);
+              const tlLens = new THREE.Mesh(new THREE.BoxGeometry(tw, th, 0.016), tlGlassMat);
+              tlLens.position.z = -0.012;
+              tlGroup.add(tlLens);
 
-            // Emissive dual LEDs + ruby lens + halo cleanly illuminate taillight with ZERO PointLight shader bloat or number-plate washout!
-            bodyTiltGroup.add(tlGroup);
-            bikeTaillightUnit = { group: tlGroup, bulbMat: tlBulbMat, glassMat: tlGlassMat, haloMat: tlHaloMat, glowLight: null };
+              const tlHalo = new THREE.Mesh(new THREE.PlaneGeometry(tw * 1.12, th * 1.22), tlHaloMat);
+              tlHalo.rotation.y = Math.PI;
+              tlHalo.position.z = -0.024;
+              tlGroup.add(tlHalo);
+
+              // Emissive dual LEDs + ruby lens + halo cleanly illuminate taillight with ZERO PointLight shader bloat or number-plate washout!
+              bodyTiltGroup.add(tlGroup);
+              bikeTaillightUnit = { group: tlGroup, bulbMat: tlBulbMat, glassMat: tlGlassMat, haloMat: tlHaloMat, glowLight: null };
+            }
           }
 
           // 4) Extra Showroom Motorcycle Detailing: Stainless Exhaust End-Cap & Dark Bore + Rear CNC Disc + Amber Turn-Signal Lenses!
@@ -4374,34 +4637,36 @@ export function createDrivableCar(scene, manager, config) {
             rearWheelEntry.wheelRoot.add(rCal);
           }
 
-          // Glossy translucent amber turn-signal lenses flanking headlight & taillight!
-          const amberLensMat = new THREE.MeshPhysicalMaterial({
-            color: new THREE.Color('#f59e0b'),
-            emissive: new THREE.Color('#78350f'),
-            emissiveIntensity: 0.12,
-            transparent: true,
-            opacity: 0.78,
-            roughness: 0.10,
-            metalness: 0.08,
-            clearcoat: 1.0,
-          });
-          if (hlSpec && hlParent) {
-            const stemP = config.bikeRig?.steerPivot || [0, 1.02, 0.38];
-            const baseZ = bikeFrontAssembly ? (hlSpec.pos[2] - stemP[2] - 0.02) : (hlSpec.pos[2] - 0.02);
-            const baseY = bikeFrontAssembly ? (hlSpec.pos[1] - stemP[1] - 0.01) : (hlSpec.pos[1] - 0.01);
-            for (const sx of [-1, 1]) {
-              const indF = new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 8), amberLensMat);
-              indF.scale.set(1.25, 0.85, 1.15);
-              indF.position.set(sx * 0.135, baseY, baseZ);
-              hlParent.add(indF);
+          // Glossy translucent amber turn-signal lenses flanking headlight & taillight (skip when bike already has sculpted GLB indicators!)
+          if (!config.nativeBikeLights) {
+            const amberLensMat = new THREE.MeshPhysicalMaterial({
+              color: new THREE.Color('#f59e0b'),
+              emissive: new THREE.Color('#78350f'),
+              emissiveIntensity: 0.12,
+              transparent: true,
+              opacity: 0.78,
+              roughness: 0.10,
+              metalness: 0.08,
+              clearcoat: 1.0,
+            });
+            if (hlSpec && hlParent) {
+              const stemP = config.bikeRig?.steerPivot || [0, 1.02, 0.38];
+              const baseZ = bikeFrontAssembly ? (hlSpec.pos[2] - stemP[2] - 0.02) : (hlSpec.pos[2] - 0.02);
+              const baseY = bikeFrontAssembly ? (hlSpec.pos[1] - stemP[1] - 0.01) : (hlSpec.pos[1] - 0.01);
+              for (const sx of [-1, 1]) {
+                const indF = new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 8), amberLensMat);
+                indF.scale.set(1.25, 0.85, 1.15);
+                indF.position.set(sx * 0.135, baseY, baseZ);
+                hlParent.add(indF);
+              }
             }
-          }
-          if (tlSpec) {
-            for (const sx of [-1, 1]) {
-              const indR = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), amberLensMat);
-              indR.scale.set(1.25, 0.85, 1.15);
-              indR.position.set(sx * 0.125, tlSpec.pos[1] - 0.02, tlSpec.pos[2] + 0.01);
-              bodyTiltGroup.add(indR);
+            if (tlSpec) {
+              for (const sx of [-1, 1]) {
+                const indR = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), amberLensMat);
+                indR.scale.set(1.25, 0.85, 1.15);
+                indR.position.set(sx * 0.125, tlSpec.pos[1] - 0.02, tlSpec.pos[2] + 0.01);
+                bodyTiltGroup.add(indR);
+              }
             }
           }
         } else if (config.isCNG) {
@@ -4461,6 +4726,17 @@ export function createDrivableCar(scene, manager, config) {
           if (corollaParts.domeLight) corollaParts.domeLight.visible = false;
           if (corollaParts.dashLight) corollaParts.dashLight.visible = false;
           measuredWheelRadius = 0.32;
+        } else if (config.isGameReadyBus) {
+          const find = (n) => orientedWrapper.getObjectByName(n) || null;
+          busParts = {
+            wheelFL: find('Wheel_FL'),
+            wheelFR: find('Wheel_FR'),
+            wheelRL: find('Wheel_RL'),
+            wheelRR: find('Wheel_RR'),
+            wheelFLSteer: find('Wheel_FL_Steer'),
+            wheelFRSteer: find('Wheel_FR_Steer'),
+          };
+          measuredWheelRadius = 0.495;
         } else {
           if (config.wheelNameRegex || config.wheelMatRegex) {
             const res = rigGenericCarWheels(orientedWrapper, config.wheelNameRegex, config.wheelMatRegex);
@@ -4523,6 +4799,13 @@ export function createDrivableCar(scene, manager, config) {
           corollaParts.steeringWheel, corollaParts.lightsGroup,
         ];
         for (const r of dynRoots) {
+          r?.traverse((o) => {
+            if (o.isMesh) dynamicNodes.add(o);
+          });
+        }
+      }
+      if (busParts) {
+        for (const r of [busParts.wheelFLSteer, busParts.wheelFRSteer, busParts.wheelFL, busParts.wheelFR, busParts.wheelRL, busParts.wheelRR]) {
           r?.traverse((o) => {
             if (o.isMesh) dynamicNodes.add(o);
           });
@@ -4995,6 +5278,16 @@ export function createDrivableCar(scene, manager, config) {
       return;
     }
 
+    if (busParts) {
+      if (busParts.wheelFL) busParts.wheelFL.rotation.x = state.wheelSpin;
+      if (busParts.wheelFR) busParts.wheelFR.rotation.x = state.wheelSpin;
+      if (busParts.wheelRL) busParts.wheelRL.rotation.x = state.wheelSpin;
+      if (busParts.wheelRR) busParts.wheelRR.rotation.x = state.wheelSpin;
+      if (busParts.wheelFLSteer) busParts.wheelFLSteer.rotation.y = state.steerAngle;
+      if (busParts.wheelFRSteer) busParts.wheelFRSteer.rotation.y = state.steerAngle;
+      return;
+    }
+
     for (const w of riggedWheels) {
       if (w.isFront && !w.parentSteers) {
         if (w.steerAxis === 'y') {
@@ -5323,7 +5616,7 @@ export function createDrivableCar(scene, manager, config) {
     }
 
     // Vehicle-class critically-damped suspension profile (zero bounce-glitching at any framerate)
-    const isHeavyTall = /alphard|fortuner|hiace|townace/i.test(config.id || '');
+    const isHeavyTall = /alphard|fortuner|hiace|townace|tata|hanif/i.test(config.id || '');
     const heaveTime = config.isCNG ? 0.14 : (config.isBMW ? 0.15 : (isHeavyTall ? 0.22 : (config.isBike ? 0.16 : 0.18)));
     const pitchTime = config.isCNG ? 0.14 : (config.isBMW ? 0.16 : (isHeavyTall ? 0.23 : (config.isBike ? 0.17 : 0.19)));
     const rollTime = config.isCNG ? 0.14 : (config.isBMW ? 0.16 : (isHeavyTall ? 0.22 : (config.isBike ? 0.18 : 0.19)));
@@ -5489,12 +5782,24 @@ export function createDrivableCar(scene, manager, config) {
       }
     }
     if (bikeHeadlightUnit) {
-      bikeHeadlightUnit.bulbMat.emissiveIntensity = isHigh ? 16.0 : (isOn ? 8.5 : 0.0);
-      bikeHeadlightUnit.haloMat.opacity = isHigh ? 0.52 : (isOn ? 0.28 : 0.0);
+      if (config.nativeBikeLights) {
+        bikeHeadlightUnit.bulbMat.emissiveIntensity = isHigh ? 9.5 : (isOn ? 5.2 : 0.0);
+        if (bikeHeadlightUnit.pilotMat) {
+          bikeHeadlightUnit.pilotMat.emissiveIntensity = isHigh ? 4.8 : (isOn ? 3.2 : (state.driving ? 2.4 : 0.0));
+        }
+      } else {
+        bikeHeadlightUnit.bulbMat.emissiveIntensity = isHigh ? 16.0 : (isOn ? 8.5 : 0.0);
+        if (bikeHeadlightUnit.haloMat) {
+          bikeHeadlightUnit.haloMat.opacity = isHigh ? 0.52 : (isOn ? 0.28 : 0.0);
+        }
+      }
     }
     if (config.isGameReadyCorolla) {
       for (const m of drlMats) m.emissiveIntensity = isHigh ? 2.4 : (isOn ? 1.55 : 0.0);
       for (const m of tailMats) m.emissiveIntensity = isOn ? 2.0 : 1.3;
+    } else if (config.nativeBikeLights) {
+      for (const m of drlMats) m.emissiveIntensity = isHigh ? 3.8 : (isOn ? 2.1 : (state.driving ? 0.35 : 0.0));
+      for (const m of tailMats) m.emissiveIntensity = isOn ? 1.8 : 0.0;
     } else {
       for (const m of drlMats) m.emissiveIntensity = isHigh ? 9.5 : (isOn ? 6.0 : 2.0);
       for (const m of tailMats) m.emissiveIntensity = isOn ? 4.2 : 1.8;
@@ -5503,7 +5808,23 @@ export function createDrivableCar(scene, manager, config) {
     return state.headlightsMode;
   }
 
+  function syncBusLights() {
+    if (!config.isGameReadyBus) return;
+    const active = Boolean(state.driving || state.aiDriving);
+    const hlOn = state.headlightsMode > 0;
+    const hlHigh = state.headlightsMode === 2;
+    const brakeOn = Boolean(state.driving && (state.isBraking || state.lastImpactIntensity > 0.08));
+    const revOn = Boolean(active && (state.gear === 'R' || state.speed < -0.25));
+    for (const m of busLightMats.hl) m.emissiveIntensity = hlHigh ? 7.5 : (hlOn ? 4.2 : 0.0);
+    for (const m of busLightMats.fog) m.emissiveIntensity = hlHigh ? 5.8 : (hlOn ? 2.4 : 0.0);
+    for (const m of busLightMats.tail) m.emissiveIntensity = hlOn ? 3.2 : (active ? 1.4 : 0.12);
+    for (const m of busLightMats.brake) m.emissiveIntensity = brakeOn ? 7.8 : (hlOn ? 2.2 : 0.12);
+    for (const m of busLightMats.rev) m.emissiveIntensity = revOn ? 5.5 : 0.0;
+    for (const m of busLightMats.marker) m.emissiveIntensity = hlOn ? 2.4 : (active ? 1.2 : 0.18);
+  }
+
   function syncReverseAndBrakeLights() {
+    syncBusLights();
     if (reverseMats.length) {
       const revOn = Boolean(state.driving || state.aiDriving) && (state.gear === 'R' || state.speed < -0.25);
       for (const m of reverseMats) m.emissiveIntensity = revOn ? 4.8 : 0.0;
@@ -5512,17 +5833,35 @@ export function createDrivableCar(scene, manager, config) {
       // Backlight ONLY lights up when Headlight [L] is ON or while actively Braking (NEVER always-on, NEVER glows number plate!)
       const tailOn = Boolean(state.headlightsMode > 0);
       const brakeNow = Boolean(state.driving && state.isBraking && state.speed > 0.25);
-      bikeTaillightUnit.bulbMat.emissiveIntensity = brakeNow ? 15.0 : (tailOn ? 5.2 : 0.0);
-      bikeTaillightUnit.glassMat.emissiveIntensity = brakeNow ? 1.8 : (tailOn ? 0.55 : 0.0);
-      bikeTaillightUnit.haloMat.opacity = brakeNow ? 0.56 : (tailOn ? 0.20 : 0.0);
-      if (bikeTaillightUnit.glowLight) {
-        bikeTaillightUnit.glowLight.intensity = currentQuality === 'low' ? 0 : (brakeNow ? 1.15 : 0.0);
+      if (config.nativeBikeLights) {
+        bikeTaillightUnit.bulbMat.emissiveIntensity = brakeNow ? 10.5 : (tailOn ? 4.2 : 0.0);
+        if (bikeTaillightUnit.stripMat) {
+          bikeTaillightUnit.stripMat.emissiveIntensity = brakeNow ? 6.5 : (tailOn ? 2.8 : 0.0);
+        }
+      } else {
+        bikeTaillightUnit.bulbMat.emissiveIntensity = brakeNow ? 15.0 : (tailOn ? 5.2 : 0.0);
+        if (bikeTaillightUnit.glassMat) {
+          bikeTaillightUnit.glassMat.emissiveIntensity = brakeNow ? 1.8 : (tailOn ? 0.55 : 0.0);
+        }
+        if (bikeTaillightUnit.haloMat) {
+          bikeTaillightUnit.haloMat.opacity = brakeNow ? 0.56 : (tailOn ? 0.20 : 0.0);
+        }
+        if (bikeTaillightUnit.glowLight) {
+          bikeTaillightUnit.glowLight.intensity = currentQuality === 'low' ? 0 : (brakeNow ? 1.15 : 0.0);
+        }
       }
     }
     if (tailMats.length && !config.isGameReadyCorolla) {
-      const baseTail = state.headlightsMode > 0 ? 4.2 : (state.driving ? 2.1 : 1.6);
-      const targetTail = state.isBraking ? Math.max(baseTail + 3.2, 6.2) : baseTail;
-      for (const m of tailMats) m.emissiveIntensity = targetTail;
+      if (config.nativeBikeLights) {
+        const tailOn = Boolean(state.headlightsMode > 0);
+        const brakeNow = Boolean(state.driving && state.isBraking && state.speed > 0.25);
+        const targetTail = brakeNow ? 4.2 : (tailOn ? 1.8 : 0.0);
+        for (const m of tailMats) m.emissiveIntensity = targetTail;
+      } else {
+        const baseTail = state.headlightsMode > 0 ? 4.2 : (state.driving ? 2.1 : 1.6);
+        const targetTail = state.isBraking ? Math.max(baseTail + 3.2, 6.2) : baseTail;
+        for (const m of tailMats) m.emissiveIntensity = targetTail;
+      }
     }
   }
 
@@ -5567,7 +5906,14 @@ export function createDrivableCar(scene, manager, config) {
       state.passengerSeatIndex = ((passengerSeatIdx % 4) + 4) % 4;
     }
     ensureAudio();
-    if (!config.isGameReadyCorolla) {
+    if (config.nativeBikeLights) {
+      const isOn = state.headlightsMode > 0;
+      const isHigh = state.headlightsMode === 2;
+      for (const m of drlMats) m.emissiveIntensity = isHigh ? 3.8 : (isOn ? 2.1 : 0.35);
+      if (bikeHeadlightUnit?.pilotMat) {
+        bikeHeadlightUnit.pilotMat.emissiveIntensity = isHigh ? 4.8 : (isOn ? 3.2 : 2.4);
+      }
+    } else if (!config.isGameReadyCorolla) {
       for (const m of drlMats) m.emissiveIntensity = 4.5;
     }
     if (exhaustTipLocal && state.loaded) {
@@ -5608,7 +5954,15 @@ export function createDrivableCar(scene, manager, config) {
     state.rideSeat = 'driver';
     syncInteriorVisibility();
     updateEngineAudio(false, 920, 0);
-    if (!config.isGameReadyCorolla) {
+    if (config.nativeBikeLights) {
+      const isOn = state.headlightsMode > 0;
+      const isHigh = state.headlightsMode === 2;
+      for (const m of drlMats) m.emissiveIntensity = isHigh ? 3.8 : (isOn ? 2.1 : 0.0);
+      if (bikeHeadlightUnit?.pilotMat) {
+        bikeHeadlightUnit.pilotMat.emissiveIntensity = isHigh ? 4.8 : (isOn ? 3.2 : 0.0);
+      }
+      for (const m of tailMats) m.emissiveIntensity = isOn ? 1.8 : 0.0;
+    } else if (!config.isGameReadyCorolla) {
       for (const m of drlMats) m.emissiveIntensity = 1.8;
       for (const m of tailMats) m.emissiveIntensity = 1.6;
     }
@@ -5619,7 +5973,7 @@ export function createDrivableCar(scene, manager, config) {
       return;
     }
     const rightVec = new THREE.Vector3(Math.cos(state.heading), 0, -Math.sin(state.heading));
-    const exitDist = config.isBicycle ? 0.95 : (config.isRickshaw ? 1.15 : 1.60);
+    const exitDist = config.isBicycle ? 0.95 : (config.isRickshaw ? 1.15 : (config.isBus ? 1.85 : 1.60));
     const exitOffset = state.pos.x < -0.6 ? exitDist : -exitDist;
     playerPos.set(
       state.pos.x + rightVec.x * exitOffset,
@@ -5784,9 +6138,9 @@ export function createDrivableCar(scene, manager, config) {
     const shiftMult = state.shiftDipTimer > 0 ? 0.86 : 1.0;
     const baseEngineF = (config.engineForce || 14.5) * (boost > 1 ? 1.18 : 1.0);
     const engineForce = baseEngineF * torqueCurve * shiftMult;
-    const brakeForce = config.isBike ? 26.5 : (config.isTata2515 ? 20.5 : 25.5);
+    const brakeForce = config.isBike ? 26.5 : ((config.isTata2515 || config.isBus) ? 20.5 : 25.5);
     // Realistic tire-asphalt rolling resistance + Coulomb low-speed stiction + lateral tire-scrub friction + aero drag
-    const rollingCoeff = config.isBicycle ? 0.26 : (config.isRickshaw ? 0.34 : (config.isTata2515 ? 0.36 : 0.30));
+    const rollingCoeff = config.isBicycle ? 0.26 : (config.isRickshaw ? 0.34 : ((config.isTata2515 || config.isBus) ? 0.36 : 0.30));
     const rollingDrag = rollingCoeff * state.speed;
     const coulombStiction = (!throttle && state.grounded && Math.abs(state.speed) > 0.02 && Math.abs(state.speed) < 2.2)
       ? (0.55 * Math.sign(state.speed))
@@ -5962,11 +6316,11 @@ export function createDrivableCar(scene, manager, config) {
     const gMin = gearThresholds[gIdx - 1] || 0;
     const gMax = gearThresholds[gIdx] || topKmh;
     const gearProgress = THREE.MathUtils.clamp((absKmh - gMin) / Math.max(1, gMax - gMin), 0, 1);
-    const maxRpm = config.isTata2515 ? 2550 : (config.isBMW ? 7200 : (config.isCNG ? 5200 : 6200));
-    const idleRpm = config.isTata2515 ? 650 : 880;
+    const maxRpm = (config.isTata2515 || config.isBus) ? 2550 : (config.isBMW ? 7200 : (config.isCNG ? 5200 : 6200));
+    const idleRpm = (config.isTata2515 || config.isBus) ? 650 : 880;
     // Smooth, steady top-gear highway cruise RPM (never bounces off a rev limiter!)
     const targetRpm = absKmh < 1
-      ? idleRpm + throttle * (config.isTata2515 ? 950 : 2200)
+      ? idleRpm + throttle * ((config.isTata2515 || config.isBus) ? 950 : 2200)
       : THREE.MathUtils.clamp(idleRpm + 900 + gearProgress * (maxRpm - idleRpm - 1100) + (gIdx === totalGears ? throttle * 220 : 0), idleRpm, maxRpm);
     state.rpm = THREE.MathUtils.lerp(state.rpm, targetRpm, Math.min(1, dt * 6.5));
 

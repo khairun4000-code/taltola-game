@@ -528,6 +528,10 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null) {
       wildlife.setQualityMode?.(qualityMode);
       traffic.setVisible?.(true);
     },
+    setEnvironmentMap(envTex) {
+      city.setEnvironmentMap?.(envTex);
+      traffic.setEnvironmentMap?.(envTex);
+    },
     setFogBounds(near, far) {
       waterHub.setFogBounds(near, far);
       city.setFogBounds?.(near, far);

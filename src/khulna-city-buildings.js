@@ -463,6 +463,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
   parentGroup.add(rootGroup);
 
   const skyUniforms = skySystem?.sharedUniforms || null;
+  const initEnvTex = skySystem?.getEnvTexture?.() || null;
   const chunkSize = worldData.meta?.chunkSize || 240;
 
   // 1. Shared PBR Reflective Materials (only 6 materials across the entire city -> minimal draw calls!)
@@ -473,6 +474,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     roughnessMap: curtainMaps.roughnessMap,
     roughness: 1.0,
     metalness: 0.12,
+    envMap: initEnvTex,
     envMapIntensity: 1.95,
     vertexColors: true,
   });
@@ -494,6 +496,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     roughnessMap: resMaps.roughnessMap,
     roughness: 1.0,
     metalness: 0.04,
+    envMap: initEnvTex,
     envMapIntensity: 1.65,
     vertexColors: true,
   });
@@ -514,6 +517,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     roughnessMap: shopMaps.roughnessMap,
     roughness: 1.0,
     metalness: 0.08,
+    envMap: initEnvTex,
     envMapIntensity: 1.45,
     emissive: 0xfff1d0,
     emissiveMap: shopMaps.map,
@@ -969,6 +973,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
       const mesh = new THREE.Mesh(merged, mat);
       mesh.castShadow = castShadow;
       mesh.receiveShadow = receiveShadow;
+      mesh.userData._canCastShadow = castShadow;
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
       chunkGroup.add(mesh);
@@ -991,6 +996,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     const rad = qualityMode === 'low' ? 1 : 2;
     const maxDist = qualityMode === 'low' ? 280 : (qualityMode === 'medium' ? 380 : (qualityMode === 'high' ? 460 : 540));
     const maxDistSq = maxDist * maxDist;
+    const shadowCullDistSq = 250 * 250;
 
     const streamKey = `${cx},${cz},${rad},${maxDist}`;
     if (streamKey === lastStreamKey) return;
@@ -1016,6 +1022,12 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
           rootGroup.add(entry.group);
         }
         entry.group.visible = true;
+        const inShadowRange = centerDistSq <= shadowCullDistSq;
+        const children = entry.group.children;
+        for (let i = 0; i < children.length; i++) {
+          const ch = children[i];
+          if (ch.userData?._canCastShadow) ch.castShadow = inShadowRange;
+        }
       }
     }
 
@@ -1084,12 +1096,24 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     billboardMat.emissiveIntensity = 0.18 + nf * 1.15;
   }
 
+  function setEnvironmentMap(envTex = null) {
+    const nextEnv = envTex || null;
+    for (const m of [curtainMat, residentialMat, shopMat]) {
+      if (m.envMap !== nextEnv) {
+        m.envMap = nextEnv;
+        m.needsUpdate = true;
+      }
+    }
+  }
+
   function setQualityMode(qualityMode = 'high') {
     const isLow = qualityMode === 'low';
     const envMult = qualityMode === 'ultra' ? 2.15 : (qualityMode === 'high' ? 1.85 : (isLow ? 0.0 : 1.35));
     curtainMat.envMapIntensity = envMult;
     residentialMat.envMapIntensity = envMult * 0.86;
     shopMat.envMapIntensity = envMult * 0.76;
+    if (isLow) setEnvironmentMap(null);
+    else if (skySystem?.getEnvTexture) setEnvironmentMap(skySystem.getEnvTexture());
     lastStreamKey = ''; // Force chunk radius refresh on next update
   }
 
@@ -1098,6 +1122,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     refreshActiveChunks,
     applyBuildingCollisions,
     setNightFactor,
+    setEnvironmentMap,
     setQualityMode,
     setVisible(v) {
       rootGroup.visible = v;

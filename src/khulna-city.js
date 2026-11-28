@@ -1000,6 +1000,10 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     findNearestRoadAndDistrict,
     animateWater,
     setNightFactor,
+    setEnvironmentMap(envTex) {
+      cityBuildings.setEnvironmentMap?.(envTex);
+      cityRoads.setEnvironmentMap?.(envTex);
+    },
     setQualityMode,
     setFogBounds,
     setVisible(visible) {

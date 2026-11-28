@@ -45,12 +45,11 @@ function countTriangles(doc) {
 }
 
 // Target budgets per active asset:
-// - Ultra-heavy AI vehicle scans (400k - 2.84M tris): simplify cleanly down to ~48k-68k game-ready tris + 1024px WebP + Draco
-// - Medium vehicles & props: light weld/simplify + 1024px WebP + Draco
+// - NEVER run lossy `simplify()` on vehicles — vehicles must keep 100% full triangle detail & smooth shading
+//   (use `dedup` + `weld({ overwrite: false })` + 2048px WebP + Draco `quantizePosition: 15` only!).
 // - Walkable architectural landmarks (Circuit House, Judge Court, Bridge, Model Mosque):
 //   NO lossy mesh simplification on walkable stairs/floors (`simplifyTargetTris: null`),
 //   weld + 1024/2048px WebP + Draco!
-// Remaining GLBs + tighter simplify error on 4046-mesh Alphard:
 const TARGETS = [
   { file: 'alia_grass_clumps.glb', simplifyTargetTris: 400, maxError: 0.35, texSize: 256, stripTransmission: false },
   { file: 'durba_grass_3d.glb', simplifyTargetTris: 400, maxError: 0.35, texSize: 256, stripTransmission: false },

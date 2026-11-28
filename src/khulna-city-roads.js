@@ -1007,9 +1007,20 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     }
   }
 
+  function setEnvironmentMap(envTex = null) {
+    const nextEnv = envTex || null;
+    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, drainGrateMat]) {
+      if (m.envMap !== nextEnv) {
+        m.envMap = nextEnv;
+        m.needsUpdate = true;
+      }
+    }
+  }
+
   return {
     getGroundHeight,
     setQualityMode,
+    setEnvironmentMap,
     setNightFactor,
   };
 }

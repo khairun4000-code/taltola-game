@@ -12,6 +12,7 @@ export const PHONE_CHEAT_CODES = [
   { code: '2000', carId: 'nissan_sunny', label: 'Nissan Sunny (N16) 2000' },
   { code: '3000', carId: 'toyota_land_cruiser', label: 'Toyota Land Cruiser LC300 VXR' },
   { code: '2515', carId: 'tata_2515', label: 'Tata LPT 2515 Truck (10-Wheeler)' },
+  { code: '1010', carId: 'hanif_bus', label: 'Hanif Enterprise AC Coach' },
   { code: '1111', carId: 'bmw_m3', label: 'BMW M3 Competition' },
   { code: '2222', carId: 'toyota_alphard', label: 'Toyota Alphard 2025' },
   { code: '4444', carId: 'toyota_fortuner', label: 'Toyota Fortuner 2021' },

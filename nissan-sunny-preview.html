@@ -138,6 +138,7 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
     const wrap = document.getElementById('canvas-wrap');
@@ -257,7 +258,10 @@
       setGroupVisible(['Light_Indicator_FR', 'Light_Indicator_RR'], rightOn);
     }
 
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('./draco/gltf/');
     const loader = new GLTFLoader();
+    loader.setDRACOLoader(dracoLoader);
     loader.load(
       './assets/nissan_sunny_game_ready.glb',
       (gltf) => {
