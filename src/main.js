@@ -163,7 +163,7 @@ function setupPostProcessing() {
     Math.max(1, window.innerHeight),
     {
       type: THREE.HalfFloatType,
-      samples: renderer.capabilities.isWebGL2 ? 4 : 0,
+      samples: (renderer.capabilities.isWebGL2 && !softwareRendererDetected) ? 4 : 0,
       stencilBuffer: false,
     }
   );
@@ -231,9 +231,9 @@ function applyTimeOfDay(nextId) {
     environment?.setNightFactor?.(preset.nightFactor);
   }
   // Full real PBR sky & Khulna skyline environment reflections across Ultra, High & Medium!
-  const selectiveEnv = quality === 'low' ? null : (skySystem?.getEnvTexture?.() || null);
+  const selectiveEnv = (quality === 'low' || softwareRendererDetected) ? null : (skySystem?.getEnvTexture?.() || null);
   const heroEnv = skySystem?.getEnvTexture?.() || null;
-  const staticEnv = quality === 'low' ? null : selectiveEnv;
+  const staticEnv = (quality === 'low' || softwareRendererDetected) ? null : selectiveEnv;
   sceneMaterials?.setEnvironmentMap?.(staticEnv);
   environment?.setEnvironmentMap?.(staticEnv);
   environment?.tower?.setEnvironmentMap?.(staticEnv);
@@ -260,24 +260,16 @@ function cycleTimeOfDay() {
 timeToggleButton?.addEventListener('click', cycleTimeOfDay);
 
 function renderActiveScene() {
-  // Use crisp native WebGL2 MSAA direct rendering on High/Medium/Low (locked 60 FPS + sharpest character faces & fabrics);
-  // engage 4x-MSAA composer + quarter-res Bloom strictly in Ultra 4K or Night mode!
   const useComposer = Boolean(
     !inStudio
+    && !softwareRendererDetected
     && composer
     && bloomPass
-    && (
-      ((quality === 'ultra' || (quality === 'high' && timeOfDayId === 'night')) && bloomPass.strength > 0.02)
-      || (quality === 'medium' && softwareRendererDetected)
-    )
+    && ((quality === 'ultra' || (quality === 'high' && timeOfDayId === 'night')) && bloomPass.strength > 0.02)
   );
   if (useComposer) {
-    if (bloomPass) {
-      bloomPass.enabled = bloomPass.strength > 0.02;
-    }
-    if (fxaaPass) {
-      fxaaPass.enabled = Boolean(!renderer.capabilities.isWebGL2 || softwareRendererDetected);
-    }
+    if (bloomPass) bloomPass.enabled = bloomPass.strength > 0.02;
+    if (fxaaPass) fxaaPass.enabled = Boolean(!renderer.capabilities.isWebGL2);
     composer.render();
   } else {
     renderer.render(scene, camera);
@@ -1793,16 +1785,23 @@ function applyQuality(nextQuality) {
   const isHigh = quality === 'high';
   // 4 Game-Style Presets: sharp QHD+ resolution with 60 FPS GPU fillrate balance across Low Smooth -> Ultra 4K
   // ONLY Low Smooth uses dynamic CPU scaling on software renderers; Medium, High & Ultra 4K ALWAYS render at full 100%+ sharp resolution with real shadows & PBR!
-  const ratios = {
-    low: (softwareRendererDetected && !urlForcedQuality) ? 0.85 : Math.min(dpr, 1.0),
-    medium: Math.max(1.0, Math.min(dpr, 1.25)),
-    high: Math.max(1.0, Math.min(dpr, 1.50)),
-    ultra: Math.max(1.25, Math.min(dpr, 1.85)),
-  };
+  const ratios = softwareRendererDetected
+    ? {
+        low: Math.max(1.0, Math.min(dpr, 1.0)),
+        medium: Math.max(1.0, Math.min(dpr, 1.0)),
+        high: Math.max(1.0, Math.min(dpr, 1.0)),
+        ultra: Math.max(1.0, Math.min(dpr, 1.05)),
+      }
+    : {
+        low: Math.min(dpr, 1.0),
+        medium: Math.max(1.0, Math.min(dpr, 1.25)),
+        high: Math.max(1.0, Math.min(dpr, 1.50)),
+        ultra: Math.max(1.25, Math.min(dpr, 1.85)),
+      };
   const shadowSizes = { low: 1024, medium: 1536, high: 2048, ultra: 2048 };
   const useShadows = shadowsOverride === 'on'
     ? true
-    : (shadowsOverride === 'off' ? false : !(isLow && softwareRendererDetected));
+    : (shadowsOverride === 'off' ? false : (!isLow && !softwareRendererDetected));
   const activeRatio = ratios[quality] ?? ratios.high;
 
   renderer.setPixelRatio(activeRatio);
@@ -1829,7 +1828,7 @@ function applyQuality(nextQuality) {
   document.body.classList.toggle('low-perf-ui', isLow);
 
   if (!inStudio) {
-    const softFast = softwareRendererDetected && !urlForcedQuality && isLow;
+    const softFast = softwareRendererDetected && !urlForcedQuality;
     scene.fog.near = softFast ? 135 : (isLow ? 145 : (quality === 'medium' ? 180 : (isUltra ? 215 : 195)));
     scene.fog.far = softFast ? 330 : (isLow ? 340 : (quality === 'medium' ? 420 : (isUltra ? 495 : 460)));
     camera.far = softFast ? 375 : (isLow ? 390 : (quality === 'medium' ? 460 : (isUltra ? 535 : 500)));
@@ -1916,10 +1915,11 @@ function applyQuality(nextQuality) {
     }
   });
 
-  sceneMaterials?.setQualityMode?.(quality, isLow && softwareRendererDetected && !urlForcedQuality);
-  environment?.setQualityMode?.(quality);
-  environment?.tower?.setQualityMode?.(quality);
-  environment?.city?.refreshActiveChunks?.(playerPos.x, playerPos.z, quality);
+  sceneMaterials?.setQualityMode?.(quality, softwareRendererDetected);
+  const cpuTier = softwareRendererDetected ? 'low' : quality;
+  environment?.setQualityMode?.(cpuTier);
+  environment?.tower?.setQualityMode?.(cpuTier);
+  environment?.city?.refreshActiveChunks?.(playerPos.x, playerPos.z, cpuTier);
   if (Object.keys(characterActors).length) {
     for (const actor of Object.values(characterActors)) {
       actor?.setQualityMode?.(quality);
@@ -7280,7 +7280,7 @@ function animate() {
   });
   const delta = rawDelta * (gtaCharacterSwitch?.timeScale ?? 1.0) * (specialAbility?.timeScale ?? 1.0);
   const elapsed = clock.elapsedTime;
-  const isLow = quality === 'low';
+  const isLow = quality === 'low' || softwareRendererDetected;
 
   if (inStudio) {
     updateStudioCamera(rawDelta);
