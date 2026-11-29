@@ -864,21 +864,8 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
   refreshActiveChunks(TALTOLA_HOUSE_OFFSET.x, TALTOLA_HOUSE_OFFSET.z, 'high');
 
   function applyCityCollisions(pos, radius, footY = 0) {
-    // Allow full crossing across Khan Jahan Ali (Rupsha) Bridge (x up to 1668 around z = 795..845)!
-    const onRupshaBridgeAxis = pos.z >= 795 && pos.z <= 845;
-    if (!onRupshaBridgeAxis) {
-      clampToKhulnaBounds(pos, worldData.meta.bounds);
-    } else if (pos.x > 1668) {
-      pos.x = 1668;
-    }
-
+    clampToKhulnaBounds(pos, worldData.meta.bounds);
     cityBuildings.applyBuildingCollisions(pos, radius, footY);
-
-    // Allow swimming out into Rupsha River near ghats while preventing leaving world east edge
-    const maxEastX = onRupshaBridgeAxis ? 1668 : 1380;
-    if (pos.x > maxEastX) {
-      pos.x = maxEastX;
-    }
   }
 
   let cachedRoadCellKey = '';

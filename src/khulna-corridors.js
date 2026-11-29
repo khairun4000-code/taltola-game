@@ -6,6 +6,7 @@ import { buildBanglaTruck, buildCNGAuto } from './khulna-vehicles.js';
 import { decorateCorridorPole, addBigNetaWallPoster } from './khulna-street-props.js';
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
 import { buildKhanJahanAliBridge, sampleBridgeDeckY } from './khan-jahan-ali-bridge.js';
+import { buildEastRupshaVillage } from './east-rupsha-village.js';
 
 function seeded(seed = 7731) {
   let s = seed >>> 0;
@@ -814,17 +815,23 @@ function addUtilityPoleAndLamp(staticG, dynamicG, bank, px, pz, armDirX = 1, has
   const rb = thicknessMod === 2 ? 0.40 : (thicknessMod === 1 ? 0.22 : 0.090);
   const midR = (rt + rb) * 0.5 + 0.014;
   addCyl(staticG, rt, rb, 9.2, [px, 4.6, pz], bank.poleConcrete, 8);
-  // Concrete footing collar
-  addCyl(staticG, rb + 0.06, rb + 0.09, 0.34, [px, 0.17, pz], bank.dampPlinth, 8);
-  // Crossarm & ceramic insulators
-  addBox(staticG, [0.12, 0.12, 1.45], [px, 8.65, pz], bank.darkMetal);
+  // Stepped concrete footing collar + galvanized anchor flange & pole top cap
+  addCyl(staticG, rb + 0.06, rb + 0.11, 0.36, [px, 0.18, pz], bank.dampPlinth, 8);
+  addCyl(staticG, rb + 0.03, rb + 0.05, 0.10, [px, 0.41, pz], bank.darkMetal, 8);
+  addCyl(staticG, rt * 0.85, rt * 1.05, 0.16, [px, 9.26, pz], bank.darkMetal, 8);
+  // Crossarm with diagonal brace & ceramic insulators
+  addBox(staticG, [0.12, 0.12, 1.52], [px, 8.65, pz], bank.darkMetal);
+  addBox(staticG, [0.05, 0.05, 0.95], [px, 8.42, pz], bank.darkMetal, { rotX: 0.42 });
   for (const iz of [-0.56, 0, 0.56]) {
     addCyl(staticG, 0.06, 0.07, 0.18, [px, 8.80, pz + iz], bank.modernWhite, 6);
   }
-  // Curved LED cobra streetlamp arm reaching over the carriageway
-  addBox(staticG, [1.45, 0.07, 0.08], [px + armDirX * 0.72, 7.65, pz], bank.aluminum, { rotZ: armDirX * 0.14 });
-  addBox(staticG, [0.46, 0.11, 0.24], [px + armDirX * 1.42, 7.75, pz], bank.darkSlate);
-  addBox(dynamicG, [0.36, 0.05, 0.18], [px + armDirX * 1.42, 7.68, pz], bank.lampBulb, { castShadow: false });
+  // Braced curved LED cobra streetlamp gooseneck arm reaching cleanly over the carriageway
+  addCyl(staticG, rt + 0.045, rt + 0.045, 0.24, [px, 7.36, pz], bank.darkMetal, 8);
+  addBox(staticG, [0.76, 0.075, 0.075], [px + armDirX * 0.36, 7.56, pz], bank.aluminum, { rotZ: armDirX * 0.52 });
+  addBox(staticG, [0.78, 0.070, 0.070], [px + armDirX * 1.02, 7.82, pz], bank.aluminum, { rotZ: armDirX * 0.14 });
+  addBox(staticG, [0.72, 0.042, 0.042], [px + armDirX * 0.38, 7.28, pz], bank.darkMetal, { rotZ: armDirX * 0.62 });
+  addBox(staticG, [0.58, 0.11, 0.26], [px + armDirX * 1.42, 7.87, pz], bank.darkSlate, { rotZ: armDirX * -0.06 });
+  addBox(dynamicG, [0.42, 0.045, 0.18], [px + armDirX * 1.42, 7.80, pz], bank.lampBulb, { rotZ: armDirX * -0.06, castShadow: false });
 
   // Tangled black fiber cable coil hung at mid-pole
   const torus = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 6, 14), bank.darkSlate);
@@ -2452,47 +2459,136 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
 
   const hajiSlice = makeSlice('KhulnaSlice_HajiMohsin', 0, 0, 195);
   const rupshaSlice = makeSlice('KhulnaSlice_RupshaWaterfront', 1160, 320, 360);
-  const bridgeSlice = makeSlice('KhulnaSlice_KhanJahanAliBridge', 1395, 820, 680);
+  const bridgeSlice = makeSlice('KhulnaSlice_KhanJahanAliBridge', 1430, 758, 920);
+  const villageSlice = makeSlice('KhulnaSlice_EastRupshaVillage', 1970, 758, 720);
   const taltolaSlice = makeSlice('KhulnaSlice_TaltolaHouse', TALTOLA_HOUSE_OFFSET.x, TALTOLA_HOUSE_OFFSET.z, 255);
   const altapoleSlice = makeSlice('KhulnaSlice_AltapoleLane', 166, -408, 225);
   const circuitRoadsSlice = makeSlice('KhulnaSlice_CircuitStadiumRoads', -95, -735, 480);
 
   buildHajiMohsinCorridor(hajiSlice.staticG, hajiSlice.dynamicG, bank, m, helpers, hajiSlice.treesG);
   const riverVessels = buildRupshaWaterfrontCorridor(rupshaSlice.staticG, rupshaSlice.dynamicG, bank, m, helpers);
+
+  // Relocated inside Khulna city map at z = 758 (just ~112m south alongside Rupsha Ferry Ghat at z = 646!)
+  const BRIDGE_CENTER_X = 1395.0;
+  const BRIDGE_Z = 758.0;
+  const BRIDGE_SCALE = 0.96;
+  const BRIDGE_BASE_Y = -0.35;
+  const WEST_RAMP_X0 = 1048.0;
+  const WEST_DECK_X0 = BRIDGE_CENTER_X - 257.0 * BRIDGE_SCALE; // 1148.28
+  const EAST_DECK_X1 = BRIDGE_CENTER_X + 286.0 * BRIDGE_SCALE; // 1669.56
+  const EAST_RAMP_X1 = 1785.0;
+  const WEST_START_Y = BRIDGE_BASE_Y + sampleBridgeDeckY(-257) * BRIDGE_SCALE; // ~6.58m
+  const EAST_END_Y = BRIDGE_BASE_Y + sampleBridgeDeckY(286) * BRIDGE_SCALE;    // ~6.96m
+
+  function sampleRupshaCorridorY(x) {
+    if (x < WEST_DECK_X0) {
+      const t = Math.max(0, Math.min(1, (x - WEST_RAMP_X0) / (WEST_DECK_X0 - WEST_RAMP_X0)));
+      return 0.5 * (1 - Math.cos(Math.PI * t)) * WEST_START_Y;
+    }
+    if (x > EAST_DECK_X1) {
+      const t = Math.max(0, Math.min(1, (x - EAST_DECK_X1) / (EAST_RAMP_X1 - EAST_DECK_X1)));
+      return 0.5 * (1 + Math.cos(Math.PI * t)) * EAST_END_Y;
+    }
+    const localX = (x - BRIDGE_CENTER_X) / BRIDGE_SCALE;
+    return BRIDGE_BASE_Y + sampleBridgeDeckY(localX) * BRIDGE_SCALE;
+  }
+
+  function addBridgeRampLamp(staticG, dynamicG, lx, lz, facingZ) {
+    const baseY = sampleRupshaCorridorY(lx) + 0.92;
+    const poleH = 6.9;
+    addCyl(staticG, 0.16, 0.22, 0.36, [lx, baseY + 0.18, lz], bank.dampPlinth, 8);
+    addCyl(staticG, 0.13, 0.15, 0.12, [lx, baseY + 0.42, lz], bank.darkMetal, 8);
+    addCyl(staticG, 0.08, 0.12, poleH, [lx, baseY + poleH * 0.5 + 0.38, lz], bank.aluminum, 8);
+    addCyl(staticG, 0.11, 0.11, 0.22, [lx, baseY + poleH + 0.05, lz], bank.darkMetal, 8);
+    const dir = facingZ;
+    addBox(staticG, [0.065, 0.065, 0.95], [lx, baseY + poleH + 0.34, lz + dir * 0.44], bank.aluminum, { rotX: -dir * 0.44 });
+    addBox(staticG, [0.060, 0.060, 1.05], [lx, baseY + poleH + 0.62, lz + dir * 1.28], bank.aluminum, { rotX: -dir * 0.14 });
+    addBox(staticG, [0.24, 0.10, 0.52], [lx, baseY + poleH + 0.66, lz + dir * 1.82], bank.darkSlate, { rotX: dir * 0.06 });
+    addBox(dynamicG, [0.18, 0.045, 0.38], [lx, baseY + poleH + 0.60, lz + dir * 1.82], bank.lampBulb, { rotX: dir * 0.06, castShadow: false });
+  }
+
   const khanJahanAliBridge = buildKhanJahanAliBridge({
-    position: [1395, -0.35, 820],
-    scale: 0.96,
+    position: [BRIDGE_CENTER_X, BRIDGE_BASE_Y, BRIDGE_Z],
+    scale: BRIDGE_SCALE,
     shipTravelRangeZ: 210,
-    enableDeckTraffic: true,
+    enableDeckTraffic: false,
     enablePointLights: false,
   });
   bridgeSlice.dynamicG.add(khanJahanAliBridge.root);
 
-  // West Approach Highway Flyover Ramp connecting Khulna road network (x = 1052, y = 0) smoothly onto Khan Jahan Ali (Rupsha) Bridge (x = 1148.3, y = 6.58m)!
-  {
-    const rampX0 = 1052.0;
-    const rampX1 = 1149.0;
-    const rampY1 = -0.35 + sampleBridgeDeckY(-257) * 0.96; // ~6.58m
-    const rampLen = Math.hypot(rampX1 - rampX0, rampY1);
-    const rampSlope = Math.atan2(rampY1, rampX1 - rampX0);
-    const midX = (rampX0 + rampX1) * 0.5;
-    const midY = rampY1 * 0.5;
-    addBox(bridgeSlice.staticG, [rampLen, 0.85, 16.4], [midX, midY - 0.42, 820], bank.concrete, { rotZ: rampSlope, uvScale: 6.0 });
-    addBox(bridgeSlice.staticG, [rampLen, 0.08, 14.2], [midX, midY + 0.03, 820], m.road, { rotZ: rampSlope, uvScale: 8.0, castShadow: false });
-    addBox(bridgeSlice.staticG, [rampLen, 1.05, 0.42], [midX, midY + 0.52, 820 - 8.0], bank.colonialCream, { rotZ: rampSlope });
-    addBox(bridgeSlice.staticG, [rampLen, 1.05, 0.42], [midX, midY + 0.52, 820 + 8.0], bank.colonialCream, { rotZ: rampSlope });
-    for (let px = 1072; px <= 1140; px += 22) {
-      const t = (px - rampX0) / (rampX1 - rampX0);
-      const py = t * rampY1;
-      addBox(bridgeSlice.staticG, [2.2, py + 0.6, 1.8], [px, py * 0.5 - 0.3, 820 - 4.8], bank.concrete);
-      addBox(bridgeSlice.staticG, [2.2, py + 0.6, 1.8], [px, py * 0.5 - 0.3, 820 + 4.8], bank.concrete);
-    }
+  // Connect West Khulna City Roads (Shipyard Rd [986.5, 759.5] & Rupsha Ghat Rd [1169.3, 733.6]) directly onto Rupsha Bridge West Ramp!
+  addPitchRoadAlongPolyline(bridgeSlice.staticG, [[982.0, 760.5], [1015.0, 758.5], [WEST_RAMP_X0 + 2.5, BRIDGE_Z]], 7.1, m.road, 0.015);
+  addPitchRoadAlongPolyline(bridgeSlice.staticG, [[1170.0, 733.6], [1110.0, 735.0], [1052.0, 742.0], [WEST_RAMP_X0 + 1.0, BRIDGE_Z]], 5.4, m.road, 0.014);
+  addPitchJunctionDisc(bridgeSlice.staticG, 988.0, 759.5, 9.6, m.road, 0.016);
+  addPitchJunctionDisc(bridgeSlice.staticG, WEST_RAMP_X0 + 1.0, BRIDGE_Z, 8.2, m.road, 0.016);
+  addPitchJunctionDisc(bridgeSlice.staticG, 1170.0, 733.6, 8.0, m.road, 0.015);
+  // Dashed lane divider lines along Khulna-Bridge West Connector
+  for (let wx = 992; wx <= 1042; wx += 7.5) {
+    addBox(bridgeSlice.staticG, [3.6, 0.016, 0.18], [wx, 0.025, BRIDGE_Z], bank.creamTrim, { castShadow: false });
   }
+  // Overhead directional gantry marking the Khulna Bridge Entrance
+  for (const sz of [-7.6, 7.6]) {
+    addCyl(bridgeSlice.staticG, 0.24, 0.30, 6.4, [1032, 3.2, BRIDGE_Z + sz], bank.darkMetal, 8);
+  }
+  addBox(bridgeSlice.staticG, [0.42, 0.42, 16.0], [1032, 6.25, BRIDGE_Z], bank.darkMetal);
+  addIlluminatedSign(bridgeSlice.dynamicG, bank, {
+    title: 'খুলনা ↔ খান জাহান আলী (রূপসা) সেতু · পূর্ব রূপসা ও মোংলা',
+    subtitle: 'KHAN JAHAN ALI BRIDGE · TO RUPSHA EAST BANK & RURAL VILLAGE',
+    bg: '#064e3b',
+    accent: '#fde047',
+  }, [1032, 5.45, BRIDGE_Z], -Math.PI * 0.5, 10.5, 1.45);
+
+  // Smooth Cosine S-Curve West & East Highway Flyover Ramps + Parapet Guardrails + Grounded Arched Whip Lamps
+  const buildSmoothBridgeRamp = (x0, x1, segs, getHalfW) => {
+    for (let i = 0; i < segs; i++) {
+      const xa = x0 + ((i / segs) * (x1 - x0));
+      const xb = x0 + (((i + 1) / segs) * (x1 - x0));
+      const ya = sampleRupshaCorridorY(xa);
+      const yb = sampleRupshaCorridorY(xb);
+      const xm = (xa + xb) * 0.5;
+      const ym = (ya + yb) * 0.5;
+      const dx = xb - xa;
+      const dy = yb - ya;
+      const segLen = Math.hypot(dx, dy) + 0.25;
+      const slopeZ = Math.atan2(dy, dx);
+      const hw = getHalfW(xm);
+      addBox(bridgeSlice.staticG, [segLen, 0.90, hw * 2.15], [xm, ym - 0.46, BRIDGE_Z], bank.concrete, { rotZ: slopeZ, uvScale: 6.0 });
+      addBox(bridgeSlice.staticG, [segLen + 0.08, 0.09, hw * 1.92], [xm, ym - 0.015, BRIDGE_Z], m.road, { rotZ: slopeZ, uvScale: 8.0, castShadow: false });
+      addBox(bridgeSlice.staticG, [segLen * 0.56, 0.02, 0.16], [xm, ym + 0.04, BRIDGE_Z], bank.creamTrim, { rotZ: slopeZ, castShadow: false });
+      for (const sz of [-1, 1]) {
+        addBox(bridgeSlice.staticG, [segLen, 0.96, 0.42], [xm, ym + 0.46, BRIDGE_Z + sz * (hw + 0.12)], bank.colonialCream, { rotZ: slopeZ });
+      }
+      if (i % 2 === 1 && ym > 0.65) {
+        addBox(bridgeSlice.staticG, [2.0, ym + 0.8, 1.8], [xm, ym * 0.5 - 0.35, BRIDGE_Z - Math.max(4.4, hw * 0.55)], bank.concrete);
+        addBox(bridgeSlice.staticG, [2.0, ym + 0.8, 1.8], [xm, ym * 0.5 - 0.35, BRIDGE_Z + Math.max(4.4, hw * 0.55)], bank.concrete);
+      }
+    }
+  };
+
+  buildSmoothBridgeRamp(WEST_RAMP_X0, WEST_DECK_X0, 10, () => 7.45);
+  buildSmoothBridgeRamp(EAST_DECK_X1, EAST_RAMP_X1, 12, (wx) => {
+    const t = Math.max(0, Math.min(1, (wx - EAST_DECK_X1) / 48.0));
+    return 13.8 - 6.6 * t; // tapers seamlessly from wide East Toll Plaza (13.8m) to East Highway (7.2m)
+  });
+
+  for (let px = WEST_RAMP_X0 + 14; px <= WEST_DECK_X0 - 12; px += 24) {
+    addBridgeRampLamp(bridgeSlice.staticG, bridgeSlice.dynamicG, px, BRIDGE_Z - 7.45, 1);
+    addBridgeRampLamp(bridgeSlice.staticG, bridgeSlice.dynamicG, px, BRIDGE_Z + 7.45, -1);
+  }
+  for (let px = EAST_DECK_X1 + 16; px <= EAST_RAMP_X1 - 16; px += 24) {
+    const t = Math.max(0, Math.min(1, (px - EAST_DECK_X1) / 48.0));
+    const hw = 13.6 - 6.4 * t;
+    addBridgeRampLamp(bridgeSlice.staticG, bridgeSlice.dynamicG, px, BRIDGE_Z - hw, 1);
+    addBridgeRampLamp(bridgeSlice.staticG, bridgeSlice.dynamicG, px, BRIDGE_Z + hw, -1);
+  }
+
+  const eastVillage = buildEastRupshaVillage(villageSlice.staticG, villageSlice.dynamicG, villageSlice.treesG, bank, m, helpers);
+
   buildTaltolaNeighborhoodCorridor(taltolaSlice.staticG, taltolaSlice.dynamicG, bank, m, helpers, taltolaSlice.treesG);
   buildAltapoleLaneCorridor(altapoleSlice.staticG, altapoleSlice.dynamicG, bank, m, helpers, altapoleSlice.treesG);
   buildCircuitStadiumRoadNetwork(circuitRoadsSlice.staticG, circuitRoadsSlice.dynamicG, bank, m, helpers, circuitRoadsSlice.treesG);
 
-  const slices = [hajiSlice, rupshaSlice, bridgeSlice, taltolaSlice, altapoleSlice, circuitRoadsSlice];
+  const slices = [hajiSlice, rupshaSlice, bridgeSlice, villageSlice, taltolaSlice, altapoleSlice, circuitRoadsSlice];
   for (const s of slices) {
     mergeCorridorStatic(s.staticG);
     if (s !== rupshaSlice && s !== bridgeSlice) mergeCorridorStatic(s.dynamicG);
@@ -2509,28 +2605,54 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
     }
   }
 
+  function getBridgeHalfWidthAtX(x) {
+    if (x >= 1602.0 && x <= EAST_DECK_X1 + 1.5) return 14.5; // Wide East Toll Plaza
+    if (x > EAST_DECK_X1 + 1.5 && x < EAST_DECK_X1 + 50.0) {
+      const t = (x - (EAST_DECK_X1 + 1.5)) / 48.5;
+      return 14.5 - 6.7 * t;
+    }
+    return 7.85;
+  }
+
   function getGroundHeight(pos) {
     if (!pos) return 0;
-    // Walkable & Drivable Khan Jahan Ali (Rupsha) Bridge + West Approach Flyover Ramp (z ∈ [810.5, 829.5], x ∈ [1052, 1669.5])
-    if (pos.z >= 810.5 && pos.z <= 829.5 && pos.x >= 1052.0 && pos.x <= 1669.5) {
-      const westStartY = -0.35 + sampleBridgeDeckY(-257) * 0.96; // ~6.58m
-      if (pos.x < 1148.32) {
-        const t = Math.max(0, Math.min(1, (pos.x - 1052.0) / (1148.32 - 1052.0)));
-        return t * westStartY;
+    if (pos.x >= WEST_RAMP_X0 && pos.x <= EAST_RAMP_X1) {
+      const halfW = getBridgeHalfWidthAtX(pos.x);
+      if (Math.abs(pos.z - BRIDGE_Z) <= halfW) {
+        // Ignore high central river span ONLY if explicitly swimming down in the Rupsha River below the bridge
+        const onHighRiverSpan = pos.x > WEST_DECK_X0 + 25.0 && pos.x < EAST_DECK_X1 - 65.0;
+        if (onHighRiverSpan && typeof pos.y === 'number' && pos.y < 2.2) return 0;
+        return sampleRupshaCorridorY(pos.x);
       }
-      const localX = (pos.x - 1395.0) / 0.96;
-      return -0.35 + sampleBridgeDeckY(localX) * 0.96;
     }
     return 0;
   }
 
-  function applyCollisions(pos, radius = 0.34, footY = 0) {
+  function applyCollisions(pos, radius = 0.34, footY = 0, isVehicle = false) {
     if (!pos) return;
-    // Side parapet guardrails along Khan Jahan Ali (Rupsha) Bridge & Approach Ramp when up on the bridge deck
-    if (pos.x >= 1055.0 && pos.x <= 1669.5 && pos.z >= 808.0 && pos.z <= 832.0 && footY > 1.2) {
-      if (pos.z < 811.4 + radius && pos.z > 809.5) pos.z = 811.4 + radius;
-      if (pos.z > 828.6 - radius && pos.z < 830.5) pos.z = 828.6 - radius;
+    // Rupsha Bridge parapets/guardrails & solid ramp embankments along z = 758
+    if (pos.x >= WEST_RAMP_X0 && pos.x <= EAST_RAMP_X1) {
+      const dzFromCenter = pos.z - BRIDGE_Z;
+      const fullHalfW = getBridgeHalfWidthAtX(pos.x);
+      if (Math.abs(dzFromCenter) < fullHalfW + radius + 2.0) {
+        const deckY = sampleRupshaCorridorY(pos.x);
+        if (footY >= deckY - 1.35) {
+          // Up on deck/ramps: vehicles stay strictly on asphalt inside concrete barriers (~5.08m), pedestrians can walk sidewalk (~7.45m)
+          const isTollOrEastRamp = pos.x >= 1604.0 && pos.x <= EAST_RAMP_X1;
+          const guardHalf = isTollOrEastRamp
+            ? Math.max(5.2, fullHalfW - 0.85)
+            : (isVehicle && pos.x >= WEST_DECK_X0 - 2.0 && pos.x <= 1604.0 ? 5.08 : fullHalfW - 0.55);
+          if (dzFromCenter < -guardHalf + radius) pos.z = BRIDGE_Z - guardHalf + radius;
+          else if (dzFromCenter > guardHalf - radius) pos.z = BRIDGE_Z + guardHalf - radius;
+        } else if (pos.x < WEST_DECK_X0 || pos.x > EAST_DECK_X1) {
+          // On ground beside approach ramp: block clipping sideways into raised solid concrete ramp wall
+          if (deckY > 0.75 && Math.abs(dzFromCenter) < fullHalfW + radius) {
+            pos.z = BRIDGE_Z + Math.sign(dzFromCenter || 1) * (fullHalfW + radius);
+          }
+        }
+      }
     }
+    eastVillage.applyCollisions(pos, radius, footY);
   }
 
   return {

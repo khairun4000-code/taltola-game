@@ -2008,8 +2008,9 @@ function syncCarHUD() {
     const isRick = Boolean(activeCar.state.isRickshaw);
     const isBicycle = Boolean(activeCar.state.isBicycle);
     const isVan = Boolean(activeCar.state.isVan);
+    const isBus = Boolean(activeCar.state.isBus);
     const isBike = Boolean(activeCar.state.isBike);
-    const isPass = isRick && activeCar.state.rideSeat === 'passenger';
+    const isPass = (isRick || isBus) && activeCar.state.rideSeat === 'passenger';
     if (carBadgeEl) {
       let nextBadge = '';
       if (isRick) {
@@ -2022,6 +2023,8 @@ function syncCarHUD() {
             : (stR.standingPedal
               ? `${pedLabel} · STANDING SPRINT (${Math.ceil(stR.boostStamina)}s)`
               : `${pedLabel} · SPRINT READY [SHIFT]`));
+      } else if (isBus && isPass) {
+        nextBadge = `HANIF AC COACH · PASSENGER SEAT (${activeCar.state.passengerSeatIndex + 1}/6)`;
       } else {
         nextBadge = activeCar.state.badge;
       }
@@ -2030,19 +2033,21 @@ function syncCarHUD() {
         carBadgeEl.textContent = nextBadge;
       }
     }
-    if (carSeatBtn) carSeatBtn.classList.toggle('hidden', !isRick);
-    if (carHudDoorsEl) carHudDoorsEl.classList.toggle('hidden', isRick || isBike);
-    if (carSeatLabelEl && isRick) {
+    if (carSeatBtn) carSeatBtn.classList.toggle('hidden', !isRick && !isBus);
+    if (carHudDoorsEl) carHudDoorsEl.classList.toggle('hidden', isRick || isBike || isBus);
+    if (carSeatLabelEl && (isRick || isBus)) {
       const nextSeatLabel = isPass
-        ? (isVan ? `CORNER ${activeCar.state.passengerSeatIndex + 1}/4` : (isBicycle ? 'RIDER SEAT' : 'DRIVER SEAT'))
-        : (isVan ? 'BACK SEATS (4)' : (isBicycle ? 'BACK SEAT' : 'PASSENGER SEAT'));
+        ? (isBus
+          ? `SEAT ${activeCar.state.passengerSeatIndex + 1}/6`
+          : (isVan ? `CORNER ${activeCar.state.passengerSeatIndex + 1}/4` : (isBicycle ? 'RIDER SEAT' : 'DRIVER SEAT')))
+        : (isBus ? 'PASSENGER (6 SEATS)' : (isVan ? 'BACK SEATS (4)' : (isBicycle ? 'BACK SEAT' : 'PASSENGER SEAT')));
       if (nextSeatLabel !== lastCarSeatLabelText) {
         lastCarSeatLabelText = nextSeatLabel;
         carSeatLabelEl.textContent = nextSeatLabel;
       }
     }
     if (carCamLabelEl) {
-      const camNames = { chase: '3RD PERSON', hood: 'HOOD CAM', pov: 'POV CAM', front: 'FRONT CAM' };
+      const camNames = { chase: '3RD PERSON', interior: 'CABIN VIEW', hood: 'HOOD CAM', pov: 'POV CAM', front: 'FRONT CAM' };
       const nextCamLabel = isRick ? 'CAMERA' : (camNames[activeCar.state.cameraMode] || '3RD PERSON');
       if (nextCamLabel !== lastCarCamLabelText) {
         lastCarCamLabelText = nextCamLabel;
@@ -2350,7 +2355,7 @@ function updateVehicleTransition(delta) {
         carOrbitPitch = 0.22;
         carOrbitLastMove = 0;
         carChaseHeading = st.heading;
-        car.enterCar('driver');
+        car.enterCar(vt.seatMode || 'driver', vt.passengerSeatIndex);
         playerPos.set(st.pos.x, st.pos.y + EYE_HEIGHT, st.pos.z);
         camera.position.set(st.pos.x - sinH * st.camBack, st.pos.y + st.camHeight, st.pos.z - cosH * st.camBack);
         camera.lookAt(st.pos.x + sinH * 4.5, st.pos.y + 1.05, st.pos.z + cosH * 4.5);
@@ -4069,10 +4074,15 @@ function warpToLandmark(lm, lockControls = false) {
     lx = 40.0;
     lz = -548.0;
   } else if (lm.id === 'rupsha_bridge') {
-    sx = 1175.0;
-    sz = 820.0;
+    sx = 1110.0;
+    sz = 758.0;
     lx = 1395.0;
-    lz = 820.0;
+    lz = 758.0;
+  } else if (lm.id === 'east_rupsha_village') {
+    sx = 1835.0;
+    sz = 758.0;
+    lx = 1960.0;
+    lz = 758.0;
   }
 
   if (activeCar) {
@@ -4308,6 +4318,18 @@ carSeatBtn?.addEventListener('click', (e) => {
       activeCar.setPassengerSeatIndex?.(0);
       activeCar.toggleRideSeat();
     } else if (activeCar.state.passengerSeatIndex < 3) {
+      activeCar.cyclePassengerSeat?.();
+    } else {
+      activeCar.toggleRideSeat();
+    }
+    syncCarHUD();
+    updateHUDPrompt();
+  } else if (activeCar?.state.isBus) {
+    if (activeCar.state.rideSeat === 'driver') {
+      activeCar.setPassengerSeatIndex?.(0);
+      activeCar.toggleRideSeat();
+      gtaPhoneUI?.showToast?.('🚌 Hanif AC Coach · Passenger Seat 1/6 ([1-6] Switch · [V] Cam)');
+    } else if (activeCar.state.passengerSeatIndex < 5) {
       activeCar.cyclePassengerSeat?.();
     } else {
       activeCar.toggleRideSeat();
@@ -4655,9 +4677,12 @@ window.addEventListener('keydown', (event) => {
     const curCar = getDrivingCar();
     if (!curCar) {
       const nearCar = findNearestEnterableCar(playerPos);
-      if (nearCar?.state.isRickshaw) {
+      if (nearCar?.state.isRickshaw || nearCar?.state.isBus) {
         event.preventDefault();
         toggleCarDriving(nearCar, 'passenger');
+        if (nearCar.state.isBus) {
+          gtaPhoneUI?.showToast?.('🚌 Hanif AC Coach Passenger · [1-6] Window Seats · [V] Cam · [F] Drive · [G] Exit');
+        }
         return;
       }
     }
@@ -4711,6 +4736,46 @@ window.addEventListener('keydown', (event) => {
           activeCar.toggleRideSeat();
           syncCarHUD();
           updateHUDPrompt();
+        } else {
+          toggleCarDriving();
+        }
+        return;
+      }
+    } else if (activeCar.state.isBus) {
+      if (activeCar.state.rideSeat === 'passenger' && !event.repeat) {
+        const busSeatKeyMap = {
+          Digit1: 0, Numpad1: 0, Digit2: 1, Numpad2: 1,
+          Digit3: 2, Numpad3: 2, Digit4: 3, Numpad4: 3,
+          Digit5: 4, Numpad5: 4, Digit6: 5, Numpad6: 5,
+        };
+        if (event.code in busSeatKeyMap) {
+          event.preventDefault();
+          activeCar.setPassengerSeatIndex?.(busSeatKeyMap[event.code]);
+          syncCarHUD();
+          updateHUDPrompt();
+          return;
+        }
+      }
+      if (event.code === 'KeyF' && !event.repeat) {
+        event.preventDefault();
+        if (activeCar.state.rideSeat === 'passenger') {
+          activeCar.toggleRideSeat();
+          syncCarHUD();
+          updateHUDPrompt();
+          gtaPhoneUI?.showToast?.('🚌 Switched to Hanif Coach Driver Seat');
+        } else {
+          toggleCarDriving();
+        }
+        return;
+      }
+      if (event.code === 'KeyG' && !event.repeat) {
+        event.preventDefault();
+        if (activeCar.state.rideSeat === 'driver') {
+          activeCar.setPassengerSeatIndex?.(0);
+          activeCar.toggleRideSeat();
+          syncCarHUD();
+          updateHUDPrompt();
+          gtaPhoneUI?.showToast?.('🚌 Hanif AC Coach Passenger · [1-6] Window Seats · [V] Cam · [F] Drive · [G] Exit');
         } else {
           toggleCarDriving();
         }
@@ -5969,6 +6034,10 @@ function updateHUDPrompt(force = true) {
       zone = environment.landmarks.judgeCourt.getZoneName(x, z, footY);
     } else if (environment?.landmarks?.satrastaMore?.getZoneName?.(x, z, footY)) {
       zone = environment.landmarks.satrastaMore.getZoneName(x, z, footY);
+    } else if (x >= 1048 && x <= 1785 && Math.abs(z - 758) <= 16 && footY > 1.0) {
+      zone = 'KHAN JAHAN ALI (RUPSHA) BRIDGE · রূপসা সেতু';
+    } else if (x >= 1785) {
+      zone = 'PURBO RUPSHA VILLAGE · পূর্ব রূপসা টিনের পাড়া';
     } else if (Math.abs(x) < 35 && Math.abs(z) < 42) {
       zone = 'HAJI MOHSIN ROAD · KHULNA';
     } else {

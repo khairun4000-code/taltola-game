@@ -280,14 +280,19 @@ function buildNeighbourhood(parent, m) {
 function buildUtilities(parent, m, wireParent = parent, taltolaWireParent = wireParent) {
   const poleMaterial = new THREE.MeshStandardMaterial({ color: 0x9a998b, roughness: 0.88, metalness: 0.04 });
   for (const z of [-16, 17]) {
+    cylinder(parent, 0.22, 0.27, 0.42, [-2.42, 0.08, z], m.concrete, 8);
+    cylinder(parent, 0.18, 0.21, 0.14, [-2.42, 0.34, z], m.darkMetal, 8);
     cylinder(parent, 0.105, 0.17, 9.6, [-2.42, 4.45, z], poleMaterial, 12);
+    cylinder(parent, 0.16, 0.16, 0.24, [-2.42, 7.48, z], m.darkMetal, 10);
     box(parent, [0.14, 0.12, 2.0], [-2.42, 8.65, z], m.darkMetal);
     for (const offset of [-0.75, -0.25, 0.25, 0.75]) {
       cylinder(parent, 0.045, 0.05, 0.18, [-2.42, 8.79, z + offset], m.lamp, 8);
     }
-    rodBetween(parent, [-2.42, 7.5, z], [-2.0, 7.8, z], 0.045, m.darkMetal);
-    rodBetween(parent, [-2.0, 7.8, z], [-1.82, 7.8, z + 0.5], 0.04, m.darkMetal);
-    box(parent, [0.22, 0.09, 0.5], [-1.82, 7.77, z + 0.55], m.darkMetal);
+    rodBetween(parent, [-2.42, 7.45, z], [-1.98, 7.78, z + 0.18], 0.042, m.darkMetal);
+    rodBetween(parent, [-1.98, 7.78, z + 0.18], [-1.72, 7.86, z + 0.48], 0.036, m.darkMetal);
+    rodBetween(parent, [-2.42, 7.05, z], [-1.98, 7.72, z + 0.18], 0.022, m.darkMetal);
+    box(parent, [0.28, 0.11, 0.56], [-1.68, 7.85, z + 0.52], m.darkMetal);
+    box(parent, [0.18, 0.04, 0.40], [-1.68, 7.79, z + 0.52], m.lamp, { castShadow: false });
   }
   for (let i = 0; i < 5; i++) {
     const x = -2.47 + i * 0.065;

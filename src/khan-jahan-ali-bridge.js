@@ -3,37 +3,24 @@ import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { mergeStaticMeshes } from './scene-utils.js';
 
 /**
- * Exact arched road-deck height profile Y(localX) sampled from
- * `Bridge_Deck_Asphalt_SV` inside `public/assets/khan_jahan_ali_bridge.glb`.
+ * Exact arched road-deck height profile Y(localX) raycasted directly from
+ * `KhanJahanAliBridge_Bridge_Deck_Asphalt_SV` inside `public/assets/khan_jahan_ali_bridge.glb`.
  */
 const DECK_PROFILE = [
-  [-257, 7.22],
-  [-240, 7.86],
-  [-220, 10.06],
-  [-200, 12.59],
-  [-180, 14.13],
-  [-160, 14.78],
-  [-140, 15.46],
-  [-120, 16.04],
-  [-100, 16.53],
-  [-80, 16.92],
-  [-60, 17.21],
-  [-40, 17.40],
-  [-20, 17.50],
-  [0, 17.51],
-  [20, 17.50],
-  [40, 17.40],
-  [60, 17.21],
-  [80, 16.92],
-  [100, 16.53],
-  [120, 16.04],
-  [140, 15.46],
-  [160, 14.78],
-  [180, 14.08],
-  [200, 11.73],
-  [220, 8.64],
-  [240, 7.62],
-  [286, 7.62],
+  [-257, 7.219], [-245, 7.219], [-241, 7.272], [-237, 7.425], [-233, 7.650],
+  [-229, 7.944], [-225, 8.316], [-221, 8.737], [-217, 9.201], [-213, 9.674],
+  [-209, 10.197], [-205, 10.700], [-201, 11.230], [-197, 11.740], [-193, 12.232],
+  [-189, 12.697], [-185, 13.121], [-181, 13.463], [-177, 13.770], [-173, 14.008],
+  [-169, 14.160], [-165, 14.213], [-161, 14.372], [-153, 14.677], [-145, 14.976],
+  [-137, 15.241], [-129, 15.499], [-121, 15.737], [-113, 15.956], [-105, 16.169],
+  [-97, 16.361], [-85, 16.633], [-73, 16.871], [-61, 17.050], [-45, 17.262],
+  [-33, 17.375], [-17, 17.481], [-13, 17.494], [15, 17.494], [23, 17.441],
+  [39, 17.335], [55, 17.130], [71, 16.911], [87, 16.593], [99, 16.321],
+  [111, 16.009], [123, 15.672], [135, 15.307], [147, 14.895], [159, 14.452],
+  [167, 14.160], [171, 14.008], [175, 13.716], [179, 13.293], [183, 12.770],
+  [187, 12.184], [191, 11.561], [195, 10.903], [199, 10.266], [203, 9.626],
+  [207, 9.043], [211, 8.533], [215, 8.113], [219, 7.823], [223, 7.650],
+  [227, 7.617], [286, 7.617],
 ];
 
 export function sampleBridgeDeckY(localX) {
@@ -308,7 +295,7 @@ export function buildKhanJahanAliBridge(options = {}) {
     scale = 0.72,
     rotationY = 0,
     shipTravelRangeZ = 155,
-    enableDeckTraffic = true,
+    enableDeckTraffic = false,
     enablePointLights = true,
     glbUrl = './assets/khan_jahan_ali_bridge.glb',
   } = options;
@@ -384,12 +371,49 @@ export function buildKhanJahanAliBridge(options = {}) {
     nightSprites.push({ mat, day: dayOpacity, night: nightOpacity });
   }
 
-  // CobraHead streetlamp warm golden halos spaced along both sides of the arched deck
-  for (let lx = -220; lx <= 220; lx += 36) {
+  // Sculpted cast-steel pedestal bases & parapet clamps anchoring every bridge whip-pole onto the parapet ledge (zero floating bases!)
+  const poleBaseGeo = new THREE.CylinderGeometry(0.20, 0.28, 0.42, 8);
+  const poleFlangeGeo = new THREE.CylinderGeometry(0.16, 0.21, 0.24, 8);
+  const poleCollarGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.26, 8);
+  const poleBracketGeo = new THREE.BoxGeometry(0.16, 0.14, 0.34);
+  const bridgePoleMat = new THREE.MeshStandardMaterial({ color: 0x9aa4b2, metalness: 0.72, roughness: 0.28 });
+  const poleXCoords = [];
+  for (let px = -240; px <= 210; px += 25) poleXCoords.push(px);
+  const poleTotal = poleXCoords.length * 2;
+  const plinthInst = new THREE.InstancedMesh(poleBaseGeo, shipMats.steelGrey, poleTotal);
+  const flangeInst = new THREE.InstancedMesh(poleFlangeGeo, bridgePoleMat, poleTotal);
+  const collarInst = new THREE.InstancedMesh(poleCollarGeo, bridgePoleMat, poleTotal);
+  const braceInst = new THREE.InstancedMesh(poleBracketGeo, shipMats.steelGrey, poleTotal);
+  const pDummy = new THREE.Object3D();
+  let pIdx = 0;
+  for (const px of poleXCoords) {
+    const dy = sampleBridgeDeckY(px);
+    for (const sz of [-1, 1]) {
+      const pz = sz * 8.00;
+      pDummy.position.set(px, dy + 0.92, pz);
+      pDummy.rotation.set(0, 0, 0);
+      pDummy.updateMatrix();
+      plinthInst.setMatrixAt(pIdx, pDummy.matrix);
+      pDummy.position.set(px, dy + 1.22, pz);
+      pDummy.updateMatrix();
+      flangeInst.setMatrixAt(pIdx, pDummy.matrix);
+      pDummy.position.set(px, dy + 3.25, pz);
+      pDummy.updateMatrix();
+      collarInst.setMatrixAt(pIdx, pDummy.matrix);
+      pDummy.position.set(px, dy + 2.15, pz - sz * 0.16);
+      pDummy.updateMatrix();
+      braceInst.setMatrixAt(pIdx, pDummy.matrix);
+      pIdx++;
+    }
+  }
+  effectsGroup.add(plinthInst, flangeInst, collarInst, braceInst);
+
+  // CobraHead streetlamp warm golden halos exact-aligned under every real 3D cobrahead LED fixture (z = ±5.28, x = -238..+212 step 25)
+  for (let lx = -238; lx <= 212; lx += 25) {
     const deckY = sampleBridgeDeckY(lx);
-    const lampY = deckY + 8.6;
-    addGlowHalo(lx, lampY, -7.8, 0xffd27d, 9.5, 0.0, 0.72);
-    addGlowHalo(lx, lampY, 7.8, 0xffd27d, 9.5, 0.0, 0.72);
+    const lampY = deckY + 8.65;
+    addGlowHalo(lx, lampY, -5.28, 0xffd27d, 8.2, 0.0, 0.72);
+    addGlowHalo(lx, lampY, 5.28, 0xffd27d, 8.2, 0.0, 0.72);
   }
   // Red river pier navigation beacon halos & green main shipping channel beacon halos
   for (const px of [-102, -68, 68, 100]) {

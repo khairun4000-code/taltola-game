@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { applyWireWindShader } from './aaa-shaders.js';
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
 
@@ -495,18 +496,60 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
     }
   }
 
+  function buildMergedPart(parts) {
+    const prepped = parts.map((g) => (g.index ? g.toNonIndexed() : g));
+    const merged = mergeGeometries(prepped, false);
+    for (const g of prepped) g.dispose();
+    return merged;
+  }
+
+  function makeRodGeo(ax, ay, az, bx, by, bz, rTop, rBot = rTop, segs = 7) {
+    const a = new THREE.Vector3(ax, ay, az);
+    const b = new THREE.Vector3(bx, by, bz);
+    const dir = b.clone().sub(a);
+    const g = new THREE.CylinderGeometry(rTop, rBot, dir.length(), segs);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
+    g.translate((ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5);
+    return g;
+  }
+
   const MAX_POLES = 560;
-  // Base cylinder scaled from 0.42x (slim steel pole) to 1.85x (thick heavy concrete pole)!
-  const poleGeo = new THREE.CylinderGeometry(0.145, 0.21, 8.4, 8);
-  poleGeo.translate(0, 4.2, 0);
+  // Detailed utility pole: chamfered concrete base collar + bolted steel flange + tapered shaft + upper band & top cap
+  const pBase = new THREE.CylinderGeometry(0.245, 0.305, 0.42, 8); pBase.translate(0, 0.21, 0);
+  const pCollar = new THREE.CylinderGeometry(0.225, 0.245, 0.12, 8); pCollar.translate(0, 0.48, 0);
+  const pShaft = new THREE.CylinderGeometry(0.145, 0.21, 8.42, 8); pShaft.translate(0, 4.21, 0);
+  const pCap = new THREE.CylinderGeometry(0.105, 0.16, 0.18, 8); pCap.translate(0, 8.50, 0);
+  const poleGeo = buildMergedPart([pBase, pCollar, pShaft, pCap]);
   const poleInst = new THREE.InstancedMesh(poleGeo, assets.poleMat, MAX_POLES);
   poleInst.frustumCulled = false;
 
-  const armGeo = new THREE.BoxGeometry(1.45, 0.08, 0.08);
+  // Crossarm with diagonal brace & 3 ceramic insulators (merged cleanly)
+  const aBeam = new THREE.BoxGeometry(1.52, 0.08, 0.08);
+  const aBrL = makeRodGeo(-0.56, 0.0, 0, 0, -0.34, 0, 0.022);
+  const aBrR = makeRodGeo(0.56, 0.0, 0, 0, -0.34, 0, 0.022);
+  const aIns1 = new THREE.CylinderGeometry(0.045, 0.055, 0.14, 6); aIns1.translate(-0.62, 0.10, 0);
+  const aIns2 = new THREE.CylinderGeometry(0.045, 0.055, 0.14, 6); aIns2.translate(0, 0.10, 0);
+  const aIns3 = new THREE.CylinderGeometry(0.045, 0.055, 0.14, 6); aIns3.translate(0.62, 0.10, 0);
+  const armGeo = buildMergedPart([aBeam, aBrL, aBrR, aIns1, aIns2, aIns3]);
   const armInst = new THREE.InstancedMesh(armGeo, assets.steelMat, MAX_POLES);
   armInst.frustumCulled = false;
 
-  const lampGeo = new THREE.BoxGeometry(0.55, 0.09, 0.24);
+  // Arched Gooseneck Streetlamp Bracket + Clamp Band + Sculpted Cobrahead Luminaire Hood (-X points out toward street!)
+  const bClamp = new THREE.CylinderGeometry(0.125, 0.135, 0.26, 8); bClamp.translate(0, 7.38, 0);
+  const bSeg1 = makeRodGeo(0.0, 7.40, 0, -0.34, 7.74, 0, 0.042, 0.045, 7);
+  const bSeg2 = makeRodGeo(-0.34, 7.74, 0, -0.82, 8.02, 0, 0.040, 0.042, 7);
+  const bSeg3 = makeRodGeo(-0.82, 8.02, 0, -1.24, 8.10, 0, 0.038, 0.040, 7);
+  const bStrut = makeRodGeo(0.0, 7.05, 0, -0.64, 7.88, 0, 0.022, 0.024, 6);
+  const bHood = new THREE.BoxGeometry(0.64, 0.11, 0.28); bHood.rotateZ(0.09); bHood.translate(-1.42, 8.09, 0);
+  const bRim = new THREE.BoxGeometry(0.56, 0.05, 0.30); bRim.rotateZ(0.09); bRim.translate(-1.43, 8.06, 0);
+  const bracketGeo = buildMergedPart([bClamp, bSeg1, bSeg2, bSeg3, bStrut, bHood, bRim]);
+  const bracketInst = new THREE.InstancedMesh(bracketGeo, assets.steelMat, MAX_POLES);
+  bracketInst.frustumCulled = false;
+
+  // Flush Emissive LED Optic Diffuser tucked inside underside of cobrahead hood (-1.43, 8.025, 0)
+  const lampGeo = new THREE.BoxGeometry(0.46, 0.045, 0.22);
+  lampGeo.rotateZ(0.09);
+  lampGeo.translate(-1.43, 8.025, 0);
   const lampInst = new THREE.InstancedMesh(lampGeo, assets.lampGlowMat, MAX_POLES);
   lampInst.frustumCulled = false;
 
@@ -545,13 +588,14 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
   const wireLines = new THREE.LineSegments(wireGeom, assets.wireMat);
   wireLines.frustumCulled = false;
 
-  group.add(poleInst, armInst, lampInst, coilInst, ...posterInsts, ...baseNetaInsts, wireLines);
+  group.add(poleInst, armInst, bracketInst, lampInst, coilInst, ...posterInsts, ...baseNetaInsts, wireLines);
 
   const dummy = new THREE.Object3D();
   const swayEuler = new THREE.Euler(0, 0, 0, 'XZY');
   const swayQuat = new THREE.Quaternion();
   const baseYawQuat = new THREE.Quaternion();
   const armYawQuat = new THREE.Quaternion();
+  const roadYawQuat = new THREE.Quaternion();
   const tmpOffset = new THREE.Vector3();
   const yAxis = new THREE.Vector3(0, 1, 0);
   let lastChunkKey = '';
@@ -647,18 +691,20 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
       dummy.updateMatrix();
       poleInst.setMatrixAt(pCnt, dummy.matrix);
 
-      // 2. Top Cross-arm
+      // 2. Top Cross-arm with braces & ceramic insulators
       dummy.position.set(p.x, 7.35, p.z);
       dummy.rotation.set(0, p.yaw + Math.PI * 0.5, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       armInst.setMatrixAt(pCnt, dummy.matrix);
 
-      // 3. Streetlamp cobra head
-      dummy.position.set(p.x - p.nx * p.side * 0.85, 8.05, p.z - p.nz * p.side * 0.85);
-      dummy.rotation.set(0, p.yaw, 0);
+      // 3. Arched Gooseneck Streetlamp Bracket + Cobrahead Hood + Flush LED Diffuser (all rooted on pole shaft -> ZERO floating lamps!)
+      const roadYaw = p.yaw + (p.side > 0 ? Math.PI : 0);
+      dummy.position.set(p.x, 0, p.z);
+      dummy.rotation.set(0, roadYaw, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
+      bracketInst.setMatrixAt(pCnt, dummy.matrix);
       lampInst.setMatrixAt(pCnt, dummy.matrix);
 
       // 4. 3 to 4 messy round black ISP/dish wire coils per pole
@@ -719,10 +765,12 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
 
     poleInst.count = pCnt;
     armInst.count = pCnt;
+    bracketInst.count = pCnt;
     lampInst.count = pCnt;
     coilInst.count = coilCnt;
     poleInst.instanceMatrix.needsUpdate = true;
     armInst.instanceMatrix.needsUpdate = true;
+    bracketInst.instanceMatrix.needsUpdate = true;
     lampInst.instanceMatrix.needsUpdate = true;
     coilInst.instanceMatrix.needsUpdate = true;
     for (let k = 0; k < POSTER_KIND_COUNT; k++) {
@@ -806,6 +854,7 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
     swayQuat.setFromEuler(swayEuler);
     baseYawQuat.setFromAxisAngle(yAxis, p.yaw);
     armYawQuat.setFromAxisAngle(yAxis, p.yaw + Math.PI * 0.5);
+    roadYawQuat.setFromAxisAngle(yAxis, p.yaw + (p.side > 0 ? Math.PI : 0));
 
     // 1. Utility Pole pivoted cleanly at ground base (y=0)
     dummy.position.set(p.x, 0, p.z);
@@ -822,12 +871,12 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
     dummy.updateMatrix();
     armInst.setMatrixAt(rec.instIdx, dummy.matrix);
 
-    // 3. Streetlamp cobra head follows tilted pole top
-    tmpOffset.set(-p.nx * p.side * 0.85, 8.05, -p.nz * p.side * 0.85).applyQuaternion(swayQuat);
-    dummy.position.set(p.x + tmpOffset.x, tmpOffset.y, p.z + tmpOffset.z);
-    dummy.quaternion.copy(swayQuat).multiply(baseYawQuat);
+    // 3. Arched Gooseneck Bracket + Cobrahead Hood + Flush LED Diffuser pivot as one assembly from pole base (0,0,0)
+    dummy.position.set(p.x, 0, p.z);
+    dummy.quaternion.copy(swayQuat).multiply(roadYawQuat);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
+    bracketInst.setMatrixAt(rec.instIdx, dummy.matrix);
     lampInst.setMatrixAt(rec.instIdx, dummy.matrix);
   }
 
@@ -899,6 +948,7 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
     for (const rec of settled) swayingPoles.delete(rec);
     poleInst.instanceMatrix.needsUpdate = true;
     armInst.instanceMatrix.needsUpdate = true;
+    bracketInst.instanceMatrix.needsUpdate = true;
     lampInst.instanceMatrix.needsUpdate = true;
   }
 

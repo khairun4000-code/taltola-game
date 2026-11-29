@@ -204,12 +204,15 @@ function addParkBench(staticG, lm, x, z, rotY = 0) {
 }
 
 function addParkLamp(staticG, dynamicG, lm, x, z, h = 4.2, yBase = 0.0) {
-  cylinder(staticG, 0.14, 0.22, 0.45, [x, yBase + 0.22, z], lm.steelMat, 8);
-  cylinder(staticG, 0.055, 0.085, h, [x, yBase + h * 0.5 + 0.2, z], lm.steelMat, 8);
-  box(staticG, [0.95, 0.07, 0.08], [x, yBase + h + 0.12, z], lm.steelMat);
-  for (const sx of [-0.42, 0.42]) {
-    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), lm.bulbGlow);
-    globe.position.set(x + sx, yBase + h + 0.28, z);
+  cylinder(staticG, 0.22, 0.28, 0.22, [x, yBase + 0.11, z], lm.stonePlinth || lm.concrete, 8);
+  cylinder(staticG, 0.14, 0.22, 0.45, [x, yBase + 0.34, z], lm.steelMat, 8);
+  cylinder(staticG, 0.055, 0.095, h, [x, yBase + h * 0.5 + 0.30, z], lm.steelMat, 8);
+  cylinder(staticG, 0.08, 0.11, 0.18, [x, yBase + h + 0.18, z], lm.steelMat, 8);
+  for (const sx of [-1, 1]) {
+    rodBetween(staticG, [x, yBase + h + 0.02, z], [x + sx * 0.44, yBase + h + 0.24, z], 0.032, lm.steelMat, 6);
+    cylinder(staticG, 0.04, 0.22, 0.12, [x + sx * 0.44, yBase + h + 0.42, z], lm.steelMat, 8);
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), lm.bulbGlow);
+    globe.position.set(x + sx * 0.44, yBase + h + 0.28, z);
     dynamicG.add(globe);
   }
 }
@@ -230,13 +233,19 @@ function addRailingSpan(staticG, lm, x0, z0, x1, z1, posts = 4, height = 0.86, y
 }
 
 function addUtilityPole(staticG, dynamicG, lm, x, z, facingX = 1) {
+  cylinder(staticG, 0.21, 0.27, 0.42, [x, 0.21, z], lm.concrete, 8);
+  cylinder(staticG, 0.18, 0.20, 0.12, [x, 0.48, z], lm.steelMat, 8);
   cylinder(staticG, 0.11, 0.17, 9.2, [x, 4.6, z], lm.stonePlinth, 10);
+  cylinder(staticG, 0.15, 0.15, 0.24, [x, 7.36, z], lm.steelMat, 8);
   box(staticG, [0.16, 0.14, 1.9], [x, 8.6, z], lm.steelMat);
   for (const dz of [-0.72, 0, 0.72]) {
     cylinder(staticG, 0.045, 0.055, 0.18, [x, 8.75, z + dz], lm.concrete, 6);
   }
-  rodBetween(staticG, [x, 7.3, z], [x + facingX * 1.15, 7.65, z], 0.04, lm.steelMat);
-  box(dynamicG, [0.36, 0.12, 0.24], [x + facingX * 1.15, 7.62, z], lm.bulbGlow, { castShadow: false });
+  rodBetween(staticG, [x, 7.36, z], [x + facingX * 0.58, 7.72, z], 0.042, lm.steelMat, 6);
+  rodBetween(staticG, [x + facingX * 0.58, 7.72, z], [x + facingX * 1.24, 7.82, z], 0.036, lm.steelMat, 6);
+  rodBetween(staticG, [x, 7.02, z], [x + facingX * 0.62, 7.64, z], 0.022, lm.steelMat, 5);
+  box(staticG, [0.54, 0.10, 0.26], [x + facingX * 1.38, 7.82, z], lm.steelMat);
+  box(dynamicG, [0.40, 0.05, 0.18], [x + facingX * 1.38, 7.76, z], lm.bulbGlow, { castShadow: false });
   return [x, 8.8, z];
 }
 

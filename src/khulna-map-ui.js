@@ -70,11 +70,23 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       bn: 'খান জাহান আলী (রূপসা) সেতু · টোল প্লাজা ও নদী ভিউ',
       c: 'hero',
       x: 1320.0,
-      z: 820.0,
-      spawnX: 1175.0,
-      spawnZ: 820.0,
+      z: 758.0,
+      spawnX: 1110.0,
+      spawnZ: 758.0,
       lookX: 1395.0,
-      lookZ: 820.0,
+      lookZ: 758.0,
+    },
+    {
+      id: 'east_rupsha_village',
+      n: '🌾 East Rupsha Village · পূর্ব রূপসা টিনের পাড়া',
+      bn: 'নদীর ওপারে গ্রামাঞ্চল · টিনের ঘর, চায়ের দোকান ও মেঠো পথ',
+      c: 'hero',
+      x: 1920.0,
+      z: 758.0,
+      spawnX: 1835.0,
+      spawnZ: 758.0,
+      lookX: 1960.0,
+      lookZ: 758.0,
     },
     {
       id: 'khulna_judge_court',
@@ -379,6 +391,27 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
     bCtx.strokeStyle = '#4ade80';
     bCtx.stroke();
     bCtx.restore();
+
+    // Draw Relocated Khan Jahan Ali (Rupsha) Bridge + West Connector + East-Bank Rural Village Roads
+    const extraRoads = [
+      { col: '#f59e0b', w: 3.4, pts: [[986.5, 759.5], [1048, 758], [1670, 758], [1785, 758], [2205, 758]] },
+      { col: '#e8b054', w: 2.2, pts: [[1170, 733.6], [1110, 735], [1052, 742], [1046, 758]] },
+      { col: '#d97706', w: 1.8, pts: [[1890, 758], [1890, 645], [1935, 560], [2070, 548]] },
+      { col: '#d97706', w: 1.8, pts: [[1890, 758], [1892, 875], [1985, 955], [2130, 965]] },
+      { col: '#b49263', w: 1.3, pts: [[2055, 758], [2055, 640], [2155, 625]] },
+      { col: '#b49263', w: 1.3, pts: [[2055, 758], [2065, 880], [2165, 895]] },
+    ];
+    for (const er of extraRoads) {
+      bCtx.strokeStyle = er.col;
+      bCtx.lineWidth = er.w;
+      bCtx.beginPath();
+      for (let i = 0; i < er.pts.length; i++) {
+        const [px, py] = worldToBasePx(er.pts[i][0], er.pts[i][1]);
+        if (i === 0) bCtx.moveTo(px, py);
+        else bCtx.lineTo(px, py);
+      }
+      bCtx.stroke();
+    }
 
     bCtx.font = 'bold 11px "Manrope", sans-serif';
     bCtx.fillStyle = 'rgba(125, 211, 252, 0.72)';

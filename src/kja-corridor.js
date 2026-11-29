@@ -779,25 +779,38 @@ function addMedianPolesAndLamps(staticG, dynamicG, bank, pts, clearanceDiscs, co
       }
       if (!blocked) {
         if (withMedian) {
-          cylinder(staticG, 0.09, 0.14, 8.2, [px, 4.1, pz], bank.steelDark, 6);
-          addRotBox(staticG, [2.6, 0.08, 0.08], [px, 8.15, pz], bank.aluminum, yaw, { castShadow: false });
+          // Grounded median pedestal + octagonal flange + double arched gooseneck luminaire
+          cylinder(staticG, 0.20, 0.26, 0.42, [px, 0.21, pz], bank.curbMedian, 8);
+          cylinder(staticG, 0.15, 0.18, 0.14, [px, 0.48, pz], bank.steelDark, 8);
+          cylinder(staticG, 0.085, 0.135, 8.15, [px, 4.10, pz], bank.steelDark, 8);
+          cylinder(staticG, 0.12, 0.12, 0.26, [px, 7.62, pz], bank.aluminum, 8);
           for (const side of [-1, 1]) {
-            const lx = px + nx * side * 1.25;
-            const lz = pz + nz * side * 1.25;
-            addRotBox(staticG, [0.46, 0.10, 0.22], [lx, 8.12, lz], bank.steelDark, yaw, { castShadow: false });
-            addRotBox(dynamicG, [0.36, 0.05, 0.16], [lx, 8.05, lz], bank.lampBulb, yaw, { castShadow: false });
+            rodBetween(staticG, [px, 7.62, pz], [px + nx * side * 0.52, 8.08, pz + nz * side * 0.52], 0.036, bank.aluminum, 6);
+            rodBetween(staticG, [px + nx * side * 0.52, 8.08, pz + nz * side * 0.52], [px + nx * side * 1.12, 8.22, pz + nz * side * 1.12], 0.032, bank.aluminum, 6);
+            rodBetween(staticG, [px, 7.18, pz], [px + nx * side * 0.62, 7.98, pz + nz * side * 0.62], 0.02, bank.steelDark, 5);
+            const lx = px + nx * side * 1.28;
+            const lz = pz + nz * side * 1.28;
+            addRotBox(staticG, [0.54, 0.10, 0.24], [lx, 8.21, lz], bank.steelDark, yaw, { castShadow: false });
+            addRotBox(dynamicG, [0.40, 0.045, 0.18], [lx, 8.14, lz], bank.lampBulb, yaw, { castShadow: false });
           }
           colliders.push({ x: px, z: pz, r: 0.45 });
         }
 
-        // Roadside concrete utility pole with crossarm & cobra lamp along footpath edge
+        // Roadside concrete utility pole with plinth base, crossarm braces, insulators & arched cobra lamp
         const poleX = px + nx * 7.65;
         const poleZ = pz + nz * 7.65;
-        cylinder(staticG, 0.10, 0.15, 9.0, [poleX, 4.5, poleZ], bank.poleConcrete, 6);
-        addRotBox(staticG, [0.12, 0.12, 1.45], [poleX, 8.55, poleZ], bank.steelDark, yaw, { castShadow: false });
+        cylinder(staticG, 0.20, 0.26, 0.40, [poleX, 0.20, poleZ], bank.curbMedian, 8);
+        cylinder(staticG, 0.10, 0.15, 9.0, [poleX, 4.5, poleZ], bank.poleConcrete, 8);
+        addRotBox(staticG, [0.12, 0.12, 1.52], [poleX, 8.55, poleZ], bank.steelDark, yaw, { castShadow: false });
+        for (const iz of [-0.58, 0, 0.58]) {
+          cylinder(staticG, 0.045, 0.055, 0.14, [poleX - ux * iz, 8.66, poleZ - uz * iz], bank.aluminum, 6);
+        }
         if (!withMedian) {
-          addRotBox(staticG, [1.5, 0.07, 0.08], [poleX - nx * 0.72, 7.65, poleZ - nz * 0.72], bank.aluminum, yaw, { castShadow: false });
-          addRotBox(dynamicG, [0.38, 0.06, 0.18], [poleX - nx * 1.42, 7.60, poleZ - nz * 1.42], bank.lampBulb, yaw, { castShadow: false });
+          rodBetween(staticG, [poleX, 7.25, poleZ], [poleX - nx * 0.68, 7.62, poleZ - nz * 0.68], 0.038, bank.aluminum, 6);
+          rodBetween(staticG, [poleX - nx * 0.68, 7.62, poleZ - nz * 0.68], [poleX - nx * 1.28, 7.72, poleZ - nz * 1.28], 0.032, bank.aluminum, 6);
+          rodBetween(staticG, [poleX, 6.90, poleZ], [poleX - nx * 0.68, 7.56, poleZ - nz * 0.68], 0.02, bank.steelDark, 5);
+          addRotBox(staticG, [0.54, 0.10, 0.24], [poleX - nx * 1.42, 7.71, poleZ - nz * 1.42], bank.steelDark, yaw, { castShadow: false });
+          addRotBox(dynamicG, [0.40, 0.045, 0.18], [poleX - nx * 1.42, 7.64, poleZ - nz * 1.42], bank.lampBulb, yaw, { castShadow: false });
         }
         colliders.push({ x: poleX, z: poleZ, r: 0.35 });
         poleWirePts.push([poleX, 8.6, poleZ]);

@@ -320,7 +320,8 @@ export function createInteriorCockpitRig(config, initialPaintHex = '#14171c') {
   const isBMW = Boolean(config.isBMW);
   const accentHex = isBMW ? '#38bdf8' : (config.id === 'toyota_fortuner' ? '#f59e0b' : '#22d3ee');
   const seatH = config.hoodHeight ? config.hoodHeight - 0.10 : 1.18;
-  const driverX = 0.34; // Left-side cockpit anchor (matches car_enter driver door on +X)
+  const driverX = typeof config.driverSideX === 'number' ? config.driverSideX : 0.34;
+  const sideSign = driverX >= 0 ? 1 : -1;
 
   const darkLeatherMat = new THREE.MeshStandardMaterial({
     color: 0x16191f,
@@ -438,27 +439,37 @@ export function createInteriorCockpitRig(config, initialPaintHex = '#14171c') {
 
   const infoTex = new THREE.CanvasTexture(infoCanvas);
   const infoBezel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.20, 0.03), darkLeatherMat);
-  infoBezel.position.set(-0.08, seatH - 0.14, 0.49);
-  infoBezel.rotation.y = 0.18;
+  infoBezel.position.set(-sideSign * 0.08, seatH - 0.14, 0.49);
+  infoBezel.rotation.y = sideSign * 0.18;
   group.add(infoBezel);
   const infoScreen = new THREE.Mesh(
     new THREE.PlaneGeometry(0.285, 0.17),
     new THREE.MeshBasicMaterial({ map: infoTex }),
   );
-  infoScreen.position.set(-0.08, seatH - 0.14, 0.472);
-  infoScreen.rotation.y = Math.PI + 0.18;
+  infoScreen.position.set(-sideSign * 0.08, seatH - 0.14, 0.472);
+  infoScreen.rotation.y = Math.PI + sideSign * 0.18;
   group.add(infoScreen);
+
+  // Sculpted Chrome-Trimmed A/C Vents on Dashboard
+  const ventLouverMat = new THREE.MeshStandardMaterial({ color: 0x0b0e13, roughness: 0.75 });
+  for (const vx of [-0.56, -0.26, 0.26, 0.56]) {
+    const ventFrame = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.055, 0.025), trimMat);
+    ventFrame.position.set(vx, seatH - 0.20, 0.405);
+    const ventCore = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.040, 0.028), ventLouverMat);
+    ventCore.position.set(vx, seatH - 0.20, 0.402);
+    group.add(ventFrame, ventCore);
+  }
 
   // Center Console & Gear Shifter
   const consoleBox = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.72), darkLeatherMat);
-  consoleBox.position.set(-0.06, seatH - 0.44, 0.18);
+  consoleBox.position.set(-sideSign * 0.06, seatH - 0.44, 0.18);
   group.add(consoleBox);
   const shifterStick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.14, 10), chromeMat);
-  shifterStick.position.set(-0.04, seatH - 0.28, 0.26);
+  shifterStick.position.set(-sideSign * 0.04, seatH - 0.28, 0.26);
   shifterStick.rotation.x = 0.15;
   group.add(shifterStick);
   const shifterKnob = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.055, 0.06), trimMat);
-  shifterKnob.position.set(-0.04, seatH - 0.21, 0.27);
+  shifterKnob.position.set(-sideSign * 0.04, seatH - 0.21, 0.27);
   group.add(shifterKnob);
 
   // 5. Windshield Frame: Left & Right A-Pillars + Roof Header + Rear-View Mirror
@@ -504,6 +515,14 @@ export function createInteriorCockpitRig(config, initialPaintHex = '#14171c') {
   column.rotation.x = Math.PI / 2;
   column.position.z = 0.12;
   steerMount.add(column);
+
+  // Turn-signal and wiper stalks behind steering hub
+  for (const sx of [-1, 1]) {
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.009, 0.11, 8), trimMat);
+    stalk.rotation.z = Math.PI * 0.5 + sx * 0.14;
+    stalk.position.set(sx * 0.078, 0.012, 0.045);
+    steerMount.add(stalk);
+  }
 
   const steeringWheel = new THREE.Group();
   steerMount.add(steeringWheel);
@@ -740,8 +759,8 @@ export function createInteriorCockpitRig(config, initialPaintHex = '#14171c') {
     },
     update(state) {
       if (!group.visible) return;
-      // Rotate steering wheel smoothly (+steerAngle = turn left = +Z rotation facing -Z camera -> -steerAngle in local Z)
-      steeringWheel.rotation.z = state.steerAngle * 3.85;
+      // Rotate steering wheel smoothly (+steerAngle = turn left = counter-clockwise from driver POV = -steerAngle around +Z)
+      steeringWheel.rotation.z = -state.steerAngle * 2.35;
       group.updateMatrixWorld(true);
       updateForearmToWrist(leftForearm, leftHand.wristAnchor);
       updateForearmToWrist(rightForearm, rightHand.wristAnchor);

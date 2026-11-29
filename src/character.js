@@ -1694,6 +1694,53 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     }
   }
 
+  const _cwRad = new THREE.Vector3();
+  const _cwShaft = new THREE.Vector3();
+  const _cwWristL = new THREE.Vector3();
+  const _cwWristR = new THREE.Vector3();
+
+  // Orient Mixamo hand palm radially INWARD onto the steering wheel rim with thumb sliding UP along the turning rim
+  function orientHandOnSteeringWheel(handBone, gripPos, wheelCenter, isLeft) {
+    if (!handBone || !handBone.parent || !gripPos || !wheelCenter) return;
+    handBone.parent.updateWorldMatrix(true, false);
+    handBone.updateMatrixWorld(false);
+
+    _cwShaft.copy(ikFwd).addScaledVector(ikUp, 0.36).normalize();
+    _cwRad.subVectors(gripPos, wheelCenter);
+    _cwRad.addScaledVector(_cwShaft, -_cwRad.dot(_cwShaft));
+    if (_cwRad.lengthSq() < 1e-6) {
+      _cwRad.copy(ikRight).multiplyScalar(isLeft ? 1 : -1);
+    } else {
+      _cwRad.normalize();
+    }
+
+    // Back of hand faces radially outward; fingers curl forward into rim; thumb lies tangent along rim
+    _hgZ.copy(_cwRad);
+    _hgY.copy(_cwShaft).addScaledVector(_cwRad, -0.26).normalize();
+    _hgX.crossVectors(_hgY, _hgZ).normalize();
+    _hgZ.crossVectors(_hgX, _hgY).normalize();
+
+    _hgMat.makeBasis(_hgX, _hgY, _hgZ);
+    if (isLeft && hasLeftHandBasis) {
+      _hgMat.multiply(leftHandLocalBasisInv);
+    } else if (!isLeft && hasRightHandBasis) {
+      _hgMat.multiply(rightHandLocalBasisInv);
+    }
+    _hgWorldQ.setFromRotationMatrix(_hgMat);
+    handBone.parent.getWorldQuaternion(_hgParentQ);
+    handBone.quaternion.copy(_hgParentQ).invert().multiply(_hgWorldQ);
+  }
+
+  function applyClenchedFingersOnly() {
+    for (let i = 0; i < fingerGripEntries.length; i++) {
+      const f = fingerGripEntries[i];
+      if (f.axis === 'z') eulerTemp.set(0, 0, f.angle);
+      else eulerTemp.set(f.angle, 0, 0);
+      qTempA.setFromEuler(eulerTemp);
+      f.bone.quaternion.copy(f.restQ).multiply(qTempA);
+    }
+  }
+
   function lockHeadAndNeckStraight() {
     if (neckBone) neckBone.quaternion.copy(restNeckQ);
     if (headBone) headBone.quaternion.copy(restHeadQ);
@@ -1923,6 +1970,42 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     // 1. Clean rest reset (zero drift/spin)
     resetUpperAndLimbBonesToRest();
 
+    if (a.isPassenger) {
+      // Relaxed passenger coach seating posture (upright/reclined back on cushion, hands resting comfortably on knees/lap!)
+      const sideYaw = (a.seatSide || 1) * 0.14;
+      applyWorldBoneDelta(spineBone, restSpineQ, h, -0.08, 0, 0);
+      applyWorldBoneDelta(spine1Bone, restSpine1Q, h, -0.04, 0, 0);
+      lockHeadAndNeckStraight();
+      root.updateMatrixWorld(true);
+
+      ikTarget.copy(a.seat);
+      alignHipsToWorldPoint(ikTarget);
+
+      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.70).addScaledVector(ikRight, 0.15);
+      ikPole.y += 0.14;
+      solveTwoBoneIK(leftUpLeg, leftLeg, leftFoot, a.footL, ikPole);
+
+      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.70).addScaledVector(ikRight, -0.15);
+      ikPole.y += 0.14;
+      solveTwoBoneIK(rightUpLeg, rightLeg, rightFoot, a.footR, ikPole);
+
+      ikTarget.copy(a.seat).addScaledVector(ikFwd, 0.25).addScaledVector(ikRight, 0.16);
+      ikTarget.y -= 0.03;
+      ikPole.copy(a.seat).addScaledVector(ikRight, 0.34).addScaledVector(ikFwd, -0.05);
+      ikPole.y -= 0.10;
+      solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole);
+
+      ikTarget.copy(a.seat).addScaledVector(ikFwd, 0.25).addScaledVector(ikRight, -0.16);
+      ikTarget.y -= 0.03;
+      ikPole.copy(a.seat).addScaledVector(ikRight, -0.34).addScaledVector(ikFwd, -0.05);
+      ikPole.y -= 0.10;
+      solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole);
+
+      applyWorldBoneDelta(neckBone, restNeckQ, h, 0.04, sideYaw * 0.45, 0);
+      applyWorldBoneDelta(headBone, restHeadQ, h, 0.04, sideYaw * 0.55, 0);
+      return;
+    }
+
     // 2. Natural reclined car-seat posture in true world space (zero sideways tilt!)
     applyWorldBoneDelta(spineBone, restSpineQ, h, -0.14, 0, 0);
     applyWorldBoneDelta(spine1Bone, restSpine1Q, h, -0.06, 0, 0);
@@ -1942,21 +2025,50 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     ikPole.y += 0.18;
     solveTwoBoneIK(rightUpLeg, rightLeg, rightFoot, a.footR, ikPole);
 
-    // 5. 2-Bone IK locking Left & Right hands onto the live rotating 3D steering wheel grips!
+    // 5. 2-Bone IK locking Left & Right wrists + palms onto the live rotating steering wheel (or CNG handlebar!)
     if (a.gripL && a.gripR) {
-      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.12).addScaledVector(ikRight, 0.56);
-      ikPole.y -= 0.04;
-      solveTwoBoneIK(leftArm, leftForeArm, leftHand, a.gripL, ikPole);
+      const useWheel = Boolean(a.wheelCenter && !a.isHandlebar);
+      if (useWheel) {
+        _cwShaft.copy(ikFwd).addScaledVector(ikUp, 0.36).normalize();
+        _cwRad.subVectors(a.gripL, a.wheelCenter);
+        _cwRad.addScaledVector(_cwShaft, -_cwRad.dot(_cwShaft));
+        if (_cwRad.lengthSq() > 1e-6) _cwRad.normalize();
+        _cwWristL.copy(a.gripL).addScaledVector(_cwShaft, -0.036).addScaledVector(_cwRad, 0.012);
 
-      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.12).addScaledVector(ikRight, -0.56);
-      ikPole.y -= 0.04;
-      solveTwoBoneIK(rightArm, rightForeArm, rightHand, a.gripR, ikPole);
-      applyHandlebarFingerGrip();
+        _cwRad.subVectors(a.gripR, a.wheelCenter);
+        _cwRad.addScaledVector(_cwShaft, -_cwRad.dot(_cwShaft));
+        if (_cwRad.lengthSq() > 1e-6) _cwRad.normalize();
+        _cwWristR.copy(a.gripR).addScaledVector(_cwShaft, -0.036).addScaledVector(_cwRad, 0.012);
+
+        ikPole.copy(a.seat).addScaledVector(ikFwd, 0.14).addScaledVector(ikRight, 0.54);
+        ikPole.y -= 0.08;
+        solveTwoBoneIK(leftArm, leftForeArm, leftHand, _cwWristL, ikPole);
+
+        ikPole.copy(a.seat).addScaledVector(ikFwd, 0.14).addScaledVector(ikRight, -0.54);
+        ikPole.y -= 0.08;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, _cwWristR, ikPole);
+
+        orientHandOnSteeringWheel(leftHand, a.gripL, a.wheelCenter, true);
+        orientHandOnSteeringWheel(rightHand, a.gripR, a.wheelCenter, false);
+        applyClenchedFingersOnly();
+      } else {
+        ikPole.copy(a.seat).addScaledVector(ikFwd, 0.12).addScaledVector(ikRight, 0.56);
+        ikPole.y -= 0.06;
+        solveTwoBoneIK(leftArm, leftForeArm, leftHand, a.gripL, ikPole);
+
+        ikPole.copy(a.seat).addScaledVector(ikFwd, 0.12).addScaledVector(ikRight, -0.56);
+        ikPole.y -= 0.06;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, a.gripR, ikPole);
+        applyHandlebarFingerGrip(a.gripL, a.gripR);
+      }
     }
 
-    // 6. Keep head & neck 100% straight forward while driving (never tilts sideways toward window)
-    applyWorldBoneDelta(neckBone, restNeckQ, h, 0.09, 0, 0);
-    applyWorldBoneDelta(headBone, restHeadQ, h, 0.09, 0, 0);
+    // 6. Keep head & neck straight forward while subtly glancing into steering turns (never clips roof or tilts sideways)
+    const steerGlanceYaw = (a.gripL && a.gripR && !a.isHandlebar)
+      ? THREE.MathUtils.clamp((a.gripR.y - a.gripL.y) * 1.1, -0.22, 0.22)
+      : 0;
+    applyWorldBoneDelta(neckBone, restNeckQ, h, 0.09, steerGlanceYaw * 0.45, 0);
+    applyWorldBoneDelta(headBone, restHeadQ, h, 0.08, steerGlanceYaw, 0);
   }
 
   function applyBikeRidingPose(bike, dt = 0.016) {

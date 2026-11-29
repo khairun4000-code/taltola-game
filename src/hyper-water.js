@@ -661,10 +661,10 @@ export function createHyperWaterHub(sharedUniforms) {
             nightW
           );
 
-          // Warm golden reflections of Khan Jahan Ali (Rupsha) Bridge (z ~ 820), Ferry Ghat (z ~ 646) & Launch Ghat (z ~ 34) at Sunset/Night!
+          // Warm golden reflections of Khan Jahan Ali (Rupsha) Bridge (z ~ 758), Ferry Ghat (z ~ 646) & Launch Ghat (z ~ 34) at Sunset/Night!
           vec3 nightRefl = vec3(0.0);
           if (isRiver > 0.5 && uNightFactor > 0.12) {
-            float bridgeGlow = exp(-pow((vWorldPos.z - 820.0) * 0.024, 2.0));
+            float bridgeGlow = exp(-pow((vWorldPos.z - 758.0) * 0.024, 2.0));
             float ferryGlow  = exp(-pow((vWorldPos.z - 646.0) * 0.032, 2.0)) * (1.0 - smoothstep(0.0, 48.0, shoreMeters));
             float ghatGlow   = exp(-pow((vWorldPos.z - 34.0) * 0.032, 2.0)) * (1.0 - smoothstep(0.0, 48.0, shoreMeters));
             float lightShimmer = 0.65 + 0.35 * sin(vWorldPos.z * 1.8 + h0 * 8.0 + uTime * 2.5);
