@@ -2290,23 +2290,23 @@ export function createDrivableCar(scene, manager, config) {
     const ksBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.034, 10), ksSteelMat);
     ksBolt.rotation.z = Math.PI * 0.5;
     ksPivot.add(ksBolt);
-    // Leg stowed flush along left lower frame/swingarm when deploy=0; swings STRAIGHT DOWN & splays cleanly touching ground flush (y=0.000) when deploy=1
-    const ksLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.310, 10), ksSteelMat);
+    // Leg stowed flush along left lower frame/swingarm when deploy=0; deploys to a ~70° side-stand angle resting flush on asphalt when parked
+    const ksLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.313, 10), ksSteelMat);
     ksLeg.rotation.x = Math.PI * 0.5;
-    ksLeg.position.set(0, -0.008, -0.155);
+    ksLeg.position.set(0, -0.008, -0.156);
     ksPivot.add(ksLeg);
-    // Flat ground footpad at tip (tilted to lie 100% horizontal flush on the asphalt when deployed!)
-    const ksPad = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.044, 0.010), ksSteelMat);
-    ksPad.position.set(0, -0.010, -0.308);
-    ksPad.rotation.z = -0.14;
+    // Flat ground footpad at tip tilted to lie flush on the asphalt at 70° deployed stand angle
+    const ksPad = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.042, 0.010), ksSteelMat);
+    ksPad.position.set(0, -0.010, -0.311);
+    ksPad.rotation.set(0.31, 0, -0.22);
     ksPivot.add(ksPad);
     // Short heel kick-spur sticking outward (+X) so rider's left boot catches it cleanly
     const ksSpur = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.062, 8), ksSteelMat);
     ksSpur.rotation.z = Math.PI * 0.5;
-    ksSpur.position.set(0.032, -0.010, -0.215);
+    ksSpur.position.set(0.032, -0.010, -0.218);
     ksPivot.add(ksSpur);
     const ksTip = new THREE.Object3D();
-    ksTip.position.set(0.038, -0.010, -0.245);
+    ksTip.position.set(0.038, -0.010, -0.248);
     ksPivot.add(ksTip);
     rigGroup.add(ksPivot);
     bikeKickstandPivot = ksPivot;
@@ -5891,14 +5891,14 @@ export function createDrivableCar(scene, manager, config) {
     root.position.copy(state.pos);
     root.rotation.y = state.heading;
     const ks = state.hasKickstand ? THREE.MathUtils.clamp(state.kickstandDeploy || 0, 0, 1) : 0;
-    // Gentle realistic parked kickstand lean onto LEFT +X kickstand side (~6.6 deg bike, ~6.0 deg cycle), NEVER excessive!
-    const parkedLeanRoll = config.isBicycle ? (-0.105 * ks) : (config.isBike ? (-0.115 * ks) : 0);
+    // Realistic parked kickstand lean onto LEFT +X kickstand side (~12.7 deg motorcycle, ~6.0 deg cycle)
+    const parkedLeanRoll = config.isBicycle ? (-0.105 * ks) : (config.isBike ? (-0.222 * ks) : 0);
     const totalRoll = state.roll + parkedLeanRoll;
     // Compute non-penetration lift ONLY from dynamic suspension bounce/lean (NOT road slope pitch/roll, which avgWheelY + terrainPitch already match flush!)
     const wheelbaseHalf = Math.max(0.55, state.halfLength * 0.68);
-    const trackHalf = (config.isBike || config.isBicycle)
-      ? 0.068
-      : (config.isCNG ? 0.54 : Math.max(0.42, state.halfWidth * 0.86));
+    const trackHalf = config.isBike
+      ? 0.058
+      : (config.isBicycle ? 0.068 : (config.isCNG ? 0.54 : Math.max(0.42, state.halfWidth * 0.86)));
     const dynRoll = totalRoll - state.terrainRoll;
     const pitchDrop = Math.abs(Math.sin(state.dynPitch)) * wheelbaseHalf;
     const rollDrop = Math.abs(Math.sin(dynRoll)) * trackHalf;
@@ -5911,9 +5911,9 @@ export function createDrivableCar(scene, manager, config) {
     bodyTiltGroup.rotation.x = state.pitch;
     bodyTiltGroup.rotation.z = totalRoll;
     if (bikeKickstandPivot) {
-      // Straight-down stance (-1.48 rad ≈ 85 deg) with crisp outward splay (+0.32 rad) so flat pad touches asphalt flush (y = 0.000)!
-      bikeKickstandPivot.rotation.x = -1.48 * ks;
-      bikeKickstandPivot.rotation.z = 0.26 * ks;
+      // Classic ~70 deg side-stand angle (-1.255 rad pitch + +0.445 rad outward splay compensating the 12.7 deg bike lean)
+      bikeKickstandPivot.rotation.x = -1.255 * ks;
+      bikeKickstandPivot.rotation.z = 0.445 * ks;
     }
     if (contactShadow) {
       contactShadow.rotation.x = -Math.PI * 0.5 + state.terrainPitch;
@@ -6898,7 +6898,7 @@ export function createDrivableCar(scene, manager, config) {
     }
 
     // Never allow kickstand to remain down while actively riding a bicycle or motorcycle!
-    if (state.driving && state.hasKickstand && !isPassengerSitting && state.kickstandDeploy > 0.001) {
+    if ((state.driving || isAIDriven) && state.hasKickstand && !isPassengerSitting && state.kickstandDeploy > 0.001) {
       state.kickstandDeploy = Math.max(0, state.kickstandDeploy - dt * 8.0);
     }
 

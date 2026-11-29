@@ -282,15 +282,15 @@ kbd { display: inline-grid; min-width: 22px; height: 22px; place-items: center; 
 .studio-char-card .char-badge.is-new { background: #0ea5e933; color: #7dd3fc; }
 .studio-char-card:hover { border-color: #d9ed9c99; transform: translateY(-1px); }
 .studio-char-card.active { border-color: var(--lime); background: linear-gradient(135deg, rgba(217, 237, 156, 0.24), rgba(56, 189, 248, 0.14)); box-shadow: 0 0 0 1px rgba(217, 237, 156, 0.45); }
-.partner-status-pill { position: absolute; bottom: 292px; top: auto; left: 20px; z-index: 4; max-width: 280px; display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border: 1px solid rgba(251, 191, 36, 0.45); border-radius: 999px; background: rgba(16, 24, 21, 0.88); color: #fde68a; font-size: 10px; font-weight: 600; letter-spacing: .03em; box-shadow: 0 4px 16px #0005; }
-.partner-dot { width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+.partner-status-pill { display: none !important; }
+.partner-dot { display: none !important; }
 .studio-footer-row { margin-top: 10px; }
 .studio-footer-row .primary-button { width: 100%; }
 .walk-controls { position: absolute; bottom: 25px; left: 50%; display: flex; gap: 20px; transform: translateX(-50%); color: #ffffffb0; font-size: 7px; letter-spacing: .1em; white-space: nowrap; }
 .walk-controls span { display: flex; align-items: center; gap: 6px; }
 .walk-controls kbd { height: 20px; background: #13201980; }
-.location-tag { position: absolute; top: 76px; left: 34px; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid #ffffff26; border-radius: 999px; background: rgba(16, 26, 22, 0.88); color: #f5f3eb; font-size: 10px; font-weight: 600; letter-spacing: .08em; }
-.location-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 8px #d9ed9c; }
+.location-tag { display: none !important; }
+.location-dot { display: none !important; }
 
 dialog { width: min(940px, calc(100vw - 40px)); max-height: calc(100vh - 40px); padding: 24px; border: 1px solid #ffffff24; border-radius: 5px; color: #f5f3eb; background: #17201df5; box-shadow: 0 24px 90px #0008; }
 dialog::backdrop { background: #080e0bd6; backdrop-filter: blur(8px); }
@@ -562,44 +562,52 @@ dialog img { display: block; width: 100%; max-height: 65vh; object-fit: contain;
   .walk-controls span:nth-child(2) { display: none; }
 }
 
-/* KHULNA MINIMAP RADAR & INTERACTIVE CITY MAP MODAL */
-.minimap-dock {
+/* KHULNA MINIMAP RADAR & GTA V CLEAN VITALS CLUSTER */
+.minimap-hud-cluster {
   position: absolute;
   top: 112px;
   left: 34px;
+  z-index: 4;
   display: flex;
   flex-direction: column;
+  width: 160px;
   padding: 5px;
   border: 1px solid #ffffff2e;
-  border-radius: 10px;
-  background: rgba(14, 22, 19, 0.88);
+  border-radius: 8px;
+  background: rgba(12, 18, 16, 0.90);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transition: border-color .15s ease;
+}
+.minimap-dock {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   pointer-events: auto;
   cursor: pointer;
-  transition: border-color .15s ease, transform .15s ease;
 }
-.minimap-dock:hover {
+.minimap-hud-cluster:has(.minimap-dock:hover) {
   border-color: var(--lime);
-  transform: translateY(-1px);
 }
 #khulna-minimap {
   display: block;
   width: 148px;
   height: 148px;
-  border-radius: 7px;
+  border-radius: 5px;
   background: #14201b;
 }
 .minimap-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  display: none !important;
+}
+.minimap-vitals-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: 100%;
   margin-top: 5px;
-  padding: 0 3px;
-  color: #ffffffc7;
-  font-size: 9px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
 }
 .city-map-modal {
   position: fixed;
@@ -941,10 +949,10 @@ dialog img { display: block; width: 100%; max-height: 65vh; object-fit: contain;
 }
 
 @media (max-width: 760px) {
-  .minimap-dock { top: 90px; left: 10px; padding: 4px; }
+  .minimap-hud-cluster { top: 90px; left: 10px; width: 118px; padding: 4px; }
   #khulna-minimap { width: 108px; height: 108px; }
-  .minimap-footer { font-size: 8px; margin-top: 3px; }
-  .partner-status-pill { bottom: 232px; top: auto; left: 10px; max-width: calc(100vw - 20px); font-size: 9px; padding: 4px 9px; }
+  .minimap-vitals-row { margin-top: 4px; gap: 3px; }
+  .partner-status-pill { display: none !important; }
   .studio-panel { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 44vh; }
   .studio-card { padding: 11px 13px; }
   .studio-card h2 { font-size: 16px; }
@@ -1216,24 +1224,23 @@ body.in-game .walk-controls,
 body.in-game #car-door-panel {
   display: none !important;
 }
-body.in-game #minimap-dock {
+body.in-game #minimap-hud-cluster {
   top: auto !important;
   bottom: 20px !important;
   left: 20px !important;
 }
 body.in-game .location-tag {
-  top: 16px !important;
-  left: 20px !important;
+  display: none !important;
 }
 
-/* [TAB] GTA V Clean Cinematic Mode: hides ALL buttons/HUD and keeps ONLY the Minimap Radar at bottom-left! */
+/* [TAB] GTA V Clean Cinematic Mode: hides ALL buttons/HUD and keeps ONLY the Minimap Radar + thin vitals at bottom-left! */
 body.hud-hidden #hud-header,
-body.hud-hidden #walk-hud > :not(#minimap-dock) {
+body.hud-hidden #walk-hud > :not(#minimap-hud-cluster) {
   opacity: 0 !important;
   pointer-events: none !important;
   visibility: hidden !important;
 }
-body.hud-hidden #minimap-dock {
+body.hud-hidden #minimap-hud-cluster {
   top: auto !important;
   bottom: 22px !important;
   left: 22px !important;
@@ -1242,13 +1249,11 @@ body.hud-hidden #minimap-dock {
   border-color: rgba(255, 255, 255, 0.42);
   background: rgba(10, 16, 14, 0.82);
 }
-body.hud-hidden #minimap-dock .minimap-footer {
-  display: none !important;
-}
 
 /* [C] Free Cam Pure Cinema Mode: hides EVERY button, HUD element AND the minimap! */
 body.freecam-active #hud-header,
 body.freecam-active #walk-hud,
+body.freecam-active #minimap-hud-cluster,
 body.freecam-active #minimap-dock,
 body.freecam-active #car-hud,
 body.freecam-active #gta-phone,
@@ -1780,65 +1785,43 @@ body.freecam-active #gta-cheat-toast {
 }
 
 .ability-hud-bar {
-  position: absolute;
-  bottom: 204px;
-  left: 20px;
-  z-index: 4;
-  width: 160px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(12, 20, 17, 0.86);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  position: relative;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  box-shadow: none;
   pointer-events: auto;
   cursor: pointer;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
-}
-.ability-hud-bar:hover {
-  transform: translateY(-1px);
 }
 .ability-hud-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  margin-bottom: 4px;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  color: #f8fafc;
-}
-#ability-hud-pct {
-  font-family: 'Manrope', monospace;
-  font-size: 9px;
-  color: #cbd5e1;
+  display: none !important;
 }
 .ability-hud-track {
   width: 100%;
   height: 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
   overflow: hidden;
 }
 .ability-hud-fill {
   width: 100%;
   height: 100%;
-  border-radius: 999px;
+  border-radius: 2px;
   transition: width 0.08s linear;
 }
 .ability-hud-bar.theme-sabit .ability-hud-fill {
-  background: linear-gradient(90deg, #10b981 0%, #22d3ee 100%);
+  background: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%);
 }
 .ability-hud-bar.theme-huzza .ability-hud-fill {
   background: linear-gradient(90deg, #f59e0b 0%, #ef4444 100%);
 }
-.ability-hud-bar.theme-sabit.is-active {
-  border-color: #22d3ee;
-  box-shadow: 0 0 18px rgba(34, 211, 238, 0.48);
+.ability-hud-bar.theme-sabit.is-active .ability-hud-track {
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
 }
-.ability-hud-bar.theme-huzza.is-active {
-  border-color: #f97316;
-  box-shadow: 0 0 18px rgba(249, 115, 22, 0.52);
+.ability-hud-bar.theme-huzza.is-active .ability-hud-track {
+  box-shadow: 0 0 8px rgba(249, 115, 22, 0.65);
 }
 .ability-hud-bar.is-low {
   opacity: 0.72;
@@ -1853,81 +1836,43 @@ body.freecam-active #damage-fx-overlay {
 
 /* GTA V PLAYER HEALTH BAR, DAMAGE VIGNETTE & WASTED OVERLAY */
 .health-hud-bar {
-  position: absolute;
-  bottom: 248px;
-  left: 20px;
-  z-index: 4;
-  width: 160px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(74, 222, 128, 0.36);
-  background: rgba(12, 20, 17, 0.88);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  position: relative;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  box-shadow: none;
   pointer-events: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 .health-hud-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  margin-bottom: 4px;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  color: #f8fafc;
-}
-#health-hud-val {
-  font-family: 'Manrope', monospace;
-  font-size: 9.5px;
-  color: #86efac;
+  display: none !important;
 }
 .health-hud-track {
   width: 100%;
-  height: 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  height: 6px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
   overflow: hidden;
 }
 .health-hud-fill {
   width: 100%;
   height: 100%;
-  border-radius: 999px;
+  border-radius: 2px;
   background: linear-gradient(90deg, #16a34a 0%, #4ade80 100%);
   transition: width 0.12s ease-out, background 0.2s ease;
 }
-.health-hud-bar.is-unlimited {
-  border-color: rgba(250, 204, 21, 0.52);
-  box-shadow: 0 0 14px rgba(250, 204, 21, 0.22);
-}
-.health-hud-bar.is-unlimited #health-hud-val {
-  color: #fde047;
-}
 .health-hud-bar.is-unlimited .health-hud-fill {
-  background: linear-gradient(90deg, #22c55e 0%, #facc15 100%);
+  background: linear-gradient(90deg, #16a34a 0%, #4ade80 100%);
 }
-.health-hud-bar.is-regenerating {
-  border-color: rgba(52, 211, 153, 0.72);
-  box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
-}
-.health-hud-bar.is-mid {
-  border-color: rgba(250, 204, 21, 0.55);
+.health-hud-bar.is-regenerating .health-hud-track {
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
 }
 .health-hud-bar.is-mid .health-hud-fill {
   background: linear-gradient(90deg, #f59e0b 0%, #facc15 100%);
 }
-.health-hud-bar.is-mid #health-hud-val {
-  color: #fde047;
-}
-.health-hud-bar.is-critical {
-  border-color: rgba(239, 68, 68, 0.85);
-  box-shadow: 0 0 18px rgba(239, 68, 68, 0.52);
-}
 .health-hud-bar.is-critical .health-hud-fill {
   background: linear-gradient(90deg, #dc2626 0%, #f87171 100%);
-}
-.health-hud-bar.is-critical #health-hud-val {
-  color: #fca5a5;
 }
 .health-hud-bar.hit-shake {
   animation: hpShake 0.24s ease;
@@ -2224,8 +2169,6 @@ body.freecam-active #damage-fx-overlay {
 }
 
 @media (max-width: 760px) {
-  .health-hud-bar { bottom: 194px; left: 10px; width: 120px; padding: 4px 6px; }
-  .health-hud-top { font-size: 8px; }
-  .ability-hud-bar { bottom: 156px; left: 10px; width: 120px; padding: 4px 6px; }
-  .ability-hud-top { font-size: 8px; }
+  .health-hud-track,
+  .ability-hud-track { height: 5px; }
 }

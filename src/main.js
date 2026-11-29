@@ -5984,106 +5984,7 @@ function updateHUDPrompt(force = true) {
   }
 
   if (locationTagText) {
-    const x = playerPos.x;
-    const z = playerPos.z;
-    const footY = playerPos.y - EYE_HEIGHT;
-    const lvl = THREE.MathUtils.clamp(Math.round(footY / 3.05), 0, 5);
-    const flName = FLOOR_NAMES_EN[lvl] || FLOOR_NAMES_EN[0];
-    const lx = x - TALTOLA_HOUSE_OFFSET.x;
-    const lz = z - TALTOLA_HOUSE_OFFSET.z;
-
-    let zone = '';
-    if (x < -3.0 && x > -46.0 && z >= 10.0 && z <= 14.25) {
-      zone = 'FAKIR BARI LANE · SIDE ALLEY';
-    } else if (x > 3.1 && x < 24.0 && z >= 20.8 && z <= 26.8) {
-      zone = "AVIJIT'S SPECIAL BATCH (ASB) · COACHING COMPOUND";
-    } else if (x > 1.8 && x < 24.0 && z > -28.0 && z < 20.8) {
-      zone = 'HAJI MOHSIN RD · SHOPS & CLINICS';
-    } else if (x <= -2.8 && x >= -19.9 && z >= 14.25 && z <= 28.6) {
-      const towerFl = footY < 2.2 ? 0 : Math.min(10, Math.round((footY - 4.0) / 3.0) + 1);
-      if (environment?.tower?.isInsideLift(playerPos)) {
-        const stopCode = environment.tower.stops?.[environment.tower.state.liftFloorIndex]?.code || `F${towerFl}`;
-        zone = `SK ARSHAN TOWER · VIP ELEVATOR CABIN (${stopCode})`;
-      } else if (towerFl === 0) {
-        zone = 'SK ARSHAN ALIF TOWER · GRAND PARKING & LOBBY';
-      } else if (towerFl >= 10 || footY >= 29.8) {
-        zone = 'SK ARSHAN ALIF TOWER · ROOFTOP SKY LOUNGE';
-      } else if (x > -4.35 || (x > -5.55 && z >= 18.6 && z <= 23.5)) {
-        zone = `SK ARSHAN TOWER (FLOOR ${towerFl + 1}) · FRONT BALCONY`;
-      } else if (x <= -16.55 && x >= -19.75 && z >= 18.63 && z <= 21.4) {
-        zone = `SK ARSHAN TOWER (FLOOR ${towerFl + 1}) · ATTACHED LUXURY BATHROOM`;
-      } else if (z >= 18.55 && z <= 23.3) {
-        zone = `SK ARSHAN TOWER (FLOOR ${towerFl + 1}) · HIGH-SPEED LIFT & STAIR LOBBY`;
-      } else if (z < 18.55) {
-        zone = x > -13.3
-          ? `SK ARSHAN TOWER (FLOOR ${towerFl + 1}) · NORTH FLAT · LIVING LOUNGE & 4K TV`
-          : `SK ARSHAN TOWER (FLOOR ${towerFl + 1}) · NORTH FLAT · MASTER BEDROOM`;
-      } else {
-        zone = x > -13.3
-          ? `SK ARSHAN TOWER (FLOOR ${towerFl + 1}) · SOUTH FLAT · DINING & KITCHEN`
-          : `SK ARSHAN TOWER (FLOOR ${towerFl + 1}) · SOUTH FLAT · RGB GAMING SUITE`;
-      }
-    } else if (lx >= 2.55 && lx <= 22.0 && Math.abs(lz) <= 7.4) {
-      if (lvl === 5 && lx >= 5.9 && lx <= 14.4) {
-        zone = `TALTOLA HOUSE · ROOFTOP TERRACE`;
-      } else if (lx > 14.4) {
-        zone = 'TALTOLA HOUSE · BACKYARD';
-      } else if (lvl >= 1 && lvl <= 4 && lx >= 4.72 && lx < 6.08 && Math.abs(lz) <= 5.2) {
-        zone = `FLAT ${lvl + 1}${lz < 0 ? 'A' : 'B'} · FRONT BALCONY (${flName})`;
-      } else if (lx >= 6.08 && lx <= 14.28 && lz < -1.2 && lz > -5.3 && Math.abs(lz) < 7.2) {
-        if (lx < 9.65) zone = `FLAT ${lvl + 1}A · LIVING & TV ROOM (${flName})`;
-        else if (lx < 11.45 && lz < -2.5) zone = `FLAT ${lvl + 1}A · ATTACHED BATHROOM (${flName})`;
-        else zone = `FLAT ${lvl + 1}A · MASTER BEDROOM (${flName})`;
-      } else if (lx >= 6.08 && lx <= 14.28 && lz > 1.2 && lz < 5.3 && Math.abs(lz) < 7.2) {
-        if (lx < 9.65) zone = `FLAT ${lvl + 1}B · DINING & FAMILY ROOM (${flName})`;
-        else if (lx < 11.45 && lz > 2.5) zone = `FLAT ${lvl + 1}B · ATTACHED BATHROOM (${flName})`;
-        else zone = `FLAT ${lvl + 1}B · KITCHEN (${flName})`;
-      } else if (lx >= 6.0 && lx <= 14.35 && lz <= -5.2 && lz >= -7.3) {
-        zone = 'TALTOLA HOUSE · LEFT SIDE ALLEY';
-      } else if (lx >= 6.0 && lx <= 14.35 && lz >= 5.2 && lz <= 7.3) {
-        zone = 'TALTOLA HOUSE · RIGHT SIDE ALLEY';
-      } else if (lx >= 6.0 && lx <= 14.35 && Math.abs(lz) < 5.3) {
-        zone = `TALTOLA HOUSE · STAIRWELL & CORRIDOR (${flName})`;
-      } else {
-        zone = 'TALTOLA HOUSE · FRONT COURTYARD (TOOTPARA CROSS RD)';
-      }
-    } else if (Math.abs(lx) < 16 && Math.abs(lz) < 16) {
-      zone = 'TALTOLA HOUSE · TOOTPARA TALTOLA HOSPITAL CROSS RD';
-    } else if (x >= 158 && x <= 196 && z >= 150 && z <= 181) {
-      zone = environment?.landmarks?.aliaMadrasah?.getModelMosqueZoneName?.(x, z, footY) || 'KHULNA DISTRICT MODEL MOSQUE · ALIA MADRASAH';
-    } else if (x >= 144 && x <= 222 && z >= -524 && z <= -292) {
-      zone = environment?.altapoleGoli?.getZoneName?.(x, z, footY) || environment?.altapoleTower?.getZoneName?.(x, z, footY) || environment?.altapole?.getZoneName?.(x, z) || 'ALTAPOLE LANE · KHULNA';
-    } else if (environment?.landmarks?.circuitHouse?.getZoneName?.(x, z, footY)) {
-      zone = environment.landmarks.circuitHouse.getZoneName(x, z, footY);
-    } else if (environment?.landmarks?.circuitHouseMaidan?.getZoneName?.(x, z, footY)) {
-      zone = environment.landmarks.circuitHouseMaidan.getZoneName(x, z, footY);
-    } else if (environment?.landmarks?.judgeCourt?.getZoneName?.(x, z, footY)) {
-      zone = environment.landmarks.judgeCourt.getZoneName(x, z, footY);
-    } else if (environment?.landmarks?.satrastaMore?.getZoneName?.(x, z, footY)) {
-      zone = environment.landmarks.satrastaMore.getZoneName(x, z, footY);
-    } else if (x >= 1048 && x <= 1785 && Math.abs(z - 758) <= 16 && footY > 1.0) {
-      zone = 'KHAN JAHAN ALI (RUPSHA) BRIDGE · রূপসা সেতু';
-    } else if (x >= 1785) {
-      zone = 'PURBO RUPSHA VILLAGE · পূর্ব রূপসা টিনের পাড়া';
-    } else if (Math.abs(x) < 35 && Math.abs(z) < 42) {
-      zone = 'HAJI MOHSIN ROAD · KHULNA';
-    } else {
-      const info = environment?.city?.findNearestRoadAndDistrict?.(x, z);
-      if (info) {
-        const sub = info.poi || info.road || 'KHULNA CITY';
-        zone = `${info.district} · ${sub}`;
-      } else {
-        zone = 'KHULNA CITY · OPEN WORLD STREET';
-      }
-    }
-    const drivingCar = getDrivingCar();
-    if (drivingCar) {
-      zone = `${drivingCar.state.name.toUpperCase()} DRIVING · ${zone}`;
-    }
-    if (zone !== lastZoneText) {
-      lastZoneText = zone;
-      locationTagText.innerHTML = `<span class="location-dot"></span> ${zone}`;
-    }
+    locationTagText.classList.add('hidden');
   }
 }
 
@@ -6986,17 +6887,8 @@ function animate() {
     const activeCar = getDrivingCar();
     const nowPerf = performance.now();
     const partnerLive = autonomousPartner.getHUDStatus();
-    if (partnerStatusPill && partnerStatusText) {
-      if (started && partnerLive) {
-        partnerStatusPill.classList.remove('hidden');
-        const nextText = `${partnerLive.name} · ${partnerLive.statusText}`;
-        if (nextText !== lastPartnerHudText) {
-          lastPartnerHudText = nextText;
-          partnerStatusText.textContent = nextText;
-        }
-      } else {
-        partnerStatusPill.classList.add('hidden');
-      }
+    if (partnerStatusPill) {
+      partnerStatusPill.classList.add('hidden');
     }
     khulnaMapUI?.setPartnerInfo?.(
       partnerLive ? { name: partnerLive.name, x: partnerLive.x, z: partnerLive.z, inCar: partnerLive.inCar } : null,

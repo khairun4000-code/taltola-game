@@ -490,29 +490,33 @@
           </div>
         </div>
       </div>
-      <div class="location-tag"><span class="location-dot"></span> TALTOLA HOSPITAL CROSS RD</div>
-      <div id="partner-status-pill" class="partner-status-pill hidden"><span class="partner-dot"></span> <span id="partner-status-text">Partner spawning...</span></div>
-      <div id="health-hud-bar" class="health-hud-bar is-unlimited" role="status" title="Player Health (Toggle Unlimited Health in [ESC] Settings)">
-        <div class="health-hud-top">
-          <span id="health-hud-tag">❤️ HEALTH</span>
-          <span id="health-hud-val">∞ 100</span>
+      <div class="location-tag hidden" aria-hidden="true"></div>
+      <div id="partner-status-pill" class="partner-status-pill hidden" aria-hidden="true"><span class="partner-dot"></span> <span id="partner-status-text"></span></div>
+      <div id="minimap-hud-cluster" class="minimap-hud-cluster">
+        <button id="minimap-dock" class="minimap-dock" type="button" title="Open City Map &amp; Menu [ESC]">
+          <canvas id="khulna-minimap" width="148" height="148"></canvas>
+          <div class="minimap-footer">
+            <span id="gps-readout">22.7988°N · 89.5734°E</span>
+            <kbd>ESC</kbd>
+          </div>
+        </button>
+        <div class="minimap-vitals-row" aria-label="Player Vitals">
+          <div id="health-hud-bar" class="health-hud-bar is-unlimited" role="status" title="Player Health">
+            <div class="health-hud-top">
+              <span id="health-hud-tag">❤️ HEALTH</span>
+              <span id="health-hud-val">∞ 100</span>
+            </div>
+            <div class="health-hud-track"><div id="health-hud-fill" class="health-hud-fill"></div></div>
+          </div>
+          <div id="ability-hud-bar" class="ability-hud-bar theme-sabit" role="status" title="Special Ability [CapsLock / Z]">
+            <div class="ability-hud-top">
+              <span id="ability-hud-label">⚡ সাবিদ রিফ্লেক্স [CAPS]</span>
+              <span id="ability-hud-pct">100%</span>
+            </div>
+            <div class="ability-hud-track"><div id="ability-hud-fill" class="ability-hud-fill"></div></div>
+          </div>
         </div>
-        <div class="health-hud-track"><div id="health-hud-fill" class="health-hud-fill"></div></div>
       </div>
-      <div id="ability-hud-bar" class="ability-hud-bar theme-sabit" role="status" title="Press CapsLock or Z to toggle Special Ability">
-        <div class="ability-hud-top">
-          <span id="ability-hud-label">⚡ সাবিদ রিফ্লেক্স [CAPS]</span>
-          <span id="ability-hud-pct">100%</span>
-        </div>
-        <div class="ability-hud-track"><div id="ability-hud-fill" class="ability-hud-fill"></div></div>
-      </div>
-      <button id="minimap-dock" class="minimap-dock" type="button" title="Open City Map &amp; Menu [ESC]">
-        <canvas id="khulna-minimap" width="148" height="148"></canvas>
-        <div class="minimap-footer">
-          <span id="gps-readout">22.7988°N · 89.5734°E</span>
-          <kbd>ESC</kbd>
-        </div>
-      </button>
     </div>
 
     <!-- INTERACTIVE HIGH-SPEED ELEVATOR (LIFT) CONTROL KEYPAD -->
