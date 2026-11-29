@@ -220,6 +220,13 @@ export const CAR_FLEET_CONFIGS = [
     camHeight: 2.15,
     hoodHeight: 1.28,
     hoodForward: 0.65,
+    exhaustTip: [-0.51, 0.242, -2.155],
+    exhaustTips: [
+      { pos: [-0.555, 0.242, -2.155], radius: 0.024, ringR: 0.031, pipe: true, pipeLen: 0.18 },
+      { pos: [-0.465, 0.242, -2.155], radius: 0.024, ringR: 0.031, pipe: true, pipeLen: 0.18 },
+      { pos: [0.465, 0.242, -2.155], radius: 0.024, ringR: 0.031, pipe: true, pipeLen: 0.18 },
+      { pos: [0.555, 0.242, -2.155], radius: 0.024, ringR: 0.031, pipe: true, pipeLen: 0.18 },
+    ],
     isBMW: true,
     doorSplitRegions: [
       { key: 'FL', side: 1, minAbsX: 0.62, minY: 0.30, maxY: 1.32, minZ: -0.10, maxZ: 0.88 },
@@ -256,6 +263,8 @@ export const CAR_FLEET_CONFIGS = [
     camHeight: 2.48,
     hoodHeight: 1.56,
     hoodForward: 0.95,
+    exhaustTip: [-0.58, 0.215, -2.355],
+    exhaustTips: [{ pos: [-0.58, 0.215, -2.355], radius: 0.026, ringR: 0.033, pipe: true, pipeLen: 0.28 }],
     driverSideX: -0.384,
     hasBuiltInSteeringWheel: true,
     isBMW: false,
@@ -290,7 +299,8 @@ export const CAR_FLEET_CONFIGS = [
     khulnaPlatePos: { front: [0, 0.43, 2.27], rear: [0, 0.66, -2.27] },
     hasBuiltInSteeringWheel: true,
     isGameReadyCorolla: true,
-    exhaustTip: [-0.54, 0.27, -2.18],
+    exhaustTip: [-0.434, 0.232, -2.120],
+    exhaustTips: [{ pos: [-0.434, 0.232, -2.120], radius: 0.024, ringR: 0.030, pipe: false }],
     wheelNameRegex: /wheel|brakedisc/i,
     gearCount: 6,
     maxSpeed: 52.8,
@@ -333,7 +343,8 @@ export const CAR_FLEET_CONFIGS = [
     khulnaPlateText: ['খুলনা মেট্রো-গ', '১৫-২০১২'],
     hasBuiltInSteeringWheel: true,
     isGameReadyPrius: true,
-    exhaustTip: [-0.46, 0.24, -2.10],
+    exhaustTip: [-0.46, 0.235, -2.115],
+    exhaustTips: [{ pos: [-0.46, 0.235, -2.115], radius: 0.022, ringR: 0.028, pipe: true, pipeLen: 0.24 }],
     gearCount: 6,
     maxSpeed: 50.0,
     boostMaxSpeed: 53.0,
@@ -365,7 +376,8 @@ export const CAR_FLEET_CONFIGS = [
     spawnPos: [TALTOLA_HOUSE_OFFSET.x - 1.18, 0.01, TALTOLA_HOUSE_OFFSET.z - 4.8],
     spawnHeading: 0.0,
     groundOffset: 0.0,
-    exhaustTip: [-0.447, 0.253, -2.145],
+    exhaustTip: [-0.448, 0.249, -2.147],
+    exhaustTips: [{ pos: [-0.448, 0.249, -2.147], radius: 0.026, ringR: 0.033, pipe: false }],
     builtInSteeringNode: 'Steering_Wheel',
     paintPresets: NISSAN_SUNNY_PAINT_PRESETS,
     bodyPaintMats: ['Nissan_Metallic_Paint'],
@@ -408,7 +420,8 @@ export const CAR_FLEET_CONFIGS = [
     spawnPos: [TALTOLA_HOUSE_OFFSET.x - 1.12, 0.01, TALTOLA_HOUSE_OFFSET.z + 12.2],
     spawnHeading: 0.0,
     groundOffset: 0.0,
-    exhaustTip: [-0.62, 0.30, -2.42],
+    exhaustTip: [0.478, 0.445, -2.351],
+    exhaustTips: [{ pos: [0.478, 0.445, -2.351], radius: 0.027, ringR: 0.034, pipe: false }],
     paintPresets: FORTUNER_PAINT_PRESETS,
     bodyPaintMats: ['CarPaint'],
     glassMats: ['ClearGlass', 'Light_glass'],
@@ -468,6 +481,8 @@ export const CAR_FLEET_CONFIGS = [
     camHeight: 2.42,
     hoodHeight: 1.54,
     hoodForward: 0.85,
+    exhaustTip: [-0.455, 0.449, -2.230],
+    exhaustTips: [{ pos: [-0.455, 0.449, -2.230], radius: 0.025, ringR: 0.032, pipe: false }],
     driverSideX: -0.375,
     hasBuiltInSteeringWheel: true,
     builtInSteeringNode: 'STEER_HR',
@@ -508,6 +523,8 @@ export const CAR_FLEET_CONFIGS = [
     camHeight: 2.55,
     hoodHeight: 1.58,
     hoodForward: 1.45,
+    exhaustTip: [-0.60, 0.245, -2.405],
+    exhaustTips: [{ pos: [-0.60, 0.245, -2.405], radius: 0.025, ringR: 0.032, pipe: true, pipeLen: 0.26 }],
     isBMW: false,
     doorSplitRegions: [
       { key: 'FL', side: 1, minAbsX: 0.66, minY: 0.32, maxY: 1.92, minZ: 0.72, maxZ: 1.92 },
@@ -550,6 +567,8 @@ export const CAR_FLEET_CONFIGS = [
     camHeight: 2.42,
     hoodHeight: 1.52,
     hoodForward: 1.15,
+    exhaustTip: [0.638, 0.332, -2.159],
+    exhaustTips: [{ pos: [0.638, 0.332, -2.159], radius: 0.025, ringR: 0.032, pipe: false }],
     isBMW: false,
     soundProfile: 'van_petrol',
   },
@@ -620,13 +639,14 @@ export const CAR_FLEET_CONFIGS = [
     camHeight: 1.86,
     hoodHeight: 1.40,
     hoodForward: 0.10,
-    exhaustTip: [-0.178, 0.422, -0.805],
+    exhaustTip: [-0.178, 0.378, -0.791],
+    exhaustTips: [{ pos: [-0.178, 0.378, -0.791], radius: 0.020, ringR: 0.025, tiltX: 0.29, tiltY: 0.0 }],
     isBMW: false,
     isBike: true,
     bikeSportLean: true,
     bikeSplitMergedWheels: false,
     bikeRig: {
-      seat: [0, 0.975, -0.27],
+      seat: [0, 0.935, -0.285],
       footL: [0.165, 0.425, 0.015],
       footR: [-0.165, 0.425, 0.015],
       steerPivot: [0, 1.02, 0.38],
@@ -668,7 +688,8 @@ export const CAR_FLEET_CONFIGS = [
     camHeight: 1.92,
     hoodHeight: 1.46,
     hoodForward: 0.08,
-    exhaustTip: [-0.120, 0.805, -0.892],
+    exhaustTip: [-0.114, 0.805, -0.861],
+    exhaustTips: [{ pos: [-0.114, 0.805, -0.861], radius: 0.019, ringR: 0.024, tiltX: 0.02, tiltY: 0.10 }],
     isBMW: false,
     isBike: true,
     bikeSportLean: false,
@@ -728,7 +749,8 @@ export const CAR_FLEET_CONFIGS = [
     camHeight: 1.86,
     hoodHeight: 1.40,
     hoodForward: 0.10,
-    exhaustTip: [-0.245, 0.395, -0.795],
+    exhaustTip: [-0.241, 0.446, -0.800],
+    exhaustTips: [{ pos: [-0.241, 0.446, -0.800], radius: 0.021, ringR: 0.027, tiltX: 0.04, tiltY: -0.14 }],
     isBMW: false,
     isBike: true,
     nativeBikeLights: true,
@@ -747,7 +769,7 @@ export const CAR_FLEET_CONFIGS = [
       centerForkZ: 0.42,
     },
     bikeRig: {
-      seat: [0, 0.97, -0.26],
+      seat: [0, 0.925, -0.285],
       footL: [0.20, 0.415, -0.195],
       footR: [-0.20, 0.415, -0.195],
       steerPivot: [0, 1.00, 0.43],
@@ -799,6 +821,8 @@ export const CAR_FLEET_CONFIGS = [
     camHeight: 1.92,
     hoodHeight: 1.48,
     hoodForward: 0.36,
+    exhaustTip: [-0.235, 0.250, -1.165],
+    exhaustTips: [{ pos: [-0.235, 0.250, -1.165], radius: 0.018, ringR: 0.023, tiltX: -0.08, pipe: true, pipeLen: 0.20, cngMuffler: true }],
     isBMW: false,
     isCNG: true,
     soundProfile: 'cng_putput',
@@ -879,6 +903,7 @@ export const CAR_FLEET_CONFIGS = [
     camHeight: 4.35,
     hoodHeight: 2.35,
     hoodForward: 3.15,
+    exhaustTip: [-1.14, 3.537, 2.027],
     driverSideX: -0.58,
     isBMW: false,
     isTata2515: true,
@@ -903,7 +928,11 @@ export const CAR_FLEET_CONFIGS = [
     chromeMats: ['Bus_Chrome'],
     rimMats: ['Bus_Alloy_Rim'],
     tireMats: ['Bus_Tire_Rubber'],
-    exhaustTip: [-0.78, 0.456, -5.915],
+    exhaustTip: [-0.781, 0.448, -5.902],
+    exhaustTips: [
+      { pos: [-0.716, 0.448, -5.902], radius: 0.036, ringR: 0.044, pipe: false },
+      { pos: [-0.846, 0.448, -5.902], radius: 0.036, ringR: 0.044, pipe: false },
+    ],
     hasBuiltInSteeringWheel: true,
     builtInSteeringNode: 'Bus_SteeringWheel',
     driverSideX: -0.66,
@@ -931,12 +960,18 @@ function createUnderbodyContactShadow(width, length) {
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
 
-  const grad = ctx.createRadialGradient(64, 128, 12, 64, 128, 118);
-  grad.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
-  grad.addColorStop(0.66, 'rgba(0, 0, 0, 0.62)');
+  // Elliptical soft radial shadow contained cleanly inside the 128x256 canvas so edges fade to 0 alpha (no rectangular shadow strip!)
+  ctx.save();
+  ctx.translate(64, 128);
+  ctx.scale(1, 2);
+  const grad = ctx.createRadialGradient(0, 0, 8, 0, 0, 56);
+  grad.addColorStop(0, 'rgba(0, 0, 0, 0.82)');
+  grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.45)');
+  grad.addColorStop(0.85, 'rgba(0, 0, 0, 0.12)');
   grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 128, 256);
+  ctx.fillRect(-64, -64, 128, 128);
+  ctx.restore();
 
   const tex = new THREE.CanvasTexture(canvas);
   const plane = new THREE.Mesh(
@@ -1115,14 +1150,112 @@ function createScProjectExhaustMesh(posVec, glossList) {
   bore.rotation.y = Math.PI;
   bore.position.z = -0.232;
   grp.add(bore);
+  const emitter = new THREE.Object3D();
+  emitter.position.set(0, 0, -0.236);
+  grp.add(emitter);
+  grp.userData.emitter = emitter;
 
   const tx = posVec?.x ?? -0.21;
-  const ty = Math.max(0.24, (posVec?.y ?? 0.34) - 0.02);
-  const tz = (posVec?.z ?? -0.62) + 0.18;
+  const ty = Math.max(0.24, (posVec?.y ?? 0.38) - 0.064);
+  const tz = (posVec?.z ?? -0.79) + 0.222;
   grp.position.set(tx, ty, tz);
-  grp.rotation.x = -0.34; // Streetfighter upswept angle matching Pulsar custom builds!
+  grp.rotation.x = 0.28; // Authentic upswept streetfighter canister angle (positive X tilts -Z rear tip upward)
   grp.rotation.y = 0.06;
   return grp;
+}
+
+/** Builds a detailed hollow chrome/steel exhaust nozzle (plus optional underbody tailpipe / CNG muffler) anchored at tipSpec.pos. */
+function createExhaustMuzzleAssembly(tipSpec, mats, index = 0) {
+  const grp = new THREE.Group();
+  grp.name = `ExhaustMuzzle_${index}`;
+  const rIn = tipSpec.radius || 0.022;
+  const rOut = tipSpec.ringR || (rIn + 0.006);
+
+  // Outer rolled stainless sleeve & front chamfer lip (sits cleanly over the pipe face with real 3D wall thickness)
+  const sleeveLen = tipSpec.pipe ? 0.042 : 0.032;
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(rOut, rOut * 1.02, sleeveLen, 18, 1, true), mats.chrome);
+  sleeve.rotation.x = Math.PI * 0.5;
+  sleeve.position.z = tipSpec.pipe ? 0.015 : 0.007;
+  grp.add(sleeve);
+
+  const frontLip = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 18), mats.chrome);
+  frontLip.rotation.y = Math.PI;
+  frontLip.position.z = -0.009;
+  grp.add(frontLip);
+
+  // Recessed soot-black inner throat wall & back cap so the opening reads genuinely hollow from all rear angles
+  const boreDepth = tipSpec.pipe ? 0.040 : 0.007;
+  const throat = new THREE.Mesh(new THREE.CylinderGeometry(rIn, rIn * 0.96, boreDepth, 16, 1, true), mats.soot);
+  throat.rotation.x = Math.PI * 0.5;
+  throat.position.z = -0.009 + boreDepth * 0.5;
+  grp.add(throat);
+
+  const boreCap = new THREE.Mesh(new THREE.CircleGeometry(rIn + 0.0005, 16), mats.soot);
+  boreCap.rotation.y = Math.PI;
+  boreCap.position.z = tipSpec.pipe ? (boreDepth - 0.012) : -0.0028;
+  grp.add(boreCap);
+
+  if (tipSpec.pipe) {
+    const pLen = tipSpec.pipeLen || 0.24;
+    const pRad = Math.max(0.014, rIn * 0.88);
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(pRad, pRad, pLen, 12), mats.steel);
+    pipe.rotation.x = Math.PI * 0.5;
+    pipe.position.z = 0.02 + pLen * 0.5;
+    grp.add(pipe);
+
+    if (tipSpec.cngMuffler) {
+      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.20, 14), mats.steel);
+      can.rotation.x = Math.PI * 0.5;
+      can.position.set(0, 0.014, 0.16);
+      grp.add(can);
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.08, 0.028), mats.steel);
+      bracket.position.set(0, 0.056, 0.16);
+      grp.add(bracket);
+    }
+  }
+
+  const emitter = new THREE.Object3D();
+  emitter.position.set(0, 0, -0.010);
+  grp.add(emitter);
+
+  if (Array.isArray(tipSpec.pos)) grp.position.set(...tipSpec.pos);
+  if (tipSpec.tiltX) grp.rotation.x = tipSpec.tiltX;
+  if (tipSpec.tiltY) grp.rotation.y = tipSpec.tiltY;
+  return { grp, emitter };
+}
+
+function createFleetExhaustGroup(tips, glossyList) {
+  const root = new THREE.Group();
+  root.name = 'VehicleStockExhaustMuzzles';
+  const chromeMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#eef4fc'),
+    metalness: 0.96,
+    roughness: 0.12,
+    clearcoat: 0.75,
+    envMapIntensity: 2.2,
+    side: THREE.DoubleSide,
+  });
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#3b4048'),
+    metalness: 0.78,
+    roughness: 0.42,
+    envMapIntensity: 1.35,
+  });
+  const sootMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#07090d'),
+    metalness: 0.15,
+    roughness: 0.95,
+    side: THREE.DoubleSide,
+  });
+  glossyList.push(chromeMat);
+
+  const emitters = [];
+  for (let i = 0; i < tips.length; i++) {
+    const built = createExhaustMuzzleAssembly(tips[i], { chrome: chromeMat, steel: steelMat, soot: sootMat }, i);
+    root.add(built.grp);
+    emitters.push(built.emitter);
+  }
+  return { root, emitters };
 }
 
 function createCarAeroKit(box, glossList, accentList) {
@@ -1209,17 +1342,30 @@ function createCarAeroKit(box, glossList, accentList) {
   // 4. Dual Burnt-Titanium Exhaust Tips
   const dualExGrp = new THREE.Group();
   dualExGrp.visible = false;
-  const boreMat = new THREE.MeshStandardMaterial({ color: 0x0b0d11, roughness: 0.9, metalness: 0.2 });
+  const dualExEmitters = [];
+  const boreMat = new THREE.MeshStandardMaterial({ color: 0x07090d, roughness: 0.95, metalness: 0.18, side: THREE.DoubleSide });
   for (const sx of [-1, 1]) {
     for (const pairOff of [-0.055, 0.055]) {
-      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.042, 0.14, 14), tiTipMat);
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.042, 0.14, 14, 1, true), tiTipMat);
       tip.rotation.x = Math.PI * 0.5;
       tip.position.set(sx * (w * 0.30) + pairOff, Math.max(0.22, min.y + 0.24), min.z + 0.03);
       dualExGrp.add(tip);
+      const throat = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.06, 12, 1, true), boreMat);
+      throat.rotation.x = Math.PI * 0.5;
+      throat.position.set(tip.position.x, tip.position.y, tip.position.z - 0.04);
+      dualExGrp.add(throat);
       const hole = new THREE.Mesh(new THREE.CircleGeometry(0.034, 12), boreMat);
       hole.rotation.y = Math.PI;
-      hole.position.set(tip.position.x, tip.position.y, tip.position.z - 0.072);
+      hole.position.set(tip.position.x, tip.position.y, tip.position.z - 0.02);
       dualExGrp.add(hole);
+      const lip = new THREE.Mesh(new THREE.RingGeometry(0.034, 0.040, 14), tiTipMat);
+      lip.rotation.y = Math.PI;
+      lip.position.set(tip.position.x, tip.position.y, tip.position.z - 0.071);
+      dualExGrp.add(lip);
+      const em = new THREE.Object3D();
+      em.position.set(tip.position.x, tip.position.y, tip.position.z - 0.075);
+      dualExGrp.add(em);
+      dualExEmitters.push(em);
     }
   }
   grp.add(dualExGrp);
@@ -1230,6 +1376,7 @@ function createCarAeroKit(box, glossList, accentList) {
     lipSpoilerGrp,
     gtWingGrp,
     dualExGrp,
+    dualExEmitters,
     reanchorRearDeck(deckY, deckZ) {
       lipSpoilerGrp.position.y = deckY - wingY;
       lipSpoilerGrp.position.z = deckZ - wingZ;
@@ -2886,76 +3033,115 @@ export function createDrivableCar(scene, manager, config) {
     }
   }
 
-  // GTA V-style ultra-subtle silencer/exhaust wisps (starts when player enters / engine runs; barely visible from afar, clear up close)
+  // Exhaust emitter anchors placed directly inside the physical silencer bore(s) (handles stock, SC Project, Quad Ti & Tata diesel stack)
   const exhaustTipLocal = Array.isArray(config.exhaustTip) ? new THREE.Vector3(...config.exhaustTip) : null;
+  let stockExhaustEmitters = [];
+  let stockExhaustGroup = null;
   const exhaustSmokePuffs = [];
   const exhaustWorldPos = new THREE.Vector3();
   let exhaustSmokeCooldown = 0;
+  let exhaustEmitterCursor = 0;
 
-  let busExhaustToggle = 0;
-  function spawnExhaustSmokePuff(throttleAmt, speedAbs) {
-    if (!exhaustTipLocal || !state.loaded || exhaustSmokePuffs.length > 34) return;
-    root.updateMatrixWorld(true);
-    exhaustWorldPos.copy(exhaustTipLocal);
-    if (config.isBus) {
-      busExhaustToggle = 1 - busExhaustToggle;
-      exhaustWorldPos.x += busExhaustToggle === 0 ? 0.065 : -0.065;
+  function getActiveExhaustEmitters() {
+    if (config.isBike) {
+      const exMode = state.garageMods?.parts?.exhaustMode || 'stock';
+      if (exMode === 'removed') return null;
+      if (exMode === 'sc_project' && bikeScExhaustGroup?.userData?.emitter) {
+        return [bikeScExhaustGroup.userData.emitter];
+      }
+    } else if (carAeroKit?.dualExGrp?.visible && carAeroKit.dualExEmitters?.length) {
+      return carAeroKit.dualExEmitters;
     }
-    bodyTiltGroup.localToWorld(exhaustWorldPos);
+    return stockExhaustEmitters.length ? stockExhaustEmitters : null;
+  }
+
+  function hasActiveExhaust() {
+    if (!state.loaded) return false;
+    if (config.isBike && (state.garageMods?.parts?.exhaustMode || 'stock') === 'removed') return false;
+    return Boolean(getActiveExhaustEmitters()?.length || exhaustTipLocal);
+  }
+
+  function spawnExhaustSmokePuff(throttleAmt, speedAbs) {
+    if (!state.loaded || exhaustSmokePuffs.length > 34) return;
+    root.updateMatrixWorld(true);
+    const activeEmitters = getActiveExhaustEmitters();
+    if (activeEmitters && activeEmitters.length) {
+      const em = activeEmitters[exhaustEmitterCursor % activeEmitters.length];
+      exhaustEmitterCursor = (exhaustEmitterCursor + 1) % activeEmitters.length;
+      em.getWorldPosition(exhaustWorldPos);
+    } else if (exhaustTipLocal) {
+      exhaustWorldPos.copy(exhaustTipLocal);
+      bodyTiltGroup.localToWorld(exhaustWorldPos);
+    } else {
+      return;
+    }
 
     const isRevving = throttleAmt > 0 || speedAbs > 1.2;
     const isMoto = Boolean(config.isBike);
     const isBus = Boolean(config.isBus);
-    // Clearly noticeable, realistic exhaust wisps (subtle warm-gray diesel plume at idle & brisk trail when driving for Hanif Coach!)
+    const isTruck = Boolean(config.isTata2515);
+    const isCng = Boolean(config.isCNG);
     const peakOpacity = isMoto
-      ? (isRevving ? (0.30 + Math.random() * 0.10) : (0.17 + Math.random() * 0.06))
-      : (isBus
-        ? (isRevving ? (0.28 + Math.random() * 0.10) : (0.16 + Math.random() * 0.06))
-        : (isRevving ? (0.068 + Math.random() * 0.024) : (0.048 + Math.random() * 0.018)));
+      ? (isRevving ? (0.17 + Math.random() * 0.05) : (0.10 + Math.random() * 0.04))
+      : (isBus || isTruck
+        ? (isRevving ? (0.32 + Math.random() * 0.10) : (0.18 + Math.random() * 0.06))
+        : (isCng
+          ? (isRevving ? (0.22 + Math.random() * 0.07) : (0.12 + Math.random() * 0.04))
+          : (isRevving ? (0.13 + Math.random() * 0.04) : (0.08 + Math.random() * 0.025))));
     const startScale = isMoto
-      ? (isRevving ? (0.105 + Math.random() * 0.032) : (0.082 + Math.random() * 0.024))
-      : (isBus
-        ? (isRevving ? (0.135 + Math.random() * 0.040) : (0.105 + Math.random() * 0.030))
-        : (isRevving ? (0.095 + Math.random() * 0.030) : (0.075 + Math.random() * 0.028)));
+      ? (isRevving ? (0.092 + Math.random() * 0.025) : (0.072 + Math.random() * 0.018))
+      : (isBus || isTruck
+        ? (isRevving ? (0.14 + Math.random() * 0.04) : (0.11 + Math.random() * 0.03))
+        : (isCng
+          ? (isRevving ? (0.088 + Math.random() * 0.024) : (0.068 + Math.random() * 0.020))
+          : (isRevving ? (0.095 + Math.random() * 0.028) : (0.075 + Math.random() * 0.024))));
+    const puffColor = isMoto
+      ? 0x9aa4ae
+      : (isBus || isTruck ? (isRevving ? 0xb8c2cc : 0xcbd4dd) : 0xdbe1e8);
     const mat = new THREE.SpriteMaterial({
       map: smokeTex,
       transparent: true,
       opacity: 0.001,
       depthWrite: false,
-      color: new THREE.Color(isMoto ? 0xd5dfe9 : (isBus ? (isRevving ? 0xc2cbd4 : 0xd3dbe3) : 0xdbe1e8)),
+      color: new THREE.Color(puffColor),
       rotation: Math.random() * Math.PI * 2,
     });
     const sp = new THREE.Sprite(mat);
     sp.position.set(
-      exhaustWorldPos.x + (Math.random() - 0.5) * 0.016,
-      exhaustWorldPos.y + (Math.random() - 0.5) * 0.014,
-      exhaustWorldPos.z + (Math.random() - 0.5) * 0.016,
+      exhaustWorldPos.x + (Math.random() - 0.5) * 0.012,
+      exhaustWorldPos.y + (Math.random() - 0.5) * 0.010,
+      exhaustWorldPos.z + (Math.random() - 0.5) * 0.012,
     );
     sp.scale.setScalar(startScale);
     scene.add(sp);
 
-    const backPush = isRevving
-      ? (isBus ? (1.40 + Math.min(speedAbs * 0.14, 2.2)) : (1.10 + Math.min(speedAbs * 0.12, 1.8)))
-      : (isMoto ? 0.52 : (isBus ? 0.58 : 0.42));
     const fx = Math.sin(state.heading);
     const fz = Math.cos(state.heading);
+    const backPush = isTruck
+      ? (isRevving ? (0.45 + Math.min(speedAbs * 0.12, 1.4)) : 0.22)
+      : (isRevving
+        ? (isBus ? (1.40 + Math.min(speedAbs * 0.14, 2.2)) : (1.10 + Math.min(speedAbs * 0.12, 1.8)))
+        : (isMoto ? 0.52 : (isBus ? 0.58 : 0.42)));
+    const upPush = isTruck
+      ? (isRevving ? 0.85 : 0.62)
+      : (isBus ? (isRevving ? 0.26 : 0.22) : (isRevving ? 0.20 : 0.18));
     exhaustSmokePuffs.push({
       mesh: sp,
       age: 0,
       maxAge: isMoto
         ? (isRevving ? (0.68 + Math.random() * 0.26) : (0.92 + Math.random() * 0.30))
-        : (isBus
+        : (isBus || isTruck
           ? (isRevving ? (0.86 + Math.random() * 0.30) : (1.12 + Math.random() * 0.34))
           : (isRevving ? (0.62 + Math.random() * 0.30) : (0.80 + Math.random() * 0.34))),
-      vx: -fx * backPush + (Math.random() - 0.5) * 0.12,
-      vy: (isBus ? (isRevving ? 0.26 : 0.22) : (isRevving ? 0.20 : 0.18)) + Math.random() * 0.09,
-      vz: -fz * backPush + (Math.random() - 0.5) * 0.12,
+      vx: -fx * backPush + (Math.random() - 0.5) * 0.10,
+      vy: upPush + Math.random() * 0.09,
+      vz: -fz * backPush + (Math.random() - 0.5) * 0.10,
       rotSpeed: (Math.random() - 0.5) * 0.9,
       startScale,
       growScale: isMoto
         ? (isRevving ? (0.46 + Math.random() * 0.16) : (0.34 + Math.random() * 0.12))
-        : (isBus
-          ? (isRevving ? (0.62 + Math.random() * 0.22) : (0.44 + Math.random() * 0.14))
+        : (isBus || isTruck
+          ? (isRevving ? (0.64 + Math.random() * 0.22) : (0.46 + Math.random() * 0.14))
           : (isRevving ? (0.34 + Math.random() * 0.12) : (0.28 + Math.random() * 0.10))),
       peakOpacity,
     });
@@ -3873,6 +4059,9 @@ export function createDrivableCar(scene, manager, config) {
           FR: { key: 'FR', pivot: api.doors.fr, openSign: 1, maxAngle: THREE.MathUtils.degToRad(64), current: 0, target: 0 },
         };
         if (api.steeringWheel) attachGripsToSteeringWheel(api.steeringWheel);
+        if (Array.isArray(api.exhaustEmitters)) {
+          stockExhaustEmitters = api.exhaustEmitters;
+        }
         state.loaded = true;
         setQualityMode(currentQuality);
       })
@@ -4596,8 +4785,9 @@ export function createDrivableCar(scene, manager, config) {
                 out.emissiveIntensity = 1.05;
                 out.roughness = 0.28;
               } else {
-                out.emissive = new THREE.Color('#38bdf8');
-                out.emissiveIntensity = 1.15;
+                if (out.map && !out.emissiveMap) out.emissiveMap = out.map;
+                out.emissive = new THREE.Color(config.isBike ? '#7dd3fc' : '#38bdf8');
+                out.emissiveIntensity = config.isBike ? 0.48 : 1.05;
                 out.roughness = 0.25;
               }
             } else if (tailSet.has(mName)) {
@@ -5394,24 +5584,16 @@ export function createDrivableCar(scene, manager, config) {
             }
           }
 
-          // 4) Extra Showroom Motorcycle Detailing: Stainless Exhaust End-Cap & Dark Bore + Rear CNC Disc + Amber Turn-Signal Lenses!
-          if (exhaustTipLocal) {
-            const exhaustDetail = new THREE.Group();
-            exhaustDetail.name = `BikeExhaustMuzzle_${config.id}`;
-            exhaustDetail.position.copy(exhaustTipLocal);
-            // Polished stainless steel outer exhaust bevel ring
-            const tipRing = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.032, 16, 1, true), chromeForkMat);
-            tipRing.rotation.x = Math.PI * 0.5;
-            tipRing.position.z = 0.012;
-            exhaustDetail.add(tipRing);
-            // Recessed matte-black inner exhaust bore where smoke physically exits!
-            const boreMat = new THREE.MeshStandardMaterial({ color: 0x0b0d11, roughness: 0.92, metalness: 0.25 });
-            const bore = new THREE.Mesh(new THREE.CircleGeometry(0.022, 14), boreMat);
-            bore.rotation.y = Math.PI;
-            bore.position.z = -0.002;
-            exhaustDetail.add(bore);
-            bodyTiltGroup.add(exhaustDetail);
-            bikeExhaustDetail = exhaustDetail;
+          // 4) Precision Motorcycle Silencer Nozzle & Recessed Dark Inner Bore aligned with the real GLB exhaust tip
+          const exhaustTipsSpec = Array.isArray(config.exhaustTips) && config.exhaustTips.length
+            ? config.exhaustTips
+            : (exhaustTipLocal ? [{ pos: exhaustTipLocal.toArray(), radius: 0.020, ringR: 0.026 }] : []);
+          if (exhaustTipsSpec.length) {
+            const builtBikeEx = createFleetExhaustGroup(exhaustTipsSpec, glossyMaterials);
+            bodyTiltGroup.add(builtBikeEx.root);
+            bikeExhaustDetail = builtBikeEx.root;
+            stockExhaustGroup = builtBikeEx.root;
+            stockExhaustEmitters = builtBikeEx.emitters;
           }
 
           // Matching Rear CNC Stainless-Steel Brake Rotor & Gold Caliper on rear wheel right side (-X) (skip on bikes with native discs!)
@@ -6027,6 +6209,14 @@ export function createDrivableCar(scene, manager, config) {
         carShadowMeshes.push(proxy);
       }
 
+      // Attach detailed hollow exhaust muzzles & live bore smoke emitters for all non-bike motorized vehicles (Cars, SUVs, Vans, CNG & Hanif Coach!)
+      if (!config.isBike && !config.isRickshaw && Array.isArray(config.exhaustTips) && config.exhaustTips.length) {
+        const builtVehEx = createFleetExhaustGroup(config.exhaustTips, glossyMaterials);
+        bodyTiltGroup.add(builtVehEx.root);
+        stockExhaustGroup = builtVehEx.root;
+        stockExhaustEmitters = builtVehEx.emitters;
+      }
+
       exteriorWrapper = orientedWrapper;
       bodyTiltGroup.add(orientedWrapper);
       if (builtInSteeringWheel) {
@@ -6069,21 +6259,21 @@ export function createDrivableCar(scene, manager, config) {
             rimBoxTmp.getSize(rimSzTmp);
             if (config.isBike && !mm.userData?.isBikeSpoke && Math.max(rimSzTmp.y, rimSzTmp.z) < 0.27) continue;
 
-            // Baked single-material bikes (125cc): split ONLY inner spoke/rim radius (< 72% wheel radius), leaving black rubber tire intact!
+            // Baked single-material bikes (125cc): split ONLY central hub/spoke radius (< 46% wheel radius) so black tire bead triangles never turn white!
             if (config.isBike && mn === 'material' && !mm.userData?.isBikeSpoke) {
               if (!sharedBikeRimMat) {
                 sharedBikeRimMat = new THREE.MeshStandardMaterial({
                   name: 'CustomBikeRimMat',
-                  color: new THREE.Color('#dce7f3'),
-                  metalness: 0.85,
-                  roughness: 0.20,
-                  envMapIntensity: 1.55,
+                  color: new THREE.Color('#7a8490'),
+                  metalness: 0.78,
+                  roughness: 0.26,
+                  envMapIntensity: 1.25,
                 });
                 rimSetCollect.add(sharedBikeRimMat);
                 rimMaterials.push(sharedBikeRimMat);
                 glossyMaterials.push(sharedBikeRimMat);
               }
-              const rCut = measuredWheelRadius * 0.72;
+              const rCut = measuredWheelRadius * 0.46;
               splitMeshByTriangleZones(ch, invWheel, [{
                 key: 'rim_inner',
                 renderOrder: 0,
@@ -7292,7 +7482,7 @@ export function createDrivableCar(scene, manager, config) {
     } else if (!config.isGameReadyCorolla) {
       for (const m of drlMats) m.emissiveIntensity = 4.5;
     }
-    if (exhaustTipLocal && state.loaded) {
+    if (hasActiveExhaust()) {
       spawnExhaustSmokePuff(0.4, 0);
       exhaustSmokeCooldown = 0.08;
     }
@@ -7490,7 +7680,7 @@ export function createDrivableCar(scene, manager, config) {
         state.rearSuspVel = 0;
         moved = true;
       }
-      if (config.isBus && isPassengerSitting && exhaustTipLocal && state.loaded) {
+      if (config.isBus && isPassengerSitting && hasActiveExhaust()) {
         exhaustSmokeCooldown -= dt;
         if (exhaustSmokeCooldown <= 0) {
           exhaustSmokeCooldown = 0.16 + Math.random() * 0.06;
@@ -7670,7 +7860,7 @@ export function createDrivableCar(scene, manager, config) {
         }
       }
     }
-    if (exhaustTipLocal && state.loaded) {
+    if (hasActiveExhaust()) {
       exhaustSmokeCooldown -= dt;
       if (exhaustSmokeCooldown <= 0) {
         const speedAbs = Math.abs(state.speed);
@@ -7965,6 +8155,7 @@ export function createDrivableCar(scene, manager, config) {
         carAeroKit.lipSpoilerGrp.visible = p.spoilerMode === 'lip';
         carAeroKit.gtWingGrp.visible = p.spoilerMode === 'gt_wing';
         carAeroKit.dualExGrp.visible = p.exhaustMode === 'dual_ti';
+        if (stockExhaustGroup) stockExhaustGroup.visible = !carAeroKit.dualExGrp.visible;
       }
     }
   }

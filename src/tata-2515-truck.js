@@ -758,13 +758,31 @@ function buildExteriorSteelAndLights(parent, mats, enableRealLights = true) {
     g.add(hornBody);
   }
 
-  // 3) Heat-Weathered Vertical Diesel Exhaust Stack + Perforated Steel Shield + Soot-Tipped Top
+  // 3) Heat-Weathered Vertical Diesel Exhaust Stack + Perforated Steel Shield + Recessed Chrome Lip & Hollow Soot Bore
   const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 2.45, 14), mats.brushedSteel);
   exhaust.position.set(-1.14, 2.15, 2.12);
   g.add(exhaust);
-  const exhaustTip = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.065, 0.24, 14), mats.darkMetal);
+  const exhaustTip = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.065, 0.24, 14, 1, true), mats.darkMetal);
   exhaustTip.position.set(-1.14, 3.42, 2.07);
   exhaustTip.rotation.x = -0.35;
+  const sootBoreMat = new THREE.MeshStandardMaterial({ color: 0x07090d, roughness: 0.96, metalness: 0.15, side: THREE.DoubleSide });
+  const stackChromeRim = new THREE.Mesh(new THREE.CylinderGeometry(0.071, 0.070, 0.026, 16, 1, true), mats.chrome);
+  stackChromeRim.position.y = 0.112;
+  exhaustTip.add(stackChromeRim);
+  const stackInnerWall = new THREE.Mesh(new THREE.CylinderGeometry(0.057, 0.057, 0.14, 14, 1, true), sootBoreMat);
+  stackInnerWall.position.y = 0.052;
+  exhaustTip.add(stackInnerWall);
+  const stackBoreCap = new THREE.Mesh(new THREE.CircleGeometry(0.058, 14), sootBoreMat);
+  stackBoreCap.rotation.x = -Math.PI * 0.5;
+  stackBoreCap.position.y = 0.005;
+  exhaustTip.add(stackBoreCap);
+  const stackLipRing = new THREE.Mesh(new THREE.RingGeometry(0.056, 0.070, 16), mats.chrome);
+  stackLipRing.rotation.x = -Math.PI * 0.5;
+  stackLipRing.position.y = 0.123;
+  exhaustTip.add(stackLipRing);
+  const stackSmokeEmitter = new THREE.Object3D();
+  stackSmokeEmitter.position.set(0, 0.128, 0);
+  exhaustTip.add(stackSmokeEmitter);
   g.add(exhaustTip);
   const heatShield = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 1.35, 14, 1, true), mats.darkMetal);
   heatShield.position.set(-1.14, 2.02, 2.12);
@@ -1196,6 +1214,7 @@ export function loadHighQualityTata2515(assetUrl = './assets/tata_2515.glb', { e
           steeringWheel: steeringPivot,
           domePoint,
           lights,
+          exhaustEmitters: [stackSmokeEmitter],
           setCabPaint(cabHex, trailerHex) {
             cabPaint.color.set(cabHex);
             if (trailerHex) trailerPaint.color.set(trailerHex);
