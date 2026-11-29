@@ -349,9 +349,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   let rightLeg = null;
   let rightFoot = null;
   let rightToe = null;
+  let leftShoulder = null;
   let leftArm = null;
   let leftForeArm = null;
   let leftHand = null;
+  let rightShoulder = null;
   let rightArm = null;
   let rightForeArm = null;
   let rightHand = null;
@@ -366,9 +368,17 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   const phoneCurrTarget = new THREE.Vector3();
   const phoneRestWristPos = new THREE.Vector3();
   const phoneGripFingersR = [];
+  let leftThumb1 = null;
+  let leftThumb2 = null;
+  let leftThumb3 = null;
+  let leftThumb4 = null;
   let rightThumb1 = null;
   let rightThumb2 = null;
   let rightThumb3 = null;
+  let rightThumb4 = null;
+  const restLeftThumb1Q = new THREE.Quaternion();
+  const restLeftThumb2Q = new THREE.Quaternion();
+  const restLeftThumb3Q = new THREE.Quaternion();
   const restRightThumb1Q = new THREE.Quaternion();
   const restRightThumb2Q = new THREE.Quaternion();
   const restRightThumb3Q = new THREE.Quaternion();
@@ -392,9 +402,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   const restRightUpLegQ = new THREE.Quaternion();
   const restRightLegQ = new THREE.Quaternion();
   const restRightFootQ = new THREE.Quaternion();
+  const restLeftShoulderQ = new THREE.Quaternion();
   const restLeftArmQ = new THREE.Quaternion();
   const restLeftForeArmQ = new THREE.Quaternion();
   const restLeftHandQ = new THREE.Quaternion();
+  const restRightShoulderQ = new THREE.Quaternion();
   const restRightArmQ = new THREE.Quaternion();
   const restRightForeArmQ = new THREE.Quaternion();
   const restRightHandQ = new THREE.Quaternion();
@@ -905,9 +917,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     rightLeg = findBoneBySuffix(model, 'RightLeg');
     rightFoot = findBoneBySuffix(model, 'RightFoot');
     rightToe = findBoneBySuffix(model, 'RightToeBase');
+    leftShoulder = findBoneBySuffix(model, 'LeftShoulder');
     leftArm = findBoneBySuffix(model, 'LeftArm');
     leftForeArm = findBoneBySuffix(model, 'LeftForeArm');
     leftHand = findBoneBySuffix(model, 'LeftHand');
+    rightShoulder = findBoneBySuffix(model, 'RightShoulder');
     rightArm = findBoneBySuffix(model, 'RightArm');
     rightForeArm = findBoneBySuffix(model, 'RightForeArm');
     rightHand = findBoneBySuffix(model, 'RightHand');
@@ -989,14 +1003,16 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (rightUpLeg) restRightUpLegQ.copy(rightUpLeg.quaternion);
     if (rightLeg) restRightLegQ.copy(rightLeg.quaternion);
     if (rightFoot) restRightFootQ.copy(rightFoot.quaternion);
+    if (leftShoulder) restLeftShoulderQ.copy(leftShoulder.quaternion);
     if (leftArm) restLeftArmQ.copy(leftArm.quaternion);
     if (leftForeArm) restLeftForeArmQ.copy(leftForeArm.quaternion);
     if (leftHand) restLeftHandQ.copy(leftHand.quaternion);
+    if (rightShoulder) restRightShoulderQ.copy(rightShoulder.quaternion);
     if (rightArm) restRightArmQ.copy(rightArm.quaternion);
     if (rightForeArm) restRightForeArmQ.copy(rightForeArm.quaternion);
     if (rightHand) restRightHandQ.copy(rightHand.quaternion);
 
-    // Snapshot all finger bones so hands wrap & clench tightly around motorcycle/bicycle/rickshaw handlebar grips + phone cradling!
+    // Snapshot all finger & thumb bones so hands wrap tightly around handlebar grips & thumbs rest naturally on switch buttons!
     fingerGripEntries.length = 0;
     phoneGripFingersR.length = 0;
     const fingerNames = ['Index', 'Middle', 'Ring', 'Pinky'];
@@ -1023,13 +1039,20 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       const th1 = findBoneBySuffix(model, `${side}HandThumb1`);
       const th2 = findBoneBySuffix(model, `${side}HandThumb2`);
       const th3 = findBoneBySuffix(model, `${side}HandThumb3`);
-      if (th1) fingerGripEntries.push({ bone: th1, restQ: th1.quaternion.clone(), axis: 'z', angle: sign * 0.42 });
-      if (th2) fingerGripEntries.push({ bone: th2, restQ: th2.quaternion.clone(), axis: 'x', angle: sign * 0.62 });
-      if (th3) fingerGripEntries.push({ bone: th3, restQ: th3.quaternion.clone(), axis: 'x', angle: sign * 0.68 });
-      if (side === 'Right') {
+      const th4 = findBoneBySuffix(model, `${side}HandThumb4`);
+      if (side === 'Left') {
+        leftThumb1 = th1;
+        leftThumb2 = th2;
+        leftThumb3 = th3;
+        leftThumb4 = th4;
+        if (th1) restLeftThumb1Q.copy(th1.quaternion);
+        if (th2) restLeftThumb2Q.copy(th2.quaternion);
+        if (th3) restLeftThumb3Q.copy(th3.quaternion);
+      } else {
         rightThumb1 = th1;
         rightThumb2 = th2;
         rightThumb3 = th3;
+        rightThumb4 = th4;
         if (th1) restRightThumb1Q.copy(th1.quaternion);
         if (th2) restRightThumb2Q.copy(th2.quaternion);
         if (th3) restRightThumb3Q.copy(th3.quaternion);
@@ -1514,7 +1537,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   const ikPole = new THREE.Vector3();
   const ikClampedTarget = new THREE.Vector3();
 
-  function solveTwoBoneIK(upperBone, lowerBone, endBone, targetWorldPos, poleWorldPos) {
+  function solveTwoBoneIK(upperBone, lowerBone, endBone, targetWorldPos, poleWorldPos, allowFullReach = false) {
     if (!upperBone || !lowerBone || !endBone || !upperBone.parent) return;
     upperBone.parent.updateWorldMatrix(true, false);
     upperBone.updateWorldMatrix(false, true);
@@ -1531,13 +1554,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const rawDist = ikDirAT.length();
     if (rawDist < 0.001) return;
     const minDist = Math.abs(l1 - l2) + 0.025;
-    const maxDist = (l1 + l2) * 0.976;
+    const maxDist = (l1 + l2) * (allowFullReach ? 0.994 : 0.976);
+    const kneeRatio = allowFullReach ? 0.978 : 0.94;
     // Soft-knee distance clamp prevents sudden elbow/knee snap & high-frequency vibration near full reach!
     let dist = rawDist;
     if (dist < minDist) {
       dist = minDist;
-    } else if (dist > maxDist * 0.94) {
-      const kneeStart = maxDist * 0.94;
+    } else if (dist > maxDist * kneeRatio) {
+      const kneeStart = maxDist * kneeRatio;
       const span = Math.max(0.001, maxDist - kneeStart);
       dist = kneeStart + span * Math.tanh((dist - kneeStart) / span);
     }
@@ -1578,6 +1602,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       lowerBone.getWorldQuaternion(ikCurQ);
       ikCurQ.premultiply(ikDeltaQ);
       lowerBone.quaternion.copy(ikParentQ).invert().multiply(ikCurQ);
+      lowerBone.updateWorldMatrix(false, true);
     }
   }
 
@@ -1607,12 +1632,20 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (rightUpLeg) rightUpLeg.quaternion.copy(restRightUpLegQ);
     if (rightLeg) rightLeg.quaternion.copy(restRightLegQ);
     if (rightFoot) rightFoot.quaternion.copy(restRightFootQ);
+    if (leftShoulder) leftShoulder.quaternion.copy(restLeftShoulderQ);
     if (leftArm) leftArm.quaternion.copy(restLeftArmQ);
     if (leftForeArm) leftForeArm.quaternion.copy(restLeftForeArmQ);
     if (leftHand) leftHand.quaternion.copy(restLeftHandQ);
+    if (rightShoulder) rightShoulder.quaternion.copy(restRightShoulderQ);
     if (rightArm) rightArm.quaternion.copy(restRightArmQ);
     if (rightForeArm) rightForeArm.quaternion.copy(restRightForeArmQ);
     if (rightHand) rightHand.quaternion.copy(restRightHandQ);
+    if (leftThumb1) { leftThumb1.quaternion.copy(restLeftThumb1Q); leftThumb1.scale.set(1, 1, 1); }
+    if (leftThumb2) leftThumb2.quaternion.copy(restLeftThumb2Q);
+    if (leftThumb3) leftThumb3.quaternion.copy(restLeftThumb3Q);
+    if (rightThumb1) { rightThumb1.quaternion.copy(restRightThumb1Q); rightThumb1.scale.set(1, 1, 1); }
+    if (rightThumb2) rightThumb2.quaternion.copy(restRightThumb2Q);
+    if (rightThumb3) rightThumb3.quaternion.copy(restRightThumb3Q);
     for (let i = 0; i < fingerGripEntries.length; i++) {
       const f = fingerGripEntries[i];
       f.bone.quaternion.copy(f.restQ);
@@ -1626,33 +1659,82 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   const _hgMat = new THREE.Matrix4();
   const _hgWorldQ = new THREE.Quaternion();
   const _hgParentQ = new THREE.Quaternion();
+  const _barAxis = new THREE.Vector3();
+  const _barUp = new THREE.Vector3();
+  const _barFwd = new THREE.Vector3();
+  const _aimA = new THREE.Vector3();
+  const _aimB = new THREE.Vector3();
+  const _aimD1 = new THREE.Vector3();
+  const _aimD2 = new THREE.Vector3();
+  const _aimQ = new THREE.Quaternion();
+  const _aimParentQ = new THREE.Quaternion();
+  const _aimCurQ = new THREE.Quaternion();
+  const _thumbTgt = new THREE.Vector3();
+  const _inwardV = new THREE.Vector3();
 
-  // Orient a Mixamo hand in TRUE WORLD SPACE using exact skeleton-measured anatomical basis
-  // so BOTH palms sit 100% flat face-down ON TOP of the horizontal handlebar tube and all 10 curled fingers wrap tightly around the rubber grips!
+  /**
+   * Computes an orthonormal world-space basis attached to the live rotated & banked handlebar:
+   * _barAxis = Left->Right grip vector, _barUp = bike-up perpendicular to bar, _barFwd = forward perpendicular.
+   */
+  function computeHandlebarBasis(gripL, gripR) {
+    if (gripL && gripR) {
+      _barAxis.subVectors(gripR, gripL);
+    } else {
+      _barAxis.copy(ikRight).negate();
+    }
+    if (_barAxis.lengthSq() < 1e-6) _barAxis.copy(ikRight).negate();
+    else _barAxis.normalize();
+    _barUp.copy(ikUp).addScaledVector(_barAxis, -ikUp.dot(_barAxis));
+    if (_barUp.lengthSq() < 1e-6) _barUp.copy(ikUp);
+    else _barUp.normalize();
+    _barFwd.crossVectors(_barUp, _barAxis).normalize();
+  }
+
+  /**
+   * Rotates a bone in world space so the vector from bone -> childBone aligns smoothly toward targetWorldPos.
+   */
+  function aimBoneTowardWorldPoint(bone, childBone, targetWorldPos, blend = 1.0) {
+    if (!bone || !childBone || !bone.parent || !targetWorldPos) return;
+    bone.parent.updateWorldMatrix(true, false);
+    bone.updateWorldMatrix(false, true);
+    bone.getWorldPosition(_aimA);
+    childBone.getWorldPosition(_aimB);
+    _aimD1.subVectors(_aimB, _aimA);
+    _aimD2.subVectors(targetWorldPos, _aimA);
+    if (_aimD1.lengthSq() < 1e-8 || _aimD2.lengthSq() < 1e-8) return;
+    _aimD1.normalize();
+    _aimD2.normalize();
+    _aimQ.setFromUnitVectors(_aimD1, _aimD2);
+    if (blend < 0.999) _aimQ.slerp(_wCurQ.identity(), 1 - blend);
+    bone.parent.getWorldQuaternion(_aimParentQ);
+    bone.getWorldQuaternion(_aimCurQ);
+    _aimCurQ.premultiply(_aimQ);
+    bone.quaternion.copy(_aimParentQ).invert().multiply(_aimCurQ);
+  }
+
+  // Orient a Mixamo hand in TRUE WORLD SPACE using the live turned handlebar basis
+  // so BOTH palms sit 100% flat face-down ON TOP of the handlebar tube at all steer angles!
   function orientHandOverGrip(handBone, gripPos, otherGripPos, isLeft) {
     if (!handBone || !handBone.parent || !gripPos) return;
     handBone.parent.updateWorldMatrix(true, false);
     handBone.updateMatrixWorld(false);
     handBone.getWorldPosition(_hgPos);
 
-    // wX points along the live rotated handlebar tube from LEFT grip -> RIGHT grip (negative ikRight at h=0)
     if (otherGripPos) {
-      if (isLeft) _hgX.subVectors(otherGripPos, gripPos);
-      else _hgX.subVectors(gripPos, otherGripPos);
-      _hgX.y *= 0.25; // keep knuckles cleanly aligned with horizontal grip cylinder
+      if (isLeft) computeHandlebarBasis(gripPos, otherGripPos);
+      else computeHandlebarBasis(otherGripPos, gripPos);
     } else {
-      _hgX.copy(ikRight).negate();
+      computeHandlebarBasis(null, null);
     }
-    if (_hgX.lengthSq() < 1e-6) _hgX.copy(ikRight).negate();
-    else _hgX.normalize();
 
-    // wZ = back of hand pointing UPWARD and slightly forward over the grip tube
-    _hgZ.set(0, 0.92, 0).addScaledVector(ikFwd, 0.34);
+    const inSign = isLeft ? 1 : -1;
+    // Slight ergonomic inward wrist turn (~8 deg) matching real clip-on / street handlebar hold
+    _hgX.copy(_barAxis).addScaledVector(_barFwd, -inSign * 0.14).normalize();
+    _hgZ.copy(_barUp).multiplyScalar(0.92).addScaledVector(_barFwd, 0.34);
     _hgZ.addScaledVector(_hgX, -_hgZ.dot(_hgX));
-    if (_hgZ.lengthSq() < 1e-6) _hgZ.set(0, 1, 0);
+    if (_hgZ.lengthSq() < 1e-6) _hgZ.copy(_barUp);
     else _hgZ.normalize();
 
-    // wY = wrist -> fingertips (wZ × wX points forward over the handlebar!)
     _hgY.crossVectors(_hgZ, _hgX).normalize();
     _hgZ.crossVectors(_hgX, _hgY).normalize();
 
@@ -1667,8 +1749,27 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     handBone.quaternion.copy(_hgParentQ).invert().multiply(_hgWorldQ);
   }
 
+  function poseThumbOnSwitchPod(th1, th2, th3, th4, gripPos, isLeft) {
+    if (!th1 || !th2 || !th3 || !gripPos) return;
+    // Compact natural thumb proportions (eliminates oversized close-up Mixamo thumb silhouette in POV)
+    th1.scale.setScalar(0.84);
+    _inwardV.copy(_barAxis).multiplyScalar(isLeft ? 1 : -1);
+    // Aim Thumb1 -> Thumb2 -> Thumb3 -> Thumb4 cleanly inward onto the lower switch horn / starter button!
+    _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.058).addScaledVector(_barFwd, 0.010).addScaledVector(_barUp, 0.002);
+    aimBoneTowardWorldPoint(th1, th2, _thumbTgt, 1.0);
+    _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.075).addScaledVector(_barFwd, 0.015).addScaledVector(_barUp, -0.009);
+    aimBoneTowardWorldPoint(th2, th3, _thumbTgt, 1.0);
+    if (th4) {
+      _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.083).addScaledVector(_barFwd, 0.014).addScaledVector(_barUp, -0.015);
+      aimBoneTowardWorldPoint(th3, th4, _thumbTgt, 1.0);
+    }
+  }
+
   function applyHandlebarFingerGrip(gripL = null, gripR = null) {
-    // Orient BOTH palms cleanly face-down over the horizontal handlebar grips (world space) and tightly clench all 10 fingers!
+    if (gripL && gripR) computeHandlebarBasis(gripL, gripR);
+    else computeHandlebarBasis(null, null);
+
+    // Orient BOTH palms cleanly face-down over the horizontal handlebar grips (world space)
     if (gripL && leftHand) {
       orientHandOverGrip(leftHand, gripL, gripR, true);
     } else if (leftHand) {
@@ -1683,12 +1784,23 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       qTempA.setFromEuler(eulerTemp);
       rightHand.quaternion.copy(restRightHandQ).multiply(qTempA);
     }
+
+    // Curl the 4 main gripping fingers cleanly around the rubber grip sleeve
     for (let i = 0; i < fingerGripEntries.length; i++) {
       const f = fingerGripEntries[i];
       if (f.axis === 'z') eulerTemp.set(0, 0, f.angle);
       else eulerTemp.set(f.angle, 0, 0);
       qTempA.setFromEuler(eulerTemp);
       f.bone.quaternion.copy(f.restQ).multiply(qTempA);
+    }
+
+    // Rest BOTH compact thumbs naturally inward on TOP of the lower switch horn / start button!
+    if (gripL && gripR) {
+      poseThumbOnSwitchPod(leftThumb1, leftThumb2, leftThumb3, leftThumb4, gripL, true);
+      poseThumbOnSwitchPod(rightThumb1, rightThumb2, rightThumb3, rightThumb4, gripR, false);
+    } else {
+      if (leftThumb1) leftThumb1.scale.setScalar(0.84);
+      if (rightThumb1) rightThumb1.scale.setScalar(0.84);
     }
   }
 
@@ -1785,6 +1897,88 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       _wCurQ.premultiply(_wRotQ);
     }
     bone.quaternion.copy(_wParentQ).invert().multiply(_wCurQ);
+  }
+
+  const _armReachCheckB = new THREE.Vector3();
+  const _armReachCheckC = new THREE.Vector3();
+
+  /**
+   * Solves both arms & hands onto a turning/banking handlebar using live handlebar-relative
+   * wrist targets, clavicle protraction, and failsafe spine follow so hands NEVER detach
+   * from either grip across full lock steering.
+   */
+  function solveBikeHandlebarArms(gripL, gripR, poleOrigin, heading, baseFwdLean, baseTorsoYaw, elbowOpts = {}) {
+    if (!gripL || !gripR || !leftArm || !leftForeArm || !leftHand || !rightArm || !rightForeArm || !rightHand) return { extraFwd: 0, extraYaw: 0 };
+    computeHandlebarBasis(gripL, gripR);
+
+    // Compute turned hand-forward vectors + exact palm-centered wrist targets locked to the rotated bar
+    _gripTgtL.copy(_barFwd).addScaledVector(_barAxis, 0.14).normalize();
+    _hgZ.copy(_barUp).multiplyScalar(0.92).addScaledVector(_gripTgtL, 0.34).normalize();
+    _gripTgtL.multiplyScalar(-0.056).addScaledVector(_hgZ, 0.015).add(gripL);
+
+    _gripTgtR.copy(_barFwd).addScaledVector(_barAxis, -0.14).normalize();
+    _hgZ.copy(_barUp).multiplyScalar(0.92).addScaledVector(_gripTgtR, 0.34).normalize();
+    _gripTgtR.multiplyScalar(-0.056).addScaledVector(_hgZ, 0.015).add(gripR);
+
+    const getArmLength = (u, l, e) => {
+      u.updateWorldMatrix(false, true);
+      u.getWorldPosition(_armShL);
+      l.getWorldPosition(_armReachCheckB);
+      e.getWorldPosition(_armReachCheckC);
+      return _armShL.distanceTo(_armReachCheckB) + _armReachCheckB.distanceTo(_armReachCheckC);
+    };
+    const armLenL = getArmLength(leftArm, leftForeArm, leftHand);
+    const armLenR = getArmLength(rightArm, rightForeArm, rightHand);
+
+    // 1. Dynamic clavicle protraction toward grips whenever arm extends past ~76% reach
+    root.updateMatrixWorld(true);
+    leftArm.getWorldPosition(_armShL);
+    rightArm.getWorldPosition(_armShR);
+    const dL0 = _armShL.distanceTo(_gripTgtL);
+    const dR0 = _armShR.distanceTo(_gripTgtR);
+    if (leftShoulder && dL0 > armLenL * 0.76) {
+      aimBoneTowardWorldPoint(leftShoulder, leftArm, _gripTgtL, THREE.MathUtils.clamp((dL0 - armLenL * 0.76) / Math.max(0.05, armLenL * 0.24), 0, 0.94));
+    }
+    if (rightShoulder && dR0 > armLenR * 0.76) {
+      aimBoneTowardWorldPoint(rightShoulder, rightArm, _gripTgtR, THREE.MathUtils.clamp((dR0 - armLenR * 0.76) / Math.max(0.05, armLenR * 0.24), 0, 0.94));
+    }
+
+    // 2. If any grip STILL exceeds 95.5% reach at extreme full lock, lean spine forward & twist toward far grip
+    root.updateMatrixWorld(true);
+    leftArm.getWorldPosition(_armShL);
+    rightArm.getWorldPosition(_armShR);
+    const exL = Math.max(0, _armShL.distanceTo(_gripTgtL) - armLenL * 0.955);
+    const exR = Math.max(0, _armShR.distanceTo(_gripTgtR) - armLenR * 0.955);
+    const maxEx = Math.max(exL, exR);
+    let extraFwd = 0;
+    let extraYaw = 0;
+    if (maxEx > 0.002) {
+      extraFwd = Math.min(0.42, maxEx * 3.0);
+      extraYaw = THREE.MathUtils.clamp((exR - exL) * 1.65, -0.28, 0.28);
+      const totFwd = baseFwdLean + extraFwd;
+      const totYaw = baseTorsoYaw + extraYaw;
+      applyWorldBoneDelta(spineBone, restSpineQ, heading, totFwd * 0.42, totYaw * 0.36, 0);
+      applyWorldBoneDelta(spine1Bone, restSpine1Q, heading, totFwd * 0.34, totYaw * 0.34, 0);
+      applyWorldBoneDelta(spine2Bone, restSpine2Q, heading, totFwd * 0.24, totYaw * 0.30, 0);
+      root.updateMatrixWorld(true);
+      if (leftShoulder) aimBoneTowardWorldPoint(leftShoulder, leftArm, _gripTgtL, 0.94);
+      if (rightShoulder) aimBoneTowardWorldPoint(rightShoulder, rightArm, _gripTgtR, 0.94);
+    }
+
+    // 3. Solve exact 2-bone arm IK (allowFullReach = true eliminates premature wrist pullback!) & orient hands + thumbs
+    const eFwd = elbowOpts.fwd ?? 0.14;
+    const eOut = elbowOpts.out ?? 0.38;
+    const eDrop = elbowOpts.drop ?? 0.12;
+    ikPole.copy(poleOrigin).addScaledVector(ikFwd, eFwd).addScaledVector(ikRight, eOut);
+    ikPole.y -= eDrop;
+    solveTwoBoneIK(leftArm, leftForeArm, leftHand, _gripTgtL, ikPole, true);
+
+    ikPole.copy(poleOrigin).addScaledVector(ikFwd, eFwd).addScaledVector(ikRight, -eOut);
+    ikPole.y -= eDrop;
+    solveTwoBoneIK(rightArm, rightForeArm, rightHand, _gripTgtR, ikPole, true);
+
+    applyHandlebarFingerGrip(gripL, gripR);
+    return { extraFwd, extraYaw };
   }
 
   function applyRickshawRidingPose(ride, dt = 0.016) {
@@ -1928,34 +2122,19 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       solveTwoBoneIK(rightUpLeg, rightLeg, rightFoot, a.pedalR, ikPole);
     }
 
-    // 4. Exact 2-Bone World-Space Arm IK + realistic curled handlebar grip so BOTH hands stay 100% locked onto the rubber grips!
-    if (a.gripL && a.gripR && leftArm && leftForeArm && leftHand && rightArm && rightForeArm && rightHand) {
-      // Place wrist ~4.8cm behind grip toward shoulder so the center of the palm & curled fingers lock directly onto the rubber grip tube!
-      leftArm.getWorldPosition(_armShL);
-      rightArm.getWorldPosition(_armShR);
-      _gripTgtL.subVectors(_armShL, a.gripL).normalize().multiplyScalar(0.048).add(a.gripL);
-      _gripTgtL.y += 0.008;
-      _gripTgtR.subVectors(_armShR, a.gripR).normalize().multiplyScalar(0.048).add(a.gripR);
-      _gripTgtR.y += 0.008;
-
-      const elbowFwd = isBike ? 0.08 : 0.10;
-      const elbowOut = isBike ? 0.38 : 0.42;
-      const elbowDrop = isBike ? 0.18 : 0.14;
-      ikPole.copy(ikTarget).addScaledVector(ikFwd, elbowFwd).addScaledVector(ikRight, elbowOut);
-      ikPole.y -= elbowDrop;
-      solveTwoBoneIK(leftArm, leftForeArm, leftHand, _gripTgtL, ikPole);
-
-      ikPole.copy(ikTarget).addScaledVector(ikFwd, elbowFwd).addScaledVector(ikRight, -elbowOut);
-      ikPole.y -= elbowDrop;
-      solveTwoBoneIK(rightArm, rightForeArm, rightHand, _gripTgtR, ikPole);
-
-      applyHandlebarFingerGrip(a.gripL, a.gripR);
-    }
+    // 4. Exact 2-Bone World-Space Arm IK + clavicle reach + compact switch-resting thumbs so BOTH hands stay 100% locked across full lock!
+    const armExtra = solveBikeHandlebarArms(a.gripL, a.gripR, ikTarget, h, totalPitch, totalYaw, {
+      fwd: isBike ? 0.08 : 0.10,
+      out: isBike ? 0.38 : 0.42,
+      drop: isBike ? 0.18 : 0.14,
+    });
 
     // 5. Keep neck & head upright and straight forward down the road!
     const turnLook = THREE.MathUtils.clamp(steerYaw * 0.22, -0.18, 0.18);
-    applyWorldBoneDelta(neckBone, restNeckQ, h, -totalPitch * 0.45, -totalYaw * 0.45 + turnLook * 0.4, -leanRoll * 0.25);
-    applyWorldBoneDelta(headBone, restHeadQ, h, -totalPitch * 0.48, -totalYaw * 0.50 + turnLook * 0.6, -leanRoll * 0.30);
+    const netPitch = totalPitch + armExtra.extraFwd;
+    const netYaw = totalYaw + armExtra.extraYaw;
+    applyWorldBoneDelta(neckBone, restNeckQ, h, -netPitch * 0.45, -netYaw * 0.45 + turnLook * 0.4, -leanRoll * 0.25);
+    applyWorldBoneDelta(headBone, restHeadQ, h, -netPitch * 0.48, -netYaw * 0.50 + turnLook * 0.6, -leanRoll * 0.30);
   }
 
   function applyCarDrivingPose(cd) {
@@ -2050,23 +2229,12 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         orientHandOnSteeringWheel(rightHand, a.gripR, a.wheelCenter, false);
         applyClenchedFingersOnly();
       } else {
-        // Handlebar grip (CNG): pull wrist back ~4.8cm toward shoulder so palm wraps rubber grip instead of overshooting
-        _cwWristL.copy(a.seat).addScaledVector(ikFwd, 0.06).addScaledVector(ikRight, 0.16);
-        _cwWristL.y += 0.46;
-        _cwWristL.subVectors(_cwWristL, a.gripL).normalize();
-        _cwWristL.multiplyScalar(0.048).add(a.gripL);
-        ikPole.copy(a.seat).addScaledVector(ikFwd, 0.12).addScaledVector(ikRight, 0.56);
-        ikPole.y -= 0.06;
-        solveTwoBoneIK(leftArm, leftForeArm, leftHand, _cwWristL, ikPole);
-
-        _cwWristR.copy(a.seat).addScaledVector(ikFwd, 0.06).addScaledVector(ikRight, -0.16);
-        _cwWristR.y += 0.46;
-        _cwWristR.subVectors(_cwWristR, a.gripR).normalize();
-        _cwWristR.multiplyScalar(0.048).add(a.gripR);
-        ikPole.copy(a.seat).addScaledVector(ikFwd, 0.12).addScaledVector(ikRight, -0.56);
-        ikPole.y -= 0.06;
-        solveTwoBoneIK(rightArm, rightForeArm, rightHand, _cwWristR, ikPole);
-        applyHandlebarFingerGrip(a.gripL, a.gripR);
+        // Handlebar grip (CNG): lock both palms onto turned handlebar grips with clavicle follow & compact thumbs
+        solveBikeHandlebarArms(a.gripL, a.gripR, a.seat, h, 0.06, 0, {
+          fwd: 0.12,
+          out: 0.56,
+          drop: 0.06,
+        });
       }
     }
 
@@ -2099,18 +2267,18 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const revSwayRoll = Math.sin(reverseWalkPhase) * 0.030 * reverseWalkBlend;
     const steerYaw = THREE.MathUtils.clamp(bike.steerAngle || 0, -0.55, 0.55);
     const leanRoll = THREE.MathUtils.clamp((bike.roll || 0) - 0.045 * idleFootDownBlend + revSwayRoll, -0.34, 0.34);
-    // Rock-steady sport-naked / trail torso with smooth steering yaw follow so BOTH hands stay 100% locked onto grips without outer-arm IK twitch!
-    const fwdLean = THREE.MathUtils.clamp((bike.sportLean ? 0.34 : 0.25) + Math.abs(steerYaw) * 0.07 - 0.03 * idleFootDownBlend - 0.06 * reverseWalkBlend, 0.18, 0.42);
-    const torsoYaw = steerYaw * 0.42;
+    // Ergonomic forward lean & natural shoulder-follow yaw into turns so BOTH hands stay 100% locked across full lock!
+    const fwdLean = THREE.MathUtils.clamp((bike.sportLean ? 0.36 : 0.27) + Math.abs(steerYaw) * 0.22 - 0.03 * idleFootDownBlend - 0.06 * reverseWalkBlend, 0.20, 0.54);
+    const torsoYaw = steerYaw * 0.72;
     applyWorldBoneDelta(hipsBone, restHipsQ, h, 0, 0, leanRoll);
-    applyWorldBoneDelta(spineBone, restSpineQ, h, fwdLean * 0.42, torsoYaw * 0.38, 0);
+    applyWorldBoneDelta(spineBone, restSpineQ, h, fwdLean * 0.42, torsoYaw * 0.36, 0);
     applyWorldBoneDelta(spine1Bone, restSpine1Q, h, fwdLean * 0.34, torsoYaw * 0.34, 0);
-    applyWorldBoneDelta(spine2Bone, restSpine2Q, h, fwdLean * 0.24, torsoYaw * 0.28, 0);
+    applyWorldBoneDelta(spine2Bone, restSpine2Q, h, fwdLean * 0.24, torsoYaw * 0.30, 0);
     lockHeadAndNeckStraight();
     root.updateMatrixWorld(true);
 
-    // 3. Seat hips squarely in the middle of the motorcycle saddle (cleanly behind fuel tank so panjabi never clips!)
-    ikTarget.copy(a.seat);
+    // 3. Seat hips comfortably forward-centered on motorcycle saddle (zero tank clip, natural full-lock handlebar reach)
+    ikTarget.copy(a.seat).addScaledVector(ikFwd, 0.04 + Math.abs(steerYaw) * 0.05);
     ikTarget.y -= 0.025 * idleFootDownBlend + 0.035 * reverseWalkBlend;
     alignHipsToWorldPoint(ikTarget);
 
@@ -2155,29 +2323,19 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       solveTwoBoneIK(rightUpLeg, rightLeg, rightFoot, a.footR, ikPole);
     }
 
-    // 5. Exact 2-Bone Arm IK (bicycle-matched tight wrist offset + skeleton-calibrated world-space palm-down grip + tightly clenched fingers!)
-    if (a.gripL && a.gripR && leftArm && leftForeArm && leftHand && rightArm && rightForeArm && rightHand) {
-      leftArm.getWorldPosition(_armShL);
-      rightArm.getWorldPosition(_armShR);
-      // Place wrist 4.8cm behind grip toward shoulder so the center of the palm & curled fingers lock directly around the rubber grip tube!
-      _gripTgtL.subVectors(_armShL, a.gripL).normalize().multiplyScalar(0.048).add(a.gripL);
-      _gripTgtL.y += 0.008;
-      _gripTgtR.subVectors(_armShR, a.gripR).normalize().multiplyScalar(0.048).add(a.gripR);
-      _gripTgtR.y += 0.008;
+    // 5. Exact turned-handlebar Arm IK + clavicle protraction + compact switch-resting thumbs!
+    const armExtra = solveBikeHandlebarArms(a.gripL, a.gripR, a.seat, h, fwdLean, torsoYaw, {
+      fwd: 0.14,
+      out: 0.38,
+      drop: 0.12,
+    });
 
-      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.14).addScaledVector(ikRight, 0.38);
-      ikPole.y -= 0.12;
-      solveTwoBoneIK(leftArm, leftForeArm, leftHand, _gripTgtL, ikPole);
-
-      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.14).addScaledVector(ikRight, -0.38);
-      ikPole.y -= 0.12;
-      solveTwoBoneIK(rightArm, rightForeArm, rightHand, _gripTgtR, ikPole);
-      applyHandlebarFingerGrip(a.gripL, a.gripR);
-    }
     // 6. Keep head looking straight forward along the road (compensating torso forward lean & steering yaw in world space)
     const turnLook = THREE.MathUtils.clamp((bike.steerAngle || 0) * 0.22, -0.18, 0.18);
-    applyWorldBoneDelta(neckBone, restNeckQ, h, -fwdLean * 0.45, -torsoYaw * 0.45 + turnLook * 0.35, -leanRoll * 0.25);
-    applyWorldBoneDelta(headBone, restHeadQ, h, -fwdLean * 0.50, -torsoYaw * 0.50 + turnLook * 0.65, -leanRoll * 0.30);
+    const netPitch = fwdLean + armExtra.extraFwd;
+    const netYaw = torsoYaw + armExtra.extraYaw;
+    applyWorldBoneDelta(neckBone, restNeckQ, h, -netPitch * 0.45, -netYaw * 0.45 + turnLook * 0.35, -leanRoll * 0.25);
+    applyWorldBoneDelta(headBone, restHeadQ, h, -netPitch * 0.50, -netYaw * 0.50 + turnLook * 0.65, -leanRoll * 0.30);
   }
 
   function applyLedgeHangPose(lh) {
@@ -2290,7 +2448,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
           ikPole.copy(va.anchors.seat).addScaledVector(ikFwd, 0.16).addScaledVector(ikRight, -0.50);
           ikPole.y += 0.06;
           solveTwoBoneIK(rightArm, rightForeArm, rightHand, va.anchors.gripR, ikPole);
-          applyHandlebarFingerGrip();
+          applyHandlebarFingerGrip(va.anchors.gripL, va.anchors.gripR);
         }
       }
       lockHeadAndNeckStraight();
@@ -2358,7 +2516,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
           ikPole.copy(va.anchors.saddle).addScaledVector(ikFwd, 0.10).addScaledVector(ikRight, -0.40);
           ikPole.y -= 0.14;
           solveTwoBoneIK(rightArm, rightForeArm, rightHand, va.anchors.gripR, ikPole);
-          applyHandlebarFingerGrip();
+          applyHandlebarFingerGrip(va.anchors.gripL, va.anchors.gripR);
         }
         lockHeadAndNeckStraight();
       } else {
@@ -2392,7 +2550,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
           ikPole.copy(va.anchors.saddle).addScaledVector(ikFwd, 0.12).addScaledVector(ikRight, -0.50);
           ikPole.y += 0.12;
           solveTwoBoneIK(rightArm, rightForeArm, rightHand, va.anchors.gripR, ikPole);
-          applyHandlebarFingerGrip();
+          applyHandlebarFingerGrip(va.anchors.gripL, va.anchors.gripR);
         }
       }
     } else if (va.type === 'car_enter' || va.type === 'car_exit') {

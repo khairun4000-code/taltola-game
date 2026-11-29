@@ -630,8 +630,8 @@ export const CAR_FLEET_CONFIGS = [
       footL: [0.165, 0.425, 0.015],
       footR: [-0.165, 0.425, 0.015],
       steerPivot: [0, 1.02, 0.38],
-      gripL: [0.248, 0.044, -0.128],
-      gripR: [-0.248, 0.044, -0.128],
+      gripL: [0.254, 0.074, -0.095],
+      gripR: [-0.254, 0.074, -0.095],
       headlight: { pos: [0, 0.914, 0.580], radius: 0.066, tiltX: -0.04, shape: 'round', innerRecessed: true },
       taillight: { pos: [0.004, 0.817, -0.902], width: 0.112, height: 0.038, innerRecessed: true },
       indicators: {
@@ -678,8 +678,8 @@ export const CAR_FLEET_CONFIGS = [
       footL: [0.175, 0.420, 0.00],
       footR: [-0.175, 0.420, 0.00],
       steerPivot: [0, 1.04, 0.38],
-      gripL: [0.345, 0.128, -0.125],
-      gripR: [-0.345, 0.128, -0.125],
+      gripL: [0.335, 0.110, -0.135],
+      gripR: [-0.335, 0.110, -0.135],
       headlight: { pos: [0, 0.987, 0.510], width: 0.104, height: 0.058, tiltX: -0.074, shape: 'rect', innerRecessed: true },
       taillight: { pos: [0, 0.946, -0.916], width: 0.132, height: 0.056, innerRecessed: true },
       indicators: {
@@ -2190,6 +2190,20 @@ export function createDrivableCar(scene, manager, config) {
     maxHealth: 100,
     slipIntensity: 0,
     lastGear: 'N',
+    isGarageCustomizable: Boolean(
+      !config.isTata2515 && !config.isBus && !config.isGameReadyBus
+      && !config.isRickshaw && !config.isVan && !config.isBicycle && !config.isCNG
+    ),
+    garageMods: {
+      paintHex: paintPresets[0].hex,
+      paintFinish: 'gloss',
+      rimHex: '#dce7f3',
+      engineTier: 0,
+      turboTier: 0,
+      stanceTier: 0,
+      headlightHex: '#fff5e0',
+      neonHex: null,
+    },
   };
 
   // Lightweight local headlight beam anchors backed by ONE shared scene-level SpotLight pool (zero shader bloat!)
@@ -2734,6 +2748,7 @@ export function createDrivableCar(scene, manager, config) {
     }
   }
   let paintMaterials = [];
+  let rimMaterials = [];
   let glossyMaterials = [];
   let carShadowMeshes = [];
   let tailMats = [];
@@ -2742,6 +2757,36 @@ export function createDrivableCar(scene, manager, config) {
   let currentQuality = 'high';
   let shadowInRange = true;
   let activeEnvMap = null;
+
+  // Lightweight additive Neon Underglow plane under chassis (ZERO extra WebGL lights -> 0 FPS impact!)
+  const neonCanvas = document.createElement('canvas');
+  neonCanvas.width = 64;
+  neonCanvas.height = 64;
+  const nCtx = neonCanvas.getContext('2d');
+  const nGrad = nCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  nGrad.addColorStop(0, 'rgba(255,255,255,0.85)');
+  nGrad.addColorStop(0.45, 'rgba(255,255,255,0.42)');
+  nGrad.addColorStop(1, 'rgba(255,255,255,0)');
+  nCtx.fillStyle = nGrad;
+  nCtx.fillRect(0, 0, 64, 64);
+  const neonTex = new THREE.CanvasTexture(neonCanvas);
+  const neonMat = new THREE.MeshBasicMaterial({
+    map: neonTex,
+    color: new THREE.Color('#22d3ee'),
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const neonUnderglowMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry((config.width || 1.8) * 1.45, (config.targetLength || 4.2) * 1.12),
+    neonMat,
+  );
+  neonUnderglowMesh.rotation.x = -Math.PI * 0.5;
+  neonUnderglowMesh.position.y = 0.025;
+  neonUnderglowMesh.visible = false;
+  root.add(neonUnderglowMesh);
 
   // Multi-Profile Realistic Web Audio Synthesizer (distinct voice per vehicle class, zero harsh limiter bounce!)
   const soundProfile = config.soundProfile || (
@@ -4053,11 +4098,14 @@ export function createDrivableCar(scene, manager, config) {
                 out.clearcoatRoughness = 0.05;
                 out.envMapIntensity = 1.25;
               } else if (config.id === 'pulsar_150') {
-                out.metalness = 0.28;
-                out.roughness = 0.11;
-                out.clearcoat = 1.0;
-                out.clearcoatRoughness = 0.03;
-                out.envMapIntensity = 1.75;
+                // Deep painted 2K automotive lacquer (low metalness + capped envMap so black Pulsar paint never looks like mirror chrome foil!)
+                out.metalness = 0.04;
+                out.roughness = 0.24;
+                out.clearcoat = 0.56;
+                out.clearcoatRoughness = 0.14;
+                out.envMapIntensity = 0.65;
+                out.userData.envMapScale = 0.34;
+                out.userData.clearcoatCap = 0.56;
               }
               paintMaterials.push(out);
               glossyMaterials.push(out);
@@ -4065,22 +4113,26 @@ export function createDrivableCar(scene, manager, config) {
               if (mName === 'Plastic.001') {
                 out = new THREE.MeshPhysicalMaterial({
                   name: mName,
-                  color: new THREE.Color('#9aa4b4'),
-                  metalness: 0.65,
-                  roughness: 0.28,
-                  clearcoat: 0.45,
-                  envMapIntensity: 1.55,
+                  color: new THREE.Color('#7f8896'),
+                  metalness: 0.28,
+                  roughness: 0.40,
+                  clearcoat: 0.22,
+                  envMapIntensity: 0.68,
                 });
+                out.userData.envMapScale = 0.36;
+                out.userData.clearcoatCap = 0.24;
                 glossyMaterials.push(out);
               } else if (mName === 'BodyBlack') {
                 out = new THREE.MeshPhysicalMaterial({
                   name: mName,
-                  color: new THREE.Color('#101318'),
-                  metalness: 0.25,
-                  roughness: 0.30,
-                  clearcoat: 0.55,
-                  envMapIntensity: 1.25,
+                  color: new THREE.Color('#12151a'),
+                  metalness: 0.08,
+                  roughness: 0.42,
+                  clearcoat: 0.20,
+                  envMapIntensity: 0.52,
                 });
+                out.userData.envMapScale = 0.28;
+                out.userData.clearcoatCap = 0.22;
                 glossyMaterials.push(out);
               } else if (mName === 'SEAT') {
                 out = new THREE.MeshStandardMaterial({
@@ -4229,6 +4281,7 @@ export function createDrivableCar(scene, manager, config) {
               glossyMaterials.push(out);
             } else if (rimSet.has(mName)) {
               out = createWheelMaterial(mat, '#dce7f3');
+              rimMaterials.push(out);
               glossyMaterials.push(out);
             } else if (tireSet.has(mName)) {
               out = new THREE.MeshStandardMaterial({
@@ -5436,6 +5489,36 @@ export function createDrivableCar(scene, manager, config) {
       } else if (corollaParts?.steeringWheel) {
         attachGripsToSteeringWheel(corollaParts.steeringWheel);
       }
+      if (state.isGarageCustomizable) {
+        const rimSetCollect = new Set(rimMaterials);
+        const wheelNodes = [];
+        for (const w of riggedWheels) if (w.wheelRoot) wheelNodes.push(w.wheelRoot);
+        if (corollaParts) {
+          for (const wn of [corollaParts.wheelFL, corollaParts.wheelFR, corollaParts.wheelRL, corollaParts.wheelRR]) {
+            if (wn) wheelNodes.push(wn);
+          }
+        }
+        const collectRimsFrom = (obj) => {
+          obj.traverse((ch) => {
+            if (!ch.isMesh || !ch.material) return;
+            const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+            for (const mm of mats) {
+              const mn = (mm?.name || '').toLowerCase();
+              if (!mm || rimSetCollect.has(mm)) continue;
+              if (/tire|tyre|rubber|brake|disc|caliper|pad/.test(mn)) continue;
+              if (/rim|alloy|wheel|metal|silver|chrome|iron|spok|aluminum|wheel.*|.*rim.*/.test(mn) || wheelNodes.length > 0) {
+                rimSetCollect.add(mm);
+                rimMaterials.push(mm);
+              }
+            }
+          });
+        };
+        for (const wn of wheelNodes) collectRimsFrom(wn);
+        if (config.isBMW) {
+          const wRims = model.getObjectByName('WHeelsandrims_2');
+          if (wRims) collectRimsFrom(wRims);
+        }
+      }
       state.loaded = true;
       setQualityMode(currentQuality);
       if (activeEnvMap) setEnvironmentMap(activeEnvMap);
@@ -5820,10 +5903,11 @@ export function createDrivableCar(scene, manager, config) {
     const pitchDrop = Math.abs(Math.sin(state.dynPitch)) * wheelbaseHalf;
     const rollDrop = Math.abs(Math.sin(dynRoll)) * trackHalf;
     const minSafeBodyY = pitchDrop + rollDrop;
+    const stanceDrop = state.garageMods.stanceTier === 1 ? 0.022 : (state.garageMods.stanceTier === 2 ? 0.042 : 0);
     const rawHeave = config.isBike
       ? THREE.MathUtils.clamp(state.frontSuspOffset * 0.45 + state.rearSuspOffset * 0.55 + state.suspHeave * 0.35 + (state.riderSag || 0), -0.018, 0.014)
       : ((config.isRickshaw || config.isBicycle) ? 0 : state.suspHeave);
-    bodyTiltGroup.position.y = Math.max(minSafeBodyY, minSafeBodyY + Math.max(0, rawHeave));
+    bodyTiltGroup.position.y = Math.max(minSafeBodyY * 0.55, minSafeBodyY + Math.max(0, rawHeave) - stanceDrop);
     bodyTiltGroup.rotation.x = state.pitch;
     bodyTiltGroup.rotation.z = totalRoll;
     if (bikeKickstandPivot) {
@@ -5997,6 +6081,9 @@ export function createDrivableCar(scene, manager, config) {
     else if (p.x > bounds[1] - 6) { p.x = bounds[1] - 6; hitWall = true; }
     if (p.z < bounds[2] + 6) { p.z = bounds[2] + 6; hitWall = true; }
     else if (p.z > bounds[3] - 6) { p.z = bounds[3] - 6; hitWall = true; }
+    if (envRef?.banglaGarage?.applyCollisions?.(p, state.halfWidth * 0.85, p.y)) {
+      hitWall = true;
+    }
 
     // 2. Haji Mohsin Road, Fakir Bari Lane & SK Arshan Alif Tower local zone (leaves North/South Khulna roads open!)
     const inHajiZone = Math.abs(p.x) < 44 && Math.abs(p.z) < 34;
@@ -6444,6 +6531,7 @@ export function createDrivableCar(scene, manager, config) {
         slot.tgt.position.copy(sharedHeadlightPool.tmpTgt);
         slot.tgt.updateMatrixWorld();
         slot.spot.distance = b0.distance;
+        slot.spot.color.set(state.garageMods.headlightHex || '#fff5e0');
       } else {
         slot.spot.intensity = 0;
       }
@@ -6851,7 +6939,9 @@ export function createDrivableCar(scene, manager, config) {
       boost = shiftPressed && throttle > 0 ? 1.42 : 1.0;
     }
 
-    const maxForwardSpeed = boost > 1 ? (config.boostMaxSpeed || 35.0) : (config.maxSpeed || 25.0);
+    const modTopMult = 1 + (state.garageMods.engineTier || 0) * 0.06 + (state.garageMods.turboTier || 0) * 0.07;
+    const modPowerMult = 1 + (state.garageMods.engineTier || 0) * 0.14 + (state.garageMods.turboTier || 0) * 0.12;
+    const maxForwardSpeed = (boost > 1 ? (config.boostMaxSpeed || 35.0) : (config.maxSpeed || 25.0)) * modTopMult;
     // Realistic progressive torque curve + gear shift pause + proportional aero drag across bikes, cars, and heavy vehicles!
     const speedFrac = THREE.MathUtils.clamp(Math.abs(state.speed) / Math.max(1, maxForwardSpeed), 0, 1);
     const accelScale = config.isRickshaw
@@ -6867,7 +6957,7 @@ export function createDrivableCar(scene, manager, config) {
     state.shiftDipTimer = Math.max(0, (state.shiftDipTimer || 0) - dt);
     state.shiftCooldown = Math.max(0, (state.shiftCooldown || 0) - dt);
     const shiftMult = state.shiftDipTimer > 0 ? 0.28 : 1.0;
-    const baseEngineF = (config.engineForce || 14.5) * accelScale * (boost > 1 ? 1.12 : 1.0);
+    const baseEngineF = (config.engineForce || 14.5) * accelScale * modPowerMult * (boost > 1 ? 1.12 : 1.0);
     const engineForce = baseEngineF * torqueCurve * shiftMult;
     const brakeForce = config.isBike ? 26.5 : ((config.isTata2515 || config.isBus) ? 20.5 : 25.5);
     // Realistic tire-asphalt rolling resistance + Coulomb low-speed stiction + lateral tire-scrub friction + aero drag
@@ -7090,8 +7180,14 @@ export function createDrivableCar(scene, manager, config) {
       }
     }
     for (const mat of glossyMaterials) {
-      if ('envMapIntensity' in mat) mat.envMapIntensity = envIntensity;
-      if ('clearcoat' in mat) mat.clearcoat = clearcoatVal;
+      if ('envMapIntensity' in mat) {
+        const s = typeof mat.userData?.envMapScale === 'number' ? mat.userData.envMapScale : 1.0;
+        mat.envMapIntensity = envIntensity * s;
+      }
+      if ('clearcoat' in mat) {
+        const cap = typeof mat.userData?.clearcoatCap === 'number' ? mat.userData.clearcoatCap : 1.0;
+        mat.clearcoat = Math.min(clearcoatVal, cap);
+      }
       mat.needsUpdate = true;
     }
     if (bikeSteelDiscMat) {
@@ -7123,6 +7219,101 @@ export function createDrivableCar(scene, manager, config) {
       shadowInRange = wantShadow;
       syncShadowCasters();
     }
+  }
+
+  function canCustomizeInGarage() {
+    return Boolean(state.isGarageCustomizable);
+  }
+
+  function repairFull() {
+    state.health = state.maxHealth;
+    state.lastImpactIntensity = 0;
+    state.crashCooldown = 0;
+    state.poleHitCooldown = 0;
+    return state.health;
+  }
+
+  function applyCustomPaint(hex, finish = state.garageMods.paintFinish || 'gloss') {
+    if (!state.isGarageCustomizable) return false;
+    state.garageMods.paintHex = hex;
+    state.garageMods.paintFinish = finish;
+    state.paintName = `Custom ${finish.toUpperCase()}`;
+    const finishSpecs = {
+      gloss:    config.id === 'pulsar_150' ? { m: 0.04, r: 0.24, cc: 0.56, envScale: 0.34 } : { m: 0.26, r: 0.16, cc: 1.0, envScale: 1.0 },
+      metallic: { m: 0.62, r: 0.15, cc: 0.95, envScale: 1.15 },
+      matte:    { m: 0.04, r: 0.68, cc: 0.08, envScale: 0.28 },
+      chrome:   { m: 0.96, r: 0.06, cc: 1.0,  envScale: 1.45 },
+    };
+    const spec = finishSpecs[finish] || finishSpecs.gloss;
+    for (const mat of paintMaterials) {
+      if (!mat) continue;
+      mat.color.set(hex);
+      if ('metalness' in mat) mat.metalness = spec.m;
+      if ('roughness' in mat) mat.roughness = spec.r;
+      if ('clearcoat' in mat) mat.clearcoat = spec.cc;
+      mat.userData.envMapScale = spec.envScale;
+      mat.userData.clearcoatCap = spec.cc;
+      mat.needsUpdate = true;
+    }
+    setQualityMode(currentQuality);
+    cockpitRig?.setPaintColor?.(hex);
+    return true;
+  }
+
+  function applyWheelRimPaint(hex) {
+    if (!state.isGarageCustomizable) return false;
+    state.garageMods.rimHex = hex;
+    for (const mat of rimMaterials) {
+      if (!mat) continue;
+      mat.color?.set?.(hex);
+      mat.needsUpdate = true;
+    }
+    return true;
+  }
+
+  function applyPerformanceMods({ engineTier, turboTier, stanceTier } = {}) {
+    if (!state.isGarageCustomizable) return false;
+    if (typeof engineTier === 'number') state.garageMods.engineTier = THREE.MathUtils.clamp(engineTier, 0, 3);
+    if (typeof turboTier === 'number') state.garageMods.turboTier = THREE.MathUtils.clamp(turboTier, 0, 2);
+    if (typeof stanceTier === 'number') state.garageMods.stanceTier = THREE.MathUtils.clamp(stanceTier, 0, 2);
+    syncTransform();
+    return true;
+  }
+
+  function applyLightMods({ headlightHex, neonHex } = {}) {
+    if (!state.isGarageCustomizable) return false;
+    if (headlightHex) {
+      state.garageMods.headlightHex = headlightHex;
+      for (const m of drlMats) {
+        if (m?.emissive) m.emissive.set(headlightHex);
+        if (m?.color) m.color.set(headlightHex);
+      }
+      if (bikeHeadlightUnit?.bulbMat) {
+        bikeHeadlightUnit.bulbMat.emissive.set(headlightHex);
+      }
+      syncPooledHeadlights();
+    }
+    if (neonHex !== undefined) {
+      state.garageMods.neonHex = neonHex || null;
+      if (neonHex) {
+        neonMat.color.set(neonHex);
+        neonUnderglowMesh.visible = true;
+      } else {
+        neonUnderglowMesh.visible = false;
+      }
+    }
+    return true;
+  }
+
+  function getGarageModState() {
+    return {
+      ...state.garageMods,
+      name: state.name,
+      badge: state.badge,
+      health: state.health,
+      maxHealth: state.maxHealth,
+      isBike: Boolean(config.isBike),
+    };
   }
 
   return {
@@ -7160,6 +7351,13 @@ export function createDrivableCar(scene, manager, config) {
     getCarDriverAnchors,
     getBikeRiderAnchors,
     getBikePovCameraPose,
+    canCustomizeInGarage,
+    repairFull,
+    applyCustomPaint,
+    applyWheelRimPaint,
+    applyPerformanceMods,
+    applyLightMods,
+    getGarageModState,
     spawnAt(x, z, heading = 0, baseGroundY = 0) {
       const groundOffset = typeof config.groundOffset === 'number' ? Math.max(0.001, config.groundOffset) : 0.001;
       const sy = (Number.isFinite(baseGroundY) ? baseGroundY : 0) + groundOffset;
