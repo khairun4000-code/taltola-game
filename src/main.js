@@ -2048,13 +2048,14 @@ function syncCarHUD() {
     }
     if (carCamLabelEl) {
       const camNames = { chase: '3RD PERSON', interior: 'CABIN VIEW', hood: 'HOOD CAM', pov: 'POV CAM', front: 'FRONT CAM' };
-      const nextCamLabel = isRick ? 'CAMERA' : (camNames[activeCar.state.cameraMode] || '3RD PERSON');
+      const nextCamLabel = camNames[activeCar.state.cameraMode] || '3RD PERSON';
       if (nextCamLabel !== lastCarCamLabelText) {
         lastCarCamLabelText = nextCamLabel;
         carCamLabelEl.textContent = nextCamLabel;
       }
     }
-    carPovBtn?.classList.remove('active');
+    const isPovActive = activeCar.state.cameraMode === 'pov' || activeCar.state.cameraMode === 'interior';
+    carPovBtn?.classList.toggle('active', isPovActive);
     const liveKmh = Math.round(Math.abs(activeCar.state.speed) * 3.6);
     const liveGear = isRick ? (isPass ? 'P' : (activeCar.state.standingPedal ? 'S' : 'D')) : String(activeCar.state.gear);
     const rpmPct = isRick
@@ -6165,11 +6166,12 @@ function updateMovement(delta) {
       const speedKmh = Math.abs(st.speed) * 3.6;
 
       const isBikePov = st.isBike && st.cameraMode === 'pov';
+      const isRickPov = st.isRickshaw && st.cameraMode === 'pov';
       const isInteriorPov = st.cameraMode === 'interior' && !st.isRickshaw && !st.isBike;
-      const targetFov = isBikePov
+      const targetFov = (isBikePov || isRickPov)
         ? THREE.MathUtils.clamp(74 + speedKmh * 0.055, 74, 80)
         : (isInteriorPov
-          ? THREE.MathUtils.clamp(68 + speedKmh * 0.05, 68, 75)
+          ? THREE.MathUtils.clamp(70 + speedKmh * 0.05, 70, 76)
           : THREE.MathUtils.clamp(57 + speedKmh * 0.025, 57, 62));
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov += (targetFov - camera.fov) * Math.min(1, delta * 7.5);
@@ -6177,6 +6179,11 @@ function updateMovement(delta) {
       }
 
       if (isBikePov && drivingCar.getBikePovCameraPose?.(carCamDesired, carCamLookTarget)) {
+        if (baseCamNear === 0) baseCamNear = camera.near;
+        syncCameraNear(0.045);
+        camera.position.copy(carCamDesired);
+        camera.lookAt(carCamLookTarget);
+      } else if (isRickPov && drivingCar.getRickshawPovCameraPose?.(carCamDesired, carCamLookTarget)) {
         if (baseCamNear === 0) baseCamNear = camera.near;
         syncCameraNear(0.045);
         camera.position.copy(carCamDesired);
@@ -6246,7 +6253,8 @@ function updateMovement(delta) {
             grounded: true,
             isSprinting: false,
             inStudio: false,
-            hideMesh: isBikePov,
+            hideMesh: false,
+            hideHeadOnly: isBikePov,
             bikeRide: {
               active: true,
               heading: st.heading,
@@ -6283,6 +6291,7 @@ function updateMovement(delta) {
             isSprinting: false,
             inStudio: false,
             hideMesh: st.cameraMode === 'hood',
+            hideHeadOnly: isRickPov,
             rickshawRide: {
               active: true,
               seat: st.rideSeat,
@@ -6309,7 +6318,8 @@ function updateMovement(delta) {
             grounded: true,
             isSprinting: false,
             inStudio: false,
-            hideMesh: st.cameraMode === 'hood' || st.cameraMode === 'interior',
+            hideMesh: st.cameraMode === 'hood' || (st.isBus && st.rideSeat === 'passenger' && isInteriorPov),
+            hideHeadOnly: isInteriorPov && !(st.isBus && st.rideSeat === 'passenger'),
             carDrive: {
               active: true,
               heading: st.heading,

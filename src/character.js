@@ -2052,13 +2052,22 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         orientHandOnSteeringWheel(rightHand, a.gripR, a.wheelCenter, false);
         applyClenchedFingersOnly();
       } else {
+        // Handlebar grip (CNG): pull wrist back ~4.8cm toward shoulder so palm wraps rubber grip instead of overshooting
+        _cwWristL.copy(a.seat).addScaledVector(ikFwd, 0.06).addScaledVector(ikRight, 0.16);
+        _cwWristL.y += 0.46;
+        _cwWristL.subVectors(_cwWristL, a.gripL).normalize();
+        _cwWristL.multiplyScalar(0.048).add(a.gripL);
         ikPole.copy(a.seat).addScaledVector(ikFwd, 0.12).addScaledVector(ikRight, 0.56);
         ikPole.y -= 0.06;
-        solveTwoBoneIK(leftArm, leftForeArm, leftHand, a.gripL, ikPole);
+        solveTwoBoneIK(leftArm, leftForeArm, leftHand, _cwWristL, ikPole);
 
+        _cwWristR.copy(a.seat).addScaledVector(ikFwd, 0.06).addScaledVector(ikRight, -0.16);
+        _cwWristR.y += 0.46;
+        _cwWristR.subVectors(_cwWristR, a.gripR).normalize();
+        _cwWristR.multiplyScalar(0.048).add(a.gripR);
         ikPole.copy(a.seat).addScaledVector(ikFwd, 0.12).addScaledVector(ikRight, -0.56);
         ikPole.y -= 0.06;
-        solveTwoBoneIK(rightArm, rightForeArm, rightHand, a.gripR, ikPole);
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, _cwWristR, ikPole);
         applyHandlebarFingerGrip(a.gripL, a.gripR);
       }
     }
@@ -2433,6 +2442,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     studioPos = null,
     studioYaw = 0,
     hideMesh = false,
+    hideHeadOnly = false,
     rickshawRide = null,
     bikeRide = null,
     carDrive = null,
@@ -2920,6 +2930,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       if (isVehicleAnim) {
         lockHeadAndNeckStraight();
       }
+      if (headBone) {
+        headBone.scale.setScalar(hideHeadOnly ? 0.0001 : 1.0);
+      }
+    } else if (headBone) {
+      headBone.scale.setScalar(1.0);
     }
   }
 

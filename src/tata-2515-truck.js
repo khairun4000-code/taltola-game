@@ -621,6 +621,63 @@ function buildTruckInterior(parent, mats, enableRealLights = true) {
   const rvMirror = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.03), mats.darkMetal);
   rvMirror.position.set(-0.08, 2.64, 3.84);
   g.add(rvMirror);
+  const rvGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.068), mats.mirror);
+  rvGlass.position.set(-0.08, 2.64, 3.822);
+  rvGlass.rotation.y = Math.PI;
+  g.add(rvGlass);
+
+  // Twin highway air-brake push/pull valve knobs (Yellow Park + Red Trailer) & brass rocker switches
+  const yellowValveMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.15 });
+  const redValveMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.15 });
+  for (const [vx, mat] of [[-0.14, yellowValveMat], [-0.04, redValveMat]]) {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.038, 8), mats.brushedSteel);
+    stem.rotation.x = Math.PI / 2;
+    stem.position.set(vx, 1.91, 3.575);
+    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.034, 0.018), mat);
+    knob.position.set(vx, 1.91, 3.552);
+    g.add(stem, knob);
+  }
+  for (let s = 0; s < 4; s++) {
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.028, 0.014), mats.chrome);
+    sw.position.set(0.06 + s * 0.042, 1.88, 3.572);
+    sw.rotation.x = s % 2 === 0 ? 0.25 : -0.25;
+    g.add(sw);
+  }
+
+  // Bangladeshi highway truck upper windshield sun-banner ("মায়ের দোয়া · বিসমিল্লাহ") + cabin dash fan
+  const bannerCanvas = document.createElement('canvas');
+  bannerCanvas.width = 1024;
+  bannerCanvas.height = 128;
+  const bCtx = bannerCanvas.getContext('2d');
+  const bGrad = bCtx.createLinearGradient(0, 0, 1024, 0);
+  bGrad.addColorStop(0, '#064e3b');
+  bGrad.addColorStop(0.5, '#047857');
+  bGrad.addColorStop(1, '#064e3b');
+  bCtx.fillStyle = bGrad;
+  bCtx.fillRect(0, 0, 1024, 128);
+  bCtx.strokeStyle = '#fbbf24';
+  bCtx.lineWidth = 5;
+  bCtx.strokeRect(4, 4, 1016, 120);
+  bCtx.fillStyle = '#fde68a';
+  bCtx.font = 'bold 48px "Noto Sans Bengali", sans-serif';
+  bCtx.textAlign = 'center';
+  bCtx.textBaseline = 'middle';
+  bCtx.fillText('বিসমিল্লাহ · মায়ের দোয়া ট্রান্সপোর্ট', 512, 66);
+  const bannerTex = new THREE.CanvasTexture(bannerCanvas);
+  const bannerMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.96, 0.145),
+    new THREE.MeshBasicMaterial({ map: bannerTex, side: THREE.DoubleSide }),
+  );
+  bannerMesh.position.set(0, 2.66, 3.96);
+  bannerMesh.rotation.x = 0.22;
+  g.add(bannerMesh);
+
+  const fanCage = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.008, 8, 20), mats.chrome);
+  fanCage.position.set(-0.18, 2.21, 3.74);
+  fanCage.rotation.y = 0.28;
+  const fanStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.10, 8), mats.darkMetal);
+  fanStem.position.set(-0.18, 2.13, 3.76);
+  g.add(fanCage, fanStem);
 
   return { steeringPivot, domePoint };
 }
@@ -963,13 +1020,13 @@ export function loadHighQualityTata2515(assetUrl = './assets/tata_2515.glb', { e
           roughness: 0.56,
           envMapIntensity: 0.85,
         });
-        const glass = new THREE.MeshPhysicalMaterial({
+  const glass = new THREE.MeshPhysicalMaterial({
           name: 'Tata_Cab_Glass',
-          color: 0x16222a, // Realistic dark smoke-tinted truck windshield glass (NOT cartoon sky-blue!)
+          color: 0x16222a, // Subtle smoke-tinted truck windshield glass (clean outside patina + crystal clear interior POV visibility)
           transparent: true,
-          opacity: 0.44,
+          opacity: 0.22,
           roughness: 0.05,
-          metalness: 0.12,
+          metalness: 0.10,
           clearcoat: 1.0,
           clearcoatRoughness: 0.04,
           depthWrite: false,

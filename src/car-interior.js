@@ -378,9 +378,9 @@ export function createInteriorCockpitRig(config, initialPaintHex = '#14171c') {
   dashTrimBar.position.set(0, seatH - 0.22, 0.40);
   group.add(dashTrimBar);
 
-  // Instrument Cluster Hood Cowl in front of driver
+  // Instrument Cluster Hood Cowl in front of driver (overhangs recessed glowing gaugeScreen)
   const clusterHood = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.26), darkLeatherMat);
-  clusterHood.position.set(driverX, seatH - 0.07, 0.54);
+  clusterHood.position.set(driverX, seatH - 0.05, 0.55);
   group.add(clusterHood);
 
   // 3. Live CanvasTexture Instrument Cluster (Speedometer + RPM + Gear)
@@ -393,7 +393,7 @@ export function createInteriorCockpitRig(config, initialPaintHex = '#14171c') {
     new THREE.PlaneGeometry(0.39, 0.145),
     new THREE.MeshBasicMaterial({ map: gaugeTex }),
   );
-  gaugeScreen.position.set(driverX, seatH - 0.145, 0.445);
+  gaugeScreen.position.set(driverX, seatH - 0.135, 0.404);
   gaugeScreen.rotation.y = Math.PI;
   gaugeScreen.rotation.x = 0.14;
   group.add(gaugeScreen);
@@ -656,6 +656,129 @@ export function createInteriorCockpitRig(config, initialPaintHex = '#14171c') {
   const leftForearm = buildForearm(1);
   const rightForearm = buildForearm(-1);
 
+  // Remove hardcoded mannequin hands/forearms so the real playable character's IK arms & clenched fingers grip the live steering wheel
+  const dummyMeshes = [];
+  group.traverse((obj) => {
+    if (obj.isMesh && (obj.material === skinMat || obj.material === sleeveMat)) {
+      dummyMeshes.push(obj);
+    }
+  });
+  for (const m of dummyMeshes) {
+    m.parent?.remove(m);
+    m.geometry?.dispose?.();
+  }
+  if (leftForearm?.isObject3D) leftForearm.visible = false;
+  if (rightForearm?.isObject3D) rightForearm.visible = false;
+
+  // Measure real steering wheel & cabin envelope in group coordinates for precision IK grips + mirror/trim placement
+  steeringWheel.rotation.z = 0;
+  group.updateMatrixWorld(true);
+  const groupBox = new THREE.Box3().setFromObject(group);
+  const groupSize = groupBox.getSize(new THREE.Vector3());
+  const swBox = new THREE.Box3().setFromObject(steeringWheel);
+  const swCenter = swBox.isEmpty()
+    ? new THREE.Vector3(driverX, seatH - 0.21, 0.29)
+    : swBox.getCenter(new THREE.Vector3());
+  const swSize = swBox.getSize(new THREE.Vector3());
+  const swRadius = swBox.isEmpty() ? 0.172 : THREE.MathUtils.clamp(Math.max(swSize.x, swSize.y) * 0.455, 0.155, 0.215);
+
+  const detTrimMat = new THREE.MeshStandardMaterial({ color: 0x161a22, roughness: 0.48, metalness: 0.22 });
+  const detAlloyMat = new THREE.MeshStandardMaterial({ color: 0x9aa4b4, roughness: 0.28, metalness: 0.84 });
+  const detMirrorMat = new THREE.MeshStandardMaterial({ color: 0x9cb4c8, roughness: 0.08, metalness: 0.92 });
+  const detStitchMat = new THREE.MeshStandardMaterial({ color: config.isBMW ? 0xc81e1e : 0xcbd5e1, roughness: 0.55, metalness: 0.12 });
+
+  // Side Wing Mirrors flanking the left/right A-pillars + Visors + Tweeter Pods + Climate Switchgear + Paddle Shifters
+  const cabHalfW = THREE.MathUtils.clamp(groupSize.x * 0.485, 0.78, 1.12);
+  const mirrorY = swCenter.y + 0.14;
+  const mirrorZ = swCenter.z + 0.36;
+  for (const side of [1, -1]) {
+    const mirrorPod = new THREE.Group();
+    mirrorPod.position.set(side * (cabHalfW + 0.055), mirrorY, mirrorZ);
+    mirrorPod.rotation.y = side * -0.18;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.026, 0.055), detTrimMat);
+    arm.position.set(-side * 0.065, -0.022, -0.02);
+    const shell = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.095, 0.075), hoodPaintMat);
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.136, 0.082, 0.014), detTrimMat);
+    bezel.position.set(0, 0, -0.036);
+    const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.124, 0.070), detMirrorMat);
+    mirrorGlass.position.set(0, 0, -0.044);
+    mirrorGlass.rotation.y = Math.PI;
+    mirrorPod.add(arm, shell, bezel, mirrorGlass);
+    group.add(mirrorPod);
+
+    // Sun visor folded neatly under upper windshield header + A-pillar tweeter grille
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.016, 0.125), detTrimMat);
+    visor.position.set(side * (driverX + (side > 0 ? 0.0 : -0.02)), swCenter.y + 0.50, swCenter.z + 0.16);
+    visor.rotation.x = 0.22;
+    group.add(visor);
+
+    const tweeter = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.014, 14), detAlloyMat);
+    tweeter.rotation.x = Math.PI * 0.38;
+    tweeter.rotation.z = side * 0.35;
+    tweeter.position.set(side * (cabHalfW - 0.09), swCenter.y + 0.14, swCenter.z + 0.28);
+    group.add(tweeter);
+  }
+
+  // Contrast-stitched leather dash brow accent + illuminated center climate & hazard toggle strip
+  const dashStitch = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1.2, cabHalfW * 1.82), 0.006, 0.012), detStitchMat);
+  dashStitch.position.set(0, swCenter.y + 0.045, swCenter.z + 0.22);
+  group.add(dashStitch);
+
+  const climateBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.055, 0.02), detTrimMat);
+  climateBar.position.set(0.0, swCenter.y - 0.04, swCenter.z + 0.31);
+  climateBar.rotation.x = 0.14;
+  group.add(climateBar);
+  const hazardBtn = new THREE.Mesh(
+    new THREE.BoxGeometry(0.028, 0.018, 0.014),
+    new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+  );
+  hazardBtn.position.set(0.0, swCenter.y - 0.04, swCenter.z + 0.296);
+  group.add(hazardBtn);
+  for (const dx of [-0.075, 0.075]) {
+    const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.016, 16), detAlloyMat);
+    dial.rotation.x = Math.PI / 2;
+    dial.position.set(dx, swCenter.y - 0.04, swCenter.z + 0.296);
+    group.add(dial);
+  }
+
+  // Steering column turn/wiper stalks + alloy paddle shifters mounted onto rotating wheel hub
+  const colWrap = new THREE.Group();
+  colWrap.position.copy(swCenter);
+  colWrap.position.z += 0.06;
+  for (const sx of [1, -1]) {
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.125, 8), detTrimMat);
+    stalk.rotation.z = Math.PI / 2 + sx * 0.12;
+    stalk.position.set(sx * 0.088, 0.012, 0.0);
+    colWrap.add(stalk);
+
+    const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.072, 0.008), detAlloyMat);
+    paddle.position.set(sx * 0.112, 0.02, 0.028);
+    steeringWheel.add(paddle);
+  }
+  group.add(colWrap);
+
+  // Real playable character driver seat, pedal footrests & live wheel-rim grip IK anchors
+  const cockpitSeatAnchor = new THREE.Object3D();
+  cockpitSeatAnchor.position.set(driverX, swCenter.y - 0.36, swCenter.z - 0.42);
+  group.add(cockpitSeatAnchor);
+  const cockpitFootL = new THREE.Object3D();
+  cockpitFootL.position.set(driverX + 0.12, swCenter.y - 0.62, swCenter.z + 0.12);
+  group.add(cockpitFootL);
+  const cockpitFootR = new THREE.Object3D();
+  cockpitFootR.position.set(driverX - 0.12, swCenter.y - 0.62, swCenter.z + 0.12);
+  group.add(cockpitFootR);
+
+  const cockpitWheelCenter = new THREE.Object3D();
+  const cockpitGripL = new THREE.Object3D();
+  const cockpitGripR = new THREE.Object3D();
+  const wLWorld = group.localToWorld(swCenter.clone().add(new THREE.Vector3(swRadius, 0.022, -0.016)));
+  const wRWorld = group.localToWorld(swCenter.clone().add(new THREE.Vector3(-swRadius, 0.022, -0.016)));
+  const wCWorld = group.localToWorld(swCenter.clone());
+  steeringWheel.add(cockpitWheelCenter, cockpitGripL, cockpitGripR);
+  cockpitWheelCenter.position.copy(steeringWheel.worldToLocal(wCWorld));
+  cockpitGripL.position.copy(steeringWheel.worldToLocal(wLWorld));
+  cockpitGripR.position.copy(steeringWheel.worldToLocal(wRWorld));
+
   const tmpWristLocal = new THREE.Vector3();
   const tmpTargetWorld = new THREE.Vector3();
   let lastGaugeDraw = 0;
@@ -748,22 +871,26 @@ export function createInteriorCockpitRig(config, initialPaintHex = '#14171c') {
 
   return {
     group,
+    seatAnchor: cockpitSeatAnchor,
+    footL: cockpitFootL,
+    footR: cockpitFootR,
+    wheelCenter: cockpitWheelCenter,
+    gripL: cockpitGripL,
+    gripR: cockpitGripR,
     setPaintColor(hex) {
       hoodPaintMat.color.set(hex);
     },
     getEyeLocal() {
-      return new THREE.Vector3(driverX, seatH + 0.04, -0.14);
+      return new THREE.Vector3(driverX, swCenter.y + 0.23, swCenter.z - 0.34);
     },
     getLookLocal() {
-      return new THREE.Vector3(driverX, seatH - 0.04, 14.0);
+      return new THREE.Vector3(driverX, swCenter.y - 0.06, 5.2);
     },
     update(state) {
       if (!group.visible) return;
       // Rotate steering wheel smoothly (+steerAngle = turn left = counter-clockwise from driver POV = -steerAngle around +Z)
       steeringWheel.rotation.z = -state.steerAngle * 2.35;
       group.updateMatrixWorld(true);
-      updateForearmToWrist(leftForearm, leftHand.wristAnchor);
-      updateForearmToWrist(rightForearm, rightHand.wristAnchor);
 
       const now = performance.now();
       if (now - lastGaugeDraw > 75) {

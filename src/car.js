@@ -636,8 +636,8 @@ export const CAR_FLEET_CONFIGS = [
       taillight: { pos: [0, 0.821, -0.912], width: 0.116, height: 0.042 },
       frontDisc: { sideX: -0.047, radius: 0.122 },
       dash: [0, 1.12, 0.46],
-      povEye: [0, 1.56, -0.38],
-      povLook: [0, 1.24, 2.6],
+      povEye: [0, 1.43, -0.08],
+      povLook: [0, 0.94, 1.40],
     },
     gearCount: 5,
     soundProfile: 'bike_sport',
@@ -680,8 +680,8 @@ export const CAR_FLEET_CONFIGS = [
       taillight: { pos: [0, 0.946, -0.930], width: 0.124, height: 0.056 },
       frontDisc: { sideX: -0.044, radius: 0.130 },
       dash: [0, 1.14, 0.44],
-      povEye: [0, 1.60, -0.37],
-      povLook: [0, 1.28, 2.6],
+      povEye: [0, 1.46, -0.08],
+      povLook: [0, 1.02, 1.45],
     },
     gearCount: 5,
     soundProfile: 'bike_dirt',
@@ -706,6 +706,8 @@ export const CAR_FLEET_CONFIGS = [
     headlightMats: ['HeadLight'],
     tailMats: ['tail'],
     dashGlowMats: ['Instrumental_cluster'],
+    plateMats: ['NumberPlate'],
+    khulnaPlateText: ['খুলনা মেট্রো-ল', '১১-৪৭১৫'],
     tireMats: ['FrontTyre', 'FrontTyre.001', 'TyreRear', 'TyreRear.001'],
     chromeMats: ['Chrome', 'Chrome.001', 'SuspensionChrome', 'RearChrome', 'Exhaust_cap'],
     maxSpeed: 33.4,
@@ -759,8 +761,8 @@ export const CAR_FLEET_CONFIGS = [
       },
       frontDisc: { sideX: -0.065, radius: 0.141 },
       dash: [0, 1.03, 0.45],
-      povEye: [0, 1.54, -0.37],
-      povLook: [0, 1.24, 2.6],
+      povEye: [0, 1.38, -0.10],
+      povLook: [0, 0.86, 1.32],
     },
     gearCount: 5,
     soundProfile: 'bike_sport',
@@ -2114,7 +2116,17 @@ export function createDrivableCar(scene, manager, config) {
   let carDoors = {};
   let driverDoorOverride = null;
   let exteriorWrapper = null;
-  const cockpitRig = (config.isRickshaw || config.isBike || config.isGameReadyCorolla || config.isGameReadyPrius) ? null : createInteriorCockpitRig(config, paintPresets[0].hex);
+  const hasDetailedBuiltInInterior = Boolean(
+    config.isRickshaw
+    || config.isBike
+    || config.isGameReadyCorolla
+    || config.isGameReadyPrius
+    || config.isGameReadyBus
+    || config.isCNG
+    || config.isTata2515
+    || config.id === 'nissan_sunny',
+  );
+  const cockpitRig = hasDetailedBuiltInInterior ? null : createInteriorCockpitRig(config, paintPresets[0].hex);
   if (cockpitRig) bodyTiltGroup.add(cockpitRig.group);
 
   // Interactive 3D Motorcycle Rider Rig + Live Working Digital/Analog POV Speedometer Dashboard!
@@ -2197,7 +2209,7 @@ export function createDrivableCar(scene, manager, config) {
   if (!config.isRickshaw && !config.isBike) {
     const baseCarId = String(config.id || '').replace(/_spawn_.*$/, '');
     const seatPresets = {
-      bmw_m3:              { x:  0.34,  y: 0.42, z:  0.06, wy: 0.34,  wz: 0.41, addProcSeat: true },
+      bmw_m3:              { x:  0.34,  y: 0.42, z:  0.06, wy: 0.34,  wz: 0.41 },
       toyota_corolla:      { x:  0.395, y: 0.54, z: -0.02, wy: 0.365, wz: 0.394 },
       toyota_prius:        { x:  0.357, y: 0.60, z:  0.04, wy: 0.335, wz: 0.397 },
       nissan_sunny:        { x:  0.361, y: 0.51, z:  0.02, wy: 0.367, wz: 0.400 },
@@ -2206,9 +2218,9 @@ export function createDrivableCar(scene, manager, config) {
       toyota_alphard:      { x: -0.384, y: 0.90, z:  0.22, wy: 0.268, wz: 0.418 },
       toyota_hiace:        { x:  0.36,  y: 0.96, z:  0.86, wy: 0.34,  wz: 0.44, addProcSeat: true },
       toyota_townace:      { x:  0.38,  y: 0.94, z:  0.36, wy: 0.32,  wz: 0.40, addProcSeat: true },
-      bangladeshi_cng:     { x:  0.00,  y: 0.88, z:  0.20, wy: 0.25,  wz: 0.30 },
+      bangladeshi_cng:     { x:  0.00,  y: 0.86, z:  0.10, wy: 0.25,  wz: 0.30 },
       tata_2515:           { x: -0.58,  y: 1.58, z:  2.96, wy: 0.36,  wz: 0.44 },
-      hanif_bus:           { x: -0.66,  y: 1.46, z:  4.42, wy: 0.36,  wz: 0.60, addProcSeat: true },
+      hanif_bus:           { x: -0.66,  y: 1.24, z:  4.42, wy: 0.30,  wz: 0.40, addProcSeat: true },
     };
     const sp = seatPresets[baseCarId] || { x: (config.driverSideX ?? 0.34), y: 0.52, z: 0.08, wy: 0.34, wz: 0.42 };
     const seatX = sp.x;
@@ -2385,7 +2397,8 @@ export function createDrivableCar(scene, manager, config) {
       const wc = wb.getCenter(new THREE.Vector3());
       const sz = wb.getSize(new THREE.Vector3());
       const lc = bodyTiltGroup.worldToLocal(wc.clone());
-      const radius = THREE.MathUtils.clamp(Math.min(sz.x, Math.max(sz.y, sz.z)) * 0.43, 0.145, 0.175);
+      const maxGripR = (config.isBus || config.isTata2515) ? 0.225 : 0.18;
+      const radius = THREE.MathUtils.clamp(Math.min(sz.x, Math.max(sz.y, sz.z)) * 0.455, 0.145, maxGripR);
       const wL = bodyTiltGroup.localToWorld(lc.clone().add(new THREE.Vector3(radius, yOffset, zOffset)));
       const wR = bodyTiltGroup.localToWorld(lc.clone().add(new THREE.Vector3(-radius, yOffset, zOffset)));
       const wC = bodyTiltGroup.localToWorld(lc.clone());
@@ -3485,6 +3498,15 @@ export function createDrivableCar(scene, manager, config) {
           }
         });
       }
+      // Remove opaque flat indicator cards & blank plate overlay on Bajaj Pulsar 150 so 3D amber LED bulbs & Khulna plate shine cleanly
+      if (config.id === 'pulsar_150') {
+        const hidePulsarBlockers = new Set(['Object_843', 'Object_869', 'Object_943', 'Object_951', 'Object_959']);
+        model.traverse((ch) => {
+          if (hidePulsarBlockers.has(ch.name || '')) {
+            ch.visible = false;
+          }
+        });
+      }
       // Hide any stray right-hand-drive steering wheel node (e.g. TownAce st00) so only the front-left steering wheel is shown
       if (String(config.id || '').startsWith('toyota_townace')) {
         model.traverse((ch) => {
@@ -3920,9 +3942,54 @@ export function createDrivableCar(scene, manager, config) {
                 out.clearcoat = 1.0;
                 out.clearcoatRoughness = 0.05;
                 out.envMapIntensity = 1.25;
+              } else if (config.id === 'pulsar_150') {
+                out.metalness = 0.28;
+                out.roughness = 0.11;
+                out.clearcoat = 1.0;
+                out.clearcoatRoughness = 0.03;
+                out.envMapIntensity = 1.75;
               }
               paintMaterials.push(out);
               glossyMaterials.push(out);
+            } else if (config.id === 'pulsar_150' && (mName === 'Plastic' || mName === 'Plastic.001' || mName === 'BodyBlack' || mName === 'SEAT')) {
+              if (mName === 'Plastic.001') {
+                out = new THREE.MeshPhysicalMaterial({
+                  name: mName,
+                  color: new THREE.Color('#9aa4b4'),
+                  metalness: 0.65,
+                  roughness: 0.28,
+                  clearcoat: 0.45,
+                  envMapIntensity: 1.55,
+                });
+                glossyMaterials.push(out);
+              } else if (mName === 'BodyBlack') {
+                out = new THREE.MeshPhysicalMaterial({
+                  name: mName,
+                  color: new THREE.Color('#101318'),
+                  metalness: 0.25,
+                  roughness: 0.30,
+                  clearcoat: 0.55,
+                  envMapIntensity: 1.25,
+                });
+                glossyMaterials.push(out);
+              } else if (mName === 'SEAT') {
+                out = new THREE.MeshStandardMaterial({
+                  name: mName,
+                  color: new THREE.Color('#14161b'),
+                  normalMap: mat.normalMap || null,
+                  roughness: 0.78,
+                  metalness: 0.02,
+                  envMapIntensity: 0.45,
+                });
+              } else {
+                out = new THREE.MeshStandardMaterial({
+                  name: mName,
+                  color: new THREE.Color('#15181f'),
+                  roughness: 0.62,
+                  metalness: 0.06,
+                  envMapIntensity: 0.70,
+                });
+              }
             } else if (config.isGameReadyBus && (mName === 'Bus_Trim_Black' || mName === 'Bus_Plate' || mName === 'Bus_Cabin_LED')) {
               if (mName === 'Bus_Trim_Black') {
                 out = new THREE.MeshPhysicalMaterial({
@@ -4824,9 +4891,9 @@ export function createDrivableCar(scene, manager, config) {
             bodyTiltGroup.add(exhaustDetail);
           }
 
-          // Matching Rear CNC Stainless-Steel Brake Rotor & Gold Caliper on rear wheel right side (-X)!
+          // Matching Rear CNC Stainless-Steel Brake Rotor & Gold Caliper on rear wheel right side (-X) (skip on bikes with native discs!)
           const rearWheelEntry = riggedWheels.find((w) => !w.isFront);
-          if (rearWheelEntry && discSpec) {
+          if (rearWheelEntry && discSpec && !config.nativeBikeLights) {
             const rDisc = new THREE.Group();
             rDisc.name = `BikeRearSteelDisc_${config.id}`;
             rDisc.position.set(-0.044, 0, 0);
@@ -4893,11 +4960,84 @@ export function createDrivableCar(scene, manager, config) {
           let gripL = null;
           let gripR = null;
           if (handlebar) {
+            // Symmetrical chrome T-handlebar, ribbed black rubber grips, levers & illuminated CNG analog speedometer pod
+            const cngDashGroup = new THREE.Group();
+            cngDashGroup.name = 'CNG_Cockpit_DashPod';
+            const chromeBarMat = new THREE.MeshStandardMaterial({ color: 0xd0d7e2, roughness: 0.24, metalness: 0.88 });
+            const gripMat = new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.84, metalness: 0.08 });
+            const podMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.56, metalness: 0.22 });
+            const barTube = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.48, 12), chromeBarMat);
+            barTube.rotation.z = Math.PI / 2;
+            barTube.position.set(0, 0.04, -0.155);
+            cngDashGroup.add(barTube);
+            for (const sx of [1, -1]) {
+              const rubberGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.125, 12), gripMat);
+              rubberGrip.rotation.z = Math.PI / 2;
+              rubberGrip.position.set(sx * 0.22, 0.04, -0.155);
+              const lever = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.010, 0.016), chromeBarMat);
+              lever.position.set(sx * 0.185, 0.036, -0.115);
+              lever.rotation.y = sx * -0.14;
+              cngDashGroup.add(rubberGrip, lever);
+            }
+            const podBody = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.085, 0.08), podMat);
+            podBody.position.set(0, 0.075, -0.095);
+            podBody.rotation.x = 0.42;
+            const dialCanvas = document.createElement('canvas');
+            dialCanvas.width = 256;
+            dialCanvas.height = 128;
+            const dCtx = dialCanvas.getContext('2d');
+            if (dCtx) {
+              dCtx.fillStyle = '#090d14';
+              dCtx.fillRect(0, 0, 256, 128);
+              dCtx.strokeStyle = '#334155';
+              dCtx.lineWidth = 4;
+              dCtx.beginPath();
+              dCtx.arc(82, 68, 46, 0, Math.PI * 2);
+              dCtx.fillStyle = '#0f172a';
+              dCtx.fill();
+              dCtx.stroke();
+              dCtx.beginPath();
+              dCtx.arc(82, 68, 38, Math.PI * 0.8, Math.PI * 2.2);
+              dCtx.strokeStyle = '#38bdf8';
+              dCtx.lineWidth = 5;
+              dCtx.stroke();
+              dCtx.strokeStyle = '#ef4444';
+              dCtx.lineWidth = 3;
+              dCtx.beginPath();
+              dCtx.moveTo(82, 68);
+              dCtx.lineTo(54, 46);
+              dCtx.stroke();
+              dCtx.fillStyle = '#e2e8f0';
+              dCtx.font = 'bold 16px monospace';
+              dCtx.textAlign = 'center';
+              dCtx.fillText('KM/H', 82, 92);
+              dCtx.fillStyle = '#1e293b';
+              dCtx.fillRect(148, 28, 90, 76);
+              dCtx.strokeStyle = '#22c55e';
+              dCtx.lineWidth = 3;
+              dCtx.strokeRect(148, 28, 90, 76);
+              dCtx.fillStyle = '#4ade80';
+              dCtx.font = 'bold 18px monospace';
+              dCtx.fillText('GAS OK', 193, 56);
+              dCtx.fillStyle = '#facc15';
+              dCtx.font = 'bold 14px monospace';
+              dCtx.fillText('METER ON', 193, 84);
+            }
+            const dialFace = new THREE.Mesh(
+              new THREE.PlaneGeometry(0.175, 0.068),
+              new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dialCanvas) }),
+            );
+            dialFace.position.set(0, 0, -0.042);
+            dialFace.rotation.y = Math.PI;
+            podBody.add(dialFace);
+            cngDashGroup.add(podBody);
+            handlebar.add(cngDashGroup);
+
             gripL = new THREE.Object3D();
-            gripL.position.set(0.22, 0.04, -0.16);
+            gripL.position.set(0.225, 0.04, -0.155);
             handlebar.add(gripL);
             gripR = new THREE.Object3D();
-            gripR.position.set(-0.22, 0.04, -0.16);
+            gripR.position.set(-0.225, 0.04, -0.155);
             handlebar.add(gripR);
           }
           measuredWheelRadius = 0.245;
@@ -5194,17 +5334,49 @@ export function createDrivableCar(scene, manager, config) {
         bSeat.eye.getWorldPosition(outEye);
         bSeat.look.getWorldPosition(outLook);
       } else {
-        outEye.set(-0.66, 2.12, 4.54);
-        outLook.set(-0.66, 1.98, 14.0);
+        outEye.set(-0.66, 1.80, 4.49);
+        outLook.set(-0.66, 1.24, 7.6);
         bodyTiltGroup.localToWorld(outEye);
         bodyTiltGroup.localToWorld(outLook);
       }
       return true;
     }
+    if (config.isCNG) {
+      root.updateMatrixWorld(true);
+      if (state.rideSeat === 'passenger') {
+        outEye.set(-0.04, 1.38, -0.34);
+        outLook.set(0.0, 1.18, 4.8);
+      } else {
+        outEye.set(0.0, 1.43, 0.18);
+        outLook.set(0.0, 0.94, 1.55);
+      }
+      bodyTiltGroup.localToWorld(outEye);
+      bodyTiltGroup.localToWorld(outLook);
+      return true;
+    }
+    if (config.isTata2515) {
+      root.updateMatrixWorld(true);
+      outEye.set(-0.58, 2.18, 3.04);
+      outLook.set(-0.58, 1.76, 7.2);
+      bodyTiltGroup.localToWorld(outEye);
+      bodyTiltGroup.localToWorld(outLook);
+      return true;
+    }
+    if (config.id === 'nissan_sunny') {
+      root.updateMatrixWorld(true);
+      outEye.set(0.361, 1.10, 0.09);
+      outLook.set(0.361, 0.68, 3.6);
+      bodyTiltGroup.localToWorld(outEye);
+      bodyTiltGroup.localToWorld(outLook);
+      return true;
+    }
     if (config.isGameReadyCorolla || config.isGameReadyPrius) {
       root.updateMatrixWorld(true);
-      outEye.set(0.36, 1.18, -0.05);
-      outLook.set(0.36, 1.12, 8.0);
+      const ex = config.isGameReadyPrius ? 0.357 : 0.395;
+      const ey = config.isGameReadyPrius ? 1.17 : 1.13;
+      const ez = config.isGameReadyPrius ? 0.10 : 0.07;
+      outEye.set(ex, ey, ez);
+      outLook.set(ex, ey - 0.45, 3.6);
       bodyTiltGroup.localToWorld(outEye);
       bodyTiltGroup.localToWorld(outLook);
       return true;
@@ -5261,6 +5433,17 @@ export function createDrivableCar(scene, manager, config) {
       return carDriverAnchorCache;
     }
     carDriverAnchorCache.isPassenger = false;
+    if (cockpitRig && state.cameraMode === 'interior') {
+      cockpitRig.seatAnchor.getWorldPosition(carDriverAnchorCache.seat);
+      cockpitRig.footL.getWorldPosition(carDriverAnchorCache.footL);
+      cockpitRig.footR.getWorldPosition(carDriverAnchorCache.footR);
+      cockpitRig.wheelCenter.getWorldPosition(carDriverAnchorCache.wheelCenter);
+      cockpitRig.gripL.getWorldPosition(carDriverAnchorCache.gripL);
+      cockpitRig.gripR.getWorldPosition(carDriverAnchorCache.gripR);
+      carDriverAnchorCache.hasKickstandTip = false;
+      carDriverAnchorCache.isHandlebar = false;
+      return carDriverAnchorCache;
+    }
     carDriverRig.seatAnchor.getWorldPosition(carDriverAnchorCache.seat);
     carDriverRig.footL.getWorldPosition(carDriverAnchorCache.footL);
     carDriverRig.footR.getWorldPosition(carDriverAnchorCache.footR);
@@ -5300,6 +5483,45 @@ export function createDrivableCar(scene, manager, config) {
     root.updateMatrixWorld(true);
     outEye.copy(bikeDriverRig.povEyeLocal);
     outLook.copy(bikeDriverRig.povLookLocal);
+    bodyTiltGroup.localToWorld(outEye);
+    bodyTiltGroup.localToWorld(outLook);
+    return true;
+  }
+
+  const rickTmpSaddle = new THREE.Vector3();
+  const rickTmpGripL = new THREE.Vector3();
+  const rickTmpGripR = new THREE.Vector3();
+  const rickTmpPass = new THREE.Vector3();
+  function getRickshawPovCameraPose(outEye, outLook) {
+    if (!rickshawParts) return false;
+    root.updateMatrixWorld(true);
+    if (state.rideSeat === 'passenger') {
+      if (config.isVan && rickshawParts.vanSeats?.length) {
+        const idx = ((state.passengerSeatIndex % rickshawParts.vanSeats.length) + rickshawParts.vanSeats.length) % rickshawParts.vanSeats.length;
+        rickshawParts.vanSeats[idx].seat.getWorldPosition(rickTmpPass);
+      } else if (rickshawParts.passengerAnchor) {
+        rickshawParts.passengerAnchor.getWorldPosition(rickTmpPass);
+      } else {
+        return false;
+      }
+      bodyTiltGroup.worldToLocal(rickTmpPass);
+      outEye.set(rickTmpPass.x, rickTmpPass.y + 0.54, rickTmpPass.z + 0.14);
+      outLook.set(rickTmpPass.x * 0.45, rickTmpPass.y + 0.34, rickTmpPass.z + 4.8);
+      bodyTiltGroup.localToWorld(outEye);
+      bodyTiltGroup.localToWorld(outLook);
+      return true;
+    }
+    if (!rickshawParts.saddleAnchor || !rickshawParts.gripAnchorL || !rickshawParts.gripAnchorR) return false;
+    rickshawParts.saddleAnchor.getWorldPosition(rickTmpSaddle);
+    rickshawParts.gripAnchorL.getWorldPosition(rickTmpGripL);
+    rickshawParts.gripAnchorR.getWorldPosition(rickTmpGripR);
+    bodyTiltGroup.worldToLocal(rickTmpSaddle);
+    bodyTiltGroup.worldToLocal(rickTmpGripL);
+    bodyTiltGroup.worldToLocal(rickTmpGripR);
+    const gripMidY = 0.5 * (rickTmpGripL.y + rickTmpGripR.y);
+    const gripMidZ = 0.5 * (rickTmpGripL.z + rickTmpGripR.z);
+    outEye.set(0, rickTmpSaddle.y + (config.isBicycle ? 0.47 : 0.50), rickTmpSaddle.z + (config.isBicycle ? 0.16 : 0.19));
+    outLook.set(0, gripMidY - 0.08, gripMidZ + (config.isBicycle ? 1.35 : 1.55));
     bodyTiltGroup.localToWorld(outEye);
     bodyTiltGroup.localToWorld(outLook);
     return true;
@@ -5412,7 +5634,8 @@ export function createDrivableCar(scene, manager, config) {
       contactShadow.position.y = Math.max(0.012, 0.012 + Math.abs(Math.sin(state.terrainPitch)) * 0.12);
     }
     if (carDriverRig) {
-      carDriverRig.rigGroup.visible = (state.driving && state.cameraMode !== 'interior') || state.aiDriving;
+      const usingSynthCockpit = Boolean(cockpitRig && state.cameraMode === 'interior');
+      carDriverRig.rigGroup.visible = (state.driving && !usingSynthCockpit) || state.aiDriving;
       carDriverRig.wheelSpin.rotation.z = -state.steerAngle * 2.35;
     }
     if (builtInSteeringWheel) {
@@ -5966,7 +6189,7 @@ export function createDrivableCar(scene, manager, config) {
   function cycleCameraMode() {
     const order = config.isBike
       ? ['chase', 'pov', 'front']
-      : (config.isBus ? ['chase', 'interior', 'hood', 'front'] : ['chase', 'hood', 'front']);
+      : (config.isRickshaw ? ['chase', 'pov', 'hood', 'front'] : ['chase', 'interior', 'hood', 'front']);
     const idx = order.indexOf(state.cameraMode);
     state.cameraMode = order[(idx + 1) % order.length];
     syncInteriorVisibility();
@@ -5976,7 +6199,7 @@ export function createDrivableCar(scene, manager, config) {
   function setCameraMode(mode) {
     const allowed = config.isBike
       ? ['chase', 'pov', 'front']
-      : (config.isBus ? ['chase', 'interior', 'hood', 'front'] : ['chase', 'hood', 'front']);
+      : (config.isRickshaw ? ['chase', 'pov', 'hood', 'front'] : ['chase', 'interior', 'hood', 'front']);
     if (allowed.includes(mode)) {
       state.cameraMode = mode;
       syncInteriorVisibility();
@@ -6720,6 +6943,7 @@ export function createDrivableCar(scene, manager, config) {
     setKickstandDeploy,
     setDriverDoorOpen,
     getRickshawAnchors,
+    getRickshawPovCameraPose,
     getCarDriverAnchors,
     getBikeRiderAnchors,
     getBikePovCameraPose,
