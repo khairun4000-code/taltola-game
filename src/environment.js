@@ -379,7 +379,7 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null) {
   // Taltola House Neighborhood — lush swaying Circuit House Shade Trees, Norfolk Pines & Ornamental Bushes!
   registerBotanicalZone(
     [[tx + 4.9, tz - 6.4, 10.8, 89], [tx + 5.3, tz + 6.5, 11.5, 101], [tx + 12.5, tz + 19.5, 13.1, 113], [tx - 5.4, tz - 9.0, 11.9, 125]],
-    [[tx + 9.5, tz + 16.0, 9.2, 239], [tx + 15.2, tz - 11.0, 8.6, 241], [tx - 4.8, tz - 12.5, 9.0, 251], [tx - 6.0, tz + 12.5, 9.2, 255]],
+    [[tx + 9.5, tz + 16.0, 9.2, 239], [tx + 15.2, tz - 11.0, 8.6, 241], [tx - 4.8, tz - 12.5, 9.0, 251], [tx - 6.2, tz + 8.2, 8.8, 255]],
     [
       [tx + 3.4, tz - 4.2, 0.46, 321], [tx + 3.4, tz + 4.2, 0.46, 322],
       [tx - 3.8, tz - 4.5, 0.48, 323], [tx - 3.8, tz + 5.5, 0.50, 324],

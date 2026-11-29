@@ -157,13 +157,13 @@ function updateFxaaResolution() {
 }
 
 function setupPostProcessing() {
-  // Hardware WebGL2 4x MSAA HalfFloat target (zero FXAA blur on characters & textures; quarter-res Bloom only for Ultra/Night!)
+  // Hardware WebGL2 2x MSAA HalfFloat target (crisp textures & smooth Retina fillrate + quarter-res Bloom for Ultra/Night!)
   const composerRT = new THREE.WebGLRenderTarget(
     Math.max(1, window.innerWidth),
     Math.max(1, window.innerHeight),
     {
       type: THREE.HalfFloatType,
-      samples: renderer.capabilities.isWebGL2 ? 4 : 0,
+      samples: renderer.capabilities.isWebGL2 ? 2 : 0,
       stencilBuffer: false,
     }
   );
@@ -174,9 +174,9 @@ function setupPostProcessing() {
       Math.max(240, Math.floor(window.innerWidth * 0.25)),
       Math.max(135, Math.floor(window.innerHeight * 0.25))
     ),
-    0.26,
-    0.45,
-    0.82
+    0.16,
+    0.32,
+    1.05
   );
   // Guard HalfFloat HDR bloom extraction against any NaN/Inf pixel so blur mips never black out the screen
   if (bloomPass.materialHighPassFilter?.fragmentShader) {
@@ -193,7 +193,7 @@ function setupPostProcessing() {
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
   fxaaPass = new ShaderPass(FXAAShader);
-  fxaaPass.enabled = Boolean(!renderer.capabilities.isWebGL2 || softwareRendererDetected);
+  fxaaPass.enabled = Boolean(!renderer.capabilities.isWebGL2);
   composer.addPass(fxaaPass);
   updateFxaaResolution();
 }
@@ -202,9 +202,9 @@ function updateSunPositionFromAnchor(ax, az) {
   if (!sun) return;
   const preset = skySystem?.getActivePreset?.() || TIME_OF_DAY_PRESETS.golden;
   const [sx, sy, sz] = preset.sunPos;
-  const scale = 68 / Math.max(1, Math.hypot(sx, sy, sz));
+  const scale = 128 / Math.max(1, Math.hypot(sx, sy, sz));
   sun.target.position.set(ax, 1, az);
-  sun.position.set(ax + sx * scale, Math.max(14, sy * scale), az + sz * scale);
+  sun.position.set(ax + sx * scale, Math.max(24, sy * scale), az + sz * scale);
   sun.target.updateMatrixWorld();
 }
 
@@ -229,6 +229,7 @@ function applyTimeOfDay(nextId) {
       lastShadowUpdateAt = performance.now();
     }
     environment?.setNightFactor?.(preset.nightFactor);
+    banglaGarage?.setNightFactor?.(preset.nightFactor);
   }
   // Full real PBR sky & Khulna skyline environment reflections across Ultra, High & Medium!
   const selectiveEnv = quality === 'low' ? null : (skySystem?.getEnvTexture?.() || null);
@@ -237,6 +238,7 @@ function applyTimeOfDay(nextId) {
   sceneMaterials?.setEnvironmentMap?.(staticEnv);
   environment?.setEnvironmentMap?.(staticEnv);
   environment?.tower?.setEnvironmentMap?.(staticEnv);
+  banglaGarage?.setEnvironmentMap?.(staticEnv);
   if (Object.keys(characterActors).length) {
     for (const actor of Object.values(characterActors)) {
       actor?.setEnvironmentMap?.(heroEnv);
@@ -276,7 +278,7 @@ function renderActiveScene() {
       bloomPass.enabled = bloomPass.strength > 0.02;
     }
     if (fxaaPass) {
-      fxaaPass.enabled = Boolean(!renderer.capabilities.isWebGL2 || softwareRendererDetected);
+      fxaaPass.enabled = Boolean(!renderer.capabilities.isWebGL2);
     }
     composer.render();
   } else {
@@ -437,6 +439,7 @@ let carOrbitYaw = 0;
 let carOrbitPitch = 0.24;
 let carOrbitLastMove = 0;
 let carChaseHeading = null;
+let carCamSmoothY = null;
 
 // Bangladeshi Repair & Mod Shop ("ভাই ভাই অটোমোবাইলস অ্যান্ড বাইক কেয়ার") — strictly Cars & Bikes ONLY
 const EMPTY_DRIVE_KEYS = new Set();
@@ -1747,7 +1750,7 @@ function setUltraFastPerf(enabled) {
 
 function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynamic = false) {
   if (!sun || inStudio) return;
-  const radius = quality === 'ultra' ? 52 : (quality === 'high' ? 42 : (quality === 'medium' ? 32 : 22));
+  const radius = quality === 'ultra' ? 46 : (quality === 'high' ? 40 : (quality === 'medium' ? 32 : 22));
   const mapSize = sun.shadow.mapSize.x || 2048;
   const worldUnitsPerTexel = (radius * 2) / mapSize;
 
@@ -1755,12 +1758,17 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
   const snapX = Math.round(focusPos.x / worldUnitsPerTexel) * worldUnitsPerTexel;
   const snapZ = Math.round(focusPos.z / worldUnitsPerTexel) * worldUnitsPerTexel;
 
-  const moveThresh = quality === 'ultra' ? 1.15 : (quality === 'high' ? 1.20 : 1.35);
-  const anchorMoved = Math.abs(snapX - lastSunAnchorX) > moveThresh || Math.abs(snapZ - lastSunAnchorZ) > moveThresh;
   const activeDrivingSpeed = Math.abs(getDrivingCar()?.state?.speed || 0);
-  const baseCadence = quality === 'ultra' ? 115 : (quality === 'high' ? 125 : (quality === 'medium' ? 170 : 260));
-  const driveCadence = quality === 'ultra' ? 125 : (quality === 'high' ? 135 : 190);
-  const shadowCadenceMs = activeDrivingSpeed > 4.0 ? Math.max(baseCadence, driveCadence) : baseCadence;
+  const moveThresh = activeDrivingSpeed > 3.5
+    ? 0.28
+    : (quality === 'ultra' ? 0.90 : (quality === 'high' ? 1.05 : 1.25));
+  const anchorMoved = Math.abs(snapX - lastSunAnchorX) > moveThresh || Math.abs(snapZ - lastSunAnchorZ) > moveThresh;
+  const baseCadence = quality === 'ultra' ? 85 : (quality === 'high' ? 105 : (quality === 'medium' ? 160 : 250));
+  // At high driving speeds in Ultra/High, refresh shadows smoothly every frame (~16ms) so bike/rider shadows stay glued without 4m lag!
+  const driveCadence = activeDrivingSpeed > 2.5
+    ? ((quality === 'ultra' || quality === 'high') ? 16 : (quality === 'medium' ? 45 : 120))
+    : baseCadence;
+  const shadowCadenceMs = activeDrivingSpeed > 2.5 ? driveCadence : baseCadence;
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
   if (anchorMoved && (lastShadowUpdateAt === 0 || elapsedSinceShadow >= shadowCadenceMs)) {
     lastSunAnchorX = snapX;
@@ -1796,8 +1804,8 @@ function applyQuality(nextQuality) {
   const ratios = {
     low: (softwareRendererDetected && !urlForcedQuality) ? 0.85 : Math.min(dpr, 1.0),
     medium: Math.max(1.0, Math.min(dpr, 1.25)),
-    high: Math.max(1.0, Math.min(dpr, 1.50)),
-    ultra: Math.max(1.25, Math.min(dpr, 1.85)),
+    high: Math.max(1.0, Math.min(dpr, 1.45)),
+    ultra: Math.max(1.25, Math.min(dpr, 1.60)),
   };
   const shadowSizes = { low: 1024, medium: 1536, high: 2048, ultra: 2048 };
   const useShadows = shadowsOverride === 'on'
@@ -1863,13 +1871,13 @@ function applyQuality(nextQuality) {
     sun.castShadow = useShadows;
     if (useShadows) {
       const size = shadowSizes[quality] || 2048;
-      const radius = isUltra ? 52 : (isHigh ? 42 : (quality === 'medium' ? 32 : 22));
+      const radius = isUltra ? 46 : (isHigh ? 40 : (quality === 'medium' ? 32 : 22));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
       sun.shadow.camera.bottom = -radius;
-      sun.shadow.camera.near = 2;
-      sun.shadow.camera.far = isUltra ? 210 : 175;
+      sun.shadow.camera.near = 4;
+      sun.shadow.camera.far = isUltra ? 280 : 230;
       sun.shadow.camera.updateProjectionMatrix();
 
       if (sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size) {
@@ -1879,7 +1887,7 @@ function applyQuality(nextQuality) {
           sun.shadow.map = null;
         }
       }
-      sun.shadow.radius = isUltra ? 2.0 : 1.5;
+      sun.shadow.radius = isUltra ? 1.5 : 1.35;
       sun.shadow.bias = -0.00028;
       sun.shadow.normalBias = 0.022;
       renderer.shadowMap.needsUpdate = true;
@@ -3549,8 +3557,9 @@ async function initialize() {
   studioGroup = buildStudioEnvironment();
   house = buildHouse(scene, materials);
   environment = buildEnvironment(scene, materials, renderer, skySystem);
-  banglaGarage = buildBangladeshiGarage(scene);
+  banglaGarage = buildBangladeshiGarage(scene, { renderer });
   environment.banglaGarage = banglaGarage;
+  if (quality !== 'low') banglaGarage?.setEnvironmentMap?.(skySystem?.getEnvTexture?.() || null);
   // Keep reference to environment group so we can hide/show it cleanly
   environment.group = scene.getObjectByName('Lane and tropical surroundings');
   for (const cfg of CHARACTER_ROSTER) {
@@ -4534,6 +4543,7 @@ function warpToLandmark(lm, lockControls = false) {
     carOrbitPitch = 0.22;
     carOrbitLastMove = 0;
     carChaseHeading = heading;
+    carCamSmoothY = null;
     const sinH = Math.sin(heading);
     const cosH = Math.cos(heading);
     const st = activeCar.state;
@@ -6575,7 +6585,13 @@ function updateMovement(delta) {
           // Keep 3rd-person camera comfortably framed (never too cramped on bikes or cars!)
           const backDist = Math.max(st.isBike ? 3.25 : 3.85, st.camBack * 0.90 - Math.min(0.45, speedKmh * 0.0035));
           const horizDist = backDist * Math.cos(carOrbitPitch);
-          const camY = Math.max(st.pos.y + 0.65, st.pos.y + 0.94 + backDist * Math.sin(carOrbitPitch) + (st.camHeight - 2.15) * 0.42);
+          const rawCamY = Math.max(st.pos.y + 0.65, st.pos.y + 0.94 + backDist * Math.sin(carOrbitPitch) + (st.camHeight - 2.15) * 0.42);
+          if (carCamSmoothY === null || Math.abs(rawCamY - carCamSmoothY) > 1.8) {
+            carCamSmoothY = rawCamY;
+          } else {
+            carCamSmoothY += (rawCamY - carCamSmoothY) * Math.min(1, delta * 18.0);
+          }
+          const camY = Math.max(st.pos.y + 0.52, carCamSmoothY);
           carCamDesired.set(st.pos.x - sinO * horizDist, camY, st.pos.z - cosO * horizDist);
           const lookFwd = recentlyMovedMouse ? 1.2 : 3.6;
           carCamLookTarget.set(st.pos.x + sinO * lookFwd, st.pos.y + 1.02, st.pos.z + cosO * lookFwd);
@@ -7264,9 +7280,10 @@ let lastFullMapUpdate = 0;
 let smoothedRawDelta = 0.016;
 function animate() {
   if (!ready) return;
-  const instDelta = Math.min(clock.getDelta(), 0.036);
-  // Smooth frame delta so single-frame Ultra micro-spikes NEVER cause character/camera teleporting or jitter!
-  smoothedRawDelta += (instDelta - smoothedRawDelta) * 0.35;
+  const instDelta = Math.min(clock.getDelta(), 0.033);
+  // Track true vsync cadence cleanly without EMA lag-induced velocity rubber-banding, while damping extreme single-frame spikes!
+  const deltaBlend = instDelta > smoothedRawDelta * 1.45 ? 0.45 : 0.90;
+  smoothedRawDelta += (instDelta - smoothedRawDelta) * deltaBlend;
   const rawDelta = smoothedRawDelta;
   specialAbility?.update?.(rawDelta, {
     isDriving: Boolean(getDrivingCar()),
@@ -7337,7 +7354,7 @@ function animate() {
     if (environment && !deepInTowerUpper) environment.update(elapsed, playerPos, isLow, true);
     if (banglaGarage && !deepInTowerUpper) {
       const canUseGarage = activeCar ? Boolean(activeCar.canCustomizeInGarage?.()) : true;
-      banglaGarage.update(elapsed, canUseGarage);
+      banglaGarage.update(elapsed, canUseGarage, camera.position, garageShopOpen);
     }
 
     const liveYaw = getLiveMapHeadingYaw();

@@ -1441,8 +1441,8 @@ function buildTaltolaNeighborhoodCorridor(staticG, dynamicG, bank, m, helpers, t
   addBox(staticG, [1.05, 0.10, 35.5], [ox + 3.22, 0.01, oz + 21.25], m.brick, { uvScale: 2.2 });
   addBox(staticG, [1.35, 0.10, 74.0], [ox - 3.35, 0.01, oz], m.brick, { uvScale: 2.2 });
 
-  // Green tropical roadside verges, tea-garden lawn & shaded compound plots
-  addBox(staticG, [9.2, 0.08, 22.5], [ox - 9.0, 0.015, oz + 4.2], m.grass, { castShadow: false, uvScale: 2.6 });
+  // Green tropical roadside verges, tea-garden lawn & shaded compound plots (stops clear of Bhai Bhai Garage at oz+10.7..21.3)
+  addBox(staticG, [9.2, 0.08, 17.25], [ox - 9.0, 0.015, oz + 1.575], m.grass, { castShadow: false, uvScale: 2.6 });
   addBox(staticG, [4.0, 0.08, 12.0], [ox + 4.8, 0.015, oz - 9.5], m.grass, { castShadow: false, uvScale: 2.2 });
   addBox(staticG, [4.6, 0.08, 7.6], [ox + 5.2, 0.015, oz + 10.6], m.grass, { castShadow: false, uvScale: 2.2 });
   addBox(staticG, [7.2, 0.08, 10.5], [ox - 7.8, 0.015, oz + 38.5], m.grass, { castShadow: false, uvScale: 2.5 });
@@ -1478,7 +1478,7 @@ function buildTaltolaNeighborhoodCorridor(staticG, dynamicG, bank, m, helpers, t
 
       const rand = seeded(197504);
       const taltolaLawnRects = [
-        { x0: ox - 13.4, x1: ox - 4.6, z0: oz - 6.8, z1: oz + 15.2 },
+        { x0: ox - 13.4, x1: ox - 4.6, z0: oz - 6.8, z1: oz + 9.8 },
         { x0: ox + 3.0,  x1: ox + 6.6, z0: oz - 15.2, z1: oz - 3.8 },
         { x0: ox + 3.1,  x1: ox + 7.3, z0: oz + 7.0,  z1: oz + 14.2 },
         { x0: ox - 11.2, x1: ox - 4.4, z0: oz + 33.4, z1: oz + 43.5 },
@@ -1598,14 +1598,10 @@ function buildTaltolaNeighborhoodCorridor(staticG, dynamicG, bank, m, helpers, t
     [poles[1], [ox + 4.4, 6.8, oz + 0.8], 0.58],
     [poles[1], [ox + 4.4, 9.4, oz + 3.2], 0.65],
     [poles[1], [ox + 4.4, 5.4, oz - 5.5], 0.82],
-    [poles[1], [ox - 11.5, 4.6, oz - 6.0], 0.78],
-    [poles[1], [ox - 11.5, 6.2, oz + 2.4], 0.88],
     [poles[2], [ox + 4.4, 4.4, oz + 6.4], 0.85],
     [poles[2], [ox + 4.4, 7.2, oz + 12.5], 0.70],
-    [poles[2], [ox - 11.0, 5.1, oz + 16.5], 0.72],
-    [poles[2], [ox - 11.0, 3.8, oz + 24.0], 0.82],
+    [poles[2], [ox - 9.15, 4.52, oz + 11.40], 0.40],
     [poles[0], [ox + 5.2, 5.2, oz - 22.0], 0.76],
-    [poles[0], [ox - 11.0, 4.5, oz - 30.0], 0.70],
   ];
   for (const [pStart, pEnd, sag] of taltolaDrops) {
     if (pStart) {
@@ -1615,7 +1611,7 @@ function buildTaltolaNeighborhoodCorridor(staticG, dynamicG, bank, m, helpers, t
   helpers.addPalm?.(dynamicG, ox - 3.6, 0, oz - 6.0, 6.8, 0.4, 0.35);
   helpers.addPalm?.(dynamicG, ox + 3.8, 0, oz - 12.2, 7.2, -0.3, 0.4);
   helpers.addPalm?.(dynamicG, ox - 4.4, 0, oz + 35.2, 7.0, 0.35, 0.25);
-  helpers.addBroadleafTree?.(treesG, ox - 5.1, 0, oz + 16.5, 1.0, 771);
+  helpers.addBroadleafTree?.(treesG, ox - 5.1, 0, oz + 26.8, 1.0, 771);
   helpers.addBroadleafTree?.(treesG, ox - 7.6, 0, oz + 1.8, 0.92, 783);
   helpers.addBroadleafTree?.(treesG, ox - 6.6, 0, oz - 27.5, 0.95, 797);
   helpers.addBroadleafTree?.(treesG, ox + 4.1, 0, oz + 35.8, 0.96, 809);
