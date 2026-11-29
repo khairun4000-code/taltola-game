@@ -2472,6 +2472,7 @@ export function createDrivableCar(scene, manager, config) {
   const busLightMats = { hl: [], fog: [], tail: [], brake: [], rev: [], ind: [], marker: [] };
   let bikeDriverRig = null;
   let bikeKickstandPivot = null;
+  let bikeKickstandPad = null;
   let bikeKickstandTipAnchor = null;
   let bikeHeadlightUnit = null;
   let bikeTaillightUnit = null;
@@ -2526,26 +2527,27 @@ export function createDrivableCar(scene, manager, config) {
     const ksBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.034, 10), ksSteelMat);
     ksBolt.rotation.z = Math.PI * 0.5;
     ksPivot.add(ksBolt);
-    // Leg stowed flush along left lower frame/swingarm when deploy=0; deploys to a ~70° side-stand angle resting flush on asphalt when parked
-    const ksLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.313, 10), ksSteelMat);
+    // Leg stowed flush along left lower frame/swingarm when deploy=0; rotates 120 deg forward-down when lowered to rest flush on asphalt
+    const ksLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.347, 10), ksSteelMat);
     ksLeg.rotation.x = Math.PI * 0.5;
-    ksLeg.position.set(0, -0.008, -0.156);
+    ksLeg.position.set(0, -0.004, -0.1735);
     ksPivot.add(ksLeg);
-    // Flat ground footpad at tip tilted to lie flush on the asphalt at 70° deployed stand angle
-    const ksPad = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.042, 0.010), ksSteelMat);
-    ksPad.position.set(0, -0.010, -0.311);
-    ksPad.rotation.set(0.31, 0, -0.22);
+    // Flat ground footpad aligned with tucked leg at deploy=0 and settled horizontally flush on asphalt at 120 deg
+    const ksPad = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.010, 0.042), ksSteelMat);
+    ksPad.position.set(0, -0.004, -0.347);
+    ksPad.rotation.order = 'XYZ';
     ksPivot.add(ksPad);
     // Short heel kick-spur sticking outward (+X) so rider's left boot catches it cleanly
     const ksSpur = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.062, 8), ksSteelMat);
     ksSpur.rotation.z = Math.PI * 0.5;
-    ksSpur.position.set(0.032, -0.010, -0.218);
+    ksSpur.position.set(0.032, -0.006, -0.245);
     ksPivot.add(ksSpur);
     const ksTip = new THREE.Object3D();
-    ksTip.position.set(0.038, -0.010, -0.248);
+    ksTip.position.set(0.038, -0.006, -0.275);
     ksPivot.add(ksTip);
     rigGroup.add(ksPivot);
     bikeKickstandPivot = ksPivot;
+    bikeKickstandPad = ksPad;
     bikeKickstandTipAnchor = ksTip;
 
     const steerPivot = new THREE.Group();
@@ -6510,9 +6512,13 @@ export function createDrivableCar(scene, manager, config) {
     bodyTiltGroup.rotation.x = state.pitch;
     bodyTiltGroup.rotation.z = totalRoll;
     if (bikeKickstandPivot) {
-      // Classic ~70 deg side-stand angle (-1.255 rad pitch + +0.445 rad outward splay compensating the 12.7 deg bike lean)
-      bikeKickstandPivot.rotation.x = -1.255 * ks;
-      bikeKickstandPivot.rotation.z = 0.445 * ks;
+      // Rotate full 120 deg (-2*PI/3 rad) forward-down when lowering + +0.452 rad outward splay so flat pad touches asphalt flush (0.14mm)
+      const deployAngleX = -(Math.PI * 2) / 3;
+      bikeKickstandPivot.rotation.x = deployAngleX * ks;
+      bikeKickstandPivot.rotation.z = 0.452 * ks;
+      if (bikeKickstandPad) {
+        bikeKickstandPad.rotation.set(-deployAngleX * ks, 0, -0.23 * ks);
+      }
     }
     if (contactShadow) {
       contactShadow.rotation.x = -Math.PI * 0.5 + state.terrainPitch;
