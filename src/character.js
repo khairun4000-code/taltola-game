@@ -1546,16 +1546,31 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     lowerBone.getWorldPosition(ikB);
     endBone.getWorldPosition(ikC);
 
-    const l1 = ikA.distanceTo(ikB);
-    const l2 = ikB.distanceTo(ikC);
-    if (l1 < 0.01 || l2 < 0.01) return;
+    const l1Base = ikA.distanceTo(ikB);
+    const l2Base = ikB.distanceTo(ikC);
+    if (l1Base < 0.01 || l2Base < 0.01) return;
 
     ikDirAT.subVectors(targetWorldPos, ikA);
     const rawDist = ikDirAT.length();
     if (rawDist < 0.001) return;
+
+    // Gentle telescoping arm-length fit ONLY if allowFullReach is enabled and target exceeds natural arm span (e.g., extreme full-lock steering)
+    let ext = 1.0;
+    if (allowFullReach && rawDist > (l1Base + l2Base) * 0.985) {
+      ext = THREE.MathUtils.clamp(rawDist / ((l1Base + l2Base) * 0.985), 1.0, 1.22);
+      upperBone.scale.setScalar(ext);
+      endBone.scale.setScalar(1 / ext);
+      upperBone.updateWorldMatrix(false, true);
+      upperBone.getWorldPosition(ikA);
+      lowerBone.getWorldPosition(ikB);
+      endBone.getWorldPosition(ikC);
+    }
+
+    const l1 = ikA.distanceTo(ikB);
+    const l2 = ikB.distanceTo(ikC);
     const minDist = Math.abs(l1 - l2) + 0.025;
-    const maxDist = (l1 + l2) * (allowFullReach ? 0.994 : 0.976);
-    const kneeRatio = allowFullReach ? 0.978 : 0.94;
+    const maxDist = (l1 + l2) * (allowFullReach ? 0.996 : 0.976);
+    const kneeRatio = allowFullReach ? 0.985 : 0.94;
     // Soft-knee distance clamp prevents sudden elbow/knee snap & high-frequency vibration near full reach!
     let dist = rawDist;
     if (dist < minDist) {
@@ -1633,13 +1648,13 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (rightLeg) rightLeg.quaternion.copy(restRightLegQ);
     if (rightFoot) rightFoot.quaternion.copy(restRightFootQ);
     if (leftShoulder) leftShoulder.quaternion.copy(restLeftShoulderQ);
-    if (leftArm) leftArm.quaternion.copy(restLeftArmQ);
+    if (leftArm) { leftArm.quaternion.copy(restLeftArmQ); leftArm.scale.set(1, 1, 1); }
     if (leftForeArm) leftForeArm.quaternion.copy(restLeftForeArmQ);
-    if (leftHand) leftHand.quaternion.copy(restLeftHandQ);
+    if (leftHand) { leftHand.quaternion.copy(restLeftHandQ); leftHand.scale.set(1, 1, 1); }
     if (rightShoulder) rightShoulder.quaternion.copy(restRightShoulderQ);
-    if (rightArm) rightArm.quaternion.copy(restRightArmQ);
+    if (rightArm) { rightArm.quaternion.copy(restRightArmQ); rightArm.scale.set(1, 1, 1); }
     if (rightForeArm) rightForeArm.quaternion.copy(restRightForeArmQ);
-    if (rightHand) rightHand.quaternion.copy(restRightHandQ);
+    if (rightHand) { rightHand.quaternion.copy(restRightHandQ); rightHand.scale.set(1, 1, 1); }
     if (leftThumb1) { leftThumb1.quaternion.copy(restLeftThumb1Q); leftThumb1.scale.set(1, 1, 1); }
     if (leftThumb2) leftThumb2.quaternion.copy(restLeftThumb2Q);
     if (leftThumb3) leftThumb3.quaternion.copy(restLeftThumb3Q);
@@ -1903,22 +1918,18 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   const _armReachCheckC = new THREE.Vector3();
 
   /**
-   * Solves both arms & hands onto a turning/banking handlebar using live handlebar-relative
-   * wrist targets, clavicle protraction, and failsafe spine follow so hands NEVER detach
-   * from either grip across full lock steering.
+   * Solves both arms & hands onto a turning/banking handlebar using the original
+   * elevated on-grip wrist posture rotated strictly in the live handlebar basis,
+   * gentle far-side clavicle follow near full lock, and seamless arm-reach lock
+   * so hands stay ON TOP of the grips without pushing the chest into POV camera.
    */
   function solveBikeHandlebarArms(gripL, gripR, poleOrigin, heading, baseFwdLean, baseTorsoYaw, elbowOpts = {}) {
     if (!gripL || !gripR || !leftArm || !leftForeArm || !leftHand || !rightArm || !rightForeArm || !rightHand) return { extraFwd: 0, extraYaw: 0 };
     computeHandlebarBasis(gripL, gripR);
 
-    // Compute turned hand-forward vectors + exact palm-centered wrist targets locked to the rotated bar
-    _gripTgtL.copy(_barFwd).addScaledVector(_barAxis, 0.14).normalize();
-    _hgZ.copy(_barUp).multiplyScalar(0.92).addScaledVector(_gripTgtL, 0.34).normalize();
-    _gripTgtL.multiplyScalar(-0.056).addScaledVector(_hgZ, 0.015).add(gripL);
-
-    _gripTgtR.copy(_barFwd).addScaledVector(_barAxis, -0.14).normalize();
-    _hgZ.copy(_barUp).multiplyScalar(0.92).addScaledVector(_gripTgtR, 0.34).normalize();
-    _gripTgtR.multiplyScalar(-0.056).addScaledVector(_hgZ, 0.015).add(gripR);
+    // Match the clean elevated wrist posture (+4.0cm above bar, -3.4cm behind bar, +1.0cm inward) rotated with the turned handlebar!
+    _gripTgtL.copy(gripL).addScaledVector(_barFwd, -0.034).addScaledVector(_barUp, 0.040).addScaledVector(_barAxis, 0.010);
+    _gripTgtR.copy(gripR).addScaledVector(_barFwd, -0.034).addScaledVector(_barUp, 0.040).addScaledVector(_barAxis, -0.010);
 
     const getArmLength = (u, l, e) => {
       u.updateWorldMatrix(false, true);
@@ -1930,42 +1941,19 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const armLenL = getArmLength(leftArm, leftForeArm, leftHand);
     const armLenR = getArmLength(rightArm, rightForeArm, rightHand);
 
-    // 1. Dynamic clavicle protraction toward grips whenever arm extends past ~76% reach
+    // Gentle clavicle assist ONLY when the turned outer grip exceeds 94% of natural arm reach (zero shoulder creep at straight ahead!)
     root.updateMatrixWorld(true);
     leftArm.getWorldPosition(_armShL);
     rightArm.getWorldPosition(_armShR);
     const dL0 = _armShL.distanceTo(_gripTgtL);
     const dR0 = _armShR.distanceTo(_gripTgtR);
-    if (leftShoulder && dL0 > armLenL * 0.76) {
-      aimBoneTowardWorldPoint(leftShoulder, leftArm, _gripTgtL, THREE.MathUtils.clamp((dL0 - armLenL * 0.76) / Math.max(0.05, armLenL * 0.24), 0, 0.94));
+    if (leftShoulder && dL0 > armLenL * 0.94) {
+      aimBoneTowardWorldPoint(leftShoulder, leftArm, _gripTgtL, THREE.MathUtils.clamp((dL0 - armLenL * 0.94) / Math.max(0.05, armLenL * 0.22), 0, 0.42));
     }
-    if (rightShoulder && dR0 > armLenR * 0.76) {
-      aimBoneTowardWorldPoint(rightShoulder, rightArm, _gripTgtR, THREE.MathUtils.clamp((dR0 - armLenR * 0.76) / Math.max(0.05, armLenR * 0.24), 0, 0.94));
-    }
-
-    // 2. If any grip STILL exceeds 95.5% reach at extreme full lock, lean spine forward & twist toward far grip
-    root.updateMatrixWorld(true);
-    leftArm.getWorldPosition(_armShL);
-    rightArm.getWorldPosition(_armShR);
-    const exL = Math.max(0, _armShL.distanceTo(_gripTgtL) - armLenL * 0.955);
-    const exR = Math.max(0, _armShR.distanceTo(_gripTgtR) - armLenR * 0.955);
-    const maxEx = Math.max(exL, exR);
-    let extraFwd = 0;
-    let extraYaw = 0;
-    if (maxEx > 0.002) {
-      extraFwd = Math.min(0.42, maxEx * 3.0);
-      extraYaw = THREE.MathUtils.clamp((exR - exL) * 1.65, -0.28, 0.28);
-      const totFwd = baseFwdLean + extraFwd;
-      const totYaw = baseTorsoYaw + extraYaw;
-      applyWorldBoneDelta(spineBone, restSpineQ, heading, totFwd * 0.42, totYaw * 0.36, 0);
-      applyWorldBoneDelta(spine1Bone, restSpine1Q, heading, totFwd * 0.34, totYaw * 0.34, 0);
-      applyWorldBoneDelta(spine2Bone, restSpine2Q, heading, totFwd * 0.24, totYaw * 0.30, 0);
-      root.updateMatrixWorld(true);
-      if (leftShoulder) aimBoneTowardWorldPoint(leftShoulder, leftArm, _gripTgtL, 0.94);
-      if (rightShoulder) aimBoneTowardWorldPoint(rightShoulder, rightArm, _gripTgtR, 0.94);
+    if (rightShoulder && dR0 > armLenR * 0.94) {
+      aimBoneTowardWorldPoint(rightShoulder, rightArm, _gripTgtR, THREE.MathUtils.clamp((dR0 - armLenR * 0.94) / Math.max(0.05, armLenR * 0.22), 0, 0.42));
     }
 
-    // 3. Solve exact 2-bone arm IK (allowFullReach = true eliminates premature wrist pullback!) & orient hands + thumbs
     const eFwd = elbowOpts.fwd ?? 0.14;
     const eOut = elbowOpts.out ?? 0.38;
     const eDrop = elbowOpts.drop ?? 0.12;
@@ -1978,7 +1966,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     solveTwoBoneIK(rightArm, rightForeArm, rightHand, _gripTgtR, ikPole, true);
 
     applyHandlebarFingerGrip(gripL, gripR);
-    return { extraFwd, extraYaw };
+    return { extraFwd: 0, extraYaw: 0 };
   }
 
   function applyRickshawRidingPose(ride, dt = 0.016) {
@@ -2267,18 +2255,18 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const revSwayRoll = Math.sin(reverseWalkPhase) * 0.030 * reverseWalkBlend;
     const steerYaw = THREE.MathUtils.clamp(bike.steerAngle || 0, -0.55, 0.55);
     const leanRoll = THREE.MathUtils.clamp((bike.roll || 0) - 0.045 * idleFootDownBlend + revSwayRoll, -0.34, 0.34);
-    // Ergonomic forward lean & natural shoulder-follow yaw into turns so BOTH hands stay 100% locked across full lock!
-    const fwdLean = THREE.MathUtils.clamp((bike.sportLean ? 0.36 : 0.27) + Math.abs(steerYaw) * 0.22 - 0.03 * idleFootDownBlend - 0.06 * reverseWalkBlend, 0.20, 0.54);
-    const torsoYaw = steerYaw * 0.72;
+    // Restore exact clear POV rider seating & spine posture (zero forward collar/chest push into povEye!)
+    const fwdLean = THREE.MathUtils.clamp((bike.sportLean ? 0.34 : 0.25) + Math.abs(steerYaw) * 0.06 - 0.03 * idleFootDownBlend - 0.06 * reverseWalkBlend, 0.18, 0.42);
+    const torsoYaw = steerYaw * 0.52;
     applyWorldBoneDelta(hipsBone, restHipsQ, h, 0, 0, leanRoll);
-    applyWorldBoneDelta(spineBone, restSpineQ, h, fwdLean * 0.42, torsoYaw * 0.36, 0);
+    applyWorldBoneDelta(spineBone, restSpineQ, h, fwdLean * 0.42, torsoYaw * 0.38, 0);
     applyWorldBoneDelta(spine1Bone, restSpine1Q, h, fwdLean * 0.34, torsoYaw * 0.34, 0);
-    applyWorldBoneDelta(spine2Bone, restSpine2Q, h, fwdLean * 0.24, torsoYaw * 0.30, 0);
+    applyWorldBoneDelta(spine2Bone, restSpine2Q, h, fwdLean * 0.24, torsoYaw * 0.28, 0);
     lockHeadAndNeckStraight();
     root.updateMatrixWorld(true);
 
-    // 3. Seat hips comfortably forward-centered on motorcycle saddle (zero tank clip, natural full-lock handlebar reach)
-    ikTarget.copy(a.seat).addScaledVector(ikFwd, 0.04 + Math.abs(steerYaw) * 0.05);
+    // 3. Seat hips squarely in the middle of the motorcycle saddle (cleanly behind fuel tank & POV camera!)
+    ikTarget.copy(a.seat);
     ikTarget.y -= 0.025 * idleFootDownBlend + 0.035 * reverseWalkBlend;
     alignHipsToWorldPoint(ikTarget);
 
