@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   attachDerivedPBRMaps,
-  upgradeWetAsphaltMaterial,
+  createUnifiedDryAsphaltTexture,
 } from './aaa-shaders.js';
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
 
@@ -303,33 +303,32 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   const maxAniso = renderer ? Math.min(12, renderer.capabilities.getMaxAnisotropy()) : 8;
   const envTex = skySystem?.getEnvTexture?.() || null;
 
-  // 1. Create PBR Road, Curb, Hex-Paver & Crosswalk Materials
-  const majorTex = createCircuitGradeAsphaltTex('major', maxAniso);
-  const midTex = createCircuitGradeAsphaltTex('mid', maxAniso);
-  const laneTex = createCircuitGradeAsphaltTex('lane', maxAniso);
-  const apronTex = createCircuitGradeAsphaltTex('apron', maxAniso);
+  // 1. Create Dry Circuit-House-Maidan & Rupsha Bridge Unified Asphalt, Curb, Hex-Paver & Crosswalk Materials
+  const majorTex = createUnifiedDryAsphaltTexture('major', maxAniso);
+  const midTex = createUnifiedDryAsphaltTexture('mid', maxAniso);
+  const laneTex = createUnifiedDryAsphaltTexture('lane', maxAniso);
+  const apronTex = createUnifiedDryAsphaltTexture('apron', maxAniso);
   const hexPaverTex = createHexPaverSidewalkTex(maxAniso);
   const curbStripedTex = createStripedCurbTex(maxAniso);
   const drainGrateTex = createDrainGrateTex();
 
-  const makeAsphaltMat = (tex, wetness = 0.72) => {
+  const makeAsphaltMat = (tex) => {
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: tex,
-      roughness: 0.76,
-      metalness: 0.04,
+      roughness: 0.86,
+      metalness: 0.01,
       envMap: envTex,
-      envMapIntensity: 1.22,
+      envMapIntensity: 0.24,
     });
-    attachDerivedPBRMaps(mat, tex, { strength: 2.2, roughBase: 0.76, normalScale: 0.68 });
-    upgradeWetAsphaltMaterial(mat, shaderUniforms, wetness);
+    attachDerivedPBRMaps(mat, tex, { strength: 1.9, roughBase: 0.86, normalScale: 0.58 });
     return mat;
   };
 
-  const roadMajorMat = makeAsphaltMat(majorTex, 0.74);
-  const roadMidMat = makeAsphaltMat(midTex, 0.70);
-  const roadLaneMat = makeAsphaltMat(laneTex, 0.62);
-  const junctionApronMat = makeAsphaltMat(apronTex, 0.74);
+  const roadMajorMat = makeAsphaltMat(majorTex);
+  const roadMidMat = makeAsphaltMat(midTex);
+  const roadLaneMat = makeAsphaltMat(laneTex);
+  const junctionApronMat = makeAsphaltMat(apronTex);
 
   const zebraMat = new THREE.MeshStandardMaterial({
     color: 0xeae8e1,
@@ -914,9 +913,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     };
   }
 
-  const majorGeo = buildRibbonRoadGeo((r) => r.t <= 1, -0.001, 12.5);
-  const midGeo = buildRibbonRoadGeo((r) => r.t === 2 || r.t === 3, -0.003, 11.0);
-  const laneGeo = buildRibbonRoadGeo((r) => r.t >= 4, -0.005, 9.0);
+  const majorGeo = buildRibbonRoadGeo((r) => r.t <= 1, 0.001, 12.5);
+  const midGeo = buildRibbonRoadGeo((r) => r.t === 2 || r.t === 3, 0.0, 11.0);
+  const laneGeo = buildRibbonRoadGeo((r) => r.t >= 4, -0.001, 9.0);
   const { apronGeo, zebraGeo } = buildIntersectionsAndCrosswalks();
   const { footpathGeo, curbGeo, drainGeo } = build3DSidewalksAndCurbs();
 
@@ -975,7 +974,6 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
   function setQualityMode(qualityMode = 'high') {
     const isLow = qualityMode === 'low';
-    const isUltra = qualityMode === 'ultra';
     const nextEnv = isLow ? null : (skySystem?.getEnvTexture?.() || null);
     for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, drainGrateMat]) {
       if (m.envMap !== nextEnv) {
@@ -983,13 +981,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
         m.needsUpdate = true;
       }
     }
-    const wetVal = isUltra ? 0.80 : (qualityMode === 'high' ? 0.72 : 0.62);
-    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat]) {
-      if (m.userData?.wetUniforms) {
-        m.userData.wetUniforms.uWetness.value = wetVal;
-      }
-    }
-    const nextAniso = isLow ? 2 : (qualityMode === 'medium' ? Math.min(4, maxAniso) : (qualityMode === 'high' ? Math.min(8, maxAniso) : maxAniso));
+    const nextAniso = isLow ? 4 : (qualityMode === 'medium' ? Math.min(8, maxAniso) : maxAniso);
     for (const t of [majorTex, midTex, laneTex, apronTex, hexPaverTex, curbStripedTex]) {
       if (t.anisotropy !== nextAniso) {
         t.anisotropy = nextAniso;
@@ -998,13 +990,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     }
   }
 
-  function setNightFactor(nightFactor = 0) {
-    const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
-    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat]) {
-      if (m.userData?.wetUniforms) {
-        m.userData.wetUniforms.uWetness.value = 0.68 + nf * 0.22;
-      }
-    }
+  function setNightFactor() {
+    // Keep all asphalt streets dry & natural day or night (no rain puddle mirror reflection)
   }
 
   function setEnvironmentMap(envTex = null) {

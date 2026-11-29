@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import {
   attachDerivedPBRMaps,
-  upgradeWetAsphaltMaterial,
   applyFoliageWindShader,
   applyWireWindShader,
+  createUnifiedDryAsphaltTexture,
 } from './aaa-shaders.js';
 
 function diffTexture(loader, name, anisotropy) {
@@ -294,7 +294,8 @@ export function createMaterials(renderer, manager) {
   const sharedUniforms = {
     uTime: { value: 0 },
   };
-  const asphalt = diffTexture(loader, 'asphalt', anisotropy);
+  const asphalt = createUnifiedDryAsphaltTexture('plain', anisotropy);
+  asphalt.repeat.set(1, 1);
   const brick = diffTexture(loader, 'brick', anisotropy);
   const plaster = diffTexture(loader, 'plaster', anisotropy);
   const concrete = diffTexture(loader, 'concrete', anisotropy);
@@ -310,7 +311,7 @@ export function createMaterials(renderer, manager) {
   const rugTex = createCarpetRugTexture();
 
   const materials = {
-    road: tiledMaterial(asphalt, { color: 0x74787e, uvScale: 5.5, roughness: 0.72, envMapIntensity: 1.25, normalStrength: 2.3, normalScale: 0.72 }),
+    road: new THREE.MeshStandardMaterial({ map: asphalt, color: 0xffffff, roughness: 0.86, metalness: 0.01, envMapIntensity: 0.24 }),
     brick: tiledMaterial(brick, { color: 0xc97b63, uvScale: 2.3, roughness: 0.88, normalStrength: 3.1, normalScale: 0.92 }),
     plaster: tiledMaterial(plaster, { color: 0xf4ead8, uvScale: 3.4, roughness: 0.84, normalStrength: 1.6, normalScale: 0.55 }),
     warmPlaster: tiledMaterial(plaster, { color: 0xe6dac8, emissive: 0x221e18, emissiveIntensity: 0.50, uvScale: 3.0, roughness: 0.82, normalStrength: 1.5, normalScale: 0.52 }),
@@ -386,12 +387,13 @@ export function createMaterials(renderer, manager) {
   materials.pillarTile.userData.uvScale = 1.6;
   materials.bathTile.userData.uvScale = 1.8;
 
+  materials.road.userData.uvScale = 5.5;
+  attachDerivedPBRMaps(materials.road, asphalt, { strength: 1.9, roughBase: 0.86, normalScale: 0.58 });
   attachDerivedPBRMaps(materials.pillarTile, pillarTile, { strength: 1.6, roughBase: 0.28, normalScale: 0.55 });
   attachDerivedPBRMaps(materials.bathTile, bathTile, { strength: 1.5, roughBase: 0.22, normalScale: 0.50 });
   attachDerivedPBRMaps(materials.courtyard, courtyard, { strength: 2.0, roughBase: 0.72, normalScale: 0.68 });
   attachDerivedPBRMaps(materials.wood, woodTex, { strength: 1.4, roughBase: 0.56, normalScale: 0.42 });
   attachDerivedPBRMaps(materials.darkWood, darkWoodTex, { strength: 1.4, roughBase: 0.52, normalScale: 0.42 });
-  upgradeWetAsphaltMaterial(materials.road, sharedUniforms, 0.72);
   applyFoliageWindShader(materials.leaf, sharedUniforms);
   applyWireWindShader(materials.wire, sharedUniforms);
 
@@ -407,9 +409,6 @@ export function createMaterials(renderer, manager) {
     materials.lamp.emissiveIntensity = 1.2 + nf * 1.4;
     materials.hallWall.emissiveIntensity = 0.55 + nf * 0.40;
     materials.roomWall.emissiveIntensity = 0.55 + nf * 0.40;
-    if (materials.road.userData.wetUniforms) {
-      materials.road.userData.wetUniforms.uWetness.value = 0.64 + nf * 0.24;
-    }
   };
 
   materials.setQualityMode = (quality, softwareFast = false) => {
@@ -447,9 +446,8 @@ export function createMaterials(renderer, manager) {
         mat.map.needsUpdate = true;
       }
     }
-    if (materials.road.userData.wetUniforms) {
-      materials.road.userData.wetUniforms.uWetness.value = isUltra ? 0.82 : (quality === 'high' ? 0.72 : 0.65);
-    }
+    materials.road.roughness = 0.86;
+    materials.road.envMapIntensity = 0.24;
   };
 
   const reflectiveMaterials = [

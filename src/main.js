@@ -156,13 +156,13 @@ function updateFxaaResolution() {
 }
 
 function setupPostProcessing() {
-  // Fast non-MSAA HalfFloat render target + true quarter-res (0.25x) UnrealBloomPass + crisp FXAA anti-aliasing!
+  // Hardware WebGL2 4x MSAA HalfFloat target (zero FXAA blur on characters & textures; quarter-res Bloom only for Ultra/Night!)
   const composerRT = new THREE.WebGLRenderTarget(
     Math.max(1, window.innerWidth),
     Math.max(1, window.innerHeight),
     {
       type: THREE.HalfFloatType,
-      samples: 0,
+      samples: renderer.capabilities.isWebGL2 ? 4 : 0,
       stencilBuffer: false,
     }
   );
@@ -173,9 +173,9 @@ function setupPostProcessing() {
       Math.max(240, Math.floor(window.innerWidth * 0.25)),
       Math.max(135, Math.floor(window.innerHeight * 0.25))
     ),
-    0.32,
-    0.52,
-    0.76
+    0.26,
+    0.45,
+    0.82
   );
   // Guard HalfFloat HDR bloom extraction against any NaN/Inf pixel so blur mips never black out the screen
   if (bloomPass.materialHighPassFilter?.fragmentShader) {
@@ -192,6 +192,7 @@ function setupPostProcessing() {
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
   fxaaPass = new ShaderPass(FXAAShader);
+  fxaaPass.enabled = Boolean(!renderer.capabilities.isWebGL2 || softwareRendererDetected);
   composer.addPass(fxaaPass);
   updateFxaaResolution();
 }
@@ -258,19 +259,23 @@ function cycleTimeOfDay() {
 timeToggleButton?.addEventListener('click', cycleTimeOfDay);
 
 function renderActiveScene() {
-  // Full-resolution EffectComposer + FXAA anti-aliasing (+ Bloom on High & Ultra 4K; also FXAA on Medium when software renderer lacks hardware MSAA!)
+  // Use crisp native WebGL2 MSAA direct rendering on High/Medium/Low (locked 60 FPS + sharpest character faces & fabrics);
+  // engage 4x-MSAA composer + quarter-res Bloom strictly in Ultra 4K or Night mode!
   const useComposer = Boolean(
     !inStudio
     && composer
     && bloomPass
     && (
-      ((quality === 'ultra' || quality === 'high') && bloomPass.strength > 0.02)
+      ((quality === 'ultra' || (quality === 'high' && timeOfDayId === 'night')) && bloomPass.strength > 0.02)
       || (quality === 'medium' && softwareRendererDetected)
     )
   );
   if (useComposer) {
     if (bloomPass) {
-      bloomPass.enabled = (quality === 'ultra' || quality === 'high') && bloomPass.strength > 0.02;
+      bloomPass.enabled = bloomPass.strength > 0.02;
+    }
+    if (fxaaPass) {
+      fxaaPass.enabled = Boolean(!renderer.capabilities.isWebGL2 || softwareRendererDetected);
     }
     composer.render();
   } else {
@@ -1378,7 +1383,7 @@ function setUltraFastPerf(enabled) {
 
 function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynamic = false) {
   if (!sun || inStudio) return;
-  const radius = quality === 'ultra' ? 82 : (quality === 'high' ? 60 : (quality === 'medium' ? 38 : 20));
+  const radius = quality === 'ultra' ? 52 : (quality === 'high' ? 42 : (quality === 'medium' ? 32 : 22));
   const mapSize = sun.shadow.mapSize.x || 2048;
   const worldUnitsPerTexel = (radius * 2) / mapSize;
 
@@ -1425,15 +1430,15 @@ function applyQuality(nextQuality) {
   // 4 Game-Style Presets: sharp QHD+ resolution with 60 FPS GPU fillrate balance across Low Smooth -> Ultra 4K
   // ONLY Low Smooth uses dynamic CPU scaling on software renderers; Medium, High & Ultra 4K ALWAYS render at full 100%+ sharp resolution with real shadows & PBR!
   const ratios = {
-    low: (softwareRendererDetected && !urlForcedQuality) ? 0.62 : Math.min(dpr, 1.0),
-    medium: Math.min(dpr, 1.08),
-    high: Math.max(1.0, Math.min(dpr, 1.22)),
-    ultra: Math.max(1.18, Math.min(dpr, 1.40)),
+    low: (softwareRendererDetected && !urlForcedQuality) ? 0.85 : Math.min(dpr, 1.0),
+    medium: Math.max(1.0, Math.min(dpr, 1.25)),
+    high: Math.max(1.0, Math.min(dpr, 1.50)),
+    ultra: Math.max(1.25, Math.min(dpr, 1.85)),
   };
-  const shadowSizes = { low: 1024, medium: 1024, high: 1536, ultra: 2048 };
+  const shadowSizes = { low: 1024, medium: 1536, high: 2048, ultra: 2048 };
   const useShadows = shadowsOverride === 'on'
     ? true
-    : (shadowsOverride === 'off' ? false : !isLow);
+    : (shadowsOverride === 'off' ? false : !(isLow && softwareRendererDetected));
   const activeRatio = ratios[quality] ?? ratios.high;
 
   renderer.setPixelRatio(activeRatio);
@@ -1494,13 +1499,13 @@ function applyQuality(nextQuality) {
     sun.castShadow = useShadows;
     if (useShadows) {
       const size = shadowSizes[quality] || 2048;
-      const radius = isUltra ? 82 : (isHigh ? 60 : (quality === 'medium' ? 38 : 20));
+      const radius = isUltra ? 52 : (isHigh ? 42 : (quality === 'medium' ? 32 : 22));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
       sun.shadow.camera.bottom = -radius;
       sun.shadow.camera.near = 2;
-      sun.shadow.camera.far = isUltra ? 240 : 195;
+      sun.shadow.camera.far = isUltra ? 210 : 175;
       sun.shadow.camera.updateProjectionMatrix();
 
       if (sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size) {
@@ -1510,9 +1515,9 @@ function applyQuality(nextQuality) {
           sun.shadow.map = null;
         }
       }
-      sun.shadow.radius = isUltra ? 2.2 : 1.6;
-      sun.shadow.bias = isUltra ? -0.00032 : -0.00042;
-      sun.shadow.normalBias = isUltra ? 0.038 : 0.036;
+      sun.shadow.radius = isUltra ? 2.0 : 1.5;
+      sun.shadow.bias = -0.00028;
+      sun.shadow.normalBias = 0.022;
       renderer.shadowMap.needsUpdate = true;
       lastShadowUpdateAt = 0;
     }
@@ -3059,7 +3064,7 @@ function bindGtaPauseSettingsUI() {
     healthSystem?.setUnlimitedHealth?.(true, { silent: true });
     toggleHudVisibility(false);
     if (playerCharacter) playerCharacter.state.cameraMode = 'back';
-    applyQuality('medium');
+    applyQuality('high');
     applyTimeOfDay('golden');
     syncHUDButtons(false, true);
     syncGtaPauseSettingsUI();
@@ -3285,26 +3290,48 @@ async function initialize() {
         }
       }
       controls.getHorizontalVectors(forwardVec, rightVec);
-      const dist = baseCfg.isRickshaw ? 3.8 : (baseCfg.isBus ? 6.8 : 5.6);
-      const sideStep = baseCfg.isRickshaw ? 2.4 : (baseCfg.isBus ? 13.0 : 5.8);
-      const minSpacing = baseCfg.isRickshaw ? 2.4 : (baseCfg.isBus ? 9.0 : 4.8);
+      const onRupshaBridgeDeck = playerPos.y > 2.2 && playerPos.x >= 1044 && playerPos.x <= 1788 && Math.abs(playerPos.z - 758.0) <= 18.0;
+      const dist = onRupshaBridgeDeck
+        ? (baseCfg.isBus ? 8.2 : (baseCfg.isTata2515 ? 7.2 : 4.8))
+        : (baseCfg.isRickshaw ? 3.8 : (baseCfg.isBus ? 6.8 : 5.6));
+      const sideStep = onRupshaBridgeDeck
+        ? (baseCfg.isBus ? 3.4 : 2.6)
+        : (baseCfg.isRickshaw ? 2.4 : (baseCfg.isBus ? 13.0 : 5.8));
+      const minSpacing = baseCfg.isRickshaw ? 2.4 : (baseCfg.isBus ? 8.5 : 4.8);
       let sx = playerPos.x + forwardVec.x * dist;
       let sz = playerPos.z + forwardVec.z * dist;
       for (const slot of [0, 1, -1, 2, -2]) {
-        const candX = playerPos.x + forwardVec.x * dist + rightVec.x * sideStep * slot;
-        const candZ = playerPos.z + forwardVec.z * dist + rightVec.z * sideStep * slot;
+        let candX = playerPos.x + forwardVec.x * dist + rightVec.x * sideStep * slot;
+        let candZ = playerPos.z + forwardVec.z * dist + rightVec.z * sideStep * slot;
+        if (onRupshaBridgeDeck) {
+          candX = THREE.MathUtils.clamp(candX, 1052.0, 1780.0);
+          const bridgeHalf = candX >= 1602.0 ? 11.2 : Math.max(2.2, 4.7 - (baseCfg.width || 1.85) * 0.48);
+          candZ = THREE.MathUtils.clamp(candZ, 758.0 - bridgeHalf, 758.0 + bridgeHalf);
+          // Step clear of center Toll Booth divider island around x=1612..1658
+          if (candX >= 1606.0 && candX <= 1662.0 && Math.abs(candZ - 758.0) < 1.35) {
+            candZ = 758.0 + (candZ >= 758.0 ? 2.4 : -2.4);
+          }
+        }
         if (!cheatSpawnedCars.some((c) => Math.hypot(c.state.pos.x - candX, c.state.pos.z - candZ) < minSpacing)) {
           sx = candX;
           sz = candZ;
           break;
         }
       }
-      const heading = Math.atan2(forwardVec.x, forwardVec.z) + Math.PI * 0.5;
-      const spawnGroundY = Math.max(0, computeGroundHeight(new THREE.Vector3(sx, EYE_HEIGHT, sz)));
+      if (onRupshaBridgeDeck) {
+        sx = THREE.MathUtils.clamp(sx, 1052.0, 1780.0);
+        const bridgeHalf = sx >= 1602.0 ? 11.2 : Math.max(2.2, 4.7 - (baseCfg.width || 1.85) * 0.48);
+        sz = THREE.MathUtils.clamp(sz, 758.0 - bridgeHalf, 758.0 + bridgeHalf);
+      }
+      const heading = onRupshaBridgeDeck
+        ? (forwardVec.x >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5)
+        : (Math.atan2(forwardVec.x, forwardVec.z) + Math.PI * 0.5);
+      const probeY = Math.max(playerPos.y, EYE_HEIGHT) + 1.8;
+      const spawnGroundY = Math.max(0, computeGroundHeight(new THREE.Vector3(sx, probeY, sz), true, 0));
       const spawnedCar = createDrivableCar(scene, undefined, {
         ...baseCfg,
         id: `${baseCfg.id}_spawn_${Date.now()}_${cheatSpawnedCars.length + 1}`,
-        spawnPos: [sx, spawnGroundY + 0.006, sz],
+        spawnPos: [sx, spawnGroundY, sz],
         spawnHeading: heading,
       });
       spawnedCar.setQualityMode?.(quality);
@@ -4118,12 +4145,11 @@ function warpToLandmark(lm, lockControls = false) {
       }
     }
 
-    activeCar.spawnAt(bestX, bestZ, heading);
-    const groundY = Math.max(0, computeGroundHeight(new THREE.Vector3(bestX, 24.0, bestZ), true, 0));
-    if (groundY >= 0 && groundY < 22.0) {
-      activeCar.state.pos.y = groundY + 0.006;
-      activeCar.group.position.y = groundY + 0.006;
+    if (lm?.id === 'rupsha_bridge' && Math.abs(bestZ - 758.0) < 1.2) {
+      bestZ = 758.0 + 2.4;
     }
+    const groundY = Math.max(0, computeGroundHeight(new THREE.Vector3(bestX, 24.0, bestZ), true, 0));
+    activeCar.spawnAt(bestX, bestZ, heading, groundY);
 
     playerPos.set(bestX, activeCar.state.pos.y + EYE_HEIGHT, bestZ);
     horizontalVelocity.set(0, 0);
@@ -7043,17 +7069,17 @@ function animate() {
     }
     // Smooth GPU/UI perf adaptation ONLY when user has NOT manually locked quality & after shader warmup
     const manualQualityLock = Boolean(localStorage.getItem('taltola_quality_manual'));
-    if (ready && !inStudio && !manualQualityLock && elapsed > 6.0) {
-      if (currentFps < 18 && quality !== 'low') {
+    if (ready && !inStudio && !manualQualityLock && elapsed > 8.0) {
+      if (currentFps < 15 && quality !== 'low') {
         lowFpsStreak++;
-        if (lowFpsStreak >= 4) {
-          applyQuality(quality === 'ultra' ? 'high' : (quality === 'high' ? 'medium' : 'low'));
+        if (lowFpsStreak >= 8) {
+          applyQuality(quality === 'ultra' ? 'high' : 'medium');
           lowFpsStreak = 0;
         }
       } else if (quality === 'low' && !ultraFastMode && softwareRendererDetected) {
-        if (currentFps < 14) {
+        if (currentFps < 12) {
           lowFpsStreak++;
-          if (lowFpsStreak >= 4) {
+          if (lowFpsStreak >= 6) {
             setUltraFastPerf(true);
           }
         } else {

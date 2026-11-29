@@ -451,17 +451,20 @@ export function buildEastRupshaVillage(staticG, dynamicG, treesG, bank, m, helpe
 
   // 1) East-Bank Main Bridge Connector Highway (x = 1785..2210, z = 758) & Rural Brick-Herringbone Village Roads
   const mainHighwayPts = [[1782, 758], [1890, 758], [2055, 758], [2205, 758]];
-  buildPavedRoad(vGroup, mainHighwayPts, 12.6, m.road, 0.003);
-  addLocalCyl(vGroup, 13.0, 13.0, 0.042, [1890, 0.004, 758], m.road, 24);
+  buildPavedRoad(vGroup, mainHighwayPts, 12.6, m.road, 0.002);
+  addLocalCyl(vGroup, 13.0, 13.0, 0.042, [1890, -0.018, 758], m.road, 24);
   addLocalCyl(vGroup, 4.2, 4.6, 0.34, [1890, 0.17, 758], mats.redBrick, 18);
   addLocalCyl(vGroup, 3.6, 3.9, 0.16, [1890, 0.38, 758], mats.limeWhite, 18);
   addLocalBox(vGroup, [0.35, 2.2, 0.35], [1890, 1.50, 758], mats.steelDark);
   addLocalCyl(vGroup, 1.2, 1.2, 0.16, [1890, 2.6, 758], mats.tinGreen, 12);
 
-  // Dashed highway lane markings
+  // Dashed highway center line + solid white highway edge stripes matching Bridge & Circuit House Maidan!
+  for (const ez of [-5.25, 5.25]) {
+    addLocalBox(vGroup, [420, 0.008, 0.16], [1994, 0.006, 758 + ez], mats.limeWhite);
+  }
   for (let lx = 1790; lx <= 2196; lx += 8.0) {
     if (Math.abs(lx - 1890) < 12.5) continue;
-    addLocalBox(vGroup, [3.6, 0.015, 0.18], [lx, 0.016, 758], mats.limeWhite);
+    addLocalBox(vGroup, [3.6, 0.008, 0.18], [lx, 0.006, 758], mats.limeWhite);
   }
 
   // North & South Village Brick-Herringbone (HBB) & Earthen Lanes

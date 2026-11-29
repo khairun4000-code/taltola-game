@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attachDerivedPBRMaps, upgradeWetAsphaltMaterial } from './aaa-shaders.js';
+import { attachDerivedPBRMaps, createUnifiedDryAsphaltTexture } from './aaa-shaders.js';
 import { buildBanglaTruck, buildCNGAuto } from './khulna-vehicles.js';
 import { decorateCorridorPole, addBigNetaWallPoster } from './khulna-street-props.js';
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
@@ -691,25 +691,26 @@ function createCorridorBank() {
     return mat;
   };
 
-  const mkPitchMat = (opts, polyFactor = -2) => {
-    const tex = makeBangladeshiPitchRoadTexture(opts);
+  const mkPitchMat = (mode = 'plain', polyFactor = -2) => {
+    const tex = createUnifiedDryAsphaltTexture(mode, 8);
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.72,
-      metalness: 0.07,
-      envMapIntensity: 0.65,
+      roughness: 0.86,
+      metalness: 0.01,
+      envMapIntensity: 0.24,
       polygonOffset: true,
       polygonOffsetFactor: polyFactor,
       polygonOffsetUnits: polyFactor,
     });
-    attachDerivedPBRMaps(mat, tex, { size: 512, strength: 2.5, roughBase: 0.72, normalScale: 0.78 });
-    upgradeWetAsphaltMaterial(mat, null, 0.38);
+    attachDerivedPBRMaps(mat, tex, { size: 512, strength: 1.9, roughBase: 0.86, normalScale: 0.58 });
     return mat;
   };
 
-  const pitchMainMat = mkPitchMat({ seedVal: 845, centerStripe: 'rgba(241, 245, 249, 0.84)', edgeStripe: 'rgba(241, 245, 249, 0.62)', dustyShoulder: true }, -2);
-  const pitchLaneMat = mkPitchMat({ seedVal: 847, centerStripe: null, edgeStripe: null, dustyShoulder: true }, -2);
-  const pitchJunctionMat = mkPitchMat({ seedVal: 841, centerStripe: null, edgeStripe: null, dustyShoulder: false }, -3);
+  const pitchMajorRibbonMat = mkPitchMat('major', -2);
+  const pitchMidRibbonMat = mkPitchMat('mid', -2);
+  const pitchMainMat = mkPitchMat('mid', -2);
+  const pitchLaneMat = mkPitchMat('lane', -2);
+  const pitchJunctionMat = mkPitchMat('plain', -3);
   pitchJunctionMat.map.repeat.set(3.5, 3.5);
 
   const redBrickFootpathTex = makeRedBrickFootpathTexture(819);
@@ -740,6 +741,8 @@ function createCorridorBank() {
     brickRed: plasterStd('#9b4634', 505, 0.88, { subtleBrick: true }),
     modernWhite: plasterStd('#e6ebf0', 606, 0.72),
     dampPlinth: plasterStd('#3c3e38', 707, 0.93, { darkStreak: 0.25 }),
+    pitchMajorRibbon: pitchMajorRibbonMat,
+    pitchMidRibbon: pitchMidRibbonMat,
     pitchMain: pitchMainMat,
     pitchLane: pitchLaneMat,
     pitchJunction: pitchJunctionMat,
@@ -870,15 +873,19 @@ function buildPavedSegmentRoad(staticG, pts, width, y, mat, uvScale = 5.5) {
  * Builds ONE continuous, mitered, ZERO-Z-fighting Bangladeshi Pitch-Asphalt road ribbon
  * along a polyline (eliminates overhanging box corners & flickering at curves and road mouths).
  */
-function addPitchRoadAlongPolyline(staticG, pts, roadHalfW, mat, yTop = 0.002) {
+function addPitchRoadAlongPolyline(staticG, pts, roadHalfW, mat, yTop = 0.002, useRibbonUV = false) {
   if (!pts || pts.length < 2) return;
   const positions = [];
   const normals = [];
   const uvs = [];
   const indices = [];
+  let runDist = 0;
 
   for (let i = 0; i < pts.length; i++) {
     const [x, z] = pts[i];
+    if (i > 0) {
+      runDist += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+    }
     let nx = 0;
     let nz = 0;
     if (i > 0) {
@@ -905,7 +912,12 @@ function addPitchRoadAlongPolyline(staticG, pts, roadHalfW, mat, yTop = 0.002) {
     const rz = z + nz * roadHalfW;
     positions.push(lx, yTop, lz, rx, yTop, rz);
     normals.push(0, 1, 0, 0, 1, 0);
-    uvs.push(lx / 5.5, lz / 5.5, rx / 5.5, rz / 5.5);
+    if (useRibbonUV) {
+      const v = runDist / 12.0;
+      uvs.push(0, v, 1, v);
+    } else {
+      uvs.push(lx / 5.5, lz / 5.5, rx / 5.5, rz / 5.5);
+    }
 
     if (i > 0) {
       const b = (i - 1) * 2;
@@ -2157,8 +2169,9 @@ function buildAltapoleLaneCorridor(staticG, dynamicG, bank, m, helpers, treesG =
  */
 function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, treesG = staticG) {
   function buildPitchStyledRoad(pts, roadWidth = 6.2, { withPoles = true, poleSide = 1, poleStep = 38, skipSidewalkZRange = null, skipSidewalkXRange = null } = {}) {
-    // 1) Continuous mitered Taltola House wet-asphalt carriageway (flush at y = 0.002 — ZERO wheel/foot sinking!)
-    addPitchRoadAlongPolyline(staticG, pts, roadWidth * 0.5, m.road, 0.002);
+    // 1) Continuous mitered Circuit-Maidan & Bridge-matched dry asphalt carriageway with matched edge & center lane markings!
+    const roadRibbonMat = roadWidth >= 6.4 ? bank.pitchMajorRibbon : bank.pitchMidRibbon;
+    addPitchRoadAlongPolyline(staticG, pts, roadWidth * 0.5, roadRibbonMat, 0.002, true);
 
     const poleCoords = [];
     let accumPole = poleStep * 0.4;
@@ -2516,16 +2529,12 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
   });
   bridgeSlice.dynamicG.add(khanJahanAliBridge.root);
 
-  // Connect West Khulna City Roads (Shipyard Rd [986.5, 759.5] & Rupsha Ghat Rd [1169.3, 733.6]) directly onto Rupsha Bridge West Ramp!
-  addPitchRoadAlongPolyline(bridgeSlice.staticG, [[982.0, 760.5], [1015.0, 758.5], [WEST_RAMP_X0 + 2.5, BRIDGE_Z]], 7.1, m.road, 0.015);
-  addPitchRoadAlongPolyline(bridgeSlice.staticG, [[1170.0, 733.6], [1110.0, 735.0], [1052.0, 742.0], [WEST_RAMP_X0 + 1.0, BRIDGE_Z]], 5.4, m.road, 0.014);
-  addPitchJunctionDisc(bridgeSlice.staticG, 988.0, 759.5, 9.6, m.road, 0.016);
-  addPitchJunctionDisc(bridgeSlice.staticG, WEST_RAMP_X0 + 1.0, BRIDGE_Z, 8.2, m.road, 0.016);
-  addPitchJunctionDisc(bridgeSlice.staticG, 1170.0, 733.6, 8.0, m.road, 0.015);
-  // Dashed lane divider lines along Khulna-Bridge West Connector
-  for (let wx = 992; wx <= 1042; wx += 7.5) {
-    addBox(bridgeSlice.staticG, [3.6, 0.016, 0.18], [wx, 0.025, BRIDGE_Z], bank.creamTrim, { castShadow: false });
-  }
+  // Connect West Khulna City Roads (Shipyard Rd [986.5, 759.5] & Rupsha Ghat Rd [1169.3, 733.6]) directly onto Rupsha Bridge West Ramp with unified Bridge/Maidan dry asphalt!
+  addPitchRoadAlongPolyline(bridgeSlice.staticG, [[982.0, 760.5], [1015.0, 758.5], [WEST_RAMP_X0 + 2.5, BRIDGE_Z]], 7.1, bank.pitchMajorRibbon, 0.002, true);
+  addPitchRoadAlongPolyline(bridgeSlice.staticG, [[1170.0, 733.6], [1110.0, 735.0], [1052.0, 742.0], [WEST_RAMP_X0 + 1.0, BRIDGE_Z]], 5.4, bank.pitchMidRibbon, 0.002, true);
+  addPitchJunctionDisc(bridgeSlice.staticG, 988.0, 759.5, 9.6, m.road, 0.003);
+  addPitchJunctionDisc(bridgeSlice.staticG, WEST_RAMP_X0 + 1.0, BRIDGE_Z, 8.2, m.road, 0.003);
+  addPitchJunctionDisc(bridgeSlice.staticG, 1170.0, 733.6, 8.0, m.road, 0.003);
   // Overhead directional gantry marking the Khulna Bridge Entrance
   for (const sz of [-7.6, 7.6]) {
     addCyl(bridgeSlice.staticG, 0.24, 0.30, 6.4, [1032, 3.2, BRIDGE_Z + sz], bank.darkMetal, 8);
@@ -2552,10 +2561,11 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
       const segLen = Math.hypot(dx, dy) + 0.25;
       const slopeZ = Math.atan2(dy, dx);
       const hw = getHalfW(xm);
-      addBox(bridgeSlice.staticG, [segLen, 0.90, hw * 2.15], [xm, ym - 0.46, BRIDGE_Z], bank.concrete, { rotZ: slopeZ, uvScale: 6.0 });
-      addBox(bridgeSlice.staticG, [segLen + 0.08, 0.09, hw * 1.92], [xm, ym - 0.015, BRIDGE_Z], m.road, { rotZ: slopeZ, uvScale: 8.0, castShadow: false });
-      addBox(bridgeSlice.staticG, [segLen * 0.56, 0.02, 0.16], [xm, ym + 0.04, BRIDGE_Z], bank.creamTrim, { rotZ: slopeZ, castShadow: false });
+      addBox(bridgeSlice.staticG, [segLen, 0.90, hw * 2.15], [xm, ym - 0.48, BRIDGE_Z], bank.concrete, { rotZ: slopeZ, uvScale: 6.0 });
+      addBox(bridgeSlice.staticG, [segLen + 0.08, 0.09, hw * 1.92], [xm, ym - 0.045, BRIDGE_Z], m.road, { rotZ: slopeZ, uvScale: 8.0, castShadow: false });
+      addBox(bridgeSlice.staticG, [segLen * 0.56, 0.012, 0.16], [xm, ym + 0.006, BRIDGE_Z], bank.roadLineWhite, { rotZ: slopeZ, castShadow: false });
       for (const sz of [-1, 1]) {
+        addBox(bridgeSlice.staticG, [segLen + 0.04, 0.012, 0.15], [xm, ym + 0.006, BRIDGE_Z + sz * Math.max(4.6, hw - 0.9)], bank.roadLineWhite, { rotZ: slopeZ, castShadow: false });
         addBox(bridgeSlice.staticG, [segLen, 0.96, 0.42], [xm, ym + 0.46, BRIDGE_Z + sz * (hw + 0.12)], bank.colonialCream, { rotZ: slopeZ });
       }
       if (i % 2 === 1 && ym > 0.65) {

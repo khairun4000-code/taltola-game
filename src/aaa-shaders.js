@@ -135,82 +135,143 @@ export function attachDerivedPBRMaps(material, diffuseTex, options = {}) {
 }
 
 /**
- * Patches any MeshStandardMaterial for damp / rain-puddle asphalt micro-reflections.
- * Safe under Three.js r180 with customProgramCacheKey.
+ * Creates crisp, dry, sunlit Bangladeshi bitumen asphalt textures matched directly to
+ * Khulna Circuit House Maidan (RGB ~[78,77,75]) & Khan Jahan Ali (Rupsha) Bridge (RGB ~[92,91,94]):
+ *  - 'major': Double-yellow center lines + crisp white edge stripes + sandy curb shoulder + fine stone grit
+ *  - 'mid':   Dashed yellow-white center line + crisp white edge stripes + sandy curb shoulder
+ *  - 'lane':  Dry dark charcoal pitch lane with subtle wheel-wear & sandy curb edge
+ *  - 'plain': Seamless tileable unmarked dry pitch asphalt (aprons, junctions, ramps, corridors)
  */
-export function upgradeWetAsphaltMaterial(material, sharedUniforms, wetness = 0.72) {
+export function createUnifiedDryAsphaltTexture(mode = 'plain', maxAniso = 8) {
+  const isPlain = mode === 'plain' || mode === 'apron' || mode === 'lane';
+  const W = isPlain ? 512 : 1024;
+  const H = isPlain ? 512 : 1024;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  const data = img.data;
+
+  const N = 64;
+  const grid = new Float32Array(N * N);
+  let seed = mode === 'major' ? 6011 : (mode === 'mid' ? 6029 : (mode === 'lane' ? 6047 : 6073));
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < N * N; i++) grid[i] = rnd();
+
+  const sampleTileNoise = (fx, fy, freq) => {
+    const gx = ((fx * freq) % N + N) % N;
+    const gy = ((fy * freq) % N + N) % N;
+    const x0 = gx | 0;
+    const y0 = gy | 0;
+    const x1 = (x0 + 1) % N;
+    const y1 = (y0 + 1) % N;
+    const tx = gx - x0;
+    const ty = gy - y0;
+    const ux = tx * tx * (3 - 2 * tx);
+    const uy = ty * ty * (3 - 2 * ty);
+    const a = grid[y0 * N + x0];
+    const b = grid[y0 * N + x1];
+    const cc = grid[y1 * N + x0];
+    const d = grid[y1 * N + x1];
+    return (a + (b - a) * ux) * (1 - uy) + (cc + (d - cc) * ux) * uy;
+  };
+
+  for (let y = 0; y < H; y++) {
+    const v = y / H;
+    for (let x = 0; x < W; x++) {
+      const u = x / (W - 1);
+      const nMacro = sampleTileNoise(u, v, 8);
+      const nMid = sampleTileNoise(u + 0.37, v + 0.19, 24);
+      const grain = (((x * 73856093) ^ (y * 19349663)) >>> 0) / 4294967296;
+
+      // Matched dry charcoal aggregate albedo (~RGB 82, 82, 83) bridging Maidan & Rupsha Bridge decks
+      let base = 0.320 + (nMacro - 0.5) * 0.048 + (nMid - 0.5) * 0.042 + (grain - 0.5) * 0.058;
+
+      if (mode !== 'plain' && mode !== 'apron') {
+        const d1 = (u - 0.28) / 0.11;
+        const d2 = (u - 0.72) / 0.11;
+        const wear = Math.exp(-d1 * d1) + Math.exp(-d2 * d2);
+        base -= wear * 0.024;
+      }
+
+      let r = base;
+      let g = base + 0.001;
+      let b = base + 0.005;
+
+      if (mode !== 'plain' && mode !== 'apron') {
+        // Soft sandy roadside dust strictly at curb edges
+        const edgeD = Math.min(u, 1.0 - u);
+        const dustWidth = mode === 'lane' ? 0.08 : 0.095;
+        if (edgeD < dustWidth) {
+          const dust = Math.pow((dustWidth - edgeD) / dustWidth, 1.55) * (0.38 + nMacro * 0.28);
+          r = r * (1.0 - dust) + 0.56 * dust;
+          g = g * (1.0 - dust) + 0.52 * dust;
+          b = b * (1.0 - dust) + 0.45 * dust;
+        }
+
+        if (mode === 'major' || mode === 'mid') {
+          const onEdgeLine = Math.abs(u - 0.082) < 0.0085 || Math.abs(u - 0.918) < 0.0085;
+          if (onEdgeLine) {
+            const pw = 0.80 + (nMid - 0.5) * 0.14;
+            r = r * (1.0 - pw) + 0.90 * pw;
+            g = g * (1.0 - pw) + 0.90 * pw;
+            b = b * (1.0 - pw) + 0.88 * pw;
+          }
+        }
+
+        if (mode === 'major') {
+          const onDoubleYellow = Math.abs(u - 0.486) < 0.0078 || Math.abs(u - 0.514) < 0.0078;
+          if (onDoubleYellow) {
+            const py = 0.85 + (nMid - 0.5) * 0.12;
+            r = r * (1.0 - py) + 0.92 * py;
+            g = g * (1.0 - py) + 0.72 * py;
+            b = b * (1.0 - py) + 0.16 * py;
+          }
+        } else if (mode === 'mid') {
+          const dashOn = (v % 0.5) < 0.28;
+          if (dashOn && Math.abs(u - 0.5) < 0.009) {
+            const pm = 0.82 + (nMid - 0.5) * 0.14;
+            r = r * (1.0 - pm) + 0.91 * pm;
+            g = g * (1.0 - pm) + 0.83 * pm;
+            b = b * (1.0 - pm) + 0.42 * pm;
+          }
+        }
+      }
+
+      const idx = (y * W + x) * 4;
+      data[idx] = Math.max(0, Math.min(255, Math.round(r * 255)));
+      data[idx + 1] = Math.max(0, Math.min(255, Math.round(g * 255)));
+      data[idx + 2] = Math.max(0, Math.min(255, Math.round(b * 255)));
+      data[idx + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+/**
+ * Keeps asphalt dry, natural, and consistent with Circuit House Maidan & Rupsha Bridge (zero wet mirror puddles!).
+ */
+export function upgradeWetAsphaltMaterial(material, sharedUniforms, _wetness = 0.0) {
   if (!material) return material;
   const localUniforms = {
-    uWetness: { value: wetness },
+    uWetness: { value: 0.0 },
     uTime: sharedUniforms?.uTime || { value: 0 },
   };
   material.userData.wetUniforms = localUniforms;
-  material.customProgramCacheKey = () => 'taltola-wet-asphalt-v1';
-
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uWetness = localUniforms.uWetness;
-    shader.uniforms.uTime = localUniforms.uTime;
-
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        varying vec3 vAsphaltWorldPos;`
-      )
-      .replace(
-        '#include <worldpos_vertex>',
-        `#include <worldpos_vertex>
-        vAsphaltWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
-      );
-
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        varying vec3 vAsphaltWorldPos;
-        uniform float uWetness;
-        uniform float uTime;
-
-        float hash21A(vec2 p) {
-          p = fract(p * vec2(123.34, 456.21));
-          p += dot(p, p + 45.32);
-          return fract(p.x * p.y);
-        }
-        float vnoiseA(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hash21A(i), hash21A(i + vec2(1.0, 0.0)), u.x),
-            mix(hash21A(i + vec2(0.0, 1.0)), hash21A(i + vec2(1.0, 1.0)), u.x),
-            u.y
-          );
-        }`
-      )
-      .replace(
-        '#include <roughnessmap_fragment>',
-        `#include <roughnessmap_fragment>
-        vec2 wpA = vAsphaltWorldPos.xz;
-        float n1 = vnoiseA(wpA * 0.14);
-        float n2 = vnoiseA(wpA * 0.42 + 4.7);
-        float micro = vnoiseA(wpA * 7.5);
-        float puddleField = n1 * 0.65 + n2 * 0.35;
-        // Edge gutters & drainage depressions pool water naturally
-        float roadEdgeBias = smoothstep(1.2, 2.75, abs(mod(wpA.x + 12.0, 24.0) - 12.0));
-        float puddleVal = puddleField + roadEdgeBias * 0.11;
-        float puddleMask = smoothstep(0.58 - uWetness * 0.16, 0.72 - uWetness * 0.10, puddleVal);
-        float dampRim = smoothstep(0.45 - uWetness * 0.14, 0.62 - uWetness * 0.10, puddleVal);
-        // Wheel-path rubber polish
-        float wheelPolish = smoothstep(0.6, 0.1, abs(abs(wpA.x) - 1.35));
-        roughnessFactor = mix(roughnessFactor, 0.44, wheelPolish * 0.38);
-        roughnessFactor = mix(roughnessFactor, 0.28 + micro * 0.14, dampRim * 0.65 * uWetness);
-        roughnessFactor = mix(roughnessFactor, 0.055, puddleMask * uWetness);
-        diffuseColor.rgb *= mix(1.0, 0.62, dampRim * 0.75 * uWetness);
-        diffuseColor.rgb *= mix(1.0, 0.76, puddleMask * 0.45 * uWetness);
-        // Subtle fine gravel micro-sparkle when dry/damp
-        diffuseColor.rgb *= (0.94 + micro * 0.12);`
-      );
-  };
+  material.roughness = Math.max(0.84, material.roughness || 0.86);
+  material.metalness = Math.min(0.02, material.metalness || 0.01);
+  material.envMapIntensity = Math.min(0.28, material.envMapIntensity ?? 0.24);
   material.needsUpdate = true;
   return material;
 }
@@ -455,9 +516,9 @@ export const TIME_OF_DAY_PRESETS = {
     skyHorizon: 0xf4c898,
     skySunGlow: 0xffb368,
     fogColor: 0xdccbb6,
-    exposure: 1.08,
-    bloomStrength: 0.32,
-    bloomThreshold: 0.76,
+    exposure: 1.06,
+    bloomStrength: 0.19,
+    bloomThreshold: 0.88,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
@@ -478,9 +539,9 @@ export const TIME_OF_DAY_PRESETS = {
     skyHorizon: 0xd2e4ef,
     skySunGlow: 0xffe4b8,
     fogColor: 0xcfe0ea,
-    exposure: 1.05,
-    bloomStrength: 0.24,
-    bloomThreshold: 0.80,
+    exposure: 1.04,
+    bloomStrength: 0.16,
+    bloomThreshold: 0.89,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,

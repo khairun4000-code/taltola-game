@@ -610,8 +610,8 @@ export const CAR_FLEET_CONFIGS = [
     spawnPos: [TALTOLA_HOUSE_OFFSET.x - 1.50, 0.006, TALTOLA_HOUSE_OFFSET.z - 1.2],
     spawnHeading: 0.0,
     paintPresets: BIKE_PAINT_PRESETS,
-    maxSpeed: 31.9,
-    boostMaxSpeed: 35.0,
+    maxSpeed: 27.78,
+    boostMaxSpeed: 28.6,
     engineForce: 18.5,
     engineBaseFreq: 58,
     engineRangeFreq: 210,
@@ -654,8 +654,8 @@ export const CAR_FLEET_CONFIGS = [
     spawnHeading: 0.0,
     paintPresets: BIKE_PAINT_PRESETS,
     bodyPaintMats: ['FairingGasTank'],
-    maxSpeed: 30.6,
-    boostMaxSpeed: 33.5,
+    maxSpeed: 30.56,
+    boostMaxSpeed: 31.4,
     engineForce: 17.2,
     engineBaseFreq: 50,
     engineRangeFreq: 185,
@@ -710,8 +710,8 @@ export const CAR_FLEET_CONFIGS = [
     khulnaPlateText: ['খুলনা মেট্রো-ল', '১১-৪৭১৫'],
     tireMats: ['FrontTyre', 'FrontTyre.001', 'TyreRear', 'TyreRear.001'],
     chromeMats: ['Chrome', 'Chrome.001', 'SuspensionChrome', 'RearChrome', 'Exhaust_cap'],
-    maxSpeed: 33.4,
-    boostMaxSpeed: 36.8,
+    maxSpeed: 33.34,
+    boostMaxSpeed: 34.4,
     engineForce: 19.8,
     engineBaseFreq: 56,
     engineRangeFreq: 215,
@@ -2042,7 +2042,7 @@ export function createDrivableCar(scene, manager, config) {
     dynRollVel: 0,
     suspHeave: 0,
     suspHeaveVel: 0,
-    lastGroundY: 0.01,
+    lastGroundY: config.spawnPos ? config.spawnPos[1] : 0.001,
     frontSuspOffset: 0,
     frontSuspVel: 0,
     rearSuspOffset: 0,
@@ -2164,14 +2164,14 @@ export function createDrivableCar(scene, manager, config) {
     ksBolt.rotation.z = Math.PI * 0.5;
     ksPivot.add(ksBolt);
     // Leg stowed flush along left lower frame/swingarm when deploy=0; swings STRAIGHT DOWN & splays cleanly touching ground flush (y=0.000) when deploy=1
-    const ksLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.295, 10), ksSteelMat);
+    const ksLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.310, 10), ksSteelMat);
     ksLeg.rotation.x = Math.PI * 0.5;
-    ksLeg.position.set(0, -0.008, -0.148);
+    ksLeg.position.set(0, -0.008, -0.155);
     ksPivot.add(ksLeg);
     // Flat ground footpad at tip (tilted to lie 100% horizontal flush on the asphalt when deployed!)
     const ksPad = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.044, 0.010), ksSteelMat);
-    ksPad.position.set(0, -0.010, -0.295);
-    ksPad.rotation.z = -0.16;
+    ksPad.position.set(0, -0.010, -0.308);
+    ksPad.rotation.z = -0.14;
     ksPivot.add(ksPad);
     // Short heel kick-spur sticking outward (+X) so rider's left boot catches it cleanly
     const ksSpur = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.062, 8), ksSteelMat);
@@ -3600,21 +3600,16 @@ export function createDrivableCar(scene, manager, config) {
       if (config.rotateY || config.rotateX || config.isCNG) model.updateMatrixWorld(true);
 
       const bounds = new THREE.Box3();
-      if (config.exactVertexBounds) {
-        const vTmp = new THREE.Vector3();
-        orientedWrapper.traverse((ch) => {
-          if (!ch.isMesh || !ch.visible || !ch.geometry?.attributes?.position) return;
-          const posAttr = ch.geometry.attributes.position;
-          for (let i = 0; i < posAttr.count; i++) {
-            vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(ch.matrixWorld);
-            bounds.expandByPoint(vTmp);
-          }
-        });
-      } else {
-        orientedWrapper.traverse((ch) => {
-          if (ch.isMesh && ch.visible) bounds.expandByObject(ch);
-        });
-      }
+      const vTmp = new THREE.Vector3();
+      orientedWrapper.traverse((ch) => {
+        if (!ch.isMesh || !ch.visible || !ch.geometry?.attributes?.position) return;
+        const posAttr = ch.geometry.attributes.position;
+        const step = config.exactVertexBounds ? 1 : (posAttr.count > 9000 ? 3 : 1);
+        for (let i = 0; i < posAttr.count; i += step) {
+          vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(ch.matrixWorld);
+          bounds.expandByPoint(vTmp);
+        }
+      });
       if (bounds.isEmpty()) bounds.setFromObject(orientedWrapper);
       const center = bounds.getCenter(new THREE.Vector3());
       const size = bounds.getSize(new THREE.Vector3());
@@ -5606,16 +5601,17 @@ export function createDrivableCar(scene, manager, config) {
     root.position.copy(state.pos);
     root.rotation.y = state.heading;
     const ks = state.hasKickstand ? THREE.MathUtils.clamp(state.kickstandDeploy || 0, 0, 1) : 0;
-    // Parked kickstand lean ONLY for Bicycle & Motorcycle (both lean gently onto LEFT +X kickstand side), NEVER Rickshaw/Van!
-    const parkedLeanRoll = config.isBicycle ? (-0.140 * ks) : (config.isBike ? (-0.145 * ks) : 0);
+    // Gentle realistic parked kickstand lean onto LEFT +X kickstand side (~6.6 deg bike, ~6.0 deg cycle), NEVER excessive!
+    const parkedLeanRoll = config.isBicycle ? (-0.105 * ks) : (config.isBike ? (-0.115 * ks) : 0);
     const totalRoll = state.roll + parkedLeanRoll;
-    // Exact geometric non-penetration tire-contact guard: keeps tires flush & gripping asphalt (NEVER sinking underground during braking, leaning, cornering, or bumps!)
+    // Compute non-penetration lift ONLY from dynamic suspension bounce/lean (NOT road slope pitch/roll, which avgWheelY + terrainPitch already match flush!)
     const wheelbaseHalf = Math.max(0.55, state.halfLength * 0.68);
     const trackHalf = (config.isBike || config.isBicycle)
       ? 0.068
       : (config.isCNG ? 0.54 : Math.max(0.42, state.halfWidth * 0.86));
-    const pitchDrop = Math.abs(Math.sin(state.pitch)) * wheelbaseHalf;
-    const rollDrop = Math.abs(Math.sin(totalRoll)) * trackHalf;
+    const dynRoll = totalRoll - state.terrainRoll;
+    const pitchDrop = Math.abs(Math.sin(state.dynPitch)) * wheelbaseHalf;
+    const rollDrop = Math.abs(Math.sin(dynRoll)) * trackHalf;
     const minSafeBodyY = pitchDrop + rollDrop;
     const rawHeave = config.isBike
       ? THREE.MathUtils.clamp(state.frontSuspOffset * 0.45 + state.rearSuspOffset * 0.55 + state.suspHeave * 0.35 + (state.riderSag || 0), -0.018, 0.014)
@@ -5626,7 +5622,7 @@ export function createDrivableCar(scene, manager, config) {
     if (bikeKickstandPivot) {
       // Straight-down stance (-1.48 rad ≈ 85 deg) with crisp outward splay (+0.32 rad) so flat pad touches asphalt flush (y = 0.000)!
       bikeKickstandPivot.rotation.x = -1.48 * ks;
-      bikeKickstandPivot.rotation.z = 0.32 * ks;
+      bikeKickstandPivot.rotation.z = 0.26 * ks;
     }
     if (contactShadow) {
       contactShadow.rotation.x = -Math.PI * 0.5 + state.terrainPitch;
@@ -5872,8 +5868,9 @@ export function createDrivableCar(scene, manager, config) {
       }
     }
 
-    // 4. Prevent driving into Khulna lakes/ponds/river water (ignore water under high bridges/flyovers!)
-    if (p.y < 1.8 && envRef?.city?.isInWater?.(p.x, p.z)) {
+    // 4. Prevent driving into Khulna lakes/ponds/river water (ignore water under high bridges/flyovers & bridge approach ramps!)
+    const onRupshaBridgeCorridor = p.x >= 1042 && p.x <= 1790 && Math.abs(p.z - 758.0) <= 16.5;
+    if (!onRupshaBridgeCorridor && p.y < 1.8 && envRef?.city?.isInWater?.(p.x, p.z)) {
       const fwdX = Math.sin(state.heading);
       const fwdZ = Math.cos(state.heading);
       p.x -= fwdX * Math.sign(state.speed || 1) * 1.2;
@@ -5955,14 +5952,15 @@ export function createDrivableCar(scene, manager, config) {
       bestY = Math.max(bestY, rampT * 0.50);
     }
     probeVec.set(wx, refFootY + 1.68, wz);
+    const maxStepAccept = config.isBus ? 1.35 : 1.05;
     if (typeof groundHeightFn === 'function') {
       const gy = groundHeightFn(probeVec, true, 0);
-      if (typeof gy === 'number' && Number.isFinite(gy) && gy <= refFootY + 0.72) {
+      if (typeof gy === 'number' && Number.isFinite(gy) && gy <= refFootY + maxStepAccept) {
         bestY = Math.max(bestY, gy);
       }
     } else {
       const ly = envRef?.landmarks?.getGroundHeight?.(probeVec) ?? 0;
-      if (typeof ly === 'number' && Number.isFinite(ly) && ly <= refFootY + 0.72) {
+      if (typeof ly === 'number' && Number.isFinite(ly) && ly <= refFootY + maxStepAccept) {
         bestY = Math.max(bestY, ly);
       }
     }
@@ -5999,7 +5997,7 @@ export function createDrivableCar(scene, manager, config) {
       hRight = (hFR + hRR) * 0.5;
       avgWheelY = (hFL + hFR + hRL + hRR) * 0.25;
     }
-    const groundOffset = typeof config.groundOffset === 'number' ? Math.max(0.0075, config.groundOffset) : 0.0075;
+    const groundOffset = typeof config.groundOffset === 'number' ? Math.max(0.001, config.groundOffset) : 0.001;
     let targetGroundY = Math.max(hC, avgWheelY) + groundOffset;
     // Deadzone sub-1.2cm asphalt seam micro-steps while grounded so vehicle & rider never vertically vibrate on flat roads!
     if (state.grounded && Math.abs(state.velY) < 0.05 && Math.abs(targetGroundY - state.pos.y) < 0.012) {
@@ -6086,8 +6084,8 @@ export function createDrivableCar(scene, manager, config) {
       const cp = dampSpring(state.dynPitch, targetCyclePitch, state.dynPitchVel, 0.22, 0.014);
       state.dynPitch = cp.val;
       state.dynPitchVel = cp.vel;
-      const targetDynRoll = config.isBicycle
-        ? THREE.MathUtils.clamp(-turnRate * Math.min(speedMag, 14) * 0.018, -0.22, 0.22)
+      const targetDynRoll = (config.isBicycle && state.speed > 0.65)
+        ? THREE.MathUtils.clamp(-turnRate * Math.min(state.speed, 14) * 0.018, -0.22, 0.22)
         : 0;
       state.dynRoll = THREE.MathUtils.lerp(state.dynRoll, targetDynRoll, Math.min(1, dt * 9.0));
       state.dynRollVel = 0;
@@ -6159,9 +6157,14 @@ export function createDrivableCar(scene, manager, config) {
       ? THREE.MathUtils.clamp(-turnRate * Math.min(speedMag, 26) * (config.bikeSportLean ? 0.022 : 0.019), -0.42, 0.42)
       : THREE.MathUtils.clamp(turnRate * state.speed * rollGain, -maxRollLim, maxRollLim);
     if (config.isBike) {
-      // Smooth critically-damped lean INTO turns with ZERO overshoot wobble (rock-steady rider!)
-      const targetBikeRoll = THREE.MathUtils.clamp(-turnRate * Math.min(speedMag, 24) * (config.bikeSportLean ? 0.019 : 0.017), -0.32, 0.32);
-      state.dynRoll = THREE.MathUtils.lerp(state.dynRoll, targetBikeRoll, Math.min(1, dt * 8.0));
+      // Smooth critically-damped lean ONLY when moving forward (upright while reversing or turning slowly!)
+      const isBikeMovingForward = state.speed > 0.85 && !state.isReversing;
+      const forwardLeanBlend = isBikeMovingForward ? THREE.MathUtils.smoothstep(state.speed, 0.85, 9.5) : 0;
+      const targetBikeRoll = isBikeMovingForward
+        ? THREE.MathUtils.clamp(-turnRate * Math.min(state.speed, 24) * forwardLeanBlend * (config.bikeSportLean ? 0.019 : 0.016), -0.30, 0.30)
+        : 0;
+      const rollResp = isBikeMovingForward ? 7.5 : 10.5;
+      state.dynRoll = THREE.MathUtils.lerp(state.dynRoll, targetBikeRoll, Math.min(1, dt * rollResp));
       state.dynRollVel = 0;
     } else {
       const rl = dampSpring(state.dynRoll, targetDynRoll, state.dynRollVel || 0, rollTime, maxRollLim);
@@ -6451,6 +6454,11 @@ export function createDrivableCar(scene, manager, config) {
     state.driving = false;
     state.isBraking = false;
     state.rideSeat = 'driver';
+    if (state.hasKickstand) {
+      state.kickstandDeploy = 1.0;
+      state.dynRoll = 0;
+      state.dynRollVel = 0;
+    }
     syncInteriorVisibility();
     updateEngineAudio(false, 920, 0);
     if (config.nativeBikeLights) {
@@ -6486,7 +6494,8 @@ export function createDrivableCar(scene, manager, config) {
   }
 
   function distanceToPlayer(playerPos) {
-    if (playerPos.y - 1.68 > 2.2) return Infinity;
+    // Check vertical elevation relative to vehicle's own ground height (works on ground, bridge deck, ramps, and rooftops!)
+    if (Math.abs((playerPos.y - 1.68) - state.pos.y) > 2.8) return Infinity;
     return Math.hypot(playerPos.x - state.pos.x, playerPos.z - state.pos.z);
   }
 
@@ -6650,12 +6659,22 @@ export function createDrivableCar(scene, manager, config) {
     }
 
     const maxForwardSpeed = boost > 1 ? (config.boostMaxSpeed || 35.0) : (config.maxSpeed || 25.0);
-    // Realistic progressive torque curve + proportional aerodynamic drag so EVERY vehicle smoothly climbs through ALL gears to its true top speed!
+    // Realistic progressive torque curve + gear shift pause + proportional aero drag across bikes, cars, and heavy vehicles!
     const speedFrac = THREE.MathUtils.clamp(Math.abs(state.speed) / Math.max(1, maxForwardSpeed), 0, 1);
-    const torqueCurve = config.isRickshaw ? 1.0 : (1.18 - 0.28 * speedFrac * speedFrac);
+    const accelScale = config.isRickshaw
+      ? 0.78
+      : (config.isBike
+        ? 0.30
+        : (config.isBMW
+          ? 0.42
+          : (config.isCNG
+            ? 0.42
+            : ((config.isTata2515 || config.isBus) ? 0.28 : 0.32))));
+    const torqueCurve = config.isRickshaw ? 1.0 : (1.24 * (1.0 - 0.48 * Math.pow(speedFrac, 1.08)));
     state.shiftDipTimer = Math.max(0, (state.shiftDipTimer || 0) - dt);
-    const shiftMult = state.shiftDipTimer > 0 ? 0.86 : 1.0;
-    const baseEngineF = (config.engineForce || 14.5) * (boost > 1 ? 1.18 : 1.0);
+    state.shiftCooldown = Math.max(0, (state.shiftCooldown || 0) - dt);
+    const shiftMult = state.shiftDipTimer > 0 ? 0.28 : 1.0;
+    const baseEngineF = (config.engineForce || 14.5) * accelScale * (boost > 1 ? 1.12 : 1.0);
     const engineForce = baseEngineF * torqueCurve * shiftMult;
     const brakeForce = config.isBike ? 26.5 : ((config.isTata2515 || config.isBus) ? 20.5 : 25.5);
     // Realistic tire-asphalt rolling resistance + Coulomb low-speed stiction + lateral tire-scrub friction + aero drag
@@ -6667,7 +6686,7 @@ export function createDrivableCar(scene, manager, config) {
     const lateralScrubDrag = (state.grounded && Math.abs(state.lateralVel) > 0.35 && Math.abs(state.speed) > 0.5)
       ? (Math.min(4.8, Math.abs(state.lateralVel) * (handbrake ? 0.58 : 0.28)) * Math.sign(state.speed))
       : 0;
-    const aeroDrag = (baseEngineF * 0.86) * Math.pow(speedFrac, 1.9) * Math.sign(state.speed);
+    const aeroDrag = (baseEngineF * (config.isRickshaw ? 0.72 : 0.56)) * Math.pow(speedFrac, 1.55) * Math.sign(state.speed);
     const drag = throttle > 0
       ? (aeroDrag + lateralScrubDrag)
       : (rollingDrag + coulombStiction + lateralScrubDrag + aeroDrag * 0.35);
@@ -6823,10 +6842,11 @@ export function createDrivableCar(scene, manager, config) {
       g = prevG;
     }
     state.gear = state.speed < -0.4 ? 'R' : (absKmh < 1 ? 'N' : g);
-    if (typeof state.gear === 'number' && typeof state.lastGear === 'number' && state.gear > state.lastGear && throttle > 0) {
+    if (typeof state.gear === 'number' && typeof state.lastGear === 'number' && state.gear > state.lastGear && throttle > 0 && state.shiftCooldown <= 0) {
       if (!config.isRickshaw) {
-        state.shiftDipTimer = 0.07;
-        state.dynPitchVel -= config.isBike ? 0.08 : 0.045;
+        state.shiftDipTimer = config.isBike ? 0.24 : (config.isBMW ? 0.16 : 0.26);
+        state.shiftCooldown = 0.65;
+        state.dynPitchVel -= config.isBike ? 0.07 : 0.04;
       }
     }
     state.lastGear = state.gear;
@@ -6947,9 +6967,10 @@ export function createDrivableCar(scene, manager, config) {
     getCarDriverAnchors,
     getBikeRiderAnchors,
     getBikePovCameraPose,
-    spawnAt(x, z, heading = 0) {
-      const groundOffset = typeof config.groundOffset === 'number' ? Math.max(0.0075, config.groundOffset) : 0.0075;
-      state.pos.set(x, groundOffset, z);
+    spawnAt(x, z, heading = 0, baseGroundY = 0) {
+      const groundOffset = typeof config.groundOffset === 'number' ? Math.max(0.001, config.groundOffset) : 0.001;
+      const sy = (Number.isFinite(baseGroundY) ? baseGroundY : 0) + groundOffset;
+      state.pos.set(x, sy, z);
       state.heading = heading;
       state.speed = 0;
       state.lateralVel = 0;
@@ -6966,7 +6987,7 @@ export function createDrivableCar(scene, manager, config) {
       state.dynRollVel = 0;
       state.suspHeave = 0;
       state.suspHeaveVel = 0;
-      state.lastGroundY = groundOffset;
+      state.lastGroundY = sy;
       state.frontSuspOffset = 0;
       state.frontSuspVel = 0;
       state.rearSuspOffset = 0;

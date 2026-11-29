@@ -742,9 +742,8 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   let pendingEnvMap = null;
   function applyMeshQuality(quality) {
     currentQuality = quality || 'high';
-    // NEVER compromise character detailing, PBR textures, normal maps, or material quality on ANY tier!
-    const cast = currentQuality !== 'low';
-    contactShadowMesh.visible = !cast;
+    // Keep hero & partner characters 100% crisp with full PBR maps, shadows, and clean filtering on EVERY quality tier!
+    contactShadowMesh.visible = false;
     for (const entry of meshEntries) {
       entry.mesh.castShadow = !entry.skipShadowCast;
       entry.mesh.receiveShadow = true;
@@ -838,43 +837,42 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         srcMat.metalness = 0.0;
       }
       if (isKurtaBodyMat) {
-        // Fix dark/black smudges on Huzzatullah's hands: remove noisy metallic/roughness map & soften hand normal crease artifacts
+        // Keep clean textile fabric detail on Huzzatullah while eliminating metallic palm artifacts
         if ('metalnessMap' in srcMat) srcMat.metalnessMap = null;
-        if ('roughnessMap' in srcMat) srcMat.roughnessMap = null;
-        if ('roughness' in srcMat) srcMat.roughness = 0.76;
-        if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.35;
+        if ('roughness' in srcMat) srcMat.roughness = Math.max(0.68, srcMat.roughness ?? 0.74);
+        if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.45;
       }
       obj.userData._isCharacterMesh = true;
       if (srcMat.map) {
-        srcMat.map.anisotropy = 8;
+        srcMat.map.anisotropy = 16;
         srcMat.map.minFilter = THREE.LinearMipmapLinearFilter;
         srcMat.map.magFilter = THREE.LinearFilter;
         srcMat.map.needsUpdate = true;
       }
       if (srcMat.normalMap) {
-        srcMat.normalMap.anisotropy = 8;
+        srcMat.normalMap.anisotropy = 16;
         srcMat.normalMap.needsUpdate = true;
       }
       if (srcMat.roughnessMap) {
-        srcMat.roughnessMap.anisotropy = 8;
+        srcMat.roughnessMap.anisotropy = 16;
         srcMat.roughnessMap.needsUpdate = true;
       }
       if ((isAlphaDetail || isEyeBall || isInnerMouth || isTeeth || isTongue) && 'envMapIntensity' in srcMat) {
-        srcMat.envMapIntensity = isInnerMouth ? 0.16 : isTongue ? 0.24 : isTeeth ? 0.32 : isEyeBall ? 0.85 : 0.55;
+        srcMat.envMapIntensity = isInnerMouth ? 0.16 : isTongue ? 0.24 : isTeeth ? 0.32 : isEyeBall ? 0.95 : 0.62;
       }
       if (isEyeBall && typeof srcMat.roughness === 'number') {
-        srcMat.roughness = 0.14;
+        srcMat.roughness = 0.12;
       }
       if ((isTeeth || isTongue) && typeof srcMat.roughness === 'number') {
         srcMat.roughness = isTeeth ? 0.34 : 0.42;
       }
       if ('normalScale' in srcMat && srcMat.normalScale) {
         if (isKurtaBodyMat) {
-          srcMat.normalScale.set(0.28, 0.28);
+          srcMat.normalScale.set(0.45, 0.45);
         } else if (options.id === 'kurta_blue' && isHeadMat) {
-          srcMat.normalScale.set(0.55, 0.55);
+          srcMat.normalScale.set(0.65, 0.65);
         } else {
-          srcMat.normalScale.set(0.75, 0.75);
+          srcMat.normalScale.set(0.85, 0.85);
         }
       }
       srcMat.needsUpdate = true;

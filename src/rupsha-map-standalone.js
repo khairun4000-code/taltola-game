@@ -495,13 +495,11 @@ function createMaterials(sharedUniforms) {
     return mat;
   };
 
-  const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.68, metalness: 0.08, envMapIntensity: 0.85 });
-  attachDerivedPBRMaps(roadMat, roadTex, { size: 256, strength: 2.3, roughBase: 0.68, normalScale: 0.72 });
-  upgradeWetAsphaltMaterial(roadMat, sharedUniforms, 0.52);
+  const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.86, metalness: 0.01, envMapIntensity: 0.24 });
+  attachDerivedPBRMaps(roadMat, roadTex, { size: 256, strength: 1.9, roughBase: 0.86, normalScale: 0.58 });
 
-  const roadPlainMat = new THREE.MeshStandardMaterial({ map: roadPlainTex, roughness: 0.68, metalness: 0.08, envMapIntensity: 0.85 });
-  attachDerivedPBRMaps(roadPlainMat, roadPlainTex, { size: 256, strength: 2.3, roughBase: 0.68, normalScale: 0.72 });
-  upgradeWetAsphaltMaterial(roadPlainMat, sharedUniforms, 0.52);
+  const roadPlainMat = new THREE.MeshStandardMaterial({ map: roadPlainTex, roughness: 0.86, metalness: 0.01, envMapIntensity: 0.24 });
+  attachDerivedPBRMaps(roadPlainMat, roadPlainTex, { size: 256, strength: 1.9, roughBase: 0.86, normalScale: 0.58 });
 
   const brickMat = new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.84, metalness: 0.02, envMapIntensity: 0.5 });
   attachDerivedPBRMaps(brickMat, brickTex, { size: 256, strength: 2.4, roughBase: 0.84, normalScale: 0.75 });
@@ -1766,7 +1764,7 @@ export function buildRupshaMap3D(sharedUniforms) {
 
   function setRainEnabled(on) {
     rainPoints.visible = Boolean(on);
-    setWetness(on ? 0.96 : 0.48);
+    setWetness(0.0);
   }
 
   function update(elapsed, dt, cameraPos) {
