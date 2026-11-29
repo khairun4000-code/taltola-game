@@ -147,6 +147,19 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       lookX: 171.0,
       lookZ: 166.0,
     },
+    {
+      id: 'bangla_garage',
+      n: '🔧 Bhai Bhai Auto & Bike Garage · গ্যারেজ',
+      bn: 'ভাই ভাই অটোমোবাইলস অ্যান্ড বাইক কেয়ার (মেরামত ও মডিফাই — শুধু কার/বাইক)',
+      c: 'hero',
+      isGarage: true,
+      x: 50.5,
+      z: 238.0,
+      spawnX: 60.5,
+      spawnZ: 238.0,
+      lookX: 50.5,
+      lookZ: 238.0,
+    },
   ];
   const ptiIdx = visibleLandmarks.findIndex((lm) => lm.id === 'pti_more');
   if (ptiIdx > 1) {
@@ -682,11 +695,11 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       const mx = w * 0.5 + (dx / spanMeters) * w;
       const my = h * 0.5 + (dz / spanMeters) * h;
       miniCtx.beginPath();
-      miniCtx.arc(mx, my, lm.isPti ? 5.0 : (lm.c === 'hero' ? 4.2 : 3.2), 0, Math.PI * 2);
-      miniCtx.fillStyle = lm.isPti ? '#4ade80' : (lm.c === 'hero' ? '#fbbf24' : '#d9ed9c');
+      miniCtx.arc(mx, my, lm.isGarage ? 5.2 : (lm.isPti ? 5.0 : (lm.c === 'hero' ? 4.2 : 3.2)), 0, Math.PI * 2);
+      miniCtx.fillStyle = lm.isGarage ? '#10b981' : (lm.isPti ? '#4ade80' : (lm.c === 'hero' ? '#fbbf24' : '#d9ed9c'));
       miniCtx.fill();
-      miniCtx.strokeStyle = '#0f1714';
-      miniCtx.lineWidth = 1.2;
+      miniCtx.strokeStyle = lm.isGarage ? '#fde047' : '#0f1714';
+      miniCtx.lineWidth = lm.isGarage ? 1.8 : 1.2;
       miniCtx.stroke();
     }
 

@@ -21,6 +21,7 @@ import { createSpecialAbilitySystem } from './special-abilities.js';
 import { createHealthSystem } from './health-system.js';
 import { createAtmosphericSkyAndPMREM, TIME_OF_DAY_PRESETS } from './aaa-shaders.js';
 import { CAR_FLEET_CONFIGS, createDrivableCar, createDrivableCarFleet } from './car.js';
+import { buildBangladeshiGarage, GARAGE_WORLD_POS, GARAGE_FACING_YAW } from './bangla-garage.js';
 import './style.css';
 
 const canvas = document.querySelector('#scene');
@@ -388,6 +389,7 @@ let shadowsOverride = localStorage.getItem('taltola_shadows') || 'auto'; // 'aut
 controls.setSensitivity(mouseSensitivity);
 let sceneMaterials;
 let environment;
+let banglaGarage = null;
 let house;
 let studioGroup;
 let playerCharacter;
@@ -435,6 +437,364 @@ let carOrbitYaw = 0;
 let carOrbitPitch = 0.24;
 let carOrbitLastMove = 0;
 let carChaseHeading = null;
+
+// Bangladeshi Repair & Mod Shop ("ভাই ভাই অটোমোবাইলস অ্যান্ড বাইক কেয়ার") — strictly Cars & Bikes ONLY
+const EMPTY_DRIVE_KEYS = new Set();
+let garageShopOpen = false;
+let garageShopCar = null;
+let garageOrbitYaw = 0.72;
+let garageOrbitPitch = 0.22;
+let garageOrbitDist = 4.55;
+const garageCamDrag = { active: false, lastX: 0, lastY: 0 };
+
+const garagePanelEl = document.querySelector('#garage-shop-panel');
+const garageVehNameEl = document.querySelector('#garage-veh-name');
+const garageHealthPctEl = document.querySelector('#garage-health-pct');
+const garageHealthFillEl = document.querySelector('#garage-health-fill');
+const garageRepairBtn = document.querySelector('#garage-repair-btn');
+const garageResetBtn = document.querySelector('#garage-reset-btn');
+const garageFinishRowEl = document.querySelector('#garage-finish-row');
+const garagePaintSwatchesEl = document.querySelector('#garage-paint-swatches');
+const garagePaintPickerEl = document.querySelector('#garage-paint-picker');
+const garageAccentSwatchesEl = document.querySelector('#garage-accent-swatches');
+const garageAccentPickerEl = document.querySelector('#garage-accent-picker');
+const garageBikePartsGroupEl = document.querySelector('#garage-bike-parts-group');
+const garageBikePartTogglesEl = document.querySelector('#garage-bike-part-toggles');
+const garageForkRowEl = document.querySelector('#garage-fork-row');
+const garageBikeExhaustRowEl = document.querySelector('#garage-bike-exhaust-row');
+const garageCarPartsGroupEl = document.querySelector('#garage-car-parts-group');
+const garageCarPartTogglesEl = document.querySelector('#garage-car-part-toggles');
+const garageCarDoorsLabelEl = document.querySelector('#garage-car-doors-label');
+const garageCarDoorsRowEl = document.querySelector('#garage-car-doors-row');
+const garageCarSpoilerRowEl = document.querySelector('#garage-car-spoiler-row');
+const garageCarExhaustRowEl = document.querySelector('#garage-car-exhaust-row');
+const garageRimSwatchesEl = document.querySelector('#garage-rim-swatches');
+const garageEngineRowEl = document.querySelector('#garage-engine-row');
+const garageTurboRowEl = document.querySelector('#garage-turbo-row');
+const garageStanceRowEl = document.querySelector('#garage-stance-row');
+const garageHeadlightRowEl = document.querySelector('#garage-headlight-row');
+const garageNeonSwatchesEl = document.querySelector('#garage-neon-swatches');
+const garageExitBtn = document.querySelector('#garage-exit-btn');
+const garageCamRowEl = document.querySelector('#garage-cam-row');
+let garageCamSnapFrames = 0;
+
+function syncGarageShopUI() {
+  const car = garageShopCar;
+  if (!car || !garagePanelEl) return;
+  const st = car.getGarageModState?.();
+  if (!st) return;
+  const parts = st.parts || {};
+  if (garageVehNameEl) {
+    garageVehNameEl.textContent = `${st.isBike ? '🏍️' : '🚗'} ${st.name}`;
+  }
+  const hpPct = Math.max(0, Math.min(100, Math.round((st.health / Math.max(1, st.maxHealth)) * 100)));
+  if (garageHealthPctEl) garageHealthPctEl.textContent = `${hpPct}%`;
+  if (garageHealthFillEl) {
+    garageHealthFillEl.style.width = `${hpPct}%`;
+    garageHealthFillEl.style.background = hpPct > 60 ? '#22c55e' : (hpPct > 30 ? '#f59e0b' : '#ef4444');
+  }
+  if (garagePaintPickerEl && st.paintHex) garagePaintPickerEl.value = st.paintHex;
+  if (garageAccentPickerEl && st.accentHex) garageAccentPickerEl.value = st.accentHex;
+  garageFinishRowEl?.querySelectorAll('[data-finish]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.finish === st.paintFinish);
+  });
+  garagePaintSwatchesEl?.querySelectorAll('[data-color]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.color?.toLowerCase() === st.paintHex?.toLowerCase());
+  });
+  garageAccentSwatchesEl?.querySelectorAll('[data-accent]').forEach((btn) => {
+    btn.classList.toggle('active', Boolean(st.customAccentActive) && btn.dataset.accent?.toLowerCase() === st.accentHex?.toLowerCase());
+  });
+  garageBikePartsGroupEl?.classList.toggle('hidden', !st.isBike);
+  garageCarPartsGroupEl?.classList.toggle('hidden', Boolean(st.isBike));
+
+  document.querySelectorAll('[data-part-toggle]').forEach((btn) => {
+    const key = btn.dataset.partToggle;
+    const isOn = key === 'frontSplitter' ? Boolean(parts[key]) : (parts[key] !== false);
+    btn.classList.toggle('active', isOn);
+    const sm = btn.querySelector('small');
+    if (sm) sm.textContent = key === 'frontSplitter' ? (isOn ? 'ON' : 'OFF') : (isOn ? 'ON' : 'খোলা');
+  });
+  garageForkRowEl?.querySelectorAll('[data-fork]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.fork === (parts.forkStyle || 'stock'));
+  });
+  garageBikeExhaustRowEl?.querySelectorAll('[data-bike-exhaust]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.bikeExhaust === (parts.exhaustMode || 'stock'));
+  });
+  if (garageCarDoorsLabelEl && garageCarDoorsRowEl) {
+    garageCarDoorsLabelEl.classList.toggle('hidden', !st.hasDoors);
+    garageCarDoorsRowEl.classList.toggle('hidden', !st.hasDoors);
+  }
+  garageCarDoorsRowEl?.querySelectorAll('[data-car-doors]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.carDoors === (parts.doorMode || 'all'));
+  });
+  garageCarSpoilerRowEl?.querySelectorAll('[data-car-spoiler]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.carSpoiler === (parts.spoilerMode || 'stock'));
+  });
+  garageCarExhaustRowEl?.querySelectorAll('[data-car-exhaust]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.carExhaust === (parts.exhaustMode || 'stock'));
+  });
+  garageRimSwatchesEl?.querySelectorAll('[data-rim]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.rim?.toLowerCase() === st.rimHex?.toLowerCase());
+  });
+  garageEngineRowEl?.querySelectorAll('[data-engine]').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.engine) === st.engineTier);
+  });
+  garageTurboRowEl?.querySelectorAll('[data-turbo]').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.turbo) === st.turboTier);
+  });
+  garageStanceRowEl?.querySelectorAll('[data-stance]').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.stance) === st.stanceTier);
+  });
+  garageHeadlightRowEl?.querySelectorAll('[data-hl]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.hl?.toLowerCase() === st.headlightHex?.toLowerCase());
+  });
+  garageNeonSwatchesEl?.querySelectorAll('[data-neon]').forEach((btn) => {
+    const val = (btn.dataset.neon || '').toLowerCase();
+    btn.classList.toggle('active', val === (st.neonHex || '').toLowerCase());
+  });
+}
+
+function openGarageShop(car) {
+  if (!car || !car.canCustomizeInGarage?.()) {
+    gtaPhoneUI?.showToast?.('🚫 এই গ্যারেজে শুধুমাত্র প্রাইভেট কার ও মোটরসাইকেল মেরামত ও মডিফাই করা হয়! (No Truck / Bus / Rickshaw / Cycle)');
+    return false;
+  }
+  garageShopCar = car;
+  garageShopOpen = true;
+  keys.clear();
+  // Park & center the vehicle in the open front hydraulic lift bay so 360° full view has plenty of clearance!
+  if (banglaGarage) {
+    car.state.pos.x = banglaGarage.bayWorldCenter.x + (car.state.isBike ? 1.40 : 0.70);
+    car.state.pos.z = banglaGarage.bayWorldCenter.z;
+    car.state.pos.y = Math.max(0.06, car.state.pos.y);
+    car.state.heading = banglaGarage.bayHeading;
+  }
+  car.state.speed = 0;
+  car.state.steerAngle = 0;
+  car.state.throttle = 0;
+  garageOrbitYaw = car.state.heading + 0.92;
+  garageOrbitPitch = 0.15;
+  garageOrbitDist = car.state.isBike ? 2.55 : 4.95;
+  garageCamSnapFrames = 3;
+  garageCamRowEl?.querySelectorAll('[data-garage-cam]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.garageCam === 'threeQuarter');
+  });
+  garagePanelEl?.classList.remove('hidden');
+  if (controls.isLocked) controls.unlock();
+  syncGarageShopUI();
+  syncCursorVisibility();
+  updateHUDPrompt(true);
+  banglaGarage?.playUpgradeSfx?.();
+  return true;
+}
+
+function closeGarageShop(relock = true) {
+  if (!garageShopOpen) return;
+  garageShopOpen = false;
+  garageCamDrag.active = false;
+  garagePanelEl?.classList.add('hidden');
+  garageShopCar = null;
+  if (relock && started && !inStudio && !khulnaMapUI?.isOpen && !gtaPhoneUI?.isOpen && !liftKeypadOpen && !referenceModal?.open) {
+    controls.lock();
+  }
+  syncCursorVisibility();
+  updateHUDPrompt(true);
+}
+
+garageRepairBtn?.addEventListener('click', () => {
+  if (!garageShopCar) return;
+  garageShopCar.repairFull?.();
+  banglaGarage?.playRepairSfx?.();
+  syncGarageShopUI();
+  gtaPhoneUI?.showToast?.('🔧 গাড়ি/বাইক সম্পূর্ণ মেরামত করা হয়েছে! (100% Condition)');
+});
+garageResetBtn?.addEventListener('click', () => {
+  if (!garageShopCar) return;
+  garageShopCar.resetGarageStock?.();
+  banglaGarage?.playRepairSfx?.();
+  syncGarageShopUI();
+  gtaPhoneUI?.showToast?.('↺ সব পার্টস ও রঙ স্টক অবস্থায় ফিরিয়ে আনা হয়েছে!');
+});
+garageFinishRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-finish]');
+  if (!btn || !garageShopCar) return;
+  const st = garageShopCar.getGarageModState?.();
+  garageShopCar.applyCustomPaint?.(st?.paintHex || '#dc2626', btn.dataset.finish);
+  banglaGarage?.playPaintSfx?.();
+  syncGarageShopUI();
+});
+garagePaintSwatchesEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-color]');
+  if (!btn || !garageShopCar) return;
+  const st = garageShopCar.getGarageModState?.();
+  garageShopCar.applyCustomPaint?.(btn.dataset.color, st?.paintFinish || 'gloss');
+  banglaGarage?.playPaintSfx?.();
+  syncGarageShopUI();
+});
+garagePaintPickerEl?.addEventListener('input', (e) => {
+  if (!garageShopCar) return;
+  const st = garageShopCar.getGarageModState?.();
+  garageShopCar.applyCustomPaint?.(e.target.value, st?.paintFinish || 'gloss');
+  syncGarageShopUI();
+});
+garageAccentSwatchesEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-accent]');
+  if (!btn || !garageShopCar) return;
+  garageShopCar.applyAccentTrimPaint?.(btn.dataset.accent);
+  banglaGarage?.playPaintSfx?.();
+  syncGarageShopUI();
+});
+garageAccentPickerEl?.addEventListener('input', (e) => {
+  if (!garageShopCar) return;
+  garageShopCar.applyAccentTrimPaint?.(e.target.value);
+  syncGarageShopUI();
+});
+const handlePartToggleClick = (e) => {
+  const btn = e.target.closest('[data-part-toggle]');
+  if (!btn || !garageShopCar) return;
+  const key = btn.dataset.partToggle;
+  const st = garageShopCar.getGarageModState?.();
+  const cur = key === 'frontSplitter' ? Boolean(st?.parts?.[key]) : (st?.parts?.[key] !== false);
+  garageShopCar.applyPartMods?.({ [key]: !cur });
+  banglaGarage?.playRepairSfx?.();
+  syncGarageShopUI();
+};
+garageBikePartTogglesEl?.addEventListener('click', handlePartToggleClick);
+garageCarPartTogglesEl?.addEventListener('click', handlePartToggleClick);
+garageForkRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-fork]');
+  if (!btn || !garageShopCar) return;
+  garageShopCar.applyPartMods?.({ forkStyle: btn.dataset.fork });
+  banglaGarage?.playUpgradeSfx?.();
+  syncGarageShopUI();
+});
+garageBikeExhaustRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-bike-exhaust]');
+  if (!btn || !garageShopCar) return;
+  garageShopCar.applyPartMods?.({ exhaustMode: btn.dataset.bikeExhaust });
+  banglaGarage?.playUpgradeSfx?.();
+  syncGarageShopUI();
+});
+garageCarDoorsRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-car-doors]');
+  if (!btn || !garageShopCar) return;
+  garageShopCar.applyPartMods?.({ doorMode: btn.dataset.carDoors });
+  banglaGarage?.playRepairSfx?.();
+  syncGarageShopUI();
+});
+garageCarSpoilerRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-car-spoiler]');
+  if (!btn || !garageShopCar) return;
+  garageShopCar.applyPartMods?.({ spoilerMode: btn.dataset.carSpoiler });
+  banglaGarage?.playUpgradeSfx?.();
+  syncGarageShopUI();
+});
+garageCarExhaustRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-car-exhaust]');
+  if (!btn || !garageShopCar) return;
+  garageShopCar.applyPartMods?.({ exhaustMode: btn.dataset.carExhaust });
+  banglaGarage?.playUpgradeSfx?.();
+  syncGarageShopUI();
+});
+garageRimSwatchesEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-rim]');
+  if (!btn || !garageShopCar) return;
+  garageShopCar.applyWheelRimPaint?.(btn.dataset.rim);
+  banglaGarage?.playPaintSfx?.();
+  syncGarageShopUI();
+});
+garageEngineRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-engine]');
+  if (!btn || !garageShopCar) return;
+  const st = garageShopCar.getGarageModState?.();
+  garageShopCar.applyPerformanceMods?.({ engineTier: Number(btn.dataset.engine), turboTier: st?.turboTier ?? 0, stanceTier: st?.stanceTier ?? 0 });
+  banglaGarage?.playUpgradeSfx?.();
+  syncGarageShopUI();
+});
+garageTurboRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-turbo]');
+  if (!btn || !garageShopCar) return;
+  const st = garageShopCar.getGarageModState?.();
+  garageShopCar.applyPerformanceMods?.({ engineTier: st?.engineTier ?? 0, turboTier: Number(btn.dataset.turbo), stanceTier: st?.stanceTier ?? 0 });
+  banglaGarage?.playUpgradeSfx?.();
+  syncGarageShopUI();
+});
+garageStanceRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-stance]');
+  if (!btn || !garageShopCar) return;
+  const st = garageShopCar.getGarageModState?.();
+  garageShopCar.applyPerformanceMods?.({ engineTier: st?.engineTier ?? 0, turboTier: st?.turboTier ?? 0, stanceTier: Number(btn.dataset.stance) });
+  banglaGarage?.playUpgradeSfx?.();
+  syncGarageShopUI();
+});
+garageHeadlightRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-hl]');
+  if (!btn || !garageShopCar) return;
+  const st = garageShopCar.getGarageModState?.();
+  garageShopCar.applyLightMods?.({ headlightHex: btn.dataset.hl, neonHex: st?.neonHex || '' });
+  banglaGarage?.playUpgradeSfx?.();
+  syncGarageShopUI();
+});
+garageNeonSwatchesEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-neon]');
+  if (!btn || !garageShopCar) return;
+  const st = garageShopCar.getGarageModState?.();
+  garageShopCar.applyLightMods?.({ headlightHex: st?.headlightHex || '#fff5e0', neonHex: btn.dataset.neon || '' });
+  banglaGarage?.playUpgradeSfx?.();
+  syncGarageShopUI();
+});
+garageExitBtn?.addEventListener('click', () => closeGarageShop(true));
+garageCamRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-garage-cam]');
+  if (!btn || !garageShopCar) return;
+  const mode = btn.dataset.garageCam;
+  const h = garageShopCar.state.heading || 0;
+  const isB = Boolean(garageShopCar.state.isBike);
+  if (mode === 'threeQuarter') {
+    garageOrbitYaw = h + 0.92;
+    garageOrbitPitch = 0.15;
+    garageOrbitDist = isB ? 2.55 : 4.95;
+  } else if (mode === 'side') {
+    garageOrbitYaw = h + Math.PI * 0.5;
+    garageOrbitPitch = 0.10;
+    garageOrbitDist = isB ? 2.45 : 4.85;
+  } else if (mode === 'rear') {
+    garageOrbitYaw = h + Math.PI + 0.34;
+    garageOrbitPitch = 0.18;
+    garageOrbitDist = isB ? 2.25 : 4.25;
+  } else if (mode === 'front') {
+    garageOrbitYaw = h - 0.30;
+    garageOrbitPitch = 0.14;
+    garageOrbitDist = isB ? 2.35 : 4.45;
+  }
+  garageCamRowEl.querySelectorAll('[data-garage-cam]').forEach((b) => b.classList.toggle('active', b === btn));
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!garageShopOpen || e.button !== 0) return;
+  garageCamDrag.active = true;
+  garageCamDrag.lastX = e.clientX;
+  garageCamDrag.lastY = e.clientY;
+});
+window.addEventListener('pointermove', (e) => {
+  if (!garageShopOpen || !garageCamDrag.active) return;
+  const dx = e.clientX - garageCamDrag.lastX;
+  const dy = e.clientY - garageCamDrag.lastY;
+  garageCamDrag.lastX = e.clientX;
+  garageCamDrag.lastY = e.clientY;
+  garageOrbitYaw -= dx * 0.0085;
+  garageOrbitPitch = THREE.MathUtils.clamp(garageOrbitPitch + dy * 0.0055, 0.05, 0.72);
+});
+window.addEventListener('pointerup', () => {
+  garageCamDrag.active = false;
+});
+canvas.addEventListener('wheel', (e) => {
+  if (!garageShopOpen) return;
+  e.preventDefault();
+  const minDist = garageShopCar?.state?.isBike ? 1.85 : 3.2;
+  const maxDist = garageShopCar?.state?.isBike ? 4.4 : 7.2;
+  garageOrbitDist = THREE.MathUtils.clamp(garageOrbitDist + e.deltaY * 0.0025, minDist, maxDist);
+}, { passive: false });
 const freeCamBokehEl = document.querySelector('#freecam-bokeh');
 const freeCam = {
   active: false,
@@ -461,6 +821,7 @@ function syncCursorVisibility() {
     || freeCursorMode
     || carDoorCursorMode
     || liftKeypadOpen
+    || garageShopOpen
     || khulnaMapUI?.isOpen
     || gtaPhoneUI?.isOpen
     || referenceModal?.open
@@ -1286,8 +1647,10 @@ function setMode(studioMode) {
       carHud?.classList.add('hidden');
       emoteBar?.classList.remove('hidden');
     }
+    if (garageShopOpen) closeGarageShop(false);
     if (house?.group) house.group.visible = false;
     if (environment?.group) environment.group.visible = false;
+    if (banglaGarage?.group) banglaGarage.group.visible = false;
     for (const c of cars) {
       if (c?.group) c.group.visible = false;
     }
@@ -1326,6 +1689,7 @@ function setMode(studioMode) {
 
     if (house?.group) house.group.visible = true;
     if (environment?.group) environment.group.visible = true;
+    if (banglaGarage?.group) banglaGarage.group.visible = true;
     for (const c of cars) {
       if (c?.group) c.group.visible = true;
     }
@@ -3185,6 +3549,8 @@ async function initialize() {
   studioGroup = buildStudioEnvironment();
   house = buildHouse(scene, materials);
   environment = buildEnvironment(scene, materials, renderer, skySystem);
+  banglaGarage = buildBangladeshiGarage(scene);
+  environment.banglaGarage = banglaGarage;
   // Keep reference to environment group so we can hide/show it cleanly
   environment.group = scene.getObjectByName('Lane and tropical surroundings');
   for (const cfg of CHARACTER_ROSTER) {
@@ -4474,7 +4840,7 @@ controls.addEventListener('lock', () => {
 
 controls.addEventListener('unlock', () => {
   keys.clear();
-  if (liftKeypadOpen || khulnaMapUI?.isOpen || gtaPhoneUI?.isOpen || getDrivingCar() || vehicleTransition.active || carDoorCursorMode || freeCursorMode) {
+  if (liftKeypadOpen || garageShopOpen || khulnaMapUI?.isOpen || gtaPhoneUI?.isOpen || getDrivingCar() || vehicleTransition.active || carDoorCursorMode || freeCursorMode) {
     pause.classList.add('hidden');
     walkHud.classList.remove('hidden');
     syncCursorVisibility();
@@ -4624,6 +4990,14 @@ window.addEventListener('keydown', (event) => {
     return;
   }
 
+  if (garageShopOpen) {
+    if (event.code === 'Escape' && !event.repeat) {
+      event.preventDefault();
+      closeGarageShop(true);
+    }
+    return;
+  }
+
   // GTA-style [ESC] & [M]: ALWAYS opens & closes the Khulna City Map (works while walking, driving, AND inside [C] Free Cam!)
   if ((event.code === 'Escape' || (event.code === 'KeyM' && !isTypingField)) && !event.repeat) {
     event.preventDefault();
@@ -4719,8 +5093,12 @@ window.addEventListener('keydown', (event) => {
   const activeCar = getDrivingCar();
   if (activeCar) {
     if (event.code === 'KeyE' && !event.repeat) {
-      // [E] strictly for opening/closing gates & doors (never exits vehicle!)
+      // [E] opens Bangladeshi Repair & Mod Shop when inside/at bay; otherwise opens/closes gates & doors
       event.preventDefault();
+      if (banglaGarage?.isNearBay?.(activeCar.state.pos)) {
+        openGarageShop(activeCar);
+        return;
+      }
       house?.toggleAllDoors();
       environment?.tower?.toggleGate?.();
       environment?.altapoleTower?.toggleGate?.();
@@ -5563,6 +5941,7 @@ function applyWorldCollisions(pos, isProbe = false) {
   }
 
   // Walkable Khulna Alia Kamil Madrasah Main Building collisions are handled in alia-madrasah.js applyCollisions()
+  banglaGarage?.applyCollisions?.(pos, PLAYER_RADIUS, footY);
 
   const nearHajiMohsin = Math.abs(pos.x) < 55 && Math.abs(pos.z) < 55;
   const nearTaltolaHouse = Math.abs(pos.x - hx) < 28 && Math.abs(pos.z - hz) < 22;
@@ -5924,8 +6303,15 @@ function updateHUDPrompt(force = true) {
   syncCarDoorUI();
   let promptText = null;
   if (controls.isLocked || liftKeypadOpen) {
-    if (getDrivingCar()) {
-      promptText = null;
+    const drivingNow = getDrivingCar();
+    if (drivingNow) {
+      if (!garageShopOpen && banglaGarage?.isNearBay?.(drivingNow.state.pos)) {
+        promptText = drivingNow.canCustomizeInGarage?.()
+          ? `🔧 [E] ভাই ভাই গ্যারেজ · Repair & Modify (${drivingNow.state.name})`
+          : '🚫 এই গ্যারেজে শুধুমাত্র প্রাইভেট কার ও বাইক মডিফাই হয় (No Truck / Bus / Rickshaw / Cycle)';
+      } else {
+        promptText = null;
+      }
     } else if (sittingState.active) {
       promptText = `[E / F / SPACE] Stand Up — ${sittingState.seat?.label || 'Seat'}`;
     } else {
@@ -6076,7 +6462,7 @@ function updateMovement(delta) {
       }
       const isActiveVeh = car.state.driving || car.state.aiDriving || Math.abs(car.state.speed) > 0.04;
       if (isActiveVeh || dSq < 16 * 16 || (car._settledFrames || 0) < 48) {
-        car.update(delta, keys, house, environment, cars, computeGroundHeight);
+        car.update(delta, (garageShopOpen && car === garageShopCar) ? EMPTY_DRIVE_KEYS : keys, house, environment, cars, computeGroundHeight);
         car._settledFrames = isActiveVeh ? 0 : ((car._settledFrames || 0) + 1);
       }
     }
@@ -6095,17 +6481,52 @@ function updateMovement(delta) {
       const isBikePov = st.isBike && st.cameraMode === 'pov';
       const isRickPov = st.isRickshaw && st.cameraMode === 'pov';
       const isInteriorPov = st.cameraMode === 'interior' && !st.isRickshaw && !st.isBike;
-      const targetFov = (isBikePov || isRickPov)
-        ? THREE.MathUtils.clamp(74 + speedKmh * 0.055, 74, 80)
-        : (isInteriorPov
-          ? THREE.MathUtils.clamp(70 + speedKmh * 0.05, 70, 76)
-          : THREE.MathUtils.clamp(57 + speedKmh * 0.025, 57, 62));
+      const inGarageShowroom = Boolean(garageShopOpen && garageShopCar === drivingCar);
+      const targetFov = inGarageShowroom
+        ? 48
+        : (isBikePov || isRickPov)
+          ? THREE.MathUtils.clamp(74 + speedKmh * 0.055, 74, 80)
+          : (isInteriorPov
+            ? THREE.MathUtils.clamp(70 + speedKmh * 0.05, 70, 76)
+            : THREE.MathUtils.clamp(57 + speedKmh * 0.025, 57, 62));
       if (Math.abs(camera.fov - targetFov) > 0.05) {
-        camera.fov += (targetFov - camera.fov) * Math.min(1, delta * 7.5);
+        if (inGarageShowroom && garageCamSnapFrames > 0) {
+          camera.fov = targetFov;
+        } else {
+          camera.fov += (targetFov - camera.fov) * Math.min(1, delta * 7.5);
+        }
         camera.updateProjectionMatrix();
       }
 
-      if (isBikePov && drivingCar.getBikePovCameraPose?.(carCamDesired, carCamLookTarget)) {
+      if (inGarageShowroom) {
+        if (baseCamNear > 0) syncCameraNear(baseCamNear);
+        const hDist = garageOrbitDist * Math.cos(garageOrbitPitch);
+        let cx = st.pos.x + Math.sin(garageOrbitYaw) * hDist;
+        let cz = st.pos.z + Math.cos(garageOrbitYaw) * hDist;
+        let cy = st.pos.y + (st.isBike ? 0.68 : 0.90) + garageOrbitDist * Math.sin(garageOrbitPitch);
+        // Keep orbit camera inside the unobstructed garage bay / front apron envelope so brick walls and roof never block the vehicle
+        if (cx < GARAGE_WORLD_POS.x + 4.4) {
+          cx = Math.max(cx, GARAGE_WORLD_POS.x - 4.00);
+          cz = THREE.MathUtils.clamp(cz, GARAGE_WORLD_POS.z - 4.30, GARAGE_WORLD_POS.z + 4.30);
+          cy = THREE.MathUtils.clamp(cy, st.pos.y + 0.36, 3.30);
+        } else {
+          cy = THREE.MathUtils.clamp(cy, st.pos.y + 0.36, st.pos.y + 4.8);
+        }
+        carCamDesired.set(cx, cy, cz);
+        if (garageCamSnapFrames > 0) {
+          camera.position.copy(carCamDesired);
+          garageCamSnapFrames -= 1;
+        } else {
+          camera.position.lerp(carCamDesired, Math.min(1, delta * 9.5));
+        }
+        // Shift look target toward camera screen-left so the full vehicle sits cleanly in the right viewport clear of #garage-shop-panel
+        const camRightX = Math.cos(garageOrbitYaw);
+        const camRightZ = -Math.sin(garageOrbitYaw);
+        const shift = garageOrbitDist * THREE.MathUtils.clamp(138 / Math.max(540, window.innerHeight || 720), 0.12, 0.22);
+        const lookY = st.pos.y + (st.isBike ? 0.64 : 0.84);
+        carCamLookTarget.set(st.pos.x - camRightX * shift, lookY, st.pos.z - camRightZ * shift);
+        camera.lookAt(carCamLookTarget);
+      } else if (isBikePov && drivingCar.getBikePovCameraPose?.(carCamDesired, carCamLookTarget)) {
         if (baseCamNear === 0) baseCamNear = camera.near;
         syncCameraNear(0.045);
         camera.position.copy(carCamDesired);
@@ -6180,7 +6601,7 @@ function updateMovement(delta) {
             grounded: true,
             isSprinting: false,
             inStudio: false,
-            hideMesh: false,
+            hideMesh: Boolean(garageShopOpen && garageShopCar === drivingCar),
             hideHeadOnly: isBikePov,
             bikeRide: {
               active: true,
@@ -6245,7 +6666,7 @@ function updateMovement(delta) {
             grounded: true,
             isSprinting: false,
             inStudio: false,
-            hideMesh: st.cameraMode === 'hood' || (st.isBus && st.rideSeat === 'passenger' && isInteriorPov),
+            hideMesh: st.cameraMode === 'hood' || (st.isBus && st.rideSeat === 'passenger' && isInteriorPov) || Boolean(garageShopOpen && garageShopCar === drivingCar),
             hideHeadOnly: isInteriorPov && !(st.isBus && st.rideSeat === 'passenger'),
             carDrive: {
               active: true,
@@ -6914,6 +7335,10 @@ function animate() {
     }
     if (skySystem) skySystem.update(elapsed, camera.position);
     if (environment && !deepInTowerUpper) environment.update(elapsed, playerPos, isLow, true);
+    if (banglaGarage && !deepInTowerUpper) {
+      const canUseGarage = activeCar ? Boolean(activeCar.canCustomizeInGarage?.()) : true;
+      banglaGarage.update(elapsed, canUseGarage);
+    }
 
     const liveYaw = getLiveMapHeadingYaw();
     const mapPos = getLiveMapPos();

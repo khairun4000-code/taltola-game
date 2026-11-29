@@ -707,6 +707,176 @@
       </div>
     </aside>
 
+    <aside id="garage-shop-panel" class="garage-shop-panel hidden" aria-label="Bhai Bhai Auto & Bike Repair Shop">
+      <div class="garage-header">
+        <div class="garage-brand-pill">🔧 KHULNA CUSTOMS · ভাই ভাই গ্যারেজ</div>
+        <h2 id="garage-veh-name">Vehicle</h2>
+        <div class="garage-health-row">
+          <span>Vehicle Condition</span>
+          <strong id="garage-health-pct">100%</strong>
+        </div>
+        <div class="garage-health-track"><div id="garage-health-fill"></div></div>
+      </div>
+
+      <div class="garage-scroll">
+        <div class="garage-top-actions">
+          <button id="garage-repair-btn" type="button" class="garage-repair-btn">
+            <span>🔧 Full Repair (মেরামত)</span>
+            <small>100%</small>
+          </button>
+          <button id="garage-reset-btn" type="button" class="garage-reset-btn" title="Restore all stock parts & paint">↺ Stock</button>
+        </div>
+
+        <div class="garage-group">
+          <div class="garage-group-title">🎨 RESPRAY &amp; FINISH (রঙ ও ৭টি মোড)</div>
+          <div class="garage-chip-row" id="garage-finish-row">
+            <button type="button" class="garage-chip active" data-finish="gloss">Glossy</button>
+            <button type="button" class="garage-chip" data-finish="matte">Matte</button>
+            <button type="button" class="garage-chip" data-finish="satin">Satin</button>
+            <button type="button" class="garage-chip" data-finish="metallic">Metallic</button>
+            <button type="button" class="garage-chip" data-finish="pearl">Pearl</button>
+            <button type="button" class="garage-chip" data-finish="carbon">Carbon</button>
+            <button type="button" class="garage-chip" data-finish="chrome">Chrome</button>
+          </div>
+          <div class="garage-swatch-row" id="garage-paint-swatches">
+            <button type="button" class="garage-swatch" data-color="#ffffff" style="background:#ffffff" title="Pearl White"></button>
+            <button type="button" class="garage-swatch" data-color="#111419" style="background:#111419" title="Obsidian Black"></button>
+            <button type="button" class="garage-swatch" data-color="#dc2626" style="background:#dc2626" title="Crimson Red"></button>
+            <button type="button" class="garage-swatch" data-color="#be185d" style="background:#be185d" title="Street Magenta"></button>
+            <button type="button" class="garage-swatch" data-color="#1d4ed8" style="background:#1d4ed8" title="Racing Blue"></button>
+            <button type="button" class="garage-swatch" data-color="#06b6d4" style="background:#06b6d4" title="Cyan Ice"></button>
+            <button type="button" class="garage-swatch" data-color="#15803d" style="background:#15803d" title="Bangla Emerald"></button>
+            <button type="button" class="garage-swatch" data-color="#f59e0b" style="background:#f59e0b" title="Solar Amber"></button>
+            <button type="button" class="garage-swatch" data-color="#94a3b8" style="background:#94a3b8" title="Titanium Silver"></button>
+            <input id="garage-paint-picker" type="color" value="#dc2626" title="Custom Primary Color" />
+          </div>
+          <div class="garage-sub-label">Trim / Belly Pan / Caliper Color</div>
+          <div class="garage-swatch-row" id="garage-accent-swatches">
+            <button type="button" class="garage-swatch" data-accent="#dc2626" style="background:#dc2626" title="Red Trim"></button>
+            <button type="button" class="garage-swatch" data-accent="#be185d" style="background:#be185d" title="Magenta Trim"></button>
+            <button type="button" class="garage-swatch" data-accent="#d4a024" style="background:#d4a024" title="Gold Trim"></button>
+            <button type="button" class="garage-swatch" data-accent="#0284c7" style="background:#0284c7" title="Blue Trim"></button>
+            <button type="button" class="garage-swatch" data-accent="#22c55e" style="background:#22c55e" title="Green Trim"></button>
+            <button type="button" class="garage-swatch" data-accent="#ffffff" style="background:#ffffff" title="White Trim"></button>
+            <button type="button" class="garage-swatch" data-accent="#111419" style="background:#111419" title="Black Trim"></button>
+            <input id="garage-accent-picker" type="color" value="#dc2626" title="Custom Accent Color" />
+          </div>
+        </div>
+
+        <div class="garage-group" id="garage-bike-parts-group">
+          <div class="garage-group-title">🛠️ BIKE PARTS (খুলুন ও স্ট্রিট মডিফাই)</div>
+          <div class="garage-parts-grid" id="garage-bike-part-toggles">
+            <button type="button" class="garage-part-btn active" data-part-toggle="mirrors"><span>Mirrors</span><small>ON</small></button>
+            <button type="button" class="garage-part-btn active" data-part-toggle="backPanel"><span>Back Panel</span><small>ON</small></button>
+            <button type="button" class="garage-part-btn active" data-part-toggle="rearFender"><span>Rear Fender</span><small>ON</small></button>
+            <button type="button" class="garage-part-btn active" data-part-toggle="sareeGuard"><span>Saree Guard</span><small>ON</small></button>
+            <button type="button" class="garage-part-btn active" data-part-toggle="visor"><span>Visor / Cowl</span><small>ON</small></button>
+            <button type="button" class="garage-part-btn active" data-part-toggle="frontFender"><span>Front Fender</span><small>ON</small></button>
+          </div>
+          <div class="garage-sub-label">Front Fork Suspension</div>
+          <div class="garage-chip-row" id="garage-fork-row">
+            <button type="button" class="garage-chip active" data-fork="stock">Stock</button>
+            <button type="button" class="garage-chip" data-fork="gold_usd">Gold USD</button>
+            <button type="button" class="garage-chip" data-fork="stealth_black">Stealth Black</button>
+          </div>
+          <div class="garage-sub-label">Exhaust System</div>
+          <div class="garage-chip-row" id="garage-bike-exhaust-row">
+            <button type="button" class="garage-chip active" data-bike-exhaust="stock">Stock</button>
+            <button type="button" class="garage-chip" data-bike-exhaust="sc_project">SC Project</button>
+            <button type="button" class="garage-chip" data-bike-exhaust="removed">Removed</button>
+          </div>
+        </div>
+
+        <div class="garage-group hidden" id="garage-car-parts-group">
+          <div class="garage-group-title">🛠️ CAR BODY &amp; AERO (পার্টস মডিফাই)</div>
+          <div class="garage-parts-grid" id="garage-car-part-toggles">
+            <button type="button" class="garage-part-btn active" data-part-toggle="mirrors"><span>Side Mirrors</span><small>ON</small></button>
+            <button type="button" class="garage-part-btn" data-part-toggle="frontSplitter"><span>Carbon Splitter</span><small>OFF</small></button>
+          </div>
+          <div class="garage-sub-label" id="garage-car-doors-label">Doors Strip Mod</div>
+          <div class="garage-chip-row" id="garage-car-doors-row">
+            <button type="button" class="garage-chip active" data-car-doors="all">Full Doors</button>
+            <button type="button" class="garage-chip" data-car-doors="front_off">No Front</button>
+            <button type="button" class="garage-chip" data-car-doors="stripped">Stripped</button>
+          </div>
+          <div class="garage-sub-label">Rear Spoiler / GT Wing</div>
+          <div class="garage-chip-row" id="garage-car-spoiler-row">
+            <button type="button" class="garage-chip active" data-car-spoiler="stock">Stock</button>
+            <button type="button" class="garage-chip" data-car-spoiler="lip">Carbon Lip</button>
+            <button type="button" class="garage-chip" data-car-spoiler="gt_wing">GT Carbon Wing</button>
+          </div>
+          <div class="garage-sub-label">Exhaust Tips</div>
+          <div class="garage-chip-row" id="garage-car-exhaust-row">
+            <button type="button" class="garage-chip active" data-car-exhaust="stock">Stock</button>
+            <button type="button" class="garage-chip" data-car-exhaust="dual_ti">Dual Titanium</button>
+          </div>
+        </div>
+
+        <div class="garage-group">
+          <div class="garage-group-title">🛞 WHEEL RIMS (রিম কালার)</div>
+          <div class="garage-swatch-row" id="garage-rim-swatches">
+            <button type="button" class="garage-swatch" data-rim="#dce7f3" style="background:#dce7f3" title="Alloy Silver"></button>
+            <button type="button" class="garage-swatch" data-rim="#181b20" style="background:#181b20" title="Gloss Black"></button>
+            <button type="button" class="garage-swatch" data-rim="#d9a441" style="background:#d9a441" title="Bronze Gold"></button>
+            <button type="button" class="garage-swatch" data-rim="#f8fafc" style="background:#f8fafc" title="Racing White"></button>
+            <button type="button" class="garage-swatch" data-rim="#dc2626" style="background:#dc2626" title="Red Sport"></button>
+            <button type="button" class="garage-swatch" data-rim="#0284c7" style="background:#0284c7" title="Electric Blue"></button>
+          </div>
+        </div>
+
+        <div class="garage-group">
+          <div class="garage-group-title">⚡ ENGINE &amp; TURBO (পারফরম্যান্স)</div>
+          <div class="garage-chip-row" id="garage-engine-row">
+            <button type="button" class="garage-chip active" data-engine="0">Stock</button>
+            <button type="button" class="garage-chip" data-engine="1">Street</button>
+            <button type="button" class="garage-chip" data-engine="2">Sport</button>
+            <button type="button" class="garage-chip" data-engine="3">Race</button>
+          </div>
+          <div class="garage-chip-row" id="garage-turbo-row" style="margin-top:6px;">
+            <button type="button" class="garage-chip active" data-turbo="0">No Turbo</button>
+            <button type="button" class="garage-chip" data-turbo="1">Turbo Stg 1</button>
+            <button type="button" class="garage-chip" data-turbo="2">Twin Turbo</button>
+          </div>
+        </div>
+
+        <div class="garage-group">
+          <div class="garage-group-title">📐 STANCE &amp; LIGHTS (স্ট্যান্স ও নিয়ন)</div>
+          <div class="garage-chip-row" id="garage-stance-row">
+            <button type="button" class="garage-chip active" data-stance="0">Stock Height</button>
+            <button type="button" class="garage-chip" data-stance="1">Lowered</button>
+            <button type="button" class="garage-chip" data-stance="2">Slammed</button>
+          </div>
+          <div class="garage-chip-row" id="garage-headlight-row" style="margin-top:6px;">
+            <button type="button" class="garage-chip active" data-hl="#fff5e0">Warm White</button>
+            <button type="button" class="garage-chip" data-hl="#7dd3fc">Xenon Blue</button>
+            <button type="button" class="garage-chip" data-hl="#fde047">Gold Fog</button>
+            <button type="button" class="garage-chip" data-hl="#f87171">Crimson</button>
+          </div>
+          <div class="garage-swatch-row" id="garage-neon-swatches" style="margin-top:6px;">
+            <button type="button" class="garage-chip active" data-neon="">Neon Off</button>
+            <button type="button" class="garage-swatch" data-neon="#22d3ee" style="background:#22d3ee" title="Cyan Neon"></button>
+            <button type="button" class="garage-swatch" data-neon="#ef4444" style="background:#ef4444" title="Red Neon"></button>
+            <button type="button" class="garage-swatch" data-neon="#22c55e" style="background:#22c55e" title="Green Neon"></button>
+            <button type="button" class="garage-swatch" data-neon="#a855f7" style="background:#a855f7" title="Purple Neon"></button>
+            <button type="button" class="garage-swatch" data-neon="#facc15" style="background:#facc15" title="Gold Neon"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="garage-cam-bar" id="garage-cam-row">
+        <span class="garage-cam-label">🎥 VIEW:</span>
+        <button type="button" class="garage-cam-btn active" data-garage-cam="threeQuarter">3/4 Full</button>
+        <button type="button" class="garage-cam-btn" data-garage-cam="side">Side</button>
+        <button type="button" class="garage-cam-btn" data-garage-cam="rear">Rear Tail</button>
+        <button type="button" class="garage-cam-btn" data-garage-cam="front">Front</button>
+      </div>
+
+      <div class="garage-footer">
+        <span>Drag 360° · Scroll Zoom</span>
+        <button id="garage-exit-btn" type="button" class="garage-exit-btn">DRIVE OUT [ESC]</button>
+      </div>
+    </aside>
+
     <dialog id="reference-modal">
       <div class="reference-topline"><div><p class="eyebrow">SOURCE MATERIAL</p><h2>Street View Reference</h2></div><button id="close-reference" type="button" aria-label="Close reference">×</button></div>
       <img src="./assets/reference-streetview.png" alt="Google Street View reference showing the house facade, gate and boundary wall" />
