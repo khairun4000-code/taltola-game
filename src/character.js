@@ -1742,9 +1742,8 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       computeHandlebarBasis(null, null);
     }
 
-    const inSign = isLeft ? 1 : -1;
-    // Slight ergonomic inward wrist turn (~8 deg) matching real clip-on / street handlebar hold
-    _hgX.copy(_barAxis).addScaledVector(_barFwd, -inSign * 0.14).normalize();
+    // Align knuckles cleanly along the grip without twisting inward into the switch pod
+    _hgX.copy(_barAxis);
     _hgZ.copy(_barUp).multiplyScalar(0.92).addScaledVector(_barFwd, 0.34);
     _hgZ.addScaledVector(_hgX, -_hgZ.dot(_hgX));
     if (_hgZ.lengthSq() < 1e-6) _hgZ.copy(_barUp);
@@ -1769,13 +1768,13 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     // Compact natural thumb proportions (eliminates oversized close-up Mixamo thumb silhouette in POV)
     th1.scale.setScalar(0.84);
     _inwardV.copy(_barAxis).multiplyScalar(isLeft ? 1 : -1);
-    // Aim Thumb1 -> Thumb2 -> Thumb3 -> Thumb4 cleanly inward onto the lower switch horn / starter button!
-    _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.058).addScaledVector(_barFwd, 0.010).addScaledVector(_barUp, 0.002);
+    // Aim Thumb1 -> Thumb2 -> Thumb3 -> Thumb4 cleanly over the switch pod rim onto the lower horn / starter button!
+    _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.042).addScaledVector(_barFwd, 0.008).addScaledVector(_barUp, 0.012);
     aimBoneTowardWorldPoint(th1, th2, _thumbTgt, 1.0);
-    _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.075).addScaledVector(_barFwd, 0.015).addScaledVector(_barUp, -0.009);
+    _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.062).addScaledVector(_barFwd, 0.014).addScaledVector(_barUp, -0.002);
     aimBoneTowardWorldPoint(th2, th3, _thumbTgt, 1.0);
     if (th4) {
-      _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.083).addScaledVector(_barFwd, 0.014).addScaledVector(_barUp, -0.015);
+      _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.072).addScaledVector(_barFwd, 0.014).addScaledVector(_barUp, -0.012);
       aimBoneTowardWorldPoint(th3, th4, _thumbTgt, 1.0);
     }
   }
@@ -1927,9 +1926,9 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (!gripL || !gripR || !leftArm || !leftForeArm || !leftHand || !rightArm || !rightForeArm || !rightHand) return { extraFwd: 0, extraYaw: 0 };
     computeHandlebarBasis(gripL, gripR);
 
-    // Match the clean elevated wrist posture (+4.0cm above bar, -3.4cm behind bar, +1.0cm inward) rotated with the turned handlebar!
-    _gripTgtL.copy(gripL).addScaledVector(_barFwd, -0.034).addScaledVector(_barUp, 0.040).addScaledVector(_barAxis, 0.010);
-    _gripTgtR.copy(gripR).addScaledVector(_barFwd, -0.034).addScaledVector(_barUp, 0.040).addScaledVector(_barAxis, -0.010);
+    // Position wrists cleanly out onto the rubber grips (+4.2cm above bar, -3.8cm behind bar, 1.8cm outward) rotated with the turned handlebar
+    _gripTgtL.copy(gripL).addScaledVector(_barFwd, -0.038).addScaledVector(_barUp, 0.042).addScaledVector(_barAxis, -0.018);
+    _gripTgtR.copy(gripR).addScaledVector(_barFwd, -0.038).addScaledVector(_barUp, 0.042).addScaledVector(_barAxis, 0.018);
 
     const getArmLength = (u, l, e) => {
       u.updateWorldMatrix(false, true);
