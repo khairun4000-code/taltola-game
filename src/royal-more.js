@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, cylinder, rodBetween } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { decorateCorridorPole } from './khulna-street-props.js';
 import { buildCNGAuto, buildEasybike } from './khulna-vehicles.js';
-import { buildHotelRoyalComplex } from './hotel-royal-complex.js';
+import { buildHotelRoyalWorld } from './hotel-royal-world.js';
 
 /**
  * ROYAL MORE / CHINGRI CHATTAR (খুলনা রয়্যালের মোড় · চিংড়ি চত্বর)
@@ -2939,7 +2939,7 @@ function buildKmpTrafficBox(staticG, dynamicG, bank, phys, x, z) {
  * Builds the complete Photo-Accurate, Ultra-Detailed, 60+ FPS Royal More District.
  */
 let royalBotanicalFoliage = null;
-export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, waterHub = null) {
+export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, waterHub = null, renderer = null) {
   royalBotanicalFoliage = botanicalFoliage;
   const root = new THREE.Group();
   root.name = 'KhulnaLandmark_RoyalMore';
@@ -2960,8 +2960,8 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
   // 3) KDA Avenue Royal Bengal Tiger Median (Photo S07)
   buildKdaTigerMedian(staticG, dynamicG, bank, phys);
 
-  // 4) 1:1 Photo-Accurate Hotel Royal International + Frontier/Fatima Twin Tower Complex (B01, B02, B06, B07, S03, S07, S10, U01)
-  buildHotelRoyalComplex(staticG, dynamicG, bank, phys);
+  // 4) Authentic 2026 Walkable 10-Story Hotel Royal International (Standalone 3D Podium + Rear Tower + Lift + Stairs)
+  const hotelRoyal = buildHotelRoyalWorld(root, renderer);
 
   // 5) Hotel Castle Salam — SSE Corner with Pink Frame, Blue Glazing & White Script Canopy (B03, S13, B08, S08)
   buildHotelCastleSalam(staticG, dynamicG, bank, phys);
@@ -3348,18 +3348,108 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
     staticG.add(mesh);
   }
 
-  const maxDistSq = 285 * 285;
+  // Keep animated fountain spray jets separate and batch all static emissive shop/sign/lamp meshes in dynamicG!
+  const jetsG = new THREE.Group();
+  root.add(jetsG);
+  dynamicG.updateWorldMatrix(true, true);
+  for (let i = 0; i < fountainJets.length; i++) {
+    jetsG.attach(fountainJets[i].mesh);
+  }
+  try {
+    mergeStaticMeshes(dynamicG);
+  } catch {}
+  dynamicG.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.matrixAutoUpdate = false;
+      obj.updateMatrix();
+    }
+  });
+
+  let maxDistSq = 285 * 285;
+  const royalReflectiveMats = [
+    bank.marbleWhite,
+    bank.blackGranite,
+    bank.glassCurtain,
+    bank.glassLobby,
+    bank.goldMetal,
+    bank.stainlessChrome,
+    bank.galvanizedPole,
+    bank.prawnChitin,
+    bank.aluminum,
+    bank.fountainWater,
+    bank.busGreen,
+    bank.busRed,
+    bank.carSilver,
+    bank.carNavy,
+  ].filter(Boolean);
+  const royalStaticMeshes = [];
+  staticG.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.userData._canCastShadow = obj.castShadow;
+      obj.userData._canReceiveShadow = obj.receiveShadow;
+      royalStaticMeshes.push(obj);
+    }
+  });
 
   return {
     root,
-    getGroundHeight: phys.getGroundHeight,
-    applyCollisions: phys.applyCollisions,
+    hotelRoyal,
+    liftController: hotelRoyal.liftController,
+    isInsideHotelRoyal: hotelRoyal.isInsideBuilding,
+    getHotelRoyalCeiling: hotelRoyal.getCeilingHeight,
+    getPrompt: hotelRoyal.getPrompt,
+    interact: hotelRoyal.interact,
+    getGroundHeight(pos, isGrounded = true, velY = 0) {
+      return Math.max(
+        phys.getGroundHeight(pos),
+        hotelRoyal.getGroundHeight(pos, isGrounded, velY),
+      );
+    },
+    applyCollisions(pos, radius = 0.34, footY = 0, isVehicle = false) {
+      phys.applyCollisions(pos, radius, footY);
+      hotelRoyal.applyCollisions(pos, radius, footY, isVehicle);
+    },
+    setQualityMode(q = 'high', softwareFast = false) {
+      const isLow = q === 'low';
+      const isUltra = q === 'ultra';
+      const dist = isLow ? 235 : (q === 'medium' ? 275 : (isUltra ? 335 : 295));
+      maxDistSq = dist * dist;
+      const castShad = !isLow && !softwareFast;
+      for (let i = 0; i < royalStaticMeshes.length; i++) {
+        const m = royalStaticMeshes[i];
+        m.castShadow = castShad && Boolean(m.userData._canCastShadow);
+        m.receiveShadow = !softwareFast && Boolean(m.userData._canReceiveShadow);
+      }
+      for (let i = 0; i < royalReflectiveMats.length; i++) {
+        const mat = royalReflectiveMats[i];
+        if (mat.isMeshPhysicalMaterial) {
+          if (mat.userData._origCC === undefined) mat.userData._origCC = mat.clearcoat || 0;
+          const wantCC = isUltra ? mat.userData._origCC : 0;
+          if (mat.clearcoat !== wantCC) {
+            mat.clearcoat = wantCC;
+            mat.needsUpdate = true;
+          }
+        }
+      }
+      hotelRoyal.setQualityMode(q, softwareFast);
+    },
+    setEnvironmentMap(envTex = null) {
+      for (let i = 0; i < royalReflectiveMats.length; i++) {
+        const mat = royalReflectiveMats[i];
+        if (mat.envMap !== envTex) {
+          mat.envMap = envTex;
+          mat.needsUpdate = true;
+        }
+      }
+      hotelRoyal.setEnvironmentMap(envTex);
+    },
     setNightFactor(nightFactor = 0) {
       const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
       for (let i = 0; i < bank.emissiveList.length; i++) {
         const item = bank.emissiveList[i];
         item.mat.emissiveIntensity = item.day + (item.night - item.day) * nf;
       }
+      hotelRoyal.setNightFactor(nf);
     },
     syncVisibility(playerPos) {
       if (!playerPos) return;
@@ -3367,10 +3457,12 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
       const dz = playerPos.z - ROYAL_MORE_CENTER.z;
       const want = dx * dx + dz * dz <= maxDistSq;
       if (root.visible !== want) root.visible = want;
+      if (want) hotelRoyal.syncInteriorVisibility(playerPos);
     },
     update(time, playerPos = null) {
       if (playerPos) this.syncVisibility(playerPos);
       if (!root.visible) return;
+      hotelRoyal.update(time, playerPos);
       for (let i = 0; i < fountainJets.length; i++) {
         const j = fountainJets[i];
         const s = 0.94 + Math.sin(time * 5.4 + j.phase) * 0.09;

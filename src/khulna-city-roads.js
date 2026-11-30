@@ -300,7 +300,7 @@ function createDrainGrateTex() {
  * across ALL 349 streets of Khulna City in only 8 merged static draw calls!
  */
 export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer, skySystem, shaderUniforms, isInWaterFn) {
-  const maxAniso = renderer ? Math.min(12, renderer.capabilities.getMaxAnisotropy()) : 8;
+  const maxAniso = renderer ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
   const envTex = skySystem?.getEnvTexture?.() || null;
 
   // 1. Create Dry Circuit-House-Maidan & Rupsha Bridge Unified Asphalt, Curb, Hex-Paver & Crosswalk Materials
@@ -972,7 +972,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     return 0;
   }
 
-  function setQualityMode(qualityMode = 'high') {
+  function setQualityMode(qualityMode = 'high', softwareFast = false) {
     const isLow = qualityMode === 'low';
     const nextEnv = isLow ? null : (skySystem?.getEnvTexture?.() || null);
     for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, drainGrateMat]) {
@@ -981,7 +981,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
         m.needsUpdate = true;
       }
     }
-    const nextAniso = isLow ? 4 : (qualityMode === 'medium' ? Math.min(8, maxAniso) : maxAniso);
+    const nextAniso = softwareFast ? 1 : (isLow ? 2 : (qualityMode === 'medium' ? Math.min(8, maxAniso) : maxAniso));
     for (const t of [majorTex, midTex, laneTex, apronTex, hexPaverTex, curbStripedTex]) {
       if (t.anisotropy !== nextAniso) {
         t.anisotropy = nextAniso;

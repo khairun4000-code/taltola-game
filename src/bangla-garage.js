@@ -1326,6 +1326,20 @@ export function buildBangladeshiGarage(parent, options = {}) {
   }
 
   function update(timeSec = 0, allowed = true, cameraPos = null, inShowroom = false) {
+    let distSq = 0;
+    if (cameraPos) {
+      const dx = cameraPos.x - bayWorldCenter.x;
+      const dz = cameraPos.z - bayWorldCenter.z;
+      distSq = dx * dx + dz * dz;
+    }
+    const wantVis = !cameraPos || inShowroom || distSq <= 240 * 240;
+    if (group.visible !== wantVis) group.visible = wantVis;
+    if (!wantVis) {
+      if (bayKeyLight.visible) bayKeyLight.visible = false;
+      if (benchLight.visible) benchLight.visible = false;
+      return;
+    }
+
     ceilingFan.rotation.y = timeSec * 4.2;
     const pulse = 0.45 + 0.35 * Math.sin(timeSec * 3.4);
     bayLedMat.color.setHex(allowed ? 0x22c55e : 0xef4444);
@@ -1334,13 +1348,9 @@ export function buildBangladeshiGarage(parent, options = {}) {
     bayGuideMat.color.setHex(allowed ? 0x22c55e : 0xef4444);
     bayGuideMat.opacity = 0.24 + pulse * 0.20;
 
-    let distSq = 0;
-    if (cameraPos) {
-      const dx = cameraPos.x - bayWorldCenter.x;
-      const dz = cameraPos.z - bayWorldCenter.z;
-      distSq = dx * dx + dz * dz;
-    }
     if (!cameraPos || distSq < 46 * 46 || inShowroom) {
+      if (!bayKeyLight.visible) bayKeyLight.visible = true;
+      if (!benchLight.visible) benchLight.visible = true;
       const atten = cameraPos ? THREE.MathUtils.clamp(1.0 - (Math.sqrt(distSq) - 18) / 28, 0.25, 1.0) : 1.0;
       const boost = inShowroom ? 1.28 : (0.92 + curNightFactor * 0.48);
       bayKeyLight.intensity = 10.5 * boost * atten;
@@ -1348,6 +1358,8 @@ export function buildBangladeshiGarage(parent, options = {}) {
     } else {
       bayKeyLight.intensity = 0;
       benchLight.intensity = 0;
+      if (bayKeyLight.visible) bayKeyLight.visible = false;
+      if (benchLight.visible) benchLight.visible = false;
     }
   }
 

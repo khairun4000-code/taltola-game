@@ -934,10 +934,10 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     cityRoads.setNightFactor(nf);
   }
 
-  function setQualityMode(qualityMode) {
+  function setQualityMode(qualityMode, softwareFast = false) {
     const isLow = qualityMode === 'low';
-    cityBuildings.setQualityMode(qualityMode);
-    cityRoads.setQualityMode(qualityMode);
+    cityBuildings.setQualityMode(qualityMode, softwareFast);
+    cityRoads.setQualityMode(qualityMode, softwareFast);
     for (const wm of waterMeshes) {
       const targetMat = wm.userData.waterMat || (isLow ? waterLowMat : (waterShaderMat || waterLowMat));
       if (wm.material !== targetMat) wm.material = targetMat;

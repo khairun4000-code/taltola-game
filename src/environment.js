@@ -525,17 +525,18 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null) {
       traffic.setNightFactor(nf);
       m.setNightFactor?.(nf);
     },
-    setQualityMode(qualityMode) {
+    setQualityMode(qualityMode, softwareFast = false) {
       waterHub.setQualityMode(qualityMode);
       waterSystem.setQualityMode(qualityMode);
-      city.setQualityMode?.(qualityMode);
-      landmarks.setQualityMode?.(qualityMode);
+      city.setQualityMode?.(qualityMode, softwareFast);
+      landmarks.setQualityMode?.(qualityMode, softwareFast);
       botanicalFoliage.setQualityMode?.(qualityMode);
       wildlife.setQualityMode?.(qualityMode);
       traffic.setVisible?.(true);
     },
     setEnvironmentMap(envTex) {
       city.setEnvironmentMap?.(envTex);
+      landmarks.setEnvironmentMap?.(envTex);
       traffic.setEnvironmentMap?.(envTex);
     },
     setFogBounds(near, far) {

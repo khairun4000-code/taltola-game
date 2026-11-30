@@ -823,7 +823,7 @@ function addArchitecturalWindowBay(parent, mats, pos, width, height, rotY = 0, w
  * MAIN STANDALONE BUILDER: buildHotelRoyalStandalone3D()
  * ========================================================================== */
 
-export function buildHotelRoyalStandalone3D() {
+export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
   const root = new THREE.Group();
   root.name = 'HotelRoyalInternational_Khulna_2026_Photorealistic';
 
@@ -977,7 +977,16 @@ export function buildHotelRoyalStandalone3D() {
   /* ==========================================================================
    * 1. EXTERIOR FORECOURT, STONE CASCADING FOUNTAIN, ACCORDION GATE & HERLAN SHOWROOM
    * ======================================================================== */
-  box(exteriorG, [54.0, 0.16, 60.0], [-2.0, -0.08, -5.0], mats.paver, { uvScale: 10.0, castShadow: false });
+  if (inWorld) {
+    // Exact road-respecting compound & semicircular forecourt paver deck (flush with 0.16m Royal More sidewalks, zero road overlap!)
+    box(exteriorG, [30.2, 0.16, 26.2], [-1.6, 0.08, 2.8], mats.paver, { uvScale: 6.5, castShadow: false });
+    box(exteriorG, [23.2, 0.16, 18.8], [-5.2, 0.08, -18.8], mats.paver, { uvScale: 5.0, castShadow: false });
+    // Smooth sloped entrance driveway apron meeting Royal More asphalt cleanly at z = +16.3
+    const rampMesh = box(exteriorG, [10.4, 0.12, 1.2], [0.0, 0.05, 16.2], mats.paver, { uvScale: 2.2, castShadow: false });
+    rampMesh.rotation.x = 0.11;
+  } else {
+    box(exteriorG, [54.0, 0.16, 60.0], [-2.0, -0.08, -5.0], mats.paver, { uvScale: 10.0, castShadow: false });
+  }
 
   box(exteriorG, [6.2, 1.45, 1.4], [-7.4, 0.72, 13.8], mats.stoneWall, { uvScale: 2.0 });
   box(exteriorG, [5.6, 0.52, 1.15], [-7.4, 0.26, 14.9], mats.stoneWall);
@@ -1339,17 +1348,28 @@ export function buildHotelRoyalStandalone3D() {
       box(towerShellG, [0.28, 0.24, twD + 0.36], [twX1 + 0.08, fy, twCZ], mats.towerWhite);
     }
 
-    // 1) FRONT (+Z) WALL (x = -9.6..+5.8, width 15.4m above Podium) with 4 Real Recessed Windows
+    // 1) FRONT (+Z) WALL (x = -9.6..+5.8, width 15.4m above Podium) with 4 Real Recessed Windows (+ Walkable 4F Terrace Door at x = +1.7..+3.9!)
     if (f >= 3) {
-      box(towerShellG, [15.4, sillH, 0.34], [-1.9, fy + sillH * 0.5, twZ1], mats.towerTaupe);
+      if (f === 3) {
+        // Leave x = +1.7..+3.9 open down to floor slab (y = 11.65m) so player can walk out onto Podium Roof Terrace!
+        box(towerShellG, [11.3, sillH, 0.34], [-3.95, fy + sillH * 0.5, twZ1], mats.towerTaupe);
+        box(towerShellG, [1.9, sillH, 0.34], [4.85, fy + sillH * 0.5, twZ1], mats.towerTaupe);
+        box(towerShellG, [0.14, winH + sillH, 0.38], [1.7, fy + (winH + sillH) * 0.5, twZ1], mats.warmWood);
+        box(towerShellG, [0.14, winH + sillH, 0.38], [3.9, fy + (winH + sillH) * 0.5, twZ1], mats.warmWood);
+      } else {
+        box(towerShellG, [15.4, sillH, 0.34], [-1.9, fy + sillH * 0.5, twZ1], mats.towerTaupe);
+      }
       box(towerShellG, [15.4, headH, 0.34], [-1.9, nextY - headH * 0.5, twZ1], mats.towerTaupe);
       for (const [px0, px1] of [[-9.6, -8.5], [-5.9, -4.7], [-2.1, -0.9], [1.7, 2.9], [5.1, 5.8]]) {
+        if (f === 3 && px0 === 1.7) continue;
         box(towerShellG, [px1 - px0, winH, 0.34], [(px0 + px1) * 0.5, winCY, twZ1], mats.towerTaupe);
       }
       addArchitecturalWindowBay(towerShellG, mats, [-7.2, winCY, twZ1], 2.6, winH, 0, f % 2 === 1);
       addArchitecturalWindowBay(towerShellG, mats, [-3.4, winCY, twZ1], 2.6, winH, 0, false);
       addArchitecturalWindowBay(towerShellG, mats, [0.4, winCY, twZ1], 2.6, winH, 0, f % 2 === 0);
-      addArchitecturalWindowBay(towerShellG, mats, [4.0, winCY, twZ1], 2.2, winH, 0, false);
+      if (f !== 3) {
+        addArchitecturalWindowBay(towerShellG, mats, [4.0, winCY, twZ1], 2.2, winH, 0, false);
+      }
     }
 
     // 2) LEFT (-X, KDA AVENUE) WALL — Walkable Cantilevered Balconies on Floors 4–10
@@ -1688,6 +1708,7 @@ export function buildHotelRoyalStandalone3D() {
     interiorG,
     towerShellG,
     towerIntG,
+    mats,
     setCutaway(enabled) {
       exteriorG.visible = !enabled;
       towerShellG.visible = !enabled;

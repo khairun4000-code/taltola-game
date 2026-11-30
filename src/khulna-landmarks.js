@@ -1574,7 +1574,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   const circuitHouseMaidan = buildKhulnaCircuitHouseMaidan(group, m, renderer);
   const judgeCourt = buildKhulnaJudgeCourt(group, m, renderer);
   const aliaMadrasah = buildAliaMadrasahDistrict(group, m, waterHub);
-  const royalMore = buildRoyalMoreDistrict(group, m, botanicalFoliage, waterHub);
+  const royalMore = buildRoyalMoreDistrict(group, m, botanicalFoliage, waterHub, renderer);
   const ptiMore = buildPtiMoreDistrict(group, m);
   const satrastaMore = buildSatrastaMoreDistrict(group, m, botanicalFoliage);
   const kjaCorridor = buildKjaCorridorDistrict(group, m, botanicalFoliage);
@@ -1603,12 +1603,17 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     hajiKaborkhana.syncVisibility(playerPos);
   }
 
-  function setQualityMode(q = 'medium') {
-    const d = q === 'low' ? 260 : (q === 'medium' ? 350 : (q === 'high' ? 430 : 510));
+  function setQualityMode(q = 'medium', softwareFast = false) {
+    const d = q === 'low' ? 250 : (q === 'medium' ? 350 : (q === 'high' ? 430 : 520));
     circuitHadisSlice.maxDistSq = d * d;
     circuitHouse.setQualityMode?.(q);
     circuitHouseMaidan.setQualityMode?.(q);
     judgeCourt.setQualityMode?.(q);
+    royalMore.setQualityMode?.(q, softwareFast);
+  }
+
+  function setEnvironmentMap(envTex = null) {
+    royalMore.setEnvironmentMap?.(envTex);
   }
 
   return {
@@ -1623,8 +1628,9 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     kjaCorridor,
     hajiKaborkhana,
     setQualityMode,
+    setEnvironmentMap,
     syncVisibility,
-    getGroundHeight(pos) {
+    getGroundHeight(pos, isGrounded = true, velY = 0) {
       let hadisY = 0;
       // Walkable Shaheed Hadis Park Grounds (y=0.28m), Elevated Shaheed Minar Island (y=0.55m) & 6 Stairs up to Podium (y=1.63m)
       if (pos && pos.x >= -377 && pos.x <= -269 && pos.z >= -961 && pos.z <= -838) {
@@ -1655,8 +1661,8 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
         circuitHouse.getGroundHeight?.(pos) ?? 0,
         circuitHouseMaidan.getGroundHeight?.(pos) ?? 0,
         judgeCourt.getGroundHeight?.(pos) ?? 0,
-        aliaMadrasah.getGroundHeight?.(pos) ?? 0,
-        royalMore.getGroundHeight?.(pos) ?? 0,
+        aliaMadrasah.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
+        royalMore.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         ptiMore.getGroundHeight?.(pos) ?? 0,
         satrastaMore.getGroundHeight?.(pos) ?? 0,
         kjaCorridor.getGroundHeight?.(pos) ?? 0,
@@ -1685,7 +1691,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       circuitHouseMaidan.applyCollisions?.(pos, radius, footY, isVehicle);
       judgeCourt.applyCollisions?.(pos, radius, footY, isVehicle);
       aliaMadrasah.applyCollisions?.(pos, radius, footY, isVehicle);
-      royalMore.applyCollisions?.(pos, radius, footY);
+      royalMore.applyCollisions?.(pos, radius, footY, isVehicle);
       ptiMore.applyCollisions?.(pos, radius, footY);
       satrastaMore.applyCollisions?.(pos, radius, footY);
       kjaCorridor.applyCollisions?.(pos, radius, footY);

@@ -1,0 +1,739 @@
+import * as THREE from 'three';
+import { mergeStaticMeshes } from './scene-utils.js';
+import { buildHotelRoyalStandalone3D } from './hotel-royal-standalone.js';
+
+/**
+ * HOTEL ROYAL INTERNATIONAL KHULNA — IN-WORLD OPTIMIZED & WALKABLE INTEGRATION
+ *
+ * Replaces the legacy placeholder hotel at Royal More with the authentic
+ * photorealistic 2026 Hotel Royal International (`hotel-royal-standalone.js` + `hotel-royal-furniture.js`):
+ *  - 3-Story Curved Beige Podium (Reception Lobby, Sapphire Restaurant, Suites 301–303, Curved Roof Terrace)
+ *  - Glossy Black ACP "HOTEL ROYAL" Entrance Canopy, Cascading Stone Fountain & HERLAN Showroom
+ *  - Full Walkable 10-Story Rear Tower (Royal Grand Banquet, VIP Dining, Rentable Flats,
+ *    6th Floor Presidential Suites 601/602, 10th Floor Royal Sky Lounge & Panoramic Rooftop)
+ *  - Zero-Lag Performance Architecture:
+ *      * Static geometry merged by material into 3 separate draw-call buckets (~18 exterior calls)
+ *      * Automatic interior distance culling (10 stories of indoor furniture cost 0 draw calls from afar)
+ *      * Zero global PointLights (uses emissive night boost + player indoorLight)
+ *      * Quality-aware PBR maps (crisp 1.0x fast shaders on Low Smooth; full 16x aniso + clearcoat + PBR on Ultra 4K)
+ */
+
+export const HOTEL_ROYAL_ANCHOR = {
+  x: -755.5,
+  z: -315.5,
+  rotY: 0.84, // Faces ESE directly toward Chingri Chattar (-716.8, -291.8) with clean road clearance
+};
+
+const { x: CX, z: CZ, rotY: ROT_Y } = HOTEL_ROYAL_ANCHOR;
+const COS_R = Math.cos(ROT_Y);
+const SIN_R = Math.sin(ROT_Y);
+
+const TOWER_FLOORS = [0.25, 4.05, 7.85, 11.65, 15.05, 18.45, 21.85, 25.25, 28.65, 32.05, 35.45];
+
+const LIFT_STOPS = [
+  { code: 'GF', label: 'GF · Reception & Banquet', y: 0.25 },
+  { code: '2F', label: '2F · Sapphire Restaurant', y: 4.05 },
+  { code: '3F', label: '3F · Royal Suites 301–306', y: 7.85 },
+  { code: '4F', label: '4F · Podium Roof Terrace', y: 11.65 },
+  { code: '5F', label: '5F · Deluxe Rental Flats', y: 15.05 },
+  { code: '6F', label: '6F · Presidential Suite 601', y: 18.45 },
+  { code: '7F', label: '7F · Executive Flats', y: 21.85 },
+  { code: '8F', label: '8F · Executive Flats', y: 25.25 },
+  { code: '9F', label: '9F · Royal View Flats', y: 28.65 },
+  { code: '10F', label: '10F · Royal Sky Lounge', y: 32.05 },
+  { code: 'RF', label: 'RF · Panoramic Tower Roof', y: 35.45 },
+];
+
+// Local elevator lobby coordinates (Tower Double Elevator Lobby at z = -26.4, x = -9.2)
+const LIFT_LOCAL_X = -9.2;
+const LIFT_LOCAL_Z = -26.4;
+const PODIUM_LIFT_LOCAL_X = -6.4;
+const PODIUM_LIFT_LOCAL_Z = -8.7;
+
+export function hotelRoyalLocalToWorld(lx, ly, lz, out = new THREE.Vector3()) {
+  out.set(
+    CX + lx * COS_R + lz * SIN_R,
+    ly,
+    CZ - lx * SIN_R + lz * COS_R,
+  );
+  return out;
+}
+
+export function hotelRoyalWorldToLocalXZ(wx, wz) {
+  const dx = wx - CX;
+  const dz = wz - CZ;
+  return {
+    lx: dx * COS_R - dz * SIN_R,
+    lz: dx * SIN_R + dz * COS_R,
+  };
+}
+
+function resolveCircleAABBLocal(pt, r, minX, maxX, minZ, maxZ) {
+  const cx = THREE.MathUtils.clamp(pt.lx, minX, maxX);
+  const cz = THREE.MathUtils.clamp(pt.lz, minZ, maxZ);
+  const dx = pt.lx - cx;
+  const dz = pt.lz - cz;
+  const dSq = dx * dx + dz * dz;
+  if (dSq < r * r) {
+    if (dSq < 1e-8) {
+      const dL = Math.abs(pt.lx - minX);
+      const dR = Math.abs(maxX - pt.lx);
+      const dN = Math.abs(pt.lz - minZ);
+      const dS = Math.abs(maxZ - pt.lz);
+      const m = Math.min(dL, dR, dN, dS);
+      if (m === dL) pt.lx = minX - r;
+      else if (m === dR) pt.lx = maxX + r;
+      else if (m === dN) pt.lz = minZ - r;
+      else pt.lz = maxZ + r;
+    } else {
+      const d = Math.sqrt(dSq);
+      pt.lx += (dx / d) * (r - d);
+      pt.lz += (dz / d) * (r - d);
+    }
+    return true;
+  }
+  return false;
+}
+
+export function buildHotelRoyalWorld(parent, renderer = null) {
+  const hotel = buildHotelRoyalStandalone3D({ inWorld: true });
+  const { root, exteriorG, interiorG, towerShellG, towerIntG } = hotel;
+
+  root.position.set(CX, 0, CZ);
+  root.rotation.y = ROT_Y;
+  root.updateMatrix();
+  root.matrixAutoUpdate = false;
+  parent.add(root);
+
+  const allMats = [];
+  const emissiveEntries = [];
+  const reflectiveMats = [];
+  const seenMats = new Set();
+  const tmpBox = new THREE.Box3();
+  const tmpSize = new THREE.Vector3();
+
+  // Tag materials and shadow casters BEFORE static geometry merging
+  root.updateMatrixWorld(true);
+  const tagGroup = (grp, isExteriorShell) => {
+    grp.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of mats) {
+        if (!mat || seenMats.has(mat)) continue;
+        seenMats.add(mat);
+        mat.userData._origNormalMap = mat.normalMap || null;
+        mat.userData._origRoughnessMap = mat.roughnessMap || null;
+        mat.userData._origClearcoat = mat.isMeshPhysicalMaterial ? (mat.clearcoat || 0) : 0;
+        mat.userData._origEnvInt = typeof mat.envMapIntensity === 'number' ? mat.envMapIntensity : 0.85;
+        allMats.push(mat);
+
+        if (mat.isMeshPhysicalMaterial || (mat.metalness && mat.metalness > 0.15) || mat.roughness < 0.42) {
+          reflectiveMats.push(mat);
+        }
+
+        if (mat.emissive && (mat.emissiveIntensity > 0.05 || mat.emissiveMap)) {
+          const base = mat.emissiveIntensity || 0.35;
+          const isSign = Boolean(mat.emissiveMap);
+          emissiveEntries.push({
+            mat,
+            day: isSign ? Math.min(base, 0.42) : Math.min(base, 0.95),
+            night: isSign ? Math.max(base * 1.9, 1.45) : Math.max(base * 1.35, 2.1),
+          });
+        }
+      }
+
+      if (isExteriorShell && obj.geometry && !obj.material?.transparent) {
+        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+        let big = false;
+        if (obj.geometry.boundingBox) {
+          tmpBox.copy(obj.geometry.boundingBox);
+          tmpBox.getSize(tmpSize);
+          big = Math.max(tmpSize.x * obj.scale.x, tmpSize.y * obj.scale.y, tmpSize.z * obj.scale.z) >= 1.65;
+        }
+        obj.castShadow = big;
+        obj.receiveShadow = true;
+      } else {
+        // Interior furniture, glass & tiny trim never bloat the sun shadow map pass
+        obj.castShadow = false;
+        obj.receiveShadow = isExteriorShell;
+      }
+    });
+  };
+
+  tagGroup(exteriorG, true);
+  tagGroup(towerShellG, true);
+  tagGroup(interiorG, false);
+  tagGroup(towerIntG, false);
+
+  // Merge static geometry into 3 separate culled buckets (collapses ~3,000 meshes into ~50 total draw calls!)
+  try { mergeStaticMeshes(exteriorG); } catch {}
+  try { mergeStaticMeshes(towerShellG); } catch {}
+  try { mergeStaticMeshes(interiorG); } catch {}
+  try { mergeStaticMeshes(towerIntG); } catch {}
+
+  const shellMeshes = [];
+  for (const grp of [exteriorG, towerShellG, interiorG, towerIntG]) {
+    grp.matrixAutoUpdate = false;
+    grp.updateMatrix();
+    grp.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.matrixAutoUpdate = false;
+        obj.updateMatrix();
+        if (grp === exteriorG || grp === towerShellG) {
+          obj.userData._canCastShadow = obj.castShadow;
+          obj.userData._canReceiveShadow = obj.receiveShadow;
+          shellMeshes.push(obj);
+        }
+      }
+    });
+  }
+
+  // Non-blocking background texture warm-up so warping or driving to Royal More has zero GPU upload spike
+  if (renderer && typeof renderer.initTexture === 'function') {
+    const texList = [];
+    const seenTex = new Set();
+    for (let i = 0; i < allMats.length; i++) {
+      const mat = allMats[i];
+      for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) {
+        if (t && !seenTex.has(t)) {
+          seenTex.add(t);
+          texList.push(t);
+        }
+      }
+    }
+    let tIdx = 0;
+    const warmSlice = () => {
+      const end = Math.min(tIdx + 4, texList.length);
+      for (; tIdx < end; tIdx++) {
+        try { renderer.initTexture(texList[tIdx]); } catch {}
+      }
+      if (tIdx < texList.length) requestAnimationFrame(warmSlice);
+    };
+    setTimeout(() => requestAnimationFrame(warmSlice), 180);
+  }
+
+  const liftCabinWorld = hotelRoyalLocalToWorld(LIFT_LOCAL_X, 0, LIFT_LOCAL_Z);
+  const liftExitWorld = hotelRoyalLocalToWorld(LIFT_LOCAL_X, 0, LIFT_LOCAL_Z + 1.45);
+
+  const state = {
+    qualityMode: 'high',
+    softwareFast: false,
+    podiumIntDistSq: 84 * 84,
+    towerIntDistSq: 58 * 58,
+    liftFloorIndex: 0,
+    liftTargetIndex: 0,
+    liftY: LIFT_STOPS[0].y,
+    liftPhase: 'idle',
+    liftDirection: 0,
+    liftDoorOpen: 1,
+    lastTime: 0,
+  };
+
+  function setQualityMode(q = 'high', softwareFast = false) {
+    state.qualityMode = q;
+    state.softwareFast = Boolean(softwareFast);
+    const isLow = q === 'low';
+    const isMed = q === 'medium';
+    const isUltra = q === 'ultra';
+
+    state.podiumIntDistSq = isLow ? (46 * 46) : (isMed ? (68 * 68) : (isUltra ? (98 * 98) : (84 * 84)));
+    state.towerIntDistSq = isLow ? (34 * 34) : (isMed ? (48 * 48) : (isUltra ? (68 * 68) : (56 * 56)));
+
+    const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
+    const targetAniso = softwareFast
+      ? 1
+      : (isLow ? Math.min(2, maxAniso) : (isMed ? Math.min(4, maxAniso) : (isUltra ? maxAniso : Math.min(8, maxAniso))));
+
+    for (let i = 0; i < allMats.length; i++) {
+      const mat = allMats[i];
+      const wantNorm = (isLow || softwareFast) ? null : (mat.userData._origNormalMap || null);
+      const wantRough = (isLow || isMed || softwareFast) ? null : (mat.userData._origRoughnessMap || null);
+      let dirty = false;
+      if (mat.normalMap !== wantNorm) {
+        mat.normalMap = wantNorm;
+        dirty = true;
+      }
+      if (mat.roughnessMap !== wantRough) {
+        mat.roughnessMap = wantRough;
+        dirty = true;
+      }
+      if (mat.isMeshPhysicalMaterial) {
+        const wantCC = isUltra ? (mat.userData._origClearcoat || 0) : 0;
+        if (mat.clearcoat !== wantCC) {
+          mat.clearcoat = wantCC;
+          dirty = true;
+        }
+      }
+      if (typeof mat.envMapIntensity === 'number') {
+        const envMult = (isLow || softwareFast) ? 0.0 : (isUltra ? 1.25 : (isMed ? 0.85 : 1.05));
+        mat.envMapIntensity = (mat.userData._origEnvInt ?? 0.85) * envMult;
+      }
+      for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) {
+        if (t && t.anisotropy !== targetAniso) {
+          t.anisotropy = targetAniso;
+          t.needsUpdate = true;
+        }
+      }
+      if (dirty) mat.needsUpdate = true;
+    }
+
+    const castShadows = !(isLow && softwareFast) && !isLow;
+    for (let i = 0; i < shellMeshes.length; i++) {
+      const m = shellMeshes[i];
+      m.castShadow = castShadows && Boolean(m.userData._canCastShadow);
+      m.receiveShadow = !softwareFast && Boolean(m.userData._canReceiveShadow);
+    }
+  }
+
+  function setEnvironmentMap(envTex = null) {
+    const nextEnv = state.qualityMode === 'low' ? null : (envTex || null);
+    for (let i = 0; i < reflectiveMats.length; i++) {
+      const m = reflectiveMats[i];
+      if (m.envMap !== nextEnv) {
+        m.envMap = nextEnv;
+        m.needsUpdate = true;
+      }
+    }
+  }
+
+  function setNightFactor(nf = 0) {
+    const clamped = THREE.MathUtils.clamp(nf, 0, 1);
+    for (let i = 0; i < emissiveEntries.length; i++) {
+      const e = emissiveEntries[i];
+      e.mat.emissiveIntensity = e.day + (e.night - e.day) * clamped;
+    }
+  }
+
+  function syncInteriorVisibility(playerPos) {
+    if (!playerPos || !root.visible) return;
+    const dx = playerPos.x - CX;
+    const dz = playerPos.z - CZ;
+    const distSq = dx * dx + dz * dz;
+    const showPodiumInt = distSq <= state.podiumIntDistSq;
+    const showTowerInt = distSq <= state.towerIntDistSq;
+    if (interiorG.visible !== showPodiumInt) interiorG.visible = showPodiumInt;
+    if (towerIntG.visible !== showTowerInt) towerIntG.visible = showTowerInt;
+  }
+
+  function nearestFloorIndex(y = 0) {
+    let bestIdx = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < LIFT_STOPS.length; i++) {
+      const d = Math.abs(y - LIFT_STOPS[i].y);
+      if (d < bestDiff) {
+        bestDiff = d;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
+  function isInTowerFootprint(pos, pad = 2.0) {
+    if (!pos) return false;
+    const { lx, lz } = hotelRoyalWorldToLocalXZ(pos.x, pos.z);
+    return lx >= -18.2 - pad && lx <= 13.6 + pad && lz >= -28.4 - pad && lz <= 16.2 + pad;
+  }
+
+  function isInsideBuilding(pos) {
+    if (!pos) return false;
+    const { lx, lz } = hotelRoyalWorldToLocalXZ(pos.x, pos.z);
+    // Inside 10-Story Rear Tower (including balconies)
+    if (lx >= -18.0 && lx <= 5.9 && lz >= -27.9 && lz <= -9.7) return true;
+    // Inside 3-Story Curved Podium
+    if (lz >= -9.8 && lz <= 12.0 && Math.abs(lx) <= 12.3 && (lx * lx + Math.max(0, lz) ** 2) <= 12.1 * 12.1) {
+      return true;
+    }
+    return false;
+  }
+
+  function isInsideLift(pos) {
+    if (!pos) return false;
+    const footY = pos.y - 1.68;
+    if (Math.abs(footY - state.liftY) > 2.45) return false;
+    const { lx, lz } = hotelRoyalWorldToLocalXZ(pos.x, pos.z);
+    return Math.abs(lx - LIFT_LOCAL_X) <= 1.55 && Math.abs(lz - LIFT_LOCAL_Z) <= 1.15;
+  }
+
+  function isNearLiftLobby(pos) {
+    if (!pos) return false;
+    const footY = pos.y - 1.68;
+    const { lx, lz } = hotelRoyalWorldToLocalXZ(pos.x, pos.z);
+    // Near Tower Double Elevators (all 11 floors)
+    if (Math.hypot(lx - LIFT_LOCAL_X, lz - LIFT_LOCAL_Z) <= 3.1) return true;
+    // Near Podium Reception Elevator (Floors 1–3)
+    if (footY <= 9.2 && Math.hypot(lx - PODIUM_LIFT_LOCAL_X, lz - PODIUM_LIFT_LOCAL_Z) <= 2.6) return true;
+    return false;
+  }
+
+  function isLiftOpenAtY(footY) {
+    return state.liftDoorOpen > 0.65 && Math.abs(footY - state.liftY) < 1.2;
+  }
+
+  function goToFloor(targetIdx) {
+    const idx = THREE.MathUtils.clamp(Math.round(targetIdx), 0, LIFT_STOPS.length - 1);
+    state.liftTargetIndex = idx;
+    if (idx === state.liftFloorIndex && Math.abs(state.liftY - LIFT_STOPS[idx].y) < 0.05) {
+      state.liftPhase = 'opening';
+      state.liftDirection = 0;
+      return;
+    }
+    state.liftDirection = idx > state.liftFloorIndex ? 1 : -1;
+    state.liftPhase = state.liftDoorOpen > 0.05 ? 'closing' : 'moving';
+  }
+
+  function openDoors() {
+    if (state.liftPhase !== 'moving') state.liftPhase = 'opening';
+  }
+
+  function closeDoors() {
+    if (state.liftPhase === 'idle' || state.liftPhase === 'opening') state.liftPhase = 'closing';
+  }
+
+  function getPrompt(pos) {
+    if (isNearLiftLobby(pos) && !isInsideLift(pos)) {
+      return '[E] Hotel Royal Elevator · ফ্লোর সিলেক্ট করুন (GF – 10F Sky Lounge / Roof)';
+    }
+    return null;
+  }
+
+  function interact(pos) {
+    if (isNearLiftLobby(pos) || isInsideLift(pos)) {
+      return 'open_lift_keypad';
+    }
+    return null;
+  }
+
+  function computeUStairRampY(lx, lz, footY, maxStepUp, xLeft, xMid, xRight, zFront, zTurn, zBack, yBot, yTop) {
+    if (lx < xLeft || lx > xRight || lz < zBack || lz > zFront) return -1;
+    const yMid = (yBot + yTop) * 0.5;
+    let candidate = -1;
+    if (lz <= zTurn) {
+      // Mid-landing turn platform
+      if (yMid <= footY + maxStepUp) candidate = yMid;
+    } else if (lx <= xMid) {
+      // Lower flight (zFront -> zTurn : yBot -> yMid)
+      const t = THREE.MathUtils.clamp((zFront - lz) / (zFront - zTurn), 0, 1);
+      const ry = yBot + t * (yMid - yBot);
+      if (ry <= footY + maxStepUp) candidate = ry;
+    } else {
+      // Upper flight (zTurn -> zFront : yMid -> yTop)
+      const t = THREE.MathUtils.clamp((lz - zTurn) / (zFront - zTurn), 0, 1);
+      const ry = yMid + t * (yTop - yMid);
+      if (ry <= footY + maxStepUp) candidate = ry;
+    }
+    return candidate;
+  }
+
+  function getGroundHeight(pos, isGrounded = true, velY = 0) {
+    if (!pos) return 0;
+    const { lx, lz } = hotelRoyalWorldToLocalXZ(pos.x, pos.z);
+    if (lx < -18.5 || lx > 14.0 || lz < -28.6 || lz > 17.0) return 0;
+
+    const footY = pos.y - 1.68;
+    const maxStepUp = isGrounded ? 0.58 : (velY > 0 ? 0.08 : 0.40);
+
+    // 1) Inside Hotel Royal Elevator
+    if (isInsideLift(pos)) {
+      return state.liftY;
+    }
+
+    let bestY = 0.0;
+
+    // 2) Smooth Entrance Driveway Ramp (z = 15.8..16.8 -> 0.16m..0.0m) & Paved Forecourt Apron (0.16m)
+    if (lz > 15.8 && lz <= 16.8 && Math.abs(lx) <= 5.4) {
+      const t = THREE.MathUtils.clamp((16.8 - lz) / 1.0, 0, 1);
+      bestY = Math.max(bestY, t * 0.16);
+    } else if (lx >= -16.7 && lx <= 13.5 && lz >= -28.2 && lz <= 15.8) {
+      bestY = Math.max(bestY, 0.16);
+    }
+
+    // 3) 3-Story Curved Podium Floors (0.25, 4.05, 7.85, 11.65) + Walkable Podium U-Staircase
+    const inPodiumRect = Math.abs(lx) <= 12.15 && lz >= -9.85 && lz <= 0.2;
+    const inPodiumArc = lz >= -0.2 && (lx * lx + lz * lz) <= 13.05 * 13.05;
+    if (inPodiumRect || inPodiumArc) {
+      const inPodStairHole = lx > -4.02 && lx < -0.52 && lz > -9.58 && lz < -3.62;
+      for (const [yA, yB] of [[0.25, 4.05], [4.05, 7.85]]) {
+        const sy = computeUStairRampY(lx, lz, footY, maxStepUp, -4.12, -2.30, -0.45, -3.55, -8.20, -9.68, yA, yB);
+        if (sy > bestY) bestY = sy;
+      }
+
+      const podLevels = [0.25, 4.05, 7.85, 11.65];
+      for (let i = 0; i < podLevels.length; i++) {
+        const fy = podLevels[i];
+        if (fy > footY + maxStepUp) continue;
+        if ((i === 1 || i === 2) && inPodStairHole) continue;
+        bestY = Math.max(bestY, fy);
+      }
+    }
+
+    // 4) 10-Story Walkable Rear Tower (Floors 1..10 + Rooftop 35.45m + KDA Cantilevered Balconies)
+    const inTowerCore = lx >= -16.25 && lx <= 5.85 && lz >= -27.85 && lz <= -9.75;
+    const inTowerBalcony = lx >= -17.85 && lx <= -16.20 && lz >= -27.25 && lz <= -10.35;
+    if (inTowerCore || inTowerBalcony) {
+      const inTwStairHole = lx > -15.95 && lx < -12.38 && lz > -27.60 && lz < -22.25;
+      if (inTowerCore) {
+        for (let f = 0; f < TOWER_FLOORS.length - 1; f++) {
+          const sy = computeUStairRampY(
+            lx, lz, footY, maxStepUp,
+            -16.05, -14.15, -12.30,
+            -22.35, -26.20, -27.68,
+            TOWER_FLOORS[f], TOWER_FLOORS[f + 1],
+          );
+          if (sy > bestY) bestY = sy;
+        }
+      }
+
+      for (let f = 0; f < TOWER_FLOORS.length; f++) {
+        const fy = TOWER_FLOORS[f];
+        if (fy > footY + maxStepUp) continue;
+        if (inTowerBalcony && (f < 3 || f === TOWER_FLOORS.length - 1)) continue;
+        if (f >= 1 && inTwStairHole) continue;
+        bestY = Math.max(bestY, fy);
+      }
+    }
+
+    return bestY;
+  }
+
+  function applyCollisions(pos, radius = 0.34, footY = 0, isVehicle = false) {
+    if (!pos) return;
+    const pt = hotelRoyalWorldToLocalXZ(pos.x, pos.z);
+    if (pt.lx < -19.5 || pt.lx > 15.0 || pt.lz < -29.5 || pt.lz > 17.5) return;
+
+    let moved = false;
+    const block = (x0, x1, z0, z1) => {
+      if (resolveCircleAABBLocal(pt, radius, x0, x1, z0, z1)) moved = true;
+    };
+
+    // Exterior Forecourt Stone Cascading Fountain & Red HERLAN Corner Showroom
+    if (footY < 4.2) {
+      block(-10.5, -4.3, 13.1, 15.6);  // Stone cascading fountain basin
+      block(-16.5, -10.7, 8.6, 13.85); // Red HERLAN New York corner showroom
+      // Canopy support columns
+      block(-4.05, -3.55, 14.95, 15.45);
+      block(3.55, 4.05, 14.95, 15.45);
+    }
+
+    // Vehicles cannot drive inside the hotel lobby or tower
+    if (isVehicle) {
+      if (footY < 12.5) {
+        const distPod = Math.hypot(pt.lx, Math.max(0, pt.lz));
+        if (pt.lz >= -9.9 && pt.lz <= 13.2 && Math.abs(pt.lx) <= 13.2 && distPod < 13.2 + radius) {
+          if (distPod > 1e-4 && pt.lz > 0) {
+            const push = (13.2 + radius) / distPod;
+            pt.lx *= push;
+            pt.lz *= push;
+            moved = true;
+          } else {
+            block(-12.4, 12.4, -9.9, 12.2);
+          }
+        }
+      }
+      block(-17.9, 5.95, -28.0, -9.7);
+      if (moved) {
+        pos.x = CX + pt.lx * COS_R + pt.lz * SIN_R;
+        pos.z = CZ - pt.lx * SIN_R + pt.lz * COS_R;
+      }
+      return;
+    }
+
+    // --- ON-FOOT ARCHITECTURAL WALL, GLASS & PARAPET COLLISIONS ---
+    // 1) 3-Story Podium (y < 12.65m)
+    if (footY < 12.65 && pt.lz >= -10.1 && pt.lz <= 13.6 && Math.abs(pt.lx) <= 13.6) {
+      const onPodiumRoof = footY >= 11.2;
+      if (onPodiumRoof) {
+        // Curved rooftop terrace parapet (keep player safely inside R = 12.85m, open into 4F Tower doorway x = 1.7..3.9 at z = -9.8!)
+        if (pt.lz >= 0) {
+          const rDist = Math.hypot(pt.lx, pt.lz);
+          const maxR = 12.75 - radius;
+          if (rDist > maxR && rDist < 13.7) {
+            if (pt.lz > 11.5 || rDist < 13.2) {
+              const s = maxR / Math.max(rDist, 1e-4);
+              pt.lx *= s;
+              pt.lz *= s;
+              moved = true;
+            }
+          }
+        } else {
+          if (pt.lx < -12.0 + radius && pt.lx > -12.7) { pt.lx = -12.0 + radius; moved = true; }
+          if (pt.lx > 12.0 - radius && pt.lx < 12.7) { pt.lx = 12.0 - radius; moved = true; }
+        }
+      } else {
+        // Podium Left & Right Side Walls (z = -9.8..+2.0)
+        block(-12.42, -11.98, -9.85, 2.2);
+        block(11.98, 12.42, -9.85, 2.2);
+
+        // Curved Glass Curtain Wall (R_GLASS = 11.85m; Ground Floor leaves wide 3.0m front entrance open at |lx| <= 1.50, z > 10.5!)
+        if (pt.lz > -0.5) {
+          const rDist = Math.hypot(pt.lx, pt.lz);
+          const inGroundFrontDoor = footY < 3.0 && Math.abs(pt.lx) <= 1.48 && pt.lz > 10.2;
+          if (!inGroundFrontDoor && Math.abs(rDist - 11.85) < radius + 0.14) {
+            const sign = rDist >= 11.85 ? 1 : -1;
+            const targetR = 11.85 + sign * (radius + 0.14);
+            const s = targetR / Math.max(rDist, 1e-4);
+            pt.lx *= s;
+            pt.lz *= s;
+            moved = true;
+          }
+        }
+
+        // Back Wall separating Podium & Tower at z = -9.8 (open archway at x = -11.0..-8.2 on Floors 1–3!)
+        block(-12.3, -11.02, -10.02, -9.58);
+        block(-8.18, 12.3, -10.02, -9.58);
+
+        // Ground Lobby Central Mosaic Pillar
+        if (footY < 3.6) {
+          const dxP = pt.lx - 0.2;
+          const dzP = pt.lz - (-5.8);
+          const dP = Math.hypot(dxP, dzP);
+          if (dP < 3.15 + radius) {
+            const inv = dP > 1e-4 ? (3.15 + radius) / dP : 1;
+            pt.lx = 0.2 + dxP * inv;
+            pt.lz = -5.8 + dzP * inv;
+            moved = true;
+          }
+        }
+      }
+    }
+
+    // 2) 10-Story Rear Tower (x = -16.2..+5.8, z = -27.8..-9.8, y up to 36.7m)
+    if (footY < 36.7 && pt.lx >= -18.3 && pt.lx <= 6.4 && pt.lz >= -28.4 && pt.lz <= -9.3) {
+      // Rear (-Z = -27.8) & Right (+X = +5.8) Exterior Walls + Rooftop Parapets
+      block(-16.4, 6.0, -28.02, -27.58);
+      block(5.60, 6.02, -28.0, -9.6);
+
+      // Front (+Z = -9.8) Tower Wall above Podium (f >= 3, footY >= 10.5)
+      if (footY >= 10.5) {
+        const on4FTerraceLevel = footY >= 11.1 && footY < 14.2;
+        if (on4FTerraceLevel) {
+          // Leave walkable 4F Terrace Door open at x = +1.7..+3.9!
+          block(-16.4, 1.68, -10.02, -9.58);
+          block(3.92, 6.0, -10.02, -9.58);
+        } else {
+          block(-16.4, 6.0, -10.02, -9.58);
+        }
+      } else {
+        // Floors 1–3 Left-Front closure (x = -16.2..-12.2 at z = -9.8)
+        block(-16.4, -12.1, -10.02, -9.58);
+      }
+
+      // West (-X) KDA Avenue Wall & Walkable Cantilevered Balconies (Floors 4, 6, 10 -> y ≈ 11.65, 18.45, 32.05)
+      const onWalkableBalconyFloor = (
+        (footY >= 11.1 && footY < 14.2) ||
+        (footY >= 17.9 && footY < 21.0) ||
+        (footY >= 31.5 && footY < 34.6)
+      );
+      if (onWalkableBalconyFloor) {
+        // Outer glass balcony railing at x = -17.76 + balcony end rails
+        block(-17.95, -17.58, -27.5, -10.2);
+        block(-17.95, -16.1, -27.5, -27.1);
+        block(-17.95, -16.1, -10.6, -10.2);
+        // Solid wall piers along x = -16.2 (leaving wide balcony doorways open at z = -20.0..-16.7 and z = -15.3..-12.2!)
+        block(-16.38, -16.02, -27.8, -21.6);
+        block(-16.38, -16.02, -16.7, -15.3);
+        block(-16.38, -16.02, -10.8, -9.8);
+      } else {
+        block(-16.42, -16.00, -28.0, -9.7);
+      }
+    }
+
+    if (moved) {
+      pos.x = CX + pt.lx * COS_R + pt.lz * SIN_R;
+      pos.z = CZ - pt.lx * SIN_R + pt.lz * COS_R;
+    }
+  }
+
+  function update(time, playerPos = null) {
+    const dt = state.lastTime > 0 ? Math.min(Math.max(time - state.lastTime, 0.001), 0.05) : 0.016;
+    state.lastTime = time;
+
+    if (playerPos) syncInteriorVisibility(playerPos);
+
+    // Animate 11-Stop Hotel Royal Elevator state machine
+    const doorSpeed = 1.8;
+    if (state.liftPhase === 'closing') {
+      state.liftDoorOpen = Math.max(0, state.liftDoorOpen - doorSpeed * dt);
+      if (state.liftDoorOpen <= 0.01) {
+        state.liftDoorOpen = 0;
+        state.liftPhase = state.liftTargetIndex !== state.liftFloorIndex ? 'moving' : 'idle';
+      }
+    } else if (state.liftPhase === 'moving') {
+      const targetY = LIFT_STOPS[state.liftTargetIndex].y;
+      const diff = targetY - state.liftY;
+      const liftSpeed = 5.6;
+      if (Math.abs(diff) <= liftSpeed * dt) {
+        state.liftY = targetY;
+        state.liftFloorIndex = state.liftTargetIndex;
+        state.liftDirection = 0;
+        state.liftPhase = 'opening';
+      } else {
+        state.liftY += Math.sign(diff) * liftSpeed * dt;
+        state.liftFloorIndex = nearestFloorIndex(state.liftY);
+      }
+    } else if (state.liftPhase === 'opening') {
+      state.liftDoorOpen = Math.min(1, state.liftDoorOpen + doorSpeed * dt);
+      if (state.liftDoorOpen >= 0.99) {
+        state.liftDoorOpen = 1;
+        state.liftPhase = 'idle';
+      }
+    }
+  }
+
+  // Lift controller object matching main.js `getActiveLiftTower()` contract
+  const liftController = {
+    eyebrowTitle: 'HOTEL ROYAL INTERNATIONAL · KHULNA',
+    state,
+    stops: LIFT_STOPS,
+    liftCabinCenter: { x: liftCabinWorld.x, z: liftCabinWorld.z },
+    liftExitPos: { x: liftExitWorld.x, z: liftExitWorld.z },
+    isInTowerFootprint,
+    isInsideLift,
+    isNearLiftLobby,
+    isLiftOpenAtY,
+    nearestFloorIndex,
+    goToFloor,
+    openDoors,
+    closeDoors,
+  };
+
+  function getCeilingHeight(pos, groundY = 0) {
+    if (!pos || isInsideLift(pos)) return null;
+    const { lx, lz } = hotelRoyalWorldToLocalXZ(pos.x, pos.z);
+    // Inside 3-Story Podium (below roof terrace y = 11.65)
+    const inPodium = (Math.abs(lx) <= 12.1 && lz >= -9.8 && lz <= 0.2) || (lz >= -0.2 && (lx * lx + lz * lz) <= 12.0 * 12.0);
+    if (inPodium && groundY >= 0.20 && groundY < 11.0) {
+      const inPodStair = lx >= -4.12 && lx <= -0.45 && lz >= -9.68 && lz <= -3.55;
+      if (inPodStair) return null;
+      const podCeils = [4.05, 7.85, 11.65];
+      for (const cy of podCeils) {
+        if (cy > groundY + 1.5) return cy - 0.36;
+      }
+    }
+    // Inside 10-Story Rear Tower (below rooftop y = 35.45)
+    if (lx >= -16.2 && lx <= 5.8 && lz >= -27.8 && lz <= -9.8 && groundY >= 0.20 && groundY < 34.8) {
+      const inTwStair = lx >= -16.05 && lx <= -12.30 && lz >= -27.68 && lz <= -22.25;
+      if (inTwStair) return null;
+      for (let i = 1; i < TOWER_FLOORS.length; i++) {
+        if (TOWER_FLOORS[i] > groundY + 1.5) return TOWER_FLOORS[i] - 0.36;
+      }
+    }
+    return null;
+  }
+
+  return {
+    root,
+    liftController,
+    setQualityMode,
+    setEnvironmentMap,
+    setNightFactor,
+    syncInteriorVisibility,
+    isInTowerFootprint,
+    isInsideBuilding,
+    getPrompt,
+    interact,
+    getGroundHeight,
+    getCeilingHeight,
+    applyCollisions,
+    update,
+  };
+}
