@@ -153,54 +153,57 @@ export function createUnifiedDryAsphaltTexture(mode = 'plain', maxAniso = 8) {
   const img = ctx.createImageData(W, H);
   const data = img.data;
 
-  const N = 64;
-  const grid = new Float32Array(N * N);
-  let seed = mode === 'major' ? 6011 : (mode === 'mid' ? 6029 : (mode === 'lane' ? 6047 : 6073));
-  const rnd = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  for (let i = 0; i < N * N; i++) grid[i] = rnd();
+  const baseSeed = mode === 'major' ? 6011 : (mode === 'mid' ? 6029 : (mode === 'lane' ? 6047 : 6073));
 
-  const sampleTileNoise = (fx, fy, freq) => {
-    const gx = ((fx * freq) % N + N) % N;
-    const gy = ((fy * freq) % N + N) % N;
+  // Non-linear 32-bit avalanche hash (eliminates rectangular/plaid XOR artifacts completely)
+  const hash2D = (ix, iy, s = baseSeed) => {
+    let h = (Math.imul(ix | 0, 374761393) + Math.imul(iy | 0, 668265263) + Math.imul(s | 0, 1442695041)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+
+  // Strictly periodic tileable 2D value noise (wraps seamlessly at u=1 and v=1 for every period)
+  const sampleTileNoise = (fx, fy, period, sOff = 0) => {
+    const gx = ((fx * period) % period + period) % period;
+    const gy = ((fy * period) % period + period) % period;
     const x0 = gx | 0;
     const y0 = gy | 0;
-    const x1 = (x0 + 1) % N;
-    const y1 = (y0 + 1) % N;
+    const x1 = (x0 + 1) % period;
+    const y1 = (y0 + 1) % period;
     const tx = gx - x0;
     const ty = gy - y0;
     const ux = tx * tx * (3 - 2 * tx);
     const uy = ty * ty * (3 - 2 * ty);
-    const a = grid[y0 * N + x0];
-    const b = grid[y0 * N + x1];
-    const cc = grid[y1 * N + x0];
-    const d = grid[y1 * N + x1];
+    const s = baseSeed + sOff * 7919;
+    const a = hash2D(x0, y0, s);
+    const b = hash2D(x1, y0, s);
+    const cc = hash2D(x0, y1, s);
+    const d = hash2D(x1, y1, s);
     return (a + (b - a) * ux) * (1 - uy) + (cc + (d - cc) * ux) * uy;
   };
 
   for (let y = 0; y < H; y++) {
     const v = y / H;
     for (let x = 0; x < W; x++) {
-      const u = x / (W - 1);
-      const nMacro = sampleTileNoise(u, v, 8);
-      const nMid = sampleTileNoise(u + 0.37, v + 0.19, 24);
-      const grain = (((x * 73856093) ^ (y * 19349663)) >>> 0) / 4294967296;
+      const u = x / W;
+      const nMacro = sampleTileNoise(u, v, 7, 1);
+      const nMid = sampleTileNoise(u + 0.37, v + 0.19, 23, 2);
+      const nFine = sampleTileNoise(u + 0.13, v + 0.71, 96, 3);
+      const grain = hash2D(x, y, baseSeed + 991);
 
-      // Matched dry charcoal aggregate albedo (~RGB 82, 82, 83) bridging Maidan & Rupsha Bridge decks
-      let base = 0.320 + (nMacro - 0.5) * 0.048 + (nMid - 0.5) * 0.042 + (grain - 0.5) * 0.058;
+      // Authentic rich dark Bangladeshi bitumen pitch road (~RGB 54, 56, 60) with fine stone aggregate
+      let base = 0.215 + (nMacro - 0.5) * 0.032 + (nMid - 0.5) * 0.028 + (nFine - 0.5) * 0.036 + (grain - 0.5) * 0.042;
 
       if (mode !== 'plain' && mode !== 'apron') {
         const d1 = (u - 0.28) / 0.11;
         const d2 = (u - 0.72) / 0.11;
         const wear = Math.exp(-d1 * d1) + Math.exp(-d2 * d2);
-        base -= wear * 0.024;
+        base -= wear * 0.020;
       }
 
       let r = base;
-      let g = base + 0.001;
-      let b = base + 0.005;
+      let g = base + 0.004;
+      let b = base + 0.012;
 
       if (mode !== 'plain' && mode !== 'apron') {
         // Soft sandy roadside dust strictly at curb edges

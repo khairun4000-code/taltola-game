@@ -415,62 +415,51 @@ function makeRealKhulnaPitchAsphaltTex() {
   const img = ctx.createImageData(W, H);
   const data = img.data;
 
-  const N = 64;
-  const grid = new Float32Array(N * N);
-  const rnd = seeded(6089);
-  for (let i = 0; i < N * N; i++) grid[i] = rnd();
+  // Non-linear 32-bit avalanche hash (zero square/plaid checkerboard artifacts!)
+  const hash2D = (ix, iy, s = 6089) => {
+    let h = (Math.imul(ix | 0, 374761393) + Math.imul(iy | 0, 668265263) + Math.imul(s | 0, 1442695041)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
 
-  const sampleNoise = (fx, fy, freq) => {
-    const gx = ((fx * freq) % N + N) % N;
-    const gy = ((fy * freq) % N + N) % N;
+  // Strictly periodic tileable 2D value noise (100% seamless across UV wrap boundaries)
+  const samplePeriodicNoise = (fx, fy, period, sOff = 0) => {
+    const gx = ((fx * period) % period + period) % period;
+    const gy = ((fy * period) % period + period) % period;
     const x0 = gx | 0;
     const y0 = gy | 0;
-    const x1 = (x0 + 1) % N;
-    const y1 = (y0 + 1) % N;
+    const x1 = (x0 + 1) % period;
+    const y1 = (y0 + 1) % period;
     const tx = gx - x0;
     const ty = gy - y0;
     const ux = tx * tx * (3 - 2 * tx);
     const uy = ty * ty * (3 - 2 * ty);
-    const a = grid[y0 * N + x0];
-    const b = grid[y0 * N + x1];
-    const cc = grid[y1 * N + x0];
-    const d = grid[y1 * N + x1];
+    const s = 6089 + sOff * 7919;
+    const a = hash2D(x0, y0, s);
+    const b = hash2D(x1, y0, s);
+    const cc = hash2D(x0, y1, s);
+    const d = hash2D(x1, y1, s);
     return (a + (b - a) * ux) * (1 - uy) + (cc + (d - cc) * ux) * uy;
   };
 
-  // Authentic sunlit dusty grey-tan Khulna bitumen road (matches S01, S02, B03, S04 & Circuit House!)
+  // Authentic rich dark Bangladeshi hot-mix bitumen pitch road (fine crushed stone aggregate, zero grid/lines!)
   for (let y = 0; y < H; y++) {
     const v = y / H;
     for (let x = 0; x < W; x++) {
       const u = x / W;
-      const nMacro = sampleNoise(u, v, 6);
-      const nMid = sampleNoise(u + 0.31, v + 0.17, 22);
-      const grain = (((x * 73856093) ^ (y * 19349663)) >>> 0) / 4294967296;
-      const base = 0.44 + (nMacro - 0.5) * 0.085 + (nMid - 0.5) * 0.055 + (grain - 0.5) * 0.065;
+      const nMacro = samplePeriodicNoise(u, v, 5, 1);
+      const nMid = samplePeriodicNoise(u + 0.31, v + 0.17, 19, 2);
+      const nFine = samplePeriodicNoise(u + 0.63, v + 0.41, 88, 3);
+      const grain = hash2D(x, y, 15991);
+      const base = 0.205 + (nMacro - 0.5) * 0.026 + (nMid - 0.5) * 0.024 + (nFine - 0.5) * 0.032 + (grain - 0.5) * 0.038;
       const idx = (y * W + x) * 4;
-      data[idx] = Math.max(45, Math.min(210, Math.round((base + 0.012) * 255)));
-      data[idx + 1] = Math.max(45, Math.min(210, Math.round((base + 0.004) * 255)));
-      data[idx + 2] = Math.max(45, Math.min(210, Math.round((base - 0.008) * 255)));
+      data[idx] = Math.max(28, Math.min(96, Math.round((base - 0.002) * 255)));
+      data[idx + 1] = Math.max(28, Math.min(98, Math.round((base + 0.002) * 255)));
+      data[idx + 2] = Math.max(30, Math.min(104, Math.round((base + 0.010) * 255)));
       data[idx + 3] = 255;
     }
   }
   ctx.putImageData(img, 0, 0);
-
-  // Subtle bitumen tar crack-seals & aggregate patches
-  ctx.strokeStyle = 'rgba(42,40,38,0.28)';
-  ctx.lineWidth = 1.6;
-  for (let k = 0; k < 9; k++) {
-    ctx.beginPath();
-    let cx = rnd() * W;
-    let cy = rnd() * H;
-    ctx.moveTo(cx, cy);
-    for (let s = 0; s < 4; s++) {
-      cx += (rnd() - 0.5) * 75;
-      cy += (rnd() - 0.5) * 75;
-      ctx.lineTo(cx, cy);
-    }
-    ctx.stroke();
-  }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -956,16 +945,16 @@ function createRoyalBank(m) {
     return mat;
   };
 
-  // Authentic Sunlit Dusty Khulna Bitumen Pitch Road (matches S01, S02, B03, S04 & Circuit House — zero pitch-black void!)
+  // Authentic Dark Charcoal Khulna Bitumen Pitch Road
   const royalAsphaltTex = makeRealKhulnaPitchAsphaltTex();
   const royalAsphaltMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: royalAsphaltTex,
-    roughness: 0.85,
-    metalness: 0.03,
-    envMapIntensity: 0.45,
+    roughness: 0.86,
+    metalness: 0.02,
+    envMapIntensity: 0.30,
   });
-  attachDerivedPBRMaps(royalAsphaltMat, royalAsphaltTex, { strength: 2.1, roughBase: 0.85, normalScale: 0.60 });
+  attachDerivedPBRMaps(royalAsphaltMat, royalAsphaltTex, { strength: 1.35, roughBase: 0.86, normalScale: 0.34 });
 
   // Authentic Weathered Concrete Curb Blocks (0.85m block scale, zero barcode pinstripes!)
   const blackYellowCurbTex = makeCurbStripeTexture('#232529', '#d49b24');
@@ -1389,18 +1378,59 @@ function addRotBox(parent, size, pos, mat, rotY = 0, opts = {}) {
   return mesh;
 }
 
-function addRoadRibbon(parent, pts, width, y, mat, uvScale = 5.5) {
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x0, z0] = pts[i];
-    const [x1, z1] = pts[i + 1];
-    const dx = x1 - x0;
-    const dz = z1 - z0;
-    const len = Math.hypot(dx, dz) + 0.9;
-    const yaw = Math.atan2(dx, dz);
-    addRotBox(parent, [width, 0.04, len], [(x0 + x1) * 0.5, y, (z0 + z1) * 0.5], mat, yaw, {
-      castShadow: false,
-      uvScale,
-    });
+function applyWorldPlanarUV(geo, uvScale = 6.4) {
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, pos.getX(i) / uvScale, pos.getZ(i) / uvScale);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+function addFlatPitchApron(parent, [width, depth], [cx, y, cz], mat, rotY = 0, uvScale = 6.4) {
+  const geo = new THREE.PlaneGeometry(width, depth);
+  geo.rotateX(-Math.PI * 0.5);
+  if (rotY) geo.rotateY(rotY);
+  geo.translate(cx, y, cz);
+  applyWorldPlanarUV(geo, uvScale);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addRoadRibbon(parent, pts, width, y, mat, uvScale = 6.4) {
+  const halfW = width * 0.5;
+  for (let i = 0; i < pts.length; i++) {
+    const [px, pz] = pts[i];
+    const capGeo = new THREE.CircleGeometry(halfW, 20);
+    capGeo.rotateX(-Math.PI * 0.5);
+    capGeo.translate(px, y - 0.0001, pz);
+    applyWorldPlanarUV(capGeo, uvScale);
+    const capMesh = new THREE.Mesh(capGeo, mat);
+    capMesh.castShadow = false;
+    capMesh.receiveShadow = true;
+    parent.add(capMesh);
+
+    if (i < pts.length - 1) {
+      const [x1, z1] = pts[i + 1];
+      const dx = x1 - px;
+      const dz = z1 - pz;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.2) continue;
+      const yaw = Math.atan2(dx, dz);
+      const segGeo = new THREE.PlaneGeometry(width, len);
+      segGeo.rotateX(-Math.PI * 0.5);
+      segGeo.rotateY(yaw);
+      segGeo.translate((px + x1) * 0.5, y, (pz + z1) * 0.5);
+      applyWorldPlanarUV(segGeo, uvScale);
+      const segMesh = new THREE.Mesh(segGeo, mat);
+      segMesh.castShadow = false;
+      segMesh.receiveShadow = true;
+      parent.add(segMesh);
+    }
   }
 }
 
@@ -1442,21 +1472,6 @@ function addSidewalkAlongPolyline(staticG, bank, phys, pts, roadHalfW, sideSign,
       yaw,
       { castShadow: false, uvScale: 1.7 },
     );
-
-    if (segLen > 10) {
-      const grates = Math.floor(segLen / 14);
-      for (let g = 0; g < grates; g++) {
-        const f = ((g + 0.5) / grates - 0.5) * segLen;
-        addRotBox(
-          staticG,
-          [0.42, 0.02, 0.65],
-          [mx + (dx / segLen) * f + perpX * sideSign * (roadHalfW - 0.25), 0.048, mz + (dz / segLen) * f + perpZ * sideSign * (roadHalfW - 0.25)],
-          bank.steelDark,
-          yaw,
-          { castShadow: false },
-        );
-      }
-    }
 
     if (addRailing && segLen > 8) {
       const railOff = roadHalfW + 0.28;
@@ -1566,38 +1581,22 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
   // Sub-roadbed urban lot concrete pad (placed cleanly at y = -0.022 so dark PBR asphalt sits proudly above it!)
   box(staticG, [236, 0.024, 216], [-736, -0.022, -296], bank.urbanGround, { castShadow: false });
 
-  // Continuous Dark Bitumen Roundabout & Throat Plaza Deck (matches B06 drone & S07 dark asphalt!)
-  const ringGeo = new THREE.RingGeometry(5.45, 25.5, 64);
+  // Seamless Continuous Dark Bitumen Pitch Roundabout & Throat Plaza Deck (world-planar UVs, zero box seams!)
+  const PITCH_UV_SCALE = 6.4;
+  const ringGeo = new THREE.RingGeometry(5.45, 25.8, 64);
   ringGeo.rotateX(-Math.PI / 2);
-  const rPos = ringGeo.attributes.position;
-  const rUv = ringGeo.attributes.uv;
-  for (let i = 0; i < rPos.count; i++) {
-    rUv.setXY(i, (CX + rPos.getX(i)) / 5.2, (CZ + rPos.getZ(i)) / 5.2);
-  }
-  rUv.needsUpdate = true;
+  ringGeo.translate(CX, 0.0220, CZ);
+  applyWorldPlanarUV(ringGeo, PITCH_UV_SCALE);
   const ringMesh = new THREE.Mesh(ringGeo, bank.asphalt);
-  ringMesh.position.set(CX, 0.020, CZ);
+  ringMesh.castShadow = false;
   ringMesh.receiveShadow = true;
   staticG.add(ringMesh);
 
-  // Seamless Western KDA Avenue Throat Asphalt Apron bridging Roundabout -> Tiger Median -> Hotel Royal
-  addRotBox(staticG, [42.0, 0.036, 22.8], [-742.0, 0.001, -284.0], bank.asphalt, -0.16, {
-    castShadow: false,
-    uvScale: 5.2,
-  });
+  // Seamless Western KDA Avenue Throat Pitch Apron bridging Roundabout -> Tiger Median -> Hotel Royal
+  addFlatPitchApron(staticG, [42.0, 22.8], [-742.0, 0.0217, -284.0], bank.asphalt, -0.16, PITCH_UV_SCALE);
 
-  // Curbside Bus Counter Lay-By Asphalt Apron along KDA South so parked AC coaches stay clear of traffic lanes!
-  addRotBox(staticG, [47.5, 0.036, 5.4], [-797.5, 0.001, -270.2], bank.asphalt, -0.11, {
-    castShadow: false,
-    uvScale: 5.2,
-  });
-
-  // Crisp White Outer Boundary Paint Line encircling Chingri Chattar Island (r = 5.88m)
-  const islandLineGeo = new THREE.RingGeometry(5.78, 5.96, 56);
-  islandLineGeo.rotateX(-Math.PI * 0.5);
-  const islandLine = new THREE.Mesh(islandLineGeo, bank.roadLineWhite);
-  islandLine.position.set(CX, 0.044, CZ);
-  staticG.add(islandLine);
+  // Curbside Bus Counter Lay-By Pitch Apron along KDA South
+  addFlatPitchApron(staticG, [47.5, 5.4], [-797.5, 0.0216, -270.2], bank.asphalt, -0.11, PITCH_UV_SCALE);
 
   // Outer Roundabout Walkable Raised Footpath Collar segments (black-and-yellow curb)
   const cornerArcs = [
@@ -1633,22 +1632,7 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
     }
   }
 
-  // Dashed White Lane Ring around Roundabout (r = 10.1m)
-  const dashCount = 26;
-  for (let i = 0; i < dashCount; i++) {
-    const a = (i / dashCount) * Math.PI * 2;
-    const r = 10.1;
-    addRotBox(
-      staticG,
-      [0.18, 0.012, 1.45],
-      [CX + Math.cos(a) * r, 0.045, CZ + Math.sin(a) * r],
-      bank.roadLineWhite,
-      -a,
-      { castShadow: false },
-    );
-  }
-
-  // Exact OSM Intersecting Road Polylines (elevated cleanly above lot concrete & extended past 92m seam!)
+  // Exact OSM Intersecting Pitch Road Polylines (pure flat world-UV pitch ribbons, zero clutter lines!)
   const seKhanJahan = [[-626, -237], [-644, -248], [-670, -264], [-686, -276], [-711, -290]];
   const nwKhanJahan = [[-716, -296], [-727.9, -317.9], [-742.2, -337.3], [-756.6, -353.9], [-786.0, -396.0]];
   const kdaSouthLane = [[-715, -285.3], [-735.8, -277.2], [-766.8, -273.0], [-801.0, -274.8], [-844.0, -285.5]];
@@ -1657,38 +1641,13 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
   const slipKDAtoNW = [[-742.8, -289.1], [-735.2, -299.2], [-727.9, -317.9]];
   const localStreetENE = [[-704.0, -299.0], [-678.0, -318.0], [-640.0, -325.0]];
 
-  addRoadRibbon(staticG, seKhanJahan, 14.0, 0.002, bank.asphalt, 5.2);
-  addRoadRibbon(staticG, nwKhanJahan, 12.2, 0.002, bank.asphalt, 5.2);
-  addRoadRibbon(staticG, kdaSouthLane, 9.2, 0.002, bank.asphalt, 5.2);
-  addRoadRibbon(staticG, kdaNorthLane, 9.0, 0.002, bank.asphalt, 5.2);
-  addRoadRibbon(staticG, slipSEtoKDA, 8.0, 0.001, bank.asphalt, 5.2);
-  addRoadRibbon(staticG, slipKDAtoNW, 7.6, 0.001, bank.asphalt, 5.2);
-  addRoadRibbon(staticG, localStreetENE, 6.6, 0.001, bank.asphalt, 5.2);
-
-  // Dashed White Carriageway Lane Lines along KDA South, KDA North & SE Khan Jahan Ali Rd (matches B06 & S07!)
-  const addLaneDashes = (pts, offsetPerp = 0) => {
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [x0, z0] = pts[i];
-      const [x1, z1] = pts[i + 1];
-      const dx = x1 - x0;
-      const dz = z1 - z0;
-      const segLen = Math.hypot(dx, dz);
-      const yaw = Math.atan2(dx, dz);
-      const px = (dz / segLen) * offsetPerp;
-      const pz = (-dx / segLen) * offsetPerp;
-      const steps = Math.max(2, Math.floor(segLen / 5.6));
-      for (let s = 0; s < steps; s++) {
-        const f = (s + 0.5) / steps;
-        addRotBox(staticG, [0.16, 0.012, 2.1], [x0 + dx * f + px, 0.044, z0 + dz * f + pz], bank.roadLineWhite, yaw, {
-          castShadow: false,
-        });
-      }
-    }
-  };
-  addLaneDashes(kdaSouthLane, 0);
-  addLaneDashes(kdaNorthLane, 0);
-  addLaneDashes(seKhanJahan.slice(0, 4), 3.3);
-  addLaneDashes(seKhanJahan.slice(0, 4), -3.3);
+  addRoadRibbon(staticG, seKhanJahan, 14.2, 0.0214, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, nwKhanJahan, 12.4, 0.0213, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, kdaSouthLane, 9.4, 0.0212, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, kdaNorthLane, 9.2, 0.0211, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, slipSEtoKDA, 8.2, 0.0210, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, slipKDAtoNW, 7.8, 0.0209, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, localStreetENE, 6.8, 0.0208, bank.asphalt, PITCH_UV_SCALE);
 
   // Authentic Splitter Median Island between KDA North & NW Slip Lane in front of Hotel Royal (matches Drone B06!)
   addRotBox(staticG, [1.55, 0.28, 6.4], [-735.8, 0.14, -298.6], bank.curbBlackYellow, -0.56);
@@ -1710,14 +1669,6 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
 
   const kdaNorthWalkPts = [[-742.8, -289.1], [-770.4, -283.7], [-802.5, -284.5], [-842.0, -292.5]];
   addSidewalkAlongPolyline(staticG, bank, phys, kdaNorthWalkPts, 4.5, -1, { walkWidth: 2.35, curbMat: bank.curbBlackYellow });
-
-  // 3 Authentic White Curved Directional Arrows painted on Roundabout Asphalt (exact S01 / p3_xref22.jpeg!)
-  for (const arrowAng of [1.85, 3.15, 4.45]) {
-    const ax = CX + Math.cos(arrowAng) * 8.2;
-    const az = CZ + Math.sin(arrowAng) * 8.2;
-    addRotBox(staticG, [0.22, 0.013, 1.85], [ax, 0.045, az], bank.roadLineWhite, -arrowAng, { castShadow: false });
-    addRotBox(staticG, [0.58, 0.013, 0.42], [ax - Math.sin(arrowAng) * 0.95, 0.045, az + Math.cos(arrowAng) * 0.95], bank.roadLineWhite, -arrowAng + 0.35, { castShadow: false });
-  }
 
   for (const [bx, bz, byaw] of [
     [-762, -267.4, Math.PI],
@@ -1797,34 +1748,6 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
     );
   }
 
-  // NW Khan Jahan Ali Road Dashed Yellow Centerline
-  for (let i = 0; i < nwKhanJahan.length - 1; i++) {
-    const [x0, z0] = nwKhanJahan[i];
-    const [x1, z1] = nwKhanJahan[i + 1];
-    const dx = x1 - x0;
-    const dz = z1 - z0;
-    const segLen = Math.hypot(dx, dz);
-    const yaw = Math.atan2(dx, dz);
-    const steps = Math.max(2, Math.floor(segLen / 5.0));
-    for (let s = 0; s < steps; s++) {
-      const f = (s + 0.5) / steps;
-      addRotBox(
-        staticG,
-        [0.20, 0.014, 2.2],
-        [x0 + dx * f, 0.045, z0 + dz * f],
-        bank.roadLineYellow,
-        yaw,
-        { castShadow: false },
-      );
-    }
-  }
-
-  // Crisp Zebra Crosswalks on all Approaches into Royal Circle
-  addZebraCrosswalk(staticG, bank, -701.5, -284.2, seYaw, 11.8);
-  addZebraCrosswalk(staticG, bank, -724.5, -310.2, Math.atan2(-11.9, -21.9), 10.4);
-  addZebraCrosswalk(staticG, bank, -736.5, -289.8, Math.atan2(-22.0, 5.2), 7.8);
-  addZebraCrosswalk(staticG, bank, -734.8, -277.6, Math.atan2(-22.0, 4.0), 7.8);
-
   // 3 Authentic White Solar-Panel Twin-Arm LED Median Streetlamps (exact drone photo p3_xref20.jpeg!)
   for (const [sx, sz, syaw] of [
     [-759.8, -280.1, -0.14], // West end of Tiger Median
@@ -1891,26 +1814,7 @@ function buildKdaTigerMedian(root, staticG, dynamicG, bank, phys, onTigerLoaded 
   g.rotation.y = rotY;
   staticG.add(g);
 
-  // 1) Crisp White Outer Road Paint Line encircling the entire rounded median island (exact S07!)
-  box(g, [7.2, 0.014, 0.15], [0, 0.044, 1.48], bank.roadLineWhite, { castShadow: false });
-  box(g, [7.2, 0.014, 0.15], [0, 0.044, -1.48], bank.roadLineWhite, { castShadow: false });
-  for (const sx of [-3.6, 3.6]) {
-    for (let i = 0; i < 10; i++) {
-      const a0 = -Math.PI * 0.5 + (i / 10) * Math.PI;
-      const am = a0 + Math.PI / 20;
-      const dir = sx > 0 ? 1 : -1;
-      addRotBox(
-        g,
-        [0.15, 0.014, 0.52],
-        [sx + dir * Math.cos(am) * 1.48, 0.044, Math.sin(am) * 1.48],
-        bank.roadLineWhite,
-        -dir * am,
-        { castShadow: false },
-      );
-    }
-  }
-
-  // 2) Rounded-End Bold Black-and-Yellow Striped Curb Plinth (exact S07 alternating blocks!)
+  // Rounded-End Bold Black-and-Yellow Striped Curb Plinth (exact S07 alternating blocks!)
   const curbH = 0.44;
   for (let i = 0; i < 14; i++) {
     const cx = -3.35 + (i + 0.5) * (6.7 / 14);

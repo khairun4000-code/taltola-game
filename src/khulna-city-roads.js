@@ -40,40 +40,43 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
   const img = ctx.createImageData(W, H);
   const data = img.data;
 
-  // Deterministic tileable value noise table
-  const N = 64;
-  const grid = new Float32Array(N * N);
-  const rnd = seeded(mode === 'major' ? 6011 : (mode === 'mid' ? 6029 : 6047));
-  for (let i = 0; i < N * N; i++) grid[i] = rnd();
+  // Deterministic 32-bit avalanche hash & strictly periodic tile noise
+  const baseSeed = mode === 'major' ? 6011 : (mode === 'mid' ? 6029 : 6047);
+  const hash2D = (ix, iy, s = baseSeed) => {
+    let h = (Math.imul(ix | 0, 374761393) + Math.imul(iy | 0, 668265263) + Math.imul(s | 0, 1442695041)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
 
-  const sampleTileNoise = (fx, fy, freq) => {
-    const gx = ((fx * freq) % N + N) % N;
-    const gy = ((fy * freq) % N + N) % N;
+  const sampleTileNoise = (fx, fy, period, sOff = 0) => {
+    const gx = ((fx * period) % period + period) % period;
+    const gy = ((fy * period) % period + period) % period;
     const x0 = gx | 0;
     const y0 = gy | 0;
-    const x1 = (x0 + 1) % N;
-    const y1 = (y0 + 1) % N;
+    const x1 = (x0 + 1) % period;
+    const y1 = (y0 + 1) % period;
     const tx = gx - x0;
     const ty = gy - y0;
     const ux = tx * tx * (3 - 2 * tx);
     const uy = ty * ty * (3 - 2 * ty);
-    const a = grid[y0 * N + x0];
-    const b = grid[y0 * N + x1];
-    const cc = grid[y1 * N + x0];
-    const d = grid[y1 * N + x1];
+    const s = baseSeed + sOff * 7919;
+    const a = hash2D(x0, y0, s);
+    const b = hash2D(x1, y0, s);
+    const cc = hash2D(x0, y1, s);
+    const d = hash2D(x1, y1, s);
     return (a + (b - a) * ux) * (1 - uy) + (cc + (d - cc) * ux) * uy;
   };
 
   for (let y = 0; y < H; y++) {
     const v = y / H;
     for (let x = 0; x < W; x++) {
-      const u = x / (W - 1);
-      const nMacro = sampleTileNoise(u, v, 8);
-      const nMid = sampleTileNoise(u + 0.37, v + 0.19, 24);
-      const grain = (((x * 73856093) ^ (y * 19349663)) >>> 0) / 4294967296;
+      const u = x / W;
+      const nMacro = sampleTileNoise(u, v, 7, 1);
+      const nMid = sampleTileNoise(u + 0.37, v + 0.19, 23, 2);
+      const grain = hash2D(x, y, baseSeed + 991);
 
-      // Rich dark Khulna pitch-asphalt base (matches Circuit House & Maidan road_asphalt_albedo!)
-      let base = 0.255 + (nMacro - 0.5) * 0.055 + (nMid - 0.5) * 0.042 + (grain - 0.5) * 0.052;
+      // Rich dark Khulna pitch-asphalt base
+      let base = 0.215 + (nMacro - 0.5) * 0.034 + (nMid - 0.5) * 0.030 + (grain - 0.5) * 0.044;
 
       if (mode !== 'apron') {
         // Dual darkened rubber tire wear tracks at u = 0.28 and u = 0.72
@@ -207,7 +210,9 @@ function createHexPaverSidewalkTex(maxAniso = 8) {
       // Diagonal chevron bands of Terracotta-Red, Warm Cream-Beige, and Slate-Grey!
       const diag = (bestCid + bestRid) % 6;
       const cellJit = (((bestCid * 73 + bestRid * 179) % 31) / 31.0 - 0.5) * 0.065;
-      const fine = ((((x * 1597334677) ^ (y * 3812015801)) >>> 0) / 4294967296 - 0.5) * 0.045;
+      let fh = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0;
+      fh = Math.imul(fh ^ (fh >>> 13), 1274126177);
+      const fine = (((fh ^ (fh >>> 16)) >>> 0) / 4294967296 - 0.5) * 0.045;
 
       let r = (diag < 2 ? 0.68 : (diag < 4 ? 0.81 : 0.55)) + cellJit + fine;
       let g = (diag < 2 ? 0.35 : (diag < 4 ? 0.77 : 0.56)) + cellJit + fine;
@@ -426,6 +431,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
   // Zones that already have custom high-detail road ribbons at y > 0
   const isInsideCustomRoadZone = (x, z, roadName = '') => {
+    if ((x + 716.8) ** 2 + (z + 291.8) ** 2 < 86 * 86) return true; // Royal More custom pitch road zone
+    if (roadName === 'KDA Avenue (Royal More – Satrasta More)' && x > -834) return true;
     if (x >= -370 && x <= -256 && z >= -228 && z <= 12) return true; // PTI More
     if (roadName === 'Khan Jahan Ali Road' && x >= -652 && x <= 52 && z >= -262 && z <= 150) return true;
     if (x >= -56 && x <= 4 && z >= 90 && z <= 120) return true;
