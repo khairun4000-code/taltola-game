@@ -1950,6 +1950,95 @@ function splitMeshByTriangleZones(mesh, invWrapper, zones) {
   return created;
 }
 
+function alignBikeCenterlineToTires(orientedWrapper, model, config) {
+  if (!config?.isBike || !orientedWrapper || !model) return;
+  orientedWrapper.updateMatrixWorld(true);
+  const invWrapper = new THREE.Matrix4().copy(orientedWrapper.matrixWorld).invert();
+  const toWrapper = new THREE.Matrix4();
+  const vTmp = new THREE.Vector3();
+  const mBox = new THREE.Box3();
+  const cTmp = new THREE.Vector3();
+  const sTmp = new THREE.Vector3();
+
+  let xSum = 0;
+  let xCnt = 0;
+
+  if (config.bikeWheelNodes) {
+    for (const nodeName of [config.bikeWheelNodes.front, config.bikeWheelNodes.rear]) {
+      const node = orientedWrapper.getObjectByName(nodeName);
+      if (!node) continue;
+      let bestBox = null;
+      let bestWidth = 0;
+      node.traverse((ch) => {
+        if (!ch.isMesh || !ch.visible || !ch.geometry?.attributes?.position) return;
+        toWrapper.multiplyMatrices(invWrapper, ch.matrixWorld);
+        const pa = ch.geometry.attributes.position;
+        mBox.makeEmpty();
+        for (let i = 0; i < pa.count; i++) {
+          vTmp.fromBufferAttribute(pa, i).applyMatrix4(toWrapper);
+          mBox.expandByPoint(vTmp);
+        }
+        mBox.getSize(sTmp);
+        if (mBox.min.y < 0.08 && sTmp.y > 0.35 && sTmp.x > bestWidth) {
+          bestWidth = sTmp.x;
+          bestBox = mBox.clone();
+        }
+      });
+      if (bestBox) {
+        bestBox.getCenter(cTmp);
+        xSum += cTmp.x;
+        xCnt++;
+      }
+    }
+  } else if (config.bikeSplitMergedWheels) {
+    const fBox = new THREE.Box3();
+    const rBox = new THREE.Box3();
+    orientedWrapper.traverse((ch) => {
+      if (!ch.isMesh || !ch.visible || !ch.geometry?.attributes?.position) return;
+      const mName = Array.isArray(ch.material) ? (ch.material[0]?.name || '') : (ch.material?.name || '');
+      if (!/TireMat/i.test(mName)) return;
+      toWrapper.multiplyMatrices(invWrapper, ch.matrixWorld);
+      const pa = ch.geometry.attributes.position;
+      for (let i = 0; i < pa.count; i++) {
+        vTmp.fromBufferAttribute(pa, i).applyMatrix4(toWrapper);
+        if (Math.abs(vTmp.x) > 0.16 || vTmp.y > 0.78) continue;
+        if (vTmp.z > 0.22) fBox.expandByPoint(vTmp);
+        else if (vTmp.z < -0.22) rBox.expandByPoint(vTmp);
+      }
+    });
+    if (!fBox.isEmpty()) { xSum += (fBox.min.x + fBox.max.x) * 0.5; xCnt++; }
+    if (!rBox.isEmpty()) { xSum += (rBox.min.x + rBox.max.x) * 0.5; xCnt++; }
+  } else {
+    orientedWrapper.traverse((ch) => {
+      if (!ch.isMesh || !ch.visible || !ch.geometry?.attributes?.position) return;
+      toWrapper.multiplyMatrices(invWrapper, ch.matrixWorld);
+      const pa = ch.geometry.attributes.position;
+      mBox.makeEmpty();
+      for (let i = 0; i < pa.count; i++) {
+        vTmp.fromBufferAttribute(pa, i).applyMatrix4(toWrapper);
+        mBox.expandByPoint(vTmp);
+      }
+      mBox.getCenter(cTmp);
+      mBox.getSize(sTmp);
+      const asp = Math.max(sTmp.y, sTmp.z) / Math.max(0.01, Math.min(sTmp.y, sTmp.z));
+      if (mBox.min.y < 0.12 && sTmp.y > 0.24 && sTmp.z > 0.24 && asp < 1.24 && sTmp.x < 0.28 && Math.abs(cTmp.x) <= 0.16 && cTmp.y <= 0.62) {
+        if (Math.abs(cTmp.z) > 0.32) {
+          xSum += cTmp.x;
+          xCnt++;
+        }
+      }
+    });
+  }
+
+  if (xCnt > 0) {
+    const tireMidX = THREE.MathUtils.clamp(xSum / xCnt, -0.06, 0.06);
+    if (Math.abs(tireMidX) > 0.0002) {
+      model.position.x -= tireMidX;
+      orientedWrapper.updateMatrixWorld(true);
+    }
+  }
+}
+
 function rigMotorcycleWheels(orientedWrapper, config) {
   orientedWrapper.updateMatrixWorld(true);
   const invWrapper = new THREE.Matrix4().copy(orientedWrapper.matrixWorld).invert();
@@ -1963,6 +2052,17 @@ function rigMotorcycleWheels(orientedWrapper, config) {
   frontAssemblyPivot.position.set(0, stemPos[1], stemPos[2]);
   orientedWrapper.add(frontAssemblyPivot);
   orientedWrapper.updateMatrixWorld(true);
+
+  const attachSteerRakeAxis = (wheelsList) => {
+    const fw = wheelsList?.find((w) => w.isFront);
+    if (!fw || !frontAssemblyPivot) return;
+    const frontZ = frontAssemblyPivot.position.z + fw.wheelRoot.position.z;
+    frontAssemblyPivot.userData.steerRakeAxis = new THREE.Vector3(
+      0,
+      Math.max(0.25, frontAssemblyPivot.position.y),
+      frontAssemblyPivot.position.z - frontZ,
+    ).normalize();
+  };
 
   if (config.bikeSplitMergedWheels) {
     const fBox = new THREE.Box3();
@@ -1982,12 +2082,15 @@ function rigMotorcycleWheels(orientedWrapper, config) {
         else if (vTmp.z < -0.22) rBox.expandByPoint(vTmp);
       }
     });
+    const rawFrontX = !fBox.isEmpty() ? (fBox.min.x + fBox.max.x) * 0.5 : 0;
+    const rawRearX = !rBox.isEmpty() ? (rBox.min.x + rBox.max.x) * 0.5 : rawFrontX;
+    frontAssemblyPivot.position.x = rawFrontX;
     const frontC = !fBox.isEmpty()
-      ? new THREE.Vector3(0, (fBox.min.y + fBox.max.y) * 0.5, (fBox.min.z + fBox.max.z) * 0.5)
-      : new THREE.Vector3(0, 0.33, 0.69);
+      ? new THREE.Vector3(rawFrontX, (fBox.min.y + fBox.max.y) * 0.5, (fBox.min.z + fBox.max.z) * 0.5)
+      : new THREE.Vector3(rawFrontX, 0.33, 0.69);
     const rearC = !rBox.isEmpty()
-      ? new THREE.Vector3(0, (rBox.min.y + rBox.max.y) * 0.5, (rBox.min.z + rBox.max.z) * 0.5)
-      : new THREE.Vector3(0, 0.33, -0.69);
+      ? new THREE.Vector3(rawRearX, (rBox.min.y + rBox.max.y) * 0.5, (rBox.min.z + rBox.max.z) * 0.5)
+      : new THREE.Vector3(rawRearX, 0.33, -0.69);
     const fRad = !fBox.isEmpty() ? THREE.MathUtils.clamp((fBox.max.y - fBox.min.y) * 0.5, 0.26, 0.42) : 0.335;
     const rRad = !rBox.isEmpty() ? THREE.MathUtils.clamp((rBox.max.y - rBox.min.y) * 0.5, 0.26, 0.42) : 0.335;
     const wheelR = (fRad + rRad) * 0.5;
@@ -2029,11 +2132,22 @@ function rigMotorcycleWheels(orientedWrapper, config) {
       ch.visible = false;
     }
 
+    // Align rear tire strictly onto front tire centerline X and ground level so leaned parking keeps both wheels dead in-line
+    rearSteer.position.x = rawFrontX;
+    if (!fBox.isEmpty() && !rBox.isEmpty()) {
+      const rearGroundLift = rBox.min.y - fBox.min.y;
+      if (Math.abs(rearGroundLift) > 0.001 && Math.abs(rearGroundLift) < 0.025) {
+        rearSteer.position.y -= rearGroundLift;
+      }
+    }
+
+    const wheelsOut = [
+      { wheelRoot: frontSteer, spinGroup: frontSpin, isFront: true, steerAxis: 'y', spinAxis: 'x', restY: frontSteer.position.y, parentSteers: true },
+      { wheelRoot: rearSteer, spinGroup: rearSpin, isFront: false, steerAxis: 'y', spinAxis: 'x', restY: rearSteer.position.y },
+    ];
+    attachSteerRakeAxis(wheelsOut);
     return {
-      wheels: [
-        { wheelRoot: frontSteer, spinGroup: frontSpin, isFront: true, steerAxis: 'y', spinAxis: 'x', restY: frontSteer.position.y, parentSteers: true },
-        { wheelRoot: rearSteer, spinGroup: rearSpin, isFront: false, steerAxis: 'y', spinAxis: 'x', restY: rearC.y },
-      ],
+      wheels: wheelsOut,
       frontAssemblyPivot,
       wheelRadius: wheelR,
     };
@@ -2043,31 +2157,46 @@ function rigMotorcycleWheels(orientedWrapper, config) {
     const frontNode = orientedWrapper.getObjectByName(config.bikeWheelNodes.front);
     const rearNode = orientedWrapper.getObjectByName(config.bikeWheelNodes.rear);
     const computeNodeVertexBox = (obj) => {
-      const box = new THREE.Box3();
+      const tireBox = new THREE.Box3();
+      const fullBox = new THREE.Box3();
+      const mBox = new THREE.Box3();
       const vTmp = new THREE.Vector3();
+      const mSize = new THREE.Vector3();
       const toWrapper = new THREE.Matrix4();
-      if (!obj) return box;
+      if (!obj) return fullBox;
       obj.traverse((ch) => {
         if (!ch.isMesh || !ch.visible || !ch.geometry?.attributes?.position) return;
         toWrapper.multiplyMatrices(invWrapper, ch.matrixWorld);
         const posA = ch.geometry.attributes.position;
+        mBox.makeEmpty();
         for (let i = 0; i < posA.count; i++) {
           vTmp.fromBufferAttribute(posA, i).applyMatrix4(toWrapper);
-          box.expandByPoint(vTmp);
+          mBox.expandByPoint(vTmp);
+        }
+        fullBox.union(mBox);
+        mBox.getSize(mSize);
+        if (mBox.min.y < 0.08 && mSize.y > 0.35 && mSize.x > 0.04) {
+          tireBox.union(mBox);
         }
       });
-      return box;
+      return !tireBox.isEmpty() ? tireBox : fullBox;
     };
     const fBox = computeNodeVertexBox(frontNode);
     const rBox = computeNodeVertexBox(rearNode);
+    const baseMinY = (!fBox.isEmpty() && !rBox.isEmpty()) ? Math.min(fBox.min.y, rBox.min.y) : 0;
+    const fOwnX = !fBox.isEmpty() ? (fBox.min.x + fBox.max.x) * 0.5 : 0;
+    const rOwnX = !rBox.isEmpty() ? (rBox.min.x + rBox.max.x) * 0.5 : 0;
     const usedSet = new Set();
     const builtWheels = [];
     let rSum = 0;
     let rCnt = 0;
-    for (const [isFront, node, refBox] of [[true, frontNode, fBox], [false, rearNode, rBox]]) {
+    for (const [isFront, node, refBox, ownX] of [
+      [true, frontNode, fBox, fOwnX],
+      [false, rearNode, rBox, rOwnX],
+    ]) {
       if (!node || refBox.isEmpty()) continue;
       const center = new THREE.Vector3(
-        (refBox.min.x + refBox.max.x) * 0.5,
+        0,
         (refBox.min.y + refBox.max.y) * 0.5,
         (refBox.min.z + refBox.max.z) * 0.5,
       );
@@ -2094,6 +2223,13 @@ function rigMotorcycleWheels(orientedWrapper, config) {
         }
       });
       for (const m of wMeshes) spinPivot.attach(m);
+      if (Math.abs(ownX) > 0.0001 && Math.abs(ownX) < 0.025) {
+        steerPivot.position.x -= ownX;
+      }
+      const liftY = refBox.min.y - baseMinY;
+      if (liftY > 0.0005 && liftY < 0.018) {
+        steerPivot.position.y -= liftY;
+      }
       builtWheels.push({
         wheelRoot: steerPivot,
         spinGroup: spinPivot,
@@ -2140,6 +2276,7 @@ function rigMotorcycleWheels(orientedWrapper, config) {
     });
     for (const fm of frontTurnMeshes) frontAssemblyPivot.attach(fm);
 
+    attachSteerRakeAxis(builtWheels);
     return { wheels: builtWheels, frontAssemblyPivot, wheelRadius: rCnt ? rSum / rCnt : 0.31 };
   }
 
@@ -2272,6 +2409,7 @@ function rigMotorcycleWheels(orientedWrapper, config) {
     for (const chM of rearChainMeshes) rearSteerRoot.attach(chM);
   }
 
+  attachSteerRakeAxis(builtWheels);
   return { wheels: builtWheels, frontAssemblyPivot, wheelRadius: rCnt ? rSum / rCnt : 0.32 };
 }
 
@@ -4039,6 +4177,10 @@ export function createDrivableCar(scene, manager, config) {
     const next = THREE.MathUtils.clamp(Number(val) || 0, 0, 1);
     const prev = state.kickstandDeploy;
     state.kickstandDeploy = next;
+    if (!state.driving && next > 0.01) {
+      state.steerAngle *= (1 - Math.min(1, next * 0.45));
+      if (next > 0.98) state.steerAngle = 0;
+    }
     if (playSound && Math.abs(next - prev) > 0.01) {
       playKickstandSound(next > prev);
     }
@@ -5085,6 +5227,7 @@ export function createDrivableCar(scene, manager, config) {
             if (wNode) mergeStaticMeshes(wNode);
           }
         } else if (config.isBike) {
+          alignBikeCenterlineToTires(orientedWrapper, model, config);
           const res = rigMotorcycleWheels(orientedWrapper, config);
           riggedWheels = res.wheels;
           bikeFrontAssembly = res.frontAssemblyPivot || null;
@@ -6692,20 +6835,27 @@ export function createDrivableCar(scene, manager, config) {
       : (config.isBicycle ? 0.068 : (config.isCNG ? 0.54 : Math.max(0.42, state.halfWidth * 0.86)));
     const dynRoll = totalRoll - state.terrainRoll;
     const pitchDrop = Math.abs(Math.sin(state.dynPitch)) * wheelbaseHalf;
-    const rollDrop = Math.abs(Math.sin(dynRoll)) * trackHalf;
+    const rollDrop = (config.isBike || config.isBicycle)
+      ? ((1 - Math.cos(dynRoll)) * (config.isBicycle ? 0.018 : 0.036) + Math.abs(Math.sin(dynRoll)) * (config.isBicycle ? 0.003 : 0.010))
+      : (Math.abs(Math.sin(dynRoll)) * trackHalf);
     const minSafeBodyY = pitchDrop + rollDrop;
     const stanceDrop = state.garageMods.stanceTier === 1 ? 0.022 : (state.garageMods.stanceTier === 2 ? 0.042 : 0);
     const rawHeave = config.isBike
       ? THREE.MathUtils.clamp(state.frontSuspOffset * 0.45 + state.rearSuspOffset * 0.55 + state.suspHeave * 0.35 + (state.riderSag || 0), -0.018, 0.014)
       : ((config.isRickshaw || config.isBicycle) ? 0 : state.suspHeave);
-    bodyTiltGroup.position.y = Math.max(minSafeBodyY * 0.55, minSafeBodyY + Math.max(0, rawHeave) - stanceDrop);
+    const tiltBodyY = Math.max(minSafeBodyY * 0.55, minSafeBodyY + Math.max(0, rawHeave) - stanceDrop);
+    bodyTiltGroup.position.y = tiltBodyY;
     bodyTiltGroup.rotation.x = state.pitch;
     bodyTiltGroup.rotation.z = totalRoll;
     if (bikeKickstandPivot) {
-      // Rotate full 120 deg (-2*PI/3 rad) forward-down when lowering + +0.452 rad outward splay so flat pad touches asphalt flush (0.14mm)
-      const deployAngleX = -(Math.PI * 2) / 3;
+      // Closed-form deployment angle so kickstand footpad meets asphalt cleanly at y ≈ 0 across stock & lowered stances
+      const ksAz = 0.452;
+      const pivotWorldY = tiltBodyY + 0.088 * Math.sin(totalRoll) + 0.310 * Math.cos(totalRoll);
+      const cosNet = Math.max(0.25, Math.cos(totalRoll + ksAz));
+      const sinTarget = THREE.MathUtils.clamp(((0.005 - pivotWorldY) / cosNet - 0.002) / 0.347, -0.995, -0.25);
+      const deployAngleX = -Math.PI - Math.asin(sinTarget);
       bikeKickstandPivot.rotation.x = deployAngleX * ks;
-      bikeKickstandPivot.rotation.z = 0.452 * ks;
+      bikeKickstandPivot.rotation.z = ksAz * ks;
       if (bikeKickstandPad) {
         bikeKickstandPad.rotation.set(-deployAngleX * ks, 0, -0.23 * ks);
       }
@@ -6723,11 +6873,15 @@ export function createDrivableCar(scene, manager, config) {
     if (builtInSteeringWheel) {
       builtInSteeringWheel.rotation.z = state.steerAngle * 2.35 * builtInSteeringSign;
     }
+    const bikeSteerRad = state.steerAngle * 0.95;
+    const rakeAxis = bikeFrontAssembly?.userData?.steerRakeAxis;
     if (bikeDriverRig) {
-      bikeDriverRig.steerPivot.rotation.y = state.steerAngle * 0.95;
+      if (rakeAxis) bikeDriverRig.steerPivot.quaternion.setFromAxisAngle(rakeAxis, bikeSteerRad);
+      else bikeDriverRig.steerPivot.rotation.y = bikeSteerRad;
     }
     if (bikeFrontAssembly) {
-      bikeFrontAssembly.rotation.y = state.steerAngle * 0.95;
+      if (rakeAxis) bikeFrontAssembly.quaternion.setFromAxisAngle(rakeAxis, bikeSteerRad);
+      else bikeFrontAssembly.rotation.y = bikeSteerRad;
     }
     syncPooledHeadlights();
     for (const d of Object.values(carDoors)) {
@@ -7532,6 +7686,7 @@ export function createDrivableCar(scene, manager, config) {
     state.rideSeat = 'driver';
     if (state.hasKickstand) {
       state.kickstandDeploy = 1.0;
+      state.steerAngle = 0;
       state.dynRoll = 0;
       state.dynRollVel = 0;
     }
@@ -7668,6 +7823,11 @@ export function createDrivableCar(scene, manager, config) {
         moved = true;
       } else if (state.speed !== 0) {
         state.speed = 0;
+        moved = true;
+      }
+      if (state.hasKickstand && !isPassengerSitting && Math.abs(state.steerAngle) > 0.0005) {
+        state.steerAngle = THREE.MathUtils.lerp(state.steerAngle, 0, Math.min(1, dt * 10.0));
+        if (Math.abs(state.steerAngle) < 0.001) state.steerAngle = 0;
         moved = true;
       }
       if (!state.grounded || Math.abs(state.suspHeave) > 0.001 || Math.abs(state.dynPitch) > 0.001 || Math.abs(state.dynRoll) > 0.001 || Math.abs(state.frontSuspOffset) > 0.0005 || Math.abs(state.rearSuspOffset) > 0.0005 || Math.abs(state.riderSag || 0) > 0.0005) {
