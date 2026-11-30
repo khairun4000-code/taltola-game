@@ -2116,6 +2116,10 @@ function getActiveLiftTower() {
   if (environment?.landmarks?.judgeCourt?.isInTowerFootprint?.(playerPos, 6.0)) {
     return environment.landmarks.judgeCourt;
   }
+  const royalLift = environment?.landmarks?.royalMore?.getActiveLiftController?.(playerPos);
+  if (royalLift) {
+    return royalLift;
+  }
   if (environment?.landmarks?.royalMore?.liftController?.isInTowerFootprint?.(playerPos, 3.0)) {
     return environment.landmarks.royalMore.liftController;
   }

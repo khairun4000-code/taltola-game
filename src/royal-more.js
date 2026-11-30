@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
-import { attachDerivedPBRMaps } from './aaa-shaders.js';
+import { attachDerivedPBRMaps, createUnifiedDryAsphaltTexture } from './aaa-shaders.js';
+import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { decorateCorridorPole } from './khulna-street-props.js';
 import { buildCNGAuto, buildEasybike } from './khulna-vehicles.js';
 import { buildHotelRoyalWorld } from './hotel-royal-world.js';
+import { buildHotelCastleSalamWorld } from './hotel-castle-salam.js';
 
 /**
  * ROYAL MORE / CHINGRI CHATTAR (খুলনা রয়্যালের মোড় · চিংড়ি চত্বর)
@@ -545,18 +547,52 @@ function makeShopfrontGlassTexture(kind = 'sweets') {
     ctx.font = 'bold 20px Arial';
     ctx.textAlign = 'center';
     ctx.fillText('PHARMACY 24H', 128, 34);
+  } else if (kind === 'telecom') {
+    const g = ctx.createLinearGradient(0, 0, 256, 256);
+    g.addColorStop(0, '#0284c7');
+    g.addColorStop(0.55, '#0f172a');
+    g.addColorStop(1, '#064e3b');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(0, 0, 128, 46);
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(128, 0, 128, 46);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('vivo', 64, 30);
+    ctx.fillText('oppo', 192, 30);
+    // Lit smartphone display tables inside glass
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(20, 152, 216, 14);
+    for (let x = 28; x < 224; x += 28) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(x, 126, 16, 24);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x + 2, 72, 18, 38);
+    }
   } else {
     // Illuminated Bengali sweetshop / dairy display case (matches G01 Satkhira Adi Jadob Ghosh Dairy!)
-    ctx.fillStyle = kind === 'kacchi' ? '#451a03' : '#713f12';
+    ctx.fillStyle = kind === 'kacchi' ? '#451a03' : '#5c2d0c';
     ctx.fillRect(0, 0, 256, 256);
     ctx.fillStyle = '#fef08a';
-    ctx.fillRect(12, 16, 232, 22);
-    for (let y = 56; y < 224; y += 46) {
+    ctx.fillRect(12, 14, 232, 20);
+    // Hanging terracotta curd pots (দইয়ের হাঁড়ি) at top of dairy window
+    if (kind !== 'kacchi') {
+      for (let x = 34; x <= 222; x += 46) {
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.arc(x, 54, 13, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    for (let y = 80; y < 228; y += 46) {
       ctx.fillStyle = '#cbd5e1';
       ctx.fillRect(16, y + 32, 224, 6);
       for (let x = 22; x < 226; x += 26) {
         ctx.fillStyle = ['#fef08a', '#fbbf24', '#f59e0b', '#fde68a', '#fb923c'][(x + y) % 5];
-        ctx.fillRect(x, y + 8, 18, 22);
+        ctx.fillRect(x, y + 8, 20, 22);
       }
     }
   }
@@ -569,9 +605,21 @@ function createRoyalBank(m) {
   const mkPlaster = (hex, seedVal, rough = 0.80, opts = {}) => {
     const tex = makePlasterTexture(hex, seedVal, opts);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: 0.03, envMapIntensity: 0.72 });
-    attachDerivedPBRMaps(mat, tex, { strength: opts.subtleBrick ? 2.4 : 1.7, roughBase: rough, normalScale: 0.65 });
+    attachDerivedPBRMaps(mat, tex, { strength: opts.subtleBrick ? 2.6 : 1.9, roughBase: rough, normalScale: 0.72 });
     return mat;
   };
+
+  // Authentic Royal More dark charcoal bitumen asphalt with aggregate normal + roughness PBR maps (matches S07 & B06!)
+  const royalAsphaltTex = createUnifiedDryAsphaltTexture('plain', 16);
+  royalAsphaltTex.repeat.set(1, 1);
+  const royalAsphaltMat = new THREE.MeshStandardMaterial({
+    color: 0x62666d,
+    map: royalAsphaltTex,
+    roughness: 0.78,
+    metalness: 0.05,
+    envMapIntensity: 0.65,
+  });
+  attachDerivedPBRMaps(royalAsphaltMat, royalAsphaltTex, { strength: 2.3, roughBase: 0.78, normalScale: 0.72 });
 
   // Authentic Black-and-Yellow Royal More curb stripes (matches A, J, S02, S07, S08!)
   const blackYellowCurbTex = makeCurbStripeTexture('#18181b', '#facc15');
@@ -580,17 +628,20 @@ function createRoyalBank(m) {
   blackWhiteCurbTex.repeat.set(8, 1);
 
   const footpathTex = makeFootpathTileTexture(515);
-  const footpathMat = new THREE.MeshStandardMaterial({ map: footpathTex, roughness: 0.82, metalness: 0.03 });
-  attachDerivedPBRMaps(footpathMat, footpathTex, { strength: 2.2, roughBase: 0.82, normalScale: 0.62 });
+  const footpathMat = new THREE.MeshStandardMaterial({ map: footpathTex, roughness: 0.80, metalness: 0.03 });
+  attachDerivedPBRMaps(footpathMat, footpathTex, { strength: 2.4, roughBase: 0.80, normalScale: 0.68 });
 
   const urbanGroundTex = makeUrbanGroundTexture(619);
   const urbanGroundMat = new THREE.MeshStandardMaterial({ map: urbanGroundTex, roughness: 0.90, metalness: 0.02 });
+  attachDerivedPBRMaps(urbanGroundMat, urbanGroundTex, { strength: 1.8, roughBase: 0.90, normalScale: 0.50 });
 
   const shutterTex = makeShutterTexture();
-  const shutterMat = new THREE.MeshStandardMaterial({ map: shutterTex, roughness: 0.52, metalness: 0.58 });
+  const shutterMat = new THREE.MeshStandardMaterial({ map: shutterTex, roughness: 0.48, metalness: 0.62 });
+  attachDerivedPBRMaps(shutterMat, shutterTex, { strength: 2.6, roughBase: 0.48, normalScale: 0.75 });
 
   const tiledPedTex = makeTiledPedestalTexture(812);
-  const tiledPedMat = new THREE.MeshStandardMaterial({ map: tiledPedTex, roughness: 0.34, metalness: 0.08 });
+  const tiledPedMat = new THREE.MeshStandardMaterial({ map: tiledPedTex, roughness: 0.30, metalness: 0.08 });
+  attachDerivedPBRMaps(tiledPedMat, tiledPedTex, { strength: 2.0, roughBase: 0.30, normalScale: 0.55 });
 
   const tigerTex = makeTigerCoatTexture();
   const tigerMat = new THREE.MeshStandardMaterial({ map: tigerTex, roughness: 0.62, metalness: 0.05 });
@@ -600,6 +651,7 @@ function createRoyalBank(m) {
   const dispHerlanTex = makeShopfrontGlassTexture('herlan');
   const dispFabricsTex = makeShopfrontGlassTexture('fabrics');
   const dispElecTex = makeShopfrontGlassTexture('electronics');
+  const dispTelecomTex = makeShopfrontGlassTexture('telecom');
   const dispAtmTex = makeShopfrontGlassTexture('atm');
   const dispBusTex = makeShopfrontGlassTexture('bus');
   const dispHospTex = makeShopfrontGlassTexture('hospital');
@@ -608,7 +660,7 @@ function createRoyalBank(m) {
   const dispPharmTex = makeShopfrontGlassTexture('pharmacy');
 
   const bank = {
-    asphalt: m.road || new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.78, metalness: 0.05 }),
+    asphalt: royalAsphaltMat,
     footpath: footpathMat,
     urbanGround: urbanGroundMat,
     shutter: shutterMat,
@@ -779,6 +831,8 @@ function createRoyalBank(m) {
     uplightCyan: new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.65 }),
     uplightGold: new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.75 }),
     busGreen: new THREE.MeshPhysicalMaterial({ color: 0x047857, roughness: 0.20, metalness: 0.25, clearcoat: 0.95, envMapIntensity: 1.5 }),
+    busYellow: new THREE.MeshPhysicalMaterial({ color: 0xeab308, roughness: 0.18, metalness: 0.24, clearcoat: 0.95, envMapIntensity: 1.5 }),
+    busBlue: new THREE.MeshPhysicalMaterial({ color: 0x1d4ed8, roughness: 0.20, metalness: 0.28, clearcoat: 0.95, envMapIntensity: 1.5 }),
     busRed: new THREE.MeshPhysicalMaterial({ color: 0xb91c1c, roughness: 0.20, metalness: 0.25, clearcoat: 0.95, envMapIntensity: 1.5 }),
     carSilver: new THREE.MeshPhysicalMaterial({ color: 0xcbd5e1, roughness: 0.18, metalness: 0.72, clearcoat: 0.92 }),
     carNavy: new THREE.MeshPhysicalMaterial({ color: 0x1e3a8a, roughness: 0.20, metalness: 0.55, clearcoat: 0.92 }),
@@ -790,6 +844,7 @@ function createRoyalBank(m) {
     dispHerlan: new THREE.MeshStandardMaterial({ map: dispHerlanTex, emissive: 0xef4444, emissiveMap: dispHerlanTex, emissiveIntensity: 0.65 }),
     dispFabrics: new THREE.MeshStandardMaterial({ map: dispFabricsTex, emissive: 0xfca5a5, emissiveMap: dispFabricsTex, emissiveIntensity: 0.55 }),
     dispElec: new THREE.MeshStandardMaterial({ map: dispElecTex, emissive: 0x38bdf8, emissiveMap: dispElecTex, emissiveIntensity: 0.65 }),
+    dispTelecom: new THREE.MeshStandardMaterial({ map: dispTelecomTex, emissive: 0x38bdf8, emissiveMap: dispTelecomTex, emissiveIntensity: 0.68 }),
     dispAtm: new THREE.MeshStandardMaterial({ map: dispAtmTex, emissive: 0x10b981, emissiveMap: dispAtmTex, emissiveIntensity: 0.75 }),
     dispBus: new THREE.MeshStandardMaterial({ map: dispBusTex, emissive: 0x38bdf8, emissiveMap: dispBusTex, emissiveIntensity: 0.60 }),
     dispHosp: new THREE.MeshStandardMaterial({ map: dispHospTex, emissive: 0x93c5fd, emissiveMap: dispHospTex, emissiveIntensity: 0.60 }),
@@ -810,6 +865,7 @@ function createRoyalBank(m) {
     { mat: bank.dispHerlan, day: 0.55, night: 1.65 },
     { mat: bank.dispFabrics, day: 0.48, night: 1.50 },
     { mat: bank.dispElec, day: 0.55, night: 1.65 },
+    { mat: bank.dispTelecom, day: 0.58, night: 1.68 },
     { mat: bank.dispAtm, day: 0.65, night: 1.75 },
     { mat: bank.dispBus, day: 0.50, night: 1.55 },
     { mat: bank.dispHosp, day: 0.50, night: 1.55 },
@@ -1141,22 +1197,41 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
   const CX = ROYAL_MORE_CENTER.x;
   const CZ = ROYAL_MORE_CENTER.z;
 
-  // Dense Urban Paved Concrete Ground Deck covering entire Royal Mor district
-  box(staticG, [220, 0.024, 200], [-736, 0.012, -296], bank.urbanGround, { castShadow: false });
+  // Sub-roadbed urban lot concrete pad (placed cleanly at y = -0.022 so dark PBR asphalt sits proudly above it!)
+  box(staticG, [236, 0.024, 216], [-736, -0.022, -296], bank.urbanGround, { castShadow: false });
 
-  // Main Circular Roundabout Asphalt Ring (inner r = 5.60m outer island curb, outer r = 14.2m, flush at y = 0.003)
-  const ringGeo = new THREE.RingGeometry(5.55, 14.2, 56);
+  // Continuous Dark Bitumen Roundabout & Throat Plaza Deck (matches B06 drone & S07 dark asphalt!)
+  const ringGeo = new THREE.RingGeometry(5.45, 25.5, 64);
   ringGeo.rotateX(-Math.PI / 2);
   const rPos = ringGeo.attributes.position;
   const rUv = ringGeo.attributes.uv;
   for (let i = 0; i < rPos.count; i++) {
-    rUv.setXY(i, (CX + rPos.getX(i)) / 5.5, (CZ + rPos.getZ(i)) / 5.5);
+    rUv.setXY(i, (CX + rPos.getX(i)) / 5.2, (CZ + rPos.getZ(i)) / 5.2);
   }
   rUv.needsUpdate = true;
   const ringMesh = new THREE.Mesh(ringGeo, bank.asphalt);
-  ringMesh.position.set(CX, 0.003, CZ);
+  ringMesh.position.set(CX, 0.020, CZ);
   ringMesh.receiveShadow = true;
   staticG.add(ringMesh);
+
+  // Seamless Western KDA Avenue Throat Asphalt Apron bridging Roundabout -> Tiger Median -> Hotel Royal
+  addRotBox(staticG, [42.0, 0.036, 22.8], [-742.0, 0.001, -284.0], bank.asphalt, -0.16, {
+    castShadow: false,
+    uvScale: 5.2,
+  });
+
+  // Curbside Bus Counter Lay-By Asphalt Apron along KDA South so parked AC coaches stay clear of traffic lanes!
+  addRotBox(staticG, [47.5, 0.036, 5.4], [-797.5, 0.001, -270.2], bank.asphalt, -0.11, {
+    castShadow: false,
+    uvScale: 5.2,
+  });
+
+  // Crisp White Outer Boundary Paint Line encircling Chingri Chattar Island (r = 5.88m)
+  const islandLineGeo = new THREE.RingGeometry(5.78, 5.96, 56);
+  islandLineGeo.rotateX(-Math.PI * 0.5);
+  const islandLine = new THREE.Mesh(islandLineGeo, bank.roadLineWhite);
+  islandLine.position.set(CX, 0.044, CZ);
+  staticG.add(islandLine);
 
   // Outer Roundabout Walkable Raised Footpath Collar segments (black-and-yellow curb)
   const cornerArcs = [
@@ -1192,65 +1267,96 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
     }
   }
 
-  // Dashed White Lane Ring around Roundabout (r = 9.9m)
-  const dashCount = 24;
+  // Dashed White Lane Ring around Roundabout (r = 10.1m)
+  const dashCount = 26;
   for (let i = 0; i < dashCount; i++) {
     const a = (i / dashCount) * Math.PI * 2;
-    const r = 9.9;
+    const r = 10.1;
     addRotBox(
       staticG,
-      [0.18, 0.012, 1.35],
-      [CX + Math.cos(a) * r, 0.043, CZ + Math.sin(a) * r],
+      [0.18, 0.012, 1.45],
+      [CX + Math.cos(a) * r, 0.045, CZ + Math.sin(a) * r],
       bank.roadLineWhite,
       -a,
       { castShadow: false },
     );
   }
 
-  // Exact OSM Intersecting Road Polylines (matches Page 1 site plan)
-  const seKhanJahan = [[-644, -248], [-670, -264], [-686, -276], [-711, -290]];
-  const nwKhanJahan = [[-716, -296], [-727.9, -317.9], [-742.2, -337.3], [-756.6, -353.9], [-778.6, -386.1]];
-  const kdaSouthLane = [[-715, -285.3], [-735.8, -277.2], [-766.8, -273.0], [-801.0, -274.8], [-834.0, -283.2]];
-  const kdaNorthLane = [[-721, -296.5], [-742.8, -289.1], [-770.4, -283.7], [-802.5, -284.5], [-834.0, -290.5]];
+  // Exact OSM Intersecting Road Polylines (elevated cleanly above lot concrete & extended past 92m seam!)
+  const seKhanJahan = [[-626, -237], [-644, -248], [-670, -264], [-686, -276], [-711, -290]];
+  const nwKhanJahan = [[-716, -296], [-727.9, -317.9], [-742.2, -337.3], [-756.6, -353.9], [-786.0, -396.0]];
+  const kdaSouthLane = [[-715, -285.3], [-735.8, -277.2], [-766.8, -273.0], [-801.0, -274.8], [-844.0, -285.5]];
+  const kdaNorthLane = [[-721, -296.5], [-742.8, -289.1], [-770.4, -283.7], [-802.5, -284.5], [-844.0, -293.0]];
   const slipSEtoKDA = [[-686.8, -275.6], [-735.8, -277.2]];
   const slipKDAtoNW = [[-742.8, -289.1], [-735.2, -299.2], [-727.9, -317.9]];
-  const localStreetENE = [[-704.0, -299.0], [-678.0, -318.0], [-652.0, -322.0]];
+  const localStreetENE = [[-704.0, -299.0], [-678.0, -318.0], [-640.0, -325.0]];
 
-  addRoadRibbon(staticG, seKhanJahan, 13.4, -0.018, bank.asphalt, 5.5);
-  addRoadRibbon(staticG, nwKhanJahan, 11.8, -0.018, bank.asphalt, 5.5);
-  addRoadRibbon(staticG, kdaSouthLane, 8.2, -0.018, bank.asphalt, 5.5);
-  addRoadRibbon(staticG, kdaNorthLane, 8.2, -0.018, bank.asphalt, 5.5);
-  addRoadRibbon(staticG, slipSEtoKDA, 7.6, -0.019, bank.asphalt, 5.5);
-  addRoadRibbon(staticG, slipKDAtoNW, 7.2, -0.019, bank.asphalt, 5.5);
-  addRoadRibbon(staticG, localStreetENE, 6.2, -0.019, bank.asphalt, 5.5);
+  addRoadRibbon(staticG, seKhanJahan, 14.0, 0.002, bank.asphalt, 5.2);
+  addRoadRibbon(staticG, nwKhanJahan, 12.2, 0.002, bank.asphalt, 5.2);
+  addRoadRibbon(staticG, kdaSouthLane, 9.2, 0.002, bank.asphalt, 5.2);
+  addRoadRibbon(staticG, kdaNorthLane, 9.0, 0.002, bank.asphalt, 5.2);
+  addRoadRibbon(staticG, slipSEtoKDA, 8.0, 0.001, bank.asphalt, 5.2);
+  addRoadRibbon(staticG, slipKDAtoNW, 7.6, 0.001, bank.asphalt, 5.2);
+  addRoadRibbon(staticG, localStreetENE, 6.6, 0.001, bank.asphalt, 5.2);
+
+  // Dashed White Carriageway Lane Lines along KDA South, KDA North & SE Khan Jahan Ali Rd (matches B06 & S07!)
+  const addLaneDashes = (pts, offsetPerp = 0) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, z0] = pts[i];
+      const [x1, z1] = pts[i + 1];
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const segLen = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, dz);
+      const px = (dz / segLen) * offsetPerp;
+      const pz = (-dx / segLen) * offsetPerp;
+      const steps = Math.max(2, Math.floor(segLen / 5.6));
+      for (let s = 0; s < steps; s++) {
+        const f = (s + 0.5) / steps;
+        addRotBox(staticG, [0.16, 0.012, 2.1], [x0 + dx * f + px, 0.044, z0 + dz * f + pz], bank.roadLineWhite, yaw, {
+          castShadow: false,
+        });
+      }
+    }
+  };
+  addLaneDashes(kdaSouthLane, 0);
+  addLaneDashes(kdaNorthLane, 0);
+  addLaneDashes(seKhanJahan.slice(0, 4), 3.3);
+  addLaneDashes(seKhanJahan.slice(0, 4), -3.3);
+
+  // Authentic Splitter Median Island between KDA North & NW Slip Lane in front of Hotel Royal (matches Drone B06!)
+  addRotBox(staticG, [1.55, 0.28, 6.4], [-735.8, 0.14, -298.6], bank.curbBlackYellow, -0.56);
+  addRotBox(staticG, [1.05, 0.34, 5.7], [-735.8, 0.17, -298.6], bank.grassTurf, -0.56);
+  addRotBox(staticG, [0.78, 0.54, 4.8], [-735.8, 0.52, -298.6], bank.foliageDeep, -0.56);
+  phys.addOBB(-735.8, -298.6, 1.55, 6.4, -0.56, 0.85);
 
   // Walkable Raised Footpaths (0.16m) with Black-and-Yellow Curbs along all approaches
-  const seWalkPts = [[-644, -248], [-670, -264], [-686, -276], [-699, -283.5]];
-  addSidewalkAlongPolyline(staticG, bank, phys, seWalkPts, 6.7, 1, { walkWidth: 1.85, curbMat: bank.curbBlackYellow });
-  addSidewalkAlongPolyline(staticG, bank, phys, seWalkPts, 6.7, -1, { walkWidth: 1.85, curbMat: bank.curbBlackYellow });
+  const seWalkPts = [[-628, -238], [-644, -248], [-670, -264], [-686, -276], [-699, -283.5]];
+  addSidewalkAlongPolyline(staticG, bank, phys, seWalkPts, 7.0, 1, { walkWidth: 1.95, curbMat: bank.curbBlackYellow });
+  addSidewalkAlongPolyline(staticG, bank, phys, seWalkPts, 7.0, -1, { walkWidth: 1.95, curbMat: bank.curbBlackYellow });
 
-  const nwWalkPts = [[-726.5, -315.5], [-742.2, -337.3], [-756.6, -353.9], [-778.6, -386.1]];
-  addSidewalkAlongPolyline(staticG, bank, phys, nwWalkPts, 5.9, 1, { walkWidth: 1.80, curbMat: bank.curbBlackYellow });
-  addSidewalkAlongPolyline(staticG, bank, phys, nwWalkPts, 5.9, -1, { walkWidth: 1.80, curbMat: bank.curbBlackYellow });
+  const nwWalkPts = [[-726.5, -315.5], [-742.2, -337.3], [-756.6, -353.9], [-784.0, -393.0]];
+  addSidewalkAlongPolyline(staticG, bank, phys, nwWalkPts, 6.1, 1, { walkWidth: 1.85, curbMat: bank.curbBlackYellow });
+  addSidewalkAlongPolyline(staticG, bank, phys, nwWalkPts, 6.1, -1, { walkWidth: 1.85, curbMat: bank.curbBlackYellow });
 
-  const kdaSouthWalkPts = [[-735.8, -277.2], [-766.8, -273.0], [-801.0, -274.8], [-834.0, -283.2]];
-  addSidewalkAlongPolyline(staticG, bank, phys, kdaSouthWalkPts, 4.1, -1, { walkWidth: 1.95, curbMat: bank.curbBlackYellow });
+  const kdaSouthWalkPts = [[-726.0, -275.5], [-735.8, -277.2], [-766.8, -273.0], [-801.0, -274.8], [-842.0, -285.0]];
+  addSidewalkAlongPolyline(staticG, bank, phys, kdaSouthWalkPts, 4.6, 1, { walkWidth: 2.35, curbMat: bank.curbBlackYellow });
 
-  const kdaNorthWalkPts = [[-742.8, -289.1], [-770.4, -283.7], [-802.5, -284.5], [-834.0, -290.5]];
-  addSidewalkAlongPolyline(staticG, bank, phys, kdaNorthWalkPts, 4.1, 1, { walkWidth: 1.95, curbMat: bank.curbBlackYellow });
+  const kdaNorthWalkPts = [[-742.8, -289.1], [-770.4, -283.7], [-802.5, -284.5], [-842.0, -292.5]];
+  addSidewalkAlongPolyline(staticG, bank, phys, kdaNorthWalkPts, 4.5, -1, { walkWidth: 2.35, curbMat: bank.curbBlackYellow });
 
   for (const [bx, bz, byaw] of [
-    [-762, -267.8, Math.PI],
-    [-792, -267.8, Math.PI],
-    [-772, -289.2, 0],
-    [-802, -289.8, 0],
+    [-762, -267.4, Math.PI],
+    [-792, -267.2, Math.PI],
+    [-772, -289.6, 0],
+    [-802, -290.2, 0],
   ]) {
     addSidewalkBench(staticG, bank, bx, bz, byaw);
   }
 
   // KDA Avenue Central Planted Median with Black-and-Yellow Curbs (Camera A, S07)
-  // Note: Tiger Median sits at (-752.8, -281.3), so planted median starts west of (-758, -280.2)
-  const kdaMedianPts = [[-759, -280.0], [-774, -278.4], [-802, -279.6], [-828, -286.2]];
+  // Tiger Median spans (-746.5 to -757.5), so planted median starts west of (-759.2, -280.0)
+  const kdaMedianPts = [[-759.5, -280.0], [-774, -278.4], [-802, -279.6], [-836, -288.0]];
   for (let i = 0; i < kdaMedianPts.length - 1; i++) {
     const [x0, z0] = kdaMedianPts[i];
     const [x1, z1] = kdaMedianPts[i + 1];
@@ -1262,7 +1368,6 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
     const mz = (z0 + z1) * 0.5;
     addRotBox(staticG, [1.50, 0.30, len], [mx, 0.15, mz], bank.curbBlackYellow, yaw);
     addRotBox(staticG, [0.98, 0.36, len - 0.6], [mx, 0.18, mz], bank.grassTurf, yaw);
-    // Waist-high trimmed green hedges & round ornamental median trees (exact match to S03 & B06!)
     addRotBox(staticG, [0.84, 0.62, Math.max(2.0, len - 1.4)], [mx, 0.62, mz], bank.foliageDeep, yaw);
     for (const f of [0.22, 0.78]) {
       const tx = x0 + dx * f;
@@ -1283,7 +1388,7 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
 
   // SE Khan Jahan Ali Road Raised Center Divider + Median Signs (matches Camera C!)
   const seDivStart = [-695.5, -280.2];
-  const seDivEnd = [-652.0, -253.5];
+  const seDivEnd = [-642.0, -247.5];
   const seDx = seDivEnd[0] - seDivStart[0];
   const seDz = seDivEnd[1] - seDivStart[1];
   const seLen = Math.hypot(seDx, seDz);
@@ -1293,12 +1398,12 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
   addRotBox(staticG, [1.22, 0.28, seLen], [seMx, 0.14, seMz], bank.curbBlackYellow, seYaw);
   addRotBox(staticG, [0.76, 0.34, seLen - 0.8], [seMx, 0.17, seMz], bank.grassTurf, seYaw);
   phys.addOBB(seMx, seMz, 1.22, seLen, seYaw, 0.45);
-  addDoubleArmLamp(staticG, dynamicG, bank, seDivStart[0] + seDx * 0.30, seDivStart[1] + seDz * 0.30, seYaw);
-  addDoubleArmLamp(staticG, dynamicG, bank, seDivStart[0] + seDx * 0.72, seDivStart[1] + seDz * 0.72, seYaw);
+  addDoubleArmLamp(staticG, dynamicG, bank, seDivStart[0] + seDx * 0.28, seDivStart[1] + seDz * 0.28, seYaw);
+  addDoubleArmLamp(staticG, dynamicG, bank, seDivStart[0] + seDx * 0.70, seDivStart[1] + seDz * 0.70, seYaw);
 
   // Median illuminated vertical signs along SE Khan Jahan Ali Rd (matches Camera C)
   for (let ms = 0; ms < 2; ms++) {
-    const f = 0.18 + ms * 0.32;
+    const f = 0.16 + ms * 0.30;
     const sx = seDivStart[0] + seDx * f;
     const sz = seDivStart[1] + seDz * f;
     cylinder(staticG, 0.07, 0.09, 2.6, [sx, 1.3, sz], bank.steelDark, 6);
@@ -1332,7 +1437,7 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
       addRotBox(
         staticG,
         [0.20, 0.014, 2.2],
-        [x0 + dx * f, 0.044, z0 + dz * f],
+        [x0 + dx * f, 0.045, z0 + dz * f],
         bank.roadLineYellow,
         yaw,
         { castShadow: false },
@@ -1341,146 +1446,222 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
   }
 
   // Crisp Zebra Crosswalks on all Approaches into Royal Circle
-  addZebraCrosswalk(staticG, bank, -701.5, -284.2, seYaw, 11.4);
-  addZebraCrosswalk(staticG, bank, -724.5, -310.2, Math.atan2(-11.9, -21.9), 10.2);
-  addZebraCrosswalk(staticG, bank, -736.5, -289.8, Math.atan2(-22.0, 5.2), 7.4);
-  addZebraCrosswalk(staticG, bank, -734.8, -277.6, Math.atan2(-22.0, 4.0), 7.4);
+  addZebraCrosswalk(staticG, bank, -701.5, -284.2, seYaw, 11.8);
+  addZebraCrosswalk(staticG, bank, -724.5, -310.2, Math.atan2(-11.9, -21.9), 10.4);
+  addZebraCrosswalk(staticG, bank, -736.5, -289.8, Math.atan2(-22.0, 5.2), 7.8);
+  addZebraCrosswalk(staticG, bank, -734.8, -277.6, Math.atan2(-22.0, 4.0), 7.8);
 }
 
 /* ============================================================================
- * 2. KDA AVENUE ROYAL BENGAL TIGER MEDIAN (Photo S07 — West of Shrimp Island!)
+ * 2. KDA AVENUE ROYAL BENGAL TIGER MEDIAN (Photo S07 & B06 — Tripo 3D GLB!)
  * ========================================================================== */
-function buildKdaTigerMedian(staticG, dynamicG, bank, phys) {
+function buildKdaTigerMedian(root, staticG, dynamicG, bank, phys, onTigerLoaded = null) {
   const tx = -751.8;
   const tz = -281.4;
-  const rotY = -0.18; // aligned with KDA Avenue W-E axis
+  const rotY = -0.18; // aligned with KDA Avenue W-E axis (+X faces East toward Chingri Chattar)
 
-  phys.addOBB(tx, tz, 6.0, 2.2, rotY, 2.6);
+  phys.addOBB(tx, tz, 9.6, 2.55, rotY, 3.2);
 
   const g = new THREE.Group();
   g.position.set(tx, 0, tz);
   g.rotation.y = rotY;
   staticG.add(g);
 
-  // Raised black-and-yellow striped planter plinth (matches S07!)
-  box(g, [5.8, 0.62, 2.05], [0, 0.31, 0], bank.curbBlackYellow);
-  box(g, [5.4, 0.14, 1.72], [0, 0.66, 0], bank.grassTurf);
-
-  // Black vertical iron perimeter fence around the median (matches S07!)
-  const fenceH = 0.68;
-  for (const sz of [-0.94, 0.94]) {
-    box(g, [5.5, 0.045, 0.045], [0, 0.62 + fenceH, sz], bank.steelDark);
-    box(g, [5.5, 0.04, 0.04], [0, 0.62 + fenceH * 0.45, sz], bank.steelDark);
-    for (let x = -2.65; x <= 2.66; x += 0.38) {
-      cylinder(g, 0.018, 0.02, fenceH, [x, 0.62 + fenceH * 0.5, sz], bank.steelDark, 5);
+  // 1) Crisp White Outer Road Paint Line encircling the entire rounded median island (exact S07!)
+  box(g, [7.2, 0.014, 0.15], [0, 0.044, 1.48], bank.roadLineWhite, { castShadow: false });
+  box(g, [7.2, 0.014, 0.15], [0, 0.044, -1.48], bank.roadLineWhite, { castShadow: false });
+  for (const sx of [-3.6, 3.6]) {
+    for (let i = 0; i < 10; i++) {
+      const a0 = -Math.PI * 0.5 + (i / 10) * Math.PI;
+      const am = a0 + Math.PI / 20;
+      const dir = sx > 0 ? 1 : -1;
+      addRotBox(
+        g,
+        [0.15, 0.014, 0.52],
+        [sx + dir * Math.cos(am) * 1.48, 0.044, Math.sin(am) * 1.48],
+        bank.roadLineWhite,
+        -dir * am,
+        { castShadow: false },
+      );
     }
   }
-  for (const sx of [-2.74, 2.74]) {
-    box(g, [0.045, 0.045, 1.9], [sx, 0.62 + fenceH, 0], bank.steelDark);
-    for (let z = -0.82; z <= 0.83; z += 0.40) {
-      cylinder(g, 0.018, 0.02, fenceH, [sx, 0.62 + fenceH * 0.5, z], bank.steelDark, 5);
+
+  // 2) Rounded-End Bold Black-and-Yellow Striped Curb Plinth (exact S07 alternating blocks!)
+  const curbH = 0.44;
+  for (let i = 0; i < 14; i++) {
+    const cx = -3.35 + (i + 0.5) * (6.7 / 14);
+    const cMat = i % 2 === 0 ? bank.roadLineYellow : bank.steelDark;
+    box(g, [6.7 / 14 + 0.01, curbH, 0.24], [cx, curbH * 0.5, 1.12], cMat);
+    box(g, [6.7 / 14 + 0.01, curbH, 0.24], [cx, curbH * 0.5, -1.12], cMat);
+  }
+  for (const sx of [-3.35, 3.35]) {
+    const dir = sx > 0 ? 1 : -1;
+    for (let i = 0; i < 10; i++) {
+      const am = -Math.PI * 0.5 + ((i + 0.5) / 10) * Math.PI;
+      const cMat = i % 2 === 0 ? bank.roadLineYellow : bank.steelDark;
+      addRotBox(
+        g,
+        [0.24, curbH, 0.40],
+        [sx + dir * Math.cos(am) * 1.12, curbH * 0.5, Math.sin(am) * 1.12],
+        cMat,
+        -dir * am,
+      );
+    }
+    cylinder(g, 1.04, 1.04, curbH - 0.04, [sx, (curbH - 0.04) * 0.5, 0], bank.grassTurf, 16);
+  }
+  box(g, [6.7, curbH - 0.04, 2.04], [0, (curbH - 0.04) * 0.5, 0], bank.grassTurf);
+
+  // 3) Black Spear-Tipped Wrought-Iron Perimeter Fence around the Oval Median (exact S07!)
+  const fenceBase = curbH;
+  const fenceH = 0.76;
+  for (const sz of [-1.05, 1.05]) {
+    box(g, [6.7, 0.04, 0.04], [0, fenceBase + fenceH - 0.06, sz], bank.steelDark);
+    box(g, [6.7, 0.035, 0.035], [0, fenceBase + 0.16, sz], bank.steelDark);
+    for (let x = -3.30; x <= 3.31; x += 0.26) {
+      cylinder(g, 0.014, 0.016, fenceH, [x, fenceBase + fenceH * 0.5, sz], bank.steelDark, 5);
+      cylinder(g, 0.002, 0.026, 0.09, [x, fenceBase + fenceH + 0.04, sz], bank.goldMetal, 4);
+    }
+  }
+  for (const sx of [-3.35, 3.35]) {
+    const dir = sx > 0 ? 1 : -1;
+    for (let i = 0; i <= 10; i++) {
+      const a = -Math.PI * 0.5 + (i / 10) * Math.PI;
+      const px = sx + dir * Math.cos(a) * 1.05;
+      const pz = Math.sin(a) * 1.05;
+      cylinder(g, 0.014, 0.016, fenceH, [px, fenceBase + fenceH * 0.5, pz], bank.steelDark, 5);
+      cylinder(g, 0.002, 0.026, 0.09, [px, fenceBase + fenceH + 0.04, pz], bank.goldMetal, 4);
     }
   }
 
-  // Sculpted Rocky Mound + Striding Royal Bengal Tiger (Sundarbans / Khulna emblem!)
-  box(g, [2.8, 0.44, 1.15], [0, 0.88, 0], bank.darkConcrete);
-  box(g, [2.4, 0.24, 0.95], [0, 1.16, 0], bank.concrete);
+  // 4) Compact Black Metal & Glass Display Kiosk tucked on North-Right Nose (leaves Tiger paws 100% unobstructed — S07!)
+  box(g, [0.58, 0.56, 0.38], [3.15, fenceBase + 0.28, -0.62], bank.steelDark);
+  box(g, [0.48, 0.44, 0.05], [3.15, fenceBase + 0.30, -0.42], bank.glassCurtain);
 
-  // Tiger body (facing +X toward the shrimp junction)
-  const tiger = new THREE.Group();
-  tiger.position.set(0, 1.28, 0);
-  g.add(tiger);
+  // 5) Textured Sundarbans Natural Stone Plinth & Ornamental Shrubs
+  box(g, [3.15, 0.26, 1.26], [0.45, fenceBase + 0.13, 0], bank.darkConcrete);
+  box(g, [2.85, 0.20, 1.06], [0.45, fenceBase + 0.36, 0], bank.concrete);
+  const plinthTopY = fenceBase + 0.46; // 0.90m
 
-  // Muscular torso & chest
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.05, 8, 12), bank.tigerCoat);
-  torso.rotation.z = Math.PI * 0.5;
-  torso.position.set(0, 0.72, 0);
-  torso.castShadow = true;
-  tiger.add(torso);
-
-  // Broad shoulders & head
-  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10), bank.tigerCoat);
-  chest.position.set(0.54, 0.78, 0);
-  chest.scale.set(1.05, 1.0, 0.92);
-  tiger.add(chest);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), bank.tigerCoat);
-  head.position.set(0.95, 0.96, 0);
-  head.scale.set(1.18, 0.95, 0.96);
-  tiger.add(head);
-
-  // Muzzle, nose & ears
-  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.22), bank.marbleWhite);
-  muzzle.position.set(1.18, 0.90, 0);
-  tiger.add(muzzle);
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.09), bank.steelDark);
-  nose.position.set(1.29, 0.94, 0);
-  tiger.add(nose);
-  for (const ez of [-0.15, 0.15]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.11, 6), bank.tigerCoat);
-    ear.position.set(0.88, 1.18, ez);
-    tiger.add(ear);
-  }
-
-  // 4 Striding Legs
-  const legs = [
-    [[0.52, 0.62, 0.19], [0.68, 0.26, 0.20], [0.76, 0.04, 0.20]],
-    [[0.46, 0.62, -0.19], [0.38, 0.26, -0.20], [0.42, 0.04, -0.20]],
-    [[-0.48, 0.62, 0.19], [-0.58, 0.26, 0.20], [-0.52, 0.04, 0.20]],
-    [[-0.54, 0.62, -0.19], [-0.36, 0.26, -0.20], [-0.30, 0.04, -0.20]],
-  ];
-  for (const [hip, knee, paw] of legs) {
-    rodBetween(tiger, hip, knee, 0.105, bank.tigerCoat, 8);
-    rodBetween(tiger, knee, paw, 0.085, bank.tigerCoat, 8);
-    const pawMesh = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), bank.marbleWhite);
-    pawMesh.position.set(paw[0] + 0.04, 0.05, paw[2]);
-    pawMesh.scale.set(1.3, 0.6, 1.0);
-    tiger.add(pawMesh);
-  }
-
-  // Sweeping Curved Tail
-  const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.68, 0.78, 0),
-    new THREE.Vector3(-1.02, 0.64, 0.08),
-    new THREE.Vector3(-1.26, 0.42, 0.16),
-    new THREE.Vector3(-1.42, 0.56, 0.12),
-  ]);
-  const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 12, 0.048, 6, false), bank.tigerCoat);
-  tiger.add(tail);
-
-  // Ornamental shrubs flanking the tiger inside the fenced planter
-  for (const sx of [-2.1, -1.65, 1.65, 2.15]) {
-    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 1), sx % 2 === 0 ? bank.grassTurf : bank.foliageDeep);
-    bush.position.set(sx, 0.92, (sx > 0 ? 1 : -1) * 0.25);
+  for (const [bx, bz] of [[-1.55, 0.45], [-1.35, -0.45], [2.35, 0.42], [2.65, 0.30]]) {
+    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 1), bx > 0 ? bank.grassTurf : bank.foliageDeep);
+    bush.position.set(bx, fenceBase + 0.26, bz);
     g.add(bush);
   }
 
-  // Iconic Orange "WELCOME TO THE LAND OF TIGERS" sign + Geometric Cube Lattice Sculpture (exact S07 & B02!)
+  // 6) PHOTOREALISTIC TRIPO 3D ROYAL BENGAL TIGER MODEL (`./assets/royal_more_tiger.glb`)
+  // Placed in its own live group on `root` so staticG merging doesn't touch it while async loading!
+  const tigerHolder = new THREE.Group();
+  tigerHolder.name = 'RoyalMore_TripoTiger3D';
+  tigerHolder.position.set(tx, 0, tz);
+  tigerHolder.rotation.y = rotY;
+  root.add(tigerHolder);
+
+  // Lightweight instant stand-in removed automatically once the Draco+WebP Tripo GLB decodes
+  const fallbackTiger = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.95, 0.56), bank.tigerCoat);
+  fallbackTiger.position.set(0.45, plinthTopY + 0.52, 0);
+  tigerHolder.add(fallbackTiger);
+
+  const gltfLoader = createConfiguredGLTFLoader();
+  gltfLoader.load(
+    './assets/royal_more_tiger.glb',
+    (gltf) => {
+      const model = gltf.scene;
+      // Raw GLB bounds: X=[-0.4898, +0.4896] (+X is head & front paw), Y=[-0.2535, +0.2518], Z=[-0.1269, +0.1267]
+      const S = 2.68; // 2.62m monumental striding Royal Bengal Tiger matching S07!
+      model.scale.setScalar(S);
+      model.position.set(0.48, plinthTopY + 0.2535 * S - 0.02, 0.02);
+      model.rotation.y = 0; // Faces +X (East straight down KDA Avenue toward Chingri Chattar!)
+
+      const tigerMats = [];
+      const tigerMeshes = [];
+      model.traverse((child) => {
+        if (!child.isMesh) return;
+        child.castShadow = true;
+        child.receiveShadow = true;
+        tigerMeshes.push(child);
+        const ms = Array.isArray(child.material) ? child.material : [child.material];
+        for (const mt of ms) {
+          if (!mt) continue;
+          mt.envMapIntensity = 0.95;
+          mt.userData._origNormalMap = mt.normalMap || null;
+          mt.userData._origRoughnessMap = mt.roughnessMap || null;
+          mt.userData._origEnvInt = 0.95;
+          tigerMats.push(mt);
+        }
+      });
+
+      fallbackTiger.removeFromParent();
+      fallbackTiger.geometry.dispose();
+      tigerHolder.add(model);
+      onTigerLoaded?.({ meshes: tigerMeshes, materials: tigerMats });
+    },
+    undefined,
+    () => {
+      // Keep fallback visible if offline asset fetch ever fails
+    },
+  );
+
+  // 7) Iconic Orange "WELCOME TO THE LAND OF TIGERS" Sign + Tilted 3D Silver Wireframe Cubes (exact S07 & B02!)
   cylinder(g, 0.08, 0.10, 4.4, [-2.25, 2.2, 0], bank.aluminum, 8);
   addSignBox(
     dynamicG,
     bank,
-    { title: 'WELCOME TO THE LAND OF TIGERS', subtitle: 'KHULNA · KDA AVENUE', bg: '#ea580c', fg: '#ffffff', accent: '#fef08a', border: '#ffffff', width: 512, height: 224, align: 'center' },
-    [tx - Math.cos(rotY) * 2.25, 2.55, tz + Math.sin(rotY) * 2.25],
+    {
+      title: 'WELCOME TO THE LAND OF TIGERS',
+      subtitle: 'KHULNA · GATEWAY TO THE SUNDARBANS',
+      bg: '#ea580c',
+      fg: '#ffffff',
+      accent: '#fef08a',
+      border: '#ffffff',
+      width: 512,
+      height: 224,
+      align: 'center',
+    },
+    [tx + Math.cos(rotY) * -2.25, 2.52, tz - Math.sin(rotY) * -2.25],
     Math.PI * 0.5 + rotY,
-    1.85,
-    1.15,
+    1.92,
+    1.18,
   );
-  // Geometric white-steel cube lattice sculpture atop pole (visible in B02 & S07!)
+
   const cubeC = [-2.25, 4.35, 0];
-  for (const [ox, oy, oz] of [[0, 0, 0], [0.45, 0.45, 0.35], [-0.45, 0.45, -0.35]]) {
-    const s = 0.72;
+  for (const [ox, oy, oz] of [[0, 0, 0], [0.46, 0.46, 0.34], [-0.46, 0.46, -0.34]]) {
+    const s = 0.68;
     const cx = cubeC[0] + ox;
     const cy = cubeC[1] + oy;
     const cz = cubeC[2] + oz;
     for (const dx of [-s, s]) {
-      for (const dy of [-s, s]) rodBetween(g, [cx + dx, cy + dy, cz - s], [cx + dx, cy + dy, cz + s], 0.025, bank.aluminum, 4);
-      for (const dz of [-s, s]) rodBetween(g, [cx + dx, cy - s, cz + dz], [cx + dx, cy + s, cz + dz], 0.025, bank.aluminum, 4);
+      for (const dy of [-s, s]) rodBetween(g, [cx + dx, cy + dy, cz - s], [cx + dx, cy + dy, cz + s], 0.026, bank.aluminum, 4);
+      for (const dz of [-s, s]) rodBetween(g, [cx + dx, cy - s, cz + dz], [cx + dx, cy + s, cz + dz], 0.026, bank.aluminum, 4);
     }
     for (const dy of [-s, s]) {
-      for (const dz of [-s, s]) rodBetween(g, [cx - s, cy + dy, cz + dz], [cx + s, cy + dy, cz + dz], 0.025, bank.aluminum, 4);
+      for (const dz of [-s, s]) rodBetween(g, [cx - s, cy + dy, cz + dz], [cx + s, cy + dy, cz + dz], 0.026, bank.aluminum, 4);
     }
   }
+
+  // 8) Large Overhead Double-Post KDA Median Commercial Billboard behind the Cube Lattice (exact S07 & B06!)
+  for (const bz of [-0.62, 0.62]) {
+    cylinder(g, 0.11, 0.13, 6.2, [-3.55, 3.1, bz], bank.steelDark, 8);
+  }
+  box(g, [0.24, 2.85, 5.4], [-3.55, 6.55, 0], bank.steelDark);
+  const kdaBBTex = makeBillboardArtTexture(1);
+  const kdaBBMat = new THREE.MeshStandardMaterial({
+    map: kdaBBTex,
+    emissive: 0xffffff,
+    emissiveMap: kdaBBTex,
+    emissiveIntensity: 0.40,
+    roughness: 0.28,
+  });
+  bank.emissiveList.push({ mat: kdaBBMat, day: 0.36, night: 1.55 });
+  const kdaBBGrp = new THREE.Group();
+  kdaBBGrp.position.set(tx + Math.cos(rotY) * -3.55, 6.55, tz - Math.sin(rotY) * -3.55);
+  kdaBBGrp.rotation.y = Math.PI * 0.5 + rotY;
+  const bbFront = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.65), kdaBBMat);
+  bbFront.position.z = 0.14;
+  const bbBack = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.65), kdaBBMat);
+  bbBack.position.z = -0.14;
+  bbBack.rotation.y = Math.PI;
+  kdaBBGrp.add(bbFront, bbBack);
+  dynamicG.add(kdaBBGrp);
 }
 
 /* ============================================================================
@@ -2016,354 +2197,131 @@ function buildChingriChattarMonument(staticG, dynamicG, bank, phys, waterHub = n
 }
 
 /* ============================================================================
- * 4. HOTEL ROYAL INTERNATIONAL (WNW Corner — Exact Match to B02, B01, B07, S03)
- * Features 3-story semicircular curved podium, rooftop garden, 9-story cream
- * tower, pale boundary wall & black gate, and red HERLAN (A-33) corner bay!
+ * 4. KDA NORTH CORNER SHOP STRIP BESIDE HOTEL ROYAL (Exact Photo S07 Match!)
+ * Red-Brick Lantern Pillar & Iron Gate -> Textured Stone Wall -> Banglalink/bKash ->
+ * UCB 24/7 ATM Booth (with 2 stacked split ACs!) -> Vivo/Oppo & Vertical SAMSUNG Sign
  * ========================================================================== */
-function buildHotelRoyalInternational(staticG, dynamicG, bank, phys) {
-  // Real-world WNW placement from Page 1 map:
-  // Curved podium faces ESE toward the fountain; tall tower sits behind it to WNW!
-  const podX = -751.5;
-  const podZ = -310.0;
-  const podRotY = 0.54; // faces ESE directly toward the shrimp fountain!
-  const podR = 11.2;
-  const podH = 10.6;
+function buildKdaNorthRoyalCornerStrip(staticG, dynamicG, bank, phys) {
+  // Positioned cleanly along KDA North sidewalk (cx=-772.2, cz=-295.0, facing South toward Tiger Median!)
+  const cx = -772.2;
+  const cz = -295.0;
+  const rotY = 0.06;
+  const W = 13.8;
+  const D = 6.8;
+  const H = 7.6;
 
-  // Solid colliders for curved podium & rear tower
-  phys.addCircle(podX, podZ, podR + 0.3, podH + 2);
+  phys.addOBB(cx, cz, W, D, rotY, H + 2);
 
   const g = new THREE.Group();
-  g.position.set(podX, 0, podZ);
-  g.rotation.y = podRotY;
-  staticG.add(g);
-
-  const dg = new THREE.Group();
-  dg.position.set(podX, 0, podZ);
-  dg.rotation.y = podRotY;
-  dynamicG.add(dg);
-
-  // --- A) 3-STORY SEMICIRCULAR CURVED PODIUM (B01, B07, S03) ---
-  // Paved circular forecourt apron
-  cylinder(g, podR + 1.8, podR + 2.0, 0.16, [0, 0.08, 0], bank.footpath, 28);
-  // Core dark glass curved drum
-  cylinder(g, podR - 0.35, podR - 0.35, podH, [0, podH * 0.5, 0], bank.glassCurtain, 28);
-
-  // Crisp horizontal cream concrete fascia bands wrapping all 3 podium levels (B01, B07!)
-  const bandYs = [0.22, 3.65, 6.95, 10.25];
-  for (let i = 0; i < bandYs.length; i++) {
-    const bh = i === 0 ? 0.44 : (i === 3 ? 0.92 : 0.88);
-    cylinder(g, podR + 0.18, podR + 0.18, bh, [0, bandYs[i], 0], bank.royalCream, 28);
-    // Subtle recessed cornice groove
-    cylinder(g, podR + 0.26, podR + 0.26, 0.12, [0, bandYs[i] + bh * 0.48, 0], bank.royalSand, 28);
-  }
-
-  // Green ground-floor trim strip visible in drone photo B07
-  cylinder(g, podR + 0.22, podR + 0.22, 0.42, [0, 3.32, 0], bank.awningGreen, 28);
-
-  // Vertical structural columns & mounted white AC outdoor units along the curved podium (B01!)
-  const colCount = 14;
-  for (let i = 0; i < colCount; i++) {
-    const a = (i / colCount) * Math.PI * 2;
-    const cx = Math.cos(a) * (podR + 0.05);
-    const cz = Math.sin(a) * (podR + 0.05);
-    box(g, [0.44, podH, 0.44], [cx, podH * 0.5, cz], bank.royalCream);
-    // Exterior white AC outdoor housings tucked on 2nd & 3rd curved ledges (B01)
-    if (i % 2 === 0) {
-      const acA = a + Math.PI / colCount;
-      const ax = Math.cos(acA) * (podR - 0.05);
-      const az = Math.sin(acA) * (podR - 0.05);
-      addRotBox(g, [0.72, 0.48, 0.34], [ax, 4.38, az], bank.acBox, -acA);
-      addRotBox(g, [0.72, 0.48, 0.34], [ax, 7.68, az], bank.acBox, -acA);
-    }
-  }
-
-  // Illuminated warm interior glow behind curved podium windows
-  cylinder(dg, podR - 0.52, podR - 0.52, 1.95, [0, 5.3, 0], bank.warmWindowLit, 20);
-  cylinder(dg, podR - 0.52, podR - 0.52, 1.95, [0, 8.6, 0], bank.warmWindowLit, 20);
-
-  // ROUNDED ROOFTOP TERRACE GARDEN on top of the 3-story curved podium (matches B07!)
-  cylinder(g, podR + 0.12, podR + 0.12, 0.22, [0, podH + 0.12, 0], bank.footpath, 28);
-  // Circular terrace parapet rim
-  for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * Math.PI * 2;
-    const len = (2 * Math.PI * podR) / 20 + 0.1;
-    addRotBox(g, [0.24, 0.92, len], [Math.cos(a) * (podR - 0.02), podH + 0.62, Math.sin(a) * (podR - 0.02)], bank.royalCream, -a);
-  }
-  // Lush rooftop terrace shrubs, planters & café patio umbrellas (B07)
-  const rndTerrace = seeded(207);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const rr = podR - 1.45;
-    const px = Math.cos(a) * rr;
-    const pz = Math.sin(a) * rr;
-    box(g, [1.25, 0.52, 0.72], [px, podH + 0.42, pz], bank.royalTerracotta);
-    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55 + rndTerrace() * 0.25, 1), i % 2 === 0 ? bank.grassTurf : bank.foliageDeep);
-    bush.position.set(px, podH + 0.92, pz);
-    g.add(bush);
-  }
-  for (const [ux, uz] of [[3.2, 4.2], [-2.8, 5.2], [5.4, -1.2]]) {
-    cylinder(g, 0.05, 0.06, 2.3, [ux, podH + 1.25, uz], bank.steelDark, 6);
-    const umb = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.55, 8), bank.awningRed);
-    umb.position.set(ux, podH + 2.42, uz);
-    g.add(umb);
-  }
-
-  // "HOTEL ROYAL" bold red-accented fascia on curved podium rim (matches B01 & U01!)
-  addSignBox(
-    dg,
-    bank,
-    { title: 'HOTEL ROYAL INTERNATIONAL', subtitle: 'হোটেল রয়েল ইন্টারন্যাশনাল · KHULNA', bg: '#e8dfc8', fg: '#b91c1c', accent: '#1e293b', border: '#991b1b', width: 640, align: 'center' },
-    [0, 10.35, podR + 0.34],
-    0,
-    9.2,
-    1.15,
-  );
-
-  // --- B) RED HERLAN (A-33) CORNER SHOWROOM AT GROUND LEVEL (matches S03 & Camera A!) ---
-  // Positioned on the south-facing curve toward KDA Avenue & junction
-  const herlanG = new THREE.Group();
-  herlanG.position.set(-2.4, 0, podR - 0.15);
-  herlanG.rotation.y = -0.22;
-  g.add(herlanG);
-  const herlanDG = new THREE.Group();
-  herlanDG.position.set(-2.4, 0, podR - 0.15);
-  herlanDG.rotation.y = -0.22;
-  dg.add(herlanDG);
-
-  box(herlanG, [7.6, 3.45, 2.2], [0, 1.725, 0], bank.herlanRed);
-  box(herlanDG, [6.6, 2.35, 0.16], [0, 1.32, 1.12], bank.dispHerlan, { castShadow: false });
-  addSignBox(
-    herlanDG,
-    bank,
-    { title: 'HERLAN', subtitle: 'A-33 KDA AVENUE · AUTHENTIC COSMETICS', bg: '#dc2626', fg: '#ffffff', accent: '#fef08a', border: '#ffffff', width: 512, align: 'center' },
-    [0, 3.12, 1.18],
-    0,
-    7.4,
-    1.05,
-  );
-
-  // --- C) 9-STORY CREAM/GREY MAIN HOTEL TOWER BEHIND THE CURVED PODIUM (matches B02, B06, B07, S03!) ---
-  const twX = -763.5;
-  const twZ = -319.5;
-  const twRotY = 0.22;
-  const twW = 22.0;
-  const twD = 14.5;
-  const twFloors = 9;
-  const twFlH = 3.15;
-  const twH = 4.2 + (twFloors - 1) * twFlH; // ~29.4m
-
-  phys.addOBB(twX, twZ, twW, twD, twRotY, twH + 4);
-
-  const tg = new THREE.Group();
-  tg.position.set(twX, 0, twZ);
-  tg.rotation.y = twRotY;
-  staticG.add(tg);
-
-  const tdg = new THREE.Group();
-  tdg.position.set(twX, 0, twZ);
-  tdg.rotation.y = twRotY;
-  dynamicG.add(tdg);
-
-  box(tg, [twW, twH, twD], [0, twH * 0.5, 0], bank.royalCream, { uvScale: 3.0 });
-  // Vertical architectural fins matching B02 & S03
-  for (const fx of [-10.8, -5.4, 0, 5.4, 10.8]) {
-    box(tg, [0.58, twH + 0.6, 0.58], [fx, twH * 0.5 + 0.3, twD * 0.5 + 0.15], bank.royalSand);
-  }
-  const rnd = seeded(1986);
-  for (let f = 1; f < twFloors; f++) {
-    const fy = 4.2 + (f - 1) * twFlH;
-    box(tg, [twW + 0.45, 0.22, twD + 0.45], [0, fy, 0], bank.royalSand);
-    for (const wx of [-8.2, -2.7, 2.7, 8.2]) {
-      const lit = rnd() > 0.40;
-      const wMat = lit ? (rnd() > 0.4 ? bank.warmWindowLit : bank.coolWindowLit) : bank.glassCurtain;
-      box(lit ? tdg : tg, [3.6, 1.55, 0.16], [wx, fy + 1.55, twD * 0.5 + 0.04], wMat, { castShadow: false });
-      box(tg, [3.6, 1.55, 0.16], [wx, fy + 1.55, -twD * 0.5 - 0.04], bank.glassCurtain, { castShadow: false });
-    }
-    for (const sx of [-1, 1]) {
-      for (const wz of [-4.2, 0, 4.2]) {
-        const litS = rnd() > 0.5;
-        box(litS ? tdg : tg, [0.16, 1.55, 2.2], [sx * (twW * 0.5 + 0.04), fy + 1.55, wz], litS ? bank.warmWindowLit : bank.glassCurtain, { castShadow: false });
-      }
-    }
-  }
-
-  // Rooftop stairhead & parapet (matches B02!)
-  box(tg, [twW + 0.6, 1.15, twD + 0.6], [0, twH + 0.58, 0], bank.royalSand);
-  box(tg, [7.5, 2.8, 6.2], [-2.5, twH + 2.4, -1.5], bank.royalCream);
-  cylinder(tg, 0.72, 0.76, 1.45, [5.5, twH + 1.8, -2.0], bank.waterTank, 10);
-
-  // Iconic Vertical Signboard on Tower Facade (matches B02 & S03!)
-  const vTex = makeVerticalTowerSignTexture('HOTEL ROYAL INTL', '#1e3a5f', '#fef08a');
-  const vMat = new THREE.MeshStandardMaterial({ map: vTex, emissive: 0xffffff, emissiveMap: vTex, emissiveIntensity: 0.35, roughness: 0.3 });
-  bank.emissiveList.push({ mat: vMat, day: 0.32, night: 1.45 });
-  const vSign = new THREE.Mesh(new THREE.BoxGeometry(2.2, 11.5, 0.24), vMat);
-  vSign.position.set(8.8, twH - 6.8, twD * 0.5 + 0.32);
-  tdg.add(vSign);
-
-  addSignBox(
-    tdg,
-    bank,
-    { title: 'HOTEL ROYAL INTERNATIONAL', subtitle: 'হোটেল রয়েল ইন্টারন্যাশনাল · খুলনা', bg: '#0f172a', fg: '#fef08a', accent: '#f59e0b', border: '#f59e0b', width: 640, align: 'center' },
-    [0, twH + 1.8, twD * 0.5 + 0.42],
-    0,
-    14.5,
-    2.1,
-  );
-
-  // --- D) PALE BOUNDARY WALL & BLACK ENTRANCE GATE ON KHAN JAHAN ALI RD SIDE (matches Camera B!) ---
-  const wallX = -737.5;
-  const wallZ = -319.0;
-  const wallRotY = -0.54;
-  addRotBox(staticG, [0.32, 2.15, 11.0], [wallX, 1.075, wallZ], bank.royalCream, wallRotY);
-  addRotBox(staticG, [0.44, 0.18, 11.2], [wallX, 2.20, wallZ], bank.royalSand, wallRotY);
-  // Black iron entrance gate bay
-  addRotBox(staticG, [0.18, 2.35, 4.2], [-734.2, 1.18, -313.5], bank.steelDark, wallRotY);
-  phys.addOBB(wallX, wallZ, 0.6, 11.0, wallRotY, 2.4);
-}
-
-/* ============================================================================
- * 5. HOTEL CASTLE SALAM (SSE Corner — Exact Match to B03, S13, B08, S08, B05)
- * Iconic Pink Masonry Frame + Reflective Blue Glazing + Recessed Balconies +
- * Dark Maroon Canopy with White Cursive "Hotel Castle Salam" & Green Glass!
- * ========================================================================== */
-function addParkedSedan(parent, bank, x, y, z, rotY, bodyMat) {
-  const car = new THREE.Group();
-  car.position.set(x, y, z);
-  car.rotation.y = rotY;
-  box(car, [1.72, 0.62, 4.15], [0, 0.52, 0], bodyMat);
-  box(car, [1.50, 0.52, 2.05], [0, 1.04, -0.15], bank.glassCurtain);
-  for (const [wx, wz] of [[-0.84, 1.25], [0.84, 1.25], [-0.84, -1.25], [0.84, -1.25]]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 12), bank.tireBlack);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(wx, 0.32, wz);
-    car.add(w);
-  }
-  parent.add(car);
-}
-
-function buildHotelCastleSalam(staticG, dynamicG, bank, phys) {
-  // Real-world SSE footprint from Page 1 map (East +12m, North -36m -> world -704.8, -255.8)!
-  const hx = -704.8;
-  const hz = -255.8;
-  const rotY = Math.PI - 0.16; // faces NNW directly across the junction toward Royal & Camera J!
-  const W = 24.5;
-  const D = 14.5;
-  const gfH = 4.6;
-  const flH = 3.25;
-  const floors = 7;
-  const totalH = gfH + (floors - 1) * flH;
-
-  phys.addOBB(hx, hz, W, D, rotY, totalH + 4);
-
-  const g = new THREE.Group();
-  g.position.set(hx, 0, hz);
+  g.position.set(cx, 0, cz);
   g.rotation.y = rotY;
   staticG.add(g);
 
   const dg = new THREE.Group();
-  dg.position.set(hx, 0, hz);
+  dg.position.set(cx, 0, cz);
   dg.rotation.y = rotY;
   dynamicG.add(dg);
 
-  // Forecourt apron & red carpet entry
-  box(g, [W + 3.0, 0.16, D + 4.0], [0, 0.08, 1.4], bank.footpath, { castShadow: false, uvScale: 2.2 });
-  box(g, [3.6, 0.18, 3.0], [-2.5, 0.10, D * 0.5 + 1.2], bank.redCarpet, { castShadow: false });
+  // Tiled storefront step apron
+  box(g, [W + 2.6, 0.16, D + 1.6], [0.8, 0.08, 0.5], bank.footpath, { castShadow: false, uvScale: 1.8 });
 
-  // Ground Floor: Recessed Lobby with Green-Tinted Entrance Glass (B08!) + Open Guest Parking Bay on right
-  box(g, [W, gfH, D - 3.8], [0, gfH * 0.5, -1.9], bank.castlePink, { uvScale: 2.6 });
-  box(g, [13.5, gfH, 3.8], [-5.2, gfH * 0.5, D * 0.5 - 1.9], bank.castlePinkDeep, { uvScale: 2.4 });
-  // Green-tinted recessed glass entrance (matches B08!)
-  box(g, [8.6, 3.6, 0.28], [-3.2, 1.95, D * 0.5 - 0.35], bank.castleGreenGlass);
-  box(dg, [7.8, 3.1, 0.14], [-3.2, 1.90, D * 0.5 - 0.58], bank.warmWindowLit, { castShadow: false });
+  // East End (right side in S07, x = +7.8): Red-Brick Gate Pier with Lantern + Wrought-Iron Gate + Grey Stone Wall!
+  box(g, [0.76, 2.75, 0.76], [7.9, 1.375, D * 0.5 - 0.1], bank.brick);
+  box(g, [0.92, 0.16, 0.92], [7.9, 2.82, D * 0.5 - 0.1], bank.marbleWhite);
+  cylinder(dg, 0.16, 0.12, 0.34, [7.9, 3.08, D * 0.5 - 0.1], bank.lampGlow, 6);
+  box(g, [1.85, 2.35, 0.10], [6.65, 1.25, D * 0.5 - 0.1], bank.steelDark);
+  box(g, [2.15, 2.65, 0.38], [4.75, 1.325, D * 0.5 - 0.1], bank.darkConcrete);
 
-  // Open Side Parking Bay with structural pillars & 2 parked cars
-  box(g, [9.2, 0.14, 4.0], [7.4, 0.14, D * 0.5 - 1.9], bank.darkConcrete, { castShadow: false });
-  for (const gx of [2.8, 7.4, 11.8]) {
-    cylinder(g, 0.28, 0.32, gfH, [gx, gfH * 0.5, D * 0.5 - 0.25], bank.castlePink, 10);
-  }
-  addParkedSedan(g, bank, 5.1, 0.18, D * 0.5 - 2.0, 0.05, bank.carNavy);
-  addParkedSedan(g, bank, 9.6, 0.18, D * 0.5 - 2.0, -0.05, bank.carSilver);
+  // Main 2-Story Commercial Block housing Banglalink/bKash, UCB ATM & Vivo/Oppo
+  box(g, [11.2, H, D], [-1.3, H * 0.5, 0], bank.modernWhite, { uvScale: 2.4 });
+  box(g, [11.5, 0.24, D + 0.4], [-1.3, 3.95, 0], bank.modernSlate);
+  box(g, [11.5, 0.65, D + 0.4], [-1.3, H + 0.32, 0], bank.modernSlate);
 
-  // Iconic Dark Maroon Entrance Canopy with White Cursive Script "Hotel Castle Salam" (matches B08!)
-  box(g, [11.6, 0.62, 2.8], [-3.0, 4.35, D * 0.5 + 1.15], bank.castleCanopyMaroon);
-  box(g, [11.8, 0.14, 2.95], [-3.0, 4.70, D * 0.5 + 1.15], bank.marbleWhite);
-  for (const cx of [-8.2, 2.2]) {
-    box(g, [0.55, 4.2, 0.55], [cx, 2.1, D * 0.5 + 2.15], bank.castlePink);
-  }
+  // Bay 1 (East): Banglalink / bKash Care
+  box(dg, [3.1, 2.45, 0.14], [2.3, 1.38, D * 0.5 + 0.04], bank.dispElec, { castShadow: false });
   addSignBox(
     dg,
     bank,
-    {
-      title: 'Hotel Castle Salam',
-      subtitle: '',
-      bg: '#5c2428',
-      fg: '#ffffff',
-      accent: null,
-      border: '#e5e7eb',
-      width: 640,
-      height: 156,
-      italic: true,
-      align: 'center',
-    },
-    [-3.0, 4.36, D * 0.5 + 2.60],
+    { title: 'banglalink · বিকাশ কেয়ার', subtitle: 'CUSTOMER CARE · KDA AVENUE', bg: '#ea580c', fg: '#ffffff', accent: '#fef08a', width: 384, height: 148, align: 'center' },
+    [2.3, 3.35, D * 0.5 + 0.22],
     0,
-    9.2,
-    0.84,
+    3.35,
+    0.92,
   );
 
-  // 7-Story Dusty-Pink Masonry Frame + Reflective Blue Glazing Curtain Wall (matches B03 & S13!)
-  box(g, [W, totalH - gfH, D], [0, gfH + (totalH - gfH) * 0.5, 0], bank.castlePink, { uvScale: 3.0 });
-  // Wide central & side reflective blue curtain-glass bays (B03, S13)
-  box(g, [W - 3.2, totalH - gfH - 0.4, 0.34], [0, gfH + (totalH - gfH) * 0.5, D * 0.5 + 0.05], bank.castleBlueGlass);
-
-  // Pink structural vertical pilasters & horizontal balcony slabs framing the blue glass (B03, S13!)
-  for (const px of [-W * 0.5 + 0.7, -6.2, 0.0, 6.2, W * 0.5 - 0.7]) {
-    box(g, [1.25, totalH + 1.2, 1.05], [px, (totalH + 1.2) * 0.5, D * 0.5 + 0.18], bank.castlePink);
-  }
-  const rnd = seeded(1996);
-  for (let f = 1; f < floors; f++) {
-    const fy = gfH + (f - 1) * flH;
-    // Projecting pink/white horizontal balcony slabs across front elevation
-    box(g, [W + 0.55, 0.34, D + 0.75], [0, fy, 0.15], bank.castlePink);
-    box(g, [W + 0.60, 0.12, 0.95], [0, fy + 0.22, D * 0.5 + 0.45], bank.marbleWhite);
-    for (const wx of [-9.0, -3.1, 3.1, 9.0]) {
-      const lit = rnd() > 0.45;
-      if (lit) {
-        box(dg, [3.6, 1.75, 0.12], [wx, fy + 1.65, D * 0.5 + 0.24], bank.warmWindowLit, { castShadow: false });
-      }
-      // Balcony railing band
-      box(g, [4.6, 0.68, 0.10], [wx, fy + 0.58, D * 0.5 + 0.86], bank.castlePinkDeep);
-      box(g, [3.4, 1.65, 0.16], [wx, fy + 1.65, -D * 0.5 - 0.04], bank.castleBlueGlass, { castShadow: false });
-    }
-    for (const sx of [-1, 1]) {
-      for (const wz of [-4.2, 0, 4.2]) {
-        box(g, [0.16, 1.65, 2.2], [sx * (W * 0.5 + 0.04), fy + 1.65, wz], bank.castleBlueGlass, { castShadow: false });
-      }
-    }
-  }
-
-  // Rooftop Pink Parapet & Crown
-  box(g, [W + 0.8, 1.35, D + 0.8], [0, totalH + 0.68, 0], bank.castlePinkDeep);
-  box(g, [W + 0.95, 0.22, D + 0.95], [0, totalH + 1.40, 0], bank.marbleWhite);
-  box(g, [8.0, 2.6, 6.0], [0, totalH + 2.4, -1.0], bank.castlePink);
-
+  // Bay 2 (Center): UCB 24/7 ATM Booth in sleek black/grey ACP + 2 stacked white split AC units (exact S07!)
+  box(g, [3.5, 3.85, 0.36], [-1.25, 1.925, D * 0.5 + 0.06], bank.blackGranite);
+  box(dg, [2.2, 2.35, 0.14], [-1.55, 1.35, D * 0.5 + 0.25], bank.dispAtm, { castShadow: false });
+  // 2 Stacked White Split AC Outdoor Units mounted on right pier of UCB booth (exact S07 detail!)
+  box(g, [0.76, 0.50, 0.32], [-0.02, 1.82, D * 0.5 + 0.38], bank.acBox);
+  box(g, [0.76, 0.50, 0.32], [-0.02, 2.48, D * 0.5 + 0.38], bank.acBox);
   addSignBox(
     dg,
     bank,
-    {
-      title: 'HOTEL CASTLE SALAM',
-      subtitle: 'হোটেল ক্যাসেল সালাম · রয়্যাল মোড়, খুলনা',
-      bg: '#5c2428',
-      fg: '#ffffff',
-      accent: '#fde047',
-      border: '#f59e0b',
-      width: 640,
-      align: 'center',
-    },
-    [0, totalH + 2.15, D * 0.5 + 0.58],
+    { title: 'UCB · 24/7 ATM', subtitle: 'UNITED COMMERCIAL BANK PLC', bg: '#991b1b', fg: '#ffffff', accent: '#fde047', width: 384, height: 148, align: 'center' },
+    [-1.25, 3.38, D * 0.5 + 0.28],
     0,
-    14.0,
-    2.1,
+    3.45,
+    0.92,
+  );
+
+  // Bay 3 (West): Vivo & Oppo Smartphone Showroom + Vertical Blue SAMSUNG Blade Sign (exact S07!)
+  box(dg, [3.6, 2.45, 0.14], [-5.0, 1.38, D * 0.5 + 0.04], bank.dispTelecom, { castShadow: false });
+  addSignBox(
+    dg,
+    bank,
+    { title: 'vivo  |  oppo', subtitle: 'EXCLUSIVE SMARTPHONE SHOWROOM', bg: '#0284c7', fg: '#ffffff', accent: '#6ee7b7', width: 448, height: 148, align: 'center' },
+    [-5.0, 3.35, D * 0.5 + 0.22],
+    0,
+    3.85,
+    0.92,
+  );
+  // Projecting Vertical Blue "SAMSUNG" Sign on West Corner (S07!)
+  const samVTex = makeVerticalTowerSignTexture('SAMSUNG', '#1d4ed8', '#ffffff');
+  const samVMat = new THREE.MeshStandardMaterial({ map: samVTex, emissive: 0xffffff, emissiveMap: samVTex, emissiveIntensity: 0.42, roughness: 0.28 });
+  bank.emissiveList.push({ mat: samVMat, day: 0.38, night: 1.55 });
+  const samBlade = new THREE.Mesh(new THREE.BoxGeometry(0.75, 4.2, 0.22), samVMat);
+  samBlade.position.set(-6.95, 4.85, D * 0.5 + 0.48);
+  dg.add(samBlade);
+
+  // 2nd Floor Commercial Ribbon Windows
+  for (const wx of [-4.8, -1.25, 2.2]) {
+    box(g, [2.8, 1.55, 0.16], [wx, 5.65, D * 0.5 + 0.06], bank.glassCurtain, { castShadow: false });
+  }
+}
+
+function buildBelalTeaAndPanStall(staticG, dynamicG, bank, phys, x = -705.2, z = -304.4, rotY = -2.35) {
+  phys.addOBB(x, z, 2.6, 1.9, rotY, 2.6);
+  const g = new THREE.Group();
+  g.position.set(x, 0.16, z);
+  g.rotation.y = rotY;
+  staticG.add(g);
+
+  // Authentic Bangladeshi Roadside Tea & Betel Leaf (চা ও পান) Wooden/Tin Kiosk
+  box(g, [2.4, 0.96, 1.55], [0, 0.48, 0], bank.royalTerracotta);
+  box(g, [2.5, 0.08, 1.72], [0, 0.98, 0.08], bank.aluminum);
+  for (const [px, pz] of [[-1.12, -0.68], [1.12, -0.68], [-1.12, 0.68], [1.12, 0.68]]) {
+    cylinder(g, 0.04, 0.04, 2.15, [px, 1.08, pz], bank.steelDark, 6);
+  }
+  const roof = box(g, [2.85, 0.08, 2.15], [0, 2.18, 0.12], bank.corrugatedTin);
+  roof.rotation.x = 0.12;
+  // Brass/Aluminum Tea Kettle (চায়ের কেটলি), Glass Biscuit Jars & Hanging Banana Bunches
+  cylinder(g, 0.18, 0.22, 0.34, [-0.55, 1.18, 0.25], bank.aluminum, 10);
+  for (let j = 0; j < 3; j++) {
+    box(g, [0.22, 0.28, 0.20], [0.15 + j * 0.32, 1.16, 0.32], bank.glassLobby);
+  }
+  // 2 Colorful Plastic Roadside Customer Stools
+  for (const [sx, sz, mat] of [[-0.65, 1.28, bank.awningRed], [0.55, 1.32, bank.awningBlue]]) {
+    box(g, [0.34, 0.42, 0.34], [sx, 0.21, sz], mat);
+  }
+  addSignBox(
+    dynamicG,
+    bank,
+    { title: 'রয়্যাল স্পেশাল মালাই চা ও পান বিতান', subtitle: 'ROYAL MORE TEA STALL', bg: '#7c2d12', accent: '#fde047', width: 384, height: 128, align: 'center' },
+    [x, 2.48, z],
+    rotY,
+    2.55,
+    0.48,
   );
 }
 
@@ -2759,42 +2717,69 @@ function buildBusCounterStrip(staticG, dynamicG, bank, phys) {
 }
 
 function buildLuxuryCoachBus(staticG, dynamicG, bank, phys, { x, z, rotY, bodyMat, title, subtitle, bg }) {
-  phys.addOBB(x, z, 2.6, 11.6, rotY, 3.4);
+  phys.addOBB(x, z, 2.62, 11.8, rotY, 3.55);
 
   const bus = new THREE.Group();
-  bus.position.set(x, 0.04, z);
+  bus.position.set(x, 0.02, z);
   bus.rotation.y = rotY;
   staticG.add(bus);
 
-  for (const [wx, wz] of [[-1.18, 3.3], [1.18, 3.3], [-1.18, -3.1], [1.18, -3.1]]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.30, 14), bank.tireBlack);
+  // 6 Heavy-Duty Radial Tires & Alloy Hubs (Front + Dual Rear Tag Axle like Scania K410 / Volvo B11R!)
+  for (const [wx, wz] of [[-1.18, 3.45], [1.18, 3.45], [-1.18, -2.65], [1.18, -2.65], [-1.18, -3.95], [1.18, -3.95]]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.50, 0.30, 14), bank.tireBlack);
     w.rotation.z = Math.PI / 2;
-    w.position.set(wx, 0.48, wz);
+    w.position.set(wx, 0.50, wz);
     bus.add(w);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.32, 10), bank.aluminum);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.32, 10), bank.aluminum);
     rim.rotation.z = Math.PI / 2;
-    rim.position.set(wx, 0.48, wz);
+    rim.position.set(wx, 0.50, wz);
     bus.add(rim);
   }
-  box(bus, [2.52, 2.55, 11.4], [0, 1.78, 0], bodyMat);
-  box(bus, [2.56, 0.22, 11.45], [0, 1.22, 0], bank.busAccent);
-  box(bus, [2.36, 1.05, 0.14], [0, 2.25, 5.72], bank.glassCurtain);
-  for (const sx of [-1.27, 1.27]) {
-    box(bus, [0.06, 1.05, 9.8], [sx, 2.28, -0.2], bank.glassCurtain);
+  // Main Coach Body, Lower Luggage Compartments & Aerodynamic Roofline
+  box(bus, [2.54, 2.62, 11.6], [0, 1.82, 0], bodyMat);
+  box(bus, [2.58, 0.18, 11.64], [0, 1.24, 0], bank.busAccent);
+  box(bus, [2.46, 0.14, 11.2], [0, 3.18, -0.1], bank.modernWhite);
+  // Luggage compartment seam grooves
+  for (const lz of [-1.2, 0.4, 2.0]) {
+    box(bus, [2.57, 0.72, 0.04], [0, 0.82, lz], bank.steelDark);
   }
-  box(bus, [1.65, 0.34, 3.4], [0, 3.22, 0.4], bank.modernWhite);
-  for (const sx of [-0.85, 0.85]) {
-    box(bus, [0.36, 0.18, 0.08], [sx, 0.85, 5.72], bank.lampGlow);
+  // Panoramic Front Windshield + Black Wiper Mask + Side Tinted Ribbon Glazing
+  box(bus, [2.40, 1.22, 0.14], [0, 2.28, 5.80], bank.glassCurtain);
+  box(bus, [2.44, 0.38, 0.16], [0, 1.42, 5.81], bank.blackGranite);
+  // Wide Curved Coach Rear-View Mirrors ("Antenna" Horns)
+  for (const sx of [-1, 1]) {
+    rodBetween(bus, [sx * 1.18, 2.75, 5.75], [sx * 1.48, 2.45, 6.18], 0.03, bank.steelDark, 5);
+    box(bus, [0.14, 0.36, 0.10], [sx * 1.50, 2.34, 6.20], bank.steelDark);
+    box(bus, [0.06, 1.12, 10.2], [sx * 1.28, 2.32, -0.2], bank.glassCurtain);
   }
+  // Rooftop ThermoKing / Denso AC Pod
+  box(bus, [1.75, 0.34, 3.8], [0, 3.36, 0.3], bank.modernWhite);
+  // LED Headlights & Taillights
+  for (const sx of [-0.88, 0.88]) {
+    box(bus, [0.40, 0.18, 0.08], [sx, 0.84, 5.82], bank.lampGlow);
+    box(bus, [0.32, 0.42, 0.08], [sx, 1.05, -5.82], bank.flowerRed);
+  }
+  // Illuminated LED Front Route Matrix & Side Coach Livery Signboard
   addSignBox(
     dynamicG,
     bank,
-    { title, subtitle, bg, accent: '#fde047' },
-    [x + Math.cos(rotY) * 1.32, 1.55, z - Math.sin(rotY) * 1.32],
-    rotY + Math.PI * 0.5,
-    4.6,
-    0.58,
+    { title: 'খুলনা ⇄ পদ্মা সেতু ⇄ ঢাকা', subtitle: title, bg: '#090d16', fg: '#fde047', accent: '#38bdf8', width: 384, height: 112, align: 'center' },
+    [x + Math.sin(rotY) * 5.84, 2.94, z + Math.cos(rotY) * 5.84],
+    rotY,
+    1.85,
+    0.34,
   );
+  for (const side of [-1, 1]) {
+    addSignBox(
+      dynamicG,
+      bank,
+      { title, subtitle, bg, accent: '#fde047' },
+      [x + Math.cos(rotY) * (1.33 * side), 1.58, z - Math.sin(rotY) * (1.33 * side)],
+      rotY + side * Math.PI * 0.5,
+      4.8,
+      0.58,
+    );
+  }
 }
 
 /* ============================================================================
@@ -2951,20 +2936,45 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
   const bank = createRoyalBank(m);
   const phys = createPhysicsRegistry();
 
+  const tigerState = { meshes: [], materials: [] };
+  let currentQuality = 'high';
+  let currentSoftwareFast = false;
+  let currentEnvMap = null;
+
   // 1) Urban Paved Ground + Exact OSM Roads + Walkable Raised Footpaths
   buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys);
 
   // 2) Authentic Chingri Chattar Dual-Boundary Island + 3 Prawns + Full 3-Sided Billboard Mast
   const fountainJets = buildChingriChattarMonument(staticG, dynamicG, bank, phys, waterHub);
 
-  // 3) KDA Avenue Royal Bengal Tiger Median (Photo S07)
-  buildKdaTigerMedian(staticG, dynamicG, bank, phys);
+  // 3) KDA Avenue Royal Bengal Tiger Median (Photo S07 + Real Tripo 3D GLB!)
+  buildKdaTigerMedian(root, staticG, dynamicG, bank, phys, (loaded) => {
+    tigerState.meshes = loaded.meshes || [];
+    tigerState.materials = loaded.materials || [];
+    const castShad = currentQuality !== 'low' && !currentSoftwareFast;
+    for (const tm of tigerState.meshes) {
+      tm.castShadow = castShad;
+      tm.receiveShadow = !currentSoftwareFast;
+    }
+    for (const mt of tigerState.materials) {
+      const wantNorm = (currentQuality === 'low' || currentSoftwareFast) ? null : (mt.userData._origNormalMap || null);
+      const wantRough = (currentQuality === 'low' || currentSoftwareFast) ? null : (mt.userData._origRoughnessMap || null);
+      mt.normalMap = wantNorm;
+      mt.roughnessMap = wantRough;
+      mt.envMap = currentQuality === 'low' ? null : currentEnvMap;
+      mt.envMapIntensity = (currentQuality === 'low' || currentSoftwareFast) ? 0 : 1.05;
+      mt.needsUpdate = true;
+    }
+  });
 
   // 4) Authentic 2026 Walkable 10-Story Hotel Royal International (Standalone 3D Podium + Rear Tower + Lift + Stairs)
   const hotelRoyal = buildHotelRoyalWorld(root, renderer);
 
-  // 5) Hotel Castle Salam — SSE Corner with Pink Frame, Blue Glazing & White Script Canopy (B03, S13, B08, S08)
-  buildHotelCastleSalam(staticG, dynamicG, bank, phys);
+  // 5) Photorealistic Walkable Hotel Castle Salam — G-8 KDA Avenue (Lobby, Avenue Restaurant, Lift & Rooftop Infinity Pool!)
+  const castleSalam = buildHotelCastleSalamWorld(root, waterHub, renderer);
+
+  // 5B) KDA North Shop Strip right beside Hotel Royal Gate (Banglalink/bKash, UCB ATM + ACs, Vivo/Oppo & Samsung — Photo S07!)
+  buildKdaNorthRoyalCornerStrip(staticG, dynamicG, bank, phys);
 
   // 6) Adjacent Pink Retail Row beside Castle Salam (Samsung, Xiaomi, Rosh Mohol S1 + Giant Billboard Frame — B05, S08, J)
   buildCastleAdjacentShopRow(staticG, dynamicG, bank, phys);
@@ -2972,8 +2982,57 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
   // 7) Satkhira Adi Jadob Ghosh Dairy — 54 Khan Jahan Ali Rd (Photo G01, Pin S3)
   buildSatkhiraJadobGhoshDairy(staticG, dynamicG, bank, phys);
 
-  // 8) Complete 6-Counter Royal More Bus Counter Strip (Placeholder buses removed for future custom 3D bus models!)
+  // 8) Complete 6-Counter Royal More Bus Counter Strip + 3 Parked Luxury AC Coaches in Curbside Lay-By (Matches Drone B06!)
   buildBusCounterStrip(staticG, dynamicG, bank, phys);
+  buildLuxuryCoachBus(staticG, dynamicG, bank, phys, {
+    x: -781.5,
+    z: -269.8,
+    rotY: -Math.PI * 0.5 - 0.11,
+    bodyMat: bank.busYellow,
+    title: 'সোহাগ পরিবহন · SCANIA AC',
+    subtitle: 'SHOHAGH ELITE · KHULNA ⇄ DHAKA',
+    bg: '#b91c1c',
+  });
+  buildLuxuryCoachBus(staticG, dynamicG, bank, phys, {
+    x: -796.8,
+    z: -270.4,
+    rotY: -Math.PI * 0.5 - 0.11,
+    bodyMat: bank.busGreen,
+    title: 'গ্রীন লাইন · VOLVO B11R AC',
+    subtitle: 'GREEN LINE PARIBAHAN · KHULNA ⇄ DHAKA',
+    bg: '#046c4e',
+  });
+  buildLuxuryCoachBus(staticG, dynamicG, bank, phys, {
+    x: -812.2,
+    z: -271.5,
+    rotY: -Math.PI * 0.5 - 0.14,
+    bodyMat: bank.busBlue,
+    title: 'হানিফ এন্টারপ্রাইজ · HINO AC',
+    subtitle: 'HANIF ENTERPRISE · ROYAL MORE COUNTER',
+    bg: '#1e3a8a',
+  });
+
+  // 8B) Authentic Roadside Malai Tea & Pan Stall on NE Corner Apron
+  buildBelalTeaAndPanStall(staticG, dynamicG, bank, phys, -705.2, -304.4, -2.35);
+
+  // 8C) Modern 8-Story Cream & Sage-Green Frontier / Diagnostic High-Rise NW of Hotel Royal (Matches Drone B06 & B07!)
+  buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, {
+    cx: -755.5,
+    cz: -343.2,
+    rotY: Math.PI * 0.66,
+    w: 14.8,
+    d: 10.6,
+    floors: 8,
+    wallMat: bank.royalCream,
+    trimMat: bank.marbleWhite,
+    accentMat: bank.sageWall,
+    awningMat: bank.awningGreen,
+    shopMat: bank.dispHosp,
+    signTitle: 'ফ্রন্টিয়ার টাওয়ার · ডায়াগনস্টিক ও স্পেশালাইজড চেম্বার',
+    signSub: 'FRONTIER TOWER · KHAN JAHAN ALI ROAD',
+    signBg: '#065f46',
+    seed: 649,
+  });
 
   // 9) REAL DATED STOREFRONTS & WALL-TO-WALL KHULNA URBAN BLOCKS
 
@@ -3214,10 +3273,10 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
 
   // --- NW KHAN JAHAN ALI ROAD (West side north of Frontier/Fatima Twin Tower: City Medical & Shantidham) ---
   buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, {
-    cx: -768.0,
-    cz: -350.0,
+    cx: -770.5,
+    cz: -357.0,
     rotY: Math.PI * 0.66,
-    w: 18.5,
+    w: 16.5,
     d: 11.5,
     floors: 5,
     wallMat: bank.paleBlueWall,
@@ -3232,10 +3291,10 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
   });
 
   buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, {
-    cx: -777.0,
-    cz: -365.0,
+    cx: -782.0,
+    cz: -374.0,
     rotY: Math.PI * 0.66,
-    w: 21.0,
+    w: 20.0,
     d: 11.5,
     floors: 6,
     wallMat: bank.royalCream,
@@ -3378,10 +3437,14 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
     bank.aluminum,
     bank.fountainWater,
     bank.busGreen,
+    bank.busYellow,
+    bank.busBlue,
     bank.busRed,
     bank.carSilver,
     bank.carNavy,
   ].filter(Boolean);
+
+  const royalPbrMats = Object.values(bank).filter((v) => v && v.isMaterial);
   const royalStaticMeshes = [];
   staticG.traverse((obj) => {
     if (obj.isMesh) {
@@ -3394,31 +3457,85 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
   return {
     root,
     hotelRoyal,
+    castleSalam,
     liftController: hotelRoyal.liftController,
-    isInsideHotelRoyal: hotelRoyal.isInsideBuilding,
-    getHotelRoyalCeiling: hotelRoyal.getCeilingHeight,
-    getPrompt: hotelRoyal.getPrompt,
-    interact: hotelRoyal.interact,
+    getActiveLiftController(pos) {
+      if (castleSalam.liftController.isInTowerFootprint(pos, 3.0)) return castleSalam.liftController;
+      if (hotelRoyal.liftController.isInTowerFootprint(pos, 3.0)) return hotelRoyal.liftController;
+      return null;
+    },
+    isInsideHotelRoyal(pos) {
+      return hotelRoyal.isInsideBuilding(pos) || castleSalam.isInsideBuilding(pos);
+    },
+    getHotelRoyalCeiling(pos, groundY = 0) {
+      return hotelRoyal.getCeilingHeight(pos, groundY) ?? castleSalam.getCeilingHeight(pos, groundY);
+    },
+    getPrompt(pos) {
+      return hotelRoyal.getPrompt(pos) || castleSalam.getPrompt(pos);
+    },
+    interact(pos) {
+      return hotelRoyal.interact(pos) || castleSalam.interact(pos);
+    },
     getGroundHeight(pos, isGrounded = true, velY = 0) {
       return Math.max(
         phys.getGroundHeight(pos),
         hotelRoyal.getGroundHeight(pos, isGrounded, velY),
+        castleSalam.getGroundHeight(pos, isGrounded, velY),
       );
     },
     applyCollisions(pos, radius = 0.34, footY = 0, isVehicle = false) {
       phys.applyCollisions(pos, radius, footY);
       hotelRoyal.applyCollisions(pos, radius, footY, isVehicle);
+      castleSalam.applyCollisions(pos, radius, footY, isVehicle);
     },
     setQualityMode(q = 'high', softwareFast = false) {
+      currentQuality = q;
+      currentSoftwareFast = Boolean(softwareFast);
       const isLow = q === 'low';
+      const isMed = q === 'medium';
       const isUltra = q === 'ultra';
-      const dist = isLow ? 235 : (q === 'medium' ? 275 : (isUltra ? 335 : 295));
+      const dist = isLow ? 235 : (isMed ? 275 : (isUltra ? 335 : 295));
       maxDistSq = dist * dist;
       const castShad = !isLow && !softwareFast;
+      const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
+      const targetAniso = softwareFast
+        ? 1
+        : (isLow ? Math.min(2, maxAniso) : (isMed ? Math.min(4, maxAniso) : (isUltra ? maxAniso : Math.min(8, maxAniso))));
+
       for (let i = 0; i < royalStaticMeshes.length; i++) {
         const m = royalStaticMeshes[i];
         m.castShadow = castShad && Boolean(m.userData._canCastShadow);
         m.receiveShadow = !softwareFast && Boolean(m.userData._canReceiveShadow);
+      }
+      for (const tm of tigerState.meshes) {
+        tm.castShadow = castShad;
+        tm.receiveShadow = !softwareFast;
+      }
+      for (const mt of tigerState.materials) {
+        const wantNorm = (isLow || softwareFast) ? null : (mt.userData._origNormalMap || null);
+        const wantRough = (isLow || softwareFast) ? null : (mt.userData._origRoughnessMap || null);
+        mt.normalMap = wantNorm;
+        mt.roughnessMap = wantRough;
+        mt.envMapIntensity = (isLow || softwareFast) ? 0 : (isUltra ? 1.2 : 0.95);
+        for (const t of [mt.map, mt.normalMap, mt.roughnessMap]) {
+          if (t && t.anisotropy !== targetAniso) { t.anisotropy = targetAniso; t.needsUpdate = true; }
+        }
+        mt.needsUpdate = true;
+      }
+      for (let i = 0; i < royalPbrMats.length; i++) {
+        const mat = royalPbrMats[i];
+        if (mat.userData.pbrNormalMap !== undefined) {
+          const wantN = (isLow || softwareFast) ? null : mat.userData.pbrNormalMap;
+          const wantR = (isLow || isMed || softwareFast) ? null : mat.userData.pbrRoughnessMap;
+          if (mat.normalMap !== wantN || mat.roughnessMap !== wantR) {
+            mat.normalMap = wantN;
+            mat.roughnessMap = wantR;
+            mat.needsUpdate = true;
+          }
+        }
+        for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) {
+          if (t && t.anisotropy !== targetAniso) { t.anisotropy = targetAniso; t.needsUpdate = true; }
+        }
       }
       for (let i = 0; i < royalReflectiveMats.length; i++) {
         const mat = royalReflectiveMats[i];
@@ -3432,16 +3549,26 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
         }
       }
       hotelRoyal.setQualityMode(q, softwareFast);
+      castleSalam.setQualityMode(q, softwareFast);
     },
     setEnvironmentMap(envTex = null) {
+      currentEnvMap = envTex;
+      const useEnv = currentQuality === 'low' ? null : envTex;
       for (let i = 0; i < royalReflectiveMats.length; i++) {
         const mat = royalReflectiveMats[i];
-        if (mat.envMap !== envTex) {
-          mat.envMap = envTex;
+        if (mat.envMap !== useEnv) {
+          mat.envMap = useEnv;
           mat.needsUpdate = true;
         }
       }
+      for (const mt of tigerState.materials) {
+        if (mt.envMap !== useEnv) {
+          mt.envMap = useEnv;
+          mt.needsUpdate = true;
+        }
+      }
       hotelRoyal.setEnvironmentMap(envTex);
+      castleSalam.setEnvironmentMap(envTex);
     },
     setNightFactor(nightFactor = 0) {
       const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
@@ -3450,6 +3577,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
         item.mat.emissiveIntensity = item.day + (item.night - item.day) * nf;
       }
       hotelRoyal.setNightFactor(nf);
+      castleSalam.setNightFactor(nf);
     },
     syncVisibility(playerPos) {
       if (!playerPos) return;
@@ -3457,12 +3585,16 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
       const dz = playerPos.z - ROYAL_MORE_CENTER.z;
       const want = dx * dx + dz * dz <= maxDistSq;
       if (root.visible !== want) root.visible = want;
-      if (want) hotelRoyal.syncInteriorVisibility(playerPos);
+      if (want) {
+        hotelRoyal.syncInteriorVisibility(playerPos);
+        castleSalam.syncInteriorVisibility(playerPos);
+      }
     },
     update(time, playerPos = null) {
       if (playerPos) this.syncVisibility(playerPos);
       if (!root.visible) return;
       hotelRoyal.update(time, playerPos);
+      castleSalam.update(time, playerPos);
       for (let i = 0; i < fountainJets.length; i++) {
         const j = fountainJets[i];
         const s = 0.94 + Math.sin(time * 5.4 + j.phase) * 0.09;
