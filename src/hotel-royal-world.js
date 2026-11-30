@@ -19,9 +19,9 @@ import { buildHotelRoyalStandalone3D } from './hotel-royal-standalone.js';
  */
 
 export const HOTEL_ROYAL_ANCHOR = {
-  x: -755.5,
-  z: -315.5,
-  rotY: 0.84, // Faces ESE directly toward Chingri Chattar (-716.8, -291.8) with clean road clearance
+  x: -754.0,
+  z: -310.8,
+  rotY: 0.56, // Aligned 1:1 with B06/S03/S07 so curved podium & HERLAN (A-33) front KDA Avenue North & Royal Circle!
 };
 
 const { x: CX, z: CZ, rotY: ROT_Y } = HOTEL_ROYAL_ANCHOR;
@@ -136,8 +136,8 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
           const isSign = Boolean(mat.emissiveMap);
           emissiveEntries.push({
             mat,
-            day: isSign ? Math.min(base, 0.42) : Math.min(base, 0.95),
-            night: isSign ? Math.max(base * 1.9, 1.45) : Math.max(base * 1.35, 2.1),
+            day: isSign ? Math.min(base, 0.36) : Math.min(base, 0.90),
+            night: isSign ? Math.max(base * 2.3, 1.62) : Math.max(base * 1.55, 2.35),
           });
         }
       }

@@ -1002,14 +1002,70 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
     cylinder(exteriorG, 0.11, 0.11, 0.22, [bx, 0.46, 12.6], mats.crispWhite, 8);
   }
 
-  box(exteriorG, [5.8, 3.85, 5.2], [-13.6, 1.92, 11.2], mats.herlanRed);
-  const herlanTex = makeSignPlateTex('HERLAN', 'NEW YORK · AUTHENTIC COSMETICS', '#dc2626', '#ffffff');
-  const herlanSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 1.25),
-    new THREE.MeshBasicMaterial({ map: herlanTex }),
-  );
-  herlanSign.position.set(-13.6, 3.15, 13.84);
-  exteriorG.add(herlanSign);
+  // Authentic 2024 HERLAN (A-33 KDA Avenue) Recessed Glass & Brushed Crimson ACP Showroom (Matches S03 & U01!)
+  {
+    const hG = new THREE.Group();
+    hG.position.set(-13.6, 0, 11.2);
+    exteriorG.add(hG);
+    const acpCrimson = new THREE.MeshStandardMaterial({ color: 0xa8181e, roughness: 0.34, metalness: 0.22 });
+    const darkMullion = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.38, metalness: 0.65 });
+    // Rear & side shell + top ACP fascia header + twin side pillar fins ("HERLAN")
+    box(hG, [5.8, 3.82, 4.5], [0, 1.91, -0.35], mats.slateWall);
+    box(hG, [5.88, 1.18, 0.75], [0, 3.24, 2.22], acpCrimson);
+    box(hG, [0.46, 2.68, 0.52], [-2.71, 1.34, 2.28], acpCrimson);
+    box(hG, [0.46, 2.68, 0.52], [2.71, 1.34, 2.28], acpCrimson);
+    // Recessed dark glass storefront + warm cosmetics display interior
+    const dispC = document.createElement('canvas');
+    dispC.width = 512; dispC.height = 256;
+    const dctx = dispC.getContext('2d');
+    dctx.fillStyle = '#1b1114'; dctx.fillRect(0, 0, 512, 256);
+    dctx.fillStyle = '#fff1f2'; dctx.fillRect(28, 36, 176, 188); dctx.fillRect(308, 36, 176, 188);
+    for (const sx of [28, 308]) {
+      for (let sy = 64; sy <= 196; sy += 42) {
+        dctx.fillStyle = '#e11d48'; dctx.fillRect(sx + 10, sy + 22, 156, 4);
+        for (let px = sx + 16; px < sx + 164; px += 22) {
+          dctx.fillStyle = ['#be123c', '#f43f5e', '#d97706', '#1e293b'][(px + sy) % 4];
+          dctx.fillRect(px, sy + 4, 12, 18);
+        }
+      }
+    }
+    dctx.fillStyle = '#0f172a'; dctx.fillRect(212, 28, 88, 224);
+    dctx.strokeStyle = '#94a3b8'; dctx.lineWidth = 4; dctx.strokeRect(214, 30, 84, 220);
+    const dispTex = new THREE.CanvasTexture(dispC);
+    dispTex.colorSpace = THREE.SRGBColorSpace;
+    const dispMat = new THREE.MeshStandardMaterial({ map: dispTex, emissive: 0xffe4e6, emissiveMap: dispTex, emissiveIntensity: 0.45, roughness: 0.18 });
+    box(hG, [4.92, 2.58, 0.08], [0, 1.32, 2.02], dispMat);
+    box(hG, [0.08, 2.60, 0.14], [-0.92, 1.32, 2.08], darkMullion);
+    box(hG, [0.08, 2.60, 0.14], [0.92, 1.32, 2.08], darkMullion);
+
+    // Backlit 3D White Letters on Brushed Crimson ACP Header (only letters glow at night, zero cartoon neon!)
+    const hc = document.createElement('canvas');
+    hc.width = 512; hc.height = 128;
+    const hctx = hc.getContext('2d');
+    const hg = hctx.createLinearGradient(0, 0, 0, 128);
+    hg.addColorStop(0, '#b91c1c'); hg.addColorStop(1, '#7f1d1d');
+    hctx.fillStyle = hg; hctx.fillRect(0, 0, 512, 128);
+    hctx.fillStyle = '#ffffff'; hctx.textAlign = 'center'; hctx.textBaseline = 'middle';
+    hctx.font = '800 58px "Manrope", "Segoe UI", sans-serif';
+    hctx.fillText('HERLAN', 256, 54);
+    hctx.fillStyle = '#fecdd3'; hctx.font = '600 19px "Manrope", sans-serif';
+    hctx.fillText('NEW YORK  ·  AUTHENTIC COSMETICS', 256, 98);
+    const ec = document.createElement('canvas');
+    ec.width = 512; ec.height = 128;
+    const ectx = ec.getContext('2d');
+    ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, 512, 128);
+    ectx.fillStyle = '#ffffff'; ectx.textAlign = 'center'; ectx.textBaseline = 'middle';
+    ectx.font = '800 58px "Manrope", "Segoe UI", sans-serif';
+    ectx.fillText('HERLAN', 256, 54);
+    ectx.fillStyle = '#fda4af'; ectx.font = '600 19px "Manrope", sans-serif';
+    ectx.fillText('NEW YORK  ·  AUTHENTIC COSMETICS', 256, 98);
+    const hMap = new THREE.CanvasTexture(hc); hMap.colorSpace = THREE.SRGBColorSpace;
+    const hEm = new THREE.CanvasTexture(ec);
+    const herlanMat = new THREE.MeshStandardMaterial({ map: hMap, emissive: 0xffffff, emissiveMap: hEm, emissiveIntensity: 0.85, roughness: 0.32, metalness: 0.16 });
+    const herlanSign = new THREE.Mesh(new THREE.PlaneGeometry(5.76, 1.12), herlanMat);
+    herlanSign.position.set(0, 3.24, 2.61);
+    hG.add(herlanSign);
+  }
 
   /* ==========================================================================
    * 2. HOLLOW 3-STORY CURVED BEIGE PODIUM SHELL (EXTERIOR + WALKABLE FLOORS)

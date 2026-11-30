@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
-import { attachDerivedPBRMaps, createUnifiedDryAsphaltTexture } from './aaa-shaders.js';
+import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { decorateCorridorPole } from './khulna-street-props.js';
-import { buildCNGAuto, buildEasybike } from './khulna-vehicles.js';
 import { buildHotelRoyalWorld } from './hotel-royal-world.js';
 import { buildHotelCastleSalamWorld } from './hotel-castle-salam.js';
 
@@ -47,14 +46,15 @@ function seeded(seed = 2026) {
 function makeLightBoxTexture({
   title,
   subtitle = '',
-  bg = '#0f3d2e',
-  fg = '#ffffff',
-  accent = '#fde047',
-  border = '#ffffff',
+  bg = '#1c2430',
+  fg = '#f8fafc',
+  accent = '#eab308',
+  border = '#475569',
   width = 512,
-  height = 176,
+  height = 160,
   italic = false,
   align = 'left',
+  weathered = true,
 }) {
   const c = document.createElement('canvas');
   c.width = width;
@@ -63,37 +63,47 @@ function makeLightBoxTexture({
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
+  // Subtle realistic brushed ACP / outdoor vinyl weathering & top awning shadow (zero cartoon flat blocks!)
   const grad = ctx.createLinearGradient(0, 0, 0, height);
-  grad.addColorStop(0, 'rgba(255,255,255,0.16)');
-  grad.addColorStop(0.5, 'rgba(255,255,255,0.0)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.24)');
+  grad.addColorStop(0, 'rgba(0,0,0,0.28)');
+  grad.addColorStop(0.22, 'rgba(255,255,255,0.06)');
+  grad.addColorStop(0.82, 'rgba(0,0,0,0.08)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.34)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
+  if (weathered) {
+    const rnd = seeded(title.length * 97 + width);
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(15,12,10,0.04)';
+      ctx.fillRect(rnd() * width, rnd() * height, 2 + rnd() * 6, 2 + rnd() * 4);
+    }
+  }
+
   if (border) {
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(6, 6, width - 12, height - 12);
+    ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(3, 3, width - 6, height - 6);
   }
   if (accent && align === 'left') {
     ctx.fillStyle = accent;
-    ctx.fillRect(16, 16, 10, height - 32);
+    ctx.fillRect(14, 18, 6, height - 36);
   }
 
   ctx.fillStyle = fg;
   ctx.textBaseline = 'middle';
   ctx.textAlign = align;
-  const tx = align === 'center' ? width * 0.5 : 40;
-  const fontStyle = italic ? 'italic bold' : 'bold';
+  const tx = align === 'center' ? width * 0.5 : 34;
+  const fontStyle = italic ? 'italic bold' : '700';
   const fontFamily = italic
-    ? '"Brush Script MT", "Georgia", "Times New Roman", serif'
-    : '"Noto Sans Bengali", "Segoe UI", sans-serif';
-  ctx.font = `${fontStyle} ${italic ? 48 : 34}px ${fontFamily}`;
-  ctx.fillText(title, tx, subtitle ? height * 0.39 : height * 0.52, width - 56);
+    ? '"Brush Script MT", "Georgia", serif'
+    : '"Noto Sans Bengali", "Manrope", "Segoe UI", sans-serif';
+  ctx.font = `${fontStyle} ${italic ? 46 : 33}px ${fontFamily}`;
+  ctx.fillText(title, tx, subtitle ? height * 0.40 : height * 0.52, width - 48);
   if (subtitle) {
-    ctx.fillStyle = accent || fg;
-    ctx.font = '600 20px "Manrope", "Noto Sans Bengali", sans-serif';
-    ctx.fillText(subtitle, tx, height * 0.74, width - 56);
+    ctx.fillStyle = accent || '#cbd5e1';
+    ctx.font = '600 18px "Manrope", "Noto Sans Bengali", sans-serif';
+    ctx.fillText(subtitle, tx, height * 0.74, width - 48);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -102,96 +112,421 @@ function makeLightBoxTexture({
 }
 
 function makeBillboardArtTexture(variant = 0) {
+  const W = 1024;
+  const H = 512;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 384;
+  c.width = W;
+  c.height = H;
   const ctx = c.getContext('2d');
 
   if (variant === 0) {
-    // Khulna Royal More / Padma Bridge Nagad-style vibrant blue-red billboard (matches S08)
-    const g = ctx.createLinearGradient(0, 0, 0, 384);
-    g.addColorStop(0, '#0284c7');
-    g.addColorStop(0.55, '#0f4c81');
-    g.addColorStop(1, '#1e293b');
+    // REAL PHOTO S02 (Feb 2025): Grameenphone "বাংলাদেশের প্রথম লিমিটলেস ইন্টারনেট — MyGP অ্যাপ"
+    const g = ctx.createRadialGradient(340, 220, 40, 512, 256, 620);
+    g.addColorStop(0, '#2563eb');
+    g.addColorStop(0.45, '#1e1b4b');
+    g.addColorStop(1, '#090d1a');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 512, 384);
-    // Stylized cable-stayed bridge diagonal lines
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 8; i++) {
+    ctx.fillRect(0, 0, W, H);
+    // Glowing cyan/magenta speed light trails on left
+    for (let i = 0; i < 14; i++) {
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(56,189,248,0.34)' : 'rgba(217,70,239,0.28)';
+      ctx.lineWidth = 4 + (i % 3) * 3;
       ctx.beginPath();
-      ctx.moveTo(140, 85);
-      ctx.lineTo(30 + i * 52, 340);
+      ctx.arc(245, 255, 70 + i * 14, -0.8, 2.1);
       ctx.stroke();
     }
-    ctx.fillStyle = '#ea580c';
-    ctx.beginPath();
-    ctx.arc(385, 225, 68, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
+    // Stylized dynamic VR/tech person silhouette on left
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(250, 175, 42, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(216, 160, 68, 22);
+    ctx.fillStyle = '#7c3aed';
+    ctx.beginPath(); ctx.moveTo(165, 390); ctx.lineTo(215, 222); ctx.lineTo(310, 232); ctx.lineTo(345, 390); ctx.closePath(); ctx.fill();
+    // Grameenphone blue petal logo top-right
+    for (let p = 0; p < 4; p++) {
+      const a = (p / 4) * Math.PI * 2 + 0.4;
+      ctx.fillStyle = '#0ea5e9';
+      ctx.beginPath();
+      ctx.ellipse(935 + Math.cos(a) * 18, 56 + Math.sin(a) * 18, 16, 8, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.textAlign = 'center';
-    ctx.font = 'bold 34px "Noto Sans Bengali", sans-serif';
-    ctx.fillText('স্বপ্নের যোগাযোগ · খুলনা', 256, 52);
-    ctx.font = 'bold 42px "Noto Sans Bengali", sans-serif';
-    ctx.fillText('নগদ', 385, 238);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 34px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('বাংলাদেশের প্রথম', 665, 195);
+    ctx.fillStyle = '#facc15';
+    ctx.font = '900 92px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('লিমিটলেস', 665, 288);
     ctx.fillStyle = '#fde047';
-    ctx.font = 'bold 24px "Manrope", sans-serif';
-    ctx.fillText('ROYAL MORE · KHULNA CITY', 256, 356);
+    ctx.font = '700 40px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('ইন্টারনেট', 665, 355);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(545, 392, 240, 44);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '800 24px "Manrope", "Noto Sans Bengali", sans-serif';
+    ctx.fillText('MyGP অ্যাপ-এ নিন', 665, 422);
   } else if (variant === 1) {
-    // Bold corporate telecom / smartphone billboard (matches S02/S01)
-    const g = ctx.createLinearGradient(0, 0, 512, 384);
-    g.addColorStop(0, '#0f172a');
-    g.addColorStop(0.5, '#1d4ed8');
-    g.addColorStop(1, '#0284c7');
+    // REAL COMMERCIAL AD: bKash (বিকাশ) Digital Payment Ad
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#9d174d');
+    g.addColorStop(0.55, '#be185d');
+    g.addColorStop(1, '#500724');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 512, 384);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(24, 24, 464, 14);
+    ctx.fillRect(0, 0, W, H);
+    // Smartphone mockup card on right
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(700, 56, 230, 400);
+    ctx.fillStyle = '#fdf2f8';
+    ctx.fillRect(714, 82, 202, 348);
+    ctx.fillStyle = '#db2777';
+    ctx.fillRect(714, 82, 202, 74);
     ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 28px "Noto Sans Bengali", sans-serif';
     ctx.textAlign = 'center';
-    ctx.font = 'bold 46px "Manrope", sans-serif';
-    ctx.fillText('KHULNA DIGITAL', 256, 130);
+    ctx.fillText('বিকাশ পেমেন্ট', 815, 128);
+    ctx.fillStyle = '#fce7f3';
+    ctx.fillRect(734, 182, 162, 90);
+    ctx.fillStyle = '#9d174d';
+    ctx.font = 'bold 34px "Manrope", sans-serif';
+    ctx.fillText('CASHBACK', 815, 238);
+    // bKash origami bird emblem & headline on left
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(92, 95); ctx.lineTo(156, 62); ctx.lineTo(136, 132); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath(); ctx.moveTo(136, 132); ctx.lineTo(192, 106); ctx.lineTo(154, 162); ctx.closePath(); ctx.fill();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 58px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('কেনাকাটায় বিকাশ পেমেন্ট', 88, 245);
     ctx.fillStyle = '#fde047';
-    ctx.font = 'bold 34px "Noto Sans Bengali", sans-serif';
-    ctx.fillText('রয়্যাল মোড় · চিংড়ি চত্বর', 256, 205);
-    ctx.fillStyle = '#e0f2fe';
-    ctx.font = '600 24px "Noto Sans Bengali", sans-serif';
-    ctx.fillText('খুলনা সিটি কর্পোরেশন · স্বাগতম', 256, 290);
-  } else {
-    // Vibrant red-gold consumer brand billboard (matches B03 / S08 AKS / BPL vibe)
-    const g = ctx.createLinearGradient(0, 0, 0, 384);
-    g.addColorStop(0, '#991b1b');
-    g.addColorStop(0.6, '#b91c1c');
-    g.addColorStop(1, '#450a0a');
+    ctx.font = '700 42px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('সারা দেশে ক্যাশব্যাক ও ডিসকাউন্ট!', 88, 322);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = '600 26px "Manrope", "Noto Sans Bengali", sans-serif';
+    ctx.fillText('*247# ডায়াল করুন অথবা বিকাশ অ্যাপ ব্যবহার করুন', 88, 412);
+  } else if (variant === 2) {
+    // REAL COMMERCIAL AD: Berger WeatherCoat Anti-Dirt Architectural Paint Ad
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#0c4a6e');
+    g.addColorStop(0.6, '#075985');
+    g.addColorStop(1, '#082f49');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 512, 384);
-    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 0, W, H);
+    // Modern duplex house illustration on left
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(68, 150, 320, 270);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(54, 134, 348, 24);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(98, 188, 110, 88);
+    ctx.fillRect(242, 188, 110, 88);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(108, 312, 92, 96);
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(40, 418, 380, 46);
+    // Paint bucket product render on right
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(800, 175, 155, 225);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(792, 162, 171, 24);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(814, 220, 127, 110);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fde047';
+    ctx.font = '800 32px "Manrope", sans-serif';
+    ctx.fillText('BERGER WEATHERCOAT', 428, 135);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 54px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('ধুলোবালি ও বৃষ্টিতেও', 428, 225);
+    ctx.fillText('দেয়াল থাকুক নতুনের মতো', 428, 295);
+    ctx.fillStyle = '#bae6fd';
+    ctx.font = '600 28px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('বার্জার ওয়েদারকোট অ্যান্টি-ডার্ট সুপ্রিম', 428, 378);
+  } else if (variant === 3) {
+    // EXACT PHOTO S08 (p5_xref44.jpeg): SHAH CEMENT (শাহ্ সিমেন্ট) PADMA BRIDGE GIANT BILLBOARD!
+    const sky = ctx.createLinearGradient(0, 74, 0, 245);
+    sky.addColorStop(0, '#dbeafe');
+    sky.addColorStop(1, '#7dd3fc');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 74, W, 175);
+    const river = ctx.createLinearGradient(0, 235, 0, H);
+    river.addColorStop(0, '#0e7490');
+    river.addColorStop(0.55, '#0f5257');
+    river.addColorStop(1, '#082f36');
+    ctx.fillStyle = river;
+    ctx.fillRect(0, 235, W, H - 235);
+    // Top crisp white headline banner ("পদ্মায় স্বপ্নের যোগাযোগ")
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, W, 82);
+    ctx.fillStyle = '#b91c1c';
+    ctx.textAlign = 'center';
+    ctx.font = '800 46px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('পদ্মায় স্বপ্নের যোগাযোগ', W * 0.5, 54);
+    // Sweeping perspective Padma Multipurpose Bridge from bottom-left into horizon (exact S08!)
+    ctx.fillStyle = '#cbd5e1';
+    for (let p = 0; p < 7; p++) {
+      const t = p / 6;
+      const bx = 95 + t * 505;
+      const by = 465 - t * 235;
+      const pw = (1 - t * 0.65) * 26;
+      const ph = (1 - t * 0.6) * 78;
+      ctx.fillRect(bx - pw * 0.5, by, pw, ph);
+    }
+    // Asphalt bridge deck + white lane dashes + steel truss side rails
+    ctx.fillStyle = '#1e293b';
     ctx.beginPath();
-    ctx.moveTo(0, 290);
-    ctx.lineTo(512, 235);
-    ctx.lineTo(512, 384);
-    ctx.lineTo(0, 384);
+    ctx.moveTo(0, 512);
+    ctx.lineTo(590, 218);
+    ctx.lineTo(632, 222);
+    ctx.lineTo(225, 512);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(10, 505); ctx.lineTo(592, 218); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(215, 508); ctx.lineTo(630, 222); ctx.stroke();
+    ctx.strokeStyle = '#f8fafc';
+    ctx.setLineDash([18, 16]);
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(112, 510); ctx.lineTo(611, 220); ctx.stroke();
+    ctx.setLineDash([]);
+    // Right side text & iconic red-and-white Shah Cement logo box (exact S08!)
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
-    ctx.font = 'bold 54px "Manrope", sans-serif';
-    ctx.fillText('KHULNA STEEL', 256, 135);
-    ctx.font = 'bold 30px "Noto Sans Bengali", sans-serif';
-    ctx.fillText('মজবুত নির্মাণের বিশ্বস্ত সঙ্গী', 256, 202);
-    ctx.fillStyle = '#7f1d1d';
-    ctx.font = 'bold 28px "Manrope", sans-serif';
-    ctx.fillText('ROYAL MORE · KDA AVENUE', 256, 336);
+    ctx.font = '700 30px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('পদ্মা সেতু', 825, 268);
+    ctx.font = '600 26px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('নির্মাণে গর্বিত সহযোগী', 825, 306);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(722, 330, 206, 128);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(728, 336, 194, 116);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(748, 352);
+    ctx.lineTo(902, 352);
+    ctx.lineTo(882, 422);
+    ctx.lineTo(768, 422);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '900 34px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('শাহ্', 825, 386);
+    ctx.font = '700 22px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('সিমেন্ট', 825, 412);
+  } else if (variant === 4) {
+    // EXACT PHOTO S07: Banglalink "থাকুন সবসময় এগিয়ে" Dark Espresso-Charcoal Billboard!
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#3b3330');
+    g.addColorStop(0.55, '#26201e');
+    g.addColorStop(1, '#171312');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    // Warm studio portrait glow in center + sweeping orange ribbons along bottom
+    const glow = ctx.createRadialGradient(445, 225, 25, 445, 225, 210);
+    glow.addColorStop(0, 'rgba(251,191,36,0.42)');
+    glow.addColorStop(1, 'rgba(38,32,30,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(200, 20, 500, 420);
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath(); ctx.arc(445, 165, 52, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(388, 224, 114, 175);
+    // Sweeping Banglalink orange ribbon stripes at bottom
+    for (let r = 0; r < 3; r++) {
+      ctx.strokeStyle = r === 0 ? '#ea580c' : (r === 1 ? '#f97316' : '#fbbf24');
+      ctx.lineWidth = 10 - r * 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 415 + r * 18);
+      ctx.bezierCurveTo(340, 475 + r * 12, 680, 380 + r * 15, W, 430 + r * 14);
+      ctx.stroke();
+    }
+    // Top-right Banglalink badge + white Bengali headline
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(835, 36, 145, 42);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 22px "Manrope", sans-serif';
+    ctx.fillText('banglalink', 907, 64);
+    ctx.textAlign = 'left';
+    ctx.font = '800 52px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('থাকুন', 640, 215);
+    ctx.fillText('সবসময়', 675, 275);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = '900 64px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('এগিয়ে', 640, 348);
+  } else {
+    // EXACT PHOTO G01 (p7_xref55.jpeg): RANCON MOTORBIKES Sportbike Alloy Wheel Studio Billboard!
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#94a3b8');
+    g.addColorStop(0.45, '#cbd5e1');
+    g.addColorStop(0.85, '#64748b');
+    g.addColorStop(1, '#475569');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    // Horizontal brushed speed motion lines
+    ctx.strokeStyle = 'rgba(30,41,59,0.22)';
+    for (let y = 24; y < H; y += 18) {
+      ctx.lineWidth = (y % 36 === 0) ? 3 : 1;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    // Detailed Sportbike Front Tire, Neon-Green Rim Stripe & Ventilated Disc Rotor on right (exact G01!)
+    const wx = 785;
+    const wy = 195;
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 54;
+    ctx.beginPath(); ctx.arc(wx, wy, 195, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#84cc16';
+    ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(wx, wy, 162, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 22;
+    ctx.beginPath(); ctx.arc(wx, wy, 108, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#334155';
+    ctx.beginPath(); ctx.arc(wx, wy, 42, 0, Math.PI * 2); ctx.fill();
+    // Crisp white RANCON MOTORBIKES typography on bottom-left (exact G01!)
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.font = '600 62px "Manrope", "Segoe UI", sans-serif';
+    ctx.fillText('R A N C O N', 56, 375);
+    ctx.font = '500 26px "Manrope", sans-serif';
+    ctx.fillText('M  O  T  O  R  B  I  K  E  S', 60, 422);
   }
 
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, 504, 376);
+  // Subtle realistic outer aluminum frame shadow (no cartoon white box border!)
+  ctx.strokeStyle = 'rgba(15,23,42,0.55)';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, W - 6, H - 6);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
+}
+
+function makeRealKhulnaPitchAsphaltTex() {
+  const W = 512;
+  const H = 512;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  const data = img.data;
+
+  const N = 64;
+  const grid = new Float32Array(N * N);
+  const rnd = seeded(6089);
+  for (let i = 0; i < N * N; i++) grid[i] = rnd();
+
+  const sampleNoise = (fx, fy, freq) => {
+    const gx = ((fx * freq) % N + N) % N;
+    const gy = ((fy * freq) % N + N) % N;
+    const x0 = gx | 0;
+    const y0 = gy | 0;
+    const x1 = (x0 + 1) % N;
+    const y1 = (y0 + 1) % N;
+    const tx = gx - x0;
+    const ty = gy - y0;
+    const ux = tx * tx * (3 - 2 * tx);
+    const uy = ty * ty * (3 - 2 * ty);
+    const a = grid[y0 * N + x0];
+    const b = grid[y0 * N + x1];
+    const cc = grid[y1 * N + x0];
+    const d = grid[y1 * N + x1];
+    return (a + (b - a) * ux) * (1 - uy) + (cc + (d - cc) * ux) * uy;
+  };
+
+  // Authentic sunlit dusty grey-tan Khulna bitumen road (matches S01, S02, B03, S04 & Circuit House!)
+  for (let y = 0; y < H; y++) {
+    const v = y / H;
+    for (let x = 0; x < W; x++) {
+      const u = x / W;
+      const nMacro = sampleNoise(u, v, 6);
+      const nMid = sampleNoise(u + 0.31, v + 0.17, 22);
+      const grain = (((x * 73856093) ^ (y * 19349663)) >>> 0) / 4294967296;
+      const base = 0.44 + (nMacro - 0.5) * 0.085 + (nMid - 0.5) * 0.055 + (grain - 0.5) * 0.065;
+      const idx = (y * W + x) * 4;
+      data[idx] = Math.max(45, Math.min(210, Math.round((base + 0.012) * 255)));
+      data[idx + 1] = Math.max(45, Math.min(210, Math.round((base + 0.004) * 255)));
+      data[idx + 2] = Math.max(45, Math.min(210, Math.round((base - 0.008) * 255)));
+      data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  // Subtle bitumen tar crack-seals & aggregate patches
+  ctx.strokeStyle = 'rgba(42,40,38,0.28)';
+  ctx.lineWidth = 1.6;
+  for (let k = 0; k < 9; k++) {
+    ctx.beginPath();
+    let cx = rnd() * W;
+    let cy = rnd() * H;
+    ctx.moveTo(cx, cy);
+    for (let s = 0; s < 4; s++) {
+      cx += (rnd() - 0.5) * 75;
+      cy += (rnd() - 0.5) * 75;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function makeRealApartmentWindowTex(litWarm = false, seedVal = 501) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const ec = document.createElement('canvas');
+  ec.width = 256;
+  ec.height = 256;
+  const ectx = ec.getContext('2d');
+  ectx.fillStyle = '#000000';
+  ectx.fillRect(0, 0, 256, 256);
+
+  const rnd = seeded(seedVal);
+  // Outer recessed concrete reveal + dark anodized aluminum window frame
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(8, 8, 240, 240);
+
+  // 3-pane sliding glass with realistic sky reflection + interior curtains
+  const paneW = 74;
+  for (let p = 0; p < 3; p++) {
+    const px = 14 + p * 78;
+    const g = ctx.createLinearGradient(px, 14, px + paneW, 242);
+    g.addColorStop(0, '#2a4359');
+    g.addColorStop(0.5, '#172838');
+    g.addColorStop(1, '#0d1721');
+    ctx.fillStyle = g;
+    ctx.fillRect(px, 14, paneW, 228);
+
+    // Interior curtain folds on sides
+    ctx.fillStyle = 'rgba(226,218,202,0.28)';
+    ctx.fillRect(px + 2, 16, 20, 224);
+
+    if (litWarm && (p === 1 || rnd() > 0.35)) {
+      ectx.fillStyle = 'rgba(255,212,138,0.82)';
+      ectx.fillRect(px + 18, 20, paneW - 22, 216);
+    }
+  }
+  // Subtle horizontal Bangladeshi iron safety grille bars
+  ctx.fillStyle = 'rgba(15,23,42,0.55)';
+  for (let gy = 56; gy <= 208; gy += 38) {
+    ctx.fillRect(12, gy, 232, 3);
+  }
+
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const emissiveMap = new THREE.CanvasTexture(ec);
+  return { map, emissiveMap };
 }
 
 function makeVerticalTowerSignTexture(text = 'HOTEL ROYAL INTERNATIONAL', bg = '#1e3a5f', fg = '#fef08a') {
@@ -327,24 +662,28 @@ function makeFootpathTileTexture(seedVal = 515) {
   const ctx = c.getContext('2d');
   const rnd = seeded(seedVal);
 
-  ctx.fillStyle = '#b4afa4';
+  // Authentic weathered KCC terracotta & grey interlocking Uni-Block pavers (matches S04 & B07!)
+  ctx.fillStyle = '#9c9286';
   ctx.fillRect(0, 0, 256, 256);
-  for (let gy = 0; gy < 4; gy++) {
-    for (let gx = 0; gx < 4; gx++) {
-      const isAccent = (gx + gy) % 2 === 0;
-      const shade = 168 + Math.floor(rnd() * 22);
-      ctx.fillStyle = isAccent
-        ? `rgb(${shade + 10}, ${shade + 4}, ${shade - 6})`
-        : `rgb(${shade - 6}, ${shade - 8}, ${shade - 12})`;
-      ctx.fillRect(gx * 64 + 2, gy * 64 + 2, 60, 60);
-      ctx.strokeStyle = 'rgba(45,42,38,0.42)';
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(gx * 64 + 1, gy * 64 + 1, 62, 62);
-      for (let d = 0; d < 18; d++) {
-        ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.09)' : 'rgba(28,26,24,0.10)';
-        ctx.fillRect(gx * 64 + 4 + rnd() * 54, gy * 64 + 4 + rnd() * 54, 2, 2);
-      }
+  for (let gy = 0; gy < 8; gy++) {
+    const rowOff = (gy % 2) * 16;
+    for (let gx = -1; gx < 9; gx++) {
+      const isTerra = (gx + gy) % 3 === 0;
+      const v = (rnd() - 0.5) * 18;
+      ctx.fillStyle = isTerra
+        ? `rgb(${Math.round(166 + v)}, ${Math.round(108 + v * 0.7)}, ${Math.round(92 + v * 0.6)})`
+        : `rgb(${Math.round(162 + v)}, ${Math.round(156 + v)}, ${Math.round(146 + v)})`;
+      const px = gx * 32 + rowOff;
+      const py = gy * 32;
+      ctx.fillRect(px + 2, py + 2, 28, 28);
+      ctx.strokeStyle = 'rgba(48,44,38,0.40)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px + 1, py + 1, 30, 30);
     }
+  }
+  for (let d = 0; d < 900; d++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,250,240,0.06)' : 'rgba(30,26,22,0.08)';
+    ctx.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 3, 2 + rnd() * 3);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -420,14 +759,22 @@ function makeChitinBumpTexture(seedVal = 777) {
   return tex;
 }
 
-function makeCurbStripeTexture(c1 = '#18181b', c2 = '#facc15') {
+function makeCurbStripeTexture(c1 = '#26272b', c2 = '#d9a326') {
+  // Oriented along BOTH axes cleanly without high-frequency repeat so BoxGeometry top (U=X, V=Z) & sides show real 0.85m blocks!
   const c = document.createElement('canvas');
   c.width = 256;
-  c.height = 64;
+  c.height = 256;
   const ctx = c.getContext('2d');
-  for (let x = 0; x < 256; x += 64) {
-    ctx.fillStyle = (x / 64) % 2 === 0 ? c1 : c2;
-    ctx.fillRect(x, 0, 64, 64);
+  const rnd = seeded(733);
+  for (let y = 0; y < 256; y += 128) {
+    ctx.fillStyle = (y / 128) % 2 === 0 ? c1 : c2;
+    ctx.fillRect(0, y, 256, 128);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(0, y, 256, 4);
+  }
+  for (let i = 0; i < 900; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(20,18,15,0.09)';
+    ctx.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 5, 2 + rnd() * 5);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -609,23 +956,38 @@ function createRoyalBank(m) {
     return mat;
   };
 
-  // Authentic Royal More dark charcoal bitumen asphalt with aggregate normal + roughness PBR maps (matches S07 & B06!)
-  const royalAsphaltTex = createUnifiedDryAsphaltTexture('plain', 16);
-  royalAsphaltTex.repeat.set(1, 1);
+  // Authentic Sunlit Dusty Khulna Bitumen Pitch Road (matches S01, S02, B03, S04 & Circuit House — zero pitch-black void!)
+  const royalAsphaltTex = makeRealKhulnaPitchAsphaltTex();
   const royalAsphaltMat = new THREE.MeshStandardMaterial({
-    color: 0x62666d,
+    color: 0xffffff,
     map: royalAsphaltTex,
-    roughness: 0.78,
-    metalness: 0.05,
-    envMapIntensity: 0.65,
+    roughness: 0.85,
+    metalness: 0.03,
+    envMapIntensity: 0.45,
   });
-  attachDerivedPBRMaps(royalAsphaltMat, royalAsphaltTex, { strength: 2.3, roughBase: 0.78, normalScale: 0.72 });
+  attachDerivedPBRMaps(royalAsphaltMat, royalAsphaltTex, { strength: 2.1, roughBase: 0.85, normalScale: 0.60 });
 
-  // Authentic Black-and-Yellow Royal More curb stripes (matches A, J, S02, S07, S08!)
-  const blackYellowCurbTex = makeCurbStripeTexture('#18181b', '#facc15');
-  blackYellowCurbTex.repeat.set(8, 1);
-  const blackWhiteCurbTex = makeCurbStripeTexture('#18181b', '#f8fafc');
-  blackWhiteCurbTex.repeat.set(8, 1);
+  // Authentic Weathered Concrete Curb Blocks (0.85m block scale, zero barcode pinstripes!)
+  const blackYellowCurbTex = makeCurbStripeTexture('#232529', '#d49b24');
+  const blackWhiteCurbTex = makeCurbStripeTexture('#232529', '#e2e6ec');
+
+  const winUnlit = makeRealApartmentWindowTex(false, 501);
+  const winWarm = makeRealApartmentWindowTex(true, 509);
+  const windowRealUnlitMat = new THREE.MeshStandardMaterial({
+    map: winUnlit.map,
+    roughness: 0.24,
+    metalness: 0.18,
+    envMapIntensity: 1.1,
+  });
+  const windowRealLitMat = new THREE.MeshStandardMaterial({
+    map: winWarm.map,
+    emissive: 0xffffff,
+    emissiveMap: winWarm.emissiveMap,
+    emissiveIntensity: 0.08,
+    roughness: 0.24,
+    metalness: 0.18,
+    envMapIntensity: 1.1,
+  });
 
   const footpathTex = makeFootpathTileTexture(515);
   const footpathMat = new THREE.MeshStandardMaterial({ map: footpathTex, roughness: 0.80, metalness: 0.03 });
@@ -666,6 +1028,9 @@ function createRoyalBank(m) {
     shutter: shutterMat,
     tiledPed: tiledPedMat,
     tigerCoat: tigerMat,
+    windowRealUnlit: windowRealUnlitMat,
+    windowRealLit: windowRealLitMat,
+    trussGreen: new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.52, metalness: 0.35 }),
     brick: m.brick || mkPlaster('#9b4634', 101, 0.88, { subtleBrick: true }),
     concrete: m.concrete || mkPlaster('#a8a69e', 102, 0.88),
     darkConcrete: m.darkConcrete || mkPlaster('#4b4f52', 103, 0.90),
@@ -855,19 +1220,20 @@ function createRoyalBank(m) {
   };
 
   bank.emissiveList.push(
-    { mat: bank.warmWindowLit, day: 0.22, night: 1.85 },
-    { mat: bank.coolWindowLit, day: 0.18, night: 1.65 },
-    { mat: bank.lampGlow, day: 0.65, night: 3.40 },
-    { mat: bank.uplightCyan, day: 0.35, night: 2.60 },
-    { mat: bank.uplightGold, day: 0.45, night: 2.80 },
-    { mat: bank.fountainWater, day: 0.16, night: 0.95 },
-    { mat: bank.sprayJet, day: 0.25, night: 1.50 },
-    { mat: bank.dispHerlan, day: 0.55, night: 1.65 },
-    { mat: bank.dispFabrics, day: 0.48, night: 1.50 },
-    { mat: bank.dispElec, day: 0.55, night: 1.65 },
-    { mat: bank.dispTelecom, day: 0.58, night: 1.68 },
-    { mat: bank.dispAtm, day: 0.65, night: 1.75 },
-    { mat: bank.dispBus, day: 0.50, night: 1.55 },
+    { mat: bank.windowRealLit, day: 0.04, night: 1.48 },
+    { mat: bank.warmWindowLit, day: 0.06, night: 1.65 },
+    { mat: bank.coolWindowLit, day: 0.05, night: 1.45 },
+    { mat: bank.lampGlow, day: 0.25, night: 3.40 },
+    { mat: bank.uplightCyan, day: 0.16, night: 2.60 },
+    { mat: bank.uplightGold, day: 0.20, night: 2.80 },
+    { mat: bank.fountainWater, day: 0.10, night: 0.95 },
+    { mat: bank.sprayJet, day: 0.18, night: 1.50 },
+    { mat: bank.dispHerlan, day: 0.16, night: 1.55 },
+    { mat: bank.dispFabrics, day: 0.14, night: 1.40 },
+    { mat: bank.dispElec, day: 0.16, night: 1.55 },
+    { mat: bank.dispTelecom, day: 0.18, night: 1.58 },
+    { mat: bank.dispAtm, day: 0.22, night: 1.65 },
+    { mat: bank.dispBus, day: 0.16, night: 1.45 },
     { mat: bank.dispHosp, day: 0.50, night: 1.55 },
     { mat: bank.dispKacchi, day: 0.60, night: 1.65 },
     { mat: bank.dispSweets, day: 0.60, night: 1.65 },
@@ -999,19 +1365,19 @@ function addSignBox(dynamicG, bank, opts, pos, rotY, w, h) {
   const tex = makeLightBoxTexture(opts);
   const mat = new THREE.MeshStandardMaterial({
     map: tex,
-    emissive: 0xffffff,
+    emissive: 0xfff8e8,
     emissiveMap: tex,
-    emissiveIntensity: 0.42,
-    roughness: 0.28,
+    emissiveIntensity: 0.10,
+    roughness: 0.42,
     metalness: 0.08,
     side: THREE.DoubleSide,
   });
-  bank.emissiveList.push({ mat, day: 0.38, night: 1.55 });
+  bank.emissiveList.push({ mat, day: 0.08, night: 1.38 });
   const grp = new THREE.Group();
   grp.position.set(pos[0], pos[1], pos[2]);
   grp.rotation.y = rotY;
-  const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.12), bank.steelDark);
-  const face = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.145), mat);
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, h + 0.06, 0.09), bank.steelDark);
+  const face = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.11), mat);
   grp.add(bezel, face);
   dynamicG.add(grp);
   return grp;
@@ -1074,7 +1440,7 @@ function addSidewalkAlongPolyline(staticG, bank, phys, pts, roadHalfW, sideSign,
       [mx + perpX * sideSign * curbOffset, (walkH + 0.015) * 0.5, mz + perpZ * sideSign * curbOffset],
       curbMat,
       yaw,
-      { castShadow: false },
+      { castShadow: false, uvScale: 1.7 },
     );
 
     if (segLen > 10) {
@@ -1340,10 +1706,18 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
   addSidewalkAlongPolyline(staticG, bank, phys, nwWalkPts, 6.1, -1, { walkWidth: 1.85, curbMat: bank.curbBlackYellow });
 
   const kdaSouthWalkPts = [[-726.0, -275.5], [-735.8, -277.2], [-766.8, -273.0], [-801.0, -274.8], [-842.0, -285.0]];
-  addSidewalkAlongPolyline(staticG, bank, phys, kdaSouthWalkPts, 4.6, 1, { walkWidth: 2.35, curbMat: bank.curbBlackYellow });
+  addSidewalkAlongPolyline(staticG, bank, phys, kdaSouthWalkPts, 4.6, 1, { walkWidth: 2.35, curbMat: bank.curbBlackWhite });
 
   const kdaNorthWalkPts = [[-742.8, -289.1], [-770.4, -283.7], [-802.5, -284.5], [-842.0, -292.5]];
   addSidewalkAlongPolyline(staticG, bank, phys, kdaNorthWalkPts, 4.5, -1, { walkWidth: 2.35, curbMat: bank.curbBlackYellow });
+
+  // 3 Authentic White Curved Directional Arrows painted on Roundabout Asphalt (exact S01 / p3_xref22.jpeg!)
+  for (const arrowAng of [1.85, 3.15, 4.45]) {
+    const ax = CX + Math.cos(arrowAng) * 8.2;
+    const az = CZ + Math.sin(arrowAng) * 8.2;
+    addRotBox(staticG, [0.22, 0.013, 1.85], [ax, 0.045, az], bank.roadLineWhite, -arrowAng, { castShadow: false });
+    addRotBox(staticG, [0.58, 0.013, 0.42], [ax - Math.sin(arrowAng) * 0.95, 0.045, az + Math.cos(arrowAng) * 0.95], bank.roadLineWhite, -arrowAng + 0.35, { castShadow: false });
+  }
 
   for (const [bx, bz, byaw] of [
     [-762, -267.4, Math.PI],
@@ -1450,6 +1824,56 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
   addZebraCrosswalk(staticG, bank, -724.5, -310.2, Math.atan2(-11.9, -21.9), 10.4);
   addZebraCrosswalk(staticG, bank, -736.5, -289.8, Math.atan2(-22.0, 5.2), 7.8);
   addZebraCrosswalk(staticG, bank, -734.8, -277.6, Math.atan2(-22.0, 4.0), 7.8);
+
+  // 3 Authentic White Solar-Panel Twin-Arm LED Median Streetlamps (exact drone photo p3_xref20.jpeg!)
+  for (const [sx, sz, syaw] of [
+    [-759.8, -280.1, -0.14], // West end of Tiger Median
+    [-733.8, -297.2, -0.56], // Median nose directly in front of Hotel Royal
+    [-718.6, -312.0, -0.42], // South approach median
+  ]) {
+    cylinder(staticG, 0.14, 0.19, 0.55, [sx, 0.28, sz], bank.darkConcrete, 8);
+    cylinder(staticG, 0.08, 0.12, 9.6, [sx, 5.05, sz], bank.modernWhite, 10);
+    for (const side of [-1, 1]) {
+      const ax = sx + Math.cos(syaw) * side * 1.35;
+      const az = sz - Math.sin(syaw) * side * 1.35;
+      rodBetween(staticG, [sx, 8.85, sz], [ax, 9.55, az], 0.036, bank.modernWhite, 6);
+      addRotBox(staticG, [0.58, 0.09, 0.26], [ax, 9.56, az], bank.modernWhite, syaw);
+      addRotBox(dynamicG, [0.46, 0.05, 0.18], [ax, 9.50, az], bank.lampGlow, syaw, { castShadow: false });
+    }
+    // Tilted dark photovoltaic solar panel atop white pole (exact p3_xref20.jpeg!)
+    const sp = addRotBox(staticG, [1.05, 0.06, 0.72], [sx, 10.02, sz], bank.steelDark, syaw);
+    sp.rotation.x = 0.34;
+    // Small vertical red/terracotta sponsor box mid-pole
+    addRotBox(staticG, [0.46, 0.86, 0.08], [sx, 3.35, sz], bank.royalTerracotta, syaw);
+  }
+
+  // Iconic 12-Light High-Mast Floodlight Pole ("বারোপল" — 12-LED Crown Mast illuminating Royal More & Hotel Royal at night!)
+  {
+    const hmx = -737.6;
+    const hmz = -300.2;
+    cylinder(staticG, 0.34, 0.42, 0.78, [hmx, 0.39, hmz], bank.darkConcrete, 10);
+    cylinder(staticG, 0.14, 0.26, 16.2, [hmx, 8.6, hmz], bank.galvanizedPole, 10);
+    // Circular steel crown ring with 12 radial high-output LED floodlight housings
+    const crownY = 16.65;
+    const ringGeo = new THREE.TorusGeometry(1.38, 0.055, 8, 24);
+    ringGeo.rotateX(Math.PI * 0.5);
+    ringGeo.translate(hmx, crownY, hmz);
+    const ringMesh = new THREE.Mesh(ringGeo, bank.steelDark);
+    staticG.add(ringMesh);
+    for (let k = 0; k < 4; k++) {
+      const sa = (k / 4) * Math.PI * 2;
+      rodBetween(staticG, [hmx, crownY - 0.35, hmz], [hmx + Math.cos(sa) * 1.38, crownY, hmz + Math.sin(sa) * 1.38], 0.04, bank.steelDark, 5);
+    }
+    for (let b = 0; b < 12; b++) {
+      const ba = (b / 12) * Math.PI * 2;
+      const bx = hmx + Math.cos(ba) * 1.54;
+      const bz = hmz + Math.sin(ba) * 1.54;
+      const hood = addRotBox(staticG, [0.44, 0.14, 0.34], [bx, crownY + 0.04, bz], bank.steelDark, -ba + Math.PI * 0.5);
+      hood.rotation.x = 0.28;
+      const lens = addRotBox(dynamicG, [0.36, 0.06, 0.26], [bx, crownY - 0.03, bz], bank.lampGlow, -ba + Math.PI * 0.5, { castShadow: false });
+      lens.rotation.x = 0.28;
+    }
+  }
 }
 
 /* ============================================================================
@@ -1638,27 +2062,27 @@ function buildKdaTigerMedian(root, staticG, dynamicG, bank, phys, onTigerLoaded 
     }
   }
 
-  // 8) Large Overhead Double-Post KDA Median Commercial Billboard behind the Cube Lattice (exact S07 & B06!)
-  for (const bz of [-0.62, 0.62]) {
-    cylinder(g, 0.11, 0.13, 6.2, [-3.55, 3.1, bz], bank.steelDark, 8);
-  }
-  box(g, [0.24, 2.85, 5.4], [-3.55, 6.55, 0], bank.steelDark);
-  const kdaBBTex = makeBillboardArtTexture(1);
+  // 8) Authentic Single-Mast Banglalink Billboard ("থাকুন সবসময় এগিয়ে") further West on KDA Planted Median (exact S07 & B06!)
+  const bbWorldX = -775.5;
+  const bbWorldZ = -278.6;
+  cylinder(staticG, 0.14, 0.17, 6.4, [bbWorldX, 3.2, bbWorldZ], bank.modernWhite, 10);
+  const kdaBBTex = makeBillboardArtTexture(4);
   const kdaBBMat = new THREE.MeshStandardMaterial({
     map: kdaBBTex,
     emissive: 0xffffff,
     emissiveMap: kdaBBTex,
-    emissiveIntensity: 0.40,
-    roughness: 0.28,
+    emissiveIntensity: 0.08,
+    roughness: 0.40,
   });
-  bank.emissiveList.push({ mat: kdaBBMat, day: 0.36, night: 1.55 });
+  bank.emissiveList.push({ mat: kdaBBMat, day: 0.06, night: 1.35 });
   const kdaBBGrp = new THREE.Group();
-  kdaBBGrp.position.set(tx + Math.cos(rotY) * -3.55, 6.55, tz - Math.sin(rotY) * -3.55);
+  kdaBBGrp.position.set(bbWorldX, 6.65, bbWorldZ);
   kdaBBGrp.rotation.y = Math.PI * 0.5 + rotY;
-  const bbFront = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.65), kdaBBMat);
-  bbFront.position.z = 0.14;
-  const bbBack = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.65), kdaBBMat);
-  bbBack.position.z = -0.14;
+  kdaBBGrp.add(new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.95, 0.18), bank.steelDark));
+  const bbFront = new THREE.Mesh(new THREE.PlaneGeometry(5.45, 2.82), kdaBBMat);
+  bbFront.position.z = 0.11;
+  const bbBack = new THREE.Mesh(new THREE.PlaneGeometry(5.45, 2.82), kdaBBMat);
+  bbBack.position.z = -0.11;
   bbBack.rotation.y = Math.PI;
   kdaBBGrp.add(bbFront, bbBack);
   dynamicG.add(kdaBBGrp);
@@ -2100,42 +2524,41 @@ function buildChingriChattarMonument(staticG, dynamicG, bank, phys, waterHub = n
     const nx = Math.cos(nextAng) * boardR;
     const nz = Math.sin(nextAng) * boardR;
 
-    // Corner vertical truss post & diagonal struts from central mast
-    rodBetween(mon, [0, 6.25, 0], [cx, trussYBottom, cz], 0.065, bank.steelDark, 6);
-    rodBetween(mon, [0, trussYTop + 0.3, 0], [cx, trussYTop, cz], 0.055, bank.steelDark, 6);
-    rodBetween(mon, [cx, trussYBottom, cz], [cx, trussYTop, cz], 0.065, bank.steelDark, 6);
-    rodBetween(mon, [cx, trussYBottom, cz], [nx, trussYBottom, nz], 0.055, bank.steelDark, 6);
-    rodBetween(mon, [cx, trussYTop, cz], [nx, trussYTop, nz], 0.055, bank.steelDark, 6);
-    // Triangular internal cross-bracing visible from above (S02!)
-    rodBetween(mon, [0, trussYTop, 0], [(cx + nx) * 0.5, trussYTop, (cz + nz) * 0.5], 0.045, bank.steelDark, 6);
+    // Corner vertical truss post & green-painted triangular interior backing visible from above (exact S02 / p3_xref24!)
+    rodBetween(mon, [0, 6.25, 0], [cx, trussYBottom, cz], 0.065, bank.trussGreen, 6);
+    rodBetween(mon, [0, trussYTop + 0.3, 0], [cx, trussYTop, cz], 0.055, bank.trussGreen, 6);
+    rodBetween(mon, [cx, trussYBottom, cz], [cx, trussYTop, cz], 0.065, bank.trussGreen, 6);
+    rodBetween(mon, [cx, trussYBottom, cz], [nx, trussYBottom, nz], 0.055, bank.trussGreen, 6);
+    rodBetween(mon, [cx, trussYTop, cz], [nx, trussYTop, nz], 0.055, bank.trussGreen, 6);
+    rodBetween(mon, [0, trussYTop, 0], [(cx + nx) * 0.5, trussYTop, (cz + nz) * 0.5], 0.045, bank.trussGreen, 6);
 
-    // Illuminated Billboard Face on each of the 3 sides!
+    // Real Commercial Ad Billboard Face on each of the 3 sides (0 = Grameenphone Limitless facing S02/B03, 1 = bKash, 2 = Berger)!
     const faceMidX = (cx + nx) * 0.5;
     const faceMidZ = (cz + nz) * 0.5;
     const faceYaw = Math.atan2(faceMidX, faceMidZ);
-    const bbTex = makeBillboardArtTexture(i);
+    const bbTex = makeBillboardArtTexture([1, 0, 2][i]);
     const bbMat = new THREE.MeshStandardMaterial({
       map: bbTex,
       emissive: 0xffffff,
       emissiveMap: bbTex,
-      emissiveIntensity: 0.42,
-      roughness: 0.28,
-      metalness: 0.08,
+      emissiveIntensity: 0.08,
+      roughness: 0.38,
+      metalness: 0.06,
     });
-    bank.emissiveList.push({ mat: bbMat, day: 0.38, night: 1.55 });
+    bank.emissiveList.push({ mat: bbMat, day: 0.06, night: 1.35 });
 
     const bbGroup = new THREE.Group();
     bbGroup.position.set(faceMidX, (trussYBottom + trussYTop) * 0.5, faceMidZ);
     bbGroup.rotation.y = faceYaw;
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(boardW + 0.16, boardH + 0.16, 0.14), bank.steelDark);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(boardW + 0.12, boardH + 0.12, 0.14), bank.trussGreen);
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(boardW, boardH), bbMat);
     panel.position.z = 0.08;
-    // Billboard overhead floodlight arms
-    for (const lx of [-1.0, 1.0]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.72), bank.steelDark);
-      arm.position.set(lx, boardH * 0.5 + 0.12, 0.38);
+    // White curved billboard floodlight arms on top (exact S02!)
+    for (const lx of [-1.05, 1.05]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.78), bank.modernWhite);
+      arm.position.set(lx, boardH * 0.5 + 0.12, 0.40);
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.14), bank.lampGlow);
-      lamp.position.set(lx, boardH * 0.5 + 0.08, 0.68);
+      lamp.position.set(lx, boardH * 0.5 + 0.08, 0.74);
       bbGroup.add(arm, lamp);
     }
     bbGroup.add(frame, panel);
@@ -2197,20 +2620,19 @@ function buildChingriChattarMonument(staticG, dynamicG, bank, phys, waterHub = n
 }
 
 /* ============================================================================
- * 4. KDA NORTH CORNER SHOP STRIP BESIDE HOTEL ROYAL (Exact Photo S07 Match!)
- * Red-Brick Lantern Pillar & Iron Gate -> Textured Stone Wall -> Banglalink/bKash ->
- * UCB 24/7 ATM Booth (with 2 stacked split ACs!) -> Vivo/Oppo & Vertical SAMSUNG Sign
+ * 4. KDA NORTH 1-STORY SHOP STRIP WEST OF HOTEL ROYAL HERLAN (Exact Photo S03 & B07!)
+ * Sloped Dark-Green Corrugated Tin Roof over UCB 24/7 ATM (with 2 stacked split ACs!) ->
+ * Khadija Link Multi-Brand Mobile Shop (vivo | oppo | realme | TECNO | SAMSUNG | Apple)
  * ========================================================================== */
 function buildKdaNorthRoyalCornerStrip(staticG, dynamicG, bank, phys) {
-  // Positioned cleanly along KDA North sidewalk (cx=-772.2, cz=-295.0, facing South toward Tiger Median!)
-  const cx = -772.2;
-  const cz = -295.0;
-  const rotY = 0.06;
-  const W = 13.8;
-  const D = 6.8;
-  const H = 7.6;
+  const cx = -773.2;
+  const cz = -293.8;
+  const rotY = 0.14;
+  const W = 12.6;
+  const D = 5.8;
+  const H = 3.85;
 
-  phys.addOBB(cx, cz, W, D, rotY, H + 2);
+  phys.addOBB(cx, cz, W, D, rotY, H + 1.5);
 
   const g = new THREE.Group();
   g.position.set(cx, 0, cz);
@@ -2222,123 +2644,76 @@ function buildKdaNorthRoyalCornerStrip(staticG, dynamicG, bank, phys) {
   dg.rotation.y = rotY;
   dynamicG.add(dg);
 
-  // Tiled storefront step apron
-  box(g, [W + 2.6, 0.16, D + 1.6], [0.8, 0.08, 0.5], bank.footpath, { castShadow: false, uvScale: 1.8 });
+  box(g, [W + 1.4, 0.16, D + 1.4], [0, 0.08, 0.4], bank.footpath, { castShadow: false, uvScale: 1.8 });
+  box(g, [W, H, D], [0, H * 0.5, 0], bank.darkConcrete, { uvScale: 2.2 });
+  // Characteristic sloped green corrugated sheet metal roof seen in Drone B06, B07 & S03!
+  const greenRoof = box(g, [W + 0.6, 0.10, D + 1.6], [0, H + 0.22, 0.45], bank.trussGreen);
+  greenRoof.rotation.x = 0.14;
 
-  // East End (right side in S07, x = +7.8): Red-Brick Gate Pier with Lantern + Wrought-Iron Gate + Grey Stone Wall!
-  box(g, [0.76, 2.75, 0.76], [7.9, 1.375, D * 0.5 - 0.1], bank.brick);
-  box(g, [0.92, 0.16, 0.92], [7.9, 2.82, D * 0.5 - 0.1], bank.marbleWhite);
-  cylinder(dg, 0.16, 0.12, 0.34, [7.9, 3.08, D * 0.5 - 0.1], bank.lampGlow, 6);
-  box(g, [1.85, 2.35, 0.10], [6.65, 1.25, D * 0.5 - 0.1], bank.steelDark);
-  box(g, [2.15, 2.65, 0.38], [4.75, 1.325, D * 0.5 - 0.1], bank.darkConcrete);
-
-  // Main 2-Story Commercial Block housing Banglalink/bKash, UCB ATM & Vivo/Oppo
-  box(g, [11.2, H, D], [-1.3, H * 0.5, 0], bank.modernWhite, { uvScale: 2.4 });
-  box(g, [11.5, 0.24, D + 0.4], [-1.3, 3.95, 0], bank.modernSlate);
-  box(g, [11.5, 0.65, D + 0.4], [-1.3, H + 0.32, 0], bank.modernSlate);
-
-  // Bay 1 (East): Banglalink / bKash Care
-  box(dg, [3.1, 2.45, 0.14], [2.3, 1.38, D * 0.5 + 0.04], bank.dispElec, { castShadow: false });
+  // East Bay (x = +3.3, right beside HERLAN!): UCB 24/7 ATM Booth in dark navy/charcoal ACP + 2 stacked white split ACs (exact S03!)
+  box(g, [4.8, 3.65, 0.30], [3.4, 1.825, D * 0.5 + 0.04], bank.blackGranite);
+  box(dg, [2.6, 2.35, 0.12], [3.1, 1.32, D * 0.5 + 0.20], bank.dispAtm, { castShadow: false });
+  box(g, [0.74, 0.48, 0.30], [4.4, 3.92, D * 0.5 - 0.10], bank.acBox);
+  box(g, [0.74, 0.48, 0.30], [4.4, 4.46, D * 0.5 - 0.10], bank.acBox);
   addSignBox(
     dg,
     bank,
-    { title: 'banglalink · বিকাশ কেয়ার', subtitle: 'CUSTOMER CARE · KDA AVENUE', bg: '#ea580c', fg: '#ffffff', accent: '#fef08a', width: 384, height: 148, align: 'center' },
-    [2.3, 3.35, D * 0.5 + 0.22],
+    { title: 'UCB   বিকাশ / এটিএম', subtitle: 'UNITED COMMERCIAL BANK · 24/7 ATM', bg: '#111827', fg: '#f8fafc', accent: '#dc2626', border: '#334155', width: 448, height: 120, align: 'center' },
+    [3.4, 3.12, D * 0.5 + 0.24],
     0,
-    3.35,
-    0.92,
+    4.65,
+    0.76,
   );
 
-  // Bay 2 (Center): UCB 24/7 ATM Booth in sleek black/grey ACP + 2 stacked white split AC units (exact S07!)
-  box(g, [3.5, 3.85, 0.36], [-1.25, 1.925, D * 0.5 + 0.06], bank.blackGranite);
-  box(dg, [2.2, 2.35, 0.14], [-1.55, 1.35, D * 0.5 + 0.25], bank.dispAtm, { castShadow: false });
-  // 2 Stacked White Split AC Outdoor Units mounted on right pier of UCB booth (exact S07 detail!)
-  box(g, [0.76, 0.50, 0.32], [-0.02, 1.82, D * 0.5 + 0.38], bank.acBox);
-  box(g, [0.76, 0.50, 0.32], [-0.02, 2.48, D * 0.5 + 0.38], bank.acBox);
+  // West Bay (x = -2.5): Khadija Link Smartphone Shop (vivo | oppo | realme | SAMSUNG) with galvanized shutters (exact S03!)
+  box(g, [3.3, 2.45, 0.12], [-0.8, 1.32, D * 0.5 + 0.05], bank.shutter);
+  box(dg, [3.5, 2.45, 0.12], [-4.35, 1.32, D * 0.5 + 0.05], bank.dispTelecom, { castShadow: false });
   addSignBox(
     dg,
     bank,
-    { title: 'UCB · 24/7 ATM', subtitle: 'UNITED COMMERCIAL BANK PLC', bg: '#991b1b', fg: '#ffffff', accent: '#fde047', width: 384, height: 148, align: 'center' },
-    [-1.25, 3.38, D * 0.5 + 0.28],
+    { title: 'vivo  |  oppo  |  realme  |  SAMSUNG', subtitle: 'KHADIJA LINK · AUTHORIZED SMARTPHONE ZONE', bg: '#0f172a', fg: '#38bdf8', accent: '#22c55e', border: '#334155', width: 576, height: 128, align: 'center' },
+    [-2.55, 3.12, D * 0.5 + 0.22],
     0,
-    3.45,
-    0.92,
+    7.1,
+    0.82,
   );
-
-  // Bay 3 (West): Vivo & Oppo Smartphone Showroom + Vertical Blue SAMSUNG Blade Sign (exact S07!)
-  box(dg, [3.6, 2.45, 0.14], [-5.0, 1.38, D * 0.5 + 0.04], bank.dispTelecom, { castShadow: false });
-  addSignBox(
-    dg,
-    bank,
-    { title: 'vivo  |  oppo', subtitle: 'EXCLUSIVE SMARTPHONE SHOWROOM', bg: '#0284c7', fg: '#ffffff', accent: '#6ee7b7', width: 448, height: 148, align: 'center' },
-    [-5.0, 3.35, D * 0.5 + 0.22],
-    0,
-    3.85,
-    0.92,
-  );
-  // Projecting Vertical Blue "SAMSUNG" Sign on West Corner (S07!)
-  const samVTex = makeVerticalTowerSignTexture('SAMSUNG', '#1d4ed8', '#ffffff');
-  const samVMat = new THREE.MeshStandardMaterial({ map: samVTex, emissive: 0xffffff, emissiveMap: samVTex, emissiveIntensity: 0.42, roughness: 0.28 });
-  bank.emissiveList.push({ mat: samVMat, day: 0.38, night: 1.55 });
-  const samBlade = new THREE.Mesh(new THREE.BoxGeometry(0.75, 4.2, 0.22), samVMat);
-  samBlade.position.set(-6.95, 4.85, D * 0.5 + 0.48);
-  dg.add(samBlade);
-
-  // 2nd Floor Commercial Ribbon Windows
-  for (const wx of [-4.8, -1.25, 2.2]) {
-    box(g, [2.8, 1.55, 0.16], [wx, 5.65, D * 0.5 + 0.06], bank.glassCurtain, { castShadow: false });
-  }
 }
 
 function buildBelalTeaAndPanStall(staticG, dynamicG, bank, phys, x = -705.2, z = -304.4, rotY = -2.35) {
-  phys.addOBB(x, z, 2.6, 1.9, rotY, 2.6);
+  phys.addOBB(x, z, 2.4, 1.8, rotY, 2.5);
   const g = new THREE.Group();
   g.position.set(x, 0.16, z);
   g.rotation.y = rotY;
   staticG.add(g);
 
-  // Authentic Bangladeshi Roadside Tea & Betel Leaf (চা ও পান) Wooden/Tin Kiosk
-  box(g, [2.4, 0.96, 1.55], [0, 0.48, 0], bank.royalTerracotta);
-  box(g, [2.5, 0.08, 1.72], [0, 0.98, 0.08], bank.aluminum);
-  for (const [px, pz] of [[-1.12, -0.68], [1.12, -0.68], [-1.12, 0.68], [1.12, 0.68]]) {
-    cylinder(g, 0.04, 0.04, 2.15, [px, 1.08, pz], bank.steelDark, 6);
+  box(g, [2.2, 0.92, 1.45], [0, 0.46, 0], bank.darkConcrete);
+  box(g, [2.3, 0.06, 1.62], [0, 0.94, 0.06], bank.aluminum);
+  for (const [px, pz] of [[-1.02, -0.62], [1.02, -0.62], [-1.02, 0.62], [1.02, 0.62]]) {
+    cylinder(g, 0.035, 0.035, 2.05, [px, 1.02, pz], bank.steelDark, 6);
   }
-  const roof = box(g, [2.85, 0.08, 2.15], [0, 2.18, 0.12], bank.corrugatedTin);
+  const roof = box(g, [2.65, 0.07, 2.0], [0, 2.08, 0.10], bank.corrugatedTin);
   roof.rotation.x = 0.12;
-  // Brass/Aluminum Tea Kettle (চায়ের কেটলি), Glass Biscuit Jars & Hanging Banana Bunches
-  cylinder(g, 0.18, 0.22, 0.34, [-0.55, 1.18, 0.25], bank.aluminum, 10);
+  cylinder(g, 0.16, 0.20, 0.32, [-0.50, 1.12, 0.22], bank.aluminum, 10);
   for (let j = 0; j < 3; j++) {
-    box(g, [0.22, 0.28, 0.20], [0.15 + j * 0.32, 1.16, 0.32], bank.glassLobby);
+    box(g, [0.20, 0.26, 0.18], [0.12 + j * 0.28, 1.10, 0.28], bank.glassLobby);
   }
-  // 2 Colorful Plastic Roadside Customer Stools
-  for (const [sx, sz, mat] of [[-0.65, 1.28, bank.awningRed], [0.55, 1.32, bank.awningBlue]]) {
-    box(g, [0.34, 0.42, 0.34], [sx, 0.21, sz], mat);
-  }
-  addSignBox(
-    dynamicG,
-    bank,
-    { title: 'রয়্যাল স্পেশাল মালাই চা ও পান বিতান', subtitle: 'ROYAL MORE TEA STALL', bg: '#7c2d12', accent: '#fde047', width: 384, height: 128, align: 'center' },
-    [x, 2.48, z],
-    rotY,
-    2.55,
-    0.48,
-  );
 }
 
 /* ============================================================================
- * 6. ADJACENT PINK RETAIL ROW BESIDE CASTLE SALAM + GIANT BILLBOARD FRAME
- * Matches B05, B03, S08 & Camera J (Samsung, Xiaomi, Rosh Mohol S1)!
+ * 6. 1-STORY SHOWROOM ROW BESIDE CASTLE SALAM + MASSIVE SHAH CEMENT BILLBOARD
+ * Exact 1:1 Match to Photo S08 (p5_xref44.jpeg) & B03 (p5_xref38.jpeg)!
+ * Ground-level: SAMSUNG (matte black ACP) -> EBL 365 -> DBBL ATM -> Xiaomi Mi
+ * Above on exposed steel lattice scaffolding: 4-story Shah Cement Padma Bridge Ad!
  * ========================================================================== */
 function buildCastleAdjacentShopRow(staticG, dynamicG, bank, phys) {
-  // West/right-from-junction side of Castle Salam (around Pin S1: East +4m, North -27m -> -724, -259)
-  const cx = -724.5;
-  const cz = -258.5;
+  const cx = -726.8;
+  const cz = -259.2;
   const rotY = Math.PI - 0.16;
-  const W = 17.5;
-  const D = 11.2;
-  const H = 10.2;
+  const W = 18.4;
+  const D = 9.6;
+  const H = 4.05; // Authentic 1-story showroom row (exact S08 & B03!)
 
-  phys.addOBB(cx, cz, W, D, rotY, H + 8);
+  phys.addOBB(cx, cz, W, D, rotY, H + 12);
 
   const g = new THREE.Group();
   g.position.set(cx, 0, cz);
@@ -2350,66 +2725,108 @@ function buildCastleAdjacentShopRow(staticG, dynamicG, bank, phys) {
   dg.rotation.y = rotY;
   dynamicG.add(dg);
 
-  // Pink masonry 3-story retail block matching B05 & S08!
-  box(g, [W + 0.8, 0.16, D + 1.6], [0, 0.08, 0.5], bank.footpath, { castShadow: false, uvScale: 2.0 });
-  box(g, [W, H, D], [0, H * 0.5, 0], bank.castlePink, { uvScale: 2.8 });
-  for (const fy of [3.8, 7.0, 10.2]) {
-    box(g, [W + 0.4, 0.24, D + 0.4], [0, fy, 0], bank.marbleWhite);
+  box(g, [W + 1.0, 0.16, D + 1.8], [0, 0.08, 0.5], bank.footpath, { castShadow: false, uvScale: 2.0 });
+  box(g, [W, H, D], [0, H * 0.5, 0], bank.concrete, { uvScale: 2.4 });
+  box(g, [W + 0.3, 0.22, D + 0.3], [0, H + 0.11, 0], bank.darkConcrete);
+
+  // 4 Exact Ground-Floor Bays from Photo S08 (left-to-right facing building = East-to-West = local -X to +X):
+  // 1) SAMSUNG (wide sleek matte-black ACP fascia + white glowing letters + clear glass showroom!)
+  box(g, [6.8, 1.15, 0.28], [-5.6, 3.42, D * 0.5 + 0.08], bank.blackGranite);
+  box(dg, [6.4, 2.65, 0.12], [-5.6, 1.42, D * 0.5 + 0.04], bank.dispElec, { castShadow: false });
+  addSignBox(
+    dg,
+    bank,
+    { title: 'SAMSUNG', subtitle: 'স্যামসাং স্মার্টফোন গ্যালারি', bg: '#0f1319', fg: '#ffffff', accent: '#94a3b8', border: '#1e293b', width: 512, height: 112, align: 'center' },
+    [-5.6, 3.42, D * 0.5 + 0.24],
+    0,
+    6.6,
+    0.92,
+  );
+  // 2) EBL 365 (olive/lime-green ATM booth — exact S08!)
+  box(dg, [3.2, 2.55, 0.12], [-0.3, 1.38, D * 0.5 + 0.04], bank.dispAtm, { castShadow: false });
+  addSignBox(
+    dg,
+    bank,
+    { title: 'EBL 365', subtitle: 'EASTERN BANK ATM', bg: '#65a30d', fg: '#0f172a', accent: '#fef08a', border: '#4d7c0f', width: 320, height: 112, align: 'center' },
+    [-0.3, 3.40, D * 0.5 + 0.20],
+    0,
+    3.3,
+    0.88,
+  );
+  // 3) DBBL ATM (blue ATM booth — exact S08!)
+  box(dg, [3.4, 2.55, 0.12], [3.3, 1.38, D * 0.5 + 0.04], bank.dispAtm, { castShadow: false });
+  addSignBox(
+    dg,
+    bank,
+    { title: 'এটিএম  ATM', subtitle: 'DUTCH-BANGLA BANK', bg: '#1d4ed8', fg: '#ffffff', accent: '#93c5fd', border: '#1e3a8a', width: 320, height: 112, align: 'center' },
+    [3.3, 3.40, D * 0.5 + 0.20],
+    0,
+    3.4,
+    0.88,
+  );
+  // 4) Xiaomi Mi Store (orange fascia on far right — exact S08!)
+  box(dg, [3.8, 2.55, 0.12], [7.15, 1.38, D * 0.5 + 0.04], bank.dispTelecom, { castShadow: false });
+  addSignBox(
+    dg,
+    bank,
+    { title: 'শাওমি  |  Mi', subtitle: 'AUTHORIZED STORE', bg: '#ea580c', fg: '#ffffff', accent: '#fed7aa', border: '#9a3412', width: 320, height: 112, align: 'center' },
+    [7.15, 3.40, D * 0.5 + 0.20],
+    0,
+    3.85,
+    0.88,
+  );
+
+  // MASSIVE 4-STORY EXPOSED STEEL-SCAFFOLDING COMMERCIAL BILLBOARD ("শাহ্ সিমেন্ট — পদ্মায় স্বপ্নের যোগাযোগ", Exact S08!)
+  const bbW = 16.4;
+  const bbH = 9.2;
+  const bbCenterY = H + 1.45 + bbH * 0.5; // Visible 1.45m open steel lattice gap between shop roof & billboard bottom (exact S08!)
+  const bbZ = D * 0.5 - 0.55;
+  for (const px of [-6.8, -2.2, 2.2, 6.8]) {
+    cylinder(g, 0.11, 0.13, bbH + 1.6, [px, H + (bbH + 1.6) * 0.5, bbZ], bank.steelDark, 6);
+    rodBetween(g, [px, H + 0.1, bbZ - 4.2], [px, H + bbH + 0.8, bbZ], 0.075, bank.steelDark, 5);
+    rodBetween(g, [px, H + 0.1, bbZ - 4.2], [px, H + bbH * 0.5, bbZ], 0.06, bank.steelDark, 5);
+  }
+  for (const hy of [H + 1.45, H + 5.8, H + bbH + 1.35]) {
+    rodBetween(g, [-bbW * 0.5, hy, bbZ - 0.1], [bbW * 0.5, hy, bbZ - 0.1], 0.065, bank.steelDark, 5);
   }
 
-  // 3 Narrow Dated Shop Bays: SAMSUNG, XIAOMI, ROSH MOHOL SWEETMEAT (S1)
-  const shops = [
-    { x: -5.6, title: 'SAMSUNG', sub: 'SMARTPHONE GALLERY · ROYAL MOR', bg: '#1e3a8a', accent: '#ffffff', mat: bank.dispElec },
-    { x: 0.0, title: 'Xiaomi · Mi STORE', sub: 'AUTHORIZED SHOWROOM · KHULNA', bg: '#ea580c', accent: '#ffffff', mat: bank.dispElec },
-    { x: 5.6, title: 'রসমহল সুইটমিট শপ', sub: 'ROSH MOHOL SWEETMEAT · ROYAL MOR', bg: '#7c2d12', accent: '#fde047', mat: bank.dispSweets },
-  ];
-  for (const s of shops) {
-    box(dg, [5.0, 2.55, 0.14], [s.x, 1.42, D * 0.5 + 0.04], s.mat, { castShadow: false });
-    box(g, [5.2, 0.14, 0.95], [s.x, 2.86, D * 0.5 + 0.35], bank.corrugatedTin);
-    addSignBox(
-      dg,
-      bank,
-      { title: s.title, subtitle: s.sub, bg: s.bg, accent: s.accent, width: 448, height: 156, align: 'center' },
-      [s.x, 3.48, D * 0.5 + 0.24],
-      0,
-      5.3,
-      0.98,
-    );
-    // Upper floor windows
-    for (const fy of [5.3, 8.5]) {
-      box(g, [3.6, 1.5, 0.16], [s.x, fy, D * 0.5 + 0.06], bank.glassCurtain, { castShadow: false });
-    }
+  const shahTex = makeBillboardArtTexture(3);
+  const shahMat = new THREE.MeshStandardMaterial({
+    map: shahTex,
+    emissive: 0xffffff,
+    emissiveMap: shahTex,
+    emissiveIntensity: 0.08,
+    roughness: 0.42,
+  });
+  bank.emissiveList.push({ mat: shahMat, day: 0.06, night: 1.35 });
+  const bbBacking = new THREE.Mesh(new THREE.BoxGeometry(bbW + 0.2, bbH + 0.2, 0.18), bank.steelDark);
+  bbBacking.position.set(0, bbCenterY, bbZ);
+  g.add(bbBacking);
+  const bbFace = new THREE.Mesh(new THREE.PlaneGeometry(bbW, bbH), shahMat);
+  bbFace.position.set(0, bbCenterY, bbZ + 0.11);
+  dg.add(bbFace);
+  // Top billboard floodlight arms
+  for (let lx = -6.0; lx <= 6.1; lx += 3.0) {
+    box(g, [0.06, 0.06, 0.85], [lx, bbCenterY + bbH * 0.5 + 0.14, bbZ + 0.42], bank.steelDark);
+    box(dg, [0.28, 0.09, 0.16], [lx, bbCenterY + bbH * 0.5 + 0.10, bbZ + 0.82], bank.lampGlow);
   }
-
-  // GIANT STEEL ROOFTOP BILLBOARD FRAME above Xiaomi/Samsung row (matches S08, B03, Camera J!)
-  for (const px of [-6.0, 0.0, 6.0]) {
-    cylinder(g, 0.14, 0.16, 7.6, [px, H + 3.8, D * 0.5 - 0.8], bank.steelDark, 6);
-    rodBetween(g, [px, H, D * 0.5 - 3.2], [px, H + 6.8, D * 0.5 - 0.8], 0.08, bank.steelDark, 5);
-  }
-  const bigBBTex = makeBillboardArtTexture(2);
-  const bigBBMat = new THREE.MeshStandardMaterial({ map: bigBBTex, emissive: 0xffffff, emissiveMap: bigBBTex, emissiveIntensity: 0.38, roughness: 0.3 });
-  bank.emissiveList.push({ mat: bigBBMat, day: 0.35, night: 1.45 });
-  const bbMesh = new THREE.Mesh(new THREE.BoxGeometry(14.5, 6.8, 0.24), bigBBMat);
-  bbMesh.position.set(0, H + 4.4, D * 0.5 - 0.65);
-  dg.add(bbMesh);
 }
 
 /* ============================================================================
  * 7. SATKHIRA ADI JADOB GHOSH DAIRY (Photo G01 — 54 Khan Jahan Ali Rd, Pin S3)
- * Authentic yellow Bengali sign, corrugated metal awning, glass sweet case,
- * plus adjacent "গোল্ডেন লাইফ" & "মাহা" signs!
+ * Weathered aged-yellow Bengali sign, rusted corrugated tin awning, glass sweet
+ * case, flanking "মাহা পরিবহন" & "গোল্ডেন লাইফ", and RANCON MOTORBIKES billboard!
  * ========================================================================== */
 function buildSatkhiraJadobGhoshDairy(staticG, dynamicG, bank, phys) {
-  // Real pin S3 (~39m E, 9m S of fountain) tucked cleanly behind NE footpath of SE Khan Jahan Ali Rd!
   const cx = -675.0;
   const cz = -284.5;
   const seAngle = Math.atan2(-67, -42);
   const rotY = seAngle + Math.PI * 0.5;
-  const W = 16.5;
-  const D = 10.5;
-  const H = 12.8;
+  const W = 16.8;
+  const D = 10.2;
+  const H = 9.4;
 
-  phys.addOBB(cx, cz, W, D, rotY, H + 2);
+  phys.addOBB(cx, cz, W, D, rotY, H + 4);
 
   const g = new THREE.Group();
   g.position.set(cx, 0, cz);
@@ -2422,146 +2839,128 @@ function buildSatkhiraJadobGhoshDairy(staticG, dynamicG, bank, phys) {
   dynamicG.add(dg);
 
   box(g, [W + 0.6, 0.16, D + 1.4], [0, 0.08, 0.45], bank.footpath, { castShadow: false, uvScale: 2.0 });
-  box(g, [W, H, D], [0, H * 0.5, 0], bank.royalSand, { uvScale: 2.8 });
+  // Weathered older 2-story Khulna masonry building matching G01!
+  box(g, [W, H, D], [0, H * 0.5, 0], bank.concrete, { uvScale: 3.0 });
 
-  // Ground-floor blue header & illuminated glass sweet display case (matches G01!)
-  box(g, [6.4, 3.4, 0.25], [0, 1.7, D * 0.5 + 0.02], bank.awningBlue);
-  box(dg, [5.6, 2.35, 0.16], [0, 1.25, D * 0.5 + 0.12], bank.dispSweets, { castShadow: false });
-  // Glass showcase counter projecting slightly onto the storefront
-  box(g, [4.6, 1.05, 0.82], [0, 0.62, D * 0.5 + 0.52], bank.glassLobby);
-  box(g, [4.7, 0.08, 0.88], [0, 1.16, D * 0.5 + 0.52], bank.aluminum);
+  // Open dairy entrance + aluminum-framed glass sweet case on right (exact G01!)
+  box(dg, [5.4, 2.35, 0.14], [0, 1.25, D * 0.5 + 0.08], bank.dispSweets, { castShadow: false });
+  box(g, [2.4, 1.35, 0.78], [1.4, 0.72, D * 0.5 + 0.46], bank.glassLobby);
+  box(g, [2.48, 0.06, 0.84], [1.4, 1.42, D * 0.5 + 0.46], bank.aluminum);
 
-  // Slanted corrugated tin awning across the entire frontage (matches G01!)
-  const awning = addRotBox(g, [W - 0.4, 0.10, 1.85], [0, 2.95, D * 0.5 + 0.82], bank.corrugatedTin, 0);
+  // Rusted slanted corrugated tin awning across frontage (exact G01!)
+  const awning = addRotBox(g, [W - 0.2, 0.08, 1.95], [0, 2.78, D * 0.5 + 0.86], bank.corrugatedTin, 0);
   awning.rotation.x = 0.22;
 
-  // Adjacent shuttered shop bays left & right
-  box(dg, [4.4, 2.45, 0.14], [-5.6, 1.35, D * 0.5 + 0.06], bank.dispPharm, { castShadow: false });
-  box(g, [4.4, 2.45, 0.14], [5.6, 1.35, D * 0.5 + 0.06], bank.shutter, { castShadow: false });
+  box(g, [4.6, 2.45, 0.12], [-5.6, 1.32, D * 0.5 + 0.05], bank.shutter);
+  box(g, [4.6, 2.45, 0.12], [5.6, 1.32, D * 0.5 + 0.05], bank.shutter);
 
-  // Iconic Yellow Bengali Signboard: সাতক্ষীরা আদি যাদব ঘোষ ডেইরী (matches G01!)
+  // Weathered aged-ochre/yellow Bengali Signboard: আদি যাদব ঘোষ ডেইরী (exact G01!)
   addSignBox(
     dg,
     bank,
     {
       title: 'আদি যাদব ঘোষ ডেইরী',
-      subtitle: '৫৪ খান জাহান আলী রোড · সাতক্ষীরার ঐতিহ্যবাহী মিষ্টান্ন',
-      bg: '#eab308',
-      fg: '#7f1d1d',
-      accent: '#1e3a8a',
+      subtitle: 'ঘি · দধি · মাওয়া · টক দই · ৫৪ খান জাহান আলী রোড, খুলনা',
+      bg: '#dfb15b',
+      fg: '#334155',
+      accent: '#7c2d12',
       border: '#78350f',
       width: 576,
-      height: 184,
+      height: 176,
       align: 'center',
     },
-    [0, 4.15, D * 0.5 + 0.26],
+    [0, 3.92, D * 0.5 + 0.24],
     0,
     6.4,
-    1.55,
+    1.52,
   );
-  // Flanking signs visible in G01: "মাহা" (left) & "গোল্ডেন লাইফ" (right)
+  // Flanking signs from G01: red "মাহা পরিবহন" (left) & yellow/white "গোল্ডেন লাইফ" (right)
   addSignBox(
     dg,
     bank,
-    { title: 'মাহা টেলিকম', subtitle: 'ROYAL MORE', bg: '#b91c1c', fg: '#ffffff', accent: '#fde047', width: 384, height: 156, align: 'center' },
-    [-5.6, 4.05, D * 0.5 + 0.24],
+    { title: 'মাহা পরিবহন', subtitle: 'খুলনা — ঢাকা · এসি/নন-এসি', bg: '#991b1b', fg: '#ffffff', accent: '#fde047', width: 384, height: 148, align: 'center' },
+    [-5.6, 3.78, D * 0.5 + 0.22],
     0,
-    4.3,
-    1.25,
+    4.4,
+    1.18,
   );
   addSignBox(
     dg,
     bank,
-    { title: 'গোল্ডেন লাইফ', subtitle: '৫৪ খান জাহান আলী রোড', bg: '#d4b483', fg: '#1e293b', accent: '#7c2d12', border: '#475569', width: 384, height: 156, align: 'center' },
-    [5.6, 4.05, D * 0.5 + 0.24],
+    { title: 'গোল্ডেন লাইফ', subtitle: 'খুলনা-ঢাকা-সায়েদাবাদ-গুলিস্তান', bg: '#eab308', fg: '#1e293b', accent: '#0f172a', width: 384, height: 148, align: 'center' },
+    [5.6, 3.88, D * 0.5 + 0.22],
     0,
-    4.3,
-    1.25,
+    4.5,
+    1.35,
   );
 
-  // Upper 3 floors with balconies & AC boxes
-  for (let f = 1; f < 4; f++) {
-    const fy = 4.6 + (f - 1) * 2.8;
-    box(g, [W + 0.35, 0.20, D + 0.35], [0, fy, 0], bank.marbleWhite);
-    for (const wx of [-5.2, 0, 5.2]) {
-      box(g, [3.2, 1.55, 0.16], [wx, fy + 1.35, D * 0.5 + 0.06], bank.glassCurtain, { castShadow: false });
-      box(g, [3.6, 0.65, 0.62], [wx, fy + 0.42, D * 0.5 + 0.34], bank.royalTerracotta);
-    }
-  }
+  // Wide RANCON MOTORBIKES Sportbike Alloy-Wheel Studio Billboard spanning upper facade (exact G01!)
+  const ranconTex = makeBillboardArtTexture(5);
+  const ranconMat = new THREE.MeshStandardMaterial({
+    map: ranconTex,
+    emissive: 0xffffff,
+    emissiveMap: ranconTex,
+    emissiveIntensity: 0.08,
+    roughness: 0.38,
+  });
+  bank.emissiveList.push({ mat: ranconMat, day: 0.06, night: 1.30 });
+  const ranconBack = new THREE.Mesh(new THREE.BoxGeometry(14.8, 4.4, 0.18), bank.steelDark);
+  ranconBack.position.set(0.6, 7.25, D * 0.5 + 0.22);
+  g.add(ranconBack);
+  const ranconFace = new THREE.Mesh(new THREE.PlaneGeometry(14.6, 4.25), ranconMat);
+  ranconFace.position.set(0.6, 7.25, D * 0.5 + 0.33);
+  dg.add(ranconFace);
 }
 
 /* ============================================================================
- * 8. AUTHENTIC ROYAL MORE BUS COUNTER STRIP (Original-Style Brand Logos & Banners)
+ * 8. AUTHENTIC LOW-RISE ROYAL MORE INTER-DISTRICT BUS COUNTER ARCADE
+ * Realistic 2-story weathered concrete arcade with corrugated sun canopy,
+ * shutter/glass ticket booths & rooftop commercial ad (ZERO boxy fake buses!)
  * ========================================================================== */
 function makeBusCounterBannerTexture(cInfo) {
   const W = 640;
-  const H = 224;
+  const H = 176;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d');
 
-  const grad = ctx.createLinearGradient(0, 0, W, H);
-  grad.addColorStop(0, cInfo.bg);
-  grad.addColorStop(0.65, cInfo.bg2 || cInfo.bg);
-  grad.addColorStop(1, '#090d16');
-  ctx.fillStyle = grad;
+  ctx.fillStyle = cInfo.bg;
+  ctx.fillRect(0, 0, W, H);
+  const shade = ctx.createLinearGradient(0, 0, 0, H);
+  shade.addColorStop(0, 'rgba(0,0,0,0.26)');
+  shade.addColorStop(0.5, 'rgba(255,255,255,0.04)');
+  shade.addColorStop(1, 'rgba(0,0,0,0.34)');
+  ctx.fillStyle = shade;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.beginPath();
-  ctx.moveTo(W - 170, 0);
-  ctx.lineTo(W - 70, 0);
-  ctx.lineTo(W - 140, H);
-  ctx.lineTo(W - 240, H);
-  ctx.closePath();
-  ctx.fill();
+  ctx.strokeStyle = 'rgba(203,213,225,0.45)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(3, 3, W - 6, H - 6);
 
-  ctx.strokeStyle = cInfo.accent || '#fde047';
-  ctx.lineWidth = 7;
-  ctx.strokeRect(5, 5, W - 10, H - 10);
-
-  // Original-style Brand Emblem Circle Logo on Left
-  const lx = 78;
-  const ly = 96;
-  ctx.save();
   ctx.fillStyle = cInfo.logoBg || '#ffffff';
   ctx.beginPath();
-  ctx.arc(lx, ly, 52, 0, Math.PI * 2);
+  ctx.arc(64, 72, 38, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = cInfo.accent || '#fde047';
-  ctx.lineWidth = 5;
-  ctx.stroke();
   ctx.fillStyle = cInfo.logoFg || cInfo.bg;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 34px "Manrope", "Arial Black", sans-serif';
-  ctx.fillText(cInfo.mono, lx, ly - 5);
-  ctx.fillStyle = cInfo.logoSubFg || '#dc2626';
-  ctx.font = 'bold 13px "Manrope", sans-serif';
-  ctx.fillText(cInfo.badge, lx, ly + 24);
-  ctx.restore();
+  ctx.font = '800 26px "Manrope", sans-serif';
+  ctx.fillText(cInfo.mono, 64, 72);
 
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 42px "Noto Sans Bengali", "Segoe UI", sans-serif';
-  ctx.fillText(cInfo.name, 148, 62, W - 170);
+  ctx.font = '700 36px "Noto Sans Bengali", sans-serif';
+  ctx.fillText(cInfo.name, 118, 52, W - 136);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 18px "Manrope", sans-serif';
+  ctx.fillText(cInfo.enBrand, 118, 92, W - 136);
 
+  ctx.fillStyle = 'rgba(0,0,0,0.42)';
+  ctx.fillRect(8, 124, W - 16, 44);
   ctx.fillStyle = cInfo.accent || '#fde047';
-  ctx.font = '800 22px "Manrope", sans-serif';
-  ctx.fillText(cInfo.enBrand, 148, 108, W - 170);
-
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.fillRect(12, 152, W - 24, 58);
-  ctx.fillStyle = cInfo.accent || '#fde047';
-  ctx.fillRect(12, 152, 8, 58);
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = '600 19px "Noto Sans Bengali", "Manrope", sans-serif';
-  ctx.fillText(cInfo.route, 30, 174, W - 50);
-  ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 17px "Manrope", "Noto Sans Bengali", sans-serif';
-  ctx.fillText(`রয়্যাল মোড় কাউন্টার · ${cInfo.hotline}`, 30, 198, W - 50);
+  ctx.font = '600 17px "Noto Sans Bengali", "Manrope", sans-serif';
+  ctx.fillText(`${cInfo.route}  ·  ${cInfo.hotline}`, 20, 147, W - 36);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -2571,72 +2970,66 @@ function makeBusCounterBannerTexture(cInfo) {
 
 function buildBusCounterStrip(staticG, dynamicG, bank, phys) {
   const bx = -797.5;
-  const bz = -260.0;
+  const bz = -259.6;
   const rotY = Math.PI - 0.11;
   const counters = [
     {
-      name: 'গ্রীন লাইন পরিবহন',
-      enBrand: 'GREEN LINE PARIBAHAN · SCANIA / VOLVO AC',
-      mono: 'GL',
-      badge: 'AC COACH',
-      route: 'খুলনা ⇄ ঢাকা (পদ্মা সেতু) · চট্টগ্রাম · কক্সবাজার',
-      hotline: 'হটলাইন: ১৬৫৫৭',
-      bg: '#046c4e', bg2: '#064e3b', accent: '#fde047', logoBg: '#ffffff', logoFg: '#046c4e', logoSubFg: '#dc2626',
+      name: 'সোহাগ পরিবহন (প্রাঃ) লিঃ',
+      enBrand: 'SHOHAGH PARIBAHAN · SCANIA BUSINESS AC',
+      mono: 'SP',
+      route: 'খুলনা ⇄ ঢাকা · যশোর · বেনাপোল',
+      hotline: '০৯৬০৬-৪৪৪৭৭৭',
+      bg: '#881317', accent: '#fde047', logoBg: '#fef08a', logoFg: '#881317',
     },
     {
-      name: 'সোহাগ পরিবহন (প্রাঃ) লিঃ',
-      enBrand: 'SHOHAGH PARIBAHAN · BUSINESS CLASS AC',
-      mono: 'SP',
-      badge: 'SCANIA',
-      route: 'খুলনা ⇄ ঢাকা · যশোর · বেনাপোল · কলকাতা',
-      hotline: 'হটলাইন: ০৯৬০৬-৪৪৪৭৭৭',
-      bg: '#b91c1c', bg2: '#7f1d1d', accent: '#fef08a', logoBg: '#fef08a', logoFg: '#991b1b', logoSubFg: '#1e293b',
+      name: 'গ্রীন লাইন পরিবহন',
+      enBrand: 'GREEN LINE PARIBAHAN · VOLVO B11R AC',
+      mono: 'GL',
+      route: 'খুলনা ⇄ ঢাকা (পদ্মা সেতু) · চট্টগ্রাম',
+      hotline: 'হটলাইন: ১৬৫৫৭',
+      bg: '#064e3b', accent: '#a7f3d0', logoBg: '#ffffff', logoFg: '#064e3b',
     },
     {
       name: 'হানিফ এন্টারপ্রাইজ',
-      enBrand: 'HANIF ENTERPRISE · NON-STOP AC / NON-AC',
+      enBrand: 'HANIF ENTERPRISE · AC / NON-AC',
       mono: 'HE',
-      badge: 'EXPRESS',
-      route: 'খুলনা ⇄ ঢাকা (গাবতলী · সায়েদাবাদ) · সিলেট',
-      hotline: 'রয়্যাল মোড় কাউন্টার নং-৩',
-      bg: '#1d4ed8', bg2: '#1e3a8a', accent: '#38bdf8', logoBg: '#ffffff', logoFg: '#1d4ed8', logoSubFg: '#ea580c',
+      route: 'খুলনা ⇄ ঢাকা (গাবতলী · সায়েদাবাদ)',
+      hotline: 'কাউন্টার নং-৩',
+      bg: '#1e3a8a', accent: '#bae6fd', logoBg: '#ffffff', logoFg: '#1e3a8a',
     },
     {
       name: 'এনা ট্রান্সপোর্ট (প্রাঃ) লিঃ',
-      enBrand: 'ENA TRANSPORT · HYUNDAI UNIVERSE AC',
+      enBrand: 'ENA TRANSPORT · HYUNDAI UNIVERSE',
       mono: 'ENA',
-      badge: 'HYUNDAI',
-      route: 'খুলনা ⇄ ঢাকা (মহাখালী · উত্তরা) · চট্টগ্রাম',
-      hotline: '২৪ ঘণ্টা টিকেট বুকিং',
-      bg: '#9a3412', bg2: '#7c2d12', accent: '#fde047', logoBg: '#fde047', logoFg: '#7c2d12', logoSubFg: '#0f172a',
+      route: 'খুলনা ⇄ ঢাকা (মহাখালী · উত্তরা)',
+      hotline: '২৪ ঘণ্টা টিকেট',
+      bg: '#7c2d12', accent: '#fed7aa', logoBg: '#fde047', logoFg: '#7c2d12',
     },
     {
       name: 'ঈগল পরিবহন',
       enBrand: 'EAGLE PARIBAHAN · ROYAL COACH',
       mono: 'EG',
-      badge: 'ROYAL',
-      route: 'খুলনা ⇄ ঢাকা · কুষ্টিয়া · রাজশাহী · বগুড়া',
-      hotline: 'রয়্যাল মোড় কাউন্টার নং-৫',
-      bg: '#0f766e', bg2: '#115e59', accent: '#a7f3d0', logoBg: '#ffffff', logoFg: '#0f766e', logoSubFg: '#b91c1c',
+      route: 'খুলনা ⇄ ঢাকা · কুষ্টিয়া · রাজশাহী',
+      hotline: 'কাউন্টার নং-৫',
+      bg: '#134e4a', accent: '#99f6e4', logoBg: '#ffffff', logoFg: '#134e4a',
     },
     {
       name: 'টুঙ্গিপাড়া এক্সপ্রেস',
-      enBrand: 'TUNGIPARA EXPRESS · PADMA BRIDGE SPECIAL',
+      enBrand: 'TUNGIPARA EXPRESS · PADMA BRIDGE',
       mono: 'TE',
-      badge: 'EXPRESS',
-      route: 'খুলনা ⇄ গোপালগঞ্জ ⇄ ঢাকা (গুলিস্তান · সায়েদাবাদ)',
-      hotline: 'প্রতি ৩০ মিনিটে বাস ছাড়ে',
-      bg: '#5b21b6', bg2: '#3b0764', accent: '#fde047', logoBg: '#ffffff', logoFg: '#5b21b6', logoSubFg: '#dc2626',
+      route: 'খুলনা ⇄ গোপালগঞ্জ ⇄ ঢাকা',
+      hotline: 'প্রতি ৩০ মিনিটে সার্ভিস',
+      bg: '#3b0764', accent: '#e9d5ff', logoBg: '#ffffff', logoFg: '#3b0764',
     },
   ];
 
-  const bayW = 7.4;
+  const bayW = 7.2;
   const W = counters.length * bayW;
-  const D = 11.5;
-  const gfH = 4.2;
-  const totalH = gfH + 6.4;
+  const D = 10.4;
+  const gfH = 3.85;
+  const totalH = 7.35; // Authentic 2-story Khulna bus counter building (matches B06!)
 
-  phys.addOBB(bx, bz, W, D, rotY, totalH + 2);
+  phys.addOBB(bx, bz, W, D, rotY, totalH + 5);
 
   const g = new THREE.Group();
   g.position.set(bx, 0, bz);
@@ -2648,161 +3041,89 @@ function buildBusCounterStrip(staticG, dynamicG, bank, phys) {
   dg.rotation.y = rotY;
   dynamicG.add(dg);
 
-  box(g, [W + 1.5, 0.16, D + 3.4], [0, 0.08, 1.3], bank.footpath, { castShadow: false, uvScale: 2.0 });
-  box(g, [W, gfH, D - 0.8], [0, gfH * 0.5, -0.4], bank.modernWhite, { uvScale: 2.8 });
-  box(g, [W + 0.8, 0.24, 2.5], [0, 3.25, D * 0.5 + 0.95], bank.steelDark);
+  box(g, [W + 1.2, 0.16, D + 2.8], [0, 0.08, 1.0], bank.footpath, { castShadow: false, uvScale: 2.0 });
+  box(g, [W, totalH, D], [0, totalH * 0.5, 0], bank.concrete, { uvScale: 3.2 });
+  box(g, [W + 0.35, 0.22, D + 0.35], [0, gfH, 0], bank.darkConcrete);
+  box(g, [W + 0.35, 0.55, D + 0.35], [0, totalH + 0.27, 0], bank.darkConcrete);
 
-  box(g, [W, totalH - gfH, D], [0, gfH + (totalH - gfH) * 0.5, 0], bank.royalCream, { uvScale: 3.0 });
-  box(g, [W + 0.5, 0.24, D + 0.5], [0, gfH, 0], bank.marbleWhite);
-  box(g, [W + 0.5, 0.24, D + 0.5], [0, gfH + 3.2, 0], bank.marbleWhite);
-  box(g, [W + 0.5, 0.85, D + 0.5], [0, totalH + 0.42, 0], bank.emeraldWall);
+  // Corrugated steel passenger sun-canopy along the ticket bays
+  const canMesh = box(g, [W + 0.4, 0.09, 2.05], [0, 2.96, D * 0.5 + 0.92], bank.corrugatedTin);
+  canMesh.rotation.x = 0.14;
 
   const rnd = seeded(955);
   for (let i = 0; i < counters.length; i++) {
     const cx = -W * 0.5 + (i + 0.5) * bayW;
     const cInfo = counters[i];
 
-    box(g, [0.42, gfH, 0.55], [cx - bayW * 0.5, gfH * 0.5, D * 0.5 - 0.25], bank.modernSlate);
-    cylinder(g, 0.10, 0.12, 3.2, [cx - bayW * 0.5 + 0.25, 1.6, D * 0.5 + 1.90], bank.aluminum, 8);
+    box(g, [0.38, gfH, 0.45], [cx - bayW * 0.5, gfH * 0.5, D * 0.5 - 0.15], bank.darkConcrete);
+    cylinder(g, 0.06, 0.07, 2.85, [cx - bayW * 0.5 + 0.2, 1.42, D * 0.5 + 1.72], bank.steelDark, 6);
 
-    box(dg, [bayW - 0.85, 2.55, 0.14], [cx, 1.45, D * 0.5 - 0.65], bank.dispBus, { castShadow: false });
-    box(g, [bayW - 1.2, 0.12, 0.58], [cx, 1.05, D * 0.5 - 0.35], bank.marbleWhite);
-    // Passenger waiting bench under canopy
-    box(g, [2.4, 0.08, 0.42], [cx, 0.46, D * 0.5 + 1.05], bank.steelDark);
-    box(g, [0.08, 0.42, 0.38], [cx - 0.95, 0.23, D * 0.5 + 1.05], bank.aluminum);
-    box(g, [0.08, 0.42, 0.38], [cx + 0.95, 0.23, D * 0.5 + 1.05], bank.aluminum);
+    // Alternating open glazed ticket counter & half-rolled galvanized shutter
+    box(dg, [bayW - 0.95, 2.42, 0.12], [cx, 1.35, D * 0.5 - 0.25], bank.dispBus, { castShadow: false });
+    box(g, [2.2, 0.07, 0.38], [cx, 0.45, D * 0.5 + 0.85], bank.steelDark);
 
-    // Original-Style Branded Lightbox Banner with Logo Emblem!
     const bTex = makeBusCounterBannerTexture(cInfo);
     const bMat = new THREE.MeshStandardMaterial({
       map: bTex,
-      emissive: 0xffffff,
+      emissive: 0xfff8e8,
       emissiveMap: bTex,
-      emissiveIntensity: 0.48,
-      roughness: 0.24,
+      emissiveIntensity: 0.10,
+      roughness: 0.38,
       side: THREE.DoubleSide,
     });
-    bank.emissiveList.push({ mat: bMat, day: 0.44, night: 1.75 });
+    bank.emissiveList.push({ mat: bMat, day: 0.08, night: 1.42 });
     const bannerGrp = new THREE.Group();
-    bannerGrp.position.set(cx, 3.92, D * 0.5 + 2.15);
-    bannerGrp.add(new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.14, 1.56, 0.16), bank.steelDark));
-    bannerGrp.add(new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.24, 1.46, 0.185), bMat));
+    bannerGrp.position.set(cx, 3.56, D * 0.5 + 0.28);
+    bannerGrp.add(new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.16, 1.18, 0.10), bank.steelDark));
+    bannerGrp.add(new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.22, 1.12, 0.12), bMat));
     dg.add(bannerGrp);
 
-    for (let f = 0; f < 2; f++) {
-      const fy = gfH + f * 3.2 + 1.55;
-      const lit = rnd() > 0.42;
-      box(lit ? dg : g, [bayW * 0.66, 1.6, 0.16], [cx, fy, D * 0.5 + 0.04], lit ? bank.warmWindowLit : bank.glassCurtain, { castShadow: false });
+    // 2nd floor recessed aluminum sliding windows with curtains & AC units (zero flat beige boxes!)
+    const lit = rnd() > 0.55;
+    box(lit ? dg : g, [2.85, 1.48, 0.12], [cx, gfH + 1.62, D * 0.5 + 0.02], lit ? bank.windowRealLit : bank.windowRealUnlit, { castShadow: false });
+    box(g, [3.15, 0.10, 0.38], [cx, gfH + 2.44, D * 0.5 + 0.18], bank.darkConcrete);
+    if (i % 2 === 0) {
+      box(g, [0.68, 0.46, 0.28], [cx + 1.95, gfH + 1.85, D * 0.5 + 0.16], bank.acBox);
     }
   }
-  box(g, [0.42, gfH, 0.55], [W * 0.5, gfH * 0.5, D * 0.5 - 0.25], bank.modernSlate);
 
-  addSignBox(
-    dg,
-    bank,
-    {
-      title: 'রয়্যালের মোড় আন্তঃজেলা বাস কাউন্টার সমূহ',
-      subtitle: 'ROYAL MORE BUS COUNTERS · KHULNA — DHAKA — CHATTOGRAM — SYLHET',
-      bg: '#064e3b',
-      fg: '#ffffff',
-      accent: '#fde047',
-      border: '#fde047',
-      width: 640,
-    },
-    [0, totalH + 1.55, D * 0.5 + 0.32],
-    0,
-    18.0,
-    1.8,
-  );
-}
-
-function buildLuxuryCoachBus(staticG, dynamicG, bank, phys, { x, z, rotY, bodyMat, title, subtitle, bg }) {
-  phys.addOBB(x, z, 2.62, 11.8, rotY, 3.55);
-
-  const bus = new THREE.Group();
-  bus.position.set(x, 0.02, z);
-  bus.rotation.y = rotY;
-  staticG.add(bus);
-
-  // 6 Heavy-Duty Radial Tires & Alloy Hubs (Front + Dual Rear Tag Axle like Scania K410 / Volvo B11R!)
-  for (const [wx, wz] of [[-1.18, 3.45], [1.18, 3.45], [-1.18, -2.65], [1.18, -2.65], [-1.18, -3.95], [1.18, -3.95]]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.50, 0.30, 14), bank.tireBlack);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(wx, 0.50, wz);
-    bus.add(w);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.32, 10), bank.aluminum);
-    rim.rotation.z = Math.PI / 2;
-    rim.position.set(wx, 0.50, wz);
-    bus.add(rim);
+  // Rooftop consumer billboard above West end of Bus Counter Arcade (matches cyan/blue billboard in Drone B06!)
+  const roofBBTex = makeBillboardArtTexture(2);
+  const roofBBMat = new THREE.MeshStandardMaterial({ map: roofBBTex, emissive: 0xffffff, emissiveMap: roofBBTex, emissiveIntensity: 0.08, roughness: 0.40 });
+  bank.emissiveList.push({ mat: roofBBMat, day: 0.06, night: 1.32 });
+  for (const px of [6.5, 13.5]) {
+    cylinder(g, 0.09, 0.11, 4.4, [px, totalH + 2.2, D * 0.5 - 1.2], bank.steelDark, 6);
   }
-  // Main Coach Body, Lower Luggage Compartments & Aerodynamic Roofline
-  box(bus, [2.54, 2.62, 11.6], [0, 1.82, 0], bodyMat);
-  box(bus, [2.58, 0.18, 11.64], [0, 1.24, 0], bank.busAccent);
-  box(bus, [2.46, 0.14, 11.2], [0, 3.18, -0.1], bank.modernWhite);
-  // Luggage compartment seam grooves
-  for (const lz of [-1.2, 0.4, 2.0]) {
-    box(bus, [2.57, 0.72, 0.04], [0, 0.82, lz], bank.steelDark);
-  }
-  // Panoramic Front Windshield + Black Wiper Mask + Side Tinted Ribbon Glazing
-  box(bus, [2.40, 1.22, 0.14], [0, 2.28, 5.80], bank.glassCurtain);
-  box(bus, [2.44, 0.38, 0.16], [0, 1.42, 5.81], bank.blackGranite);
-  // Wide Curved Coach Rear-View Mirrors ("Antenna" Horns)
-  for (const sx of [-1, 1]) {
-    rodBetween(bus, [sx * 1.18, 2.75, 5.75], [sx * 1.48, 2.45, 6.18], 0.03, bank.steelDark, 5);
-    box(bus, [0.14, 0.36, 0.10], [sx * 1.50, 2.34, 6.20], bank.steelDark);
-    box(bus, [0.06, 1.12, 10.2], [sx * 1.28, 2.32, -0.2], bank.glassCurtain);
-  }
-  // Rooftop ThermoKing / Denso AC Pod
-  box(bus, [1.75, 0.34, 3.8], [0, 3.36, 0.3], bank.modernWhite);
-  // LED Headlights & Taillights
-  for (const sx of [-0.88, 0.88]) {
-    box(bus, [0.40, 0.18, 0.08], [sx, 0.84, 5.82], bank.lampGlow);
-    box(bus, [0.32, 0.42, 0.08], [sx, 1.05, -5.82], bank.flowerRed);
-  }
-  // Illuminated LED Front Route Matrix & Side Coach Livery Signboard
-  addSignBox(
-    dynamicG,
-    bank,
-    { title: 'খুলনা ⇄ পদ্মা সেতু ⇄ ঢাকা', subtitle: title, bg: '#090d16', fg: '#fde047', accent: '#38bdf8', width: 384, height: 112, align: 'center' },
-    [x + Math.sin(rotY) * 5.84, 2.94, z + Math.cos(rotY) * 5.84],
-    rotY,
-    1.85,
-    0.34,
-  );
-  for (const side of [-1, 1]) {
-    addSignBox(
-      dynamicG,
-      bank,
-      { title, subtitle, bg, accent: '#fde047' },
-      [x + Math.cos(rotY) * (1.33 * side), 1.58, z - Math.sin(rotY) * (1.33 * side)],
-      rotY + side * Math.PI * 0.5,
-      4.8,
-      0.58,
-    );
-  }
+  const rBack = new THREE.Mesh(new THREE.BoxGeometry(9.6, 4.2, 0.16), bank.steelDark);
+  rBack.position.set(10.0, totalH + 2.6, D * 0.5 - 1.1);
+  g.add(rBack);
+  const rFace = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 4.05), roofBBMat);
+  rFace.position.set(10.0, totalH + 2.6, D * 0.5 - 1.0);
+  dg.add(rFace);
 }
 
 /* ============================================================================
- * 9. DENSE ARTICULATED BANGLADESHI COMMERCIAL BUILDINGS & REAL STOREFRONTS
+ * 9. PHOTOREALISTIC WEATHERED BANGLADESHI COMMERCIAL BUILDINGS (ZERO CARTOON!)
+ * Uses recessed aluminum-mullioned curtained windows, concrete chajja sunshades,
+ * galvanized rolling shutters, split AC housings & weathered concrete parapets!
  * ========================================================================== */
 function buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, cfg) {
   const {
     cx, cz, rotY = 0, w = 18, d = 12, floors = 5,
     wallMat = bank.royalSand,
-    trimMat = bank.marbleWhite,
-    accentMat = bank.royalTerracotta,
-    awningMat = bank.awningGreen,
+    trimMat = bank.concrete,
+    accentMat = bank.darkConcrete,
     shopMat = bank.dispSweets,
     signTitle,
     signSub,
-    signBg = '#064e3b',
-    signFg = '#ffffff',
-    signAccent = '#fde047',
+    signBg = '#1e293b',
+    signFg = '#f8fafc',
+    signAccent = '#eab308',
     secondSign = null,
     seed = 301,
   } = cfg;
 
-  const gfH = 4.0;
+  const gfH = 3.9;
   const flH = 3.05;
   const totalH = gfH + (floors - 1) * flH;
 
@@ -2820,62 +3141,76 @@ function buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, cfg) {
   dynamicG.add(dg);
 
   box(g, [w + 0.6, 0.16, d + 1.4], [0, 0.08, 0.45], bank.footpath, { castShadow: false, uvScale: 2.0 });
-  box(g, [w + 0.16, 0.42, d + 0.16], [0, 0.21, 0], bank.darkConcrete);
+  box(g, [w + 0.14, 0.36, d + 0.14], [0, 0.18, 0], bank.darkConcrete);
 
-  box(g, [w, gfH, d - 0.5], [0, gfH * 0.5, -0.25], trimMat, { uvScale: 2.8 });
-  const bays = Math.max(3, Math.floor(w / 3.8));
+  // Ground-floor recessed commercial bays with galvanized shutters & corrugated tin sun-awnings
+  box(g, [w, gfH, d - 0.4], [0, gfH * 0.5, -0.2], wallMat, { uvScale: 2.8 });
+  const bays = Math.max(3, Math.floor(w / 4.0));
   const bayW = w / bays;
   for (let i = 0; i <= bays; i++) {
     const bx = -w * 0.5 + i * bayW;
-    box(g, [0.42, gfH, 0.48], [bx, gfH * 0.5, d * 0.5 - 0.24], accentMat);
+    box(g, [0.36, gfH, 0.42], [bx, gfH * 0.5, d * 0.5 - 0.2], bank.darkConcrete);
   }
   for (let b = 0; b < bays; b++) {
     const bx = -w * 0.5 + (b + 0.5) * bayW;
-    const isShutter = b === bays - 1 && bays >= 4 && rnd() > 0.45;
-    box(isShutter ? g : dg, [bayW - 0.58, 2.55, 0.12], [bx, 1.42, d * 0.5 - 0.48], isShutter ? bank.shutter : shopMat, { castShadow: false });
-    box(g, [bayW - 0.40, 0.14, 1.05], [bx, 2.86, d * 0.5 + 0.22], awningMat);
+    const isShutter = (b === 0 || b === bays - 1) && rnd() > 0.38;
+    box(isShutter ? g : dg, [bayW - 0.52, 2.48, 0.10], [bx, 1.38, d * 0.5 - 0.32], isShutter ? bank.shutter : shopMat, { castShadow: false });
+    const awn = box(g, [bayW - 0.24, 0.08, 0.95], [bx, 2.78, d * 0.5 + 0.24], bank.corrugatedTin);
+    awn.rotation.x = 0.15;
   }
 
-  box(g, [w, totalH - gfH, d], [0, gfH + (totalH - gfH) * 0.5, 0], wallMat, { uvScale: 3.0 });
-  box(g, [w + 0.5, 0.24, d + 0.5], [0, gfH, 0], trimMat);
+  // Upper residential/office floors with realistic curtained aluminum windows, chajja lintels & recessed balconies
+  box(g, [w, totalH - gfH, d], [0, gfH + (totalH - gfH) * 0.5, 0], wallMat, { uvScale: 3.2 });
+  box(g, [w + 0.28, 0.20, d + 0.28], [0, gfH, 0], trimMat);
 
   for (let f = 1; f < floors; f++) {
     const fy = gfH + (f - 1) * flH;
-    box(g, [w + 0.40, 0.18, d + 0.40], [0, fy + flH, 0], trimMat);
+    box(g, [w + 0.22, 0.16, d + 0.22], [0, fy + flH, 0], trimMat);
     for (let b = 0; b < bays; b++) {
       const bx = -w * 0.5 + (b + 0.5) * bayW;
-      const lit = rnd() > 0.42;
-      const winM = lit ? (rnd() > 0.35 ? bank.warmWindowLit : bank.coolWindowLit) : bank.glassCurtain;
-      box(lit ? dg : g, [bayW * 0.64, 1.62, 0.16], [bx, fy + 1.52, d * 0.5 + 0.04], winM, { castShadow: false });
-      if ((b + f) % 2 === 0) {
-        box(g, [bayW * 0.78, 0.16, 0.80], [bx, fy + 0.12, d * 0.5 + 0.38], trimMat);
-        box(g, [bayW * 0.78, 0.76, 0.12], [bx, fy + 0.52, d * 0.5 + 0.74], accentMat);
+      const lit = rnd() > 0.62;
+      const winM = lit ? bank.windowRealLit : bank.windowRealUnlit;
+      box(lit ? dg : g, [bayW * 0.58, 1.48, 0.12], [bx, fy + 1.48, d * 0.5 + 0.02], winM, { castShadow: false });
+
+      if (b === 1 || (bays >= 4 && b === bays - 2)) {
+        // Projecting balcony slab + dark iron grille railing (authentic Khulna apartment look!)
+        box(g, [bayW * 0.76, 0.14, 0.78], [bx, fy + 0.10, d * 0.5 + 0.38], trimMat);
+        box(g, [bayW * 0.76, 0.32, 0.10], [bx, fy + 0.32, d * 0.5 + 0.74], accentMat);
+        rodBetween(g, [bx - bayW * 0.36, fy + 0.88, d * 0.5 + 0.74], [bx + bayW * 0.36, fy + 0.88, d * 0.5 + 0.74], 0.02, bank.steelDark, 4);
       } else {
-        box(g, [bayW * 0.72, 0.12, 0.32], [bx, fy + 2.40, d * 0.5 + 0.15], trimMat);
-        if (rnd() > 0.40) {
-          box(g, [0.70, 0.48, 0.32], [bx + bayW * 0.22, fy + 0.46, d * 0.5 + 0.18], bank.acBox);
+        // Concrete chajja window sunshade + optional split AC unit
+        box(g, [bayW * 0.68, 0.10, 0.42], [bx, fy + 2.30, d * 0.5 + 0.18], bank.darkConcrete);
+        if (rnd() > 0.48) {
+          box(g, [0.68, 0.46, 0.28], [bx + bayW * 0.22, fy + 0.52, d * 0.5 + 0.16], bank.acBox);
         }
       }
-      box(g, [bayW * 0.58, 1.55, 0.14], [bx, fy + 1.52, -d * 0.5 - 0.04], bank.glassCurtain, { castShadow: false });
+      box(g, [bayW * 0.52, 1.42, 0.10], [bx, fy + 1.48, -d * 0.5 - 0.02], bank.windowRealUnlit, { castShadow: false });
     }
   }
 
-  box(g, [w + 0.30, 0.92, 0.22], [0, totalH + 0.46, d * 0.5], accentMat);
-  box(g, [w + 0.30, 0.92, 0.22], [0, totalH + 0.46, -d * 0.5], accentMat);
-  box(g, [0.22, 0.92, d], [-w * 0.5, totalH + 0.46, 0], accentMat);
-  box(g, [0.22, 0.92, d], [w * 0.5, totalH + 0.46, 0], accentMat);
-  box(g, [3.2, 2.25, 3.4], [-w * 0.18, totalH + 1.12, 0], trimMat);
-  cylinder(g, 0.62, 0.66, 1.35, [w * 0.22, totalH + 1.12, -1.0], bank.waterTank, 10);
+  // Realistic weathered concrete parapet, stairhead room & black rooftop Gazi water tank
+  box(g, [w + 0.22, 0.88, 0.20], [0, totalH + 0.44, d * 0.5], trimMat);
+  box(g, [w + 0.22, 0.88, 0.20], [0, totalH + 0.44, -d * 0.5], trimMat);
+  box(g, [0.20, 0.88, d], [-w * 0.5, totalH + 0.44, 0], trimMat);
+  box(g, [0.20, 0.88, d], [w * 0.5, totalH + 0.44, 0], trimMat);
+  box(g, [3.1, 2.35, 3.2], [-w * 0.18, totalH + 1.15, -0.5], wallMat);
+  cylinder(g, 0.62, 0.66, 1.38, [w * 0.22, totalH + 1.12, -1.2], bank.waterTank, 10);
+  // Concrete rooftop reinforcement rebar stubs on unfinished-style buildings (matches S04!)
+  if (seed % 3 === 0) {
+    for (let rx = -w * 0.42; rx <= w * 0.42; rx += 3.8) {
+      cylinder(g, 0.03, 0.03, 0.85, [rx, totalH + 1.25, d * 0.46], bank.steelDark, 4);
+    }
+  }
 
   if (signTitle) {
     addSignBox(
       dg,
       bank,
       { title: signTitle, subtitle: signSub, bg: signBg, fg: signFg, accent: signAccent, width: 576 },
-      [0, 3.48, d * 0.5 + 0.26],
+      [0, 3.36, d * 0.5 + 0.18],
       0,
-      Math.min(w - 1.0, 11.2),
-      1.12,
+      Math.min(w - 1.2, 10.6),
+      0.96,
     );
   }
   if (secondSign) {
@@ -2883,10 +3218,10 @@ function buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, cfg) {
       dg,
       bank,
       secondSign,
-      [0, totalH + 1.55, d * 0.5 + 0.28],
+      [0, totalH + 1.48, d * 0.5 + 0.20],
       0,
-      Math.min(w - 1.6, 9.6),
-      1.32,
+      Math.min(w - 2.0, 9.2),
+      1.22,
     );
   }
 }
@@ -2982,35 +3317,8 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
   // 7) Satkhira Adi Jadob Ghosh Dairy — 54 Khan Jahan Ali Rd (Photo G01, Pin S3)
   buildSatkhiraJadobGhoshDairy(staticG, dynamicG, bank, phys);
 
-  // 8) Complete 6-Counter Royal More Bus Counter Strip + 3 Parked Luxury AC Coaches in Curbside Lay-By (Matches Drone B06!)
+  // 8) Complete 6-Counter Royal More Bus Counter Arcade (ZERO fake placeholder buses!)
   buildBusCounterStrip(staticG, dynamicG, bank, phys);
-  buildLuxuryCoachBus(staticG, dynamicG, bank, phys, {
-    x: -781.5,
-    z: -269.8,
-    rotY: -Math.PI * 0.5 - 0.11,
-    bodyMat: bank.busYellow,
-    title: 'সোহাগ পরিবহন · SCANIA AC',
-    subtitle: 'SHOHAGH ELITE · KHULNA ⇄ DHAKA',
-    bg: '#b91c1c',
-  });
-  buildLuxuryCoachBus(staticG, dynamicG, bank, phys, {
-    x: -796.8,
-    z: -270.4,
-    rotY: -Math.PI * 0.5 - 0.11,
-    bodyMat: bank.busGreen,
-    title: 'গ্রীন লাইন · VOLVO B11R AC',
-    subtitle: 'GREEN LINE PARIBAHAN · KHULNA ⇄ DHAKA',
-    bg: '#046c4e',
-  });
-  buildLuxuryCoachBus(staticG, dynamicG, bank, phys, {
-    x: -812.2,
-    z: -271.5,
-    rotY: -Math.PI * 0.5 - 0.14,
-    bodyMat: bank.busBlue,
-    title: 'হানিফ এন্টারপ্রাইজ · HINO AC',
-    subtitle: 'HANIF ENTERPRISE · ROYAL MORE COUNTER',
-    bg: '#1e3a8a',
-  });
 
   // 8B) Authentic Roadside Malai Tea & Pan Stall on NE Corner Apron
   buildBelalTeaAndPanStall(staticG, dynamicG, bank, phys, -705.2, -304.4, -2.35);
@@ -3024,34 +3332,32 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
     d: 10.6,
     floors: 8,
     wallMat: bank.royalCream,
-    trimMat: bank.marbleWhite,
+    trimMat: bank.concrete,
     accentMat: bank.sageWall,
-    awningMat: bank.awningGreen,
     shopMat: bank.dispHosp,
-    signTitle: 'ফ্রন্টিয়ার টাওয়ার · ডায়াগনস্টিক ও স্পেশালাইজড চেম্বার',
-    signSub: 'FRONTIER TOWER · KHAN JAHAN ALI ROAD',
-    signBg: '#065f46',
+    signTitle: 'ফ্রন্টিয়ার টাওয়ার · ফাতেমা ডায়াগনস্টিক সেন্টার',
+    signSub: 'FRONTIER · KHAN JAHAN ALI ROAD',
+    signBg: '#1e293b',
     seed: 649,
   });
 
-  // 9) REAL DATED STOREFRONTS & WALL-TO-WALL KHULNA URBAN BLOCKS
+  // 9) REAL DATED STOREFRONTS & WEATHERED KHULNA URBAN BLOCKS
 
-  // --- KDA AVENUE SOUTH FILLERS (between Castle Adjacent Row & Bus Counter Strip) ---
+  // --- KDA AVENUE SOUTH FILLERS (low-rise weathered commercial row between Shah Cement Billboard & Bus Counters — matches B06!) ---
   buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, {
     cx: -754.5,
     cz: -259.2,
     rotY: Math.PI - 0.12,
-    w: 22.0,
-    d: 12.0,
-    floors: 5,
-    wallMat: bank.warmOchre,
-    trimMat: bank.royalCream,
-    accentMat: bank.emeraldWall,
-    awningMat: bank.awningGreen,
+    w: 21.0,
+    d: 11.2,
+    floors: 3,
+    wallMat: bank.concrete,
+    trimMat: bank.darkConcrete,
+    accentMat: bank.royalTerracotta,
     shopMat: bank.dispPharm,
-    signTitle: 'রয়েল মডেল ফার্মেসি · ট্রাভেল এজেন্সি · বিকাশ',
-    signSub: 'KDA AVENUE SOUTH · ROYAL MORE',
-    signBg: '#065f46',
+    signTitle: 'রয়েল মডেল ফার্মেসি · ট্রাভেল এজেন্সি',
+    signSub: 'KDA AVENUE · ROYAL MORE',
+    signBg: '#1f2937',
     seed: 401,
   });
 
@@ -3173,24 +3479,22 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
     seed: 441,
   });
 
-  // --- SE KHAN JAHAN ALI ROAD (SW side: Jam Jam Misti Ghar Pin S2 beside Castle Salam + Commercial Plaza) ---
-  // Jam Jam Misti Ghar (Pin S2: East +33m, North -32m -> -683.8, -259.8)
+  // --- SE KHAN JAHAN ALI ROAD (SW side: Authentic 3-Story Pale-Pink Masonry Shop House beside Castle Salam from Photo B05!) ---
   buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, {
-    cx: -682.5,
-    cz: -249.5,
+    cx: -685.5,
+    cz: -251.5,
     rotY: seAngle - Math.PI * 0.5,
-    w: 18.5,
-    d: 11.2,
-    floors: 5,
-    wallMat: bank.royalSand,
-    trimMat: bank.marbleWhite,
-    accentMat: bank.royalTerracotta,
-    awningMat: bank.awningGreen,
+    w: 16.5,
+    d: 10.8,
+    floors: 3,
+    wallMat: bank.castlePink,
+    trimMat: bank.concrete,
+    accentMat: bank.darkConcrete,
     shopMat: bank.dispSweets,
-    signTitle: 'জমজম মিষ্টি ঘর · JAM JAM MISTI GHAR',
+    signTitle: 'জমজম মিষ্টি ঘর · রসমহল সুইটমিট',
     signSub: 'ROYAL MORE · BESIDE HOTEL CASTLE SALAM',
-    signBg: '#065f46',
-    seed: 455,
+    signBg: '#451a03',
+    seed: 456,
   });
 
   buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, {
@@ -3339,35 +3643,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
     }
   }
 
-  // Parked CNG Auto & Easybike at the corner passenger stand
-  const vBank = {
-    tire: bank.tireBlack,
-    rim: bank.aluminum,
-    darkTrim: bank.steelDark,
-    chrome: bank.aluminum,
-    windshield: bank.glassCurtain,
-    headlight: bank.lampGlow,
-    taillight: bank.flowerRed,
-    amber: bank.flowerGold,
-    cngGreen: bank.emeraldWall,
-    cngYellow: bank.busAccent,
-    cngRexine: bank.steelDark,
-    easyTeal: bank.hospitalBlue,
-    easyCrimson: bank.royalTerracotta,
-    easyRoof: bank.modernWhite,
-    plate: bank.busAccent,
-  };
-  const standCng = buildCNGAuto(vBank);
-  standCng.position.set(-703.2, 0.05, -306.5);
-  standCng.rotation.y = -2.2;
-  staticG.add(standCng);
-  phys.addOBB(-703.2, -306.5, 1.5, 2.8, -2.2, 1.8);
-
-  const standEasy = buildEasybike(vBank, false);
-  standEasy.position.set(-758.0, 0.05, -268.6);
-  standEasy.rotation.y = 1.65;
-  staticG.add(standEasy);
-  phys.addOBB(-758.0, -268.6, 1.4, 2.7, 1.65, 1.8);
+  // Zero fake placeholder vehicles — player spawns authentic GLB vehicles anywhere via [P] phone menu!
 
   // Batch all static meshes by material for locked 60+ FPS even in Ultra mode!
   staticG.updateWorldMatrix(true, true);
@@ -3453,6 +3729,28 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
       royalStaticMeshes.push(obj);
     }
   });
+
+  // Selective Night-Only Street Floodlights (12-LED High Mast + Chingri Chattar — zero GPU cost in daytime or Low Smooth!)
+  let currentNightFactor = 0;
+  const highMastNightLight = new THREE.PointLight(0xfff1d6, 0, 58, 1.35);
+  highMastNightLight.position.set(-737.6, 15.6, -300.2);
+  highMastNightLight.visible = false;
+  root.add(highMastNightLight);
+
+  const chingriNightLight = new THREE.PointLight(0xdff8ff, 0, 34, 1.45);
+  chingriNightLight.position.set(-720.0, 4.6, -289.0);
+  chingriNightLight.visible = false;
+  root.add(chingriNightLight);
+
+  function syncRoyalNightLights() {
+    const active = currentNightFactor > 0.06 && currentQuality !== 'low' && !currentSoftwareFast;
+    highMastNightLight.visible = active;
+    chingriNightLight.visible = active;
+    if (active) {
+      highMastNightLight.intensity = currentNightFactor * 3.2;
+      chingriNightLight.intensity = currentNightFactor * 2.1;
+    }
+  }
 
   return {
     root,
@@ -3550,6 +3848,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
       }
       hotelRoyal.setQualityMode(q, softwareFast);
       castleSalam.setQualityMode(q, softwareFast);
+      syncRoyalNightLights();
     },
     setEnvironmentMap(envTex = null) {
       currentEnvMap = envTex;
@@ -3572,10 +3871,12 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
     },
     setNightFactor(nightFactor = 0) {
       const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
+      currentNightFactor = nf;
       for (let i = 0; i < bank.emissiveList.length; i++) {
         const item = bank.emissiveList[i];
         item.mat.emissiveIntensity = item.day + (item.night - item.day) * nf;
       }
+      syncRoyalNightLights();
       hotelRoyal.setNightFactor(nf);
       castleSalam.setNightFactor(nf);
     },
