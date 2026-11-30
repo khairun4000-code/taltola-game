@@ -458,6 +458,7 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null) {
     if (!playerPos) return;
     landmarks.syncVisibility?.(playerPos);
     corridors.syncVisibility?.(playerPos);
+    botanicalFoliage.syncVisibility?.(playerPos);
 
     // Stream/cull Altapole enterable houses, 6-story head tower & 8-house opposite goli when out of range
     if (altapole?.group) {

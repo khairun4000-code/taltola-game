@@ -1248,7 +1248,7 @@ export function buildBangladeshiGarage(parent, options = {}) {
   group.add(bayGuideRing);
 
   // Distance-Culled Real Interior Showroom PointLights (zero GPU cost anywhere else in Khulna!)
-  const bayKeyLight = new THREE.PointLight(0xfff4e0, 0, 16.5, 1.65);
+  const bayKeyLight = new THREE.PointLight(0xfff8f2, 0, 18.0, 1.55);
   bayKeyLight.position.set(0, 3.24, 1.85);
   group.add(bayKeyLight);
 
@@ -1342,9 +1342,9 @@ export function buildBangladeshiGarage(parent, options = {}) {
     }
     if (!cameraPos || distSq < 46 * 46 || inShowroom) {
       const atten = cameraPos ? THREE.MathUtils.clamp(1.0 - (Math.sqrt(distSq) - 18) / 28, 0.25, 1.0) : 1.0;
-      const boost = inShowroom ? 1.50 : (0.95 + curNightFactor * 0.55);
-      bayKeyLight.intensity = 15.5 * boost * atten;
-      benchLight.intensity = 8.0 * boost * atten;
+      const boost = inShowroom ? 1.28 : (0.92 + curNightFactor * 0.48);
+      bayKeyLight.intensity = 10.5 * boost * atten;
+      benchLight.intensity = 7.2 * boost * atten;
     } else {
       bayKeyLight.intensity = 0;
       benchLight.intensity = 0;

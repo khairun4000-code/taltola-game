@@ -60,6 +60,48 @@ function applyBotanicalWindShader(mat, windUniform, { swayAmp = 0.14, swaySpeed 
   return cloned;
 }
 
+function createBotanicalWindDepthMat(rawMat, windUniform, { swayAmp = 0.14, swaySpeed = 1.35, minHeight = 0.25 } = {}) {
+  const depthMat = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: rawMat?.map || null,
+    alphaTest: 0.40,
+    side: THREE.DoubleSide,
+  });
+  depthMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWindTime = windUniform;
+    shader.uniforms.uSwayAmp = { value: swayAmp };
+    shader.uniforms.uSwaySpeed = { value: swaySpeed };
+    shader.uniforms.uMinHeight = { value: minHeight };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uWindTime;
+        uniform float uSwayAmp;
+        uniform float uSwaySpeed;
+        uniform float uMinHeight;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        float hMask = clamp((position.y - uMinHeight) / 4.5, 0.0, 1.4);
+        #ifdef USE_INSTANCING
+          vec2 instPos = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
+        #else
+          vec2 instPos = vec2(0.0, 0.0);
+        #endif
+        float phase = instPos.x * 0.11 + instPos.y * 0.13 + position.x * 0.45 + position.z * 0.45;
+        float tW = uWindTime * uSwaySpeed + phase;
+        float gust = 0.72 + 0.28 * sin(uWindTime * 0.42 + instPos.x * 0.03 + instPos.y * 0.03);
+        transformed.x += (sin(tW) * 0.75 + sin(tW * 2.13) * 0.25) * uSwayAmp * hMask * gust;
+        transformed.z += (cos(tW * 0.87) * 0.75 + cos(tW * 1.91) * 0.25) * uSwayAmp * hMask * gust;
+        transformed.y += sin(tW * 1.45) * (uSwayAmp * 0.18) * hMask;`,
+      );
+  };
+  depthMat.customProgramCacheKey = () => `botanical_wind_depth_${swayAmp}_${swaySpeed}_${minHeight}`;
+  return depthMat;
+}
+
 function cloneBakedGeometry(mesh, rootInverseMatrix) {
   const geo = mesh.geometry.clone();
   const relMat = new THREE.Matrix4().multiplyMatrices(rootInverseMatrix, mesh.matrixWorld);
@@ -85,8 +127,10 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
 
   let built = false;
   let qualityMode = 'high';
-  const builtMeshes = []; // { mesh, isTrunk, isFoliage }
+  const sectorMap = new Map(); // key -> { cx, cz, group, entries: [{ mesh, isTrunk, isFoliage, canCast }] }
+  const SECTOR_SIZE = 70;
   const builtMaterials = [];
+  let lastPlayerPos = null;
 
   function addPlacement(kind, x, y, z, scale, rotY) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
@@ -136,15 +180,32 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
     addPlacement('palm', x, y, z, scale, r * Math.PI * 2);
   }
 
+  function syncVisibility(playerPos = null) {
+    if (playerPos) lastPlayerPos = playerPos;
+    const isLow = qualityMode === 'low';
+    const visDist = isLow ? 300 : (qualityMode === 'medium' ? 400 : (qualityMode === 'high' ? 490 : 570));
+    const visDistSq = visDist * visDist;
+    const shadowDistSq = 105 * 105; // Active 70m sectors covering the nearby 34m sun shadow frustum + high-speed lookahead
+    for (const sec of sectorMap.values()) {
+      const dx = lastPlayerPos ? (lastPlayerPos.x - sec.cx) : 0;
+      const dz = lastPlayerPos ? (lastPlayerPos.z - sec.cz) : 0;
+      const dSq = dx * dx + dz * dz;
+      const wantVis = !lastPlayerPos || dSq <= visDistSq;
+      if (sec.group.visible !== wantVis) sec.group.visible = wantVis;
+      const wantShadow = !isLow && wantVis && (!lastPlayerPos || dSq <= shadowDistSq);
+      for (let i = 0; i < sec.entries.length; i++) {
+        const e = sec.entries[i];
+        if (e.canCast && e.mesh.castShadow !== wantShadow) {
+          e.mesh.castShadow = wantShadow;
+        }
+      }
+    }
+  }
+
   function applyQuality() {
     const isLow = qualityMode === 'low';
     const aniso = isLow ? 2 : (qualityMode === 'medium' ? 2 : (qualityMode === 'high' ? 4 : 8));
-    for (let i = 0; i < builtMeshes.length; i++) {
-      const entry = builtMeshes[i];
-      // Whole-city frustumCulled=false instanced foliage skips shadow pass & 9-tap PCF leaf lookup (massive 60 FPS GPU boost!)
-      entry.mesh.castShadow = false;
-      entry.mesh.receiveShadow = false;
-    }
+    syncVisibility(lastPlayerPos);
     for (let i = 0; i < builtMaterials.length; i++) {
       const mat = builtMaterials[i];
       if (mat.map && mat.map.anisotropy !== aniso) {
@@ -154,42 +215,71 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
     }
   }
 
-  function buildInstancedPair(kind, trunkGeo, trunkMat, foliageGeo, foliageMat) {
+  function buildInstancedPair(kind, trunkGeo, trunkMat, foliageGeo, foliageMat, foliageDepthMat = null) {
     const list = placements[kind];
     if (!list || list.length === 0) return;
+
+    const bySector = new Map();
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const sx = Math.floor(p.x / SECTOR_SIZE);
+      const sz = Math.floor(p.z / SECTOR_SIZE);
+      const sk = `${sx},${sz}`;
+      let arr = bySector.get(sk);
+      if (!arr) {
+        arr = [];
+        bySector.set(sk, arr);
+        if (!sectorMap.has(sk)) {
+          const sg = new THREE.Group();
+          sg.name = `BotanicalSector_${sk}`;
+          sg.matrixAutoUpdate = false;
+          sg.updateMatrix();
+          root.add(sg);
+          sectorMap.set(sk, { cx: (sx + 0.5) * SECTOR_SIZE, cz: (sz + 0.5) * SECTOR_SIZE, group: sg, entries: [] });
+        }
+      }
+      arr.push({ p, i });
+    }
 
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
 
-    const makeInst = (geo, mat, isTrunk) => {
-      if (!geo || !mat) return;
-      const inst = new THREE.InstancedMesh(geo, mat, list.length);
-      inst.name = `KhulnaBotanical_${kind}_${isTrunk ? 'Trunk' : 'Foliage'}`;
-      inst.frustumCulled = false; // Spans full city — single draw call!
-      inst.matrixAutoUpdate = false;
-      inst.updateMatrix();
-      for (let i = 0; i < list.length; i++) {
-        const p = list[i];
-        dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(0, p.rotY, 0);
-        dummy.scale.setScalar(p.scale);
-        dummy.updateMatrix();
-        inst.setMatrixAt(i, dummy.matrix);
-        if (!isTrunk) {
-          // Subtle natural leaf shade variation across trees so no two look identical
-          const v = 0.88 + seeded01(i * 7.3 + p.x) * 0.22;
-          color.setRGB(v * 0.98, v, v * 0.96);
-          inst.setColorAt(i, color);
+    for (const [sk, items] of bySector.entries()) {
+      const sec = sectorMap.get(sk);
+      const makeInst = (geo, mat, isTrunk, depthMat = null) => {
+        if (!geo || !mat) return;
+        const inst = new THREE.InstancedMesh(geo, mat, items.length);
+        inst.name = `KhulnaBotanical_${kind}_${sk}_${isTrunk ? 'Trunk' : 'Foliage'}`;
+        inst.frustumCulled = true;
+        inst.matrixAutoUpdate = false;
+        inst.updateMatrix();
+        for (let k = 0; k < items.length; k++) {
+          const { p, i } = items[k];
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.rotY, 0);
+          dummy.scale.setScalar(p.scale);
+          dummy.updateMatrix();
+          inst.setMatrixAt(k, dummy.matrix);
+          if (!isTrunk) {
+            const v = 0.88 + seeded01(i * 7.3 + p.x) * 0.22;
+            color.setRGB(v * 0.98, v, v * 0.96);
+            inst.setColorAt(k, color);
+          }
         }
-      }
-      inst.instanceMatrix.needsUpdate = true;
-      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-      root.add(inst);
-      builtMeshes.push({ mesh: inst, isTrunk, isFoliage: !isTrunk });
-    };
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.computeBoundingSphere();
+        if (depthMat) inst.customDepthMaterial = depthMat;
+        inst.receiveShadow = false;
+        const canCast = kind !== 'bush' || isTrunk === false;
+        inst.castShadow = canCast;
+        sec.group.add(inst);
+        sec.entries.push({ mesh: inst, isTrunk, isFoliage: !isTrunk, canCast });
+      };
 
-    makeInst(trunkGeo, trunkMat, true);
-    makeInst(foliageGeo, foliageMat, false);
+      makeInst(trunkGeo, trunkMat, true, null);
+      makeInst(foliageGeo, foliageMat, false, foliageDepthMat);
+    }
   }
 
   function extractTreePair(parentNode, swayOpts) {
@@ -240,9 +330,10 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
     }
     const rawFolMat = Array.isArray(foliageMesh.material) ? foliageMesh.material[0] : foliageMesh.material;
     const foliageMat = applyBotanicalWindShader(rawFolMat, windUniform, swayOpts);
+    const foliageDepthMat = createBotanicalWindDepthMat(rawFolMat, windUniform, swayOpts);
     builtMaterials.push(foliageMat);
 
-    return { trunkGeo, trunkMat, foliageGeo, foliageMat };
+    return { trunkGeo, trunkMat, foliageGeo, foliageMat, foliageDepthMat };
   }
 
   function ingestCircuitHouseGLB(gltfScene) {
@@ -300,7 +391,9 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
       if (cGeo) cGeo.translate(-cx, -minY, -cz);
 
       const rawFMat = Array.isArray(bushFoliageNode.material) ? bushFoliageNode.material[0] : bushFoliageNode.material;
-      const fMat = applyBotanicalWindShader(rawFMat, windUniform, { swayAmp: 0.085, swaySpeed: 1.55, minHeight: 0.12 });
+      const bushOpts = { swayAmp: 0.085, swaySpeed: 1.55, minHeight: 0.12 };
+      const fMat = applyBotanicalWindShader(rawFMat, windUniform, bushOpts);
+      const fDepthMat = createBotanicalWindDepthMat(rawFMat, windUniform, bushOpts);
       builtMaterials.push(fMat);
       let cMat = null;
       if (bushCoreNode) {
@@ -308,14 +401,14 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
         cMat.envMapIntensity = 0.28;
         builtMaterials.push(cMat);
       }
-      protoBush = { trunkGeo: cGeo, trunkMat: cMat, foliageGeo: fGeo, foliageMat: fMat };
+      protoBush = { trunkGeo: cGeo, trunkMat: cMat, foliageGeo: fGeo, foliageMat: fMat, foliageDepthMat: fDepthMat };
     }
 
-    if (protoShadeA) buildInstancedPair('shadeA', protoShadeA.trunkGeo, protoShadeA.trunkMat, protoShadeA.foliageGeo, protoShadeA.foliageMat);
-    if (protoShadeB) buildInstancedPair('shadeB', protoShadeB.trunkGeo, protoShadeB.trunkMat, protoShadeB.foliageGeo, protoShadeB.foliageMat);
-    if (protoNorfolk) buildInstancedPair('norfolk', protoNorfolk.trunkGeo, protoNorfolk.trunkMat, protoNorfolk.foliageGeo, protoNorfolk.foliageMat);
-    if (protoBush) buildInstancedPair('bush', protoBush.trunkGeo, protoBush.trunkMat, protoBush.foliageGeo, protoBush.foliageMat);
-    if (protoPalm) buildInstancedPair('palm', protoPalm.trunkGeo, protoPalm.trunkMat, protoPalm.foliageGeo, protoPalm.foliageMat);
+    if (protoShadeA) buildInstancedPair('shadeA', protoShadeA.trunkGeo, protoShadeA.trunkMat, protoShadeA.foliageGeo, protoShadeA.foliageMat, protoShadeA.foliageDepthMat);
+    if (protoShadeB) buildInstancedPair('shadeB', protoShadeB.trunkGeo, protoShadeB.trunkMat, protoShadeB.foliageGeo, protoShadeB.foliageMat, protoShadeB.foliageDepthMat);
+    if (protoNorfolk) buildInstancedPair('norfolk', protoNorfolk.trunkGeo, protoNorfolk.trunkMat, protoNorfolk.foliageGeo, protoNorfolk.foliageMat, protoNorfolk.foliageDepthMat);
+    if (protoBush) buildInstancedPair('bush', protoBush.trunkGeo, protoBush.trunkMat, protoBush.foliageGeo, protoBush.foliageMat, protoBush.foliageDepthMat);
+    if (protoPalm) buildInstancedPair('palm', protoPalm.trunkGeo, protoPalm.trunkMat, protoPalm.foliageGeo, protoPalm.foliageMat, protoPalm.foliageDepthMat);
 
     applyQuality();
 
@@ -350,6 +443,7 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
     addPalm,
     ingestCircuitHouseGLB,
     setQualityMode,
+    syncVisibility,
     update,
   };
 }

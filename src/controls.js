@@ -157,10 +157,11 @@ export class FirstPersonControls extends EventTarget {
   }
 
   onPointerDown(event) {
-    if (!this.isLocked || !this.fallback || !this.freeMoveHover) return;
-    if (this.wantPointerLock && event.button === 0 && document.pointerLockElement !== this.domElement) {
+    if (!this.isLocked) return;
+    if (event.button === 0 && document.pointerLockElement !== this.domElement) {
       this.lock();
     }
+    if (!this.fallback || !this.freeMoveHover) return;
     this.dragging = true;
     this.lastX = event.clientX;
     this.lastY = event.clientY;
@@ -213,6 +214,12 @@ export class FirstPersonControls extends EventTarget {
       }
       movementX = event.clientX - this.lastX;
       movementY = event.clientY - this.lastY;
+      if (movementX === 0 && typeof event.movementX === 'number' && event.movementX !== 0) {
+        movementX = event.movementX;
+      }
+      if (movementY === 0 && typeof event.movementY === 'number' && event.movementY !== 0) {
+        movementY = event.movementY;
+      }
       this.lastX = event.clientX;
       this.lastY = event.clientY;
       this.hasLastPos = true;
@@ -221,7 +228,9 @@ export class FirstPersonControls extends EventTarget {
       movementX = event.movementX || 0;
       movementY = event.movementY || 0;
     }
-    if (Math.abs(movementX) > 120 || Math.abs(movementY) > 120) return;
+    if (Math.abs(movementX) > 650 || Math.abs(movementY) > 650) return;
+    movementX = THREE.MathUtils.clamp(movementX, -240, 240);
+    movementY = THREE.MathUtils.clamp(movementY, -200, 200);
     const scale = 0.0022 * this.sensitivity;
     this.euler.setFromQuaternion(this.camera.quaternion, 'YXZ');
     this.euler.y -= movementX * scale;

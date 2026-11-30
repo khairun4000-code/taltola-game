@@ -1093,6 +1093,82 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     root.updateMatrixWorld(true);
     const invHolder = new THREE.Matrix4().copy(modelHolder.matrixWorld).invert();
     const skinnedVert = new THREE.Vector3();
+    // Smooth excessive UpLeg binding on outer lateral Panjabi side-slit hem vertices so wide/bent thighs on bikes
+    // drape naturally down along the saddle instead of flaring horizontally into stiff wing flaps!
+    if (hipsBone && leftUpLeg && rightUpLeg && leftLeg) {
+      const hipsPosH = new THREE.Vector3();
+      const kneePosH = new THREE.Vector3();
+      hipsBone.getWorldPosition(hipsPosH).applyMatrix4(invHolder);
+      leftLeg.getWorldPosition(kneePosH).applyMatrix4(invHolder);
+      const minSkirtY = kneePosH.y + 0.08;
+      const maxSkirtY = hipsPosH.y + 0.04;
+      model.traverse((obj) => {
+        if (!obj.isSkinnedMesh || !obj.skeleton || !obj.geometry?.attributes?.skinIndex || !obj.geometry?.attributes?.skinWeight) return;
+        const bones = obj.skeleton.bones || [];
+        const hIdx = bones.indexOf(hipsBone);
+        const lUpIdx = bones.indexOf(leftUpLeg);
+        const rUpIdx = bones.indexOf(rightUpLeg);
+        if (hIdx < 0 || (lUpIdx < 0 && rUpIdx < 0)) return;
+        const armIdxSet = new Set();
+        for (let b = 0; b < bones.length; b++) {
+          if (/Arm|Hand|Thumb|Index|Middle|Ring|Pinky|Shoulder/i.test(bones[b]?.name || '')) armIdxSet.add(b);
+        }
+        const posAttr = obj.geometry.attributes.position;
+        const idxAttr = obj.geometry.attributes.skinIndex;
+        const wgtAttr = obj.geometry.attributes.skinWeight;
+        obj.skeleton.update?.();
+        let changed = false;
+        for (let i = 0; i < posAttr.count; i++) {
+          let hasArm = false;
+          let legSlot = -1;
+          let legW = 0;
+          let hipsSlot = -1;
+          for (let k = 0; k < 4; k++) {
+            const bi = idxAttr.getComponent(i, k);
+            const bw = wgtAttr.getComponent(i, k);
+            if (bw > 0.05 && armIdxSet.has(bi)) { hasArm = true; break; }
+            if (bi === hIdx) hipsSlot = k;
+            if ((bi === lUpIdx || bi === rUpIdx) && bw > legW) { legW = bw; legSlot = k; }
+          }
+          if (hasArm || legSlot < 0 || legW < 0.25) continue;
+          obj.getVertexPosition(i, skinnedVert);
+          skinnedVert.applyMatrix4(obj.matrixWorld).applyMatrix4(invHolder);
+          const absX = Math.abs(skinnedVert.x - hipsPosH.x);
+          if (skinnedVert.y < minSkirtY || skinnedVert.y > maxSkirtY || absX <= 0.140) continue;
+          const latT = THREE.MathUtils.clamp((absX - 0.140) / 0.062, 0, 1);
+          const topT = THREE.MathUtils.clamp((skinnedVert.y - minSkirtY) / 0.14, 0, 1);
+          const frontMask = (skinnedVert.z - hipsPosH.z) > 0.045
+            ? THREE.MathUtils.clamp(1 - (skinnedVert.z - hipsPosH.z - 0.045) / 0.055, 0.25, 1)
+            : 1.0;
+          const moveW = legW * 0.64 * latT * topT * frontMask;
+          if (moveW <= 0.02) continue;
+          const wArr = [wgtAttr.getX(i), wgtAttr.getY(i), wgtAttr.getZ(i), wgtAttr.getW(i)];
+          const iArr = [idxAttr.getX(i), idxAttr.getY(i), idxAttr.getZ(i), idxAttr.getW(i)];
+          wArr[legSlot] = Math.max(0, wArr[legSlot] - moveW);
+          if (hipsSlot >= 0) {
+            wArr[hipsSlot] += moveW;
+          } else {
+            let minSlot = 0;
+            for (let k = 1; k < 4; k++) {
+              if (wArr[k] < wArr[minSlot]) minSlot = k;
+            }
+            iArr[minSlot] = hIdx;
+            wArr[minSlot] = wArr[minSlot] + moveW;
+          }
+          const sum = wArr[0] + wArr[1] + wArr[2] + wArr[3];
+          if (sum > 1e-5) {
+            for (let k = 0; k < 4; k++) wArr[k] /= sum;
+            idxAttr.setXYZW(i, iArr[0], iArr[1], iArr[2], iArr[3]);
+            wgtAttr.setXYZW(i, wArr[0], wArr[1], wArr[2], wArr[3]);
+            changed = true;
+          }
+        }
+        if (changed) {
+          idxAttr.needsUpdate = true;
+          wgtAttr.needsUpdate = true;
+        }
+      });
+    }
     let trueMinY = Infinity;
     model.traverse((obj) => {
       if (!obj.isMesh || !obj.geometry?.attributes?.position) return;
@@ -1554,10 +1630,10 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const rawDist = ikDirAT.length();
     if (rawDist < 0.001) return;
 
-    // Gentle telescoping arm-length fit ONLY if allowFullReach is enabled and target exceeds natural arm span (e.g., extreme full-lock steering)
+    // Gentle clavicle-free arm reach cap (max 3% micro-fit so turning corners NEVER telescopes arms or shrinks hands!)
     let ext = 1.0;
     if (allowFullReach && rawDist > (l1Base + l2Base) * 0.985) {
-      ext = THREE.MathUtils.clamp(rawDist / ((l1Base + l2Base) * 0.985), 1.0, 1.22);
+      ext = THREE.MathUtils.clamp(rawDist / ((l1Base + l2Base) * 0.985), 1.0, 1.035);
       upperBone.scale.setScalar(ext);
       endBone.scale.setScalar(1 / ext);
       upperBone.updateWorldMatrix(false, true);
@@ -1765,17 +1841,17 @@ export function createPlayerCharacter(scene, manager, options = {}) {
 
   function poseThumbOnSwitchPod(th1, th2, th3, th4, gripPos, isLeft) {
     if (!th1 || !th2 || !th3 || !gripPos) return;
-    // Compact natural thumb proportions (eliminates oversized close-up Mixamo thumb silhouette in POV)
-    th1.scale.setScalar(0.84);
+    // Compact natural thumb proportions (eliminates oversized/pinched Mixamo thumb silhouette in POV)
+    th1.scale.setScalar(0.86);
     _inwardV.copy(_barAxis).multiplyScalar(isLeft ? 1 : -1);
-    // Aim Thumb1 -> Thumb2 -> Thumb3 -> Thumb4 cleanly over the switch pod rim onto the lower horn / starter button!
-    _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.042).addScaledVector(_barFwd, 0.008).addScaledVector(_barUp, 0.012);
-    aimBoneTowardWorldPoint(th1, th2, _thumbTgt, 1.0);
-    _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.062).addScaledVector(_barFwd, 0.014).addScaledVector(_barUp, -0.002);
-    aimBoneTowardWorldPoint(th2, th3, _thumbTgt, 1.0);
+    // Rest thumb gently forward/inward atop the switch pod rim without folding sharply backward into knuckles
+    _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.032).addScaledVector(_barFwd, 0.016).addScaledVector(_barUp, 0.022);
+    aimBoneTowardWorldPoint(th1, th2, _thumbTgt, 0.72);
+    _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.050).addScaledVector(_barFwd, 0.022).addScaledVector(_barUp, 0.012);
+    aimBoneTowardWorldPoint(th2, th3, _thumbTgt, 0.72);
     if (th4) {
-      _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.072).addScaledVector(_barFwd, 0.014).addScaledVector(_barUp, -0.012);
-      aimBoneTowardWorldPoint(th3, th4, _thumbTgt, 1.0);
+      _thumbTgt.copy(gripPos).addScaledVector(_inwardV, 0.060).addScaledVector(_barFwd, 0.024).addScaledVector(_barUp, 0.004);
+      aimBoneTowardWorldPoint(th3, th4, _thumbTgt, 0.72);
     }
   }
 
@@ -1884,6 +1960,9 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   const _blendFootL = new THREE.Vector3();
   const _idleFootR = new THREE.Vector3();
   const _blendFootR = new THREE.Vector3();
+  const _bikeBankLeft = new THREE.Vector3();
+  const _bikeBankUp = new THREE.Vector3();
+  const _footFwdTgt = new THREE.Vector3();
 
   // Apply pitch (forward lean > 0, recline < 0), yaw (turn left > 0), and roll (bank matching bodyTiltGroup.rotation.z)
   // in TRUE WORLD SPACE relative to character heading (immune to mixamorig:Hips -90° Y bind rotation!)
@@ -1926,9 +2005,9 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (!gripL || !gripR || !leftArm || !leftForeArm || !leftHand || !rightArm || !rightForeArm || !rightHand) return { extraFwd: 0, extraYaw: 0 };
     computeHandlebarBasis(gripL, gripR);
 
-    // Position wrists cleanly out onto the rubber grips (+4.2cm above bar, -3.8cm behind bar, 1.8cm outward) rotated with the turned handlebar
-    _gripTgtL.copy(gripL).addScaledVector(_barFwd, -0.038).addScaledVector(_barUp, 0.042).addScaledVector(_barAxis, -0.018);
-    _gripTgtR.copy(gripR).addScaledVector(_barFwd, -0.038).addScaledVector(_barUp, 0.042).addScaledVector(_barAxis, 0.018);
+    // Position wrists cleanly over the rubber grips (+3.4cm above bar, -2.8cm behind bar, 1.4cm outward) rotated with the turned handlebar
+    _gripTgtL.copy(gripL).addScaledVector(_barFwd, -0.028).addScaledVector(_barUp, 0.034).addScaledVector(_barAxis, -0.014);
+    _gripTgtR.copy(gripR).addScaledVector(_barFwd, -0.028).addScaledVector(_barUp, 0.034).addScaledVector(_barAxis, 0.014);
 
     const getArmLength = (u, l, e) => {
       u.updateWorldMatrix(false, true);
@@ -1940,28 +2019,28 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const armLenL = getArmLength(leftArm, leftForeArm, leftHand);
     const armLenR = getArmLength(rightArm, rightForeArm, rightHand);
 
-    // Gentle clavicle assist ONLY when the turned outer grip exceeds 94% of natural arm reach (zero shoulder creep at straight ahead!)
+    // Gentle clavicle assist ONLY near full reach (> 96.5% arm span) with capped 0.16 blend (zero asymmetric shoulder lump!)
     root.updateMatrixWorld(true);
     leftArm.getWorldPosition(_armShL);
     rightArm.getWorldPosition(_armShR);
     const dL0 = _armShL.distanceTo(_gripTgtL);
     const dR0 = _armShR.distanceTo(_gripTgtR);
-    if (leftShoulder && dL0 > armLenL * 0.94) {
-      aimBoneTowardWorldPoint(leftShoulder, leftArm, _gripTgtL, THREE.MathUtils.clamp((dL0 - armLenL * 0.94) / Math.max(0.05, armLenL * 0.22), 0, 0.42));
+    if (leftShoulder && dL0 > armLenL * 0.965) {
+      aimBoneTowardWorldPoint(leftShoulder, leftArm, _gripTgtL, THREE.MathUtils.clamp((dL0 - armLenL * 0.965) / Math.max(0.05, armLenL * 0.25), 0, 0.16));
     }
-    if (rightShoulder && dR0 > armLenR * 0.94) {
-      aimBoneTowardWorldPoint(rightShoulder, rightArm, _gripTgtR, THREE.MathUtils.clamp((dR0 - armLenR * 0.94) / Math.max(0.05, armLenR * 0.22), 0, 0.42));
+    if (rightShoulder && dR0 > armLenR * 0.965) {
+      aimBoneTowardWorldPoint(rightShoulder, rightArm, _gripTgtR, THREE.MathUtils.clamp((dR0 - armLenR * 0.965) / Math.max(0.05, armLenR * 0.25), 0, 0.16));
     }
 
-    const eFwd = elbowOpts.fwd ?? 0.14;
-    const eOut = elbowOpts.out ?? 0.38;
-    const eDrop = elbowOpts.drop ?? 0.12;
-    ikPole.copy(poleOrigin).addScaledVector(ikFwd, eFwd).addScaledVector(ikRight, eOut);
-    ikPole.y -= eDrop;
+    const eFwd = elbowOpts.fwd ?? 0.12;
+    const eOut = elbowOpts.out ?? 0.34;
+    const eDrop = elbowOpts.drop ?? 0.14;
+    const bankL = elbowOpts.bankLeft || ikRight;
+    const bankU = elbowOpts.bankUp || ikUp;
+    ikPole.copy(poleOrigin).addScaledVector(ikFwd, eFwd).addScaledVector(bankL, eOut).addScaledVector(bankU, -eDrop);
     solveTwoBoneIK(leftArm, leftForeArm, leftHand, _gripTgtL, ikPole, true);
 
-    ikPole.copy(poleOrigin).addScaledVector(ikFwd, eFwd).addScaledVector(ikRight, -eOut);
-    ikPole.y -= eDrop;
+    ikPole.copy(poleOrigin).addScaledVector(ikFwd, eFwd).addScaledVector(bankL, -eOut).addScaledVector(bankU, -eDrop);
     solveTwoBoneIK(rightArm, rightForeArm, rightHand, _gripTgtR, ikPole, true);
 
     applyHandlebarFingerGrip(gripL, gripR);
@@ -2253,76 +2332,93 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     }
     const revSwayRoll = Math.sin(reverseWalkPhase) * 0.030 * reverseWalkBlend;
     const steerYaw = THREE.MathUtils.clamp(bike.steerAngle || 0, -0.55, 0.55);
-    const leanRoll = THREE.MathUtils.clamp((bike.roll || 0) - 0.045 * idleFootDownBlend + revSwayRoll, -0.34, 0.34);
-    // Restore exact clear POV rider seating & spine posture (zero forward collar/chest push into povEye!)
-    const fwdLean = THREE.MathUtils.clamp((bike.sportLean ? 0.34 : 0.25) + Math.abs(steerYaw) * 0.06 - 0.03 * idleFootDownBlend - 0.06 * reverseWalkBlend, 0.18, 0.42);
-    const torsoYaw = steerYaw * 0.52;
-    applyWorldBoneDelta(hipsBone, restHipsQ, h, 0, 0, leanRoll);
-    applyWorldBoneDelta(spineBone, restSpineQ, h, fwdLean * 0.42, torsoYaw * 0.38, 0);
-    applyWorldBoneDelta(spine1Bone, restSpine1Q, h, fwdLean * 0.34, torsoYaw * 0.34, 0);
+    const leanRoll = THREE.MathUtils.clamp((bike.roll || 0) - 0.045 * idleFootDownBlend + revSwayRoll, -0.32, 0.32);
+    // Banked bike axes (+X left, +Y up rotated around +Z forward by leanRoll) so knees, elbows & torso bank seamlessly together!
+    const cosR = Math.cos(leanRoll);
+    const sinR = Math.sin(leanRoll);
+    _bikeBankLeft.copy(ikRight).multiplyScalar(cosR).addScaledVector(ikUp, sinR);
+    _bikeBankUp.copy(ikUp).multiplyScalar(cosR).addScaledVector(ikRight, -sinR);
+
+    // Athletic forward tuck into fast corners keeps outer arm comfortably bent and clear of POV eye!
+    const fwdLean = THREE.MathUtils.clamp(
+      (bike.sportLean ? 0.34 : 0.25) + Math.abs(steerYaw) * 0.06 + Math.abs(leanRoll) * 0.16 - 0.03 * idleFootDownBlend - 0.06 * reverseWalkBlend,
+      0.18,
+      0.44,
+    );
+    const torsoYaw = steerYaw * 0.36;
+    applyWorldBoneDelta(hipsBone, restHipsQ, h, 0, 0, leanRoll * 0.72);
+    applyWorldBoneDelta(spineBone, restSpineQ, h, fwdLean * 0.42, torsoYaw * 0.38, leanRoll * 0.20);
+    applyWorldBoneDelta(spine1Bone, restSpine1Q, h, fwdLean * 0.34, torsoYaw * 0.34, leanRoll * 0.05);
     applyWorldBoneDelta(spine2Bone, restSpine2Q, h, fwdLean * 0.24, torsoYaw * 0.28, 0);
     lockHeadAndNeckStraight();
     root.updateMatrixWorld(true);
 
-    // 3. Seat hips squarely in the middle of the motorcycle saddle (cleanly behind fuel tank & POV camera!)
-    ikTarget.copy(a.seat);
-    ikTarget.y -= 0.025 * idleFootDownBlend + 0.035 * reverseWalkBlend;
+    // 3. Seat hips squarely inside the motorcycle saddle (hugging tank cleanly behind POV camera!)
+    ikTarget.copy(a.seat).addScaledVector(ikFwd, -0.012);
+    ikTarget.y -= 0.018 + 0.020 * idleFootDownBlend + 0.030 * reverseWalkBlend;
     alignHipsToWorldPoint(ikTarget);
 
-    // 4. 2-Bone IK: GTA V two-foot alternating reverse duck-walk OR idle left-foot-down OR both boots locked on footpegs!
+    // 4. 2-Bone IK: GTA V two-foot alternating reverse duck-walk OR idle left-foot-down OR both boots hugging tank & planted on footpegs!
     const groundY = typeof bike.groundY === 'number' ? bike.groundY : Math.max(0, a.seat.y - 1.00);
     if (reverseWalkBlend > 0.005) {
       const phL = reverseWalkPhase;
       const phR = reverseWalkPhase + Math.PI;
       const strideL = Math.sin(phL) * 0.22;
       const liftL = Math.max(0, Math.cos(phL)) * 0.09;
-      _idleFootL.copy(a.seat).addScaledVector(ikRight, 0.39).addScaledVector(ikFwd, 0.14 + strideL);
+      _idleFootL.copy(a.seat).addScaledVector(ikRight, 0.36).addScaledVector(ikFwd, 0.14 + strideL);
       _idleFootL.y = groundY + 0.105 + liftL;
       _blendFootL.lerpVectors(a.footL, _idleFootL, reverseWalkBlend);
-      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.50 + strideL * 0.45).addScaledVector(ikRight, 0.44);
+      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.48 + strideL * 0.45).addScaledVector(ikRight, 0.36);
       ikPole.y -= 0.08;
       solveTwoBoneIK(leftUpLeg, leftLeg, leftFoot, _blendFootL, ikPole);
 
       const strideR = Math.sin(phR) * 0.22;
       const liftR = Math.max(0, Math.cos(phR)) * 0.09;
-      _idleFootR.copy(a.seat).addScaledVector(ikRight, -0.39).addScaledVector(ikFwd, 0.14 + strideR);
+      _idleFootR.copy(a.seat).addScaledVector(ikRight, -0.36).addScaledVector(ikFwd, 0.14 + strideR);
       _idleFootR.y = groundY + 0.105 + liftR;
       _blendFootR.lerpVectors(a.footR, _idleFootR, reverseWalkBlend);
-      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.50 + strideR * 0.45).addScaledVector(ikRight, -0.44);
+      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.48 + strideR * 0.45).addScaledVector(ikRight, -0.36);
       ikPole.y -= 0.08;
       solveTwoBoneIK(rightUpLeg, rightLeg, rightFoot, _blendFootR, ikPole);
     } else {
       if (idleFootDownBlend > 0.005) {
-        _idleFootL.copy(a.seat).addScaledVector(ikRight, 0.40).addScaledVector(ikFwd, 0.18);
+        _idleFootL.copy(a.seat).addScaledVector(ikRight, 0.36).addScaledVector(ikFwd, 0.16);
         _idleFootL.y = groundY + 0.105;
         _blendFootL.lerpVectors(a.footL, _idleFootL, idleFootDownBlend);
-        ikPole.copy(a.seat).addScaledVector(ikFwd, THREE.MathUtils.lerp(0.68, 0.50, idleFootDownBlend)).addScaledVector(ikRight, THREE.MathUtils.lerp(0.32, 0.44, idleFootDownBlend));
-        ikPole.y += THREE.MathUtils.lerp(0.08, -0.10, idleFootDownBlend);
+        ikPole.copy(a.seat).addScaledVector(ikFwd, THREE.MathUtils.lerp(0.56, 0.48, idleFootDownBlend)).addScaledVector(_bikeBankLeft, THREE.MathUtils.lerp(0.20, 0.36, idleFootDownBlend)).addScaledVector(_bikeBankUp, THREE.MathUtils.lerp(0.05, -0.09, idleFootDownBlend));
         solveTwoBoneIK(leftUpLeg, leftLeg, leftFoot, _blendFootL, ikPole);
       } else {
-        ikPole.copy(a.seat).addScaledVector(ikFwd, 0.68).addScaledVector(ikRight, 0.32);
-        ikPole.y += 0.08;
+        ikPole.copy(a.seat).addScaledVector(ikFwd, 0.56).addScaledVector(_bikeBankLeft, 0.20).addScaledVector(_bikeBankUp, 0.05);
         solveTwoBoneIK(leftUpLeg, leftLeg, leftFoot, a.footL, ikPole);
+        if (leftToe) {
+          _footFwdTgt.copy(a.footL).addScaledVector(ikFwd, 0.16).addScaledVector(_bikeBankUp, -0.03);
+          aimBoneTowardWorldPoint(leftFoot, leftToe, _footFwdTgt, 0.65);
+        }
       }
 
-      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.68).addScaledVector(ikRight, -0.32);
-      ikPole.y += 0.08;
+      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.56).addScaledVector(_bikeBankLeft, -0.20).addScaledVector(_bikeBankUp, 0.05);
       solveTwoBoneIK(rightUpLeg, rightLeg, rightFoot, a.footR, ikPole);
+      if (rightToe) {
+        _footFwdTgt.copy(a.footR).addScaledVector(ikFwd, 0.16).addScaledVector(_bikeBankUp, -0.03);
+        aimBoneTowardWorldPoint(rightFoot, rightToe, _footFwdTgt, 0.65);
+      }
     }
 
-    // 5. Exact turned-handlebar Arm IK + clavicle protraction + compact switch-resting thumbs!
+    // 5. Exact turned- & banked-handlebar Arm IK + natural switch-resting thumbs!
     const armExtra = solveBikeHandlebarArms(a.gripL, a.gripR, a.seat, h, fwdLean, torsoYaw, {
-      fwd: 0.14,
-      out: 0.38,
-      drop: 0.12,
+      fwd: 0.12,
+      out: 0.34,
+      drop: 0.14,
+      bankLeft: _bikeBankLeft,
+      bankUp: _bikeBankUp,
     });
 
     // 6. Keep head looking straight forward along the road (compensating torso forward lean & steering yaw in world space)
     const turnLook = THREE.MathUtils.clamp((bike.steerAngle || 0) * 0.22, -0.18, 0.18);
     const netPitch = fwdLean + armExtra.extraFwd;
     const netYaw = torsoYaw + armExtra.extraYaw;
-    applyWorldBoneDelta(neckBone, restNeckQ, h, -netPitch * 0.45, -netYaw * 0.45 + turnLook * 0.35, -leanRoll * 0.25);
-    applyWorldBoneDelta(headBone, restHeadQ, h, -netPitch * 0.50, -netYaw * 0.50 + turnLook * 0.65, -leanRoll * 0.30);
+    applyWorldBoneDelta(neckBone, restNeckQ, h, -netPitch * 0.45, -netYaw * 0.45 + turnLook * 0.35, -leanRoll * 0.28);
+    applyWorldBoneDelta(headBone, restHeadQ, h, -netPitch * 0.50, -netYaw * 0.50 + turnLook * 0.65, -leanRoll * 0.34);
   }
 
   function applyLedgeHangPose(lh) {

@@ -517,8 +517,8 @@ export const TIME_OF_DAY_PRESETS = {
     skySunGlow: 0xffb368,
     fogColor: 0xdccbb6,
     exposure: 1.06,
-    bloomStrength: 0.19,
-    bloomThreshold: 0.88,
+    bloomStrength: 0.09,
+    bloomThreshold: 1.12,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
@@ -540,8 +540,8 @@ export const TIME_OF_DAY_PRESETS = {
     skySunGlow: 0xffe4b8,
     fogColor: 0xcfe0ea,
     exposure: 1.04,
-    bloomStrength: 0.16,
-    bloomThreshold: 0.89,
+    bloomStrength: 0.07,
+    bloomThreshold: 1.14,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
@@ -905,14 +905,15 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     renderer.toneMappingExposure = quality === 'ultra' ? preset.exposure : Math.max(1.03, preset.exposure - 0.02);
 
     if (composerPasses?.bloom) {
+      const targetRadius = preset.isNight ? 0.48 : 0.28;
       if (quality === 'ultra') {
         composerPasses.bloom.strength = preset.bloomStrength;
-        composerPasses.bloom.radius = 0.52;
+        composerPasses.bloom.radius = targetRadius;
         composerPasses.bloom.threshold = preset.bloomThreshold;
       } else if (quality === 'high') {
         composerPasses.bloom.strength = preset.bloomStrength * 0.68;
-        composerPasses.bloom.radius = 0.40;
-        composerPasses.bloom.threshold = Math.min(0.92, preset.bloomThreshold + 0.03);
+        composerPasses.bloom.radius = Math.min(0.40, targetRadius);
+        composerPasses.bloom.threshold = Math.min(1.16, preset.bloomThreshold + 0.03);
       } else {
         composerPasses.bloom.strength = 0;
         composerPasses.bloom.threshold = preset.bloomThreshold;

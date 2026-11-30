@@ -711,6 +711,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
   const chunkCache = new Map();
   const activeChunkKeys = new Set();
   let lastStreamKey = '';
+  let lastShadowBucket = '';
 
   function buildChunk(ck) {
     const rawList = worldData.chunks?.[ck];
@@ -996,11 +997,31 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     const rad = qualityMode === 'low' ? 1 : 2;
     const maxDist = qualityMode === 'low' ? 280 : (qualityMode === 'medium' ? 380 : (qualityMode === 'high' ? 460 : 540));
     const maxDistSq = maxDist * maxDist;
-    const shadowCullDistSq = 250 * 250;
+    const shadowCullDistSq = 235 * 235;
 
     const streamKey = `${cx},${cz},${rad},${maxDist}`;
-    if (streamKey === lastStreamKey) return;
+    const shadowBucket = `${Math.floor(playerX / 48)},${Math.floor(playerZ / 48)}`;
+    if (streamKey === lastStreamKey) {
+      if (shadowBucket === lastShadowBucket) return;
+      lastShadowBucket = shadowBucket;
+      for (const ck of activeChunkKeys) {
+        const entry = chunkCache.get(ck);
+        if (!entry) continue;
+        const parts = ck.split(',');
+        const ncx = Number(parts[0]);
+        const ncz = Number(parts[1]);
+        const cDistSq = ((ncx + 0.5) * chunkSize - playerX) ** 2 + ((ncz + 0.5) * chunkSize - playerZ) ** 2;
+        const inShadowRange = cDistSq <= shadowCullDistSq;
+        const children = entry.group.children;
+        for (let i = 0; i < children.length; i++) {
+          const ch = children[i];
+          if (ch.userData?._canCastShadow && ch.castShadow !== inShadowRange) ch.castShadow = inShadowRange;
+        }
+      }
+      return;
+    }
     lastStreamKey = streamKey;
+    lastShadowBucket = shadowBucket;
 
     const nextKeys = new Set();
     for (let dx = -rad; dx <= rad; dx++) {
@@ -1115,6 +1136,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     if (isLow) setEnvironmentMap(null);
     else if (skySystem?.getEnvTexture) setEnvironmentMap(skySystem.getEnvTexture());
     lastStreamKey = ''; // Force chunk radius refresh on next update
+    lastShadowBucket = '';
   }
 
   return {
