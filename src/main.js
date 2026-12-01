@@ -173,13 +173,13 @@ function updateFxaaResolution() {
 }
 
 function setupPostProcessing() {
-  // Hardware WebGL2 2x MSAA HalfFloat target (crisp textures & smooth Retina fillrate + quarter-res Bloom for Ultra/Night!)
+  // Hardware WebGL2 4x MSAA HalfFloat HDR target (razor-sharp AAA edges on dedicated GPUs; 0 samples on software renderers)
   const composerRT = new THREE.WebGLRenderTarget(
     Math.max(1, window.innerWidth),
     Math.max(1, window.innerHeight),
     {
       type: THREE.HalfFloatType,
-      samples: renderer.capabilities.isWebGL2 ? 2 : 0,
+      samples: (renderer.capabilities.isWebGL2 && !isEarlySoftwareGpu) ? 4 : 0,
       stencilBuffer: false,
     }
   );
@@ -279,10 +279,11 @@ function cycleTimeOfDay() {
 timeToggleButton?.addEventListener('click', cycleTimeOfDay);
 
 function renderActiveScene() {
-  // Use crisp native WebGL2 MSAA direct rendering on High/Medium/Low (locked 60 FPS + sharpest character faces & fabrics);
-  // engage 4x-MSAA composer + quarter-res Bloom strictly in Ultra 4K or Night mode!
+  // Direct native WebGL2 rendering on Low Smooth / Medium / High-daylight (zero multi-pass overhead + sharpest 1:1 pixels);
+  // engage 4x-MSAA HDR EffectComposer + physically-based Bloom strictly in Ultra 4K or High Night mode on hardware GPUs!
   const useComposer = Boolean(
     !inStudio
+    && !softwareRendererDetected
     && composer
     && bloomPass
     && ((quality === 'ultra' || (quality === 'high' && timeOfDayId === 'night')) && bloomPass.strength > 0.02)
@@ -2118,18 +2119,22 @@ function applyQuality(nextQuality) {
   const isLow = quality === 'low';
   const isUltra = quality === 'ultra';
   const isHigh = quality === 'high';
-  // 4 Game-Style Presets: sharp QHD+ resolution with 60 FPS GPU fillrate balance across Low Smooth -> Ultra 4K
-  // ONLY Low Smooth uses dynamic CPU scaling on software renderers; Medium, High & Ultra 4K ALWAYS render at full 100%+ sharp resolution with real shadows & PBR!
+  // 4 Distinct Non-Mixed Presets:
+  // - Low Smooth: 100% native 1.0x crisp resolution (NEVER blurry <1.0 scaling!) + fast CPU/iGPU shaders for zero-GPU smooth play
+  // - Medium / High: balanced 1.0x–1.5x sharp PBR + real shadows & reflections
+  // - Ultra 4K: true dedicated-GPU AAA showcase (supersampled up to 2.0x / 3840px 4K, 4x MSAA HDR Bloom, 3072 soft shadows, 16x anisotropy & full clearcoat)
+  const maxUltraRatio = Math.min(2.0, 3840 / Math.max(1, window.innerWidth));
   const ratios = {
-    low: (softwareRendererDetected && !urlForcedQuality) ? 0.85 : Math.min(dpr, 1.0),
-    medium: Math.max(1.0, Math.min(dpr, 1.25)),
-    high: Math.max(1.0, Math.min(dpr, 1.45)),
-    ultra: Math.max(1.25, Math.min(dpr, 1.60)),
+    low: Math.min(dpr, 1.0),
+    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.25)),
+    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.1, Math.min(dpr, 1.50)),
+    ultra: softwareRendererDetected ? Math.max(1.0, Math.min(dpr, 1.25)) : Math.max(1.35, maxUltraRatio),
   };
-  const shadowSizes = { low: 1024, medium: 1536, high: 2048, ultra: 2048 };
+  const ultraShadowRes = (!softwareRendererDetected && (renderer.capabilities.maxTextureSize || 2048) >= 4096) ? 3072 : 2048;
+  const shadowSizes = { low: 1024, medium: 1536, high: 2048, ultra: ultraShadowRes };
   const useShadows = shadowsOverride === 'on'
     ? true
-    : (shadowsOverride === 'off' ? false : !(isLow && softwareRendererDetected));
+    : (shadowsOverride === 'off' ? false : !isLow);
   const activeRatio = ratios[quality] ?? ratios.high;
 
   renderer.setPixelRatio(activeRatio);
@@ -2235,7 +2240,7 @@ function applyQuality(nextQuality) {
       if (mat.userData._origClearcoat === undefined) {
         mat.userData._origClearcoat = mat.clearcoat || 0;
       }
-      const wantCC = (!isLow && isVeh) ? mat.userData._origClearcoat : 0;
+      const wantCC = isUltra ? mat.userData._origClearcoat : ((!isLow && isVeh) ? mat.userData._origClearcoat : 0);
       if (mat.clearcoat !== wantCC) {
         mat.clearcoat = wantCC;
         mat.needsUpdate = true;
@@ -2243,8 +2248,9 @@ function applyQuality(nextQuality) {
     }
   });
 
-  sceneMaterials?.setQualityMode?.(quality, isLow && softwareRendererDetected && !urlForcedQuality);
-  environment?.setQualityMode?.(quality);
+  const lowCpuFast = isLow && softwareRendererDetected;
+  sceneMaterials?.setQualityMode?.(quality, lowCpuFast);
+  environment?.setQualityMode?.(quality, lowCpuFast);
   environment?.tower?.setQualityMode?.(quality);
   environment?.city?.refreshActiveChunks?.(playerPos.x, playerPos.z, quality);
   if (Object.keys(characterActors).length) {
@@ -2361,6 +2367,13 @@ function getActiveLiftTower() {
   }
   if (environment?.landmarks?.judgeCourt?.isInTowerFootprint?.(playerPos, 6.0)) {
     return environment.landmarks.judgeCourt;
+  }
+  const royalLift = environment?.landmarks?.royalMore?.getActiveLiftController?.(playerPos);
+  if (royalLift) {
+    return royalLift;
+  }
+  if (environment?.landmarks?.royalMore?.liftController?.isInTowerFootprint?.(playerPos, 3.0)) {
+    return environment.landmarks.royalMore.liftController;
   }
   if (environment?.altapoleTower?.isInTowerFootprint?.(playerPos, 10.0)) {
     return environment.altapoleTower;
@@ -3459,7 +3472,7 @@ function handleDoorInteraction(allowClimbFallback = false) {
     return true;
   }
   const nearSeat = findNearestSeat(playerPos);
-  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
+  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
   if (nearSeat && (!hasDoorOrLiftPrompt || nearSeat.dist < 1.25)) {
     sitOnSeat(nearSeat);
     return true;
@@ -3473,6 +3486,12 @@ function handleDoorInteraction(allowClimbFallback = false) {
   const judgeRes = environment?.landmarks?.judgeCourt?.interact?.(playerPos);
   if (judgeRes) {
     if (judgeRes === 'open_lift_keypad') openLiftKeypad();
+    syncHUDButtons(false, true);
+    return true;
+  }
+  const royalRes = environment?.landmarks?.royalMore?.interact?.(playerPos);
+  if (royalRes) {
+    if (royalRes === 'open_lift_keypad') openLiftKeypad();
     syncHUDButtons(false, true);
     return true;
   }
@@ -6180,6 +6199,12 @@ function computeGroundHeight(pos, isGroundedOverride = grounded, velYOverride = 
     if (typeof aliaY === 'number' && aliaY > 0) return aliaY;
   }
 
+  // --- HOTEL ROYAL INTERNATIONAL (ROYAL MORE · 3-STORY PODIUM + 10-STORY TOWER + STAIRS + LIFT) ---
+  if (pos.x >= -796.0 && pos.x <= -728.0 && pos.z >= -350.0 && pos.z <= -288.0) {
+    const royalY = environment?.landmarks?.royalMore?.getGroundHeight?.(pos, isGroundedOverride, velYOverride);
+    if (typeof royalY === 'number' && royalY > 0) return royalY;
+  }
+
   // --- SK ARSHAN ALIF TOWER (35 Haji Mohsin Road) ---
   const inSkArshanZone = pos.x >= -19.85 && pos.x <= -2.85 && pos.z >= 14.28 && pos.z <= 28.55;
   if (inSkArshanZone) {
@@ -6759,7 +6784,7 @@ function updateHUDPrompt(force = true) {
           ? '🔴 ON AIR · কথা বলুন (ইকো চালু) — [M] মাইক বন্ধ করুন'
           : '🎙️ [M] প্রিন্সিপালের মাইক অন করুন (পুরো আলিয়া মাদ্রাসায় ইকো শোনা যাবে)')
         : null;
-      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
+      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
       if (micPrompt) {
         promptText = micPrompt;
       } else if (carPrompt && !doorOrLiftPrompt && !nearSeat) {
@@ -7509,6 +7534,12 @@ function updateMovement(delta) {
             verticalVelocity = 0;
           }
         }
+      } else {
+        const royalMaxEyeY = environment?.landmarks?.royalMore?.getHotelRoyalCeiling?.(playerPos, groundY);
+        if (typeof royalMaxEyeY === 'number' && playerPos.y > royalMaxEyeY) {
+          playerPos.y = royalMaxEyeY;
+          verticalVelocity = 0;
+        }
       }
     }
     if (playerPos.y > airPeakY) airPeakY = playerPos.y;
@@ -7547,6 +7578,7 @@ function updateMovement(delta) {
     || Boolean(environment?.altapoleGoli?.isInsideAnyRoom?.(playerPos))
     || Boolean(environment?.landmarks?.circuitHouse?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.judgeCourt?.isInsideBuilding?.(playerPos))
+    || Boolean(environment?.landmarks?.royalMore?.isInsideHotelRoyal?.(playerPos))
     || Boolean(environment?.landmarks?.aliaMadrasah?.isInsideModelMosque?.(playerPos))
     || Boolean(environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('KDA AVENUE'));
 

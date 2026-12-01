@@ -1319,12 +1319,27 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     }
   }
 
-  function setQualityMode(qualityMode = 'high') {
+  function setQualityMode(qualityMode = 'high', softwareFast = false) {
     const isLow = qualityMode === 'low';
-    const envMult = qualityMode === 'ultra' ? 2.15 : (qualityMode === 'high' ? 1.85 : (isLow ? 0.0 : 1.35));
+    const isUltra = qualityMode === 'ultra';
+    const envMult = isUltra ? 2.25 : (qualityMode === 'high' ? 1.85 : (isLow ? 0.0 : 1.35));
     curtainMat.envMapIntensity = envMult;
     residentialMat.envMapIntensity = envMult * 0.86;
     shopMat.envMapIntensity = envMult * 0.76;
+    // Skip per-pixel roughnessMap sampling in Low Smooth for fast CPU/iGPU fillrate; restore in Medium/High/Ultra 4K
+    for (const m of [curtainMat, residentialMat, shopMat]) {
+      if (m.userData._origRoughMap === undefined) m.userData._origRoughMap = m.roughnessMap || null;
+      const wantRough = (isLow || softwareFast) ? null : m.userData._origRoughMap;
+      if (m.roughnessMap !== wantRough) {
+        m.roughnessMap = wantRough;
+        m.needsUpdate = true;
+      }
+      const nextAniso = softwareFast ? 1 : (isLow ? 2 : (isUltra ? 16 : 8));
+      if (m.map && m.map.anisotropy !== nextAniso) {
+        m.map.anisotropy = nextAniso;
+        m.map.needsUpdate = true;
+      }
+    }
     if (isLow) setEnvironmentMap(null);
     else if (skySystem?.getEnvTexture) setEnvironmentMap(skySystem.getEnvTexture());
     lastStreamKey = ''; // Force chunk radius refresh on next update

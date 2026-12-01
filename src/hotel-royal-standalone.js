@@ -823,7 +823,7 @@ function addArchitecturalWindowBay(parent, mats, pos, width, height, rotY = 0, w
  * MAIN STANDALONE BUILDER: buildHotelRoyalStandalone3D()
  * ========================================================================== */
 
-export function buildHotelRoyalStandalone3D() {
+export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
   const root = new THREE.Group();
   root.name = 'HotelRoyalInternational_Khulna_2026_Photorealistic';
 
@@ -977,7 +977,16 @@ export function buildHotelRoyalStandalone3D() {
   /* ==========================================================================
    * 1. EXTERIOR FORECOURT, STONE CASCADING FOUNTAIN, ACCORDION GATE & HERLAN SHOWROOM
    * ======================================================================== */
-  box(exteriorG, [54.0, 0.16, 60.0], [-2.0, -0.08, -5.0], mats.paver, { uvScale: 10.0, castShadow: false });
+  if (inWorld) {
+    // Exact road-respecting compound & semicircular forecourt paver deck (flush with 0.16m Royal More sidewalks, zero road overlap!)
+    box(exteriorG, [30.2, 0.16, 26.2], [-1.6, 0.08, 2.8], mats.paver, { uvScale: 6.5, castShadow: false });
+    box(exteriorG, [23.2, 0.16, 18.8], [-5.2, 0.08, -18.8], mats.paver, { uvScale: 5.0, castShadow: false });
+    // Smooth sloped entrance driveway apron meeting Royal More asphalt cleanly at z = +16.3
+    const rampMesh = box(exteriorG, [10.4, 0.12, 1.2], [0.0, 0.05, 16.2], mats.paver, { uvScale: 2.2, castShadow: false });
+    rampMesh.rotation.x = 0.11;
+  } else {
+    box(exteriorG, [54.0, 0.16, 60.0], [-2.0, -0.08, -5.0], mats.paver, { uvScale: 10.0, castShadow: false });
+  }
 
   box(exteriorG, [6.2, 1.45, 1.4], [-7.4, 0.72, 13.8], mats.stoneWall, { uvScale: 2.0 });
   box(exteriorG, [5.6, 0.52, 1.15], [-7.4, 0.26, 14.9], mats.stoneWall);
@@ -993,14 +1002,70 @@ export function buildHotelRoyalStandalone3D() {
     cylinder(exteriorG, 0.11, 0.11, 0.22, [bx, 0.46, 12.6], mats.crispWhite, 8);
   }
 
-  box(exteriorG, [5.8, 3.85, 5.2], [-13.6, 1.92, 11.2], mats.herlanRed);
-  const herlanTex = makeSignPlateTex('HERLAN', 'NEW YORK · AUTHENTIC COSMETICS', '#dc2626', '#ffffff');
-  const herlanSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 1.25),
-    new THREE.MeshBasicMaterial({ map: herlanTex }),
-  );
-  herlanSign.position.set(-13.6, 3.15, 13.84);
-  exteriorG.add(herlanSign);
+  // Authentic 2024 HERLAN (A-33 KDA Avenue) Recessed Glass & Brushed Crimson ACP Showroom (Matches S03 & U01!)
+  {
+    const hG = new THREE.Group();
+    hG.position.set(-13.6, 0, 11.2);
+    exteriorG.add(hG);
+    const acpCrimson = new THREE.MeshStandardMaterial({ color: 0xa8181e, roughness: 0.34, metalness: 0.22 });
+    const darkMullion = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.38, metalness: 0.65 });
+    // Rear & side shell + top ACP fascia header + twin side pillar fins ("HERLAN")
+    box(hG, [5.8, 3.82, 4.5], [0, 1.91, -0.35], mats.slateWall);
+    box(hG, [5.88, 1.18, 0.75], [0, 3.24, 2.22], acpCrimson);
+    box(hG, [0.46, 2.68, 0.52], [-2.71, 1.34, 2.28], acpCrimson);
+    box(hG, [0.46, 2.68, 0.52], [2.71, 1.34, 2.28], acpCrimson);
+    // Recessed dark glass storefront + warm cosmetics display interior
+    const dispC = document.createElement('canvas');
+    dispC.width = 512; dispC.height = 256;
+    const dctx = dispC.getContext('2d');
+    dctx.fillStyle = '#1b1114'; dctx.fillRect(0, 0, 512, 256);
+    dctx.fillStyle = '#fff1f2'; dctx.fillRect(28, 36, 176, 188); dctx.fillRect(308, 36, 176, 188);
+    for (const sx of [28, 308]) {
+      for (let sy = 64; sy <= 196; sy += 42) {
+        dctx.fillStyle = '#e11d48'; dctx.fillRect(sx + 10, sy + 22, 156, 4);
+        for (let px = sx + 16; px < sx + 164; px += 22) {
+          dctx.fillStyle = ['#be123c', '#f43f5e', '#d97706', '#1e293b'][(px + sy) % 4];
+          dctx.fillRect(px, sy + 4, 12, 18);
+        }
+      }
+    }
+    dctx.fillStyle = '#0f172a'; dctx.fillRect(212, 28, 88, 224);
+    dctx.strokeStyle = '#94a3b8'; dctx.lineWidth = 4; dctx.strokeRect(214, 30, 84, 220);
+    const dispTex = new THREE.CanvasTexture(dispC);
+    dispTex.colorSpace = THREE.SRGBColorSpace;
+    const dispMat = new THREE.MeshStandardMaterial({ map: dispTex, emissive: 0xffe4e6, emissiveMap: dispTex, emissiveIntensity: 0.45, roughness: 0.18 });
+    box(hG, [4.92, 2.58, 0.08], [0, 1.32, 2.02], dispMat);
+    box(hG, [0.08, 2.60, 0.14], [-0.92, 1.32, 2.08], darkMullion);
+    box(hG, [0.08, 2.60, 0.14], [0.92, 1.32, 2.08], darkMullion);
+
+    // Backlit 3D White Letters on Brushed Crimson ACP Header (only letters glow at night, zero cartoon neon!)
+    const hc = document.createElement('canvas');
+    hc.width = 512; hc.height = 128;
+    const hctx = hc.getContext('2d');
+    const hg = hctx.createLinearGradient(0, 0, 0, 128);
+    hg.addColorStop(0, '#b91c1c'); hg.addColorStop(1, '#7f1d1d');
+    hctx.fillStyle = hg; hctx.fillRect(0, 0, 512, 128);
+    hctx.fillStyle = '#ffffff'; hctx.textAlign = 'center'; hctx.textBaseline = 'middle';
+    hctx.font = '800 58px "Manrope", "Segoe UI", sans-serif';
+    hctx.fillText('HERLAN', 256, 54);
+    hctx.fillStyle = '#fecdd3'; hctx.font = '600 19px "Manrope", sans-serif';
+    hctx.fillText('NEW YORK  ·  AUTHENTIC COSMETICS', 256, 98);
+    const ec = document.createElement('canvas');
+    ec.width = 512; ec.height = 128;
+    const ectx = ec.getContext('2d');
+    ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, 512, 128);
+    ectx.fillStyle = '#ffffff'; ectx.textAlign = 'center'; ectx.textBaseline = 'middle';
+    ectx.font = '800 58px "Manrope", "Segoe UI", sans-serif';
+    ectx.fillText('HERLAN', 256, 54);
+    ectx.fillStyle = '#fda4af'; ectx.font = '600 19px "Manrope", sans-serif';
+    ectx.fillText('NEW YORK  ·  AUTHENTIC COSMETICS', 256, 98);
+    const hMap = new THREE.CanvasTexture(hc); hMap.colorSpace = THREE.SRGBColorSpace;
+    const hEm = new THREE.CanvasTexture(ec);
+    const herlanMat = new THREE.MeshStandardMaterial({ map: hMap, emissive: 0xffffff, emissiveMap: hEm, emissiveIntensity: 0.85, roughness: 0.32, metalness: 0.16 });
+    const herlanSign = new THREE.Mesh(new THREE.PlaneGeometry(5.76, 1.12), herlanMat);
+    herlanSign.position.set(0, 3.24, 2.61);
+    hG.add(herlanSign);
+  }
 
   /* ==========================================================================
    * 2. HOLLOW 3-STORY CURVED BEIGE PODIUM SHELL (EXTERIOR + WALKABLE FLOORS)
@@ -1339,17 +1404,28 @@ export function buildHotelRoyalStandalone3D() {
       box(towerShellG, [0.28, 0.24, twD + 0.36], [twX1 + 0.08, fy, twCZ], mats.towerWhite);
     }
 
-    // 1) FRONT (+Z) WALL (x = -9.6..+5.8, width 15.4m above Podium) with 4 Real Recessed Windows
+    // 1) FRONT (+Z) WALL (x = -9.6..+5.8, width 15.4m above Podium) with 4 Real Recessed Windows (+ Walkable 4F Terrace Door at x = +1.7..+3.9!)
     if (f >= 3) {
-      box(towerShellG, [15.4, sillH, 0.34], [-1.9, fy + sillH * 0.5, twZ1], mats.towerTaupe);
+      if (f === 3) {
+        // Leave x = +1.7..+3.9 open down to floor slab (y = 11.65m) so player can walk out onto Podium Roof Terrace!
+        box(towerShellG, [11.3, sillH, 0.34], [-3.95, fy + sillH * 0.5, twZ1], mats.towerTaupe);
+        box(towerShellG, [1.9, sillH, 0.34], [4.85, fy + sillH * 0.5, twZ1], mats.towerTaupe);
+        box(towerShellG, [0.14, winH + sillH, 0.38], [1.7, fy + (winH + sillH) * 0.5, twZ1], mats.warmWood);
+        box(towerShellG, [0.14, winH + sillH, 0.38], [3.9, fy + (winH + sillH) * 0.5, twZ1], mats.warmWood);
+      } else {
+        box(towerShellG, [15.4, sillH, 0.34], [-1.9, fy + sillH * 0.5, twZ1], mats.towerTaupe);
+      }
       box(towerShellG, [15.4, headH, 0.34], [-1.9, nextY - headH * 0.5, twZ1], mats.towerTaupe);
       for (const [px0, px1] of [[-9.6, -8.5], [-5.9, -4.7], [-2.1, -0.9], [1.7, 2.9], [5.1, 5.8]]) {
+        if (f === 3 && px0 === 1.7) continue;
         box(towerShellG, [px1 - px0, winH, 0.34], [(px0 + px1) * 0.5, winCY, twZ1], mats.towerTaupe);
       }
       addArchitecturalWindowBay(towerShellG, mats, [-7.2, winCY, twZ1], 2.6, winH, 0, f % 2 === 1);
       addArchitecturalWindowBay(towerShellG, mats, [-3.4, winCY, twZ1], 2.6, winH, 0, false);
       addArchitecturalWindowBay(towerShellG, mats, [0.4, winCY, twZ1], 2.6, winH, 0, f % 2 === 0);
-      addArchitecturalWindowBay(towerShellG, mats, [4.0, winCY, twZ1], 2.2, winH, 0, false);
+      if (f !== 3) {
+        addArchitecturalWindowBay(towerShellG, mats, [4.0, winCY, twZ1], 2.2, winH, 0, false);
+      }
     }
 
     // 2) LEFT (-X, KDA AVENUE) WALL — Walkable Cantilevered Balconies on Floors 4–10
@@ -1688,6 +1764,7 @@ export function buildHotelRoyalStandalone3D() {
     interiorG,
     towerShellG,
     towerIntG,
+    mats,
     setCutaway(enabled) {
       exteriorG.visible = !enabled;
       towerShellG.visible = !enabled;
