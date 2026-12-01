@@ -271,8 +271,8 @@
                 <small>Switch live atmospheric sky and city lighting</small>
               </div>
               <div class="gta-pill-group" id="gta-time-group">
+                <button type="button" class="gta-pill" data-gta-time="daylight">🌤️ BSN Daylight</button>
                 <button type="button" class="gta-pill" data-gta-time="golden">☀️ Golden Hour</button>
-                <button type="button" class="gta-pill" data-gta-time="daylight">🌤️ Midday</button>
                 <button type="button" class="gta-pill" data-gta-time="sunset">🌇 Sunset</button>
                 <button type="button" class="gta-pill" data-gta-time="night">🌙 Night</button>
               </div>
@@ -434,6 +434,7 @@
               <div class="gta-ctrl-row"><span>Passenger Seat (Rickshaw / Van / Bike)</span><kbd>G · 1–4</kbd></div>
               <div class="gta-ctrl-row"><span>Cycle Driving Camera</span><kbd>V / B</kbd></div>
               <div class="gta-ctrl-row"><span>Horn / Headlights / Nitro</span><kbd>H · L · SHIFT</kbd></div>
+              <div class="gta-ctrl-row"><span>Police Wail / Yelp Horn</span><kbd>G · Y</kbd></div>
               <div class="gta-ctrl-row"><span>Spawn Vehicles (iFruit)</span><kbd>P</kbd></div>
             </div>
 
@@ -478,8 +479,17 @@
 
     <div id="walk-hud" class="walk-hud hidden">
       <div class="crosshair" aria-hidden="true"></div>
+      <div id="taka-wallet-hud" class="taka-wallet-hud" title="Khulna Taka Wallet · খান জাহান আলী সেতু টোল: ৳১০">
+        <span class="taka-sym">৳</span>
+        <strong id="taka-wallet-val">500</strong>
+        <span id="taka-wallet-delta" class="taka-wallet-delta hidden"></span>
+      </div>
       <div id="interact-prompt" class="interact-prompt hidden">Press [E] to Open Gate</div>
       <div id="car-hud" class="car-hud hidden">
+        <div id="police-siren-hud" class="police-siren-hud hidden" aria-label="Police Siren Controls">
+          <button id="police-yelp-btn" type="button" class="police-siren-btn yelp-btn" title="Police Yelp Horn [Y] (ওয়েলপ হর্ন)">📢 YELP [Y]</button>
+          <button id="police-wail-btn" type="button" class="police-siren-btn wail-btn" title="Toggle Police Wail Siren [G]">🚨 WAIL [G]</button>
+        </div>
         <div class="forza-gauge-wrap">
           <canvas id="forza-tacho-canvas" width="280" height="224"></canvas>
           <span id="car-speed" class="sr-only">0</span>
@@ -716,14 +726,21 @@
           <strong id="garage-health-pct">100%</strong>
         </div>
         <div class="garage-health-track"><div id="garage-health-fill"></div></div>
+        <div class="garage-dyno-grid" id="garage-dyno-stats">
+          <div class="garage-dyno-row"><span>Speed</span><div class="garage-dyno-track"><div id="garage-stat-speed-bar"></div></div><em id="garage-stat-speed-val">0 km/h</em></div>
+          <div class="garage-dyno-row"><span>Accel</span><div class="garage-dyno-track"><div id="garage-stat-accel-bar"></div></div><em id="garage-stat-accel-val">0%</em></div>
+          <div class="garage-dyno-row"><span>Braking</span><div class="garage-dyno-track"><div id="garage-stat-brake-bar"></div></div><em id="garage-stat-brake-val">0%</em></div>
+          <div class="garage-dyno-row"><span>Handling</span><div class="garage-dyno-track"><div id="garage-stat-handling-bar"></div></div><em id="garage-stat-handling-val">0%</em></div>
+        </div>
       </div>
 
       <div class="garage-scroll">
         <div class="garage-top-actions">
           <button id="garage-repair-btn" type="button" class="garage-repair-btn">
-            <span>🔧 Full Repair (মেরামত)</span>
+            <span>🔧 Repair</span>
             <small>100%</small>
           </button>
+          <button id="garage-rev-btn" type="button" class="garage-rev-btn" title="Rev engine & test exhaust sound">🔊 Rev</button>
           <button id="garage-reset-btn" type="button" class="garage-reset-btn" title="Restore all stock parts & paint">↺ Stock</button>
         </div>
 
@@ -750,16 +767,18 @@
             <button type="button" class="garage-swatch" data-color="#7c8798" style="background:#7c8798" title="Titanium Silver"></button>
             <input id="garage-paint-picker" type="color" value="#b91c1c" title="Custom Primary Color" />
           </div>
-          <div class="garage-sub-label">Trim / Belly Pan / Caliper Color</div>
-          <div class="garage-swatch-row" id="garage-accent-swatches">
-            <button type="button" class="garage-swatch" data-accent="#dc2626" style="background:#dc2626" title="Red Trim"></button>
-            <button type="button" class="garage-swatch" data-accent="#be185d" style="background:#be185d" title="Magenta Trim"></button>
-            <button type="button" class="garage-swatch" data-accent="#d4a024" style="background:#d4a024" title="Gold Trim"></button>
-            <button type="button" class="garage-swatch" data-accent="#0284c7" style="background:#0284c7" title="Blue Trim"></button>
-            <button type="button" class="garage-swatch" data-accent="#22c55e" style="background:#22c55e" title="Green Trim"></button>
-            <button type="button" class="garage-swatch" data-accent="#ffffff" style="background:#ffffff" title="White Trim"></button>
-            <button type="button" class="garage-swatch" data-accent="#111419" style="background:#111419" title="Black Trim"></button>
-            <input id="garage-accent-picker" type="color" value="#dc2626" title="Custom Accent Color" />
+          <div id="garage-accent-wrap">
+            <div class="garage-sub-label">Secondary Trim / Frame / Belly Pan</div>
+            <div class="garage-swatch-row" id="garage-accent-swatches">
+              <button type="button" class="garage-swatch" data-accent="#dc2626" style="background:#dc2626" title="Red Trim"></button>
+              <button type="button" class="garage-swatch" data-accent="#be185d" style="background:#be185d" title="Magenta Trim"></button>
+              <button type="button" class="garage-swatch" data-accent="#d4a024" style="background:#d4a024" title="Gold Trim"></button>
+              <button type="button" class="garage-swatch" data-accent="#0284c7" style="background:#0284c7" title="Blue Trim"></button>
+              <button type="button" class="garage-swatch" data-accent="#22c55e" style="background:#22c55e" title="Green Trim"></button>
+              <button type="button" class="garage-swatch" data-accent="#ffffff" style="background:#ffffff" title="White Trim"></button>
+              <button type="button" class="garage-swatch" data-accent="#111419" style="background:#111419" title="Black Trim"></button>
+              <input id="garage-accent-picker" type="color" value="#dc2626" title="Custom Accent Color" />
+            </div>
           </div>
         </div>
 
@@ -810,22 +829,55 @@
             <button type="button" class="garage-chip active" data-car-exhaust="stock">Stock</button>
             <button type="button" class="garage-chip" data-car-exhaust="dual_ti">Dual Titanium</button>
           </div>
+          <div id="garage-window-tint-wrap">
+            <div class="garage-sub-label">Window Tint (কালো গ্লাস)</div>
+            <div class="garage-chip-row" id="garage-window-tint-row">
+              <button type="button" class="garage-chip active" data-tint="stock">Clear</button>
+              <button type="button" class="garage-chip" data-tint="light">Light Smoke</button>
+              <button type="button" class="garage-chip" data-tint="dark">Dark Smoke</button>
+              <button type="button" class="garage-chip" data-tint="limo">Limo Black</button>
+            </div>
+          </div>
+          <div id="garage-plate-wrap">
+            <div class="garage-sub-label">License Plate (নাম্বার প্লেট)</div>
+            <div class="garage-chip-row" id="garage-plate-row">
+              <button type="button" class="garage-chip active" data-plate="stock">Stock</button>
+              <button type="button" class="garage-chip" data-plate="dhaka_metro">Dhaka Metro</button>
+              <button type="button" class="garage-chip" data-plate="vip_red">VIP Red</button>
+              <button type="button" class="garage-chip" data-plate="black_sport">Black</button>
+              <button type="button" class="garage-chip" data-plate="removed">Clean</button>
+            </div>
+          </div>
         </div>
 
         <div class="garage-group">
-          <div class="garage-group-title">🛞 WHEEL RIMS (রিম কালার)</div>
+          <div class="garage-group-title">🛞 WHEELS &amp; CALIPERS (রিম ও ব্রেক)</div>
           <div class="garage-swatch-row" id="garage-rim-swatches">
+            <button type="button" class="garage-chip" data-rim="">Stock</button>
             <button type="button" class="garage-swatch" data-rim="#dce7f3" style="background:#dce7f3" title="Alloy Silver"></button>
             <button type="button" class="garage-swatch" data-rim="#181b20" style="background:#181b20" title="Gloss Black"></button>
             <button type="button" class="garage-swatch" data-rim="#d9a441" style="background:#d9a441" title="Bronze Gold"></button>
             <button type="button" class="garage-swatch" data-rim="#f8fafc" style="background:#f8fafc" title="Racing White"></button>
             <button type="button" class="garage-swatch" data-rim="#dc2626" style="background:#dc2626" title="Red Sport"></button>
             <button type="button" class="garage-swatch" data-rim="#0284c7" style="background:#0284c7" title="Electric Blue"></button>
+            <input id="garage-rim-picker" type="color" value="#d9a441" title="Custom Rim Color" />
+          </div>
+          <div id="garage-caliper-wrap">
+            <div class="garage-sub-label">Brake Caliper Color</div>
+            <div class="garage-swatch-row" id="garage-caliper-swatches">
+              <button type="button" class="garage-chip active" data-caliper="">Stock</button>
+              <button type="button" class="garage-swatch" data-caliper="#dc2626" style="background:#dc2626" title="Brembo Red"></button>
+              <button type="button" class="garage-swatch" data-caliper="#d4a024" style="background:#d4a024" title="Gold Anodized"></button>
+              <button type="button" class="garage-swatch" data-caliper="#0284c7" style="background:#0284c7" title="BMW M Blue"></button>
+              <button type="button" class="garage-swatch" data-caliper="#22c55e" style="background:#22c55e" title="Acid Green"></button>
+              <button type="button" class="garage-swatch" data-caliper="#e2e8f0" style="background:#e2e8f0" title="Silver"></button>
+              <input id="garage-caliper-picker" type="color" value="#dc2626" title="Custom Caliper Color" />
+            </div>
           </div>
         </div>
 
         <div class="garage-group">
-          <div class="garage-group-title">⚡ ENGINE &amp; TURBO (পারফরম্যান্স)</div>
+          <div class="garage-group-title">⚡ ENGINE, TURBO &amp; BRAKES (পারফরম্যান্স)</div>
           <div class="garage-chip-row" id="garage-engine-row">
             <button type="button" class="garage-chip active" data-engine="0">Stock</button>
             <button type="button" class="garage-chip" data-engine="1">Street</button>
@@ -836,6 +888,13 @@
             <button type="button" class="garage-chip active" data-turbo="0">No Turbo</button>
             <button type="button" class="garage-chip" data-turbo="1">Turbo Stg 1</button>
             <button type="button" class="garage-chip" data-turbo="2">Twin Turbo</button>
+          </div>
+          <div class="garage-sub-label">Brake Kit</div>
+          <div class="garage-chip-row" id="garage-brake-row">
+            <button type="button" class="garage-chip active" data-brake="0">Stock</button>
+            <button type="button" class="garage-chip" data-brake="1">Street Pads</button>
+            <button type="button" class="garage-chip" data-brake="2">Sport Discs</button>
+            <button type="button" class="garage-chip" data-brake="3">Ceramic Race</button>
           </div>
         </div>
 
@@ -869,11 +928,13 @@
       </div>
 
       <div class="garage-cam-bar" id="garage-cam-row">
-        <span class="garage-cam-label">🎥 VIEW:</span>
-        <button type="button" class="garage-cam-btn active" data-garage-cam="threeQuarter">3/4 Full</button>
+        <span class="garage-cam-label">🎥</span>
+        <button type="button" class="garage-cam-btn active" data-garage-cam="threeQuarter">3/4</button>
         <button type="button" class="garage-cam-btn" data-garage-cam="side">Side</button>
-        <button type="button" class="garage-cam-btn" data-garage-cam="rear">Rear Tail</button>
+        <button type="button" class="garage-cam-btn" data-garage-cam="wheel">Wheels</button>
+        <button type="button" class="garage-cam-btn" data-garage-cam="rear">Rear</button>
         <button type="button" class="garage-cam-btn" data-garage-cam="front">Front</button>
+        <button type="button" class="garage-cam-btn" data-garage-cam="detail">Close</button>
       </div>
 
       <div class="garage-footer">

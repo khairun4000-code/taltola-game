@@ -261,6 +261,37 @@ kbd { display: inline-grid; min-width: 22px; height: 22px; place-items: center; 
 .walk-hud { position: fixed; z-index: 3; inset: 0; pointer-events: none; }
 .crosshair { position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; transform: translate(-50%, -50%); border: 1px solid #ffffffc4; border-radius: 50%; box-shadow: 0 1px 4px #000; }
 .interact-prompt { position: absolute; top: 58%; left: 50%; transform: translateX(-50%); padding: 8px 16px; border: 1px solid #d9ed9c80; border-radius: 999px; color: #f5f3eb; background: rgba(16, 26, 22, 0.90); font-size: 12px; font-weight: 600; pointer-events: auto; cursor: pointer; box-shadow: 0 6px 24px #0006; }
+.taka-wallet-hud {
+  position: fixed;
+  top: 40px;
+  right: 12px;
+  z-index: 44;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: rgba(10, 20, 16, 0.82);
+  backdrop-filter: blur(8px);
+  color: #ecfdf5;
+  font-family: 'Manrope', sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+.taka-wallet-hud .taka-sym {
+  color: #34d399;
+  font-size: 15px;
+}
+.taka-wallet-delta {
+  margin-left: 4px;
+  color: #fbbf24;
+  font-size: 12px;
+  font-weight: 700;
+}
 .emote-bar { position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: auto; max-width: 94vw; }
 .emote-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid #ffffff2e; border-radius: 999px; color: #f5f3eb; background: rgba(16, 26, 22, 0.86); cursor: pointer; font-size: 10px; font-weight: 500; transition: background .15s ease, border-color .15s ease; }
 .emote-pill:hover, .emote-pill.active { border-color: var(--lime); color: var(--ink); background: var(--lime); }
@@ -1001,6 +1032,44 @@ body.low-perf-ui * {
   align-items: center;
   margin: 0;
   background: transparent;
+}
+.police-siren-hud {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 6px;
+  pointer-events: auto;
+}
+.police-siren-hud.hidden {
+  display: none !important;
+}
+.police-siren-btn {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-family: 'Manrope', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #f8fafc;
+  background: rgba(11, 18, 34, 0.78);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.police-siren-btn:hover {
+  border-color: rgba(255, 255, 255, 0.72);
+}
+.police-siren-btn.yelp-btn.active {
+  background: rgba(220, 38, 38, 0.92);
+  border-color: #fca5a5;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.7);
+}
+.police-siren-btn.wail-btn.active {
+  background: rgba(29, 78, 216, 0.90);
+  border-color: #93c5fd;
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.65);
 }
 #forza-tacho-canvas {
   width: 230px;
@@ -2357,8 +2426,66 @@ body.freecam-active #damage-fx-overlay {
   background: rgba(20, 83, 45, 0.42);
   color: #dcfce7;
 }
-.garage-group.hidden { display: none; }
-#garage-paint-picker, #garage-accent-picker {
+.garage-group.hidden,
+#garage-accent-wrap.hidden,
+#garage-window-tint-wrap.hidden,
+#garage-plate-wrap.hidden,
+#garage-caliper-wrap.hidden { display: none; }
+.garage-part-btn.unavailable,
+.garage-chip.unavailable {
+  opacity: 0.36;
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.45);
+  color: #64748b;
+  cursor: not-allowed;
+}
+.garage-dyno-grid {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 8px;
+}
+.garage-dyno-row {
+  display: grid;
+  grid-template-columns: 46px 1fr auto;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  color: #cbd5e1;
+}
+.garage-dyno-row em {
+  font-style: normal;
+  font-weight: 700;
+  color: #fde047;
+  font-size: 8.5px;
+}
+.garage-dyno-track {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.garage-dyno-track > div {
+  height: 100%;
+  width: 50%;
+  background: linear-gradient(90deg, #38bdf8, #4ade80);
+  transition: width 0.22s ease;
+}
+.garage-rev-btn {
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  background: rgba(180, 83, 9, 0.55);
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.garage-rev-btn:hover { background: rgba(217, 119, 6, 0.78); }
+#garage-paint-picker,
+#garage-accent-picker,
+#garage-rim-picker,
+#garage-caliper-picker {
   width: 28px;
   height: 24px;
   border: none;

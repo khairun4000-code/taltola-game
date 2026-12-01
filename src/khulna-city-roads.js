@@ -295,6 +295,37 @@ function createDrainGrateTex() {
 }
 
 /**
+ * BSN V7.2 Red-and-White Striped Roadside Concrete Safety Bollard Texture
+ */
+function createBollardRedWhiteTex(maxAniso = 8) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const bands = [
+    ['#c81e1e', 0, 56],
+    ['#f1f5f9', 56, 112],
+    ['#c81e1e', 112, 168],
+    ['#f1f5f9', 168, 220],
+    ['#334155', 220, 256],
+  ];
+  for (const [col, y0, y1] of bands) {
+    ctx.fillStyle = col;
+    ctx.fillRect(0, y0, 64, y1 - y0);
+  }
+  // Subtle BSN highway dust & weathering near bottom
+  const rnd = seeded(7411);
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = rnd() > 0.48 ? 'rgba(30,25,20,0.14)' : 'rgba(255,255,255,0.08)';
+    ctx.fillRect(rnd() * 64, rnd() * 256, 2 + rnd() * 3, 2 + rnd() * 4);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+/**
  * Builds the unified Circuit-House-Maidan-Grade Road, Junction Apron, Zebra Crosswalk,
  * 3D Black-and-Yellow Striped Curb, 3D Raised Hex-Paver Sidewalk, and Storm-Drain System
  * across ALL 349 streets of Khulna City in only 8 merged static draw calls!
@@ -366,6 +397,39 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     metalness: 0.68,
     envMap: envTex,
     envMapIntensity: 0.85,
+  });
+
+  const bollardTex = createBollardRedWhiteTex(maxAniso);
+  const bollardMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: bollardTex,
+    roughness: 0.74,
+    metalness: 0.06,
+    envMap: envTex,
+    envMapIntensity: 0.42,
+  });
+
+  const medianSoilAndFoliageMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.86,
+    metalness: 0.02,
+    vertexColors: true,
+  });
+
+  const medianSteelPoleMat = new THREE.MeshStandardMaterial({
+    color: 0xb8c2cc,
+    roughness: 0.38,
+    metalness: 0.78,
+    envMap: envTex,
+    envMapIntensity: 1.05,
+  });
+
+  const medianLampHeadMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    emissive: 0xffe9ba,
+    emissiveIntensity: 0.22,
+    roughness: 0.24,
+    metalness: 0.12,
   });
 
   // 2. Spatial Grid of ALL Road Carriageways (cell = 24m) for instant intersection & curb-cut detection!
@@ -913,26 +977,365 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     };
   }
 
+  // 6. Build Authentic Google Khulna 3D Boulevard Central Medians (Yellow-Black Curbs + Median Shrubs + Dual-Arm Streetlights)
+  //    & BSN V7.2 Red-and-White Concrete Roadside Safety Bollards!
+  function buildKhulnaMediansAndBollards() {
+    const medCurbPos = [];
+    const medCurbNorm = [];
+    const medCurbUv = [];
+    const medCurbIdx = [];
+    let mcBase = 0;
+
+    const greenPos = [];
+    const greenNorm = [];
+    const greenCol = [];
+    const greenIdx = [];
+    let grBase = 0;
+
+    const polePos = [];
+    const poleNorm = [];
+    const poleIdx = [];
+    let plBase = 0;
+
+    const lampPos = [];
+    const lampNorm = [];
+    const lampIdx = [];
+    let lmBase = 0;
+
+    const bolPos = [];
+    const bolNorm = [];
+    const bolUv = [];
+    const bolIdx = [];
+    let blBase = 0;
+
+    const pushBoxSimple = (pArr, nArr, iArr, cArr, base, cx, cy, cz, sx, sy, sz, yaw, rgb = null) => {
+      const g = new THREE.BoxGeometry(sx, sy, sz);
+      if (yaw) g.rotateY(yaw);
+      g.translate(cx, cy, cz);
+      const gp = g.attributes.position;
+      const gn = g.attributes.normal;
+      const gi = g.index;
+      for (let i = 0; i < gp.count; i++) {
+        pArr.push(gp.getX(i), gp.getY(i), gp.getZ(i));
+        nArr.push(gn.getX(i), gn.getY(i), gn.getZ(i));
+        if (cArr && rgb) cArr.push(rgb[0], rgb[1], rgb[2]);
+      }
+      for (let i = 0; i < gi.count; i++) iArr.push(base + gi.getX(i));
+      const next = base + gp.count;
+      g.dispose();
+      return next;
+    };
+
+    const pushCylSimple = (pArr, nArr, uArr, iArr, cArr, base, cx, cy, cz, rTop, rBot, h, segs, rgb = null) => {
+      const g = new THREE.CylinderGeometry(rTop, rBot, h, segs);
+      g.translate(cx, cy, cz);
+      const gp = g.attributes.position;
+      const gn = g.attributes.normal;
+      const gu = g.attributes.uv;
+      const gi = g.index;
+      for (let i = 0; i < gp.count; i++) {
+        pArr.push(gp.getX(i), gp.getY(i), gp.getZ(i));
+        nArr.push(gn.getX(i), gn.getY(i), gn.getZ(i));
+        if (uArr) uArr.push(gu.getX(i), gu.getY(i));
+        if (cArr && rgb) cArr.push(rgb[0], rgb[1], rgb[2]);
+      }
+      for (let i = 0; i < gi.count; i++) iArr.push(base + gi.getX(i));
+      const next = base + gp.count;
+      g.dispose();
+      return next;
+    };
+
+    const pushCurbQuad = (p0, p1, p2, p3, nx, ny, nz, u0, v0, u1, v1) => {
+      medCurbPos.push(
+        p0[0], p0[1], p0[2],
+        p1[0], p1[1], p1[2],
+        p2[0], p2[1], p2[2],
+        p3[0], p3[1], p3[2]
+      );
+      for (let k = 0; k < 4; k++) medCurbNorm.push(nx, ny, nz);
+      medCurbUv.push(u0, v0, u1, v0, u1, v1, u0, v1);
+      medCurbIdx.push(mcBase, mcBase + 1, mcBase + 2, mcBase, mcBase + 2, mcBase + 3);
+      mcBase += 4;
+    };
+
+    const isNearCrossStreetOrJunction = (px, pz, selfYaw) => {
+      if (px > 1066) return true; // Keep Rupsha Ferry approach turn completely open
+      const gx = Math.floor(px / cellSize);
+      const gz = Math.floor(pz / cellSize);
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const list = roadSegGrid.get(`${gx + dx},${gz + dz}`);
+          if (!list) continue;
+          for (let i = 0; i < list.length; i++) {
+            const s = list[i];
+            const sYaw = Math.atan2(s.bx - s.ax, s.bz - s.az);
+            const cosDiff = Math.abs(Math.cos(selfYaw - sYaw));
+            if (cosDiff < 0.78) {
+              const clearR = s.halfW + 3.8;
+              if (pointToSegDistSq(px, pz, s.ax, s.az, s.bx, s.bz) < clearR * clearR) return true;
+            }
+          }
+        }
+      }
+      for (const node of nodeDegreeMap.values()) {
+        if (node.count >= 3) {
+          const d2 = (px - node.x) * (px - node.x) + (pz - node.z) * (pz - node.z);
+          if (d2 < 14.5 * 14.5) return true;
+        }
+      }
+      return false;
+    };
+
+    // Find parallel twin arterial segment (if dual carriageway in OSM) so median sits cleanly BETWEEN the two carriageways!
+    const findParallelTwinMidpoint = (px, pz, selfRIdx, selfYaw) => {
+      const gx = Math.floor(px / cellSize);
+      const gz = Math.floor(pz / cellSize);
+      let bestTwin = null;
+      let bestDistSq = 14.0 * 14.0;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const list = roadSegGrid.get(`${gx + dx},${gz + dz}`);
+          if (!list) continue;
+          for (let i = 0; i < list.length; i++) {
+            const s = list[i];
+            if (s.rIdx === selfRIdx || s.tier > 0) continue;
+            const sYaw = Math.atan2(s.bx - s.ax, s.bz - s.az);
+            if (Math.abs(Math.cos(selfYaw - sYaw)) < 0.90) continue;
+            const vx = s.bx - s.ax;
+            const vz = s.bz - s.az;
+            const l2 = vx * vx + vz * vz;
+            if (l2 < 1e-4) continue;
+            const t = Math.max(0, Math.min(1, ((px - s.ax) * vx + (pz - s.az) * vz) / l2));
+            const cx = s.ax + vx * t;
+            const cz = s.az + vz * t;
+            const d2 = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
+            if (d2 >= 1.8 * 1.8 && d2 < bestDistSq) {
+              bestDistSq = d2;
+              bestTwin = { rIdx: s.rIdx, mx: (px + cx) * 0.5, mz: (pz + cz) * 0.5 };
+            }
+          }
+        }
+      }
+      return bestTwin;
+    };
+
+    const MED_H = 0.22;
+    const MED_HALF_W = 0.44;
+    const rnd = seeded(88421);
+    let lampAccum = 0;
+    let shrubAccum = 0;
+
+    for (let rIdx = 0; rIdx < worldData.roads.length; rIdx++) {
+      const r = worldData.roads[rIdx];
+      const isCandidateBoulevard = (r.t === 0 && (r.w || 0) >= 10.5) || (r.t === 1 && (r.w || 0) >= 10.8);
+      if (!isCandidateBoulevard) continue;
+      const pts = r.p;
+      if (!pts || pts.length < 4) continue;
+
+      let runDist = 0;
+      for (let i = 0; i < pts.length - 2; i += 2) {
+        const x0 = pts[i];
+        const z0 = pts[i + 1];
+        const x1 = pts[i + 2];
+        const z1 = pts[i + 3];
+        const dx = x1 - x0;
+        const dz = z1 - z0;
+        const segLen = Math.hypot(dx, dz);
+        if (segLen < 4.0) continue;
+
+        const yaw = Math.atan2(dx, dz);
+        const steps = Math.max(1, Math.ceil(segLen / 3.5));
+        const stepLen = segLen / steps;
+
+        for (let s = 0; s < steps; s++) {
+          const t0 = s / steps;
+          const t1 = (s + 1) / steps;
+          const tm = (s + 0.5) / steps;
+          let mx = x0 + dx * tm;
+          let mz = z0 + dz * tm;
+
+          const twin = findParallelTwinMidpoint(mx, mz, rIdx, yaw);
+          if (twin && twin.rIdx < rIdx) {
+            // Only build once per twin dual-carriageway pair
+            runDist += stepLen;
+            continue;
+          }
+
+          let ax = x0 + dx * t0;
+          let az = z0 + dz * t0;
+          let bx = x0 + dx * t1;
+          let bz = z0 + dz * t1;
+
+          if (twin) {
+            const shiftX = twin.mx - mx;
+            const shiftZ = twin.mz - mz;
+            mx = twin.mx;
+            mz = twin.mz;
+            ax += shiftX;
+            az += shiftZ;
+            bx += shiftX;
+            bz += shiftZ;
+          } else if ((r.w || 0) < 10.8) {
+            runDist += stepLen;
+            continue;
+          }
+
+          if (
+            isInsideCustomRoadZone(mx, mz, r.n)
+            || isInsideCustomSidewalkZone(mx, mz)
+            || isNearCrossStreetOrJunction(mx, mz, yaw)
+          ) {
+            runDist += stepLen;
+            continue;
+          }
+
+          const dirX = dx / segLen;
+          const dirZ = dz / segLen;
+          const perpX = -dirZ;
+          const perpZ = dirX;
+          const cv0 = runDist / 0.96;
+          const cv1 = (runDist + stepLen) / 0.96;
+
+          const l0 = [ax - perpX * MED_HALF_W, MED_H, az - perpZ * MED_HALF_W];
+          const r0 = [ax + perpX * MED_HALF_W, MED_H, az + perpZ * MED_HALF_W];
+          const r1 = [bx + perpX * MED_HALF_W, MED_H, bz + perpZ * MED_HALF_W];
+          const l1 = [bx - perpX * MED_HALF_W, MED_H, bz - perpZ * MED_HALF_W];
+
+          // Top yellow-black striped median slab + left/right vertical risers
+          pushCurbQuad(l0, r0, r1, l1, 0, 1, 0, 0, cv0, 1, cv1);
+          pushCurbQuad(
+            [l1[0], -0.02, l1[2]], [l1[0], MED_H, l1[2]], [l0[0], MED_H, l0[2]], [l0[0], -0.02, l0[2]],
+            -perpX, 0, -perpZ, cv1, 1, cv0, 0
+          );
+          pushCurbQuad(
+            [r0[0], -0.02, r0[2]], [r0[0], MED_H, r0[2]], [r1[0], MED_H, r1[2]], [r1[0], -0.02, r1[2]],
+            perpX, 0, perpZ, cv0, 0, cv1, 1
+          );
+
+          // Inner dark planter soil strip
+          grBase = pushBoxSimple(
+            greenPos, greenNorm, greenIdx, greenCol, grBase,
+            mx, MED_H + 0.018, mz, MED_HALF_W * 1.28, 0.036, stepLen * 0.96, yaw,
+            [0.24, 0.19, 0.14]
+          );
+
+          // Trimmed tropical Khulna boulevard median shrubs & ornamental bushes
+          shrubAccum += stepLen;
+          if (shrubAccum >= 3.4) {
+            shrubAccum = 0;
+            const shH = 0.58 + rnd() * 0.34;
+            const shR = 0.28 + rnd() * 0.09;
+            const isFlowering = rnd() > 0.78;
+            const leafRgb = isFlowering ? [0.76, 0.24, 0.15] : [0.18 + rnd() * 0.07, 0.44 + rnd() * 0.12, 0.16 + rnd() * 0.05];
+            grBase = pushCylSimple(
+              greenPos, greenNorm, null, greenIdx, greenCol, grBase,
+              mx, MED_H + shH * 0.52, mz, shR * 0.78, shR, shH, 7, leafRgb
+            );
+          }
+
+          // Galvanized Dual-Arm Khulna Highway Streetlights along boulevard median (~every 28m)
+          lampAccum += stepLen;
+          if (lampAccum >= 28.0) {
+            lampAccum = 0;
+            const poleH = 8.4;
+            plBase = pushCylSimple(
+              polePos, poleNorm, null, poleIdx, null, plBase,
+              mx, MED_H + poleH * 0.5, mz, 0.075, 0.135, poleH, 8
+            );
+            // Cross-bracket arms spanning left & right carriageways
+            plBase = pushBoxSimple(
+              polePos, poleNorm, poleIdx, null, plBase,
+              mx, MED_H + poleH - 0.12, mz, 3.10, 0.09, 0.09, yaw
+            );
+            for (const sgn of [-1, 1]) {
+              const lx = mx + perpX * (1.48 * sgn);
+              const lz = mz + perpZ * (1.48 * sgn);
+              plBase = pushBoxSimple(
+                polePos, poleNorm, poleIdx, null, plBase,
+                lx, MED_H + poleH - 0.08, lz, 0.52, 0.09, 0.26, yaw
+              );
+              lmBase = pushBoxSimple(
+                lampPos, lampNorm, lampIdx, null, lmBase,
+                lx, MED_H + poleH - 0.14, lz, 0.42, 0.035, 0.19, yaw
+              );
+            }
+          }
+
+          runDist += stepLen;
+        }
+      }
+    }
+
+    // BSN V7.2 Red-and-White Concrete Roadside Safety Bollards along major avenue junction corners
+    for (const node of nodeDegreeMap.values()) {
+      if (node.minTier > 1 || node.count < 3 || node.yaws.length === 0) continue;
+      if (isInsideCustomRoadZone(node.x, node.z, '') || isInsideCustomSidewalkZone(node.x, node.z)) continue;
+      const yaw = node.yaws[0];
+      const dirX = Math.sin(yaw);
+      const dirZ = Math.cos(yaw);
+      const perpX = Math.cos(yaw);
+      const perpZ = -Math.sin(yaw);
+      const outerOff = node.maxHalfW + CURB_W + 0.22;
+      for (const side of [-1, 1]) {
+        for (let b = 0; b < 4; b++) {
+          const distAlong = node.maxHalfW + 3.6 + b * 1.85;
+          const bx = node.x + dirX * distAlong + perpX * (outerOff * side);
+          const bz = node.z + dirZ * distAlong + perpZ * (outerOff * side);
+          if (isInsideCustomSidewalkZone(bx, bz) || isPointInOtherRoadCarriageway(bx, bz, -1, 0.5)) continue;
+          blBase = pushCylSimple(
+            bolPos, bolNorm, bolUv, bolIdx, null, blBase,
+            bx, FOOTPATH_TOP_Y + 0.39, bz, 0.105, 0.118, 0.78, 8
+          );
+        }
+      }
+    }
+
+    const makeGeo = (p, n, u, c, idx) => {
+      if (!idx.length) return null;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+      if (u) g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+      if (c) g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+      g.setIndex(idx);
+      return g;
+    };
+
+    return {
+      medCurbGeo: makeGeo(medCurbPos, medCurbNorm, medCurbUv, null, medCurbIdx),
+      medGreenGeo: makeGeo(greenPos, greenNorm, null, greenCol, greenIdx),
+      medPoleGeo: makeGeo(polePos, poleNorm, null, null, poleIdx),
+      medLampGeo: makeGeo(lampPos, lampNorm, null, null, lampIdx),
+      bollardGeo: makeGeo(bolPos, bolNorm, bolUv, null, bolIdx),
+    };
+  }
+
   const majorGeo = buildRibbonRoadGeo((r) => r.t <= 1, 0.001, 12.5);
   const midGeo = buildRibbonRoadGeo((r) => r.t === 2 || r.t === 3, 0.0, 11.0);
   const laneGeo = buildRibbonRoadGeo((r) => r.t >= 4, -0.001, 9.0);
   const { apronGeo, zebraGeo } = buildIntersectionsAndCrosswalks();
   const { footpathGeo, curbGeo, drainGeo } = build3DSidewalksAndCurbs();
+  const { medCurbGeo, medGreenGeo, medPoleGeo, medLampGeo, bollardGeo } = buildKhulnaMediansAndBollards();
 
-  for (const [geo, mat] of [
-    [majorGeo, roadMajorMat],
-    [midGeo, roadMidMat],
-    [laneGeo, roadLaneMat],
-    [apronGeo, junctionApronMat],
-    [zebraGeo, zebraMat],
-    [footpathGeo, hexPaverMat],
-    [curbGeo, curbStripedMat],
-    [drainGeo, drainGrateMat],
+  for (const [geo, mat, casts] of [
+    [majorGeo, roadMajorMat, false],
+    [midGeo, roadMidMat, false],
+    [laneGeo, roadLaneMat, false],
+    [apronGeo, junctionApronMat, false],
+    [zebraGeo, zebraMat, false],
+    [footpathGeo, hexPaverMat, false],
+    [curbGeo, curbStripedMat, false],
+    [drainGeo, drainGrateMat, false],
+    [medCurbGeo, curbStripedMat, false],
+    [medGreenGeo, medianSoilAndFoliageMat, true],
+    [medPoleGeo, medianSteelPoleMat, true],
+    [medLampGeo, medianLampHeadMat, false],
+    [bollardGeo, bollardMat, true],
   ]) {
     if (!geo) continue;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
-    mesh.castShadow = false;
+    mesh.castShadow = Boolean(casts);
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
     parentGroup.add(mesh);
@@ -975,14 +1378,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   function setQualityMode(qualityMode = 'high') {
     const isLow = qualityMode === 'low';
     const nextEnv = isLow ? null : (skySystem?.getEnvTexture?.() || null);
-    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, drainGrateMat]) {
+    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, drainGrateMat, bollardMat, medianSteelPoleMat]) {
       if (m.envMap !== nextEnv) {
         m.envMap = nextEnv;
         m.needsUpdate = true;
       }
     }
     const nextAniso = isLow ? 4 : (qualityMode === 'medium' ? Math.min(8, maxAniso) : maxAniso);
-    for (const t of [majorTex, midTex, laneTex, apronTex, hexPaverTex, curbStripedTex]) {
+    for (const t of [majorTex, midTex, laneTex, apronTex, hexPaverTex, curbStripedTex, bollardTex]) {
       if (t.anisotropy !== nextAniso) {
         t.anisotropy = nextAniso;
         t.needsUpdate = true;
@@ -990,13 +1393,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     }
   }
 
-  function setNightFactor() {
-    // Keep all asphalt streets dry & natural day or night (no rain puddle mirror reflection)
+  function setNightFactor(nightFactor = 0) {
+    const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
+    medianLampHeadMat.emissiveIntensity = 0.18 + nf * 2.15;
   }
 
   function setEnvironmentMap(envTex = null) {
     const nextEnv = envTex || null;
-    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, drainGrateMat]) {
+    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, drainGrateMat, bollardMat, medianSteelPoleMat]) {
       if (m.envMap !== nextEnv) {
         m.envMap = nextEnv;
         m.needsUpdate = true;

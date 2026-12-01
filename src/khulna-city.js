@@ -977,6 +977,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
   return {
     group,
     data: worldData,
+    bounds: worldData.meta?.bounds || [-985, 2240, -980, 1080],
     refreshActiveChunks,
     getGroundHeight: (pos) => cityRoads.getGroundHeight(pos),
     applyCityCollisions,

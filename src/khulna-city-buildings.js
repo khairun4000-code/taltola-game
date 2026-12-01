@@ -139,12 +139,18 @@ function createResidentialFacadeMaps() {
   rCtx.fillStyle = '#dedede'; // matte plaster (~0.87)
   rCtx.fillRect(0, 0, W, H);
 
-  // Subtle tropical weathering & plaster grain
+  // Subtle tropical weathering, concrete aggregate & monsoon damp patches
   const rnd = seeded(4411);
-  for (let i = 0; i < 1800; i++) {
-    const v = 215 + Math.floor(rnd() * 34);
-    dCtx.fillStyle = `rgba(${v},${v - 3},${v - 8},0.22)`;
-    dCtx.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 4, 2 + rnd() * 3);
+  for (let i = 0; i < 2400; i++) {
+    const v = 205 + Math.floor(rnd() * 40);
+    dCtx.fillStyle = `rgba(${v},${v - 4},${v - 9},0.24)`;
+    dCtx.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 5, 2 + rnd() * 4);
+  }
+  for (let s = 0; s < 55; s++) {
+    const sx = rnd() * W;
+    const sy = rnd() * H;
+    dCtx.fillStyle = `rgba(62, 58, 48, ${0.04 + rnd() * 0.07})`;
+    dCtx.fillRect(sx, sy, 3 + rnd() * 8, 18 + rnd() * 54);
   }
 
   const cols = 4;
@@ -167,10 +173,13 @@ function createResidentialFacadeMaps() {
       const ww = cellW - 40;
       const wh = cellH - 48;
 
-      // White concrete window sunshade (chajja) & sill
-      dCtx.fillStyle = '#d6cfc2';
+      // White concrete window sunshade (chajja) & sill + authentic tropical drip-stain underneath
+      dCtx.fillStyle = '#d4cdc0';
       dCtx.fillRect(wx - 6, wy - 7, ww + 12, 7);
       dCtx.fillRect(wx - 4, wy + wh, ww + 8, 5);
+      dCtx.fillStyle = 'rgba(48, 44, 36, 0.16)';
+      dCtx.fillRect(wx - 5, wy + wh + 5, 6, 12);
+      dCtx.fillRect(wx + ww - 1, wy + wh + 5, 6, 12);
 
       // Dark reflective sliding Thai-aluminum window glass
       const wGrad = dCtx.createLinearGradient(wx, wy, wx + ww, wy + wh);
@@ -218,11 +227,11 @@ function createResidentialFacadeMaps() {
 }
 
 /**
- * Generates a Ground-Floor Khulna Commercial Shopfront Atlas (4 shops wide)
- * with Bengali signboards & corrugated shutters/glass showrooms.
+ * Generates a Ground-Floor Khulna Commercial Shopfront Atlas (8 authentic Bangladeshi shops wide)
+ * with vivid Bengali flex signboards, corrugated steel shutters, and glass showrooms.
  */
 function createGroundShopAtlas() {
-  const W = 1024;
+  const W = 2048;
   const H = 256;
   const diffC = document.createElement('canvas');
   diffC.width = W;
@@ -240,10 +249,14 @@ function createGroundShopAtlas() {
   rCtx.fillRect(0, 0, W, H);
 
   const shops = [
-    { title: 'খুলনা ইলেকট্রনিক্স ও মোবাইল', sub: 'VISION · WALTON · SAMSUNG', bg: '#0f172a', acc: '#38bdf8', glass: true },
-    { title: 'সুন্দরবন মডেল ফার্মেসি', sub: '২৪ ঘণ্টা ঔষধ ও সার্জিক্যাল', bg: '#065f46', acc: '#fde047', glass: true },
-    { title: 'সাতক্ষীরা ঘোষ ডেয়ারি ও সুইটস', sub: 'খাঁটি মিষ্টি · দই · ঘি · খুলনা', bg: '#991b1b', acc: '#fef08a', glass: false },
-    { title: 'সিটি ব্যাংক ও এটিএম বুথ', sub: '24/7 ATM · ONLINE BANKING', bg: '#1e3a8a', acc: '#ffffff', glass: true },
+    { title: 'খুলনা ইলেকট্রনিক্স ও ওয়ালটন প্লাজা', sub: 'WALTON · VISION · SAMSUNG', bg: '#0f172a', acc: '#38bdf8', glass: true },
+    { title: 'সুন্দরবন মডেল ফার্মেসি', sub: '২৪ ঘণ্টা ঔষধ ও সার্জিক্যাল · খুলনা', bg: '#065f46', acc: '#fde047', glass: true },
+    { title: 'সাতক্ষীরা ঘোষ ডেয়ারি ও সুইটস', sub: 'খাঁটি মিষ্টি · দই · ঘি · সন্দেশ', bg: '#991b1b', acc: '#fef08a', glass: false },
+    { title: 'বিকাশ · নগদ ও টেলিকম পয়েন্ট', sub: 'bKash · Nagad · ফ্লেক্সিলোড ও সিম', bg: '#be185d', acc: '#fde047', glass: false },
+    { title: 'হোটেল রয়েল বিরিয়ানি ও রেস্তোরাঁ', sub: 'কাচ্চি · তেহারি · গ্রিল ও বাংলা খাবার', bg: '#7c2d12', acc: '#fed7aa', glass: true },
+    { title: 'ডাকবাংলা বস্ত্রালয় ও ফ্যাশন', sub: 'শাড়ি · থ্রি-পিস · পাঞ্জাবি · খুলনা', bg: '#1e3a8a', acc: '#facc15', glass: true },
+    { title: 'খুলনা হার্ডওয়্যার ও বার্জার পেইন্টস', sub: 'BERGER · রড · শাহ্ সিমেন্ট · টিন', bg: '#14532d', acc: '#86efac', glass: false },
+    { title: 'ইসলামী ব্যাংক এজেন্ট ও এটিএম', sub: '24/7 ATM · ONLINE BANKING', bg: '#0f3d2e', acc: '#ffffff', glass: true },
   ];
 
   const sw = W / shops.length;
@@ -318,18 +331,20 @@ function createGroundShopAtlas() {
   return { map, roughnessMap };
 }
 
-/** Rooftop Bengali Commercial Billboard Atlas (Shah Cement / Telecom / City Plaza) */
+/** Rooftop & BSN V7.2 Petrol-Pump / Highway Restaurant Bengali Signage Atlas (4 vertical slots) */
 function createRooftopBillboardTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
-  c.height = 256;
+  c.height = 512;
   const ctx = c.getContext('2d');
 
   const ads = [
     { bg: '#b91c1c', fg: '#ffffff', sub: '#fde047', t1: 'শাহ্ সিমেন্ট · নির্মাণে অবিচল', t2: 'SHAH CEMENT · KHULNA METRO' },
-    { bg: '#0369a1', fg: '#ffffff', sub: '#bae6fd', t1: 'খুলনা সিটি কমার্শিয়াল টাওয়ার', t2: 'DAKBANGLA · KDA AVENUE · KHULNA' },
+    { bg: '#0369a1', fg: '#ffffff', sub: '#bae6fd', t1: 'খুলনা সিটি কমার্শিয়াল টাওয়ার', t2: 'DAKBANGLA · SHIB BARI · KDA AVE' },
+    { bg: '#1d4ed8', fg: '#ffffff', sub: '#fde047', t1: 'অকটেন · পেট্রোল · ডিজেল', t2: 'খুলনা ফিলিং স্টেশন · ২৪ ঘণ্টা খোলা' },
+    { bg: '#831843', fg: '#ffffff', sub: '#fef08a', t1: 'খুলনা হাইওয়ে হোটেল অ্যান্ড রেস্তোরাঁ', t2: 'বিরিয়ানি · ভাত · মাছ · স্পেশাল চা' },
   ];
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 4; i++) {
     const y0 = i * 128;
     const a = ads[i];
     ctx.fillStyle = a.bg;
@@ -339,10 +354,10 @@ function createRooftopBillboardTexture() {
     ctx.strokeRect(6, y0 + 6, 500, 116);
     ctx.fillStyle = a.fg;
     ctx.textAlign = 'center';
-    ctx.font = 'bold 31px "Noto Sans Bengali", "Segoe UI", sans-serif';
+    ctx.font = 'bold 30px "Noto Sans Bengali", "Segoe UI", sans-serif';
     ctx.fillText(a.t1, 256, y0 + 56, 476);
     ctx.fillStyle = a.sub;
-    ctx.font = 'bold 19px sans-serif';
+    ctx.font = 'bold 19px "Noto Sans Bengali", sans-serif';
     ctx.fillText(a.t2, 256, y0 + 96, 476);
   }
   const tex = new THREE.CanvasTexture(c);
@@ -645,8 +660,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     if ((x + 716.8) ** 2 + (z + 291.8) ** 2 < (112 + pad) ** 2) return true;
     // 9. Satrasta More
     if ((x + 920.0) ** 2 + (z + 292.0) ** 2 < (112 + pad) ** 2) return true;
-    // 10. Rupsha Waterfront, Ferry Ghat & Khan Jahan Ali Bridge
+    // 10. Rupsha Waterfront, Ferry Ghat & Khan Jahan Ali Bridge (including West Climb Road [982..1050.5, z~758.5])
     if (x > 1048 - pad) return true;
+    if (x >= 976 - pad && pointToSegDistSq(x, z, 982.0, 760.5, 1050.5, 758.0) < (12.0 + pad) ** 2) return true;
 
     // 11. Custom Corridor Polyline Buffers
     for (let i = 0; i < heroCorridorSegs.length; i++) {
@@ -690,15 +706,16 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     return { minMargin, nearestMajorDistSq, nearestYaw };
   }
 
-  // Palette for Khulna plaster & glass buildings
+  // Grounded Khulna RCC stucco & weathered Bangladeshi plaster palette (Google Khulna + BSN V7.2)
   const resWallPalette = [
-    0xf5efe4, // Warm cream
-    0xebe2d0, // Sandstone beige
-    0xe5d0c1, // Soft terracotta peach
-    0xdce8e2, // Pale tropical mint
-    0xe2e8f0, // Crisp modern white-grey
-    0xf2e4ce, // Golden ochre cream
-    0xdbeafe, // Cool sky-white apartment
+    0xf3ece0, // Warm Bangladeshi cream stucco
+    0xe8dcc8, // Weathered sandstone beige
+    0xe6c8be, // Soft BSN highway terracotta-pink
+    0xdce5dd, // Pale tropical mint-sage
+    0xe1e5ea, // Weathered concrete off-white/grey
+    0xefe0c6, // Warm ochre cream
+    0xf6f3ec, // Chalk-white painted RCC
+    0xead3d7, // Faded rose-peach vernacular plaster
   ];
   const glassTowerPalette = [
     0xdbeafe, // Sapphire curtain tint
@@ -706,6 +723,21 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     0xe0f2fe, // Crisp sky-mirror glass tint
     0xe2e8f0, // Silver-blue corporate tower
   ];
+
+  function pushTelecomRooftopMast(trimList, cx, roofY, cz, h = 6.8) {
+    // BSN V7.2 & Google Khulna red-and-white striped rooftop cellular lattice mast
+    const bands = 4;
+    const segH = h / bands;
+    for (let b = 0; b < bands; b++) {
+      const rBot = 0.52 * (1 - (b / bands) * 0.62);
+      const rTop = 0.52 * (1 - ((b + 1) / bands) * 0.62);
+      const col = b % 2 === 0 ? 0xdc2626 : 0xf8fafc;
+      pushColoredCyl(trimList, rTop, rBot, segH, 4, cx, roofY + (b + 0.5) * segH, cz, col);
+    }
+    // Microwave dish & sector panel antennas at mast top
+    pushColoredBox(trimList, 0.22, 1.35, 0.22, cx + 0.28, roofY + h - 0.55, cz, 0, 0xf1f5f9);
+    pushColoredBox(trimList, 0.22, 1.35, 0.22, cx - 0.28, roofY + h - 0.55, cz, 0, 0xf1f5f9);
+  }
 
   // Cache of built chunks: chunkKey -> { group, colliders }
   const chunkCache = new Map();
@@ -734,6 +766,8 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     const [cxIdx, czIdx] = ck.split(',').map(Number);
     const rnd = seeded(((cxIdx + 50) * 73856093) ^ ((czIdx + 50) * 19349663));
     const placedCenters = [];
+    let chunkHasPetrolPump = false;
+    let chunkHasPylon = false;
 
     for (let i = 0; i < rawList.length; i++) {
       const item = rawList[i];
@@ -777,190 +811,348 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
       placedCenters.push({ x: bx, z: bz, rad: minSep });
 
       // Align street-front buildings cleanly with nearest road when close to an avenue
-      const nearAvenue = nearestMajorDistSq < 34 * 34;
+      const nearAvenue = nearestMajorDistSq < 36 * 36;
       const inCommercialCore = (
         (bx > -880 && bx < 120 && bz > -880 && bz < -360) // Dakbangla, Picture Palace, KDA Ave, Moylapota
         || (bx > -650 && bx < -120 && bz > -340 && bz < 320) // Sonadanga, Nirala, Babu Khan
       );
-      if (nearAvenue && rnd() < 0.65) {
+      if (nearAvenue && rnd() < 0.74) {
         rot = nearestYaw;
       }
 
-      // Determine authentic Khulna floor count & archetype
+      // Determine authentic Google Khulna floor count (3–8 story RCC urban vernacular)
       let floors = osmFloors;
       if (nearAvenue && inCommercialCore) {
-        floors = Math.max(floors, 4 + Math.floor(rnd() * 6)); // 4..9 story commercial avenues!
+        floors = Math.max(floors, 4 + Math.floor(rnd() * 5)); // 4..8 story commercial avenues
       } else if (nearAvenue) {
-        floors = Math.max(floors, 3 + Math.floor(rnd() * 4)); // 3..6 story main road buildings
+        floors = Math.max(floors, 3 + Math.floor(rnd() * 4)); // 3..6 story main road RCC buildings
       } else {
-        floors = Math.max(2, Math.min(7, floors + (rnd() > 0.62 ? 1 : 0)));
+        floors = Math.max(2, Math.min(7, floors + (rnd() > 0.64 ? 1 : 0)));
       }
 
       const floorH = 3.22;
       const plinthH = 0.36;
       const totalH = floors * floorH;
+      const cosR = Math.cos(rot);
+      const sinR = Math.sin(rot);
 
-      // Choose Archetype:
-      // 0 = Reflective Thai-Glass Curtain-Wall Commercial Tower / Hotel (like flyingcarsimulator.io & Khulna hotels)
-      // 1 = Street-Front Commercial Shop Building + Reflective Upper Apartments/Offices
-      // 2 = Khulna Mid-Rise Balcony Apartment with AC Units & Rooftop Water Tank
+      // Choose Authentic Khulna + BSN V7.2 Archetype:
+      // 3 = BSN V7.2 Bangladeshi Petrol Pump / Filling Station ("অকটেন · পেট্রোল · ডিজেল") with drive-through forecourt!
+      // 4 = BSN V7.2 Pink/Cream 2-Story Bangladeshi Highway Restaurant + Corrugated-Tin Tea Stall with Blue Tarp
+      // 0 = Modern Khulna Commercial Curtain-Wall Tower (kept realistic ~18% strictly in commercial avenues)
+      // 1 = Khulna Street-Front Ground-Floor Bengali Flex-Sign Shops + Upper RCC Apartments/Offices
+      // 2 = Khulna 3-8 Story RCC Balcony Apartment with Grilles, Split-ACs, Mumty & Water Tank
       let archetype = 2;
-      if ((floors >= 5 && (nearAvenue || osmStyle >= 4) && rnd() < 0.48) || (floors >= 7 && rnd() < 0.72)) {
+      if (nearAvenue && !chunkHasPetrolPump && bw >= 12.2 && bd >= 10.8 && rnd() < 0.24) {
+        archetype = 3;
+        chunkHasPetrolPump = true;
+      } else if (nearAvenue && !inCommercialCore && bw >= 9.0 && rnd() < 0.20) {
+        archetype = 4;
+      } else if (inCommercialCore && floors >= 6 && (nearAvenue || osmStyle >= 4) && rnd() < 0.22) {
         archetype = 0;
-      } else if (nearAvenue || (floors >= 3 && rnd() < 0.36)) {
+      } else if (nearAvenue || (floors >= 3 && rnd() < 0.44)) {
         archetype = 1;
       }
 
-      // Concrete foundation plinth
-      pushColoredBox(trimGeos, bw + 0.36, plinthH, bd + 0.36, bx, plinthH * 0.5, bz, rot, 0x94a3b8);
+      if (archetype === 3) {
+        // --- ARCHETYPE 3: BSN V7.2 BANGLADESHI PETROL PUMP / FILLING STATION ---
+        // Wide paved concrete forecourt apron flush near ground so cars & buses can drive right through!
+        pushColoredBox(trimGeos, bw + 0.8, 0.08, bd + 0.8, bx, 0.04, bz, rot, 0xcbd5e1);
 
-      if (archetype === 0) {
-        // --- ARCHETYPE 0: MODERN THAI-GLASS CURTAIN-WALL TOWER ---
-        const glassTint = glassTowerPalette[Math.floor(rnd() * glassTowerPalette.length)];
-        pushColoredBox(
-          curtainGeos,
-          bw,
-          totalH,
-          bd,
-          bx,
-          plinthH + totalH * 0.5,
-          bz,
-          rot,
-          glassTint,
-          1,
-          floors * 0.25
-        );
+        // High-clearance White & Royal-Blue Steel Canopy (5.15m clearance)
+        const canW = bw * 0.78;
+        const canD = bd * 0.56;
+        const canY = 5.15;
+        const canFrontOff = bd * 0.12;
+        const canCx = bx + canFrontOff * sinR;
+        const canCz = bz + canFrontOff * cosR;
 
-        // Corner ACP structural columns & architectural crown parapet
-        const cosR = Math.cos(rot);
-        const sinR = Math.sin(rot);
+        // Canopy fascia: crisp white lower soffit + royal blue BSN band + red accent trim
+        pushColoredBox(trimGeos, canW, 0.46, canD, canCx, canY, canCz, rot, 0xf8fafc);
+        pushColoredBox(trimGeos, canW + 0.16, 0.38, canD + 0.16, canCx, canY + 0.36, canCz, rot, 0x1d4ed8);
+        pushColoredBox(trimGeos, canW + 0.22, 0.12, canD + 0.22, canCx, canY + 0.60, canCz, rot, 0xdc2626);
+
+        // 4 canopy support columns + 2 raised concrete dispenser islands + Octane/Petrol/Diesel pumps
         for (const sx of [-1, 1]) {
+          const islLx = sx * (canW * 0.28);
+          const islLz = canFrontOff;
+          const islX = bx + islLx * cosR + islLz * sinR;
+          const islZ = bz - islLx * sinR + islLz * cosR;
+
+          // Concrete island curb
+          pushColoredBox(trimGeos, 1.15, 0.22, canD * 0.72, islX, 0.15, islZ, rot, 0xe2e8f0);
           for (const sz of [-1, 1]) {
-            const lx = sx * (bw * 0.5 - 0.18);
-            const lz = sz * (bd * 0.5 - 0.18);
-            const wx = bx + lx * cosR + lz * sinR;
-            const wz = bz - lx * sinR + lz * cosR;
-            pushColoredBox(trimGeos, 0.55, totalH + 0.6, 0.55, wx, plinthH + (totalH + 0.6) * 0.5, wz, rot, 0xe2e8f0);
+            const colLz = canFrontOff + sz * (canD * 0.30);
+            const colX = bx + islLx * cosR + colLz * sinR;
+            const colZ = bz - islLx * sinR + colLz * cosR;
+            pushColoredCyl(trimGeos, 0.20, 0.24, canY, 8, colX, canY * 0.5, colZ, 0xf1f5f9);
+            pushColoredCyl(trimGeos, 0.23, 0.25, 0.95, 8, colX, 0.52, colZ, 0x1d4ed8);
+          }
+          // Dual fuel dispenser cabinets (Green Diesel / Blue Octane)
+          pushColoredBox(trimGeos, 0.62, 1.68, 0.48, islX, 1.05, islZ, rot, sx < 0 ? 0x15803d : 0x1d4ed8);
+          pushColoredBox(trimGeos, 0.54, 0.42, 0.52, islX, 1.52, islZ, rot, 0xfef08a);
+
+          colliders.push({
+            cx: islX,
+            cz: islZ,
+            hw: 0.65,
+            hd: canD * 0.38,
+            cosY: cosR,
+            sinY: sinR,
+            topY: canY,
+          });
+        }
+
+        // Rear 1-story corrugated-trim & glass Filling Station Office
+        const offD = Math.max(3.2, bd * 0.26);
+        const offLz = -bd * 0.34;
+        const offX = bx + offLz * sinR;
+        const offZ = bz + offLz * cosR;
+        pushColoredBox(shopGeos, bw * 0.72, 3.35, offD, offX, 0.08 + 1.675, offZ, rot, 0xffffff, 0.28, 1);
+        pushColoredBox(trimGeos, bw * 0.76, 0.28, offD + 0.35, offX, 3.55, offZ, rot, 0x1d4ed8);
+        colliders.push({
+          cx: offX,
+          cz: offZ,
+          hw: bw * 0.36 + 0.15,
+          hd: offD * 0.5 + 0.15,
+          cosY: cosR,
+          sinY: sinR,
+          topY: 4.0,
+        });
+
+        // Tall Roadside Vertical Bengali Sign Totem ("অকটেন · পেট্রোল · ডিজেল · খুলনা ফিলিং স্টেশন", slot uvOffsetY = 0.25)
+        const signLx = bw * 0.42;
+        const signLz = bd * 0.38;
+        const signX = bx + signLx * cosR + signLz * sinR;
+        const signZ = bz - signLx * sinR + signLz * cosR;
+        pushColoredCyl(trimGeos, 0.14, 0.18, 6.2, 8, signX, 3.1, signZ, 0x334155);
+        pushColoredBox(billboardGeos, 2.85, 2.15, 0.22, signX, 5.45, signZ, rot, 0xffffff, 1, 1, 0.25, 0.25);
+
+        // BSN V7.2 Red-and-White Concrete Bollards along side perimeter of station forecourt
+        for (const sx of [-1, 1]) {
+          for (let b = -1; b <= 1; b++) {
+            const blLx = sx * (bw * 0.46);
+            const blLz = b * (bd * 0.26);
+            const blX = bx + blLx * cosR + blLz * sinR;
+            const blZ = bz - blLx * sinR + blLz * cosR;
+            pushColoredCyl(trimGeos, 0.11, 0.12, 0.42, 7, blX, 0.25, blZ, 0xdc2626);
+            pushColoredCyl(trimGeos, 0.105, 0.11, 0.36, 7, blX, 0.64, blZ, 0xf8fafc);
           }
         }
-        // Crown fascia band + elevator machine penthouse
-        const roofY = plinthH + totalH;
-        pushColoredBox(trimGeos, bw + 0.48, 0.68, bd + 0.48, bx, roofY + 0.34, bz, rot, 0xcbd5e1);
-        pushColoredBox(trimGeos, bw * 0.38, 2.45, bd * 0.36, bx, roofY + 1.85, bz, rot, 0xdbe2ea);
+      } else if (archetype === 4) {
+        // --- ARCHETYPE 4: BSN V7.2 PINK/CREAM 2-STORY HIGHWAY RESTAURANT + TIN TEA SHACK ---
+        const hFloors = 2;
+        const hTotal = hFloors * floorH;
+        const pinkWall = rnd() < 0.65 ? 0xebbbc3 : 0xf2dfd0;
+        pushColoredBox(trimGeos, bw + 0.36, plinthH, bd + 0.36, bx, plinthH * 0.5, bz, rot, 0x94a3b8);
+        pushColoredBox(shopGeos, bw * 0.78, 3.45, bd * 0.82, bx, plinthH + 1.725, bz, rot, 0xffffff, 0.28, 1);
+        pushColoredBox(resGeos, bw * 0.80, floorH, bd * 0.84, bx, plinthH + 3.45 + floorH * 0.5, bz, rot, pinkWall, 1, 0.25);
 
-        // Rooftop commercial billboard on tall avenue towers
-        if (floors >= 6 && rnd() < 0.42) {
-          const bbW = Math.min(9.5, bw * 0.72);
-          const bbH = 2.8;
-          const adHalf = rnd() < 0.5 ? 0.0 : 0.5;
-          pushColoredBox(billboardGeos, bbW, bbH, 0.18, bx, roofY + 0.8 + bbH * 0.5, bz, rot, 0xffffff, 1, 1, adHalf, 0.5);
-        }
-      } else if (archetype === 1) {
-        // --- ARCHETYPE 1: KHULNA GROUND-FLOOR BENGALI SHOPS + UPPER REFLECTIVE FLOORS ---
-        const gfH = 3.55;
-        const upperFloors = Math.max(1, floors - 1);
-        const upperH = upperFloors * floorH;
-        const wallCol = resWallPalette[Math.floor(rnd() * resWallPalette.length)];
+        // Upper dining veranda balcony + dark roof parapet + Bengali Highway Hotel Signboard (slot uvOffsetY = 0.0)
+        const balLz = bd * 0.42 + 0.45;
+        pushColoredBox(trimGeos, bw * 0.76, 0.18, 1.05, bx + balLz * sinR, plinthH + 3.45, bz + balLz * cosR, rot, 0xf8fafc);
+        pushColoredBox(trimGeos, bw * 0.76, 0.88, 0.12, bx + (balLz + 0.44) * sinR, plinthH + 3.92, bz + (balLz + 0.44) * cosR, rot, 0x334155);
+        const rTopY = plinthH + 3.45 + floorH;
+        pushColoredBox(trimGeos, bw * 0.84, 0.72, bd * 0.88, bx, rTopY + 0.36, bz, rot, 0x1e293b);
+        pushColoredBox(billboardGeos, Math.min(7.2, bw * 0.72), 1.65, 0.18, bx + (bd * 0.40) * sinR, rTopY + 1.45, bz + (bd * 0.40) * cosR, rot, 0xffffff, 1, 1, 0.0, 0.25);
 
-        // Ground-floor retail shopfront
-        pushColoredBox(shopGeos, bw, gfH, bd, bx, plinthH + gfH * 0.5, bz, rot, 0xffffff, 0.5, 1);
+        // Adjacent 1-story Corrugated-Tin Roadside Tea/Snack Shack with Blue Tarp Awning (exact BSN V7.2 roadside look!)
+        const tinLx = bw * 0.44;
+        const tinX = bx + tinLx * cosR;
+        const tinZ = bz - tinLx * sinR;
+        pushColoredBox(trimGeos, 3.1, 2.45, 3.4, tinX, 1.225, tinZ, rot, 0x64748b);
+        pushColoredBox(trimGeos, 3.5, 0.14, 3.9, tinX, 2.52, tinZ, rot, 0x94a3b8);
+        pushColoredBox(trimGeos, 3.4, 0.10, 1.35, tinX + 2.1 * sinR, 2.28, tinZ + 2.1 * cosR, rot, 0x0284c7);
 
-        // Protruding colorful retail awning canopy around street-facing sides
-        const awnColors = [0xb91c1c, 0x047857, 0x1d4ed8, 0xc2410c];
-        const awnCol = awnColors[Math.floor(rnd() * awnColors.length)];
-        pushColoredBox(trimGeos, bw + 0.95, 0.22, bd + 0.95, bx, plinthH + gfH - 0.12, bz, rot, awnCol);
-
-        // Upper reflective office / apartment stories
-        pushColoredBox(
-          resGeos,
-          bw + 0.16,
-          upperH,
-          bd + 0.16,
-          bx,
-          plinthH + gfH + upperH * 0.5,
-          bz,
-          rot,
-          wallCol,
-          1,
-          upperFloors * 0.25
-        );
-
-        const roofY = plinthH + gfH + upperH;
-        pushColoredBox(trimGeos, bw + 0.42, 0.85, bd + 0.42, bx, roofY + 0.42, bz, rot, 0xe2e8f0);
-        // Black cylindrical Gazi rooftop water tank
-        pushColoredCyl(trimGeos, 0.68, 0.68, 1.45, 8, bx + bw * 0.18, roofY + 1.15, bz - bd * 0.16, 0x1e293b);
+        colliders.push({
+          cx: bx,
+          cz: bz,
+          hw: bw * 0.5 + 0.18,
+          hd: bd * 0.5 + 0.18,
+          cosY: cosR,
+          sinY: sinR,
+          topY: hTotal + 1.5,
+        });
       } else {
-        // --- ARCHETYPE 2: KHULNA MID-RISE BALCONY APARTMENT ---
-        const wallCol = resWallPalette[Math.floor(rnd() * resWallPalette.length)];
-        pushColoredBox(
-          resGeos,
-          bw,
-          totalH,
-          bd,
-          bx,
-          plinthH + totalH * 0.5,
-          bz,
-          rot,
-          wallCol,
-          1,
-          floors * 0.25
-        );
+        // Concrete foundation plinth for standard multi-story urban buildings
+        pushColoredBox(trimGeos, bw + 0.36, plinthH, bd + 0.36, bx, plinthH * 0.5, bz, rot, 0x94a3b8);
 
-        const cosR = Math.cos(rot);
-        const sinR = Math.sin(rot);
-        const balW = Math.min(3.6, bw * 0.44);
-        // Projecting front balconies + split-AC outdoor compressor boxes per upper floor!
-        for (let f = 1; f < floors; f++) {
-          const fy = plinthH + f * floorH;
-          const lz = bd * 0.5 + 0.48;
-          const wx = bx + lz * sinR;
-          const wz = bz + lz * cosR;
-          // Balcony floor slab & painted railing wall
-          pushColoredBox(trimGeos, balW, 0.16, 1.02, wx, fy + 0.08, wz, rot, 0xe2e8f0);
-          pushColoredBox(trimGeos, balW, 0.92, 0.12, bx + (lz + 0.44) * sinR, fy + 0.58, bz + (lz + 0.44) * cosR, rot, 0x94a3b8);
+        if (archetype === 0) {
+          // --- ARCHETYPE 0: MODERN THAI-GLASS CURTAIN-WALL TOWER ---
+          const glassTint = glassTowerPalette[Math.floor(rnd() * glassTowerPalette.length)];
+          pushColoredBox(
+            curtainGeos,
+            bw,
+            totalH,
+            bd,
+            bx,
+            plinthH + totalH * 0.5,
+            bz,
+            rot,
+            glassTint,
+            1,
+            floors * 0.25
+          );
 
-          // Exterior white Split-AC compressor unit mounted beside window
-          if (f % 2 === 1 && bw > 8.0) {
-            const acLx = bw * 0.34;
-            const acLz = bd * 0.5 + 0.18;
-            const acX = bx + acLx * cosR + acLz * sinR;
-            const acZ = bz - acLx * sinR + acLz * cosR;
-            pushColoredBox(trimGeos, 0.78, 0.54, 0.34, acX, fy + 2.05, acZ, rot, 0xf1f5f9);
+          for (const sx of [-1, 1]) {
+            for (const sz of [-1, 1]) {
+              const lx = sx * (bw * 0.5 - 0.18);
+              const lz = sz * (bd * 0.5 - 0.18);
+              const wx = bx + lx * cosR + lz * sinR;
+              const wz = bz - lx * sinR + lz * cosR;
+              pushColoredBox(trimGeos, 0.55, totalH + 0.6, 0.55, wx, plinthH + (totalH + 0.6) * 0.5, wz, rot, 0xe2e8f0);
+            }
+          }
+          const roofY = plinthH + totalH;
+          pushColoredBox(trimGeos, bw + 0.48, 0.68, bd + 0.48, bx, roofY + 0.34, bz, rot, 0xcbd5e1);
+          pushColoredBox(trimGeos, bw * 0.38, 2.45, bd * 0.36, bx, roofY + 1.85, bz, rot, 0xdbe2ea);
+
+          if (floors >= 6 && rnd() < 0.48) {
+            const bbW = Math.min(9.5, bw * 0.72);
+            const bbH = 2.6;
+            const adSlot = rnd() < 0.5 ? 0.75 : 0.50;
+            pushColoredBox(billboardGeos, bbW, bbH, 0.18, bx, roofY + 0.8 + bbH * 0.5, bz, rot, 0xffffff, 1, 1, adSlot, 0.25);
+          }
+          if (floors >= 6 && rnd() < 0.30) {
+            pushTelecomRooftopMast(trimGeos, bx - bw * 0.22, roofY + 0.68, bz + bd * 0.20, 7.4);
+          }
+        } else if (archetype === 1) {
+          // --- ARCHETYPE 1: KHULNA GROUND-FLOOR BENGALI SHOPS + UPPER RCC FLOORS ---
+          const gfH = 3.55;
+          const upperFloors = Math.max(1, floors - 1);
+          const upperH = upperFloors * floorH;
+          const wallCol = resWallPalette[Math.floor(rnd() * resWallPalette.length)];
+
+          pushColoredBox(shopGeos, bw, gfH, bd, bx, plinthH + gfH * 0.5, bz, rot, 0xffffff, 0.28, 1);
+
+          const awnColors = [0xb91c1c, 0x047857, 0x1d4ed8, 0xc2410c, 0x0284c7];
+          const awnCol = awnColors[Math.floor(rnd() * awnColors.length)];
+          pushColoredBox(trimGeos, bw + 0.95, 0.22, bd + 0.95, bx, plinthH + gfH - 0.12, bz, rot, awnCol);
+
+          pushColoredBox(
+            resGeos,
+            bw + 0.16,
+            upperH,
+            bd + 0.16,
+            bx,
+            plinthH + gfH + upperH * 0.5,
+            bz,
+            rot,
+            wallCol,
+            1,
+            upperFloors * 0.25
+          );
+
+          const roofY = plinthH + gfH + upperH;
+          pushColoredBox(trimGeos, bw + 0.42, 0.85, bd + 0.42, bx, roofY + 0.42, bz, rot, 0xdbe2ea);
+          pushColoredCyl(trimGeos, 0.68, 0.68, 1.45, 8, bx + bw * 0.18, roofY + 1.15, bz - bd * 0.16, 0x1e293b);
+          if (floors >= 5 && rnd() < 0.24) {
+            const bbW = Math.min(8.2, bw * 0.68);
+            const adSlot = rnd() < 0.5 ? 0.75 : 0.50;
+            pushColoredBox(billboardGeos, bbW, 2.35, 0.18, bx, roofY + 0.85 + 1.18, bz, rot, 0xffffff, 1, 1, adSlot, 0.25);
+          } else if (floors >= 5 && rnd() < 0.20) {
+            pushTelecomRooftopMast(trimGeos, bx - bw * 0.20, roofY + 0.85, bz + bd * 0.18, 6.6);
+          }
+        } else {
+          // --- ARCHETYPE 2: KHULNA MID-RISE RCC BALCONY APARTMENT ---
+          const wallCol = resWallPalette[Math.floor(rnd() * resWallPalette.length)];
+          pushColoredBox(
+            resGeos,
+            bw,
+            totalH,
+            bd,
+            bx,
+            plinthH + totalH * 0.5,
+            bz,
+            rot,
+            wallCol,
+            1,
+            floors * 0.25
+          );
+
+          const balW = Math.min(3.8, bw * 0.46);
+          for (let f = 1; f < floors; f++) {
+            const fy = plinthH + f * floorH;
+            const lz = bd * 0.5 + 0.48;
+            const wx = bx + lz * sinR;
+            const wz = bz + lz * cosR;
+            pushColoredBox(trimGeos, balW, 0.16, 1.02, wx, fy + 0.08, wz, rot, 0xe2e8f0);
+            pushColoredBox(trimGeos, balW, 0.92, 0.12, bx + (lz + 0.44) * sinR, fy + 0.58, bz + (lz + 0.44) * cosR, rot, 0x64748b);
+
+            if (f % 2 === 1 && bw > 8.0) {
+              const acLx = bw * 0.34;
+              const acLz = bd * 0.5 + 0.18;
+              const acX = bx + acLx * cosR + acLz * sinR;
+              const acZ = bz - acLx * sinR + acLz * cosR;
+              pushColoredBox(trimGeos, 0.78, 0.54, 0.34, acX, fy + 2.05, acZ, rot, 0xf1f5f9);
+            }
+          }
+
+          const roofY = plinthH + totalH;
+          pushColoredBox(trimGeos, bw + 0.34, 0.92, bd + 0.34, bx, roofY + 0.46, bz, rot, wallCol);
+          pushColoredBox(trimGeos, Math.min(3.4, bw * 0.35), 2.35, Math.min(3.2, bd * 0.35), bx - bw * 0.15, roofY + 1.62, bz, rot, wallCol);
+          pushColoredCyl(trimGeos, 0.65, 0.65, 1.42, 8, bx + bw * 0.20, roofY + 1.45, bz + bd * 0.15, 0x18222c);
+          if (floors >= 5 && rnd() < 0.18) {
+            pushTelecomRooftopMast(trimGeos, bx + bw * 0.22, roofY + 0.92, bz - bd * 0.20, 6.2);
           }
         }
 
-        const roofY = plinthH + totalH;
-        // Rooftop parapet wall, stair mumty room & black water tank
-        pushColoredBox(trimGeos, bw + 0.34, 0.92, bd + 0.34, bx, roofY + 0.46, bz, rot, wallCol);
-        pushColoredBox(trimGeos, Math.min(3.4, bw * 0.35), 2.35, Math.min(3.2, bd * 0.35), bx - bw * 0.15, roofY + 1.62, bz, rot, wallCol);
-        pushColoredCyl(trimGeos, 0.65, 0.65, 1.42, 8, bx + bw * 0.20, roofY + 1.45, bz + bd * 0.15, 0x18222c);
+        // Register exact OBB collider for solid player & car collisions
+        colliders.push({
+          cx: bx,
+          cz: bz,
+          hw: bw * 0.5 + 0.18,
+          hd: bd * 0.5 + 0.18,
+          cosY: cosR,
+          sinY: sinR,
+          topY: plinthH + totalH + 1.0,
+        });
       }
 
-      // Register exact OBB collider for solid player & car collisions
-      colliders.push({
-        cx: bx,
-        cz: bz,
-        hw: bw * 0.5 + 0.18,
-        hd: bd * 0.5 + 0.18,
-        cosY: Math.cos(rot),
-        sinY: Math.sin(rot),
-        topY: plinthH + totalH + 1.0,
-      });
+      // BSN V7.2 High-Voltage Steel Lattice Transmission Pylon along Rupsha Riverfront / Highway Corridor
+      if (!chunkHasPylon && bx > 860 && bx < 1210 && rnd() < 0.35) {
+        const pyX = bx + (halfDiag + 5.2);
+        const pyZ = bz;
+        if (!isInHeroSafeZone(pyX, pyZ, 4.5) && queryRoadClearance(pyX, pyZ).minMargin > 4.2) {
+          chunkHasPylon = true;
+          const pyH = 22.0;
+          pushColoredCyl(trimGeos, 0.42, 1.35, pyH * 0.55, 4, pyX, pyH * 0.275, pyZ, 0x64748b);
+          pushColoredCyl(trimGeos, 0.22, 0.42, pyH * 0.45, 4, pyX, pyH * 0.775, pyZ, 0x94a3b8);
+          pushColoredBox(trimGeos, 6.4, 0.28, 0.28, pyX, pyH * 0.68, pyZ, 0, 0x64748b);
+          pushColoredBox(trimGeos, 4.8, 0.24, 0.24, pyX, pyH * 0.86, pyZ, 0, 0x64748b);
+        }
+      }
 
-      // Plant lush roadside shade tree in yard/verge next to ~28% of buildings when clear of roads!
-      if (rnd() < 0.28) {
+      // Dense Tropical Bangladeshi Foliage (~54% of plots): Rain-Trees, Blooming Red-Orange Krishnachura & Coconut Palms!
+      if (rnd() < 0.54) {
         const ang = rnd() * Math.PI * 2;
-        const dist = halfDiag + 2.8 + rnd() * 2.5;
+        const dist = halfDiag + 2.7 + rnd() * 2.8;
         const tx = bx + Math.cos(ang) * dist;
         const tz = bz + Math.sin(ang) * dist;
         if (!isInHeroSafeZone(tx, tz, 3.0)) {
           const rc = queryRoadClearance(tx, tz);
           if (rc.minMargin > 2.2) {
-            const th = 6.2 + rnd() * 3.8;
-            pushColoredCyl(trimGeos, 0.13, 0.24, th * 0.54, 6, tx, th * 0.27, tz, 0x5c4d3c);
-            const crownCol = rnd() > 0.45 ? 0x3b7a33 : 0x2e6929;
-            pushColoredCyl(canopyGeos, th * 0.18, th * 0.36, th * 0.48, 7, tx, th * 0.68, tz, crownCol);
-            pushColoredCyl(canopyGeos, 0.08, th * 0.26, th * 0.34, 7, tx, th * 0.94, tz, 0x498c3e);
+            const treeRoll = rnd();
+            if (treeRoll < 0.20) {
+              // Blooming Bangladeshi Krishnachura (Royal Poinciana) with wide fiery red-orange umbrella crown!
+              const th = 6.8 + rnd() * 3.2;
+              pushColoredCyl(trimGeos, 0.14, 0.26, th * 0.52, 6, tx, th * 0.26, tz, 0x574838);
+              pushColoredCyl(canopyGeos, th * 0.34, th * 0.46, th * 0.30, 8, tx, th * 0.66, tz, 0xc8321b);
+              pushColoredCyl(canopyGeos, th * 0.18, th * 0.38, th * 0.24, 8, tx, th * 0.86, tz, 0xeb5324);
+            } else if (treeRoll < 0.38) {
+              // Tall Bangladeshi Coconut / Betel Palm silhouette
+              const ph = 8.8 + rnd() * 4.2;
+              pushColoredCyl(trimGeos, 0.10, 0.18, ph * 0.86, 6, tx, ph * 0.43, tz, 0x6b5d4d);
+              pushColoredCyl(canopyGeos, 0.22, ph * 0.24, 1.35, 7, tx, ph * 0.88, tz, 0x2f6f2a);
+              pushColoredCyl(canopyGeos, ph * 0.22, 0.12, 0.95, 7, tx, ph * 0.95, tz, 0x3f8535);
+            } else {
+              // Lush Tropical Bangladeshi Rain-Tree / Mango Tree
+              const th = 6.4 + rnd() * 4.2;
+              pushColoredCyl(trimGeos, 0.14, 0.26, th * 0.52, 6, tx, th * 0.26, tz, 0x564737);
+              const crownCol = rnd() > 0.45 ? 0x35702e : 0x295e25;
+              pushColoredCyl(canopyGeos, th * 0.20, th * 0.39, th * 0.48, 7, tx, th * 0.68, tz, crownCol);
+              pushColoredCyl(canopyGeos, 0.08, th * 0.28, th * 0.34, 7, tx, th * 0.94, tz, 0x45853b);
+            }
           }
         }
       }

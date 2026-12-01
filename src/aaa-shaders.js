@@ -192,52 +192,62 @@ export function createUnifiedDryAsphaltTexture(mode = 'plain', maxAniso = 8) {
       let base = 0.320 + (nMacro - 0.5) * 0.048 + (nMid - 0.5) * 0.042 + (grain - 0.5) * 0.058;
 
       if (mode !== 'plain' && mode !== 'apron') {
-        const d1 = (u - 0.28) / 0.11;
-        const d2 = (u - 0.72) / 0.11;
-        const wear = Math.exp(-d1 * d1) + Math.exp(-d2 * d2);
-        base -= wear * 0.024;
+        const d1 = mode === 'major' ? (u - 0.22) / 0.085 : (u - 0.28) / 0.11;
+        const d2 = mode === 'major' ? (u - 0.78) / 0.085 : (u - 0.72) / 0.11;
+        const d3 = mode === 'major' ? (u - 0.38) / 0.085 : 99.0;
+        const d4 = mode === 'major' ? (u - 0.62) / 0.085 : 99.0;
+        const wear = Math.exp(-d1 * d1) + Math.exp(-d2 * d2) + 0.65 * (Math.exp(-d3 * d3) + Math.exp(-d4 * d4));
+        base -= wear * 0.026;
+        // Subtle weathered bitumen patch variation (BSN V7.2 highway realism)
+        const patch = sampleTileNoise(u * 1.7 + 0.13, v * 1.3 + 0.41, 6);
+        if (patch > 0.68) base -= (patch - 0.68) * 0.075;
       }
 
       let r = base;
-      let g = base + 0.001;
-      let b = base + 0.005;
+      let g = base + 0.002;
+      let b = base + 0.007;
 
       if (mode !== 'plain' && mode !== 'apron') {
-        // Soft sandy roadside dust strictly at curb edges
+        // BSN V7.2 + Khulna weathered dusty brown-sand shoulder along curb/verge edges
         const edgeD = Math.min(u, 1.0 - u);
-        const dustWidth = mode === 'lane' ? 0.08 : 0.095;
+        const dustWidth = mode === 'lane' ? 0.095 : 0.105;
         if (edgeD < dustWidth) {
-          const dust = Math.pow((dustWidth - edgeD) / dustWidth, 1.55) * (0.38 + nMacro * 0.28);
-          r = r * (1.0 - dust) + 0.56 * dust;
-          g = g * (1.0 - dust) + 0.52 * dust;
-          b = b * (1.0 - dust) + 0.45 * dust;
+          const dust = Math.pow((dustWidth - edgeD) / dustWidth, 1.45) * (0.46 + nMacro * 0.32);
+          r = r * (1.0 - dust) + 0.54 * dust;
+          g = g * (1.0 - dust) + 0.49 * dust;
+          b = b * (1.0 - dust) + 0.41 * dust;
         }
 
         if (mode === 'major' || mode === 'mid') {
-          const onEdgeLine = Math.abs(u - 0.082) < 0.0085 || Math.abs(u - 0.918) < 0.0085;
+          // Crisp solid white highway/boulevard edge lines
+          const onEdgeLine = Math.abs(u - 0.076) < 0.0088 || Math.abs(u - 0.924) < 0.0088;
           if (onEdgeLine) {
-            const pw = 0.80 + (nMid - 0.5) * 0.14;
-            r = r * (1.0 - pw) + 0.90 * pw;
-            g = g * (1.0 - pw) + 0.90 * pw;
-            b = b * (1.0 - pw) + 0.88 * pw;
+            const pw = 0.84 + (nMid - 0.5) * 0.14;
+            r = r * (1.0 - pw) + 0.92 * pw;
+            g = g * (1.0 - pw) + 0.92 * pw;
+            b = b * (1.0 - pw) + 0.90 * pw;
           }
         }
 
         if (mode === 'major') {
-          const onDoubleYellow = Math.abs(u - 0.486) < 0.0078 || Math.abs(u - 0.514) < 0.0078;
-          if (onDoubleYellow) {
-            const py = 0.85 + (nMid - 0.5) * 0.12;
-            r = r * (1.0 - py) + 0.92 * py;
-            g = g * (1.0 - py) + 0.72 * py;
-            b = b * (1.0 - py) + 0.16 * py;
+          // BSN V7.2 4-lane divided Khulna arterial: crisp white dashed lane dividers + inner median-edge white lines
+          const laneDashOn = ((v + 0.12) % 0.3333) < 0.165;
+          const onLaneDash = laneDashOn && (Math.abs(u - 0.275) < 0.0072 || Math.abs(u - 0.725) < 0.0072);
+          const onInnerEdge = Math.abs(u - 0.468) < 0.0068 || Math.abs(u - 0.532) < 0.0068;
+          if (onLaneDash || onInnerEdge) {
+            const pw = (onInnerEdge ? 0.82 : 0.86) + (nMid - 0.5) * 0.14;
+            r = r * (1.0 - pw) + 0.93 * pw;
+            g = g * (1.0 - pw) + 0.93 * pw;
+            b = b * (1.0 - pw) + 0.91 * pw;
           }
         } else if (mode === 'mid') {
-          const dashOn = (v % 0.5) < 0.28;
-          if (dashOn && Math.abs(u - 0.5) < 0.009) {
-            const pm = 0.82 + (nMid - 0.5) * 0.14;
-            r = r * (1.0 - pm) + 0.91 * pm;
-            g = g * (1.0 - pm) + 0.83 * pm;
-            b = b * (1.0 - pm) + 0.42 * pm;
+          // BSN V7.2 2-lane road: crisp white dashed center line
+          const dashOn = (v % 0.5) < 0.27;
+          if (dashOn && Math.abs(u - 0.5) < 0.0088) {
+            const pm = 0.85 + (nMid - 0.5) * 0.14;
+            r = r * (1.0 - pm) + 0.92 * pm;
+            g = g * (1.0 - pm) + 0.92 * pm;
+            b = b * (1.0 - pm) + 0.89 * pm;
           }
         }
       }
@@ -501,6 +511,30 @@ export function createRupshaRiverShader(sharedUniforms) {
 }
 
 export const TIME_OF_DAY_PRESETS = {
+  daylight: {
+    id: 'daylight',
+    label: 'BSN KHULNA DAY',
+    shortLabel: 'BSN DAY',
+    sunPos: [76, 92, -64],
+    sunColor: 0xfff8ec,
+    sunIntensity: 2.28,
+    hemiSky: 0xb2cde6,
+    hemiGround: 0x575d50,
+    hemiIntensity: 1.14,
+    ambientIntensity: 0.29,
+    skyTop: 0x3b72ad,
+    skyHorizon: 0xd7e2eb,
+    skySunGlow: 0xf4ead8,
+    fogColor: 0xcdd9e3,
+    exposure: 1.02,
+    bloomStrength: 0.05,
+    bloomThreshold: 1.18,
+    isNight: false,
+    nightFactor: 0.0,
+    starAlpha: 0.0,
+    cloudTint: [0.99, 1.00, 1.01],
+    cloudDensity: 0.74,
+  },
   golden: {
     id: 'golden',
     label: 'GOLDEN HOUR',
@@ -523,29 +557,7 @@ export const TIME_OF_DAY_PRESETS = {
     nightFactor: 0.0,
     starAlpha: 0.0,
     cloudTint: [1.0, 0.93, 0.83],
-  },
-  daylight: {
-    id: 'daylight',
-    label: 'MIDDAY SUN',
-    shortLabel: 'DAYLIGHT',
-    sunPos: [68, 112, -52],
-    sunColor: 0xfff5e4,
-    sunIntensity: 2.40,
-    hemiSky: 0xb6daf7,
-    hemiGround: 0x5d6554,
-    hemiIntensity: 1.08,
-    ambientIntensity: 0.30,
-    skyTop: 0x2c6eb8,
-    skyHorizon: 0xd2e4ef,
-    skySunGlow: 0xffe4b8,
-    fogColor: 0xcfe0ea,
-    exposure: 1.04,
-    bloomStrength: 0.07,
-    bloomThreshold: 1.14,
-    isNight: false,
-    nightFactor: 0.0,
-    starAlpha: 0.0,
-    cloudTint: [1.0, 0.99, 0.97],
+    cloudDensity: 0.52,
   },
   sunset: {
     id: 'sunset',
@@ -569,6 +581,7 @@ export const TIME_OF_DAY_PRESETS = {
     nightFactor: 0.65,
     starAlpha: 0.20,
     cloudTint: [0.92, 0.60, 0.54],
+    cloudDensity: 0.50,
   },
   night: {
     id: 'night',
@@ -592,23 +605,25 @@ export const TIME_OF_DAY_PRESETS = {
     nightFactor: 1.0,
     starAlpha: 0.88,
     cloudTint: [0.11, 0.15, 0.22],
+    cloudDensity: 0.38,
   },
 };
 
 /**
- * Creates the shared atmospheric shader sky dome with volumetric cloud tendrils,
+ * Creates the shared atmospheric shader sky dome with BSN V7.2-style 3D shaded cumulus cloud banks,
  * solar Mie scattering halo, and fast baked PMREM scene.environment IBL.
  */
 export function createAtmosphericSkyAndPMREM(scene, renderer) {
   const sharedUniforms = {
     uTime: { value: 0 },
-    uSunDir: { value: new THREE.Vector3(92, 54, -76).normalize() },
-    uSunColor: { value: new THREE.Color(TIME_OF_DAY_PRESETS.golden.sunColor) },
-    uSkyTop: { value: new THREE.Color(TIME_OF_DAY_PRESETS.golden.skyTop) },
-    uSkyHorizon: { value: new THREE.Color(TIME_OF_DAY_PRESETS.golden.skyHorizon) },
-    uSunGlow: { value: new THREE.Color(TIME_OF_DAY_PRESETS.golden.skySunGlow) },
-    uFogColor: { value: new THREE.Color(TIME_OF_DAY_PRESETS.golden.fogColor) },
-    uCloudTint: { value: new THREE.Vector3(1.0, 0.93, 0.83) },
+    uSunDir: { value: new THREE.Vector3(76, 92, -64).normalize() },
+    uSunColor: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.sunColor) },
+    uSkyTop: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.skyTop) },
+    uSkyHorizon: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.skyHorizon) },
+    uSunGlow: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.skySunGlow) },
+    uFogColor: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.fogColor) },
+    uCloudTint: { value: new THREE.Vector3(0.99, 1.00, 1.01) },
+    uCloudDensity: { value: 0.74 },
     uStarAlpha: { value: 0.0 },
     uNightFactor: { value: 0.0 },
   };
@@ -638,6 +653,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
       uniform vec3 uSunGlow;
       uniform vec3 uFogColor;
       uniform vec3 uCloudTint;
+      uniform float uCloudDensity;
       uniform float uStarAlpha;
       uniform float uNightFactor;
       varying vec3 vDir;
@@ -661,11 +677,11 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
 
       float fbmClouds(vec2 p) {
         float v = 0.0;
-        float a = 0.5;
-        for (int i = 0; i < 4; i++) {
+        float a = 0.52;
+        for (int i = 0; i < 5; i++) {
           v += a * noise2s(p);
-          p = p * 2.06 + vec2(7.3, 13.1);
-          a *= 0.5;
+          p = p * 2.08 + vec2(7.3, 13.1);
+          a *= 0.49;
         }
         return v;
       }
@@ -674,8 +690,8 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         vec3 d = normalize(vDir);
         float h = clamp(d.y, -0.05, 1.0);
         float nightW = smoothstep(0.45, 0.95, uNightFactor);
-        // Natural vertical sky gradient (deep dark midnight zenith -> subtle urban hazy horizon at night)
-        vec3 col = mix(uSkyHorizon, uSkyTop, pow(max(h, 0.0), mix(0.52, 0.42, nightW)));
+        // Natural vertical sky gradient (BSN V7.2 humid Bangladeshi sky -> soft hazy horizon)
+        vec3 col = mix(uSkyHorizon, uSkyTop, pow(max(h, 0.0), mix(0.56, 0.42, nightW)));
 
         // Subtle realistic city light-pollution haze band right above the horizon at night
         if (nightW > 0.01) {
@@ -683,13 +699,14 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
           col += vec3(0.055, 0.052, 0.068) * cityGlow;
         }
 
-        // Daytime Mie sun halo vs. subtle realistic pale-silver Moon at night (no blinding glare!)
-        float sunCos = max(dot(d, normalize(uSunDir)), 0.0);
+        // Daytime Mie sun halo vs. subtle realistic pale-silver Moon at night
+        vec3 sunNorm = normalize(uSunDir);
+        float sunCos = max(dot(d, sunNorm), 0.0);
         float dayVis = 1.0 - nightW;
-        col += uSunGlow * pow(sunCos, 6.0) * (0.30 * dayVis + 0.06 * nightW);
-        col += uSunColor * pow(sunCos, 52.0) * (0.45 * dayVis + 0.10 * nightW);
+        col += uSunGlow * pow(sunCos, 6.5) * (0.24 * dayVis + 0.06 * nightW);
+        col += uSunColor * pow(sunCos, 56.0) * (0.38 * dayVis + 0.10 * nightW);
         // Sun disc by day, soft realistic Moon disc by night
-        float dayDisc = smoothstep(0.9985, 0.99965, sunCos) * 2.0 * dayVis;
+        float dayDisc = smoothstep(0.9986, 0.99968, sunCos) * 1.85 * dayVis;
         float moonDisc = smoothstep(0.9990, 0.99945, sunCos) * 0.72 * nightW;
         col += uSunColor * dayDisc + vec3(0.86, 0.90, 0.97) * moonDisc;
 
@@ -710,20 +727,37 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
           }
         }
 
-        // Soft drifting coastal Khulna cumulus clouds (moody dark wisps at night, sunlit by day)
-        if (d.y > 0.02) {
-          vec2 cloudUv = d.xz / (d.y + 0.18) * 1.45 + vec2(uTime * 0.0085, uTime * 0.003);
-          float cDense = fbmClouds(cloudUv);
-          float cloudMask = smoothstep(0.50, 0.79, cDense) * smoothstep(0.02, 0.18, d.y);
-          vec3 dayCloud = mix(uSkyTop * 0.85, uCloudTint * (0.94 + pow(sunCos, 3.0) * 0.38), 0.82);
-          vec3 nightCloud = mix(vec3(0.035, 0.045, 0.072), uCloudTint * (0.78 + pow(sunCos, 6.0) * 0.35), 0.55);
+        // BSN V7.2 3D-Shaded Bangladeshi Cumulus / Monsoon-Edge Cloud Deck
+        if (d.y > 0.015) {
+          vec2 drift = vec2(uTime * 0.0068, uTime * 0.0024);
+          vec2 cloudUv = d.xz / (d.y + 0.21) * 1.32 + drift;
+          float cMacro = fbmClouds(cloudUv * 0.68);
+          float cDetail = fbmClouds(cloudUv * 1.65 + vec2(4.2, -2.7));
+          float cDense = cMacro * 0.70 + cDetail * 0.30;
+
+          // Directional sun-step sample for realistic 3D dark grey-slate cloud bellies & bright silver-white crowns
+          vec2 sunStep = sunNorm.xz * 0.14;
+          float cTowardSun = fbmClouds((cloudUv + sunStep) * 0.72) * 0.72 + fbmClouds((cloudUv + sunStep) * 1.55) * 0.28;
+          float crownLight = clamp((cDense - cTowardSun) * 2.55 + 0.52 + d.y * 0.16, 0.0, 1.0);
+
+          float threshLow = mix(0.56, 0.38, uCloudDensity);
+          float threshHigh = mix(0.84, 0.69, uCloudDensity);
+          float cloudMask = smoothstep(threshLow, threshHigh, cDense) * smoothstep(0.015, 0.16, d.y);
+
+          // Grounded BSN V7.2 slate-grey cloud base -> crisp sunlit silver-white cloud tops + silver lining
+          vec3 dayBelly = mix(vec3(0.47, 0.53, 0.60), uFogColor * 0.82, 0.35);
+          vec3 dayCrown = uCloudTint * (1.03 + pow(sunCos, 4.0) * 0.28);
+          float silverRim = pow(sunCos, 8.0) * (1.0 - smoothstep(threshLow, threshHigh, cDense * 0.92)) * 0.36;
+          vec3 dayCloud = mix(dayBelly, dayCrown, smoothstep(0.18, 0.86, crownLight)) + uSunColor * silverRim;
+
+          vec3 nightCloud = mix(vec3(0.032, 0.042, 0.068), uCloudTint * (0.76 + pow(sunCos, 6.0) * 0.32), 0.52);
           vec3 cloudLit = mix(dayCloud, nightCloud, nightW);
-          col = mix(col, cloudLit, cloudMask * mix(0.66, 0.48, nightW));
+          col = mix(col, cloudLit, cloudMask * mix(0.88, 0.50, nightW));
         }
 
-        // Blend horizon cleanly into scene fog so far skyline fades seamlessly
-        float horBlend = 1.0 - smoothstep(-0.04, 0.12, d.y);
-        col = mix(col, uFogColor, horBlend * 0.94);
+        // Blend horizon cleanly into BSN aerial-perspective haze so far tree lines & skyline fade naturally
+        float horBlend = 1.0 - smoothstep(-0.04, 0.14, d.y);
+        col = mix(col, uFogColor, horBlend * 0.95);
 
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -838,7 +872,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
 
   const baseSkylineColors = [0xd8cbb8, 0x3b6982, 0xb97a63, 0xc5ced6];
   let currentEnvRT = null;
-  let activePresetId = 'golden';
+  let activePresetId = 'daylight';
 
   function rebakePMREM(preset) {
     envSkyMat.uniforms.uTop.value.setHex(preset.skyTop);
@@ -856,7 +890,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     }
     skylineWinMat.color.setHex(preset.isNight ? 0xffcf86 : 0xbad9f5).multiplyScalar(preset.isNight ? 1.35 : 0.85);
 
-    envSunPanel.material.color.setHex(preset.sunColor).multiplyScalar(preset.isNight ? 0.65 : 2.6);
+    envSunPanel.material.color.setHex(preset.sunColor).multiplyScalar(preset.isNight ? 0.65 : 2.35);
     const sx = preset.sunPos[0];
     const sy = preset.sunPos[1];
     const sz = preset.sunPos[2];
@@ -869,10 +903,10 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     currentEnvRT = nextRT;
   }
 
-  rebakePMREM(TIME_OF_DAY_PRESETS.golden);
+  rebakePMREM(TIME_OF_DAY_PRESETS.daylight);
 
   function applyPreset(presetId, { sun, hemisphereLight, ambientLight, composerPasses, quality }) {
-    const preset = TIME_OF_DAY_PRESETS[presetId] || TIME_OF_DAY_PRESETS.golden;
+    const preset = TIME_OF_DAY_PRESETS[presetId] || TIME_OF_DAY_PRESETS.daylight;
     activePresetId = preset.id;
 
     sharedUniforms.uSunDir.value.set(...preset.sunPos).normalize();
@@ -882,6 +916,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     sharedUniforms.uSunGlow.value.setHex(preset.skySunGlow);
     sharedUniforms.uFogColor.value.setHex(preset.fogColor);
     sharedUniforms.uCloudTint.value.set(...preset.cloudTint);
+    sharedUniforms.uCloudDensity.value = preset.cloudDensity ?? 0.62;
     sharedUniforms.uStarAlpha.value = preset.starAlpha;
     sharedUniforms.uNightFactor.value = preset.nightFactor;
 

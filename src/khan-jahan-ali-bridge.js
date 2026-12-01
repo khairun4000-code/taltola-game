@@ -297,6 +297,9 @@ export function buildKhanJahanAliBridge(options = {}) {
     shipTravelRangeZ = 155,
     enableDeckTraffic = false,
     enablePointLights = true,
+    enableInteractiveToll = false,
+    tollFeeTaka = 10,
+    manager = null,
     glbUrl = './assets/khan_jahan_ali_bridge.glb',
   } = options;
 
@@ -316,9 +319,29 @@ export function buildKhanJahanAliBridge(options = {}) {
 
   const nightEmissives = [];
   const nightSprites = [];
+  const sharedHaloMats = new Map();
+  const glbTextures = [];
+  const bridgeShadowCastMeshes = [];
   const nightPointLights = [];
   const tollBarriers = [];
+  const eastLaneLedMats = [];
+  const westLaneLedMats = [];
   let currentNightFactor = 0;
+  let currentQuality = 'high';
+
+  // Interactive East-Side Toll Plaza controller state (world coords derived from bridge origin & scale)
+  const tollEastboundX = position[0] + 253.6 * scale; // ~1638.46
+  const tollWestboundX = position[0] + 258.4 * scale; // ~1643.06
+  const tollStopX = tollEastboundX - 0.85;            // ~1637.61
+  const tollCenterZ = position[2];
+  const tollDeckY = position[1] + sampleBridgeDeckY(253.6) * scale; // ~6.96m
+  const tollState = {
+    eastGatePaid: false,
+    westReturnOpen: false,
+    eastGateOpenAmt: enableInteractiveToll ? 0.0 : 1.0,
+    westGateOpenAmt: enableInteractiveToll ? 0.0 : 1.0,
+    lastElapsed: -1,
+  };
 
   // Shared materials for ships, wakes, and bridge deck vehicles
   const shipMats = {
@@ -356,19 +379,27 @@ export function buildKhanJahanAliBridge(options = {}) {
   // --------------------------------------------------------------------------
   const glowTex = getGlowSpriteTexture();
   function addGlowHalo(x, y, z, colorHex, spriteScale, dayOpacity, nightOpacity) {
-    const mat = new THREE.SpriteMaterial({
-      map: glowTex,
-      color: colorHex,
-      transparent: true,
-      opacity: dayOpacity,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const sp = new THREE.Sprite(mat);
+    const matKey = `${colorHex}-${dayOpacity}-${nightOpacity}`;
+    let entry = sharedHaloMats.get(matKey);
+    if (!entry) {
+      const mat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: colorHex,
+        transparent: true,
+        opacity: dayOpacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      entry = { mat, day: dayOpacity, night: nightOpacity, sprites: [] };
+      sharedHaloMats.set(matKey, entry);
+      nightSprites.push(entry);
+    }
+    const sp = new THREE.Sprite(entry.mat);
     sp.position.set(x, y, z);
     sp.scale.set(spriteScale, spriteScale, 1);
+    sp.visible = dayOpacity > 0.015;
     effectsGroup.add(sp);
-    nightSprites.push({ mat, day: dayOpacity, night: nightOpacity });
+    entry.sprites.push(sp);
   }
 
   // Sculpted cast-steel pedestal bases & parapet clamps anchoring every bridge whip-pole onto the parapet ledge (zero floating bases!)
@@ -424,9 +455,28 @@ export function buildKhanJahanAliBridge(options = {}) {
     addGlowHalo(gx, 4.15, -9.2, 0x22ff66, 5.8, 0.18, 0.92);
     addGlowHalo(gx, 4.15, 9.2, 0x22ff66, 5.8, 0.18, 0.92);
   }
-  // Toll Plaza canopy warm illumination halos (East end x ≈ 256)
+  // Toll Plaza canopy warm illumination halos (East end x ≈ 256) + Interactive Lane Status LED Signals
   for (const tz of [-11, -3.5, 3.5, 11]) {
     addGlowHalo(256, 13.8, tz, 0xffe4a0, 10.5, 0.05, 0.78);
+  }
+  if (enableInteractiveToll) {
+    const ledGeo = new THREE.SphereGeometry(0.28, 10, 8);
+    // Eastbound lanes 1..3 (approach facing West at x = 249.6): Red when unpaid, Green when paid!
+    for (const lz of [-11.98, -7.18, -2.38]) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 2.2, roughness: 0.25 });
+      const orb = new THREE.Mesh(ledGeo, mat);
+      orb.position.set(249.55, 12.15, lz);
+      effectsGroup.add(orb);
+      eastLaneLedMats.push(mat);
+    }
+    // Westbound return lanes 4..6 (facing East at x = 262.4): Green when exit open!
+    for (const lz of [2.42, 7.22, 12.02]) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.8, roughness: 0.25 });
+      const orb = new THREE.Mesh(ledGeo, mat);
+      orb.position.set(262.45, 12.15, lz);
+      effectsGroup.add(orb);
+      westLaneLedMats.push(mat);
+    }
   }
 
   if (enablePointLights) {
@@ -494,9 +544,13 @@ export function buildKhanJahanAliBridge(options = {}) {
     for (const e of nightEmissives) {
       e.mat.emissiveIntensity = e.day + (e.night - e.day) * currentNightFactor;
     }
-    for (const sp of nightSprites) {
-      sp.mat.opacity = sp.day + (sp.night - sp.day) * currentNightFactor;
-      sp.mat.needsUpdate = false;
+    for (const entry of nightSprites) {
+      const op = entry.day + (entry.night - entry.day) * currentNightFactor;
+      entry.mat.opacity = op;
+      const vis = op > 0.015;
+      for (let i = 0; i < entry.sprites.length; i++) {
+        if (entry.sprites[i].visible !== vis) entry.sprites[i].visible = vis;
+      }
     }
     const plIntensity = currentNightFactor * 52.0;
     for (const pl of nightPointLights) {
@@ -504,7 +558,23 @@ export function buildKhanJahanAliBridge(options = {}) {
     }
   }
 
-  const loader = createConfiguredGLTFLoader();
+  function applyBridgeQuality(nextQuality = currentQuality) {
+    currentQuality = nextQuality || 'high';
+    const isLow = currentQuality === 'low';
+    const targetAniso = isLow ? 1 : (currentQuality === 'medium' ? 4 : 8);
+    for (let i = 0; i < glbTextures.length; i++) {
+      const t = glbTextures[i];
+      if (t && t.anisotropy !== targetAniso) {
+        t.anisotropy = targetAniso;
+        t.needsUpdate = true;
+      }
+    }
+    for (let i = 0; i < bridgeShadowCastMeshes.length; i++) {
+      bridgeShadowCastMeshes[i].castShadow = !isLow;
+    }
+  }
+
+  const loader = createConfiguredGLTFLoader(manager || undefined);
   loader.load(
     glbUrl,
     (gltf) => {
@@ -513,22 +583,44 @@ export function buildKhanJahanAliBridge(options = {}) {
         if (obj.name && obj.name.startsWith('Toll_Barrier_Arm_')) {
           obj.userData._keepDynamic = true;
           obj.traverse((sub) => { sub.userData._keepDynamic = true; });
+          const laneNum = Number(obj.name.split('_').pop()) || (tollBarriers.length + 1);
           tollBarriers.push({
             obj,
+            laneNum,
+            isEastbound: laneNum <= 3,
             phase: tollBarriers.length * 1.15,
           });
         }
         if (!obj.isMesh) return;
-        obj.castShadow = true;
+        const meshNameLower = (obj.name || '').toLowerCase();
+        // Skip shadow casting on road lines, flat deck surface, alpha-cutout diamond railings, signs, glass & toll arms (slashed GPU MeshDepthMaterial cost!)
+        const noCastShadow = (
+          meshNameLower.includes('road_solid')
+          || meshNameLower.includes('deck_asphalt')
+          || meshNameLower.includes('expansion_joint')
+          || meshNameLower.includes('diamond_railing')
+          || meshNameLower.includes('sign_')
+          || meshNameLower.includes('led')
+          || meshNameLower.includes('banner')
+          || meshNameLower.includes('tinted_glass')
+          || meshNameLower.includes('toll_barrier')
+        );
+        obj.castShadow = !noCastShadow;
+        if (!noCastShadow) bridgeShadowCastMeshes.push(obj);
         obj.receiveShadow = true;
 
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const mat of mats) {
           if (!mat) continue;
-          if (mat.map) mat.map.anisotropy = 16;
-          if (mat.normalMap) mat.normalMap.anisotropy = 16;
-          if (mat.roughnessMap) mat.roughnessMap.anisotropy = 16;
-          if ('envMapIntensity' in mat) mat.envMapIntensity = 0.92;
+          const isTransparentAlphaMask = Boolean(mat.alphaTest > 0 && mat.side === THREE.DoubleSide);
+          if (isTransparentAlphaMask) obj.castShadow = false;
+          for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) {
+            if (t && !glbTextures.includes(t)) {
+              t.anisotropy = currentQuality === 'low' ? 1 : (currentQuality === 'medium' ? 4 : 8);
+              glbTextures.push(t);
+            }
+          }
+          if ('envMapIntensity' in mat) mat.envMapIntensity = 0.85;
 
           const mName = (mat.name || '').toLowerCase();
           if (mName.includes('cobrahead_led')) {
@@ -554,6 +646,11 @@ export function buildKhanJahanAliBridge(options = {}) {
 
       modelAnchor.add(model);
       mergeStaticMeshes(model, { skipPredicate: (m) => Boolean(m.userData?._keepDynamic) });
+      bridgeShadowCastMeshes.length = 0;
+      model.traverse((m) => {
+        if (m.isMesh && m.castShadow) bridgeShadowCastMeshes.push(m);
+      });
+      applyBridgeQuality(currentQuality);
       applyNightFactor(currentNightFactor);
     },
     undefined,
@@ -562,7 +659,66 @@ export function buildKhanJahanAliBridge(options = {}) {
     },
   );
 
-  function update(elapsed) {
+  function isNearTollZone(pos, padBack = 22.0, padEast = 10.0) {
+    if (!enableInteractiveToll || !pos) return false;
+    if (typeof pos.y === 'number' && pos.y < 3.5) return false;
+    return pos.x >= tollEastboundX - padBack
+      && pos.x <= tollWestboundX + padEast
+      && Math.abs(pos.z - tollCenterZ) <= 13.8;
+  }
+
+  function applyTollCollision(pos, radius = 0.34, footY = 0) {
+    if (!enableInteractiveToll || !pos) return false;
+    if (footY < tollDeckY - 1.55) return false;
+    if (Math.abs(pos.z - tollCenterZ) > 13.5) return false;
+    // Approaching Westbound from the East ramp/village -> auto-open free return to Khulna!
+    if (pos.x >= tollWestboundX + 1.0 && pos.x <= tollWestboundX + 26.0) {
+      tollState.westReturnOpen = true;
+      return false;
+    }
+    if (tollState.westReturnOpen) return false;
+    const targetOpen = tollState.eastGatePaid;
+    if (targetOpen && tollState.eastGateOpenAmt >= 0.62) return false;
+    // Block Eastbound crossing right in front of the closed boom gate arm
+    if (pos.x >= tollStopX - radius - 1.5 && pos.x <= tollWestboundX + 0.6) {
+      if (pos.x + radius > tollStopX) {
+        pos.x = Math.min(pos.x, tollStopX - radius);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function getTollPrompt(pos) {
+    if (!isNearTollZone(pos, 18.0, 6.0)) return null;
+    if (tollState.eastGatePaid) {
+      return '✅ টোল পরিশোধিত (৳১০) · গেট খোলা — পূর্ব রূপসা গ্রামে যান';
+    }
+    if (tollState.westReturnOpen && pos.x > tollEastboundX - 1.0) {
+      return '⬅️ খুলনা শহরমুখী ফ্রি এক্সিট লেন · এগিয়ে যান';
+    }
+    return `🚧 খান জাহান আলী সেতু টোল প্লাজা · [E] ${tollFeeTaka} টাকা টোল দিয়ে পার হোন (৳${tollFeeTaka})`;
+  }
+
+  function payToll(pos, spendFn) {
+    if (!isNearTollZone(pos, 22.0, 8.0)) return { handled: false };
+    if (tollState.eastGatePaid) {
+      return { handled: true, paid: false, alreadyPaid: true, amount: tollFeeTaka };
+    }
+    if (typeof spendFn === 'function' && !spendFn(tollFeeTaka)) {
+      return { handled: true, paid: false, reason: 'insufficient', amount: tollFeeTaka };
+    }
+    tollState.eastGatePaid = true;
+    tollState.westReturnOpen = false;
+    return { handled: true, paid: true, amount: tollFeeTaka };
+  }
+
+  function update(elapsed, activePos = null) {
+    const dt = tollState.lastElapsed < 0
+      ? 0.016
+      : Math.min(0.05, Math.max(0.001, elapsed - tollState.lastElapsed));
+    tollState.lastElapsed = elapsed;
+
     // 1) Ships gliding underneath the bridge arches
     for (const s of passingShips) {
       const span = halfSpanZ * 2;
@@ -586,11 +742,41 @@ export function buildKhanJahanAliBridge(options = {}) {
       v.mesh.rotation.set(0, v.dir > 0 ? 0 : Math.PI, v.dir > 0 ? slope : -slope);
     }
 
-    // 3) Smoothly animate Toll Plaza barrier arms lifting & closing
-    for (const tb of tollBarriers) {
-      const wave = Math.sin(elapsed * 0.65 + tb.phase);
-      const openAmt = Math.max(0, (wave - 0.15) / 0.85);
-      tb.obj.rotation.x = openAmt * 1.25;
+    // 3) Interactive ৳10 Toll Plaza Boom Barrier Controller (negative rotation.x swings +Z boom arm UPWARD!)
+    if (enableInteractiveToll) {
+      if (activePos && Math.abs(activePos.z - tollCenterZ) <= 22.0) {
+        if (activePos.x >= tollWestboundX + 1.5 && activePos.x <= tollWestboundX + 32.0 && !tollState.eastGatePaid) {
+          tollState.westReturnOpen = true;
+        } else if (activePos.x < tollEastboundX - 32.0) {
+          tollState.westReturnOpen = false;
+          tollState.eastGatePaid = false;
+        } else if (tollState.eastGatePaid && activePos.x > position[0] + 415.0 * scale) {
+          // Crossed deep into East Rupsha Village -> re-arm for future West->East crossings
+          tollState.eastGatePaid = false;
+        }
+      }
+      const wantEast = (tollState.eastGatePaid || tollState.westReturnOpen) ? 1.0 : 0.0;
+      const wantWest = (tollState.eastGatePaid || tollState.westReturnOpen) ? 1.0 : 0.0;
+      tollState.eastGateOpenAmt += (wantEast - tollState.eastGateOpenAmt) * Math.min(1, dt * 6.5);
+      tollState.westGateOpenAmt += (wantWest - tollState.westGateOpenAmt) * Math.min(1, dt * 6.5);
+
+      for (const tb of tollBarriers) {
+        const amt = tb.isEastbound ? tollState.eastGateOpenAmt : tollState.westGateOpenAmt;
+        tb.obj.rotation.x = -(amt * 1.24);
+      }
+      const eastHex = tollState.eastGatePaid || tollState.westReturnOpen ? 0x22c55e : 0xef4444;
+      for (const mat of eastLaneLedMats) {
+        if (mat.color.getHex() !== eastHex) {
+          mat.color.setHex(eastHex);
+          mat.emissive.setHex(eastHex);
+        }
+      }
+    } else {
+      for (const tb of tollBarriers) {
+        const wave = Math.sin(elapsed * 0.65 + tb.phase);
+        const openAmt = Math.max(0, (wave - 0.15) / 0.85);
+        tb.obj.rotation.x = -(openAmt * 1.24);
+      }
     }
   }
 
@@ -598,5 +784,9 @@ export function buildKhanJahanAliBridge(options = {}) {
     root,
     update,
     setNightFactor: applyNightFactor,
+    setQualityMode: applyBridgeQuality,
+    applyTollCollision,
+    getTollPrompt,
+    payToll,
   };
 }

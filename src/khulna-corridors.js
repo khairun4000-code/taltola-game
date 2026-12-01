@@ -2503,7 +2503,7 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
   }
 
   function addBridgeRampLamp(staticG, dynamicG, lx, lz, facingZ) {
-    const baseY = sampleRupshaCorridorY(lx) + 0.92;
+    const baseY = sampleRupshaCorridorY(lx) + 0.78;
     const poleH = 6.9;
     addCyl(staticG, 0.16, 0.22, 0.36, [lx, baseY + 0.18, lz], bank.dampPlinth, 8);
     addCyl(staticG, 0.13, 0.15, 0.12, [lx, baseY + 0.42, lz], bank.darkMetal, 8);
@@ -2522,6 +2522,9 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
     shipTravelRangeZ: 210,
     enableDeckTraffic: false,
     enablePointLights: false,
+    enableInteractiveToll: true,
+    tollFeeTaka: 10,
+    manager: helpers.manager || null,
   });
   bridgeSlice.dynamicG.add(khanJahanAliBridge.root);
 
@@ -2543,7 +2546,7 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
     accent: '#fde047',
   }, [1032, 5.45, BRIDGE_Z], -Math.PI * 0.5, 10.5, 1.45);
 
-  // Smooth Cosine S-Curve West & East Highway Flyover Ramps + Parapet Guardrails + Grounded Arched Whip Lamps
+  // Smooth Cosine S-Curve West & East Highway Flyover Ramps + Realistic Weathered Asphalt, Dark Concrete Jersey Barriers & Flush Piers
   const buildSmoothBridgeRamp = (x0, x1, segs, getHalfW) => {
     for (let i = 0; i < segs; i++) {
       const xa = x0 + ((i / segs) * (x1 - x0));
@@ -2554,27 +2557,46 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
       const ym = (ya + yb) * 0.5;
       const dx = xb - xa;
       const dy = yb - ya;
-      const segLen = Math.hypot(dx, dy) + 0.25;
+      const segLen = Math.hypot(dx, dy) + 0.16;
       const slopeZ = Math.atan2(dy, dx);
       const hw = getHalfW(xm);
-      addBox(bridgeSlice.staticG, [segLen, 0.90, hw * 2.15], [xm, ym - 0.48, BRIDGE_Z], bank.concrete, { rotZ: slopeZ, uvScale: 6.0 });
-      addBox(bridgeSlice.staticG, [segLen + 0.08, 0.09, hw * 1.92], [xm, ym - 0.045, BRIDGE_Z], m.road, { rotZ: slopeZ, uvScale: 8.0, castShadow: false });
-      addBox(bridgeSlice.staticG, [segLen * 0.56, 0.012, 0.16], [xm, ym + 0.006, BRIDGE_Z], bank.roadLineWhite, { rotZ: slopeZ, castShadow: false });
+      // Tucked structural concrete girder (narrower than asphalt so zero white concrete margins poke out!)
+      addBox(bridgeSlice.staticG, [segLen, 0.84, hw * 1.80], [xm, ym - 0.50, BRIDGE_Z], m.concrete, { rotZ: slopeZ, uvScale: 5.0 });
+      // Dark weathered highway pitch asphalt roadway flush at top surface ym
+      addBox(bridgeSlice.staticG, [segLen + 0.08, 0.10, hw * 1.94], [xm, ym - 0.048, BRIDGE_Z], bank.pitchMajorRibbon, { rotZ: slopeZ, uvScale: 8.0, castShadow: false });
+      // Dashed white highway center line + weathered shoulder lane lines
+      addBox(bridgeSlice.staticG, [segLen * 0.52, 0.010, 0.14], [xm, ym + 0.006, BRIDGE_Z], bank.roadLineWhite, { rotZ: slopeZ, castShadow: false });
       for (const sz of [-1, 1]) {
-        addBox(bridgeSlice.staticG, [segLen + 0.04, 0.012, 0.15], [xm, ym + 0.006, BRIDGE_Z + sz * Math.max(4.6, hw - 0.9)], bank.roadLineWhite, { rotZ: slopeZ, castShadow: false });
-        addBox(bridgeSlice.staticG, [segLen, 0.96, 0.42], [xm, ym + 0.46, BRIDGE_Z + sz * (hw + 0.12)], bank.colonialCream, { rotZ: slopeZ });
+        // Dark rainwater-stained asphalt curb gutter along inside of Jersey barrier
+        addBox(bridgeSlice.staticG, [segLen + 0.04, 0.06, 0.34], [xm, ym + 0.02, BRIDGE_Z + sz * (hw - 0.18)], bank.dampPlinth, { rotZ: slopeZ, castShadow: false });
+        addBox(bridgeSlice.staticG, [segLen + 0.04, 0.010, 0.14], [xm, ym + 0.006, BRIDGE_Z + sz * Math.max(4.65, hw - 1.25)], bank.roadLineWhite, { rotZ: slopeZ, castShadow: false });
+        // Weathered dark-grey concrete Jersey crash barrier + dark coping cap + hazard end/interval posts (NO fake white walls!)
+        const wallZ = BRIDGE_Z + sz * (hw + 0.06);
+        addBox(bridgeSlice.staticG, [segLen, 0.78, 0.38], [xm, ym + 0.38, wallZ], bank.poleConcrete, { rotZ: slopeZ, uvScale: 3.5 });
+        addBox(bridgeSlice.staticG, [segLen + 0.02, 0.10, 0.42], [xm, ym + 0.78, wallZ], bank.dampPlinth, { rotZ: slopeZ });
+        if (i === 0 || i === segs - 1 || i % 4 === 2) {
+          addBox(bridgeSlice.staticG, [0.34, 0.86, 0.46], [xm, ym + 0.44, wallZ], bank.hazardBarrier, { rotZ: slopeZ });
+        }
       }
-      if (i % 2 === 1 && ym > 0.65) {
-        addBox(bridgeSlice.staticG, [2.0, ym + 0.8, 1.8], [xm, ym * 0.5 - 0.35, BRIDGE_Z - Math.max(4.4, hw * 0.55)], bank.concrete);
-        addBox(bridgeSlice.staticG, [2.0, ym + 0.8, 1.8], [xm, ym * 0.5 - 0.35, BRIDGE_Z + Math.max(4.4, hw * 0.55)], bank.concrete);
+      // Support piers strictly underneath girder soffit (top = ym - 0.64, never poking through road asphalt!)
+      if (i % 3 === 1 && ym > 0.90) {
+        const pierH = Math.max(0.30, ym - 0.34);
+        const pierY = ym - 0.64 - pierH * 0.5;
+        for (const pzOff of [-Math.max(4.2, hw * 0.52), Math.max(4.2, hw * 0.52)]) {
+          addBox(bridgeSlice.staticG, [1.85, pierH, 1.55], [xm, pierY, BRIDGE_Z + pzOff], m.concrete, { uvScale: 4.0 });
+          addBox(bridgeSlice.staticG, [2.15, 0.45, 1.85], [xm, 0.22, BRIDGE_Z + pzOff], bank.dampPlinth);
+        }
       }
     }
   };
 
-  buildSmoothBridgeRamp(WEST_RAMP_X0, WEST_DECK_X0, 10, () => 7.45);
-  buildSmoothBridgeRamp(EAST_DECK_X1, EAST_RAMP_X1, 12, (wx) => {
+  buildSmoothBridgeRamp(WEST_RAMP_X0, WEST_DECK_X0, 18, (wx) => {
+    const t = Math.max(0, Math.min(1, (wx - WEST_RAMP_X0) / (WEST_DECK_X0 - WEST_RAMP_X0)));
+    return 7.45 - 0.25 * t;
+  });
+  buildSmoothBridgeRamp(EAST_DECK_X1, EAST_RAMP_X1, 20, (wx) => {
     const t = Math.max(0, Math.min(1, (wx - EAST_DECK_X1) / 48.0));
-    return 13.8 - 6.6 * t; // tapers seamlessly from wide East Toll Plaza (13.8m) to East Highway (7.2m)
+    return 13.45 - 6.25 * t; // tapers seamlessly from wide East Toll Plaza (13.45m) to East Highway (7.2m)
   });
 
   for (let px = WEST_RAMP_X0 + 14; px <= WEST_DECK_X0 - 12; px += 24) {
@@ -2612,44 +2634,82 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
   }
 
   function getBridgeHalfWidthAtX(x) {
-    if (x >= 1602.0 && x <= EAST_DECK_X1 + 1.5) return 14.5; // Wide East Toll Plaza
+    if (x >= 1602.0 && x <= EAST_DECK_X1 + 1.5) return 14.2; // Wide East Toll Plaza
     if (x > EAST_DECK_X1 + 1.5 && x < EAST_DECK_X1 + 50.0) {
       const t = (x - (EAST_DECK_X1 + 1.5)) / 48.5;
-      return 14.5 - 6.7 * t;
+      return 14.2 - 6.7 * t;
     }
-    return 7.85;
+    return 7.65;
   }
 
   function getGroundHeight(pos) {
     if (!pos) return 0;
     if (pos.x >= WEST_RAMP_X0 && pos.x <= EAST_RAMP_X1) {
       const halfW = getBridgeHalfWidthAtX(pos.x);
-      if (Math.abs(pos.z - BRIDGE_Z) <= halfW) {
+      const absDz = Math.abs(pos.z - BRIDGE_Z);
+      if (absDz <= halfW) {
         // Ignore high central river span ONLY if explicitly swimming down in the Rupsha River below the bridge
         const onHighRiverSpan = pos.x > WEST_DECK_X0 + 25.0 && pos.x < EAST_DECK_X1 - 65.0;
         if (onHighRiverSpan && typeof pos.y === 'number' && pos.y < 2.2) return 0;
-        return sampleRupshaCorridorY(pos.x);
+        const baseDeckY = sampleRupshaCorridorY(pos.x);
+        // Raised concrete pedestrian footpaths flanking the GLB bridge deck roadways
+        if (pos.x >= WEST_DECK_X0 && pos.x <= 1600.0 && absDz >= 5.36) {
+          return baseDeckY + 0.18;
+        }
+        return baseDeckY;
       }
     }
     return 0;
   }
 
+  function resolveAABBCollider(pos, radius, x0, x1, z0, z1) {
+    const cx = Math.max(x0, Math.min(x1, pos.x));
+    const cz = Math.max(z0, Math.min(z1, pos.z));
+    const dx = pos.x - cx;
+    const dz = pos.z - cz;
+    const dSq = dx * dx + dz * dz;
+    if (dSq >= radius * radius) return;
+    if (dSq > 1e-6) {
+      const d = Math.sqrt(dSq);
+      const push = radius - d;
+      pos.x += (dx / d) * push;
+      pos.z += (dz / d) * push;
+    } else {
+      const pushZ = Math.abs(pos.z - z0) < Math.abs(pos.z - z1) ? z0 - radius - pos.z : z1 + radius - pos.z;
+      pos.z += pushZ;
+    }
+  }
+
   function applyCollisions(pos, radius = 0.34, footY = 0, isVehicle = false) {
     if (!pos) return;
-    // Rupsha Bridge parapets/guardrails & solid ramp embankments along z = 758
+    // Rupsha Bridge parapets/guardrails, booth islands, closed toll gate & solid ramp embankments along z = 758
     if (pos.x >= WEST_RAMP_X0 && pos.x <= EAST_RAMP_X1) {
       const dzFromCenter = pos.z - BRIDGE_Z;
       const fullHalfW = getBridgeHalfWidthAtX(pos.x);
       if (Math.abs(dzFromCenter) < fullHalfW + radius + 2.0) {
         const deckY = sampleRupshaCorridorY(pos.x);
         if (footY >= deckY - 1.35) {
-          // Up on deck/ramps: vehicles stay strictly on asphalt inside concrete barriers (~5.08m), pedestrians can walk sidewalk (~7.45m)
+          // Up on deck/ramps: vehicles stay strictly on asphalt inside concrete barriers (~5.08m), pedestrians can walk sidewalk (~7.25m)
           const isTollOrEastRamp = pos.x >= 1604.0 && pos.x <= EAST_RAMP_X1;
-          const guardHalf = isTollOrEastRamp
-            ? Math.max(5.2, fullHalfW - 0.85)
-            : (isVehicle && pos.x >= WEST_DECK_X0 - 2.0 && pos.x <= 1604.0 ? 5.08 : fullHalfW - 0.55);
+          const isInTollBoothZone = pos.x >= 1615.0 && pos.x <= 1666.0;
+          const guardHalf = isInTollBoothZone
+            ? 13.18
+            : (isTollOrEastRamp
+              ? Math.max(5.2, fullHalfW - 0.85)
+              : (isVehicle && pos.x >= WEST_DECK_X0 - 2.0 && pos.x <= 1604.0 ? 5.08 : fullHalfW - 0.55));
           if (dzFromCenter < -guardHalf + radius) pos.z = BRIDGE_Z - guardHalf + radius;
           else if (dzFromCenter > guardHalf - radius) pos.z = BRIDGE_Z + guardHalf - radius;
+
+          // Center median divider curb across toll apron (x = 1610..1660) + 5 Toll Booth islands (x = 1637.8..1643.6)
+          if (pos.x >= 1609.0 && pos.x <= 1661.0) {
+            resolveAABBCollider(pos, radius, 1610.0, 1660.0, BRIDGE_Z - 0.42, BRIDGE_Z + 0.42);
+          }
+          if (pos.x >= 1635.0 && pos.x <= 1646.0) {
+            for (const bDz of [-9.22, -4.61, 4.61, 9.22]) {
+              resolveAABBCollider(pos, radius, 1638.0, 1643.2, BRIDGE_Z + bDz - 0.40, BRIDGE_Z + bDz + 0.40);
+            }
+          }
+          khanJahanAliBridge.applyTollCollision?.(pos, radius, footY, isVehicle);
         } else if (pos.x < WEST_DECK_X0 || pos.x > EAST_DECK_X1) {
           // On ground beside approach ramp: block clipping sideways into raised solid concrete ramp wall
           if (deckY > 0.75 && Math.abs(dzFromCenter) < fullHalfW + radius) {
@@ -2666,6 +2726,9 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
     syncVisibility,
     getGroundHeight,
     applyCollisions,
+    getTollPrompt: (pos) => khanJahanAliBridge.getTollPrompt?.(pos) || null,
+    payBridgeToll: (pos, spendFn) => khanJahanAliBridge.payToll?.(pos, spendFn) || { handled: false },
+    setQualityMode: (q) => khanJahanAliBridge.setQualityMode?.(q),
     setNightFactor(nightFactor) {
       const nf = Math.max(0, Math.min(1, nightFactor || 0));
       for (const e of bank.emissiveMaterials) {
@@ -2682,7 +2745,7 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
         }
       }
       if (bridgeSlice.root.visible) {
-        khanJahanAliBridge.update(time);
+        khanJahanAliBridge.update(time, playerPos);
       }
     },
     setVisible(visible) {

@@ -66,6 +66,10 @@ const carDoorAllBtn = document.querySelector('#car-door-all-btn');
 const carDoorButtons = Array.from(document.querySelectorAll('[data-car-door]'));
 const carHornBtn = document.querySelector('#car-horn-btn');
 const carExitBtn = document.querySelector('#car-exit-btn');
+const policeSirenHud = document.querySelector('#police-siren-hud');
+const policeYelpBtn = document.querySelector('#police-yelp-btn');
+const policeWailBtn = document.querySelector('#police-wail-btn');
+let policeYelpPressAt = 0;
 let carDoorCursorMode = false;
 let freeCursorMode = true;
 let lastCanvasClickTime = 0;
@@ -88,6 +92,9 @@ const liftDoorOpenBtn = document.querySelector('#lift-door-open-btn');
 const liftDoorCloseBtn = document.querySelector('#lift-door-close-btn');
 const liftExitBtn = document.querySelector('#lift-exit-btn');
 const interactPrompt = document.querySelector('#interact-prompt');
+const takaWalletEl = document.querySelector('#taka-wallet-hud');
+const takaWalletValEl = document.querySelector('#taka-wallet-val');
+const takaWalletDeltaEl = document.querySelector('#taka-wallet-delta');
 const locationTagText = document.querySelector('.location-tag');
 const partnerStatusPill = document.querySelector('#partner-status-pill');
 const partnerStatusText = document.querySelector('#partner-status-text');
@@ -126,6 +133,9 @@ const renderer = new THREE.WebGLRenderer({
   antialias: !isEarlySoftwareGpu,
   powerPreference: 'high-performance',
 });
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+});
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -140,9 +150,15 @@ scene.fog = new THREE.Fog(0xcfe0e6, 160, 480);
 
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.18, 620);
 
-const TIME_ORDER = ['golden', 'sunset', 'night', 'daylight'];
-let timeOfDayId = localStorage.getItem('taltola_time_of_day') || 'golden';
-if (!TIME_OF_DAY_PRESETS[timeOfDayId]) timeOfDayId = 'golden';
+const TIME_ORDER = ['daylight', 'golden', 'sunset', 'night'];
+if (!localStorage.getItem('taltola_bsn_day_v1')) {
+  try {
+    localStorage.setItem('taltola_bsn_day_v1', '1');
+    localStorage.setItem('taltola_time_of_day', 'daylight');
+  } catch {}
+}
+let timeOfDayId = localStorage.getItem('taltola_time_of_day') || 'daylight';
+if (!TIME_OF_DAY_PRESETS[timeOfDayId]) timeOfDayId = 'daylight';
 let skySystem = null;
 let composer = null;
 let bloomPass = null;
@@ -269,10 +285,7 @@ function renderActiveScene() {
     !inStudio
     && composer
     && bloomPass
-    && (
-      ((quality === 'ultra' || (quality === 'high' && timeOfDayId === 'night')) && bloomPass.strength > 0.02)
-      || (quality === 'medium' && softwareRendererDetected)
-    )
+    && ((quality === 'ultra' || (quality === 'high' && timeOfDayId === 'night')) && bloomPass.strength > 0.02)
   );
   if (useComposer) {
     if (bloomPass) {
@@ -390,6 +403,63 @@ let baseWalkFov = THREE.MathUtils.clamp(Number(localStorage.getItem('taltola_fov
 let mouseSensitivity = THREE.MathUtils.clamp(Number(localStorage.getItem('taltola_mouse_sens')) || 1.0, 0.4, 2.4);
 let shadowsOverride = localStorage.getItem('taltola_shadows') || 'auto'; // 'auto' | 'on' | 'off'
 controls.setSensitivity(mouseSensitivity);
+let playerTakaBalance = 500;
+let takaDeltaTimer = null;
+function syncTakaWalletUI() {
+  if (takaWalletValEl) takaWalletValEl.textContent = String(playerTakaBalance);
+}
+function playTollGateBeep(success = true) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!window.__taltolaUiAudioCtx) window.__taltolaUiAudioCtx = new AudioCtx();
+    const ctx = window.__taltolaUiAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume?.();
+    const now = ctx.currentTime;
+    const freqs = success ? [880, 1174.66] : [320, 240];
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = success ? 'triangle' : 'sawtooth';
+      osc.frequency.setValueAtTime(f, now + idx * 0.085);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.085);
+      gain.gain.exponentialRampToValueAtTime(0.11, now + idx * 0.085 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.085 + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.085);
+      osc.stop(now + idx * 0.085 + 0.16);
+    });
+  } catch {}
+}
+function spendPlayerTaka(amount) {
+  if (playerTakaBalance < amount) return false;
+  playerTakaBalance -= amount;
+  syncTakaWalletUI();
+  if (takaWalletDeltaEl) {
+    takaWalletDeltaEl.textContent = `-৳${amount}`;
+    takaWalletDeltaEl.classList.remove('hidden');
+    clearTimeout(takaDeltaTimer);
+    takaDeltaTimer = setTimeout(() => takaWalletDeltaEl.classList.add('hidden'), 1800);
+  }
+  return true;
+}
+function tryPayBridgeToll(pos) {
+  const res = environment?.corridors?.payBridgeToll?.(pos, spendPlayerTaka);
+  if (!res?.handled) return false;
+  if (res.paid) {
+    playTollGateBeep(true);
+    gtaPhoneUI?.showToast?.(`✅ ৳${res.amount} টোল পরিশোধিত (ব্যালেন্স: ৳${playerTakaBalance}) — পূর্ব রূপসা গ্রামে স্বাগতম!`);
+    updateHUDPrompt(true);
+  } else if (res.alreadyPaid) {
+    gtaPhoneUI?.showToast?.('✅ টোল আগে থেকেই পরিশোধিত — গেট খোলা আছে!');
+  } else if (res.reason === 'insufficient') {
+    playTollGateBeep(false);
+    gtaPhoneUI?.showToast?.(`🚫 পর্যাপ্ত টাকা নেই! টোল ফি ৳${res.amount} (ব্যালেন্স: ৳${playerTakaBalance})`);
+  }
+  return true;
+}
+syncTakaWalletUI();
 let sceneMaterials;
 let environment;
 let banglaGarage = null;
@@ -449,17 +519,32 @@ let garageShopCar = null;
 let garageOrbitYaw = 0.72;
 let garageOrbitPitch = 0.22;
 let garageOrbitDist = 4.55;
+let garageFocusFwdOffset = 0;
+let garageFocusTargetFwd = 0;
+let garageFocusY = 0.84;
+let garageFocusTargetY = 0.84;
+let garageCamUserDragged = false;
 const garageCamDrag = { active: false, lastX: 0, lastY: 0 };
 
 const garagePanelEl = document.querySelector('#garage-shop-panel');
 const garageVehNameEl = document.querySelector('#garage-veh-name');
 const garageHealthPctEl = document.querySelector('#garage-health-pct');
 const garageHealthFillEl = document.querySelector('#garage-health-fill');
+const garageStatSpeedBarEl = document.querySelector('#garage-stat-speed-bar');
+const garageStatSpeedValEl = document.querySelector('#garage-stat-speed-val');
+const garageStatAccelBarEl = document.querySelector('#garage-stat-accel-bar');
+const garageStatAccelValEl = document.querySelector('#garage-stat-accel-val');
+const garageStatBrakeBarEl = document.querySelector('#garage-stat-brake-bar');
+const garageStatBrakeValEl = document.querySelector('#garage-stat-brake-val');
+const garageStatHandlingBarEl = document.querySelector('#garage-stat-handling-bar');
+const garageStatHandlingValEl = document.querySelector('#garage-stat-handling-val');
 const garageRepairBtn = document.querySelector('#garage-repair-btn');
+const garageRevBtn = document.querySelector('#garage-rev-btn');
 const garageResetBtn = document.querySelector('#garage-reset-btn');
 const garageFinishRowEl = document.querySelector('#garage-finish-row');
 const garagePaintSwatchesEl = document.querySelector('#garage-paint-swatches');
 const garagePaintPickerEl = document.querySelector('#garage-paint-picker');
+const garageAccentWrapEl = document.querySelector('#garage-accent-wrap');
 const garageAccentSwatchesEl = document.querySelector('#garage-accent-swatches');
 const garageAccentPickerEl = document.querySelector('#garage-accent-picker');
 const garageBikePartsGroupEl = document.querySelector('#garage-bike-parts-group');
@@ -472,9 +557,18 @@ const garageCarDoorsLabelEl = document.querySelector('#garage-car-doors-label');
 const garageCarDoorsRowEl = document.querySelector('#garage-car-doors-row');
 const garageCarSpoilerRowEl = document.querySelector('#garage-car-spoiler-row');
 const garageCarExhaustRowEl = document.querySelector('#garage-car-exhaust-row');
+const garageWindowTintWrapEl = document.querySelector('#garage-window-tint-wrap');
+const garageWindowTintRowEl = document.querySelector('#garage-window-tint-row');
+const garagePlateWrapEl = document.querySelector('#garage-plate-wrap');
+const garagePlateRowEl = document.querySelector('#garage-plate-row');
 const garageRimSwatchesEl = document.querySelector('#garage-rim-swatches');
+const garageRimPickerEl = document.querySelector('#garage-rim-picker');
+const garageCaliperWrapEl = document.querySelector('#garage-caliper-wrap');
+const garageCaliperSwatchesEl = document.querySelector('#garage-caliper-swatches');
+const garageCaliperPickerEl = document.querySelector('#garage-caliper-picker');
 const garageEngineRowEl = document.querySelector('#garage-engine-row');
 const garageTurboRowEl = document.querySelector('#garage-turbo-row');
+const garageBrakeRowEl = document.querySelector('#garage-brake-row');
 const garageStanceRowEl = document.querySelector('#garage-stance-row');
 const garageCamberRowEl = document.querySelector('#garage-camber-row');
 const garageHeadlightRowEl = document.querySelector('#garage-headlight-row');
@@ -483,12 +577,61 @@ const garageExitBtn = document.querySelector('#garage-exit-btn');
 const garageCamRowEl = document.querySelector('#garage-cam-row');
 let garageCamSnapFrames = 0;
 
+function focusGarageCam(mode = 'threeQuarter', force = false) {
+  if (!garageShopCar) return;
+  if (!force && garageCamUserDragged) return;
+  const h = garageShopCar.state.heading || 0;
+  const isB = Boolean(garageShopCar.state.isBike);
+  if (mode === 'threeQuarter') {
+    garageOrbitYaw = h + 0.92;
+    garageOrbitPitch = 0.15;
+    garageOrbitDist = isB ? 2.55 : 4.95;
+    garageFocusTargetFwd = 0;
+    garageFocusTargetY = isB ? 0.64 : 0.84;
+  } else if (mode === 'side') {
+    garageOrbitYaw = h + Math.PI * 0.5;
+    garageOrbitPitch = 0.10;
+    garageOrbitDist = isB ? 2.45 : 4.85;
+    garageFocusTargetFwd = 0;
+    garageFocusTargetY = isB ? 0.64 : 0.84;
+  } else if (mode === 'wheel') {
+    garageOrbitYaw = h + Math.PI * 0.40;
+    garageOrbitPitch = 0.06;
+    garageOrbitDist = isB ? 1.52 : 2.55;
+    garageFocusTargetFwd = isB ? 0.56 : 1.05;
+    garageFocusTargetY = isB ? 0.36 : 0.42;
+  } else if (mode === 'rear') {
+    garageOrbitYaw = h + Math.PI + 0.34;
+    garageOrbitPitch = 0.18;
+    garageOrbitDist = isB ? 2.25 : 4.15;
+    garageFocusTargetFwd = isB ? -0.35 : -0.65;
+    garageFocusTargetY = isB ? 0.68 : 0.82;
+  } else if (mode === 'front') {
+    garageOrbitYaw = h - 0.30;
+    garageOrbitPitch = 0.14;
+    garageOrbitDist = isB ? 2.35 : 4.35;
+    garageFocusTargetFwd = isB ? 0.35 : 0.65;
+    garageFocusTargetY = isB ? 0.68 : 0.82;
+  } else if (mode === 'detail') {
+    garageOrbitYaw = h - 0.62;
+    garageOrbitPitch = 0.24;
+    garageOrbitDist = isB ? 1.48 : 2.95;
+    garageFocusTargetFwd = isB ? 0.26 : 0.22;
+    garageFocusTargetY = isB ? 0.88 : 1.04;
+  }
+  garageCamRowEl?.querySelectorAll('[data-garage-cam]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.garageCam === mode);
+  });
+}
+
 function syncGarageShopUI() {
   const car = garageShopCar;
   if (!car || !garagePanelEl) return;
   const st = car.getGarageModState?.();
   if (!st) return;
   const parts = st.parts || {};
+  const caps = st.capabilities || {};
+  const specs = st.specs || {};
   if (garageVehNameEl) {
     garageVehNameEl.textContent = `${st.isBike ? '🏍️' : '🚗'} ${st.name}`;
   }
@@ -498,32 +641,59 @@ function syncGarageShopUI() {
     garageHealthFillEl.style.width = `${hpPct}%`;
     garageHealthFillEl.style.background = hpPct > 60 ? '#22c55e' : (hpPct > 30 ? '#f59e0b' : '#ef4444');
   }
+  if (garageStatSpeedBarEl) garageStatSpeedBarEl.style.width = `${specs.speedPct ?? 50}%`;
+  if (garageStatSpeedValEl) garageStatSpeedValEl.textContent = `${specs.topKmh ?? 120} km/h`;
+  if (garageStatAccelBarEl) garageStatAccelBarEl.style.width = `${specs.accelPct ?? 50}%`;
+  if (garageStatAccelValEl) garageStatAccelValEl.textContent = `${specs.accelPct ?? 50}%`;
+  if (garageStatBrakeBarEl) garageStatBrakeBarEl.style.width = `${specs.brakePct ?? 50}%`;
+  if (garageStatBrakeValEl) garageStatBrakeValEl.textContent = `${specs.brakePct ?? 50}%`;
+  if (garageStatHandlingBarEl) garageStatHandlingBarEl.style.width = `${specs.handlingPct ?? 50}%`;
+  if (garageStatHandlingValEl) garageStatHandlingValEl.textContent = `${specs.handlingPct ?? 50}%`;
+
   if (garagePaintPickerEl && st.paintHex) garagePaintPickerEl.value = st.paintHex;
   if (garageAccentPickerEl && st.accentHex) garageAccentPickerEl.value = st.accentHex;
+  if (garageRimPickerEl && st.rimHex) garageRimPickerEl.value = st.rimHex;
+  if (garageCaliperPickerEl && st.caliperHex) garageCaliperPickerEl.value = st.caliperHex;
   garageFinishRowEl?.querySelectorAll('[data-finish]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.finish === st.paintFinish);
   });
   garagePaintSwatchesEl?.querySelectorAll('[data-color]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.color?.toLowerCase() === st.paintHex?.toLowerCase());
   });
+  garageAccentWrapEl?.classList.toggle('hidden', caps.accent === false);
   garageAccentSwatchesEl?.querySelectorAll('[data-accent]').forEach((btn) => {
     btn.classList.toggle('active', Boolean(st.customAccentActive) && btn.dataset.accent?.toLowerCase() === st.accentHex?.toLowerCase());
   });
   garageBikePartsGroupEl?.classList.toggle('hidden', !st.isBike);
   garageCarPartsGroupEl?.classList.toggle('hidden', Boolean(st.isBike));
 
+  const bikeMirLbl = garageBikePartTogglesEl?.querySelector('[data-part-toggle="mirrors"] span');
+  if (bikeMirLbl) bikeMirLbl.textContent = st.mirrorLabel || 'Mirrors';
+
   document.querySelectorAll('[data-part-toggle]').forEach((btn) => {
     const key = btn.dataset.partToggle;
-    const isOn = key === 'frontSplitter' ? Boolean(parts[key]) : (parts[key] !== false);
+    const isCarPanel = Boolean(btn.closest('#garage-car-parts-group'));
+    if (st.isBike && isCarPanel) return;
+    if (!st.isBike && !isCarPanel) return;
+    const avail = caps[key] !== false;
+    btn.disabled = !avail;
+    btn.classList.toggle('unavailable', !avail);
+    const isOn = avail && (key === 'frontSplitter' ? Boolean(parts[key]) : (parts[key] !== false));
     btn.classList.toggle('active', isOn);
     const sm = btn.querySelector('small');
-    if (sm) sm.textContent = key === 'frontSplitter' ? (isOn ? 'ON' : 'OFF') : (isOn ? 'ON' : 'খোলা');
+    if (sm) sm.textContent = !avail ? 'N/A' : (key === 'frontSplitter' ? (isOn ? 'ON' : 'OFF') : (isOn ? 'ON' : 'খোলা'));
   });
   garageForkRowEl?.querySelectorAll('[data-fork]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.fork === (parts.forkStyle || 'stock'));
+    const avail = caps.forks !== false;
+    btn.disabled = !avail;
+    btn.classList.toggle('unavailable', !avail);
+    btn.classList.toggle('active', avail && btn.dataset.fork === (parts.forkStyle || 'stock'));
   });
   garageBikeExhaustRowEl?.querySelectorAll('[data-bike-exhaust]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.bikeExhaust === (parts.exhaustMode || 'stock'));
+    const avail = caps.bikeExhaust !== false;
+    btn.disabled = !avail;
+    btn.classList.toggle('unavailable', !avail);
+    btn.classList.toggle('active', avail && btn.dataset.bikeExhaust === (parts.exhaustMode || 'stock'));
   });
   if (garageCarDoorsLabelEl && garageCarDoorsRowEl) {
     garageCarDoorsLabelEl.classList.toggle('hidden', !st.hasDoors);
@@ -533,19 +703,42 @@ function syncGarageShopUI() {
     btn.classList.toggle('active', btn.dataset.carDoors === (parts.doorMode || 'all'));
   });
   garageCarSpoilerRowEl?.querySelectorAll('[data-car-spoiler]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.carSpoiler === (parts.spoilerMode || 'stock'));
+    const avail = caps.spoiler !== false;
+    btn.disabled = !avail;
+    btn.classList.toggle('unavailable', !avail);
+    btn.classList.toggle('active', avail && btn.dataset.carSpoiler === (parts.spoilerMode || 'stock'));
   });
   garageCarExhaustRowEl?.querySelectorAll('[data-car-exhaust]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.carExhaust === (parts.exhaustMode || 'stock'));
+    const avail = caps.carExhaust !== false;
+    btn.disabled = !avail;
+    btn.classList.toggle('unavailable', !avail);
+    btn.classList.toggle('active', avail && btn.dataset.carExhaust === (parts.exhaustMode || 'stock'));
+  });
+  garageWindowTintWrapEl?.classList.toggle('hidden', Boolean(st.isBike) || caps.windowTint === false);
+  garageWindowTintRowEl?.querySelectorAll('[data-tint]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tint === (st.windowTint || 'stock'));
+  });
+  garagePlateWrapEl?.classList.toggle('hidden', Boolean(st.isBike) || caps.plates === false);
+  garagePlateRowEl?.querySelectorAll('[data-plate]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.plate === (st.plateStyle || 'stock'));
   });
   garageRimSwatchesEl?.querySelectorAll('[data-rim]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.rim?.toLowerCase() === st.rimHex?.toLowerCase());
+    btn.classList.toggle('active', (btn.dataset.rim || '').toLowerCase() === (st.rimHex || '').toLowerCase());
+  });
+  garageCaliperWrapEl?.classList.toggle('hidden', caps.calipers === false);
+  garageCaliperSwatchesEl?.querySelectorAll('[data-caliper]').forEach((btn) => {
+    const val = (btn.dataset.caliper || '').toLowerCase();
+    const cur = st.customCaliperActive ? (st.caliperHex || '').toLowerCase() : '';
+    btn.classList.toggle('active', val === cur);
   });
   garageEngineRowEl?.querySelectorAll('[data-engine]').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.engine) === st.engineTier);
   });
   garageTurboRowEl?.querySelectorAll('[data-turbo]').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.turbo) === st.turboTier);
+  });
+  garageBrakeRowEl?.querySelectorAll('[data-brake]').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.brake) === (st.brakeTier || 0));
   });
   garageStanceRowEl?.querySelectorAll('[data-stance]').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.stance) === st.stanceTier);
@@ -574,6 +767,7 @@ function openGarageShop(car) {
   }
   garageShopCar = car;
   garageShopOpen = true;
+  garageCamUserDragged = false;
   keys.clear();
   // Park & center the vehicle in the open front hydraulic lift bay so 360° full view has plenty of clearance!
   if (banglaGarage) {
@@ -585,13 +779,10 @@ function openGarageShop(car) {
   car.state.speed = 0;
   car.state.steerAngle = 0;
   car.state.throttle = 0;
-  garageOrbitYaw = car.state.heading + 0.92;
-  garageOrbitPitch = 0.15;
-  garageOrbitDist = car.state.isBike ? 2.55 : 4.95;
+  focusGarageCam('threeQuarter', true);
+  garageFocusFwdOffset = garageFocusTargetFwd;
+  garageFocusY = garageFocusTargetY;
   garageCamSnapFrames = 3;
-  garageCamRowEl?.querySelectorAll('[data-garage-cam]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.garageCam === 'threeQuarter');
-  });
   garagePanelEl?.classList.remove('hidden');
   if (controls.isLocked) controls.unlock();
   syncGarageShopUI();
@@ -621,10 +812,15 @@ garageRepairBtn?.addEventListener('click', () => {
   syncGarageShopUI();
   gtaPhoneUI?.showToast?.('🔧 গাড়ি/বাইক সম্পূর্ণ মেরামত করা হয়েছে! (100% Condition)');
 });
+garageRevBtn?.addEventListener('click', () => {
+  if (!garageShopCar) return;
+  garageShopCar.revGarageEngine?.();
+});
 garageResetBtn?.addEventListener('click', () => {
   if (!garageShopCar) return;
   garageShopCar.resetGarageStock?.();
   banglaGarage?.playRepairSfx?.();
+  focusGarageCam('threeQuarter');
   syncGarageShopUI();
   gtaPhoneUI?.showToast?.('↺ সব পার্টস ও রঙ স্টক অবস্থায় ফিরিয়ে আনা হয়েছে!');
 });
@@ -664,28 +860,35 @@ garageAccentPickerEl?.addEventListener('input', (e) => {
 });
 const handlePartToggleClick = (e) => {
   const btn = e.target.closest('[data-part-toggle]');
-  if (!btn || !garageShopCar) return;
+  if (!btn || btn.disabled || !garageShopCar) return;
   const key = btn.dataset.partToggle;
   const st = garageShopCar.getGarageModState?.();
   const cur = key === 'frontSplitter' ? Boolean(st?.parts?.[key]) : (st?.parts?.[key] !== false);
   garageShopCar.applyPartMods?.({ [key]: !cur });
   banglaGarage?.playRepairSfx?.();
+  if (!garageShopCar.state?.isBike) {
+    if (key === 'rearFender' || key === 'sareeGuard' || key === 'backPanel') focusGarageCam('rear');
+    else if (key === 'frontFender' || key === 'visor' || key === 'frontSplitter') focusGarageCam('front');
+    else if (key === 'mirrors') focusGarageCam('detail');
+  }
   syncGarageShopUI();
 };
 garageBikePartTogglesEl?.addEventListener('click', handlePartToggleClick);
 garageCarPartTogglesEl?.addEventListener('click', handlePartToggleClick);
 garageForkRowEl?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-fork]');
-  if (!btn || !garageShopCar) return;
+  if (!btn || btn.disabled || !garageShopCar) return;
   garageShopCar.applyPartMods?.({ forkStyle: btn.dataset.fork });
   banglaGarage?.playUpgradeSfx?.();
+  if (!garageShopCar.state?.isBike) focusGarageCam('front');
   syncGarageShopUI();
 });
 garageBikeExhaustRowEl?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-bike-exhaust]');
-  if (!btn || !garageShopCar) return;
+  if (!btn || btn.disabled || !garageShopCar) return;
   garageShopCar.applyPartMods?.({ exhaustMode: btn.dataset.bikeExhaust });
   banglaGarage?.playUpgradeSfx?.();
+  if (!garageShopCar.state?.isBike) focusGarageCam('rear');
   syncGarageShopUI();
 });
 garageCarDoorsRowEl?.addEventListener('click', (e) => {
@@ -693,27 +896,67 @@ garageCarDoorsRowEl?.addEventListener('click', (e) => {
   if (!btn || !garageShopCar) return;
   garageShopCar.applyPartMods?.({ doorMode: btn.dataset.carDoors });
   banglaGarage?.playRepairSfx?.();
+  focusGarageCam('side');
   syncGarageShopUI();
 });
 garageCarSpoilerRowEl?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-car-spoiler]');
-  if (!btn || !garageShopCar) return;
+  if (!btn || btn.disabled || !garageShopCar) return;
   garageShopCar.applyPartMods?.({ spoilerMode: btn.dataset.carSpoiler });
   banglaGarage?.playUpgradeSfx?.();
+  focusGarageCam('rear');
   syncGarageShopUI();
 });
 garageCarExhaustRowEl?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-car-exhaust]');
-  if (!btn || !garageShopCar) return;
+  if (!btn || btn.disabled || !garageShopCar) return;
   garageShopCar.applyPartMods?.({ exhaustMode: btn.dataset.carExhaust });
   banglaGarage?.playUpgradeSfx?.();
+  focusGarageCam('rear');
+  syncGarageShopUI();
+});
+garageWindowTintRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-tint]');
+  if (!btn || !garageShopCar) return;
+  garageShopCar.applyWindowTint?.(btn.dataset.tint);
+  banglaGarage?.playUpgradeSfx?.();
+  focusGarageCam('side');
+  syncGarageShopUI();
+});
+garagePlateRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-plate]');
+  if (!btn || !garageShopCar) return;
+  garageShopCar.applyPlateStyle?.(btn.dataset.plate);
+  banglaGarage?.playRepairSfx?.();
+  focusGarageCam('rear');
   syncGarageShopUI();
 });
 garageRimSwatchesEl?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-rim]');
   if (!btn || !garageShopCar) return;
-  garageShopCar.applyWheelRimPaint?.(btn.dataset.rim);
+  garageShopCar.applyWheelRimPaint?.(btn.dataset.rim || null);
   banglaGarage?.playPaintSfx?.();
+  if (!garageShopCar.state?.isBike) focusGarageCam('wheel');
+  syncGarageShopUI();
+});
+garageRimPickerEl?.addEventListener('input', (e) => {
+  if (!garageShopCar) return;
+  garageShopCar.applyWheelRimPaint?.(e.target.value);
+  if (!garageShopCar.state?.isBike) focusGarageCam('wheel');
+  syncGarageShopUI();
+});
+garageCaliperSwatchesEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-caliper]');
+  if (!btn || !garageShopCar) return;
+  garageShopCar.applyCaliperPaint?.(btn.dataset.caliper || null);
+  banglaGarage?.playPaintSfx?.();
+  if (!garageShopCar.state?.isBike) focusGarageCam('wheel');
+  syncGarageShopUI();
+});
+garageCaliperPickerEl?.addEventListener('input', (e) => {
+  if (!garageShopCar) return;
+  garageShopCar.applyCaliperPaint?.(e.target.value);
+  if (!garageShopCar.state?.isBike) focusGarageCam('wheel');
   syncGarageShopUI();
 });
 garageEngineRowEl?.addEventListener('click', (e) => {
@@ -723,6 +966,7 @@ garageEngineRowEl?.addEventListener('click', (e) => {
   garageShopCar.applyPerformanceMods?.({
     engineTier: Number(btn.dataset.engine),
     turboTier: st?.turboTier ?? 0,
+    brakeTier: st?.brakeTier ?? 0,
     stanceTier: st?.stanceTier ?? 0,
     camberTier: st?.camberTier ?? 0,
   });
@@ -736,10 +980,26 @@ garageTurboRowEl?.addEventListener('click', (e) => {
   garageShopCar.applyPerformanceMods?.({
     engineTier: st?.engineTier ?? 0,
     turboTier: Number(btn.dataset.turbo),
+    brakeTier: st?.brakeTier ?? 0,
     stanceTier: st?.stanceTier ?? 0,
     camberTier: st?.camberTier ?? 0,
   });
   banglaGarage?.playUpgradeSfx?.();
+  syncGarageShopUI();
+});
+garageBrakeRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-brake]');
+  if (!btn || !garageShopCar) return;
+  const st = garageShopCar.getGarageModState?.();
+  garageShopCar.applyPerformanceMods?.({
+    engineTier: st?.engineTier ?? 0,
+    turboTier: st?.turboTier ?? 0,
+    brakeTier: Number(btn.dataset.brake),
+    stanceTier: st?.stanceTier ?? 0,
+    camberTier: st?.camberTier ?? 0,
+  });
+  banglaGarage?.playUpgradeSfx?.();
+  if (!garageShopCar.state?.isBike) focusGarageCam('wheel');
   syncGarageShopUI();
 });
 garageStanceRowEl?.addEventListener('click', (e) => {
@@ -749,10 +1009,12 @@ garageStanceRowEl?.addEventListener('click', (e) => {
   garageShopCar.applyPerformanceMods?.({
     engineTier: st?.engineTier ?? 0,
     turboTier: st?.turboTier ?? 0,
+    brakeTier: st?.brakeTier ?? 0,
     stanceTier: Number(btn.dataset.stance),
     camberTier: st?.camberTier ?? 0,
   });
   banglaGarage?.playUpgradeSfx?.();
+  if (!garageShopCar.state?.isBike) focusGarageCam('side');
   syncGarageShopUI();
 });
 garageCamberRowEl?.addEventListener('click', (e) => {
@@ -762,10 +1024,12 @@ garageCamberRowEl?.addEventListener('click', (e) => {
   garageShopCar.applyPerformanceMods?.({
     engineTier: st?.engineTier ?? 0,
     turboTier: st?.turboTier ?? 0,
+    brakeTier: st?.brakeTier ?? 0,
     stanceTier: st?.stanceTier ?? 0,
     camberTier: Number(btn.dataset.camber),
   });
   banglaGarage?.playUpgradeSfx?.();
+  if (!garageShopCar.state?.isBike) focusGarageCam('wheel');
   syncGarageShopUI();
 });
 garageHeadlightRowEl?.addEventListener('click', (e) => {
@@ -774,6 +1038,7 @@ garageHeadlightRowEl?.addEventListener('click', (e) => {
   const st = garageShopCar.getGarageModState?.();
   garageShopCar.applyLightMods?.({ headlightHex: btn.dataset.hl, neonHex: st?.neonHex || '' });
   banglaGarage?.playUpgradeSfx?.();
+  if (!garageShopCar.state?.isBike) focusGarageCam('front');
   syncGarageShopUI();
 });
 garageNeonSwatchesEl?.addEventListener('click', (e) => {
@@ -782,33 +1047,15 @@ garageNeonSwatchesEl?.addEventListener('click', (e) => {
   const st = garageShopCar.getGarageModState?.();
   garageShopCar.applyLightMods?.({ headlightHex: st?.headlightHex || '#fff5e0', neonHex: btn.dataset.neon || '' });
   banglaGarage?.playUpgradeSfx?.();
+  if (!garageShopCar.state?.isBike) focusGarageCam('threeQuarter');
   syncGarageShopUI();
 });
 garageExitBtn?.addEventListener('click', () => closeGarageShop(true));
 garageCamRowEl?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-garage-cam]');
   if (!btn || !garageShopCar) return;
-  const mode = btn.dataset.garageCam;
-  const h = garageShopCar.state.heading || 0;
-  const isB = Boolean(garageShopCar.state.isBike);
-  if (mode === 'threeQuarter') {
-    garageOrbitYaw = h + 0.92;
-    garageOrbitPitch = 0.15;
-    garageOrbitDist = isB ? 2.55 : 4.95;
-  } else if (mode === 'side') {
-    garageOrbitYaw = h + Math.PI * 0.5;
-    garageOrbitPitch = 0.10;
-    garageOrbitDist = isB ? 2.45 : 4.85;
-  } else if (mode === 'rear') {
-    garageOrbitYaw = h + Math.PI + 0.34;
-    garageOrbitPitch = 0.18;
-    garageOrbitDist = isB ? 2.25 : 4.25;
-  } else if (mode === 'front') {
-    garageOrbitYaw = h - 0.30;
-    garageOrbitPitch = 0.14;
-    garageOrbitDist = isB ? 2.35 : 4.45;
-  }
-  garageCamRowEl.querySelectorAll('[data-garage-cam]').forEach((b) => b.classList.toggle('active', b === btn));
+  garageCamUserDragged = false;
+  focusGarageCam(btn.dataset.garageCam || 'threeQuarter', true);
 });
 
 canvas.addEventListener('pointerdown', (e) => {
@@ -823,6 +1070,7 @@ window.addEventListener('pointermove', (e) => {
   const dy = e.clientY - garageCamDrag.lastY;
   garageCamDrag.lastX = e.clientX;
   garageCamDrag.lastY = e.clientY;
+  if (Math.abs(dx) + Math.abs(dy) > 1.5) garageCamUserDragged = true;
   garageOrbitYaw -= dx * 0.0085;
   garageOrbitPitch = THREE.MathUtils.clamp(garageOrbitPitch + dy * 0.0055, 0.05, 0.72);
 });
@@ -832,7 +1080,8 @@ window.addEventListener('pointerup', () => {
 canvas.addEventListener('wheel', (e) => {
   if (!garageShopOpen) return;
   e.preventDefault();
-  const minDist = garageShopCar?.state?.isBike ? 1.85 : 3.2;
+  garageCamUserDragged = true;
+  const minDist = garageShopCar?.state?.isBike ? 1.32 : 2.15;
   const maxDist = garageShopCar?.state?.isBike ? 4.4 : 7.2;
   garageOrbitDist = THREE.MathUtils.clamp(garageOrbitDist + e.deltaY * 0.0025, minDist, maxDist);
 }, { passive: false });
@@ -2503,6 +2752,12 @@ function syncCarHUD() {
     }
     const isPovActive = activeCar.state.cameraMode === 'pov' || activeCar.state.cameraMode === 'interior';
     carPovBtn?.classList.toggle('active', isPovActive);
+    const isPolVeh = Boolean(activeCar.state.isPoliceVehicle);
+    policeSirenHud?.classList.toggle('hidden', !isPolVeh);
+    if (isPolVeh) {
+      policeWailBtn?.classList.toggle('active', activeCar.state.policeSirenMode === 'wail');
+      policeYelpBtn?.classList.toggle('active', Boolean(activeCar.state.policeYelpActive));
+    }
     const liveKmh = Math.round(Math.abs(activeCar.state.speed) * 3.6);
     const liveGear = isRick ? (isPass ? 'P' : (activeCar.state.standingPedal ? 'S' : 'D')) : String(activeCar.state.gear);
     const rpmPct = isRick
@@ -3199,6 +3454,10 @@ function handleDoorInteraction(allowClimbFallback = false) {
     standUpFromSeat();
     return true;
   }
+  if (tryPayBridgeToll(playerPos)) {
+    syncHUDButtons(false, true);
+    return true;
+  }
   const nearSeat = findNearestSeat(playerPos);
   const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
   if (nearSeat && (!hasDoorOrLiftPrompt || nearSeat.dist < 1.25)) {
@@ -3626,7 +3885,7 @@ async function initialize() {
   setupLighting();
   studioGroup = buildStudioEnvironment();
   house = buildHouse(scene, materials);
-  environment = buildEnvironment(scene, materials, renderer, skySystem);
+  environment = buildEnvironment(scene, materials, renderer, skySystem, manager);
   banglaGarage = buildBangladeshiGarage(scene, { renderer });
   environment.banglaGarage = banglaGarage;
   if (quality !== 'low') banglaGarage?.setEnvironmentMap?.(skySystem?.getEnvTexture?.() || null);
@@ -4091,7 +4350,7 @@ async function initialize() {
     }
     await Promise.race([
       renderer.compileAsync(scene, camera).catch(() => {}),
-      new Promise((resolve) => setTimeout(resolve, 2200)),
+      new Promise((resolve) => setTimeout(resolve, 4200)),
     ]);
     for (let i = 0; i < prevVis.length; i++) prevVis[i].visible = false;
     syncSceneVisibility(true);
@@ -4609,7 +4868,7 @@ function warpToLandmark(lm, lockControls = false) {
     }
 
     if (lm?.id === 'rupsha_bridge' && Math.abs(bestZ - 758.0) < 1.2) {
-      bestZ = 758.0 + 2.4;
+      bestZ = 758.0 - 2.4;
     }
     const groundY = Math.max(0, computeGroundHeight(new THREE.Vector3(bestX, 24.0, bestZ), true, 0));
     activeCar.spawnAt(bestX, bestZ, heading, groundY);
@@ -4865,6 +5124,41 @@ carHornBtn?.addEventListener('click', (e) => {
   e.stopPropagation();
   getDrivingCar()?.playHorn();
 });
+const startHudYelp = (e) => {
+  e.stopPropagation();
+  const c = getDrivingCar();
+  if (!c?.state?.isPoliceVehicle) return;
+  policeYelpPressAt = performance.now();
+  c.setPoliceYelpHeld?.(true);
+  policeYelpBtn?.classList.add('active');
+};
+const endHudYelp = (e) => {
+  e.stopPropagation();
+  const c = getDrivingCar();
+  if (c?.state?.isPoliceVehicle) {
+    c.setPoliceYelpHeld?.(false);
+    if (policeYelpPressAt && (performance.now() - policeYelpPressAt) < 220) {
+      c.pulsePoliceYelp?.(950);
+    }
+  }
+  policeYelpPressAt = 0;
+  policeYelpBtn?.classList.remove('active');
+};
+policeYelpBtn?.addEventListener('pointerdown', startHudYelp);
+policeYelpBtn?.addEventListener('pointerup', endHudYelp);
+policeYelpBtn?.addEventListener('pointerleave', endHudYelp);
+policeYelpBtn?.addEventListener('pointercancel', endHudYelp);
+policeWailBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const c = getDrivingCar();
+  if (!c?.state?.isPoliceVehicle) return;
+  const nextMode = c.togglePoliceSiren?.();
+  if (nextMode === 'wail') gtaPhoneUI?.showToast?.('🚨 Police Wail Siren + Strobes ON');
+  else if (nextMode === 'lights') gtaPhoneUI?.showToast?.('🚔 Emergency Strobe Lights ONLY');
+  else gtaPhoneUI?.showToast?.('Emergency Strobe Lights OFF');
+  syncCarHUD();
+  updateHUDPrompt();
+});
 carExitBtn?.addEventListener('click', (e) => {
   e.stopPropagation();
   if (getDrivingCar()) toggleCarDriving();
@@ -4916,6 +5210,11 @@ liftFloorButtons.forEach((btn) => {
   });
 });
 interactPrompt?.addEventListener('click', () => {
+  const driving = getDrivingCar();
+  if (driving && tryPayBridgeToll(driving.state.pos)) {
+    syncHUDButtons(false, true);
+    return;
+  }
   if (aliaPrincipalMic?.active || environment?.landmarks?.aliaMadrasah?.isNearPrincipalMic?.(playerPos)) {
     aliaPrincipalMic.toggle();
     return;
@@ -5197,6 +5496,10 @@ window.addEventListener('keydown', (event) => {
         openGarageShop(activeCar);
         return;
       }
+      if (tryPayBridgeToll(activeCar.state.pos)) {
+        syncHUDButtons();
+        return;
+      }
       house?.toggleAllDoors();
       environment?.tower?.toggleGate?.();
       environment?.altapoleTower?.toggleGate?.();
@@ -5323,16 +5626,24 @@ window.addEventListener('keydown', (event) => {
         return;
       }
     }
+    if (activeCar.state.isPoliceVehicle && event.code === 'KeyY' && !event.repeat) {
+      event.preventDefault();
+      policeYelpPressAt = performance.now();
+      activeCar.setPoliceYelpHeld?.(true);
+      syncCarHUD();
+      return;
+    }
     if (activeCar.state.isPoliceVehicle && event.code === 'KeyG' && !event.repeat) {
       event.preventDefault();
       const nextMode = activeCar.togglePoliceSiren?.();
       if (nextMode === 'wail') {
-        gtaPhoneUI?.showToast?.('🚨 Police Siren + Emergency Strobes ON');
+        gtaPhoneUI?.showToast?.('🚨 Police Wail Siren + Emergency Strobes ON');
       } else if (nextMode === 'lights') {
         gtaPhoneUI?.showToast?.('🚔 Emergency Strobe Lights ONLY (Siren Muted)');
       } else {
         gtaPhoneUI?.showToast?.('Emergency Strobe Lights OFF');
       }
+      syncCarHUD();
       updateHUDPrompt();
       return;
     }
@@ -5566,6 +5877,17 @@ window.addEventListener('keyup', (event) => {
   }
   keys.delete(event.code);
   shiftHeld = event.shiftKey && event.code !== 'ShiftLeft' && event.code !== 'ShiftRight';
+  if (event.code === 'KeyY') {
+    const c = getDrivingCar();
+    if (c?.state?.isPoliceVehicle) {
+      c.setPoliceYelpHeld?.(false);
+      if (policeYelpPressAt && (performance.now() - policeYelpPressAt) < 220) {
+        c.pulsePoliceYelp?.(950);
+      }
+      syncCarHUD();
+    }
+    policeYelpPressAt = 0;
+  }
   if (event.code === 'KeyW' || event.code === 'ArrowUp') {
     doubleTapSprint = false;
   }
@@ -5573,6 +5895,8 @@ window.addEventListener('keyup', (event) => {
 window.addEventListener('blur', () => {
   gtaCharacterSwitch?.handleBlur();
   controls.setSensitivity(mouseSensitivity);
+  getDrivingCar()?.setPoliceYelpHeld?.(false);
+  policeYelpPressAt = 0;
   keys.clear();
   shiftHeld = false;
   doubleTapSprint = false;
@@ -6413,7 +6737,7 @@ function updateHUDPrompt(force = true) {
   lastHudPromptUpdateAt = nowHud;
   syncCarDoorUI();
   let promptText = null;
-  if (controls.isLocked || liftKeypadOpen) {
+  if (controls.isLocked || liftKeypadOpen || getDrivingCar() || freeCursorMode) {
     const drivingNow = getDrivingCar();
     if (drivingNow) {
       if (!garageShopOpen && banglaGarage?.isNearBay?.(drivingNow.state.pos)) {
@@ -6421,7 +6745,7 @@ function updateHUDPrompt(force = true) {
           ? `🔧 [E] ভাই ভাই গ্যারেজ · Repair & Modify (${drivingNow.state.name})`
           : '🚫 এই গ্যারেজে শুধুমাত্র প্রাইভেট কার ও বাইক মডিফাই হয় (No Truck / Bus / Rickshaw / Cycle)';
       } else {
-        promptText = null;
+        promptText = environment?.corridors?.getTollPrompt?.(drivingNow.state.pos) || null;
       }
     } else if (sittingState.active) {
       promptText = `[E / F / SPACE] Stand Up — ${sittingState.seat?.label || 'Seat'}`;
@@ -6435,7 +6759,7 @@ function updateHUDPrompt(force = true) {
           ? '🔴 ON AIR · কথা বলুন (ইকো চালু) — [M] মাইক বন্ধ করুন'
           : '🎙️ [M] প্রিন্সিপালের মাইক অন করুন (পুরো আলিয়া মাদ্রাসায় ইকো শোনা যাবে)')
         : null;
-      const doorOrLiftPrompt = micPrompt || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
+      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
       if (micPrompt) {
         promptText = micPrompt;
       } else if (carPrompt && !doorOrLiftPrompt && !nearSeat) {
@@ -6611,17 +6935,22 @@ function updateMovement(delta) {
 
       if (inGarageShowroom) {
         if (baseCamNear > 0) syncCameraNear(baseCamNear);
+        const focusLerp = garageCamSnapFrames > 0 ? 1 : Math.min(1, delta * 9.0);
+        garageFocusFwdOffset = THREE.MathUtils.lerp(garageFocusFwdOffset, garageFocusTargetFwd, focusLerp);
+        garageFocusY = THREE.MathUtils.lerp(garageFocusY, garageFocusTargetY, focusLerp);
+        const fx = st.pos.x + sinH * garageFocusFwdOffset;
+        const fz = st.pos.z + cosH * garageFocusFwdOffset;
         const hDist = garageOrbitDist * Math.cos(garageOrbitPitch);
-        let cx = st.pos.x + Math.sin(garageOrbitYaw) * hDist;
-        let cz = st.pos.z + Math.cos(garageOrbitYaw) * hDist;
-        let cy = st.pos.y + (st.isBike ? 0.68 : 0.90) + garageOrbitDist * Math.sin(garageOrbitPitch);
+        let cx = fx + Math.sin(garageOrbitYaw) * hDist;
+        let cz = fz + Math.cos(garageOrbitYaw) * hDist;
+        let cy = st.pos.y + garageFocusY + garageOrbitDist * Math.sin(garageOrbitPitch);
         // Keep orbit camera inside the unobstructed garage bay / front apron envelope so brick walls and roof never block the vehicle
         if (cx < GARAGE_WORLD_POS.x + 4.4) {
           cx = Math.max(cx, GARAGE_WORLD_POS.x - 4.00);
           cz = THREE.MathUtils.clamp(cz, GARAGE_WORLD_POS.z - 4.30, GARAGE_WORLD_POS.z + 4.30);
-          cy = THREE.MathUtils.clamp(cy, st.pos.y + 0.36, 3.30);
+          cy = THREE.MathUtils.clamp(cy, st.pos.y + 0.30, 3.30);
         } else {
-          cy = THREE.MathUtils.clamp(cy, st.pos.y + 0.36, st.pos.y + 4.8);
+          cy = THREE.MathUtils.clamp(cy, st.pos.y + 0.30, st.pos.y + 4.8);
         }
         carCamDesired.set(cx, cy, cz);
         if (garageCamSnapFrames > 0) {
@@ -6634,8 +6963,8 @@ function updateMovement(delta) {
         const camRightX = Math.cos(garageOrbitYaw);
         const camRightZ = -Math.sin(garageOrbitYaw);
         const shift = garageOrbitDist * THREE.MathUtils.clamp(138 / Math.max(540, window.innerHeight || 720), 0.12, 0.22);
-        const lookY = st.pos.y + (st.isBike ? 0.64 : 0.84);
-        carCamLookTarget.set(st.pos.x - camRightX * shift, lookY, st.pos.z - camRightZ * shift);
+        const lookY = st.pos.y + garageFocusY;
+        carCamLookTarget.set(fx - camRightX * shift, lookY, fz - camRightZ * shift);
         camera.lookAt(carCamLookTarget);
       } else if (isBikePov && drivingCar.getBikePovCameraPose?.(carCamDesired, carCamLookTarget)) {
         if (baseCamNear === 0) baseCamNear = camera.near;
@@ -7454,7 +7783,7 @@ function animate() {
       if (environment?.altapoleGoli) environment.altapoleGoli.update(delta, playerPos, isLow);
     }
     if (skySystem) skySystem.update(elapsed, camera.position);
-    if (environment && !deepInTowerUpper) environment.update(elapsed, playerPos, isLow, true);
+    if (environment && !deepInTowerUpper) environment.update(elapsed, activeCar ? activeCar.state.pos : playerPos, isLow, true);
     if (banglaGarage && !deepInTowerUpper) {
       const canUseGarage = activeCar ? Boolean(activeCar.canCustomizeInGarage?.()) : true;
       banglaGarage.update(elapsed, canUseGarage, camera.position, garageShopOpen);
@@ -7506,17 +7835,22 @@ function animate() {
     }
     // Smooth GPU/UI perf adaptation ONLY when user has NOT manually locked quality & after shader warmup
     const manualQualityLock = Boolean(localStorage.getItem('taltola_quality_manual'));
-    if (ready && !inStudio && !manualQualityLock && elapsed > 8.0) {
-      if (currentFps < 15 && quality !== 'low') {
+    if (ready && !inStudio && !manualQualityLock && elapsed > 2.5) {
+      if (currentFps < 12 && quality !== 'low') {
         lowFpsStreak++;
-        if (lowFpsStreak >= 8) {
-          applyQuality(quality === 'ultra' ? 'high' : 'medium');
+        if (lowFpsStreak >= 3) {
+          const nextQ = quality === 'ultra' ? 'high' : (quality === 'high' ? 'medium' : 'low');
+          if (nextQ === 'low') {
+            softwareRendererDetected = true;
+            ultraFastMode = true;
+          }
+          applyQuality(nextQ);
           lowFpsStreak = 0;
         }
       } else if (quality === 'low' && !ultraFastMode && softwareRendererDetected) {
         if (currentFps < 12) {
           lowFpsStreak++;
-          if (lowFpsStreak >= 6) {
+          if (lowFpsStreak >= 4) {
             setUltraFastPerf(true);
           }
         } else {

@@ -94,7 +94,13 @@ export function mergeStaticMeshes(root, { skipPredicate = null } = {}) {
   };
 
   root.traverse((object) => {
-    if (!object.isMesh || object.isInstancedMesh || object.isSkinnedMesh) return;
+    if (!object.isMesh || !object.visible || object.isInstancedMesh || object.isSkinnedMesh) return;
+    let visCur = object.parent;
+    while (visCur && visCur !== root) {
+      if (!visCur.visible) return;
+      visCur = visCur.parent;
+    }
+    if (root.visible === false) return;
     if (shouldSkip(object)) return;
     const mat = Array.isArray(object.material)
       ? (object.material.length === 1 ? object.material[0] : null)

@@ -9,14 +9,12 @@ export function getBangladeshFlagTexture() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#006a4e';
   ctx.fillRect(0, 0, c.width, c.height);
-  // Subtle fabric weave sheen
   const weave = ctx.createLinearGradient(0, 0, c.width, c.height);
   weave.addColorStop(0, 'rgba(255,255,255,0.06)');
   weave.addColorStop(0.5, 'rgba(0,0,0,0)');
   weave.addColorStop(1, 'rgba(0,0,0,0.10)');
   ctx.fillStyle = weave;
   ctx.fillRect(0, 0, c.width, c.height);
-  // Proportioned red disc slightly toward hoist (9/20)
   ctx.fillStyle = '#f42a41';
   ctx.beginPath();
   ctx.arc(230, 154, 96, 0, Math.PI * 2);
@@ -37,22 +35,22 @@ function createRedGovPlateTexture(line1, line2) {
   const ctx = c.getContext('2d');
   const bg = ctx.createLinearGradient(0, 0, 0, 256);
   bg.addColorStop(0, '#991b1b');
-  bg.addColorStop(1, '#6b1212');
+  bg.addColorStop(1, '#5d0d0d');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 256);
   ctx.strokeStyle = '#f8fafc';
   ctx.lineWidth = 14;
   ctx.strokeRect(12, 12, 488, 232);
-  ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
   ctx.lineWidth = 3;
   ctx.strokeRect(24, 24, 464, 208);
 
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 58px "Noto Sans Bengali", "Hind Siliguri", Arial, sans-serif';
+  ctx.font = 'bold 58px "Noto Sans Bengali", "Hind Siliguri", "Bangla MN", Arial, sans-serif';
   ctx.fillText(line1, 256, 92);
-  ctx.font = 'bold 68px "Noto Sans Bengali", "Hind Siliguri", Arial, sans-serif';
+  ctx.font = 'bold 68px "Noto Sans Bengali", "Hind Siliguri", "Bangla MN", Arial, sans-serif';
   ctx.fillText(line2, 256, 174);
 
   const tex = new THREE.CanvasTexture(c);
@@ -62,107 +60,338 @@ function createRedGovPlateTexture(line1, line2) {
   return tex;
 }
 
-let _policeDoorTex = null;
-function getPoliceFrontDoorCrestTex() {
-  if (_policeDoorTex) return _policeDoorTex;
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 512, 512);
-
-  // Metallic gold outer crest ring
-  ctx.save();
-  ctx.translate(256, 208);
-  ctx.fillStyle = '#d97706';
+function drawStarPolygon(ctx, x, y, points, rOuter, rInner) {
   ctx.beginPath();
-  ctx.arc(0, 0, 146, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.lineWidth = 10;
-  ctx.strokeStyle = '#fef08a';
-  ctx.stroke();
-
-  // Deep royal navy ring
-  ctx.fillStyle = '#0f2347';
-  ctx.beginPath();
-  ctx.arc(0, 0, 124, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Crimson inner field + BD green core
-  ctx.fillStyle = '#b91c1c';
-  ctx.beginPath();
-  ctx.arc(0, 0, 82, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#047857';
-  ctx.beginPath();
-  ctx.arc(0, 0, 56, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Golden star emblem
-  ctx.fillStyle = '#fde047';
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const ang = -Math.PI / 2 + (i * Math.PI) / 5;
-    const r = i % 2 === 0 ? 34 : 14;
-    ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+  for (let i = 0; i < points * 2; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / points;
+    const r = i % 2 === 0 ? rOuter : rInner;
+    ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
   }
   ctx.closePath();
   ctx.fill();
+}
 
-  // Outer curved text
-  ctx.fillStyle = '#fef9c3';
-  ctx.font = 'bold 26px "Segoe UI", Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('BANGLADESH', 0, -98);
-  ctx.fillText('POLICE', 0, 100);
-  ctx.restore();
+/**
+ * Renders full connected Unicode strings (preserving Bengali conjuncts & matras natively via HarfBuzz/CoreText)
+ * onto an offscreen strip and warps 2px columns seamlessly onto a circular arc.
+ */
+function drawCurvedTextWarped(ctx, text, font, fillStyle, strokeStyle, cx, cy, radius, totalSpanRad, midAngleRad, flipBottom = false) {
+  const strip = document.createElement('canvas');
+  strip.width = 1024;
+  strip.height = 160;
+  const sctx = strip.getContext('2d');
+  sctx.font = font;
+  sctx.textAlign = 'center';
+  sctx.textBaseline = 'middle';
+  const metrics = sctx.measureText(text);
+  const textW = Math.min(960, Math.max(40, metrics.width + 16));
+  const sxStart = Math.max(0, Math.floor((strip.width - textW) * 0.5));
+  if (strokeStyle) {
+    sctx.lineWidth = 6;
+    sctx.lineJoin = 'round';
+    sctx.strokeStyle = strokeStyle;
+    sctx.strokeText(text, strip.width * 0.5, strip.height * 0.52);
+  }
+  sctx.fillStyle = fillStyle;
+  sctx.fillText(text, strip.width * 0.5, strip.height * 0.52);
 
-  // VIP ESCORT bold banner below crest
-  ctx.fillStyle = 'rgba(12, 24, 52, 0.92)';
-  ctx.strokeStyle = '#fbbf24';
-  ctx.lineWidth = 6;
+  const actualSpan = Math.min(totalSpanRad, Math.max(0.35, textW / radius));
+  const sliceW = 2;
+  const steps = Math.max(1, Math.floor(textW / sliceW));
+  const drawW = Math.max(sliceW * 1.15, ((radius * actualSpan) / steps) * 1.18);
+  for (let i = 0; i < steps; i++) {
+    const t = (i + 0.5) / steps - 0.5;
+    const ang = flipBottom ? (midAngleRad - t * actualSpan) : (midAngleRad + t * actualSpan);
+    const sx = sxStart + i * sliceW;
+    ctx.save();
+    ctx.translate(cx + Math.cos(ang) * radius, cy + Math.sin(ang) * radius);
+    ctx.rotate(ang + (flipBottom ? -Math.PI * 0.5 : Math.PI * 0.5));
+    ctx.drawImage(strip, sx, 16, sliceW, 128, -drawW * 0.5, -64, drawW, 128);
+    ctx.restore();
+  }
+}
+
+function drawWaterLilyShapla(ctx, cx, cy, scale, goldFill = '#fef08a', strokeCol = '#78350f') {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = goldFill;
+  ctx.strokeStyle = strokeCol;
+  ctx.lineWidth = 3.5;
+
+  // Outer lower wide petals
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(s * 12, 22);
+    ctx.quadraticCurveTo(s * 86, 4, s * 78, -28);
+    ctx.quadraticCurveTo(s * 42, -14, s * 22, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  // Mid angled petals
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(s * 8, 18);
+    ctx.quadraticCurveTo(s * 62, -26, s * 46, -68);
+    ctx.quadraticCurveTo(s * 16, -34, s * 10, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  // Center vertical crown petal
   ctx.beginPath();
-  ctx.roundRect(76, 376, 360, 74, 14);
+  ctx.moveTo(0, -88);
+  ctx.quadraticCurveTo(28, -34, 14, 22);
+  ctx.lineTo(-14, 22);
+  ctx.quadraticCurveTo(-28, -34, 0, -88);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
+}
+
+function drawBangladeshMapSilhouette(ctx, cx, cy, scale) {
+  const pts = [
+    [-0.44, -0.82], [-0.18, -0.78], [0.02, -0.58], [0.34, -0.44],
+    [0.64, -0.36],  [0.72, -0.14],  [0.44, -0.02], [0.36, 0.24],
+    [0.54, 0.48],   [0.66, 0.88],   [0.46, 0.90],  [0.34, 0.56],
+    [0.14, 0.44],   [0.02, 0.62],   [-0.18, 0.66], [-0.36, 0.54],
+    [-0.48, 0.28],  [-0.36, -0.02], [-0.52, -0.26],[-0.48, -0.56],
+  ];
+  ctx.beginPath();
+  pts.forEach(([px, py], idx) => {
+    const x = cx + px * scale;
+    const y = cy + py * scale;
+    if (idx === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+const _policeDoorCrestCache = new Map();
+function getPoliceFrontDoorCrestTex(isWhiteBody = false) {
+  if (_policeDoorCrestCache.has(isWhiteBody)) return _policeDoorCrestCache.get(isWhiteBody);
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 1024, 1024);
+
+  const cx = 512;
+  const cy = 435;
+
+  // 1. Crisp Heraldic Starburst / Laurel Backing (bright white-gold rim ensures readability on dark navy & white!)
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = isWhiteBody ? '#0b2256' : '#f8fafc';
+  ctx.beginPath();
+  for (let i = 0; i < 32; i++) {
+    const a = (i * Math.PI) / 16;
+    const r = i % 2 === 0 ? 356 : 332;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Metallic Gold Outer Ring
+  const goldGrad = ctx.createLinearGradient(cx - 320, cy - 320, cx + 320, cy + 320);
+  goldGrad.addColorStop(0, '#fef08a');
+  goldGrad.addColorStop(0.5, '#eab308');
+  goldGrad.addColorStop(1, '#ca8a04');
+  ctx.fillStyle = goldGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 326, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Royal Sapphire Police Blue Outer Text Ring (#0f327a -> clear high-contrast police blue!)
+  ctx.fillStyle = '#0f327a';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 304, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+
+  // Inner Red Ring & Central Royal Blue + Crimson Core
+  ctx.fillStyle = '#fef08a';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 206, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 194, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0b2256';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 166, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Golden Wheat Wreath Leaves Left/Right inside Central Disc
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy + 6, 134, s === -1 ? Math.PI * 0.62 : Math.PI * 0.08, s === -1 ? Math.PI * 0.92 : Math.PI * 0.38);
+    ctx.stroke();
+    for (let k = 0; k < 5; k++) {
+      const a = s === -1 ? (Math.PI * (0.66 + k * 0.06)) : (Math.PI * (0.12 + k * 0.06));
+      const lx = cx + Math.cos(a) * 134;
+      const ly = cy + 6 + Math.sin(a) * 134;
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(lx - Math.cos(a) * 18, ly - Math.sin(a) * 14 - 8);
+      ctx.stroke();
+    }
+  }
+
+  // Radiant Golden Police Star at Center Top + Official Shapla Lily + River Boat Wave Crest
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 42px "Segoe UI", Arial, sans-serif';
+  drawStarPolygon(ctx, cx, cy - 114, 5, 22, 9);
+  drawWaterLilyShapla(ctx, cx, cy + 6, 1.05, '#fef08a', '#b45309');
+
+  // Golden Stylized Boat & Two Bold Wave Bars
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.moveTo(cx - 72, cy + 52);
+  ctx.lineTo(cx + 72, cy + 52);
+  ctx.quadraticCurveTo(cx + 46, cy + 78, cx, cy + 80);
+  ctx.quadraticCurveTo(cx - 46, cy + 78, cx - 72, cy + 52);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(cx - 58, cy + 98);
+  ctx.quadraticCurveTo(cx - 28, cy + 86, cx, cy + 98);
+  ctx.quadraticCurveTo(cx + 28, cy + 110, cx + 58, cy + 98);
+  ctx.stroke();
+
+  // Separating Golden Stars at 9 & 3 O'clock inside the Blue Text Ring
+  ctx.fillStyle = '#fde047';
+  drawStarPolygon(ctx, cx - 254, cy, 5, 18, 8);
+  drawStarPolygon(ctx, cx + 254, cy, 5, 18, 8);
+
+  // Authentic Curved HarfBuzz Bengali Text on Upper Arc & Crisp BANGLADESH POLICE on Lower Arc!
+  drawCurvedTextWarped(
+    ctx,
+    'বাংলাদেশ পুলিশ',
+    'bold 62px "Noto Sans Bengali", "Hind Siliguri", "Bangla MN", Arial, sans-serif',
+    '#fef08a',
+    '#061332',
+    cx,
+    cy,
+    254,
+    Math.PI * 0.72,
+    -Math.PI * 0.5,
+    false,
+  );
+  drawCurvedTextWarped(
+    ctx,
+    'BANGLADESH POLICE',
+    '900 44px "Segoe UI", Arial, sans-serif',
+    '#ffffff',
+    '#061332',
+    cx,
+    cy,
+    256,
+    Math.PI * 0.78,
+    Math.PI * 0.5,
+    true,
+  );
+
+  // Cohesive Unified Winged "VIP ESCORT" Ribbon Banner Overlapping Lower Laurel Rim
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.moveTo(88, 724);
+  ctx.lineTo(936, 724);
+  ctx.lineTo(894, 888);
+  ctx.lineTo(130, 888);
+  ctx.closePath();
+  ctx.fillStyle = '#0c2762';
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#facc15';
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(108, 738, 808, 18);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(122, 862, 780, 10);
+
+  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('VIP ESCORT', 256, 415);
+  ctx.font = '900 96px "Segoe UI", "Arial Black", sans-serif';
+  ctx.strokeStyle = '#071434';
+  ctx.lineWidth = 8;
+  ctx.strokeText('VIP ESCORT', 512, 812);
+  ctx.fillText('VIP ESCORT', 512, 812);
 
-  _policeDoorTex = new THREE.CanvasTexture(c);
-  _policeDoorTex.colorSpace = THREE.SRGBColorSpace;
-  _policeDoorTex.anisotropy = 8;
-  return _policeDoorTex;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  _policeDoorCrestCache.set(isWhiteBody, tex);
+  return tex;
 }
 
 const _rearDoorTexCache = new Map();
 function getPoliceRearDoorTex(isWhiteBody) {
   if (_rearDoorTexCache.has(isWhiteBody)) return _rearDoorTexCache.get(isWhiteBody);
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
+  c.width = 1024;
+  c.height = 420;
   const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 512, 256);
+  ctx.clearRect(0, 0, c.width, c.height);
 
-  // Diagonal red-navy-gold tactical sash
-  ctx.fillStyle = isWhiteBody ? '#0e234b' : '#1e3a8a';
-  ctx.fillRect(16, 44, 480, 152);
-  ctx.fillStyle = '#dc2626';
-  ctx.fillRect(16, 44, 480, 18);
+  // High-contrast chamfered Royal Police Blue & Crimson-Red Livery Sash (clearly distinct from dark midnight navy paint!)
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.moveTo(58, 28);
+  ctx.lineTo(1000, 28);
+  ctx.lineTo(966, 392);
+  ctx.lineTo(24, 392);
+  ctx.closePath();
+  const bandGrad = ctx.createLinearGradient(0, 28, 1000, 392);
+  bandGrad.addColorStop(0, isWhiteBody ? '#0d2660' : '#18449c');
+  bandGrad.addColorStop(1, isWhiteBody ? '#143884' : '#123378');
+  ctx.fillStyle = bandGrad;
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.restore();
+
+  // Sharp Crimson Upper Tactical Stripe + Gold Lower Trim
+  ctx.fillStyle = '#e11d48';
+  ctx.fillRect(54, 42, 926, 28);
   ctx.fillStyle = '#facc15';
-  ctx.fillRect(16, 180, 480, 16);
+  ctx.fillRect(36, 348, 922, 24);
 
-  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 84px "Noto Sans Bengali", "Hind Siliguri", Arial, sans-serif';
-  ctx.fillText('পুলিশ', 256, 108);
-  ctx.font = '900 28px "Segoe UI", Arial, sans-serif';
-  ctx.fillStyle = '#fde047';
-  ctx.fillText('BANGLADESH POLICE', 256, 158);
+  ctx.font = '900 176px "Noto Sans Bengali", "Hind Siliguri", "Bangla MN", Arial, sans-serif';
+  ctx.strokeStyle = '#071434';
+  ctx.lineWidth = 10;
+  ctx.strokeText('পুলিশ', 512, 184);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('পুলিশ', 512, 184);
+
+  ctx.font = '900 44px "Segoe UI", Arial, sans-serif';
+  ctx.fillStyle = '#fef08a';
+  ctx.fillText('BANGLADESH POLICE', 512, 304);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -175,49 +404,97 @@ let _govSealTex = null;
 function getGovSealTex() {
   if (_govSealTex) return _govSealTex;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
+  c.width = 1024;
+  c.height = 1024;
   const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 512, 512);
+  ctx.clearRect(0, 0, 1024, 1024);
+  const cx = 512;
+  const cy = 512;
+
   ctx.save();
-  ctx.translate(256, 256);
-  // Gold laurel outer ring
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 20;
   ctx.fillStyle = '#f8fafc';
   ctx.beginPath();
-  ctx.arc(0, 0, 196, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 446, 0, Math.PI * 2);
   ctx.fill();
-  ctx.lineWidth = 18;
-  ctx.strokeStyle = '#b91c1c';
+  ctx.restore();
+
+  // Crisp Crimson-Red & Emerald-Green ceremonial rings
+  ctx.lineWidth = 32;
+  ctx.strokeStyle = '#c81e1e';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 426, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#047857';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 388, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.lineWidth = 8;
   ctx.strokeStyle = '#ca8a04';
   ctx.beginPath();
-  ctx.arc(0, 0, 174, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 252, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Inner red disc + map/emblem motif
+  // Vivid Crimson Sun Disc + Emerald Center Circle
   ctx.fillStyle = '#dc2626';
   ctx.beginPath();
-  ctx.arc(0, 0, 108, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 236, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#047857';
+  ctx.fillStyle = '#006a4e';
   ctx.beginPath();
-  ctx.arc(0, 0, 76, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 174, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#fde047';
-  ctx.beginPath();
-  ctx.arc(0, -10, 32, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillRect(-28, 22, 56, 10);
 
-  ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 26px "Noto Sans Bengali", Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('গণপ্রজাতন্ত্রী বাংলাদেশ', 0, -132);
-  ctx.font = 'bold 24px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('GOVT · VIP', 0, 146);
-  ctx.restore();
+  // Crisp Golden Map of Bangladesh centered inside emblem
+  ctx.fillStyle = '#fde047';
+  ctx.strokeStyle = '#b45309';
+  ctx.lineWidth = 4;
+  drawBangladeshMapSilhouette(ctx, cx, cy - 8, 124);
+
+  // 4 Gold Stars + Golden Bottom Bar
+  ctx.fillStyle = '#fef08a';
+  drawStarPolygon(ctx, cx - 144, cy - 144, 5, 19, 8);
+  drawStarPolygon(ctx, cx + 144, cy - 144, 5, 19, 8);
+  drawStarPolygon(ctx, cx - 186, cy - 52, 5, 17, 7);
+  drawStarPolygon(ctx, cx + 186, cy - 52, 5, 17, 7);
+  ctx.fillRect(cx - 70, cy + 120, 140, 11);
+
+  // Separator stars at 9 & 3 o'clock
+  ctx.fillStyle = '#b91c1c';
+  drawStarPolygon(ctx, cx - 320, cy, 5, 18, 8);
+  drawStarPolygon(ctx, cx + 320, cy, 5, 18, 8);
+
+  // HarfBuzz-shaped Intact Bengali Curved Text (ZERO dotted circles or split conjuncts!)
+  drawCurvedTextWarped(
+    ctx,
+    'গণপ্রজাতন্ত্রী বাংলাদেশ',
+    'bold 56px "Noto Sans Bengali", "Hind Siliguri", "Bangla MN", Arial, sans-serif',
+    '#064e3b',
+    null,
+    cx,
+    cy,
+    318,
+    Math.PI * 0.78,
+    -Math.PI * 0.5,
+    false,
+  );
+  drawCurvedTextWarped(
+    ctx,
+    'সরকার · BANGLADESH GOVT',
+    'bold 46px "Noto Sans Bengali", "Segoe UI", Arial, sans-serif',
+    '#991b1b',
+    null,
+    cx,
+    cy,
+    324,
+    Math.PI * 0.78,
+    Math.PI * 0.5,
+    true,
+  );
 
   _govSealTex = new THREE.CanvasTexture(c);
   _govSealTex.colorSpace = THREE.SRGBColorSpace;
@@ -225,27 +502,23 @@ function getGovSealTex() {
   return _govSealTex;
 }
 
-let _hoodPoliceTexCache = new Map();
+const _hoodPoliceTexCache = new Map();
 function getHoodPoliceTex(colorHex = '#ffffff') {
   if (_hoodPoliceTexCache.has(colorHex)) return _hoodPoliceTexCache.get(colorHex);
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 160;
+  c.width = 768;
+  c.height = 220;
   const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 512, 160);
+  ctx.clearRect(0, 0, c.width, c.height);
   const isDarkInk = /^#[0-5]/i.test(colorHex);
-  ctx.font = '900 106px "Arial Black", Impact, sans-serif';
+  ctx.font = '900 156px "Arial Black", Impact, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = isDarkInk ? 'rgba(255, 255, 255, 0.45)' : 'rgba(0, 0, 0, 0.62)';
-  ctx.shadowBlur = 8;
-  if (isDarkInk) {
-    ctx.strokeStyle = '#dc2626';
-    ctx.lineWidth = 5;
-    ctx.strokeText('POLICE', 256, 84);
-  }
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = isDarkInk ? 'rgba(255, 255, 255, 0.9)' : 'rgba(6, 15, 36, 0.85)';
+  ctx.strokeText('POLICE', 384, 114);
   ctx.fillStyle = colorHex;
-  ctx.fillText('POLICE', 256, 84);
+  ctx.fillText('POLICE', 384, 114);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -254,8 +527,8 @@ function getHoodPoliceTex(colorHex = '#ffffff') {
 }
 
 /**
- * Raycast against opaque exterior car meshes and build a curved decal conforming
- * tightly (+offset m along surface normal) to curved door/hood geometry.
+ * High-density raycast surface wrap with smooth neighbor hole-filling,
+ * flush micro-offset & automotive clearcoated Physical vinyl so police decals hug curved bodywork without crinkles.
  */
 function buildProjectedDecal({
   rayTargets,
@@ -267,9 +540,9 @@ function buildProjectedDecal({
   vAxis,
   width,
   height,
-  segU = 6,
-  segV = 3,
-  offset = 0.006,
+  segU = 22,
+  segV = 12,
+  offset = 0.0028,
   texture,
   flipU = false,
   renderOrder = 3,
@@ -277,21 +550,18 @@ function buildProjectedDecal({
   if (!rayTargets.length) return null;
   const raycaster = new THREE.Raycaster();
   raycaster.firstHitOnly = false;
-  const positions = [];
-  const normals = [];
-  const uvs = [];
-  const indices = [];
-
   const cols = segU + 1;
   const rows = segV + 1;
   const probeOrigin = new THREE.Vector3();
   const fallbackNormal = rayDir.clone().negate().normalize();
-  const hitNormals = [];
+
+  const rawHits = [];
+  const validDists = [];
 
   for (let r = 0; r < rows; r++) {
-    const vf = r / segV; // 0 bottom -> 1 top
+    const vf = r / segV;
     for (let c = 0; c < cols; c++) {
-      const uf = c / segU; // 0 -> 1
+      const uf = c / segU;
       const ox = (uf - 0.5) * width;
       const oy = (vf - 0.5) * height;
       probeOrigin.copy(centerOrigin).addScaledVector(uAxis, ox).addScaledVector(vAxis, oy);
@@ -301,34 +571,103 @@ function buildProjectedDecal({
       for (const h of hits) {
         const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material;
         const mn = (m?.name || '').toLowerCase();
-        if (m && (m.transparent || /glass|window|headlight|taillight|shadow/i.test(mn))) continue;
+        const hn = (h.object?.name || '').toLowerCase();
+        if (m && (m.transparent || /glass|window|headlight|taillight|shadow|mirror|handle/i.test(`${mn} ${hn}`))) continue;
         chosen = h;
         break;
       }
-      const pW = new THREE.Vector3();
-      const nW = fallbackNormal.clone();
-      if (chosen && chosen.distance < 1.6) {
-        pW.copy(chosen.point);
-        if (chosen.face?.normal) {
-          nW.copy(chosen.face.normal).transformDirection(chosen.object.matrixWorld).normalize();
-          if (nW.dot(fallbackNormal) < 0) nW.negate();
-        }
+      if (chosen && chosen.distance < 1.8) {
+        const nW = chosen.face?.normal
+          ? chosen.face.normal.clone().transformDirection(chosen.object.matrixWorld).normalize()
+          : fallbackNormal.clone();
+        if (nW.dot(fallbackNormal) < 0) nW.negate();
+        rawHits.push({ origin: probeOrigin.clone(), dist: chosen.distance, point: chosen.point.clone(), normal: nW, valid: true, uf, vf });
+        validDists.push(chosen.distance);
       } else {
-        // Fallback smoothly projects at nominal vehicle outer hull distance
-        pW.copy(probeOrigin).addScaledVector(rayDir, 0.52);
+        rawHits.push({ origin: probeOrigin.clone(), dist: 0.72, point: null, normal: fallbackNormal.clone(), valid: false, uf, vf });
       }
-      pW.addScaledVector(nW, offset);
-      pW.applyMatrix4(toLocalInv);
-      positions.push(pW.x, pW.y, pW.z);
-      hitNormals.push(nW.clone());
-      uvs.push(flipU ? 1 - uf : uf, vf);
     }
   }
 
-  for (let i = 0; i < hitNormals.length; i++) {
-    const nL = hitNormals[i].transformDirection(toLocalInv).normalize();
-    normals.push(nL.x, nL.y, nL.z);
+  validDists.sort((a, b) => a - b);
+  const medianDist = validDists.length > 0 ? validDists[Math.floor(validDists.length * 0.5)] : 0.72;
+  // Seed valid points and dilate cleanly into any missed corners so convex edges stay smooth!
+  const gridDist = new Float32Array(rawHits.length);
+  const gridValid = new Uint8Array(rawHits.length);
+  for (let i = 0; i < rawHits.length; i++) {
+    const rec = rawHits[i];
+    if (rec.valid && Math.abs(rec.dist - medianDist) <= 0.12) {
+      gridDist[i] = rec.dist;
+      gridValid[i] = 1;
+    } else {
+      gridDist[i] = medianDist;
+      gridValid[i] = 0;
+    }
   }
+  const dilDist = new Float32Array(gridDist);
+  const dilValid = new Uint8Array(gridValid);
+  for (let pass = 0; pass < 4; pass++) {
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const idx = r * cols + c;
+        if (gridValid[idx]) continue;
+        let sum = 0;
+        let cnt = 0;
+        for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          const rr = r + dr;
+          const cc = c + dc;
+          if (rr >= 0 && rr < rows && cc >= 0 && cc < cols) {
+            const ni = rr * cols + cc;
+            if (gridValid[ni]) { sum += gridDist[ni]; cnt++; }
+          }
+        }
+        if (cnt > 0) { dilDist[idx] = sum / cnt; dilValid[idx] = 1; }
+      }
+    }
+    gridDist.set(dilDist);
+    gridValid.set(dilValid);
+  }
+  const smoothDist = new Float32Array(gridDist);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const idx = r * cols + c;
+        let sum = gridDist[idx] * 2.0;
+        let wSum = 2.0;
+        for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          const rr = r + dr;
+          const cc = c + dc;
+          if (rr >= 0 && rr < rows && cc >= 0 && cc < cols) {
+            sum += gridDist[rr * cols + cc];
+            wSum += 1.0;
+          }
+        }
+        smoothDist[idx] = sum / wSum;
+      }
+    }
+    gridDist.set(smoothDist);
+  }
+
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let i = 0; i < rawHits.length; i++) {
+    const rec = rawHits[i];
+    const nW = rec.normal.clone();
+    // Never pull convex door center bulges deeper inside the mesh than actual hit dist!
+    const useDist = (rec.valid && rec.dist <= gridDist[i] + 0.015) ? rec.dist : gridDist[i];
+    const pW = rec.origin.clone().addScaledVector(rayDir, useDist);
+    pW.addScaledVector(nW, offset);
+    pW.applyMatrix4(toLocalInv);
+    positions.push(pW.x, pW.y, pW.z);
+
+    const nL = nW.transformDirection(toLocalInv).normalize();
+    normals.push(nL.x, nL.y, nL.z);
+    uvs.push(flipU ? 1 - rec.uf : rec.uf, rec.vf);
+  }
+
   const crossUv = new THREE.Vector3().crossVectors(uAxis, vAxis);
   const flipWinding = crossUv.dot(fallbackNormal) < 0;
   for (let r = 0; r < segV; r++) {
@@ -354,16 +693,20 @@ function buildProjectedDecal({
   const mat = new THREE.MeshPhysicalMaterial({
     map: texture,
     transparent: true,
-    alphaTest: 0.04,
-    roughness: 0.22,
-    metalness: 0.16,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.08,
+    alphaTest: 0.015,
+    roughness: 0.14,
+    metalness: 0.06,
+    clearcoat: 0.94,
+    clearcoatRoughness: 0.045,
+    envMapIntensity: 0.85,
+    emissive: new THREE.Color('#ffffff'),
+    emissiveMap: texture,
+    emissiveIntensity: 0.14,
     polygonOffset: true,
-    polygonOffsetFactor: -3,
-    polygonOffsetUnits: -3,
+    polygonOffsetFactor: -5,
+    polygonOffsetUnits: -5,
     depthWrite: false,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'BDPoliceSurfaceDecal';
@@ -381,24 +724,50 @@ function raycastSurfacePoint(rayTargets, origin, dir, fallbackPt) {
     const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material;
     const mn = (m?.name || '').toLowerCase();
     if (m && (m.transparent || /glass|window|headlight|taillight|shadow/i.test(mn))) continue;
-    if (h.distance < 1.8) return h.point.clone();
+    if (h.distance < 1.9) return h.point.clone();
   }
   return fallbackPt.clone();
 }
 
+function addSmoothTube(points, radius, material, parent, tubularSegs = 28, radialSegs = 10, shadowExtras = null) {
+  const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'catmullrom', 0.28);
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, tubularSegs, radius, radialSegs, false), material);
+  parent.add(mesh);
+  if (shadowExtras) shadowExtras.push(mesh);
+  return mesh;
+}
+
 function buildPlateAssembly(line1, line2, width = 0.34, height = 0.165) {
   const grp = new THREE.Group();
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.28 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x161b24, metalness: 0.72, roughness: 0.28 });
   const frame = new THREE.Mesh(new THREE.BoxGeometry(width + 0.022, height + 0.022, 0.014), frameMat);
   const faceMat = new THREE.MeshStandardMaterial({
     map: createRedGovPlateTexture(line1, line2),
-    roughness: 0.28,
-    metalness: 0.12,
+    roughness: 0.32,
+    metalness: 0.08,
+    emissive: new THREE.Color('#ffffff'),
+    emissiveMap: createRedGovPlateTexture(line1, line2),
+    emissiveIntensity: 0.12,
   });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), faceMat);
   face.position.z = 0.008;
   grp.add(frame, face);
   return grp;
+}
+
+function buildPASirenSpeakerHorn(pos, mat, parent) {
+  const hornGrp = new THREE.Group();
+  hornGrp.name = 'PolicePASirenSpeaker';
+  hornGrp.position.set(...pos);
+  const driver = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.064, 12), mat);
+  driver.rotation.x = Math.PI * 0.5;
+  const bell = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.082, 0.072), mat);
+  bell.position.z = 0.042;
+  const throat = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.060, 0.018), new THREE.MeshStandardMaterial({ color: 0x07090d, roughness: 0.9 }));
+  throat.position.z = 0.072;
+  hornGrp.add(driver, bell, throat);
+  parent.add(hornGrp);
+  return hornGrp;
 }
 
 export function createBangladeshPoliceKit({
@@ -420,21 +789,12 @@ export function createBangladeshPoliceKit({
   orientedWrapper.updateMatrixWorld(true);
   const invBody = new THREE.Matrix4().copy(bodyTiltGroup.matrixWorld).invert();
 
-  // Gather opaque exterior targets for accurate projection (skip heavy interior seats/dash/wheels!)
   const allBodyTargets = [];
-  const allPaintTargets = [];
-  const skipRayMatRe = /^(int_|.*_int$|leather|stitch|seat|dash|vent|carpet|wood|glass|window|headlight|taillight|wheel|tire|rim|brake|caliper|shadow|decal_int)/i;
   orientedWrapper.traverse((ch) => {
     if (!ch.isMesh || !ch.visible) return;
     if (/CarShadowProxy/i.test(ch.name || '')) return;
-    const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
-    if (mats.every((m) => m && skipRayMatRe.test(m.name || ''))) return;
     allBodyTargets.push(ch);
-    if (mats.some((m) => m && (/carpaint|CarPaint|body|SlateGrayPearl/i.test(m.name || '')))) {
-      allPaintTargets.push(ch);
-    }
   });
-  const decalBodyTargets = allPaintTargets.length ? allPaintTargets : allBodyTargets;
   const getDoorMeshes = (key) => {
     const arr = [];
     const d = carDoors?.[key];
@@ -444,25 +804,25 @@ export function createBangladeshPoliceKit({
         if (ch.isMesh && ch.visible) arr.push(ch);
       });
     }
-    return arr.length ? arr : decalBodyTargets;
+    return arr.length ? arr : allBodyTargets;
   };
 
   const toWorldPt = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(bodyTiltGroup.matrixWorld);
   const toWorldDir = (x, y, z) => new THREE.Vector3(x, y, z).transformDirection(bodyTiltGroup.matrixWorld).normalize();
   const shadowExtras = [];
-  const strobeTargets = []; // { mat, coreMat, phase, sideX }
-  const animatedFlags = []; // { mesh, baseX, baseZ }
+  const strobeTargets = [];
+  const animatedFlags = [];
 
   const isSedan = kitSpec.variant === 'vip_sedan';
   const isLC300 = kitSpec.variant === 'vip_prado';
   const isWhitePolice = kitSpec.variant === 'white_police';
   const isNavyPolice = kitSpec.variant === 'navy_police';
 
-  // 1. Crisp Surface-Projected Door Badges & "পুলিশ" Decals (attached right inside carDoors pivots when present!)
-  const frontDoorZ = isLC300 ? 0.38 : (isSedan ? 0.34 : (isWhitePolice ? 0.32 : 0.35));
-  const frontDoorY = isSedan ? 0.67 : (isWhitePolice ? 0.78 : (isLC300 ? 0.90 : 0.86));
-  const frontBadgeTex = (isNavyPolice || isWhitePolice) ? getPoliceFrontDoorCrestTex() : getGovSealTex();
-  const frontBadgeSz = isSedan ? 0.30 : (isWhitePolice ? 0.35 : (isLC300 ? 0.36 : 0.40));
+  // 1. High-Contrast Retroreflective Official Emblems & Beltline Police Door Livery
+  const frontDoorZ = isLC300 ? 0.36 : (isSedan ? 0.34 : (isWhitePolice ? 0.36 : 0.34));
+  const frontDoorY = isSedan ? 0.65 : (isWhitePolice ? 0.80 : (isLC300 ? 0.84 : 0.81));
+  const frontBadgeTex = (isNavyPolice || isWhitePolice) ? getPoliceFrontDoorCrestTex(isWhitePolice) : getGovSealTex();
+  const frontBadgeSz = isSedan ? 0.31 : (isWhitePolice ? 0.36 : (isLC300 ? 0.32 : 0.38));
 
   for (const [key, side] of [['FL', 1], ['FR', -1]]) {
     const parentDoor = carDoors?.[key]?.pivot || orientedWrapper;
@@ -473,15 +833,15 @@ export function createBangladeshPoliceKit({
       rayTargets: targets,
       parentGroup: parentDoor,
       toLocalInv: invDoor,
-      centerOrigin: toWorldPt(side * 1.48, frontDoorY, frontDoorZ),
+      centerOrigin: toWorldPt(side * 1.65, frontDoorY, frontDoorZ),
       rayDir: toWorldDir(-side, 0, 0),
-      uAxis: toWorldDir(0, 0, -side), // Left door: +Z.. -Z across front; Right door: -Z..+Z mirrored right
+      uAxis: toWorldDir(0, 0, -side),
       vAxis: toWorldDir(0, 1, 0),
       width: frontBadgeSz,
       height: frontBadgeSz,
-      segU: 4,
-      segV: 3,
-      offset: 0.005,
+      segU: 18,
+      segV: 12,
+      offset: 0.0072,
       texture: frontBadgeTex,
       flipU: false,
     });
@@ -489,10 +849,10 @@ export function createBangladeshPoliceKit({
 
   if (isNavyPolice || isWhitePolice) {
     const rearTex = getPoliceRearDoorTex(isWhitePolice);
-    const rearDoorY = isWhitePolice ? 0.78 : 0.85;
-    const rearDoorZ = isWhitePolice ? -0.72 : -0.68;
-    const rearW = isWhitePolice ? 0.58 : 0.64;
-    const rearH = isWhitePolice ? 0.29 : 0.32;
+    const rearDoorY = isWhitePolice ? 0.82 : 0.84;
+    const rearDoorZ = isWhitePolice ? -0.54 : -0.58;
+    const rearW = isWhitePolice ? 0.58 : 0.60;
+    const rearH = isWhitePolice ? 0.24 : 0.25;
     for (const [key, side] of [['RL', 1], ['RR', -1]]) {
       const parentDoor = carDoors?.[key]?.pivot || orientedWrapper;
       parentDoor.updateMatrixWorld(true);
@@ -502,46 +862,46 @@ export function createBangladeshPoliceKit({
         rayTargets: targets,
         parentGroup: parentDoor,
         toLocalInv: invDoor,
-        centerOrigin: toWorldPt(side * 1.48, rearDoorY, rearDoorZ),
+        centerOrigin: toWorldPt(side * 1.65, rearDoorY, rearDoorZ),
         rayDir: toWorldDir(-side, 0, 0),
         uAxis: toWorldDir(0, 0, -side),
         vAxis: toWorldDir(0, 1, 0),
         width: rearW,
         height: rearH,
-        segU: 5,
-        segV: 3,
-        offset: 0.005,
+        segU: 20,
+        segV: 10,
+        offset: 0.0072,
         texture: rearTex,
         flipU: false,
       });
     }
   }
 
-  // 2. Curved "POLICE" Hood Stencil (Navy & White Police SUVs)
+  // 2. Bold Forward-Readable "POLICE" Leading Hood Stencil
   if (kitSpec.hoodText) {
     buildProjectedDecal({
       rayTargets: allBodyTargets,
       parentGroup: bodyTiltGroup,
       toLocalInv: invBody,
-      centerOrigin: toWorldPt(0, isWhitePolice ? 1.55 : 1.85, 1.56),
+      centerOrigin: toWorldPt(0, isWhitePolice ? 1.55 : 1.85, isWhitePolice ? 1.76 : 1.82),
       rayDir: toWorldDir(0, -1, 0),
-      uAxis: toWorldDir(1, 0, 0), // Reads left-to-right upright when viewed from front looking toward hood/windshield
+      uAxis: toWorldDir(1, 0, 0),
       vAxis: toWorldDir(0, 0, -1),
-      width: isWhitePolice ? 0.82 : 0.88,
-      height: isWhitePolice ? 0.25 : 0.27,
-      segU: 6,
-      segV: 3,
-      offset: 0.006,
+      width: isWhitePolice ? 0.94 : 1.00,
+      height: isWhitePolice ? 0.26 : 0.28,
+      segU: 22,
+      segV: 10,
+      offset: 0.0062,
       texture: getHoodPoliceTex(kitSpec.hoodTextColor || (isWhitePolice ? '#0c2046' : '#ffffff')),
       flipU: false,
     });
   }
 
-  // 3. Official Dhaka Metro Red Number Plates (Front & Rear bumper snapped!)
+  // 3. Official Crimson Dhaka Metro Number Plates
   if (Array.isArray(kitSpec.plate)) {
     const fBaseZ = isLC300 ? 2.48 : (isSedan ? 2.26 : 2.34);
     if (!kitSpec.skipFrontPlate) {
-      const frontPlateY = isSedan ? 0.39 : (isWhitePolice ? 0.48 : (kitSpec.bullbar ? 0.53 : 0.56));
+      const frontPlateY = isSedan ? 0.39 : (isWhitePolice ? 0.45 : (kitSpec.bullbar ? 0.48 : 0.56));
       const fHitW = raycastSurfacePoint(
         allBodyTargets,
         toWorldPt(0, frontPlateY, fBaseZ + 0.55),
@@ -555,7 +915,7 @@ export function createBangladeshPoliceKit({
     }
 
     if (!kitSpec.skipRearPlate) {
-      const rProbeY = isSedan ? 0.785 : (isWhitePolice ? 0.72 : 0.78);
+      const rProbeY = isSedan ? 0.785 : (isWhitePolice ? 0.72 : 0.76);
       const rHitW = raycastSurfacePoint(
         allBodyTargets,
         toWorldPt(0, rProbeY, -(fBaseZ + 0.55)),
@@ -569,7 +929,6 @@ export function createBangladeshPoliceKit({
     }
   }
 
-  // Helper to register flashing LED overlay geometry directly with car.js syncPoliceStrobes()
   const wirePoliceStrobeFlasher = (targetMesh, colorHex, phase, w = 0.36, h = 0.056, d = 0.21) => {
     if (!Array.isArray(policeStrobeUnits)) return;
     const fMat = new THREE.MeshBasicMaterial({
@@ -586,94 +945,113 @@ export function createBangladeshPoliceKit({
     policeStrobeUnits.push({ mat: fMat, mesh: flashMesh, phase });
   };
 
-  // 4. 3D Aero Red/Blue Police Lightbar (snapped to roof curvature!)
   const kitGrp = new THREE.Group();
   kitGrp.name = 'BDPoliceHardwareKit';
   bodyTiltGroup.add(kitGrp);
 
   let flashGlowMat = null;
   let flashGlowMesh = null;
-  if (kitSpec.lightbar) {
-    const barZ = isWhitePolice ? -0.10 : -0.06;
-    const hitL = raycastSurfacePoint(allBodyTargets, toWorldPt(0.46, 2.3, barZ), toWorldDir(0, -1, 0), toWorldPt(0.46, 1.77, barZ)).applyMatrix4(invBody);
-    const hitR = raycastSurfacePoint(allBodyTargets, toWorldPt(-0.46, 2.3, barZ), toWorldDir(0, -1, 0), toWorldPt(-0.46, 1.77, barZ)).applyMatrix4(invBody);
-    const hitC = raycastSurfacePoint(allBodyTargets, toWorldPt(0, 2.3, barZ), toWorldDir(0, -1, 0), toWorldPt(0, 1.79, barZ)).applyMatrix4(invBody);
-    const barBaseY = Math.max(hitL.y, hitR.y, hitC.y) + 0.036;
 
-    const alumMat = new THREE.MeshStandardMaterial({ color: 0x262c36, metalness: 0.78, roughness: 0.28 });
-    const chromeFootMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.16 });
+  // 4. Full-Color Wrap-Around Aero Roof Lightbar (Ruby Red + Sapphire Blue visible from 360°!)
+  if (kitSpec.lightbar) {
+    const barZ = isWhitePolice ? -0.08 : -0.05;
+    const hitL = raycastSurfacePoint(allBodyTargets, toWorldPt(0.45, 2.3, barZ), toWorldDir(0, -1, 0), toWorldPt(0.45, 1.77, barZ)).applyMatrix4(invBody);
+    const hitR = raycastSurfacePoint(allBodyTargets, toWorldPt(-0.45, 2.3, barZ), toWorldDir(0, -1, 0), toWorldPt(-0.45, 1.77, barZ)).applyMatrix4(invBody);
+    const hitC = raycastSurfacePoint(allBodyTargets, toWorldPt(0, 2.3, barZ), toWorldDir(0, -1, 0), toWorldPt(0, 1.79, barZ)).applyMatrix4(invBody);
+    const barBaseY = Math.max(hitL.y, hitR.y, hitC.y) + 0.018;
+
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x161c24, metalness: 0.72, roughness: 0.30 });
+    const bridgeMat = new THREE.MeshStandardMaterial({ color: 0x262f3d, metalness: 0.78, roughness: 0.24 });
+    bridgeMat.userData.envMapScale = 0.55;
     const redDomeMat = new THREE.MeshPhysicalMaterial({
       color: 0xdc2626,
-      emissive: 0xff1118,
-      emissiveIntensity: 0.2,
-      roughness: 0.12,
-      metalness: 0.10,
+      emissive: 0xff111c,
+      emissiveIntensity: 0.34,
+      roughness: 0.08,
+      metalness: 0.06,
       clearcoat: 1.0,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.80,
     });
     const blueDomeMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1d4ed8,
-      emissive: 0x1d82ff,
-      emissiveIntensity: 0.2,
-      roughness: 0.12,
-      metalness: 0.10,
+      color: 0x2563eb,
+      emissive: 0x1d88ff,
+      emissiveIntensity: 0.34,
+      roughness: 0.08,
+      metalness: 0.06,
       clearcoat: 1.0,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.80,
     });
-    const redCoreMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
-    const blueCoreMat = new THREE.MeshBasicMaterial({ color: 0x3b9eff });
-    glossyMaterials.push(alumMat, chromeFootMat, redDomeMat, blueDomeMat);
+    const redLedMat = new THREE.MeshBasicMaterial({ color: 0xff4242 });
+    const blueLedMat = new THREE.MeshBasicMaterial({ color: 0x42a6ff });
+    glossyMaterials.push(frameMat, bridgeMat, redDomeMat, blueDomeMat);
 
-    // Roof rails & mounting brackets snapped flush into roof edge
-    for (const [sx, hx, hy] of [[1, hitL.x, hitL.y], [-1, hitR.x, hitR.y]]) {
-      const footH = Math.max(0.035, (barBaseY - hy) + 0.025);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.08, footH, 0.22), alumMat);
-      foot.position.set(hx, hy + footH * 0.5 - 0.015, barZ);
-      kitGrp.add(foot);
+    // Flush anodized roof rail mounting brackets
+    for (const [hx, hy] of [[hitL.x, hitL.y], [hitR.x, hitR.y]]) {
+      const footH = Math.max(0.020, (barBaseY - hy) + 0.012);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.08, footH, 0.18), frameMat);
+      foot.position.set(hx, hy + footH * 0.5 - 0.008, barZ);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.21), frameMat);
+      pad.position.set(hx, hy + 0.002, barZ);
+      kitGrp.add(foot, pad);
       shadowExtras.push(foot);
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.018, 0.16), chromeFootMat);
-      strap.position.set(sx * 0.49, hy + 0.004, barZ);
-      kitGrp.add(strap);
     }
 
-    // Center aluminum bridge + Left Red dome + Right Blue dome
-    const centerBridge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.086, 0.27), alumMat);
-    centerBridge.position.set(0, barBaseY + 0.042, barZ);
-    const leftRedPod = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.088, 0.27), redDomeMat);
-    leftRedPod.position.set(0.33, barBaseY + 0.042, barZ);
-    const rightBluePod = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.088, 0.27), blueDomeMat);
-    rightBluePod.position.set(-0.33, barBaseY + 0.042, barZ);
-    const redCore = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.048, 0.18), redCoreMat);
-    redCore.position.copy(leftRedPod.position);
-    const blueCore = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.048, 0.18), blueCoreMat);
-    blueCore.position.copy(rightBluePod.position);
-
-    // Chrome end-caps
-    for (const sx of [-1, 1]) {
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.088, 14), chromeFootMat);
-      cap.scale.set(0.45, 1, 1);
-      cap.position.set(sx * 0.54, barBaseY + 0.042, barZ);
-      kitGrp.add(cap);
+    // Sleek dark chassis strip + slim center siren bridge (lower profile than domes so color dominates!)
+    const baseChassis = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.015, 0.22), frameMat);
+    baseChassis.position.set(0, barBaseY + 0.007, barZ);
+    const centerBridge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.052, 0.21), bridgeMat);
+    centerBridge.position.set(0, barBaseY + 0.036, barZ);
+    for (const vy of [-0.012, 0, 0.012]) {
+      const slot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.005, 0.216), frameMat);
+      slot.position.set(0, barBaseY + 0.036 + vy, barZ);
+      kitGrp.add(slot);
     }
-    kitGrp.add(centerBridge, leftRedPod, rightBluePod, redCore, blueCore);
-    shadowExtras.push(centerBridge, leftRedPod, rightBluePod);
-    wirePoliceStrobeFlasher(leftRedPod, '#ff1e34', 0, 0.39, 0.068, 0.23);
-    wirePoliceStrobeFlasher(rightBluePod, '#1d88ff', 1, 0.39, 0.068, 0.23);
+
+    // Continuous capsule-ended translucent Red & Blue Aero Wings (zero black side caps blocking red/blue view!)
+    const wingGeo = new THREE.CapsuleGeometry(0.072, 0.36, 8, 16);
+    wingGeo.rotateZ(Math.PI * 0.5);
+    wingGeo.scale(1, 0.44, 1.38);
+
+    const leftRedDome = new THREE.Mesh(wingGeo, redDomeMat);
+    leftRedDome.position.set(0.32, barBaseY + 0.038, barZ);
+    const rightBlueDome = new THREE.Mesh(wingGeo.clone(), blueDomeMat);
+    rightBlueDome.position.set(-0.32, barBaseY + 0.038, barZ);
+
+    const redCore = new THREE.Group();
+    const blueCore = new THREE.Group();
+    for (const dx of [-0.14, 0, 0.14]) {
+      const rc = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.034, 0.15), redLedMat);
+      rc.position.set(0.32 + dx, barBaseY + 0.038, barZ);
+      redCore.add(rc);
+      const bc = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.034, 0.15), blueLedMat);
+      bc.position.set(-0.32 + dx, barBaseY + 0.038, barZ);
+      blueCore.add(bc);
+    }
+    const rAlley = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.032, 0.085), redLedMat);
+    rAlley.position.set(0.51, barBaseY + 0.038, barZ);
+    redCore.add(rAlley);
+    const bAlley = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.032, 0.085), blueLedMat);
+    bAlley.position.set(-0.51, barBaseY + 0.038, barZ);
+    blueCore.add(bAlley);
+
+    kitGrp.add(baseChassis, centerBridge, leftRedDome, rightBlueDome, redCore, blueCore);
+    shadowExtras.push(baseChassis, centerBridge, leftRedDome, rightBlueDome);
+    wirePoliceStrobeFlasher(leftRedDome, '#ff1e34', 0, 0.42, 0.052, 0.19);
+    wirePoliceStrobeFlasher(rightBlueDome, '#1d88ff', 1, 0.42, 0.052, 0.19);
     strobeTargets.push(
       { dome: redDomeMat, core: redCore, phase: 0, colorHex: 0xff1e2d },
       { dome: blueDomeMat, core: blueCore, phase: 1, colorHex: 0x2288ff },
     );
 
-    // Additive ground reflection halo (zero global PointLight shader recompilation!)
     const hc = document.createElement('canvas');
     hc.width = 128;
     hc.height = 128;
     const hctx = hc.getContext('2d');
     const rg = hctx.createRadialGradient(64, 64, 4, 64, 64, 62);
     rg.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-    rg.addColorStop(0.42, 'rgba(255, 255, 255, 0.26)');
+    rg.addColorStop(0.42, 'rgba(255, 255, 255, 0.25)');
     rg.addColorStop(1, 'rgba(255, 255, 255, 0)');
     hctx.fillStyle = rg;
     hctx.fillRect(0, 0, 128, 128);
@@ -695,115 +1073,163 @@ export function createBangladeshPoliceKit({
     kitGrp.add(flashGlowMesh);
   }
 
-  // 5. Heavy-Duty Steel Front Push Bullbar & Grille Strobes (Police SUVs)
+  // 5. Contour-Hugging Tubular Front Push Bullbars + Integrated PA Siren Speaker
   if (kitSpec.bullbar) {
     const isChrome = kitSpec.bullbar === 'chrome';
-    const barMat = new THREE.MeshStandardMaterial({
-      color: isChrome ? 0xe5ebf2 : 0x1b2029,
-      metalness: isChrome ? 0.94 : 0.45,
-      roughness: isChrome ? 0.15 : 0.42,
-      envMapIntensity: isChrome ? 1.9 : 1.0,
+    const barMat = new THREE.MeshPhysicalMaterial({
+      color: isChrome ? 0xdce6f2 : 0x161b24,
+      metalness: isChrome ? 0.95 : 0.48,
+      roughness: isChrome ? 0.10 : 0.30,
+      clearcoat: isChrome ? 0.88 : 0.38,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: isChrome ? 1.75 : 1.05,
     });
+    barMat.userData.envMapScale = isChrome ? 0.88 : 0.56;
+    const darkBracketMat = new THREE.MeshStandardMaterial({ color: 0x11151d, metalness: 0.5, roughness: 0.55 });
     glossyMaterials.push(barMat);
 
-    const probeY = isWhitePolice ? 0.56 : 0.66;
+    const probeY = isWhitePolice ? 0.56 : 0.70;
     const noseHit = raycastSurfacePoint(allBodyTargets, toWorldPt(0, probeY, 2.9), toWorldDir(0, 0, -1), toWorldPt(0, probeY, 2.34)).applyMatrix4(invBody);
-    const barZ = noseHit.z + 0.062;
-    const barHalfW = isWhitePolice ? 0.39 : 0.41;
-    const barMidY = isWhitePolice ? 0.58 : 0.64;
-    const barH = isWhitePolice ? 0.44 : 0.52;
-    const crossYs = isWhitePolice ? [0.76, 0.58, 0.40] : [0.85, 0.64, 0.43];
+    const cornerHit = raycastSurfacePoint(allBodyTargets, toWorldPt(0.68, probeY + 0.06, 2.9), toWorldDir(0, 0, -1), toWorldPt(0.68, probeY + 0.06, 2.22)).applyMatrix4(invBody);
+    const bz = noseHit.z + 0.036;
+    const cz = cornerHit.z + 0.034;
 
-    // Twin vertical uprights + lower skid mount wrapping cleanly back under bumper
-    for (const sx of [-1, 1]) {
-      const up = new THREE.Mesh(new THREE.BoxGeometry(0.056, barH, 0.095), barMat);
-      up.position.set(sx * barHalfW, barMidY, barZ);
-      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.055, 0.26), barMat);
-      brace.position.set(sx * barHalfW, crossYs[2], barZ - 0.11);
-      // Outer headlight guard loops on dark navy Fortuner
-      if (isChrome) {
-        const wingTube = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.036, 0.036), barMat);
-        wingTube.position.set(sx * (barHalfW + 0.16), 0.78, barZ - 0.04);
-        wingTube.rotation.y = sx * -0.22;
-        const wingDrop = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.22, 0.036), barMat);
-        wingDrop.position.set(sx * (barHalfW + 0.30), 0.68, barZ - 0.09);
-        kitGrp.add(wingTube, wingDrop);
+    if (isChrome) {
+      // Contour-hugging stainless A-bar + slender headlight brush-guard rails matching reference Fortuner!
+      const halfW = 0.35;
+      addSmoothTube([
+        [ halfW, 0.35, bz - 0.15],
+        [ halfW, 0.42, bz + 0.02],
+        [ halfW, 0.68, bz + 0.03],
+        [ halfW * 0.88, 0.90, bz - 0.04],
+        [ 0, 0.93, bz - 0.03],
+        [-halfW * 0.88, 0.90, bz - 0.04],
+        [-halfW, 0.68, bz + 0.03],
+        [-halfW, 0.42, bz + 0.02],
+        [-halfW, 0.35, bz - 0.15],
+      ], 0.017, barMat, kitGrp, 36, 12, shadowExtras);
+
+      for (const cy of [0.50, 0.72]) {
+        addSmoothTube([
+          [halfW, cy, bz + 0.026],
+          [0, cy, bz + 0.040],
+          [-halfW, cy, bz + 0.026],
+        ], 0.015, barMat, kitGrp, 18, 10, shadowExtras);
       }
-      kitGrp.add(up, brace);
-      shadowExtras.push(up);
-    }
-    // Upper & lower horizontal heavy steel crossbars
-    for (let i = 0; i < crossYs.length; i++) {
-      const cy = crossYs[i];
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, barHalfW * 2 + 0.06, 12), barMat);
-      tube.rotation.z = Math.PI * 0.5;
-      tube.position.set(0, cy, barZ + (i === 1 ? 0.02 : 0));
-      kitGrp.add(tube);
-      shadowExtras.push(tube);
-    }
 
-    // Twin Red & Blue LED Grille Strobe Pods mounted forward on crossbar
-    const strobeY = isWhitePolice ? 0.67 : 0.74;
-    const strobeRMat = new THREE.MeshPhysicalMaterial({ color: 0xdc2626, emissive: 0xff1828, emissiveIntensity: 0.25, roughness: 0.15, clearcoat: 1.0 });
-    const strobeBMat = new THREE.MeshPhysicalMaterial({ color: 0x1d4ed8, emissive: 0x1d82ff, emissiveIntensity: 0.25, roughness: 0.15, clearcoat: 1.0 });
-    const podL = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.042, 16), strobeRMat);
-    podL.rotation.x = Math.PI * 0.5;
-    podL.position.set(0.21, strobeY, barZ + 0.025);
-    const podR = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.042, 16), strobeBMat);
-    podR.rotation.x = Math.PI * 0.5;
-    podR.position.set(-0.21, strobeY, barZ + 0.025);
-    const coreL = new THREE.Mesh(new THREE.CircleGeometry(0.044, 16), new THREE.MeshBasicMaterial({ color: 0xff4040 }));
-    coreL.position.set(0.21, strobeY, barZ + 0.048);
-    const coreR = new THREE.Mesh(new THREE.CircleGeometry(0.044, 16), new THREE.MeshBasicMaterial({ color: 0x45a3ff }));
-    coreR.position.set(-0.21, strobeY, barZ + 0.048);
-    kitGrp.add(podL, podR, coreL, coreR);
-    wirePoliceStrobeFlasher(podL, '#ff1828', 0, 0.11, 0.09, 0.06);
-    wirePoliceStrobeFlasher(podR, '#1d82ff', 1, 0.11, 0.09, 0.06);
-    strobeTargets.push(
-      { dome: strobeRMat, core: coreL, phase: 0, colorHex: 0xff1e2d },
-      { dome: strobeBMat, core: coreR, phase: 1, colorHex: 0x2288ff },
-    );
+      // Snug headlight brush guards hugging swept-back bumper corners (NO huge empty midair loop!)
+      for (const sx of [1, -1]) {
+        addSmoothTube([
+          [sx * halfW, 0.86, bz - 0.01],
+          [sx * 0.58, 0.86, (bz + cz) * 0.5],
+          [sx * 0.74, 0.77, cz],
+          [sx * 0.74, 0.61, cz - 0.01],
+          [sx * 0.56, 0.52, (bz + cz) * 0.5 + 0.01],
+          [sx * halfW, 0.51, bz + 0.024],
+        ], 0.013, barMat, kitGrp, 26, 10, shadowExtras);
+      }
 
-    if (isWhitePolice) {
-      // Twin tactical halogen spot lamps mounted inside white SUV bullbar
-      const lampLensMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xfff5d6, emissiveIntensity: 0.4, roughness: 0.12, metalness: 0.35 });
+      // Crisp twin chrome-bezel Red & Blue Police Grille Strobes
+      const strobeRMat = new THREE.MeshPhysicalMaterial({ color: 0xdc2626, emissive: 0xff1828, emissiveIntensity: 0.32, roughness: 0.12, clearcoat: 1.0 });
+      const strobeBMat = new THREE.MeshPhysicalMaterial({ color: 0x1d4ed8, emissive: 0x1d82ff, emissiveIntensity: 0.32, roughness: 0.12, clearcoat: 1.0 });
+      for (const [px, mat, coreCol, phase] of [
+        [0.17, strobeRMat, 0xff4545, 0],
+        [-0.17, strobeBMat, 0x45a6ff, 1],
+      ]) {
+        const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.054, 0.042, 18), barMat);
+        housing.rotation.x = Math.PI * 0.5;
+        housing.position.set(px, 0.62, bz + 0.028);
+        const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.014, 18), mat);
+        lens.rotation.x = Math.PI * 0.5;
+        lens.position.set(px, 0.62, bz + 0.046);
+        const core = new THREE.Mesh(new THREE.CircleGeometry(0.034, 16), new THREE.MeshBasicMaterial({ color: coreCol }));
+        core.position.set(px, 0.62, bz + 0.055);
+        kitGrp.add(housing, lens, core);
+        wirePoliceStrobeFlasher(lens, phase === 0 ? '#ff1828' : '#1d82ff', phase, 0.09, 0.08, 0.04);
+        strobeTargets.push({ dome: mat, core, phase, colorHex: phase === 0 ? 0xff1e2d : 0x2288ff });
+      }
+      buildPASirenSpeakerHorn([0, 0.62, bz - 0.06], darkBracketMat, kitGrp);
+    } else {
+      // Smooth continuous dark-steel A-frame nudge bar for White CR-V SUV
+      const halfW = 0.34;
+      addSmoothTube([
+        [ halfW, 0.34, bz - 0.15],
+        [ halfW, 0.40, bz + 0.02],
+        [ halfW * 0.94, 0.64, bz + 0.03],
+        [ halfW * 0.80, 0.80, bz - 0.03],
+        [ 0, 0.82, bz - 0.02],
+        [-halfW * 0.80, 0.80, bz - 0.03],
+        [-halfW * 0.94, 0.64, bz + 0.03],
+        [-halfW, 0.40, bz + 0.02],
+        [-halfW, 0.34, bz - 0.15],
+      ], 0.024, barMat, kitGrp, 34, 12, shadowExtras);
+
+      addSmoothTube([
+        [halfW * 0.96, 0.50, bz + 0.028],
+        [0, 0.50, bz + 0.042],
+        [-halfW * 0.96, 0.50, bz + 0.028],
+      ], 0.019, barMat, kitGrp, 18, 10, shadowExtras);
+
+      const lampLensMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xfff5d6, emissiveIntensity: 0.45, roughness: 0.10, metalness: 0.35 });
       for (const sx of [-0.14, 0.14]) {
-        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.072, 0.048), barMat);
-        lamp.position.set(sx, 0.50, barZ + 0.015);
-        const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.052), lampLensMat);
-        lens.position.set(sx, 0.50, barZ + 0.040);
-        kitGrp.add(lamp, lens);
+        const lampBody = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.066, 0.048), darkBracketMat);
+        lampBody.position.set(sx, 0.54, bz + 0.030);
+        const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.074, 0.048), lampLensMat);
+        lens.position.set(sx, 0.54, bz + 0.056);
+        kitGrp.add(lampBody, lens);
       }
+
+      const stRMat = new THREE.MeshPhysicalMaterial({ color: 0xdc2626, emissive: 0xff1828, emissiveIntensity: 0.30, roughness: 0.15, clearcoat: 1.0 });
+      const stBMat = new THREE.MeshPhysicalMaterial({ color: 0x1d4ed8, emissive: 0x1d82ff, emissiveIntensity: 0.30, roughness: 0.15, clearcoat: 1.0 });
+      for (const [px, mat, coreCol, phase] of [[0.18, stRMat, 0xff4040, 0], [-0.18, stBMat, 0x45a3ff, 1]]) {
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.090, 0.036, 0.040), darkBracketMat);
+        bezel.position.set(px, 0.67, bz + 0.026);
+        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.022, 0.012), mat);
+        lens.position.set(px, 0.67, bz + 0.048);
+        const core = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.017), new THREE.MeshBasicMaterial({ color: coreCol }));
+        core.position.set(px, 0.67, bz + 0.055);
+        kitGrp.add(bezel, lens, core);
+        wirePoliceStrobeFlasher(lens, phase === 0 ? '#ff1828' : '#1d82ff', phase, 0.09, 0.036, 0.03);
+        strobeTargets.push({ dome: mat, core, phase, colorHex: phase === 0 ? 0xff1e2d : 0x2288ff });
+      }
+      buildPASirenSpeakerHorn([0, 0.64, bz - 0.06], darkBracketMat, kitGrp);
     }
   }
 
-  // 6. VIP Grille Crimson Beacon (LC300 Prado / Camry) & Dash Crimson Beacon (Camry/Corolla VIP)
+  // 6. Recessed Grille Crimson Strobe Housing (LC300 Prado) & Elevated Dashboard Dome Beacon (Camry/Corolla VIP)
   if (kitSpec.grilleBeacon) {
-    const gProbeY = isSedan ? 0.52 : 0.80;
+    const gProbeY = isSedan ? 0.52 : 0.82;
     const gBaseZ = isSedan ? 2.22 : 2.46;
     const gHit = raycastSurfacePoint(allBodyTargets, toWorldPt(0.18, gProbeY, 2.95), toWorldDir(0, 0, -1), toWorldPt(0.18, gProbeY, gBaseZ)).applyMatrix4(invBody);
-    const gMat = new THREE.MeshPhysicalMaterial({ color: 0xdc2626, emissive: 0xff1e28, emissiveIntensity: 0.3, roughness: 0.12, clearcoat: 1.0 });
-    const gPod = new THREE.Mesh(new THREE.CylinderGeometry(isSedan ? 0.045 : 0.054, isSedan ? 0.045 : 0.054, 0.040, 16), gMat);
-    gPod.rotation.x = Math.PI * 0.5;
-    gPod.position.set(0.18, gHit.y, gHit.z + 0.024);
-    const gCore = new THREE.Mesh(new THREE.CircleGeometry(isSedan ? 0.036 : 0.042, 16), new THREE.MeshBasicMaterial({ color: 0xff3b3b }));
-    gCore.position.set(0.18, gHit.y, gHit.z + 0.046);
-    kitGrp.add(gPod, gCore);
-    wirePoliceStrobeFlasher(gPod, '#ff1828', 0, 0.10, 0.10, 0.06);
+    const bezelMat = new THREE.MeshStandardMaterial({ color: 0x161b24, metalness: 0.72, roughness: 0.25 });
+    const gMat = new THREE.MeshPhysicalMaterial({ color: 0x991b1b, emissive: 0xff1e28, emissiveIntensity: 0.35, roughness: 0.10, clearcoat: 1.0, transparent: true, opacity: 0.88 });
+    const gBezel = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.060, 0.034), bezelMat);
+    gBezel.position.set(0.20, gHit.y, gHit.z + 0.014);
+    const gPod = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.042, 0.018), gMat);
+    gPod.position.set(0.20, gHit.y, gHit.z + 0.030);
+    const gCore = new THREE.Mesh(new THREE.PlaneGeometry(0.070, 0.030), new THREE.MeshBasicMaterial({ color: 0xff4444 }));
+    gCore.position.set(0.20, gHit.y, gHit.z + 0.040);
+    kitGrp.add(gBezel, gPod, gCore);
+    wirePoliceStrobeFlasher(gPod, '#ff1828', 0, 0.09, 0.052, 0.03);
     strobeTargets.push({ dome: gMat, core: gCore, phase: 0, colorHex: 0xff1e2d });
   }
   if (kitSpec.dashBeacon) {
-    const dMat = new THREE.MeshPhysicalMaterial({ color: 0xdc2626, emissive: 0xff1e28, emissiveIntensity: 0.35, roughness: 0.12, clearcoat: 1.0 });
-    const dPod = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.078, 16), dMat);
-    dPod.position.set(0.0, 0.96, 0.72);
-    const dCore = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), new THREE.MeshBasicMaterial({ color: 0xff3d3d }));
-    dCore.position.set(0.0, 0.97, 0.72);
-    kitGrp.add(dPod, dCore);
-    wirePoliceStrobeFlasher(dPod, '#ff1828', 0, 0.10, 0.08, 0.10);
+    const dashHit = raycastSurfacePoint(allBodyTargets, toWorldPt(0, 1.32, 0.70), toWorldDir(0, -1, 0), toWorldPt(0, 1.01, 0.70)).applyMatrix4(invBody);
+    const beaconY = THREE.MathUtils.clamp(dashHit.y, 0.94, 1.06);
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x11151d, metalness: 0.5, roughness: 0.45 });
+    const dMat = new THREE.MeshPhysicalMaterial({ color: 0xdc2626, emissive: 0xff1e28, emissiveIntensity: 0.45, roughness: 0.08, clearcoat: 1.0, transparent: true, opacity: 0.88 });
+    const dBase = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.066, 0.024, 18), baseMat);
+    dBase.position.set(0.0, beaconY + 0.012, 0.70);
+    const dPod = new THREE.Mesh(new THREE.SphereGeometry(0.050, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65), dMat);
+    dPod.position.set(0.0, beaconY + 0.024, 0.70);
+    const dCore = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), new THREE.MeshBasicMaterial({ color: 0xff4242 }));
+    dCore.position.set(0.0, beaconY + 0.039, 0.70);
+    kitGrp.add(dBase, dPod, dCore);
+    wirePoliceStrobeFlasher(dPod, '#ff1828', 0, 0.09, 0.07, 0.09);
     strobeTargets.push({ dome: dMat, core: dCore, phase: 0, colorHex: 0xff1e2d });
   }
 
-  // 7. Chrome Fender Masts + Waving 3D Bangladesh National Flags (LC300 Dual Flags / Sedan Left Flag)
+  // 7. Chrome Fender Masts + Waving 3D Bangladesh Flags (LC300 Dual Flags / Sedan Left Flag)
   const flagSides = kitSpec.dualFlags ? [1, -1] : (kitSpec.leftFlag ? [1] : []);
   if (flagSides.length) {
     const mastMat = new THREE.MeshStandardMaterial({ color: 0xe8eef5, metalness: 0.94, roughness: 0.14 });
@@ -811,8 +1237,8 @@ export function createBangladeshPoliceKit({
     const flagMat = new THREE.MeshStandardMaterial({ map: getBangladeshFlagTexture(), roughness: 0.62, metalness: 0.04, side: THREE.DoubleSide });
     glossyMaterials.push(mastMat, finialMat);
 
-    const fXProbe = isLC300 ? 0.84 : 0.77;
-    const fZProbe = isLC300 ? 1.68 : 1.48;
+    const fXProbe = isLC300 ? 0.84 : 0.78;
+    const fZProbe = isLC300 ? 1.68 : 1.54;
     for (const sx of flagSides) {
       const fHit = raycastSurfacePoint(
         allBodyTargets,
@@ -821,18 +1247,18 @@ export function createBangladeshPoliceKit({
         toWorldPt(sx * fXProbe, isLC300 ? 1.15 : 0.88, fZProbe),
       ).applyMatrix4(invBody);
 
-      const baseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.028, 10), mastMat);
+      const baseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.021, 0.026, 12), mastMat);
       baseCollar.position.set(fHit.x, fHit.y + 0.008, fHit.z);
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.011, 0.36, 10), mastMat);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.010, 0.36, 10), mastMat);
       mast.position.set(fHit.x, fHit.y + 0.18, fHit.z);
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), finialMat);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 10), finialMat);
       finial.position.set(fHit.x, fHit.y + 0.37, fHit.z);
 
       const bannerGeo = new THREE.PlaneGeometry(0.28, 0.17, 7, 2);
       const bPos = bannerGeo.attributes.position;
       const basePts = new Float32Array(bPos.array.length);
       for (let i = 0; i < bPos.count; i++) {
-        const bx = bPos.getX(i) + 0.14; // hoist at 0 -> tip at 0.28
+        const bx = bPos.getX(i) + 0.14;
         const by = bPos.getY(i);
         const bz = Math.sin((bx / 0.28) * Math.PI * 1.4) * 0.016;
         bPos.setXYZ(i, bx, by, bz);
@@ -849,66 +1275,102 @@ export function createBangladeshPoliceKit({
     }
   }
 
-  // 8. 2-Tone Police Wail/Yelp Siren WebAudio Synthesizer
+  // 8. Dual-Mode Police PA Siren Audio Synthesizer: Wail ([G]) + Priority Yelp Horn ([Y])
   let sirenNodes = null;
-  let sirenMode = kitSpec.lightbar ? 'lights' : 'lights'; // 'off' | 'lights' | 'wail'
-  let sirenEnabled = false;
+  let sirenMode = 'lights'; // 'off' | 'lights' | 'wail'
+  let wailActive = false;
+  let yelpHeld = false;
+  let yelpBurstUntil = 0;
 
-  function ensureSirenAudio(on) {
-    if (!on) {
-      if (sirenNodes) {
-        try { sirenNodes.gain.gain.setTargetAtTime(0, sirenNodes.ctx.currentTime, 0.04); } catch {}
-      }
-      sirenEnabled = false;
-      return;
-    }
+  function ensureAudioNodes() {
     const ctx = getAudioCtx?.();
     const out = getMasterOut?.();
-    if (!ctx || !out) return;
+    if (!ctx || !out) return null;
     if (ctx.state === 'suspended') { ctx.resume().catch(() => {}); }
     if (!sirenNodes) {
       const osc1 = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
-      const gain = ctx.createGain();
       const filter = ctx.createBiquadFilter();
+      const paHornBp = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
       osc1.type = 'sawtooth';
       osc2.type = 'triangle';
       filter.type = 'lowpass';
-      filter.frequency.value = 1850;
+      filter.frequency.value = 2100;
+      paHornBp.type = 'peaking';
+      paHornBp.frequency.value = 1150;
+      paHornBp.Q.value = 1.6;
+      paHornBp.gain.value = 5.5;
       gain.gain.value = 0;
       osc1.connect(filter);
       osc2.connect(filter);
-      filter.connect(gain);
+      filter.connect(paHornBp);
+      paHornBp.connect(gain);
       gain.connect(out);
       osc1.start();
       osc2.start();
       sirenNodes = { ctx, osc1, osc2, gain };
     }
-    sirenEnabled = true;
-    try { sirenNodes.gain.gain.setTargetAtTime(0.085, ctx.currentTime, 0.04); } catch {}
+    return sirenNodes;
+  }
+
+  function syncAudioGain() {
+    const nowYelp = yelpHeld || performance.now() < yelpBurstUntil;
+    const wantSound = wailActive || nowYelp;
+    if (!wantSound) {
+      if (sirenNodes) {
+        try { sirenNodes.gain.gain.setTargetAtTime(0, sirenNodes.ctx.currentTime, 0.035); } catch {}
+      }
+      return;
+    }
+    const n = ensureAudioNodes();
+    if (!n) return;
+    const targetGain = nowYelp ? 0.115 : 0.082;
+    try { n.gain.gain.setTargetAtTime(targetGain, n.ctx.currentTime, 0.025); } catch {}
   }
 
   function toggleSirenMode() {
     if (sirenMode === 'off') sirenMode = 'lights';
     else if (sirenMode === 'lights') sirenMode = 'wail';
     else sirenMode = 'off';
-    ensureSirenAudio(sirenMode === 'wail');
+    wailActive = sirenMode === 'wail';
+    syncAudioGain();
     return sirenMode;
   }
 
-  function update(dt, speed, isDriving, isAIDriving, headlightsMode) {
-    const active = sirenMode !== 'off' && (isDriving || isAIDriving || headlightsMode > 0);
-    const tSec = performance.now() * 0.001;
+  function setYelpHeld(on) {
+    yelpHeld = Boolean(on);
+    syncAudioGain();
+    return yelpHeld;
+  }
 
-    // 1. Update pulsing red/blue emergency domes & road flash light
+  function pulseYelpBurst(durationMs = 950) {
+    yelpBurstUntil = performance.now() + durationMs;
+    syncAudioGain();
+  }
+
+  function stopAllSirens() {
+    wailActive = false;
+    yelpHeld = false;
+    yelpBurstUntil = 0;
+    syncAudioGain();
+  }
+
+  function update(dt, speed, isDriving, isAIDriving, headlightsMode) {
+    const nowMs = performance.now();
+    const nowYelp = isDriving && (yelpHeld || nowMs < yelpBurstUntil);
+    const active = nowYelp || (sirenMode !== 'off' && (isDriving || isAIDriving || headlightsMode > 0));
+    const tSec = nowMs * 0.001;
+
     if (strobeTargets.length) {
       let activeColor = 0xff1e2d;
       let anyLit = false;
+      const rate = nowYelp ? 32 : (sirenMode === 'wail' ? 24 : 18);
       for (const st of strobeTargets) {
         const pulse = active
-          ? (Math.sin(tSec * (sirenMode === 'wail' ? 26 : 20) + st.phase * Math.PI) > 0.05 ? 1.0 : 0.06)
+          ? (Math.sin(tSec * rate + st.phase * Math.PI) > 0.05 ? 1.0 : 0.06)
           : 0.05;
-        st.dome.emissiveIntensity = active ? (pulse > 0.5 ? 5.2 : 0.25) : 0.15;
+        st.dome.emissiveIntensity = active ? (pulse > 0.5 ? 5.0 : 0.22) : 0.14;
         st.core.visible = active && pulse > 0.5;
         if (active && pulse > 0.5) {
           activeColor = st.colorHex;
@@ -919,26 +1381,35 @@ export function createBangladeshPoliceKit({
         flashGlowMesh.visible = anyLit;
         if (anyLit) {
           flashGlowMat.color.setHex(activeColor);
-          flashGlowMat.opacity = 0.28;
+          flashGlowMat.opacity = nowYelp ? 0.34 : 0.26;
         }
       }
     }
 
-    // 2. Update siren audio wail frequency modulation
-    if (sirenEnabled && sirenNodes) {
+    if ((wailActive || yelpHeld || nowMs < yelpBurstUntil + 120) && sirenNodes) {
       if (!isDriving) {
-        ensureSirenAudio(false);
-      } else {
-        const sweep = 0.5 + 0.5 * Math.sin(tSec * 4.2);
-        const f1 = 640 + sweep * 560;
+        stopAllSirens();
+      } else if (nowYelp) {
+        const yelpSweep = 0.5 + 0.5 * Math.sin(tSec * 22.0);
+        const fy = 680 + yelpSweep * 780;
+        try {
+          sirenNodes.osc1.frequency.setTargetAtTime(fy, sirenNodes.ctx.currentTime, 0.014);
+          sirenNodes.osc2.frequency.setTargetAtTime(fy * 1.505, sirenNodes.ctx.currentTime, 0.014);
+          sirenNodes.gain.gain.setTargetAtTime(0.115, sirenNodes.ctx.currentTime, 0.02);
+        } catch {}
+      } else if (wailActive) {
+        const sweep = 0.5 + 0.5 * Math.sin(tSec * 4.0);
+        const f1 = 580 + sweep * 610;
         try {
           sirenNodes.osc1.frequency.setTargetAtTime(f1, sirenNodes.ctx.currentTime, 0.025);
-          sirenNodes.osc2.frequency.setTargetAtTime(f1 * 1.006, sirenNodes.ctx.currentTime, 0.025);
+          sirenNodes.osc2.frequency.setTargetAtTime(f1 * 1.007, sirenNodes.ctx.currentTime, 0.025);
+          sirenNodes.gain.gain.setTargetAtTime(0.082, sirenNodes.ctx.currentTime, 0.03);
         } catch {}
+      } else {
+        try { sirenNodes.gain.gain.setTargetAtTime(0, sirenNodes.ctx.currentTime, 0.03); } catch {}
       }
     }
 
-    // 3. Animate waving 3D Bangladesh flags cleanly with wind + vehicle speed!
     if (animatedFlags.length) {
       const spd = Math.min(28, Math.abs(speed || 0));
       const waveFreq = 5.5 + spd * 0.75;
@@ -960,15 +1431,15 @@ export function createBangladeshPoliceKit({
     shadowExtras,
     update,
     toggleSirenMode,
-    stopSiren: () => ensureSirenAudio(false),
+    setYelpHeld,
+    pulseYelpBurst,
+    isYelpActive: () => yelpHeld || performance.now() < yelpBurstUntil,
+    stopSiren: stopAllSirens,
     getSirenMode: () => sirenMode,
   };
 }
 
-
-const _mdtTexCache = new Map();
 function makeMdtScreenTexture(unitLabel) {
-  if (_mdtTexCache.has(unitLabel)) return _mdtTexCache.get(unitLabel);
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 320;
@@ -1007,11 +1478,6 @@ function makeMdtScreenTexture(unitLabel) {
   ctx.beginPath();
   ctx.arc(135, 178, 9, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(135, 178, 24, 0, Math.PI * 2);
-  ctx.stroke();
 
   ctx.fillStyle = '#93c5fd';
   ctx.font = 'bold 14px monospace';
@@ -1027,21 +1493,20 @@ function makeMdtScreenTexture(unitLabel) {
   ctx.fillText('ACTIVE ESCORT ROUTE', 280, 80);
   ctx.fillStyle = '#38bdf8';
   ctx.font = '14px monospace';
-  ctx.fillText('SPEED: READY', 280, 114);
-  ctx.fillText('GPS  : 22.815N 89.567E', 280, 138);
+  ctx.fillText('WAIL [G] · YELP [Y]', 280, 114);
+  ctx.fillText('GPS  : 22.815N 89.567E', 280, 142);
   ctx.fillStyle = '#f87171';
-  ctx.fillText('CODE-3: ARMED [L]', 280, 172);
+  ctx.fillText('CODE-3: ARMED [L]', 280, 174);
   ctx.fillStyle = '#34d399';
-  ctx.fillText('RADIO : CH-04 ENCRYPT', 280, 198);
+  ctx.fillText('RADIO : CH-04 ENCRYPT', 280, 202);
   ctx.fillStyle = '#cbd5e1';
-  ctx.fillText('DOORS : [O] LOCK/OPEN', 280, 224);
+  ctx.fillText('DOORS : [O] OPEN/LOCK', 280, 230);
   ctx.fillStyle = '#fde047';
-  ctx.fillText('STATUS: VIP ESCORT', 280, 252);
+  ctx.fillText('STATUS: VIP ESCORT', 280, 258);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  _mdtTexCache.set(unitLabel, tex);
   return tex;
 }
 
@@ -1084,160 +1549,6 @@ function buildMdtAndSirenUnit(pos, unitLabel, yaw = 0) {
   return grp;
 }
 
-function buildConcealedVisorStrobeBar(pos, width, policeStrobeUnits) {
-  const bar = new THREE.Group();
-  bar.name = 'PoliceInnerVisorStrobe';
-  bar.position.set(pos[0], pos[1], pos[2]);
-
-  const blackAnodized = new THREE.MeshStandardMaterial({ color: 0x10141c, roughness: 0.38, metalness: 0.82 });
-  bar.add(new THREE.Mesh(new THREE.BoxGeometry(width, 0.044, 0.092), blackAnodized));
-
-  const half = width * 0.24;
-  for (const spec of [
-    { x: half, color: '#ff1828', phase: 0 },
-    { x: -half, color: '#1d82ff', phase: 1 },
-  ]) {
-    const bezel = new THREE.Mesh(new THREE.BoxGeometry(width * 0.42, 0.032, 0.098), blackAnodized);
-    bezel.position.set(spec.x, 0, 0);
-    bar.add(bezel);
-    const sMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(spec.color),
-      transparent: true,
-      opacity: 0.0,
-      depthWrite: false,
-    });
-    const pod = new THREE.Mesh(new THREE.BoxGeometry(width * 0.38, 0.024, 0.104), sMat);
-    pod.position.set(spec.x, 0, 0.002);
-    pod.visible = false;
-    pod.renderOrder = 5;
-    bar.add(pod);
-    if (Array.isArray(policeStrobeUnits)) {
-      policeStrobeUnits.push({ mat: sMat, mesh: pod, phase: spec.phase });
-    }
-  }
-  return bar;
-}
-
-let _crvClusterTex = null;
-function getCrvClusterTexture() {
-  if (_crvClusterTex) return _crvClusterTex;
-  const gc = document.createElement('canvas');
-  gc.width = 512;
-  gc.height = 192;
-  const gx = gc.getContext('2d');
-  gx.fillStyle = '#070d16';
-  gx.fillRect(0, 0, 512, 192);
-  gx.strokeStyle = '#38bdf8';
-  gx.lineWidth = 8;
-  gx.beginPath(); gx.arc(124, 98, 62, Math.PI * 0.78, Math.PI * 2.2); gx.stroke();
-  gx.strokeStyle = '#ef4444';
-  gx.beginPath(); gx.arc(388, 98, 62, Math.PI * 0.78, Math.PI * 2.2); gx.stroke();
-  gx.fillStyle = '#f8fafc';
-  gx.font = 'bold 42px sans-serif';
-  gx.textAlign = 'center';
-  gx.fillText('0', 124, 110);
-  gx.fillText('P', 256, 108);
-  gx.font = 'bold 26px sans-serif';
-  gx.fillText('0.9', 388, 106);
-  const gTex = new THREE.CanvasTexture(gc);
-  gTex.colorSpace = THREE.SRGBColorSpace;
-  _crvClusterTex = gTex;
-  return gTex;
-}
-
-function buildCrvPoliceFullInterior() {
-  const cabin = new THREE.Group();
-  cabin.name = 'CRVPoliceFullInterior3D';
-
-  const darkLeather = new THREE.MeshStandardMaterial({ color: 0x1b2029, roughness: 0.58, metalness: 0.08 });
-  const lightTrimLeather = new THREE.MeshStandardMaterial({ color: 0x3b4656, roughness: 0.54, metalness: 0.06 });
-  const stitchTrim = new THREE.MeshStandardMaterial({ color: 0xaab6c7, roughness: 0.34, metalness: 0.52 });
-  const alloyMat = new THREE.MeshStandardMaterial({ color: 0xaec0d4, roughness: 0.24, metalness: 0.86 });
-  const ventDark = new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.80 });
-
-  for (const sx of [0.39, -0.39]) {
-    const seat = new THREE.Group();
-    seat.position.set(sx, 0.58, -0.05);
-    const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.48), darkLeather);
-    cushion.position.set(0, -0.01, 0.06);
-    const seatInset = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.146, 0.40), lightTrimLeather);
-    seatInset.position.set(0, -0.008, 0.07);
-    const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.58, 0.15), darkLeather);
-    backrest.position.set(0, 0.29, -0.14);
-    backrest.rotation.x = -0.17;
-    const backInset = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, 0.156), lightTrimLeather);
-    backInset.position.set(0, 0.30, -0.135);
-    backInset.rotation.x = -0.17;
-    const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.19, 0.12), darkLeather);
-    headrest.position.set(0, 0.65, -0.20);
-    headrest.rotation.x = -0.08;
-    seat.add(cushion, seatInset, backrest, backInset, headrest);
-    cabin.add(seat);
-  }
-
-  const rearCushion = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.16, 0.52), darkLeather);
-  rearCushion.position.set(0, 0.60, -0.80);
-  const rearBack = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.54, 0.16), darkLeather);
-  rearBack.position.set(0, 0.86, -1.04);
-  rearBack.rotation.x = -0.16;
-  cabin.add(rearCushion, rearBack);
-  for (const hx of [-0.42, 0, 0.42]) {
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.40, 0.166), lightTrimLeather);
-    pad.position.set(hx, 0.87, -1.03);
-    pad.rotation.x = -0.16;
-    const hr = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.17, 0.10), lightTrimLeather);
-    hr.position.set(hx, 1.18, -1.10);
-    cabin.add(pad, hr);
-  }
-
-  const dashUpper = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.24, 0.44), darkLeather);
-  dashUpper.position.set(0, 0.92, 0.56);
-  const dashAccent = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.032, 0.028), stitchTrim);
-  dashAccent.position.set(0, 0.93, 0.340);
-  const gaugeCowl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.22), darkLeather);
-  gaugeCowl.position.set(-0.39, 1.06, 0.45);
-  cabin.add(dashUpper, dashAccent, gaugeCowl);
-
-  for (const vx of [-0.62, -0.16, 0.18, 0.62]) {
-    const vf = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.054, 0.024), alloyMat);
-    vf.position.set(vx, 0.93, 0.338);
-    const vc = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.038, 0.028), ventDark);
-    vc.position.set(vx, 0.93, 0.335);
-    cabin.add(vf, vc);
-  }
-
-  const gTex = getCrvClusterTexture();
-  const clusterPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.34, 0.13),
-    new THREE.MeshBasicMaterial({ map: gTex }),
-  );
-  clusterPlane.position.set(-0.39, 1.00, 0.334);
-  clusterPlane.rotation.y = Math.PI;
-  clusterPlane.rotation.x = 0.14;
-  cabin.add(clusterPlane);
-
-  const consoleBase = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.25, 0.88), darkLeather);
-  consoleBase.position.set(0, 0.63, 0.12);
-  const armrest = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.34), lightTrimLeather);
-  armrest.position.set(0, 0.77, -0.18);
-  const shiftBoot = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.018, 0.14, 10), alloyMat);
-  shiftBoot.position.set(0.03, 0.80, 0.18);
-  shiftBoot.rotation.x = 0.16;
-  const shiftKnob = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.056, 0.062), darkLeather);
-  shiftKnob.position.set(0.03, 0.87, 0.19);
-  cabin.add(consoleBase, armrest, shiftBoot, shiftKnob);
-
-  cabin.add(buildMdtAndSirenUnit([0.04, 1.08, 0.33], 'UNIT-02 WHITE', -0.16));
-
-  const mirStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 8), darkLeather);
-  mirStem.position.set(0, 1.44, 0.42);
-  const mirBody = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.058, 0.024), darkLeather);
-  mirBody.position.set(0, 1.40, 0.42);
-  cabin.add(mirStem, mirBody);
-
-  return cabin;
-}
-
 export function attachBangladeshPoliceHardware(baseCfgId, {
   orientedWrapper,
   bodyTiltGroup,
@@ -1277,7 +1588,6 @@ export function attachBangladeshPoliceHardware(baseCfgId, {
     bd_police_camry_vip: {
       variant: 'vip_sedan',
       leftFlag: true,
-      grilleBeacon: true,
       dashBeacon: true,
       skipRearPlate: true,
       plate: ['ঢাকা মেট্রো-গ', 'ভিআইপি-০২'],
@@ -1308,27 +1618,54 @@ export function attachBangladeshPoliceHardware(baseCfgId, {
   bodyTiltGroup.add(policeExtras);
 
   const addWhip = (x, y, z) => {
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.016, 0.022, 0.032, 10),
+      new THREE.MeshStandardMaterial({ color: 0x161b24, metalness: 0.7, roughness: 0.3 }),
+    );
+    base.position.set(x, y - 0.42, z + 0.08);
     const whip = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.004, 0.008, 0.90, 6),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.2 }),
+      new THREE.CylinderGeometry(0.003, 0.006, 0.85, 6),
+      new THREE.MeshStandardMaterial({ color: 0x1e2430, metalness: 0.65, roughness: 0.35 }),
     );
     whip.position.set(x, y, z);
     whip.rotation.x = -0.18;
-    policeExtras.add(whip);
+    policeExtras.add(base, whip);
   };
 
   if (baseCfgId === 'bd_police_escort_suv') {
     policeExtras.add(buildMdtAndSirenUnit([0.04, 1.12, 0.45], 'UNIT-01 ESCORT', -0.18));
     addWhip(0.76, 1.88, -1.94);
   } else if (baseCfgId === 'bd_police_white_suv') {
-    policeExtras.add(buildCrvPoliceFullInterior());
+    bodyTiltGroup.updateMatrixWorld(true);
+    orientedWrapper.updateMatrixWorld(true);
+    const invMdtB = new THREE.Matrix4().copy(bodyTiltGroup.matrixWorld).invert();
+    const mdtTargets = [];
+    orientedWrapper.traverse((ch) => {
+      if (!ch.isMesh || !ch.visible) return;
+      const m = Array.isArray(ch.material) ? ch.material[0] : ch.material;
+      if (m && (m.transparent || /glass|window|mirror/i.test(m.name || ''))) return;
+      mdtTargets.push(ch);
+    });
+    let mdtZ = 0.28;
+    if (mdtTargets.length) {
+      const rc = new THREE.Raycaster(
+        new THREE.Vector3(0.22, 1.04, 0.08).applyMatrix4(bodyTiltGroup.matrixWorld),
+        new THREE.Vector3(0, 0, 1).transformDirection(bodyTiltGroup.matrixWorld).normalize(),
+        0.05,
+        0.85,
+      );
+      const hits = rc.intersectObjects(mdtTargets, false);
+      if (hits.length) {
+        const hl = hits[0].point.clone().applyMatrix4(invMdtB);
+        mdtZ = THREE.MathUtils.clamp(hl.z - 0.085, 0.20, 0.42);
+      }
+    }
+    policeExtras.add(buildMdtAndSirenUnit([0.24, 1.02, Math.max(0.34, mdtZ)], 'UNIT-02 WHITE', -0.26));
     addWhip(-0.72, 1.82, -1.84);
   } else if (baseCfgId === 'bd_police_prado_vip') {
     policeExtras.add(buildMdtAndSirenUnit([0.02, 1.18, 0.42], 'VIP-01 PRADO', 0.12));
-    policeExtras.add(buildConcealedVisorStrobeBar([0, 1.62, 0.56], 0.78, policeStrobeUnits));
   } else if (baseCfgId === 'bd_police_camry_vip') {
-    policeExtras.add(buildMdtAndSirenUnit([-0.02, 0.94, 0.36], 'VIP-02 SEDAN', 0.14));
-    policeExtras.add(buildConcealedVisorStrobeBar([0, 1.23, 0.44], 0.68, policeStrobeUnits));
+    policeExtras.add(buildMdtAndSirenUnit([-0.24, 1.00, 0.44], 'VIP-02 SEDAN', 0.22));
   }
 
   return { policeExtras, policeKitApi };

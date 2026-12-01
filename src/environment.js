@@ -313,7 +313,7 @@ function buildUtilities(parent, m, wireParent = parent, taltolaWireParent = wire
   }
 }
 
-export function buildEnvironment(scene, m, renderer = null, skySystem = null) {
+export function buildEnvironment(scene, m, renderer = null, skySystem = null, manager = null) {
   const group = new THREE.Group();
   group.name = 'Lane and tropical surroundings';
   scene.add(group);
@@ -423,6 +423,7 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null) {
   );
 
   const corridorHelpers = {
+    manager,
     addWire(targetG, pA, pB, wireMat, sag = 0.45, radius = 0.016) {
       const mid = [(pA[0] + pB[0]) * 0.5, (pA[1] + pB[1]) * 0.5 - sag, (pA[2] + pB[2]) * 0.5];
       return createWire(targetG, [pA, mid, pB], radius, wireMat);
@@ -530,6 +531,7 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null) {
       waterSystem.setQualityMode(qualityMode);
       city.setQualityMode?.(qualityMode);
       landmarks.setQualityMode?.(qualityMode);
+      corridors.setQualityMode?.(qualityMode);
       botanicalFoliage.setQualityMode?.(qualityMode);
       wildlife.setQualityMode?.(qualityMode);
       traffic.setVisible?.(true);
