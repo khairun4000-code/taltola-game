@@ -1577,7 +1577,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   const aliaMadrasah = buildAliaMadrasahDistrict(group, m, waterHub);
   const royalMore = buildRoyalMoreDistrict(group, m, botanicalFoliage, waterHub, renderer);
   const ptiMore = buildPtiMoreDistrict(group, m);
-  const satrastaMore = buildSatrastaMoreDistrict(group, m, botanicalFoliage);
+  const satrastaMore = buildSatrastaMoreDistrict(group, m, botanicalFoliage, renderer);
   const kjaCorridor = buildKjaCorridorDistrict(group, m, botanicalFoliage);
   const hajiKaborkhana = buildHajiKaborkhanaCorridor(group, m);
   const newMarketHubs = buildKhulnaNewMarketAndHubs(group, renderer);
@@ -1613,10 +1613,12 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     circuitHouseMaidan.setQualityMode?.(q);
     judgeCourt.setQualityMode?.(q);
     royalMore.setQualityMode?.(q, softwareFast);
+    satrastaMore.setQualityMode?.(q, softwareFast);
   }
 
   function setEnvironmentMap(envTex = null) {
     royalMore.setEnvironmentMap?.(envTex);
+    satrastaMore.setEnvironmentMap?.(envTex);
   }
 
   return {

@@ -924,6 +924,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     [-242.0, 30.0, -182.0, 93.0, 32.0],
     [-182.0, 93.0, -12.0, 107.0, 32.0],
     [-12.0, 107.0, 55.0, 145.0, 32.0],
+    // KDA Avenue (Royal More -> Satrasta More -> Moylapota link)
+    [-716.8, -284.0, -920.0, -292.0, 42.0],
+    [-920.0, -292.0, -1018.0, -292.0, 36.0],
   ];
 
   const tOx = TALTOLA_HOUSE_OFFSET.x;
