@@ -3265,59 +3265,111 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
     seed: 401,
   });
 
-  buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, {
-    cx: -828.0,
-    cz: -267.0,
-    rotY: Math.PI - 0.24,
-    w: 17.5,
-    d: 12.0,
-    floors: 5,
-    wallMat: bank.paleBlueWall,
-    trimMat: bank.marbleWhite,
-    accentMat: bank.modernSlate,
-    awningMat: bank.awningBlue,
-    shopMat: bank.dispSweets,
-    signTitle: 'খুলনা সুপার মার্কেট · টেলিকম ও কম্পিউটার',
-    signSub: 'KDA AVENUE WEST · SONADANGA LINK',
-    signBg: '#1e3a8a',
-    seed: 409,
-  });
+  // --- KDA AVENUE SOUTH: MAY-2024 COACHING WALL ("ইঞ্জিঃ নাজমুল · ডাঃ সিয়াম") + SETBACK 12-STORY KHULNA CITY MEDICAL COLLEGE HOSPITAL + MR PARIBAHAN ---
+  {
+    const wallX = -818.5;
+    const wallZ = -269.6;
+    const wallRot = Math.PI - 0.22;
+    const wallG = new THREE.Group();
+    wallG.position.set(wallX, 0, wallZ);
+    wallG.rotation.y = wallRot;
+    staticG.add(wallG);
+    const wallDyn = new THREE.Group();
+    wallDyn.position.set(wallX, 0, wallZ);
+    wallDyn.rotation.y = wallRot;
+    dynamicG.add(wallDyn);
+    box(wallG, [19.6, 2.25, 0.34], [0, 1.125, 0], bank.darkConcrete);
+    box(wallG, [19.8, 0.14, 0.44], [0, 2.30, 0], bank.concrete);
+    phys.addOBB(wallX, wallZ, 19.6, 0.5, wallRot, 2.5);
+    const posters = [
+      { lx: -6.2, w: 6.2, title: 'ইঞ্জিঃ নাজমুল · ইঞ্জিনিয়ারিং ও ভার্সিটি', subtitle: 'বড় মির্জাপুর রোড · খুলনা · 01720-494977', bg: '#eab308', fg: '#991b1b', accent: '#1e3a8a' },
+      { lx: 0.0, w: 5.8, title: 'ডাঃ সিয়াম · DMC SCHOLAR', subtitle: 'মেডিকেল ভর্তি কোচিং · রয়েল মোড় খুলনা', bg: '#facc15', fg: '#1e3a8a', accent: '#b91c1c' },
+      { lx: 6.2, w: 6.2, title: "NAZMUL'S ADMISSION BATCH", subtitle: 'বিশ্ববিদ্যালয়ে ভর্তির জন্য খুলনার সেরা ব্যাচ', bg: '#1e293b', fg: '#fde047', accent: '#38bdf8' },
+    ];
+    for (const p of posters) {
+      addSignBox(wallDyn, bank, { title: p.title, subtitle: p.subtitle, bg: p.bg, fg: p.fg, accent: p.accent, width: 512 }, [p.lx, 1.18, 0.24], 0, p.w, 1.68);
+    }
+  }
 
-  // --- KDA AVENUE NORTH FILLERS (west of Hotel Royal International) ---
-  buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, {
-    cx: -792.5,
-    cz: -299.0,
-    rotY: 0.05,
-    w: 24.0,
-    d: 12.5,
-    floors: 5,
-    wallMat: bank.sageWall,
-    trimMat: bank.marbleWhite,
-    accentMat: bank.modernSlate,
-    awningMat: bank.awningRed,
-    shopMat: bank.dispKacchi,
-    signTitle: 'কাচ্চি ঘর · প্রাইম ব্যাংক এটিএম · ব্যাংক প্লাজা',
-    signSub: 'KACCHI GHOR & PRIME BANK 24/7 ATM · KDA AVENUE',
-    signBg: '#78350f',
-    secondSign: { title: 'PRIME BANK · 24/7 ATM', subtitle: 'ROYAL MORE · KDA AVENUE', bg: '#065f46', accent: '#6ee7b7' },
-    seed: 711,
-  });
-
+  // Setback 12-Story Khulna City Medical College Hospital (KCMCH) Skyline Tower rising behind the South trees!
   buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, {
     cx: -819.5,
-    cz: -302.2,
-    rotY: 0.16,
-    w: 22.0,
-    d: 12.0,
-    floors: 6,
+    cz: -245.5,
+    rotY: Math.PI - 0.18,
+    w: 26.0,
+    d: 14.5,
+    floors: 12,
     wallMat: bank.modernWhite,
     trimMat: bank.marbleWhite,
     accentMat: bank.hospitalBlue,
     awningMat: bank.awningBlue,
+    shopMat: bank.dispHosp,
+    signTitle: 'খুলনা সিটি মেডিকেল কলেজ ও হাসপাতাল',
+    signSub: 'KHULNA CITY MEDICAL COLLEGE HOSPITAL · KDA AVENUE',
+    signBg: '#0f172a',
+    signAccent: '#38bdf8',
+    secondSign: { title: 'CITY MEDICAL COLLEGE HOSPITAL', subtitle: '২৪ ঘণ্টা জরুরি বিভাগ · কেডিএ এভিনিউ খুলনা', bg: '#0369a1', fg: '#ffffff', accent: '#fde047' },
+    seed: 409,
+  });
+
+  // MR Paribahan + Sheba Green Line + Hotel New Karnaphuli Abashik (kda_153_south.jpg!)
+  buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, {
+    cx: -838.0,
+    cz: -272.2,
+    rotY: Math.PI - 0.16,
+    w: 16.5,
+    d: 11.4,
+    floors: 4,
+    wallMat: bank.concrete,
+    trimMat: bank.darkConcrete,
+    accentMat: bank.awningRed,
+    awningMat: bank.awningRed,
+    shopMat: bank.dispBus,
+    signTitle: 'এম আর পরিবহন (MR PARIBAHAN) · সেবা গ্রীন লাইন',
+    signSub: 'খুলনা ⇄ ঢাকা · কক্সবাজার · বেনাপোল · বরিশাল · কুয়াকাটা',
+    signBg: '#eab308',
+    signFg: '#b91c1c',
+    signAccent: '#14532d',
+    secondSign: { title: 'হোটেল নিউ কর্ণফুলী আবাসিক', subtitle: 'HOTEL NEW KARNAPHULI · KDA AVENUE', bg: '#1e3a8a', fg: '#ffffff', accent: '#fde047' },
+    seed: 413,
+  });
+
+  // --- KDA AVENUE NORTH: PRIME BANK 24/7 ATM + ELITE FORCE + PRINCE HOSPITAL (kda_153_north.jpg!) ---
+  buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, {
+    cx: -792.5,
+    cz: -299.4,
+    rotY: 0.05,
+    w: 23.0,
+    d: 12.2,
+    floors: 4,
+    wallMat: bank.concrete,
+    trimMat: bank.darkConcrete,
+    accentMat: bank.modernSlate,
+    awningMat: bank.awningBlue,
     shopMat: bank.dispAtm,
-    signTitle: 'ডাচ-বাংলা ব্যাংক বুথ · ওয়ালটন শোরুম · ইলেকট্রনিক্স',
-    signSub: 'DBBL FAST TRACK & ELECTRONICS · KDA AVENUE',
+    signTitle: "প্রাইম ব্যাংক ২৪/৭ এটিএম · ELITE FORCE · মাহিন কেমিস্ট্রি",
+    signSub: "PRIME BANK ATM · SCHOLARS' ADMISSION · KDA AVENUE",
+    signBg: '#065f46',
+    secondSign: { title: 'PRIME BANK · 24/7 ATM BOOTH', subtitle: 'ROYAL MORE · KDA AVENUE KHULNA', bg: '#0f172a', accent: '#6ee7b7' },
+    seed: 711,
+  });
+
+  buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, {
+    cx: -820.5,
+    cz: -303.2,
+    rotY: 0.14,
+    w: 22.0,
+    d: 12.0,
+    floors: 5,
+    wallMat: bank.modernWhite,
+    trimMat: bank.marbleWhite,
+    accentMat: bank.hospitalBlue,
+    awningMat: bank.awningBlue,
+    shopMat: bank.dispHosp,
+    signTitle: 'প্রিন্স হাসপাতাল · খুলনা গ্যাস্ট্রোলিভার সেন্টার',
+    signSub: 'PRINCE HOSPITAL & DIAGNOSTIC · KDA AVENUE',
     signBg: '#1e3a8a',
+    secondSign: { title: 'PRINCE HOSPITAL KHULNA', subtitle: '২৪ ঘণ্টা বিশেষজ্ঞ চিকিৎসা সেবা', bg: '#0c4a6e', accent: '#fde047' },
     seed: 722,
   });
 

@@ -469,7 +469,8 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
           || ((px + 304.3) ** 2 + (pz + 56.7) ** 2 < 46 * 46) // PTI More
         );
         const onRupshaBridgeCorridor = px >= 978 && px <= 1815 && Math.abs(pz - 758.0) <= 26.0;
-        if (!nearHaji && !nearTaltola && !inAliaCampus && !inAltapole && !inJudgeCourt && !inCircuitHouse && !inNewStadium && !nearMajorJunction && !onRupshaBridgeCorridor && !isInsideAnyRoad(px, pz)) {
+        const onKdaHeroCorridor = px >= -1020 && px <= -715 && pz >= -314 && pz <= -268;
+        if (!nearHaji && !nearTaltola && !inAliaCampus && !inAltapole && !inJudgeCourt && !inCircuitHouse && !inNewStadium && !nearMajorJunction && !onRupshaBridgeCorridor && !onKdaHeroCorridor && !isInsideAnyRoad(px, pz)) {
           const cx = Math.floor(px / chunkSize);
           const cz = Math.floor(pz / chunkSize);
           const key = `${cx},${cz}`;
