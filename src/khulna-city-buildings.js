@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import {
   attachDerivedPBRMaps,
   upgradeReflectiveBuildingFacade,
@@ -570,6 +571,294 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
   });
   applyFoliageWindShader(canopyMat, materialUniforms);
 
+  // 1b. Load High-Detail 6-Variant Blender 3D Khulna Building Kit (195 KB Draco+WebP GLB)
+  //     Replaces boxy facades with real 3D recessed windows, chajjas, balconies, shutters & tin roofs!
+  const KIT_SPECS = {
+    Khulna_Apt_5Story: { baseW: 12.0, baseD: 10.0, baseH: 16.5 },
+    Khulna_Shop_Plaza_4Story: { baseW: 12.0, baseD: 10.0, baseH: 13.5 },
+    Khulna_BSN_Hotel_2Story: { baseW: 12.0, baseD: 10.0, baseH: 7.4 },
+    Khulna_Corner_Tower_6Story: { baseW: 12.0, baseD: 10.0, baseH: 20.0 },
+    Khulna_Heritage_House_3Story: { baseW: 11.4, baseD: 9.6, baseH: 10.0 },
+    Khulna_Tin_Shop_1Story: { baseW: 10.0, baseD: 7.0, baseH: 3.6 },
+  };
+  const MAX_FAR_INST = 680;
+  const MAX_NEAR_INST = 96;
+  let kitPrototypes = null; // { [protoName]: [{ geometry, material, tintable, isGlass }] }
+  let globalKitPools = null; // { [protoName]: [{ farInst, nearInst, tintable, isGlass }] }
+  const kitAllMats = [];
+  const kitEmissiveMats = [];
+  let activeQualityMode = 'high';
+  let activeSoftwareFast = false;
+  let lastPlayerX = 0;
+  let lastPlayerZ = 0;
+  let lastKitSyncKey = '';
+
+  const trimKitMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.72,
+    metalness: 0.16,
+    envMap: initEnvTex,
+    envMapIntensity: 0.55,
+    vertexColors: true,
+  });
+  kitAllMats.push(trimKitMat);
+
+  function toVertexColoredTrimGeo(srcGeo, srcMat) {
+    const raw = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
+    if (!raw.getAttribute('normal')) raw.computeVertexNormals();
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', raw.getAttribute('position').clone());
+    g.setAttribute('normal', raw.getAttribute('normal').clone());
+    const count = g.getAttribute('position').count;
+    const cols = new Float32Array(count * 3);
+    const c = srcMat?.color || new THREE.Color(0xdbe1e8);
+    for (let i = 0; i < count; i++) {
+      cols[i * 3] = c.r;
+      cols[i * 3 + 1] = c.g;
+      cols[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    raw.dispose();
+    return g;
+  }
+
+  function initGlobalKitPools() {
+    if (!kitPrototypes || globalKitPools) return;
+    globalKitPools = {};
+    const identity = new THREE.Matrix4();
+    const white = new THREE.Color(0xffffff);
+    for (const [protoName, parts] of Object.entries(kitPrototypes)) {
+      const list = [];
+      for (let pi = 0; pi < parts.length; pi++) {
+        const part = parts[pi];
+        const farInst = new THREE.InstancedMesh(part.geometry, part.material, MAX_FAR_INST);
+        farInst.name = `Khulna3DFar_${protoName}_${pi}`;
+        farInst.castShadow = false;
+        farInst.receiveShadow = true;
+        farInst.frustumCulled = false;
+        farInst.matrixAutoUpdate = false;
+        farInst.updateMatrix();
+        farInst.count = 0;
+        farInst.visible = false;
+        if (part.tintable) {
+          farInst.setMatrixAt(0, identity);
+          farInst.setColorAt(0, white);
+          farInst.instanceColor.needsUpdate = true;
+        }
+        rootGroup.add(farInst);
+
+        let nearInst = null;
+        if (!part.isGlass) {
+          nearInst = new THREE.InstancedMesh(part.geometry, part.material, MAX_NEAR_INST);
+          nearInst.name = `Khulna3DNear_${protoName}_${pi}`;
+          nearInst.castShadow = true;
+          nearInst.receiveShadow = true;
+          nearInst.frustumCulled = false;
+          nearInst.matrixAutoUpdate = false;
+          nearInst.updateMatrix();
+          nearInst.count = 0;
+          nearInst.visible = false;
+          if (part.tintable) {
+            nearInst.setMatrixAt(0, identity);
+            nearInst.setColorAt(0, white);
+            nearInst.instanceColor.needsUpdate = true;
+          }
+          rootGroup.add(nearInst);
+        }
+        list.push({ farInst, nearInst, tintable: part.tintable, isGlass: part.isGlass });
+      }
+      globalKitPools[protoName] = list;
+    }
+    lastKitSyncKey = '';
+    syncGlobalKitInstances(lastPlayerX, lastPlayerZ, activeQualityMode, true);
+  }
+
+  const _poolCol = new THREE.Color();
+  function syncGlobalKitInstances(playerX, playerZ, qualityMode = activeQualityMode, force = false) {
+    if (!globalKitPools) return;
+    const isLow = qualityMode === 'low' || activeSoftwareFast;
+    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 235 : (qualityMode === 'high' ? 295 : 355));
+    const maxDistSq = maxDist * maxDist;
+    const shadowDist = isLow ? 0 : (qualityMode === 'medium' ? 68 : (qualityMode === 'high' ? 88 : 112));
+    const shadowDistSq = shadowDist * shadowDist;
+    const bxBucket = Math.floor(playerX / 20);
+    const bzBucket = Math.floor(playerZ / 20);
+    const syncKey = `${bxBucket},${bzBucket},${maxDist},${shadowDist}`;
+    if (!force && syncKey === lastKitSyncKey) return;
+    lastKitSyncKey = syncKey;
+
+    const farBuckets = new Map();
+    const nearBuckets = new Map();
+    for (const protoName of Object.keys(globalKitPools)) {
+      farBuckets.set(protoName, []);
+      nearBuckets.set(protoName, []);
+    }
+
+    for (const ck of activeChunkKeys) {
+      const entry = chunkCache.get(ck);
+      const list = entry?.kitPlacements;
+      if (!list || !list.length) continue;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        const dx = p.x - playerX;
+        const dz = p.z - playerZ;
+        const dSq = dx * dx + dz * dz;
+        if (dSq > maxDistSq) continue;
+        if (!isLow && dSq <= shadowDistSq) {
+          const nearArr = nearBuckets.get(p.protoName);
+          if (nearArr && nearArr.length < MAX_NEAR_INST) {
+            nearArr.push(p);
+            continue;
+          }
+        }
+        const farArr = farBuckets.get(p.protoName);
+        if (farArr && farArr.length < MAX_FAR_INST) {
+          farArr.push(p);
+        }
+      }
+    }
+
+    for (const [protoName, parts] of Object.entries(globalKitPools)) {
+      const farItems = farBuckets.get(protoName) || [];
+      const nearItems = nearBuckets.get(protoName) || [];
+      for (let pi = 0; pi < parts.length; pi++) {
+        const { farInst, nearInst, tintable } = parts[pi];
+        if (!nearInst) {
+          // Glass shares everything into farInst (never casts shadows anyway)
+          const total = Math.min(MAX_FAR_INST, farItems.length + nearItems.length);
+          farInst.count = total;
+          farInst.visible = total > 0;
+          let idx = 0;
+          for (let k = 0; k < nearItems.length && idx < MAX_FAR_INST; k++, idx++) {
+            farInst.setMatrixAt(idx, nearItems[k].matrix);
+          }
+          for (let k = 0; k < farItems.length && idx < MAX_FAR_INST; k++, idx++) {
+            farInst.setMatrixAt(idx, farItems[k].matrix);
+          }
+          if (total > 0) farInst.instanceMatrix.needsUpdate = true;
+          continue;
+        }
+
+        farInst.count = farItems.length;
+        farInst.visible = farItems.length > 0;
+        for (let k = 0; k < farItems.length; k++) {
+          farInst.setMatrixAt(k, farItems[k].matrix);
+          if (tintable) {
+            _poolCol.setHex(farItems[k].tintHex);
+            farInst.setColorAt(k, _poolCol);
+          }
+        }
+        if (farItems.length > 0) {
+          farInst.instanceMatrix.needsUpdate = true;
+          if (tintable && farInst.instanceColor) farInst.instanceColor.needsUpdate = true;
+        }
+
+        nearInst.count = nearItems.length;
+        nearInst.visible = nearItems.length > 0;
+        for (let k = 0; k < nearItems.length; k++) {
+          nearInst.setMatrixAt(k, nearItems[k].matrix);
+          if (tintable) {
+            _poolCol.setHex(nearItems[k].tintHex);
+            nearInst.setColorAt(k, _poolCol);
+          }
+        }
+        if (nearItems.length > 0) {
+          nearInst.instanceMatrix.needsUpdate = true;
+          if (tintable && nearInst.instanceColor) nearInst.instanceColor.needsUpdate = true;
+        }
+      }
+    }
+  }
+
+  const kitLoader = createConfiguredGLTFLoader();
+  kitLoader.load(
+    './assets/khulna_buildings_kit.glb',
+    (gltf) => {
+      const extracted = {};
+      const matCloneCache = new Map();
+      const useEnv = activeQualityMode !== 'low' && !activeSoftwareFast;
+      const getSharedKitMat = (srcMat) => {
+        if (!srcMat) return trimMat;
+        if (matCloneCache.has(srcMat)) return matCloneCache.get(srcMat);
+        const m = srcMat.clone();
+        const mName = m.name || '';
+        const isGlass = mName.includes('Glass');
+        if (isGlass) {
+          m.roughness = 0.06;
+          m.metalness = 0.28;
+          m.envMap = useEnv ? (skySystem?.getEnvTexture?.() || initEnvTex) : null;
+          m.envMapIntensity = useEnv ? 1.85 : 0.0;
+        } else {
+          m.envMap = useEnv ? (skySystem?.getEnvTexture?.() || initEnvTex) : null;
+          m.envMapIntensity = useEnv ? 0.50 : 0.0;
+        }
+        if (m.emissive && m.emissiveIntensity > 0) {
+          m.userData._baseEmissive = m.emissiveIntensity;
+          kitEmissiveMats.push(m);
+        }
+        kitAllMats.push(m);
+        matCloneCache.set(srcMat, m);
+        return m;
+      };
+
+      const TRIM_MERGE_NAMES = new Set([
+        'Kit_Concrete',
+        'Kit_Steel',
+        'Kit_Tank',
+        'Kit_Red',
+        'Kit_TarpBlue',
+        'Kit_AwnRed',
+      ]);
+
+      for (const protoName of Object.keys(KIT_SPECS)) {
+        const node = gltf.scene.getObjectByName(protoName);
+        if (!node) continue;
+        const parts = [];
+        const trimSubGeos = [];
+        node.updateWorldMatrix(true, true);
+        const invNodeMat = new THREE.Matrix4().copy(node.matrixWorld).invert();
+        node.traverse((child) => {
+          if (!child.isMesh || !child.geometry) return;
+          const rel = new THREE.Matrix4().multiplyMatrices(invNodeMat, child.matrixWorld);
+          const srcMat = Array.isArray(child.material) ? child.material[0] : child.material;
+          const mName = srcMat?.name || '';
+          if (TRIM_MERGE_NAMES.has(mName) && !srcMat?.map) {
+            const g = toVertexColoredTrimGeo(child.geometry, srcMat);
+            g.applyMatrix4(rel);
+            trimSubGeos.push(g);
+            return;
+          }
+          const geo = child.geometry.clone();
+          geo.applyMatrix4(rel);
+          const tintable = mName.includes('Kit_Plaster') || mName.includes('Kit_BSNPink');
+          const isGlass = mName.includes('Glass');
+          parts.push({
+            geometry: geo,
+            material: getSharedKitMat(srcMat),
+            tintable,
+            isGlass,
+          });
+        });
+        if (trimSubGeos.length) {
+          const mergedTrim = mergeGeometries(trimSubGeos, false);
+          for (let i = 0; i < trimSubGeos.length; i++) trimSubGeos[i].dispose();
+          if (mergedTrim) {
+            parts.push({
+              geometry: mergedTrim,
+              material: trimKitMat,
+              tintable: false,
+              isGlass: false,
+            });
+          }
+        }
+        if (parts.length) extracted[protoName] = parts;
+      }
+      kitPrototypes = extracted;
+      initGlobalKitPools();
+    },
+    undefined,
+    (err) => console.warn('Could not load khulna_buildings_kit.glb', err)
+  );
   // 2. Fast Spatial Road Grid (cell = 32m) so NO building or tree ever overlaps any Khulna road!
   const roadCellSize = 32;
   const roadGrid = new Map();
@@ -660,9 +949,23 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     if ((x + 716.8) ** 2 + (z + 291.8) ** 2 < (112 + pad) ** 2) return true;
     // 9. Satrasta More
     if ((x + 920.0) ** 2 + (z + 292.0) ** 2 < (112 + pad) ** 2) return true;
-    // 10. Rupsha Waterfront, Ferry Ghat & Khan Jahan Ali Bridge (including West Climb Road [982..1050.5, z~758.5])
-    if (x > 1048 - pad) return true;
-    if (x >= 976 - pad && pointToSegDistSq(x, z, 982.0, 760.5, 1050.5, 758.0) < (12.0 + pad) ** 2) return true;
+    // 9b. Shib Bari More, Khulna New Market (+ Baitun Noor Mosque), Khulna City Hospital & BSN Petrol Pumps
+    if ((x + 855.0) ** 2 + (z + 765.0) ** 2 < (54 + pad) ** 2) return true;
+    if ((x + 885.0) ** 2 + (z + 1068.0) ** 2 < (76 + pad) ** 2) return true;
+    if ((x + 792.0) ** 2 + (z + 485.0) ** 2 < (42 + pad) ** 2) return true;
+    if ((x + 978.0) ** 2 + (z + 565.0) ** 2 < (28 + pad) ** 2) return true;
+    if ((x - 982.0) ** 2 + (z - 598.0) ** 2 < (28 + pad) ** 2) return true;
+    if ((x - 360.0) ** 2 + (z - 732.0) ** 2 < (34 + pad) ** 2) return true;
+    // 9c. Zero Point, Khulna University (Varsity), Gollamari Twin Arch Bridge & Sonadanga Bus Terminal
+    if ((x + 1140.0) ** 2 + (z - 774.0) ** 2 < (58 + pad) ** 2) return true;
+    if ((x + 1162.0) ** 2 + (z - 495.0) ** 2 < (76 + pad) ** 2) return true;
+    if ((x + 1077.5) ** 2 + (z - 290.0) ** 2 < (48 + pad) ** 2) return true;
+    if ((x + 1065.0) ** 2 + (z - 225.0) ** 2 < (52 + pad) ** 2) return true;
+    if ((x + 1174.0) ** 2 + (z + 565.0) ** 2 < (76 + pad) ** 2) return true;
+    // 10. Rupsha Waterfront, Ferry Ghat & Khan Jahan Ali Bridge (wide clearance across full bridge & climb ramps!)
+    if (x > 1038 - pad && z > 520 - pad) return true;
+    if (pointToSegDistSq(x, z, 930.0, 758.0, 1810.0, 758.0) < (46.0 + pad) ** 2) return true;
+    if (pointToSegDistSq(x, z, 1045.0, 742.0, 1175.0, 733.6) < (34.0 + pad) ** 2) return true;
 
     // 11. Custom Corridor Polyline Buffers
     for (let i = 0; i < heroCorridorSegs.length; i++) {
@@ -688,22 +991,32 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     let minMargin = Infinity;
     let nearestMajorDistSq = Infinity;
     let nearestYaw = 0;
+    let nearestRoadX = x;
+    let nearestRoadZ = z + 1;
     if (segs) {
       for (let i = 0; i < segs.length; i++) {
         const s = segs[i];
-        const dSq = pointToSegDistSq(x, z, s.ax, s.az, s.bx, s.bz);
+        const vx = s.bx - s.ax;
+        const vz = s.bz - s.az;
+        const l2 = vx * vx + vz * vz;
+        const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((x - s.ax) * vx + (z - s.az) * vz) / l2)) : 0;
+        const cx = s.ax + vx * t;
+        const cz = s.az + vz * t;
+        const dSq = (x - cx) ** 2 + (z - cz) ** 2;
         const dist = Math.sqrt(dSq);
         const margin = dist - s.hw;
         if (margin < minMargin) {
           minMargin = margin;
           nearestYaw = s.yaw;
+          nearestRoadX = cx;
+          nearestRoadZ = cz;
         }
         if (s.roadType <= 2 && dSq < nearestMajorDistSq) {
           nearestMajorDistSq = dSq;
         }
       }
     }
-    return { minMargin, nearestMajorDistSq, nearestYaw };
+    return { minMargin, nearestMajorDistSq, nearestYaw, nearestRoadX, nearestRoadZ };
   }
 
   // Grounded Khulna RCC stucco & weathered Bangladeshi plaster palette (Google Khulna + BSN V7.2)
@@ -752,29 +1065,30 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     chunkGroup.matrixAutoUpdate = false;
 
     const colliders = [];
+    const kitPlacements = [];
     if (!rawList || !rawList.length) {
-      return { group: chunkGroup, colliders };
+      return { group: chunkGroup, colliders, kitPlacements, kitAttached: false };
     }
 
-    const curtainGeos = [];
-    const resGeos = [];
-    const shopGeos = [];
     const trimGeos = [];
-    const billboardGeos = [];
     const canopyGeos = [];
 
     const [cxIdx, czIdx] = ck.split(',').map(Number);
     const rnd = seeded(((cxIdx + 50) * 73856093) ^ ((czIdx + 50) * 19349663));
     const placedCenters = [];
-    let chunkHasPetrolPump = false;
     let chunkHasPylon = false;
+
+    const _pos = new THREE.Vector3();
+    const _quat = new THREE.Quaternion();
+    const _scale = new THREE.Vector3();
+    const _axisY = new THREE.Vector3(0, 1, 0);
 
     for (let i = 0; i < rawList.length; i++) {
       const item = rawList[i];
       const bx = item[0];
       const bz = item[1];
-      let bw = Math.min(28, Math.max(6.2, item[2] * 0.90));
-      let bd = Math.min(26, Math.max(6.2, item[3] * 0.90));
+      let bw = Math.min(26, Math.max(6.8, item[2] * 0.90));
+      let bd = Math.min(24, Math.max(6.8, item[3] * 0.90));
       let rot = item[4] || 0;
       const osmFloors = item[5] || 3;
       const osmStyle = item[6] || 1;
@@ -782,11 +1096,11 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
       const halfDiag = 0.5 * Math.hypot(bw, bd);
       if (isInHeroSafeZone(bx, bz, halfDiag + 1.5)) continue;
 
-      const { minMargin, nearestMajorDistSq, nearestYaw } = queryRoadClearance(bx, bz);
+      const { minMargin, nearestMajorDistSq, nearestRoadX, nearestRoadZ } = queryRoadClearance(bx, bz);
       if (minMargin < 3.6) continue;
 
       // Shrink footprint if needed so building corners NEVER touch sidewalks or roads!
-      const maxAllowedDiag = (minMargin - 0.6) * 2.0;
+      const maxAllowedDiag = (minMargin - 0.8) * 2.0;
       if (halfDiag * 2.0 > maxAllowedDiag) {
         const shrink = maxAllowedDiag / (halfDiag * 2.0);
         if (shrink < 0.55) continue;
@@ -795,13 +1109,13 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
       }
 
       // Prevent overlapping neighbors inside chunk
-      const minSep = 0.42 * (bw + bd);
+      const minSep = 0.44 * (bw + bd);
       let overlapsNeighbor = false;
       for (let j = 0; j < placedCenters.length; j++) {
         const p = placedCenters[j];
         const dx = bx - p.x;
         const dz = bz - p.z;
-        const req = (minSep + p.rad) * 0.68;
+        const req = (minSep + p.rad) * 0.72;
         if (dx * dx + dz * dz < req * req) {
           overlapsNeighbor = true;
           break;
@@ -810,304 +1124,79 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
       if (overlapsNeighbor) continue;
       placedCenters.push({ x: bx, z: bz, rad: minSep });
 
-      // Align street-front buildings cleanly with nearest road when close to an avenue
-      const nearAvenue = nearestMajorDistSq < 36 * 36;
-      const inCommercialCore = (
-        (bx > -880 && bx < 120 && bz > -880 && bz < -360) // Dakbangla, Picture Palace, KDA Ave, Moylapota
-        || (bx > -650 && bx < -120 && bz > -340 && bz < 320) // Sonadanga, Nirala, Babu Khan
-      );
-      if (nearAvenue && rnd() < 0.74) {
-        rot = nearestYaw;
+      // Orient building front (-Z in GLB) directly toward the nearest street!
+      const toRx = nearestRoadX - bx;
+      const toRz = nearestRoadZ - bz;
+      if (toRx * toRx + toRz * toRz > 0.25) {
+        rot = Math.atan2(-toRx, -toRz);
       }
 
-      // Determine authentic Google Khulna floor count (3–8 story RCC urban vernacular)
+      const nearAvenue = nearestMajorDistSq < 38 * 38;
+      const inCommercialCore = (
+        (bx > -960 && bx < 120 && bz > -1080 && bz < -360)
+        || (bx > -650 && bx < -120 && bz > -340 && bz < 320)
+      );
+
       let floors = osmFloors;
       if (nearAvenue && inCommercialCore) {
-        floors = Math.max(floors, 4 + Math.floor(rnd() * 5)); // 4..8 story commercial avenues
+        floors = Math.max(floors, 4 + Math.floor(rnd() * 4));
       } else if (nearAvenue) {
-        floors = Math.max(floors, 3 + Math.floor(rnd() * 4)); // 3..6 story main road RCC buildings
+        floors = Math.max(floors, 3 + Math.floor(rnd() * 3));
       } else {
-        floors = Math.max(2, Math.min(7, floors + (rnd() > 0.64 ? 1 : 0)));
+        floors = Math.max(2, Math.min(6, floors + (rnd() > 0.65 ? 1 : 0)));
       }
 
-      const floorH = 3.22;
-      const plinthH = 0.36;
-      const totalH = floors * floorH;
-      const cosR = Math.cos(rot);
-      const sinR = Math.sin(rot);
-
-      // Choose Authentic Khulna + BSN V7.2 Archetype:
-      // 3 = BSN V7.2 Bangladeshi Petrol Pump / Filling Station ("অকটেন · পেট্রোল · ডিজেল") with drive-through forecourt!
-      // 4 = BSN V7.2 Pink/Cream 2-Story Bangladeshi Highway Restaurant + Corrugated-Tin Tea Stall with Blue Tarp
-      // 0 = Modern Khulna Commercial Curtain-Wall Tower (kept realistic ~18% strictly in commercial avenues)
-      // 1 = Khulna Street-Front Ground-Floor Bengali Flex-Sign Shops + Upper RCC Apartments/Offices
-      // 2 = Khulna 3-8 Story RCC Balcony Apartment with Grilles, Split-ACs, Mumty & Water Tank
-      let archetype = 2;
-      if (nearAvenue && !chunkHasPetrolPump && bw >= 12.2 && bd >= 10.8 && rnd() < 0.24) {
-        archetype = 3;
-        chunkHasPetrolPump = true;
-      } else if (nearAvenue && !inCommercialCore && bw >= 9.0 && rnd() < 0.20) {
-        archetype = 4;
-      } else if (inCommercialCore && floors >= 6 && (nearAvenue || osmStyle >= 4) && rnd() < 0.22) {
-        archetype = 0;
-      } else if (nearAvenue || (floors >= 3 && rnd() < 0.44)) {
-        archetype = 1;
+      // Pick one of the 6 high-detail Blender 3D Khulna Building Prototypes
+      let protoName = 'Khulna_Apt_5Story';
+      const roll = rnd();
+      if (inCommercialCore && floors >= 6 && (nearAvenue || osmStyle >= 4) && roll < 0.30) {
+        protoName = 'Khulna_Corner_Tower_6Story';
+      } else if (nearAvenue && roll < 0.56) {
+        protoName = 'Khulna_Shop_Plaza_4Story';
+      } else if (!inCommercialCore && nearAvenue && roll < 0.72) {
+        protoName = rnd() < 0.58 ? 'Khulna_BSN_Hotel_2Story' : 'Khulna_Tin_Shop_1Story';
+      } else if (floors <= 3 && roll < 0.80) {
+        protoName = 'Khulna_Heritage_House_3Story';
+      } else if (roll > 0.88 && !nearAvenue) {
+        protoName = 'Khulna_Tin_Shop_1Story';
       }
 
-      if (archetype === 3) {
-        // --- ARCHETYPE 3: BSN V7.2 BANGLADESHI PETROL PUMP / FILLING STATION ---
-        // Wide paved concrete forecourt apron flush near ground so cars & buses can drive right through!
-        pushColoredBox(trimGeos, bw + 0.8, 0.08, bd + 0.8, bx, 0.04, bz, rot, 0xcbd5e1);
-
-        // High-clearance White & Royal-Blue Steel Canopy (5.15m clearance)
-        const canW = bw * 0.78;
-        const canD = bd * 0.56;
-        const canY = 5.15;
-        const canFrontOff = bd * 0.12;
-        const canCx = bx + canFrontOff * sinR;
-        const canCz = bz + canFrontOff * cosR;
-
-        // Canopy fascia: crisp white lower soffit + royal blue BSN band + red accent trim
-        pushColoredBox(trimGeos, canW, 0.46, canD, canCx, canY, canCz, rot, 0xf8fafc);
-        pushColoredBox(trimGeos, canW + 0.16, 0.38, canD + 0.16, canCx, canY + 0.36, canCz, rot, 0x1d4ed8);
-        pushColoredBox(trimGeos, canW + 0.22, 0.12, canD + 0.22, canCx, canY + 0.60, canCz, rot, 0xdc2626);
-
-        // 4 canopy support columns + 2 raised concrete dispenser islands + Octane/Petrol/Diesel pumps
-        for (const sx of [-1, 1]) {
-          const islLx = sx * (canW * 0.28);
-          const islLz = canFrontOff;
-          const islX = bx + islLx * cosR + islLz * sinR;
-          const islZ = bz - islLx * sinR + islLz * cosR;
-
-          // Concrete island curb
-          pushColoredBox(trimGeos, 1.15, 0.22, canD * 0.72, islX, 0.15, islZ, rot, 0xe2e8f0);
-          for (const sz of [-1, 1]) {
-            const colLz = canFrontOff + sz * (canD * 0.30);
-            const colX = bx + islLx * cosR + colLz * sinR;
-            const colZ = bz - islLx * sinR + colLz * cosR;
-            pushColoredCyl(trimGeos, 0.20, 0.24, canY, 8, colX, canY * 0.5, colZ, 0xf1f5f9);
-            pushColoredCyl(trimGeos, 0.23, 0.25, 0.95, 8, colX, 0.52, colZ, 0x1d4ed8);
-          }
-          // Dual fuel dispenser cabinets (Green Diesel / Blue Octane)
-          pushColoredBox(trimGeos, 0.62, 1.68, 0.48, islX, 1.05, islZ, rot, sx < 0 ? 0x15803d : 0x1d4ed8);
-          pushColoredBox(trimGeos, 0.54, 0.42, 0.52, islX, 1.52, islZ, rot, 0xfef08a);
-
-          colliders.push({
-            cx: islX,
-            cz: islZ,
-            hw: 0.65,
-            hd: canD * 0.38,
-            cosY: cosR,
-            sinY: sinR,
-            topY: canY,
-          });
-        }
-
-        // Rear 1-story corrugated-trim & glass Filling Station Office
-        const offD = Math.max(3.2, bd * 0.26);
-        const offLz = -bd * 0.34;
-        const offX = bx + offLz * sinR;
-        const offZ = bz + offLz * cosR;
-        pushColoredBox(shopGeos, bw * 0.72, 3.35, offD, offX, 0.08 + 1.675, offZ, rot, 0xffffff, 0.28, 1);
-        pushColoredBox(trimGeos, bw * 0.76, 0.28, offD + 0.35, offX, 3.55, offZ, rot, 0x1d4ed8);
-        colliders.push({
-          cx: offX,
-          cz: offZ,
-          hw: bw * 0.36 + 0.15,
-          hd: offD * 0.5 + 0.15,
-          cosY: cosR,
-          sinY: sinR,
-          topY: 4.0,
-        });
-
-        // Tall Roadside Vertical Bengali Sign Totem ("অকটেন · পেট্রোল · ডিজেল · খুলনা ফিলিং স্টেশন", slot uvOffsetY = 0.25)
-        const signLx = bw * 0.42;
-        const signLz = bd * 0.38;
-        const signX = bx + signLx * cosR + signLz * sinR;
-        const signZ = bz - signLx * sinR + signLz * cosR;
-        pushColoredCyl(trimGeos, 0.14, 0.18, 6.2, 8, signX, 3.1, signZ, 0x334155);
-        pushColoredBox(billboardGeos, 2.85, 2.15, 0.22, signX, 5.45, signZ, rot, 0xffffff, 1, 1, 0.25, 0.25);
-
-        // BSN V7.2 Red-and-White Concrete Bollards along side perimeter of station forecourt
-        for (const sx of [-1, 1]) {
-          for (let b = -1; b <= 1; b++) {
-            const blLx = sx * (bw * 0.46);
-            const blLz = b * (bd * 0.26);
-            const blX = bx + blLx * cosR + blLz * sinR;
-            const blZ = bz - blLx * sinR + blLz * cosR;
-            pushColoredCyl(trimGeos, 0.11, 0.12, 0.42, 7, blX, 0.25, blZ, 0xdc2626);
-            pushColoredCyl(trimGeos, 0.105, 0.11, 0.36, 7, blX, 0.64, blZ, 0xf8fafc);
-          }
-        }
-      } else if (archetype === 4) {
-        // --- ARCHETYPE 4: BSN V7.2 PINK/CREAM 2-STORY HIGHWAY RESTAURANT + TIN TEA SHACK ---
-        const hFloors = 2;
-        const hTotal = hFloors * floorH;
-        const pinkWall = rnd() < 0.65 ? 0xebbbc3 : 0xf2dfd0;
-        pushColoredBox(trimGeos, bw + 0.36, plinthH, bd + 0.36, bx, plinthH * 0.5, bz, rot, 0x94a3b8);
-        pushColoredBox(shopGeos, bw * 0.78, 3.45, bd * 0.82, bx, plinthH + 1.725, bz, rot, 0xffffff, 0.28, 1);
-        pushColoredBox(resGeos, bw * 0.80, floorH, bd * 0.84, bx, plinthH + 3.45 + floorH * 0.5, bz, rot, pinkWall, 1, 0.25);
-
-        // Upper dining veranda balcony + dark roof parapet + Bengali Highway Hotel Signboard (slot uvOffsetY = 0.0)
-        const balLz = bd * 0.42 + 0.45;
-        pushColoredBox(trimGeos, bw * 0.76, 0.18, 1.05, bx + balLz * sinR, plinthH + 3.45, bz + balLz * cosR, rot, 0xf8fafc);
-        pushColoredBox(trimGeos, bw * 0.76, 0.88, 0.12, bx + (balLz + 0.44) * sinR, plinthH + 3.92, bz + (balLz + 0.44) * cosR, rot, 0x334155);
-        const rTopY = plinthH + 3.45 + floorH;
-        pushColoredBox(trimGeos, bw * 0.84, 0.72, bd * 0.88, bx, rTopY + 0.36, bz, rot, 0x1e293b);
-        pushColoredBox(billboardGeos, Math.min(7.2, bw * 0.72), 1.65, 0.18, bx + (bd * 0.40) * sinR, rTopY + 1.45, bz + (bd * 0.40) * cosR, rot, 0xffffff, 1, 1, 0.0, 0.25);
-
-        // Adjacent 1-story Corrugated-Tin Roadside Tea/Snack Shack with Blue Tarp Awning (exact BSN V7.2 roadside look!)
-        const tinLx = bw * 0.44;
-        const tinX = bx + tinLx * cosR;
-        const tinZ = bz - tinLx * sinR;
-        pushColoredBox(trimGeos, 3.1, 2.45, 3.4, tinX, 1.225, tinZ, rot, 0x64748b);
-        pushColoredBox(trimGeos, 3.5, 0.14, 3.9, tinX, 2.52, tinZ, rot, 0x94a3b8);
-        pushColoredBox(trimGeos, 3.4, 0.10, 1.35, tinX + 2.1 * sinR, 2.28, tinZ + 2.1 * cosR, rot, 0x0284c7);
-
-        colliders.push({
-          cx: bx,
-          cz: bz,
-          hw: bw * 0.5 + 0.18,
-          hd: bd * 0.5 + 0.18,
-          cosY: cosR,
-          sinY: sinR,
-          topY: hTotal + 1.5,
-        });
+      const spec = KIT_SPECS[protoName];
+      const sx = THREE.MathUtils.clamp(bw / spec.baseW, 0.58, 1.75);
+      const sz = THREE.MathUtils.clamp(bd / spec.baseD, 0.58, 1.75);
+      let sy = 1.0;
+      if (protoName === 'Khulna_Tin_Shop_1Story' || protoName === 'Khulna_BSN_Hotel_2Story') {
+        sy = 0.94 + rnd() * 0.14;
       } else {
-        // Concrete foundation plinth for standard multi-story urban buildings
-        pushColoredBox(trimGeos, bw + 0.36, plinthH, bd + 0.36, bx, plinthH * 0.5, bz, rot, 0x94a3b8);
-
-        if (archetype === 0) {
-          // --- ARCHETYPE 0: MODERN THAI-GLASS CURTAIN-WALL TOWER ---
-          const glassTint = glassTowerPalette[Math.floor(rnd() * glassTowerPalette.length)];
-          pushColoredBox(
-            curtainGeos,
-            bw,
-            totalH,
-            bd,
-            bx,
-            plinthH + totalH * 0.5,
-            bz,
-            rot,
-            glassTint,
-            1,
-            floors * 0.25
-          );
-
-          for (const sx of [-1, 1]) {
-            for (const sz of [-1, 1]) {
-              const lx = sx * (bw * 0.5 - 0.18);
-              const lz = sz * (bd * 0.5 - 0.18);
-              const wx = bx + lx * cosR + lz * sinR;
-              const wz = bz - lx * sinR + lz * cosR;
-              pushColoredBox(trimGeos, 0.55, totalH + 0.6, 0.55, wx, plinthH + (totalH + 0.6) * 0.5, wz, rot, 0xe2e8f0);
-            }
-          }
-          const roofY = plinthH + totalH;
-          pushColoredBox(trimGeos, bw + 0.48, 0.68, bd + 0.48, bx, roofY + 0.34, bz, rot, 0xcbd5e1);
-          pushColoredBox(trimGeos, bw * 0.38, 2.45, bd * 0.36, bx, roofY + 1.85, bz, rot, 0xdbe2ea);
-
-          if (floors >= 6 && rnd() < 0.48) {
-            const bbW = Math.min(9.5, bw * 0.72);
-            const bbH = 2.6;
-            const adSlot = rnd() < 0.5 ? 0.75 : 0.50;
-            pushColoredBox(billboardGeos, bbW, bbH, 0.18, bx, roofY + 0.8 + bbH * 0.5, bz, rot, 0xffffff, 1, 1, adSlot, 0.25);
-          }
-          if (floors >= 6 && rnd() < 0.30) {
-            pushTelecomRooftopMast(trimGeos, bx - bw * 0.22, roofY + 0.68, bz + bd * 0.20, 7.4);
-          }
-        } else if (archetype === 1) {
-          // --- ARCHETYPE 1: KHULNA GROUND-FLOOR BENGALI SHOPS + UPPER RCC FLOORS ---
-          const gfH = 3.55;
-          const upperFloors = Math.max(1, floors - 1);
-          const upperH = upperFloors * floorH;
-          const wallCol = resWallPalette[Math.floor(rnd() * resWallPalette.length)];
-
-          pushColoredBox(shopGeos, bw, gfH, bd, bx, plinthH + gfH * 0.5, bz, rot, 0xffffff, 0.28, 1);
-
-          const awnColors = [0xb91c1c, 0x047857, 0x1d4ed8, 0xc2410c, 0x0284c7];
-          const awnCol = awnColors[Math.floor(rnd() * awnColors.length)];
-          pushColoredBox(trimGeos, bw + 0.95, 0.22, bd + 0.95, bx, plinthH + gfH - 0.12, bz, rot, awnCol);
-
-          pushColoredBox(
-            resGeos,
-            bw + 0.16,
-            upperH,
-            bd + 0.16,
-            bx,
-            plinthH + gfH + upperH * 0.5,
-            bz,
-            rot,
-            wallCol,
-            1,
-            upperFloors * 0.25
-          );
-
-          const roofY = plinthH + gfH + upperH;
-          pushColoredBox(trimGeos, bw + 0.42, 0.85, bd + 0.42, bx, roofY + 0.42, bz, rot, 0xdbe2ea);
-          pushColoredCyl(trimGeos, 0.68, 0.68, 1.45, 8, bx + bw * 0.18, roofY + 1.15, bz - bd * 0.16, 0x1e293b);
-          if (floors >= 5 && rnd() < 0.24) {
-            const bbW = Math.min(8.2, bw * 0.68);
-            const adSlot = rnd() < 0.5 ? 0.75 : 0.50;
-            pushColoredBox(billboardGeos, bbW, 2.35, 0.18, bx, roofY + 0.85 + 1.18, bz, rot, 0xffffff, 1, 1, adSlot, 0.25);
-          } else if (floors >= 5 && rnd() < 0.20) {
-            pushTelecomRooftopMast(trimGeos, bx - bw * 0.20, roofY + 0.85, bz + bd * 0.18, 6.6);
-          }
-        } else {
-          // --- ARCHETYPE 2: KHULNA MID-RISE RCC BALCONY APARTMENT ---
-          const wallCol = resWallPalette[Math.floor(rnd() * resWallPalette.length)];
-          pushColoredBox(
-            resGeos,
-            bw,
-            totalH,
-            bd,
-            bx,
-            plinthH + totalH * 0.5,
-            bz,
-            rot,
-            wallCol,
-            1,
-            floors * 0.25
-          );
-
-          const balW = Math.min(3.8, bw * 0.46);
-          for (let f = 1; f < floors; f++) {
-            const fy = plinthH + f * floorH;
-            const lz = bd * 0.5 + 0.48;
-            const wx = bx + lz * sinR;
-            const wz = bz + lz * cosR;
-            pushColoredBox(trimGeos, balW, 0.16, 1.02, wx, fy + 0.08, wz, rot, 0xe2e8f0);
-            pushColoredBox(trimGeos, balW, 0.92, 0.12, bx + (lz + 0.44) * sinR, fy + 0.58, bz + (lz + 0.44) * cosR, rot, 0x64748b);
-
-            if (f % 2 === 1 && bw > 8.0) {
-              const acLx = bw * 0.34;
-              const acLz = bd * 0.5 + 0.18;
-              const acX = bx + acLx * cosR + acLz * sinR;
-              const acZ = bz - acLx * sinR + acLz * cosR;
-              pushColoredBox(trimGeos, 0.78, 0.54, 0.34, acX, fy + 2.05, acZ, rot, 0xf1f5f9);
-            }
-          }
-
-          const roofY = plinthH + totalH;
-          pushColoredBox(trimGeos, bw + 0.34, 0.92, bd + 0.34, bx, roofY + 0.46, bz, rot, wallCol);
-          pushColoredBox(trimGeos, Math.min(3.4, bw * 0.35), 2.35, Math.min(3.2, bd * 0.35), bx - bw * 0.15, roofY + 1.62, bz, rot, wallCol);
-          pushColoredCyl(trimGeos, 0.65, 0.65, 1.42, 8, bx + bw * 0.20, roofY + 1.45, bz + bd * 0.15, 0x18222c);
-          if (floors >= 5 && rnd() < 0.18) {
-            pushTelecomRooftopMast(trimGeos, bx + bw * 0.22, roofY + 0.92, bz - bd * 0.20, 6.2);
-          }
-        }
-
-        // Register exact OBB collider for solid player & car collisions
-        colliders.push({
-          cx: bx,
-          cz: bz,
-          hw: bw * 0.5 + 0.18,
-          hd: bd * 0.5 + 0.18,
-          cosY: cosR,
-          sinY: sinR,
-          topY: plinthH + totalH + 1.0,
-        });
+        sy = THREE.MathUtils.clamp((floors * 3.22) / spec.baseH, 0.72, 1.48);
       }
+
+      _pos.set(bx, 0, bz);
+      _quat.setFromAxisAngle(_axisY, rot);
+      _scale.set(sx, sy, sz);
+      const matrix = new THREE.Matrix4().compose(_pos, _quat, _scale);
+
+      const wallTint = protoName === 'Khulna_BSN_Hotel_2Story'
+        ? (rnd() < 0.68 ? 0xf6dfe4 : 0xf7eee2)
+        : resWallPalette[Math.floor(rnd() * resWallPalette.length)];
+
+      kitPlacements.push({
+        protoName,
+        matrix,
+        tintHex: wallTint,
+        x: bx,
+        z: bz,
+      });
+
+      colliders.push({
+        cx: bx,
+        cz: bz,
+        hw: (spec.baseW * sx) * 0.5 + 0.22,
+        hd: (spec.baseD * sz) * 0.5 + 0.22,
+        cosY: Math.cos(rot),
+        sinY: Math.sin(rot),
+        topY: spec.baseH * sy + 1.2,
+      });
 
       // BSN V7.2 High-Voltage Steel Lattice Transmission Pylon along Rupsha Riverfront / Highway Corridor
       if (!chunkHasPylon && bx > 860 && bx < 1210 && rnd() < 0.35) {
@@ -1123,30 +1212,27 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
         }
       }
 
-      // Dense Tropical Bangladeshi Foliage (~54% of plots): Rain-Trees, Blooming Red-Orange Krishnachura & Coconut Palms!
-      if (rnd() < 0.54) {
+      // Balanced Tropical Bangladeshi Foliage (~28% of plots; hero areas use GPU-instanced botanical foliage!)
+      if (rnd() < 0.28) {
         const ang = rnd() * Math.PI * 2;
-        const dist = halfDiag + 2.7 + rnd() * 2.8;
+        const dist = halfDiag + 2.8 + rnd() * 2.6;
         const tx = bx + Math.cos(ang) * dist;
         const tz = bz + Math.sin(ang) * dist;
         if (!isInHeroSafeZone(tx, tz, 3.0)) {
           const rc = queryRoadClearance(tx, tz);
-          if (rc.minMargin > 2.2) {
+          if (rc.minMargin > 2.3) {
             const treeRoll = rnd();
-            if (treeRoll < 0.20) {
-              // Blooming Bangladeshi Krishnachura (Royal Poinciana) with wide fiery red-orange umbrella crown!
+            if (treeRoll < 0.22) {
               const th = 6.8 + rnd() * 3.2;
               pushColoredCyl(trimGeos, 0.14, 0.26, th * 0.52, 6, tx, th * 0.26, tz, 0x574838);
               pushColoredCyl(canopyGeos, th * 0.34, th * 0.46, th * 0.30, 8, tx, th * 0.66, tz, 0xc8321b);
               pushColoredCyl(canopyGeos, th * 0.18, th * 0.38, th * 0.24, 8, tx, th * 0.86, tz, 0xeb5324);
-            } else if (treeRoll < 0.38) {
-              // Tall Bangladeshi Coconut / Betel Palm silhouette
+            } else if (treeRoll < 0.40) {
               const ph = 8.8 + rnd() * 4.2;
               pushColoredCyl(trimGeos, 0.10, 0.18, ph * 0.86, 6, tx, ph * 0.43, tz, 0x6b5d4d);
               pushColoredCyl(canopyGeos, 0.22, ph * 0.24, 1.35, 7, tx, ph * 0.88, tz, 0x2f6f2a);
               pushColoredCyl(canopyGeos, ph * 0.22, 0.12, 0.95, 7, tx, ph * 0.95, tz, 0x3f8535);
             } else {
-              // Lush Tropical Bangladeshi Rain-Tree / Mango Tree
               const th = 6.4 + rnd() * 4.2;
               pushColoredCyl(trimGeos, 0.14, 0.26, th * 0.52, 6, tx, th * 0.26, tz, 0x564737);
               const crownCol = rnd() > 0.45 ? 0x35702e : 0x295e25;
@@ -1172,44 +1258,46 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
       chunkGroup.add(mesh);
     };
 
-    addMerged(curtainGeos, curtainMat, true, true);
-    addMerged(resGeos, residentialMat, true, true);
-    addMerged(shopGeos, shopMat, true, true);
-    addMerged(trimGeos, trimMat, true, true);
-    addMerged(billboardGeos, billboardMat, false, false);
-    addMerged(canopyGeos, canopyMat, true, true);
+    addMerged(trimGeos, trimMat, false, true);
+    addMerged(canopyGeos, canopyMat, false, true);
 
     chunkGroup.updateMatrix();
-    return { group: chunkGroup, colliders };
+    const entry = { group: chunkGroup, colliders, kitPlacements };
+    return entry;
   }
 
   function refreshActiveChunks(playerX, playerZ, qualityMode = 'high') {
+    lastPlayerX = playerX;
+    lastPlayerZ = playerZ;
+    activeQualityMode = qualityMode;
     const cx = Math.floor(playerX / chunkSize);
     const cz = Math.floor(playerZ / chunkSize);
-    const rad = qualityMode === 'low' ? 1 : 2;
-    const maxDist = qualityMode === 'low' ? 280 : (qualityMode === 'medium' ? 380 : (qualityMode === 'high' ? 460 : 540));
+    const rad = (qualityMode === 'low' || qualityMode === 'medium') ? 1 : 2;
+    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 235 : (qualityMode === 'high' ? 295 : 355));
     const maxDistSq = maxDist * maxDist;
-    const shadowCullDistSq = 235 * 235;
+    const shadowCullDistSq = (qualityMode === 'low' || activeSoftwareFast) ? 0 : (qualityMode === 'medium' ? 75 * 75 : 105 * 105);
 
     const streamKey = `${cx},${cz},${rad},${maxDist}`;
     const shadowBucket = `${Math.floor(playerX / 48)},${Math.floor(playerZ / 48)}`;
     if (streamKey === lastStreamKey) {
-      if (shadowBucket === lastShadowBucket) return;
-      lastShadowBucket = shadowBucket;
-      for (const ck of activeChunkKeys) {
-        const entry = chunkCache.get(ck);
-        if (!entry) continue;
-        const parts = ck.split(',');
-        const ncx = Number(parts[0]);
-        const ncz = Number(parts[1]);
-        const cDistSq = ((ncx + 0.5) * chunkSize - playerX) ** 2 + ((ncz + 0.5) * chunkSize - playerZ) ** 2;
-        const inShadowRange = cDistSq <= shadowCullDistSq;
-        const children = entry.group.children;
-        for (let i = 0; i < children.length; i++) {
-          const ch = children[i];
-          if (ch.userData?._canCastShadow && ch.castShadow !== inShadowRange) ch.castShadow = inShadowRange;
+      if (shadowBucket !== lastShadowBucket) {
+        lastShadowBucket = shadowBucket;
+        for (const ck of activeChunkKeys) {
+          const entry = chunkCache.get(ck);
+          if (!entry) continue;
+          const parts = ck.split(',');
+          const ncx = Number(parts[0]);
+          const ncz = Number(parts[1]);
+          const cDistSq = ((ncx + 0.5) * chunkSize - playerX) ** 2 + ((ncz + 0.5) * chunkSize - playerZ) ** 2;
+          const inShadowRange = shadowCullDistSq > 0 && cDistSq <= shadowCullDistSq;
+          const children = entry.group.children;
+          for (let i = 0; i < children.length; i++) {
+            const ch = children[i];
+            if (ch.userData?._canCastShadow && ch.castShadow !== inShadowRange) ch.castShadow = inShadowRange;
+          }
         }
       }
+      syncGlobalKitInstances(playerX, playerZ, qualityMode, false);
       return;
     }
     lastStreamKey = streamKey;
@@ -1235,7 +1323,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
           rootGroup.add(entry.group);
         }
         entry.group.visible = true;
-        const inShadowRange = centerDistSq <= shadowCullDistSq;
+        const inShadowRange = shadowCullDistSq > 0 && centerDistSq <= shadowCullDistSq;
         const children = entry.group.children;
         for (let i = 0; i < children.length; i++) {
           const ch = children[i];
@@ -1252,6 +1340,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     }
     activeChunkKeys.clear();
     for (const k of nextKeys) activeChunkKeys.add(k);
+    syncGlobalKitInstances(playerX, playerZ, qualityMode, true);
   }
 
   function resolveOBB(pos, radius, c) {
@@ -1307,11 +1396,18 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
     shopMat.emissiveIntensity = 0.14 + nf * 0.92;
     billboardMat.emissiveIntensity = 0.18 + nf * 1.15;
+    for (let i = 0; i < kitEmissiveMats.length; i++) {
+      const m = kitEmissiveMats[i];
+      if (m.userData._baseEmissive !== undefined) {
+        m.emissiveIntensity = m.userData._baseEmissive * (1.0 + nf * 1.35);
+      }
+    }
   }
 
   function setEnvironmentMap(envTex = null) {
-    const nextEnv = envTex || null;
-    for (const m of [curtainMat, residentialMat, shopMat]) {
+    const disableEnv = activeQualityMode === 'low' || activeSoftwareFast;
+    const nextEnv = disableEnv ? null : (envTex || null);
+    for (const m of [curtainMat, residentialMat, shopMat, ...kitAllMats]) {
       if (m.envMap !== nextEnv) {
         m.envMap = nextEnv;
         m.needsUpdate = true;
@@ -1320,6 +1416,8 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
   }
 
   function setQualityMode(qualityMode = 'high', softwareFast = false) {
+    activeQualityMode = qualityMode;
+    activeSoftwareFast = Boolean(softwareFast);
     const isLow = qualityMode === 'low';
     const isUltra = qualityMode === 'ultra';
     const envMult = isUltra ? 2.25 : (qualityMode === 'high' ? 1.85 : (isLow ? 0.0 : 1.35));
@@ -1340,10 +1438,15 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
         m.map.needsUpdate = true;
       }
     }
-    if (isLow) setEnvironmentMap(null);
+    for (const m of kitAllMats) {
+      const mName = m.name || '';
+      m.envMapIntensity = (isLow || softwareFast) ? 0.0 : (mName.includes('Glass') ? 1.85 : 0.48);
+    }
+    if (isLow || softwareFast) setEnvironmentMap(null);
     else if (skySystem?.getEnvTexture) setEnvironmentMap(skySystem.getEnvTexture());
     lastStreamKey = ''; // Force chunk radius refresh on next update
     lastShadowBucket = '';
+    lastKitSyncKey = '';
   }
 
   return {

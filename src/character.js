@@ -2019,37 +2019,17 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const armLenL = getArmLength(leftArm, leftForeArm, leftHand);
     const armLenR = getArmLength(rightArm, rightForeArm, rightHand);
 
-    // Dynamic forward reach assist: if gripping wide or clip-on bars exceeds 90% arm reach, lean upper spine smoothly before solving IK
+    // Gentle clavicle assist ONLY near full reach (> 96.5% arm span) with capped 0.16 blend (zero asymmetric shoulder lump!)
     root.updateMatrixWorld(true);
     leftArm.getWorldPosition(_armShL);
     rightArm.getWorldPosition(_armShR);
-    let dL0 = _armShL.distanceTo(_gripTgtL);
-    let dR0 = _armShR.distanceTo(_gripTgtR);
-    const minArmLen = Math.min(armLenL, armLenR);
-    const maxArmDist0 = Math.max(dL0, dR0);
-    let extraFwd = 0;
-    let extraYaw = 0;
-    if (maxArmDist0 > minArmLen * 0.90 && spineBone && spine1Bone && spine2Bone) {
-      extraFwd = THREE.MathUtils.clamp((maxArmDist0 - minArmLen * 0.90) / 0.28, 0, 0.24);
-      extraYaw = THREE.MathUtils.clamp((dR0 - dL0) * 1.25, -0.14, 0.14);
-      const rollCarry = elbowOpts.leanRoll || 0;
-      const totFwd = (baseFwdLean || 0) + extraFwd;
-      const totYaw = (baseTorsoYaw || 0) + extraYaw;
-      applyWorldBoneDelta(spineBone, restSpineQ, heading, totFwd * 0.42, totYaw * 0.38, rollCarry * 0.20);
-      applyWorldBoneDelta(spine1Bone, restSpine1Q, heading, totFwd * 0.34, totYaw * 0.34, rollCarry * 0.05);
-      applyWorldBoneDelta(spine2Bone, restSpine2Q, heading, totFwd * 0.24, totYaw * 0.28, 0);
-      root.updateMatrixWorld(true);
-      leftArm.getWorldPosition(_armShL);
-      rightArm.getWorldPosition(_armShR);
-      dL0 = _armShL.distanceTo(_gripTgtL);
-      dR0 = _armShR.distanceTo(_gripTgtR);
+    const dL0 = _armShL.distanceTo(_gripTgtL);
+    const dR0 = _armShR.distanceTo(_gripTgtR);
+    if (leftShoulder && dL0 > armLenL * 0.965) {
+      aimBoneTowardWorldPoint(leftShoulder, leftArm, _gripTgtL, THREE.MathUtils.clamp((dL0 - armLenL * 0.965) / Math.max(0.05, armLenL * 0.25), 0, 0.16));
     }
-
-    if (leftShoulder && dL0 > armLenL * 0.96) {
-      aimBoneTowardWorldPoint(leftShoulder, leftArm, _gripTgtL, THREE.MathUtils.clamp((dL0 - armLenL * 0.96) / Math.max(0.05, armLenL * 0.22), 0, 0.18));
-    }
-    if (rightShoulder && dR0 > armLenR * 0.96) {
-      aimBoneTowardWorldPoint(rightShoulder, rightArm, _gripTgtR, THREE.MathUtils.clamp((dR0 - armLenR * 0.96) / Math.max(0.05, armLenR * 0.22), 0, 0.18));
+    if (rightShoulder && dR0 > armLenR * 0.965) {
+      aimBoneTowardWorldPoint(rightShoulder, rightArm, _gripTgtR, THREE.MathUtils.clamp((dR0 - armLenR * 0.965) / Math.max(0.05, armLenR * 0.25), 0, 0.16));
     }
 
     const eFwd = elbowOpts.fwd ?? 0.12;
@@ -2064,7 +2044,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     solveTwoBoneIK(rightArm, rightForeArm, rightHand, _gripTgtR, ikPole, true);
 
     applyHandlebarFingerGrip(gripL, gripR);
-    return { extraFwd, extraYaw };
+    return { extraFwd: 0, extraYaw: 0 };
   }
 
   function applyRickshawRidingPose(ride, dt = 0.016) {
@@ -2359,67 +2339,53 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     _bikeBankLeft.copy(ikRight).multiplyScalar(cosR).addScaledVector(ikUp, sinR);
     _bikeBankUp.copy(ikUp).multiplyScalar(cosR).addScaledVector(ikRight, -sinR);
 
-    const gripMidY = 0.5 * (a.gripL.y + a.gripR.y);
-    const gripRelSeatY = gripMidY - a.seat.y;
-    const isLowClipOn = Boolean(bike.sportLean) && gripRelSeatY < 0.06;
-    const pelvisPitch = isLowClipOn
-      ? (0.24 - 0.06 * idleFootDownBlend - 0.08 * reverseWalkBlend)
-      : (bike.sportLean ? 0.05 : 0.0);
-    const baseLean = isLowClipOn ? 0.70 : (bike.sportLean ? 0.28 : 0.21);
-
-    // Athletic forward tuck into fast corners or low clip-ons keeps elbows naturally bent and clear of tank/windscreen!
+    // Athletic forward tuck into fast corners keeps outer arm comfortably bent and clear of POV eye!
     const fwdLean = THREE.MathUtils.clamp(
-      baseLean + Math.abs(steerYaw) * 0.06 + Math.abs(leanRoll) * 0.14 - 0.04 * idleFootDownBlend - 0.07 * reverseWalkBlend,
-      0.15,
-      isLowClipOn ? 0.76 : 0.42,
+      (bike.sportLean ? 0.34 : 0.25) + Math.abs(steerYaw) * 0.06 + Math.abs(leanRoll) * 0.16 - 0.03 * idleFootDownBlend - 0.06 * reverseWalkBlend,
+      0.18,
+      0.44,
     );
     const torsoYaw = steerYaw * 0.36;
-    applyWorldBoneDelta(hipsBone, restHipsQ, h, pelvisPitch, 0, leanRoll * 0.72);
+    applyWorldBoneDelta(hipsBone, restHipsQ, h, 0, 0, leanRoll * 0.72);
     applyWorldBoneDelta(spineBone, restSpineQ, h, fwdLean * 0.42, torsoYaw * 0.38, leanRoll * 0.20);
     applyWorldBoneDelta(spine1Bone, restSpine1Q, h, fwdLean * 0.34, torsoYaw * 0.34, leanRoll * 0.05);
     applyWorldBoneDelta(spine2Bone, restSpine2Q, h, fwdLean * 0.24, torsoYaw * 0.28, 0);
     lockHeadAndNeckStraight();
     root.updateMatrixWorld(true);
 
-    // 3. Seat pelvis cleanly ON TOP of the true saddle leather surface (a.seat.y), with gentle left weight-shift at stops
-    const groundY = typeof bike.groundY === 'number' ? bike.groundY : Math.max(0, a.seat.y - 1.00);
-    const seatHeightAboveGround = Math.max(0.60, a.seat.y - groundY);
-    const tallSeatDrop = THREE.MathUtils.clamp((seatHeightAboveGround - 0.83) * 0.36, 0, 0.055);
-    const hipsAboveSaddle = (isLowClipOn ? 0.096 : 0.102) - (0.024 + tallSeatDrop) * idleFootDownBlend - 0.034 * reverseWalkBlend;
-    ikTarget.copy(a.seat)
-      .addScaledVector(ikFwd, -0.010)
-      .addScaledVector(_bikeBankLeft, (0.024 + tallSeatDrop * 0.45) * idleFootDownBlend);
-    ikTarget.y += hipsAboveSaddle;
+    // 3. Seat hips squarely inside the motorcycle saddle (hugging tank cleanly behind POV camera!)
+    ikTarget.copy(a.seat).addScaledVector(ikFwd, -0.012);
+    ikTarget.y -= 0.018 + 0.020 * idleFootDownBlend + 0.030 * reverseWalkBlend;
     alignHipsToWorldPoint(ikTarget);
 
-    // 4. 2-Bone IK: two-foot reverse duck-walk OR idle left-foot-down OR boots planted cleanly on left/right pegs
+    // 4. 2-Bone IK: GTA V two-foot alternating reverse duck-walk OR idle left-foot-down OR both boots hugging tank & planted on footpegs!
+    const groundY = typeof bike.groundY === 'number' ? bike.groundY : Math.max(0, a.seat.y - 1.00);
     if (reverseWalkBlend > 0.005) {
       const phL = reverseWalkPhase;
       const phR = reverseWalkPhase + Math.PI;
       const strideL = Math.sin(phL) * 0.22;
       const liftL = Math.max(0, Math.cos(phL)) * 0.09;
-      _idleFootL.copy(a.seat).addScaledVector(ikRight, 0.34).addScaledVector(ikFwd, 0.14 + strideL);
-      _idleFootL.y = groundY + 0.115 + liftL;
+      _idleFootL.copy(a.seat).addScaledVector(ikRight, 0.36).addScaledVector(ikFwd, 0.14 + strideL);
+      _idleFootL.y = groundY + 0.105 + liftL;
       _blendFootL.lerpVectors(a.footL, _idleFootL, reverseWalkBlend);
-      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.48 + strideL * 0.45).addScaledVector(ikRight, 0.34);
+      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.48 + strideL * 0.45).addScaledVector(ikRight, 0.36);
       ikPole.y -= 0.08;
       solveTwoBoneIK(leftUpLeg, leftLeg, leftFoot, _blendFootL, ikPole);
 
       const strideR = Math.sin(phR) * 0.22;
       const liftR = Math.max(0, Math.cos(phR)) * 0.09;
-      _idleFootR.copy(a.seat).addScaledVector(ikRight, -0.34).addScaledVector(ikFwd, 0.14 + strideR);
-      _idleFootR.y = groundY + 0.115 + liftR;
+      _idleFootR.copy(a.seat).addScaledVector(ikRight, -0.36).addScaledVector(ikFwd, 0.14 + strideR);
+      _idleFootR.y = groundY + 0.105 + liftR;
       _blendFootR.lerpVectors(a.footR, _idleFootR, reverseWalkBlend);
-      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.48 + strideR * 0.45).addScaledVector(ikRight, -0.34);
+      ikPole.copy(a.seat).addScaledVector(ikFwd, 0.48 + strideR * 0.45).addScaledVector(ikRight, -0.36);
       ikPole.y -= 0.08;
       solveTwoBoneIK(rightUpLeg, rightLeg, rightFoot, _blendFootR, ikPole);
     } else {
       if (idleFootDownBlend > 0.005) {
-        const stopAnkleLift = 0.105 + THREE.MathUtils.clamp((seatHeightAboveGround - 0.85) * 0.35, 0, 0.045);
-        _idleFootL.copy(a.seat).addScaledVector(ikRight, 0.31).addScaledVector(ikFwd, 0.14);
-        _idleFootL.y = groundY + stopAnkleLift;
+        _idleFootL.copy(a.seat).addScaledVector(ikRight, 0.36).addScaledVector(ikFwd, 0.16);
+        _idleFootL.y = groundY + 0.105;
         _blendFootL.lerpVectors(a.footL, _idleFootL, idleFootDownBlend);
-        ikPole.copy(a.seat).addScaledVector(ikFwd, THREE.MathUtils.lerp(0.56, 0.48, idleFootDownBlend)).addScaledVector(_bikeBankLeft, THREE.MathUtils.lerp(0.20, 0.32, idleFootDownBlend)).addScaledVector(_bikeBankUp, THREE.MathUtils.lerp(0.05, -0.06, idleFootDownBlend));
+        ikPole.copy(a.seat).addScaledVector(ikFwd, THREE.MathUtils.lerp(0.56, 0.48, idleFootDownBlend)).addScaledVector(_bikeBankLeft, THREE.MathUtils.lerp(0.20, 0.36, idleFootDownBlend)).addScaledVector(_bikeBankUp, THREE.MathUtils.lerp(0.05, -0.09, idleFootDownBlend));
         solveTwoBoneIK(leftUpLeg, leftLeg, leftFoot, _blendFootL, ikPole);
       } else {
         ikPole.copy(a.seat).addScaledVector(ikFwd, 0.56).addScaledVector(_bikeBankLeft, 0.20).addScaledVector(_bikeBankUp, 0.05);
@@ -2440,17 +2406,16 @@ export function createPlayerCharacter(scene, manager, options = {}) {
 
     // 5. Exact turned- & banked-handlebar Arm IK + natural switch-resting thumbs!
     const armExtra = solveBikeHandlebarArms(a.gripL, a.gripR, a.seat, h, fwdLean, torsoYaw, {
-      fwd: isLowClipOn ? 0.10 : 0.12,
-      out: isLowClipOn ? 0.30 : 0.34,
-      drop: isLowClipOn ? 0.18 : 0.14,
+      fwd: 0.12,
+      out: 0.34,
+      drop: 0.14,
       bankLeft: _bikeBankLeft,
       bankUp: _bikeBankUp,
-      leanRoll,
     });
 
-    // 6. Keep head looking straight forward along the road (compensating pelvis + spine forward lean & steering yaw)
+    // 6. Keep head looking straight forward along the road (compensating torso forward lean & steering yaw in world space)
     const turnLook = THREE.MathUtils.clamp((bike.steerAngle || 0) * 0.22, -0.18, 0.18);
-    const netPitch = pelvisPitch + fwdLean + armExtra.extraFwd;
+    const netPitch = fwdLean + armExtra.extraFwd;
     const netYaw = torsoYaw + armExtra.extraYaw;
     applyWorldBoneDelta(neckBone, restNeckQ, h, -netPitch * 0.45, -netYaw * 0.45 + turnLook * 0.35, -leanRoll * 0.28);
     applyWorldBoneDelta(headBone, restHeadQ, h, -netPitch * 0.50, -netYaw * 0.50 + turnLook * 0.65, -leanRoll * 0.34);
@@ -2519,10 +2484,8 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       root.updateMatrixWorld(true);
       if (va.anchors) {
         if (isKickPhase) {
-          // Seated on motorcycle saddle top: right boot on footpeg, left boot reaches down to flick side-stand UP or push it DOWN!
-          ikTarget.copy(va.anchors.seat).addScaledVector(ikFwd, -0.010);
-          ikTarget.y += 0.088;
-          alignHipsToWorldPoint(ikTarget);
+          // Seated on motorcycle: right boot on footpeg, left boot reaches down to flick side-stand UP or push it DOWN!
+          alignHipsToWorldPoint(va.anchors.seat);
           if (rightUpLeg && rightLeg && rightFoot) {
             ikPole.copy(va.anchors.seat).addScaledVector(ikFwd, 0.68).addScaledVector(ikRight, -0.32);
             ikPole.y += 0.08;

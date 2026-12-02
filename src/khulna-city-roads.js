@@ -331,6 +331,51 @@ function createBollardRedWhiteTex(maxAniso = 8) {
 }
 
 /**
+ * Generates authentic Bangladeshi Red-Brick Highway Median Masonry texture (`ইটের সারির মিডিয়ান`)
+ * with weathered terracotta-red bricks, mortar joints, and white lime top coping stripe.
+ */
+function createBrickMedianTexture(maxAniso = 8) {
+  const W = 256;
+  const H = 256;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(9913);
+
+  ctx.fillStyle = '#c8bfb2';
+  ctx.fillRect(0, 0, W, H);
+
+  const rows = 8;
+  const cols = 4;
+  const rh = H / rows;
+  const bw = W / cols;
+  for (let r = 0; r < rows; r++) {
+    const offX = (r % 2) * (bw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      const bx = col * bw + offX + 2;
+      const by = r * rh + 2;
+      const shade = Math.floor((rnd() - 0.5) * 26);
+      const red = Math.max(135, Math.min(205, 174 + shade));
+      const grn = Math.max(58, Math.min(96, 74 + Math.floor(shade * 0.45)));
+      const blu = Math.max(42, Math.min(76, 56 + Math.floor(shade * 0.35)));
+      ctx.fillStyle = `rgb(${red},${grn},${blu})`;
+      ctx.fillRect(bx, by, bw - 4, rh - 4);
+    }
+  }
+  // Subtle white highway paint top border strip for median visibility
+  ctx.fillStyle = 'rgba(241, 245, 249, 0.88)';
+  ctx.fillRect(0, 0, W, 16);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+/**
  * Builds the unified Circuit-House-Maidan-Grade Road, Junction Apron, Zebra Crosswalk,
  * 3D Black-and-Yellow Striped Curb, 3D Raised Hex-Paver Sidewalk, and Storm-Drain System
  * across ALL 349 streets of Khulna City in only 8 merged static draw calls!
@@ -395,6 +440,17 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   });
   attachDerivedPBRMaps(curbStripedMat, curbStripedTex, { strength: 1.6, roughBase: 0.72, normalScale: 0.45 });
 
+  const brickMedianTex = createBrickMedianTexture(maxAniso);
+  const brickMedianMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: brickMedianTex,
+    roughness: 0.84,
+    metalness: 0.02,
+    envMap: envTex,
+    envMapIntensity: 0.38,
+  });
+  attachDerivedPBRMaps(brickMedianMat, brickMedianTex, { strength: 2.0, roughBase: 0.84, normalScale: 0.58 });
+
   const drainGrateMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: drainGrateTex,
@@ -430,10 +486,10 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   });
 
   const medianLampHeadMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    emissive: 0xffe9ba,
-    emissiveIntensity: 0.22,
-    roughness: 0.24,
+    color: 0xfff8eb,
+    emissive: 0xffe4ad,
+    emissiveIntensity: 0.42,
+    roughness: 0.18,
     metalness: 0.12,
   });
 
@@ -546,6 +602,17 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if (x >= -372 && x <= -254 && z >= -230 && z <= 14) return true;
     if ((x + 716.8) ** 2 + (z + 291.8) ** 2 < 92 * 92) return true;
     if ((x + 920.0) ** 2 + (z + 292.0) ** 2 < 92 * 92) return true;
+    if ((x + 855.0) ** 2 + (z + 765.0) ** 2 < 22 * 22) return true; // Shib Bari More Roundabout
+    if (x >= -928 && x <= -844 && z >= -1104 && z <= -1034) return true; // Khulna New Market Courtyard & Baitun Noor Mosque
+    if (x >= -812 && x <= -772 && z >= -504 && z <= -466) return true; // Khulna City Medical College Hospital
+    if ((x + 1077.5) ** 2 + (z - 290.0) ** 2 < 24 * 24) return true; // Gollamari Twin Steel Arch Bridge over Mayur Canal
+    if ((x + 978) ** 2 + (z + 565) ** 2 < 14 * 14) return true; // BSN Petrol Pump West
+    if ((x - 982) ** 2 + (z - 598) ** 2 < 14 * 14) return true; // BSN Petrol Pump East
+    if ((x - 360) ** 2 + (z - 732) ** 2 < 16 * 16) return true; // BSN Petrol Pump Expressway
+    if ((x + 1140) ** 2 + (z - 774) ** 2 < 24 * 24) return true; // Zero Point Roundabout
+    if ((x + 1162) ** 2 + (z - 495) ** 2 < 26 * 26) return true; // Khulna University Gate Plaza
+    if ((x + 1174) ** 2 + (z + 565) ** 2 < 28 * 28) return true; // Sonadanga Bus Terminal
+    if (x > 968 && Math.abs(z - 758) < 16) return true; // Rupsha Bridge West Climb Apron
     if (x > 1065) return true;
 
     for (let i = 0; i < customSidewalkPolylines.length; i++) {
@@ -832,8 +899,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
           const outX = (-dirZ) * side;
           const outZ = dirX * side;
 
-          // Subdivide into ~3.2m steps so curbs & footpaths break cleanly at every side-street intersection!
-          const steps = Math.max(1, Math.ceil(segLen / 3.2));
+          // Subdivide into ~6.0m steps so curbs & footpaths stay smooth with 50% fewer triangles
+          const steps = Math.max(1, Math.ceil(segLen / 6.0));
           const stepLen = segLen / steps;
 
           for (let s = 0; s < steps; s++) {
@@ -993,6 +1060,12 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     const medCurbIdx = [];
     let mcBase = 0;
 
+    const brickMedPos = [];
+    const brickMedNorm = [];
+    const brickMedUv = [];
+    const brickMedIdx = [];
+    let bmBase = 0;
+
     const greenPos = [];
     const greenNorm = [];
     const greenCol = [];
@@ -1065,8 +1138,29 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       mcBase += 4;
     };
 
+    const pushBrickQuad = (p0, p1, p2, p3, nx, ny, nz, u0, v0, u1, v1) => {
+      brickMedPos.push(
+        p0[0], p0[1], p0[2],
+        p1[0], p1[1], p1[2],
+        p2[0], p2[1], p2[2],
+        p3[0], p3[1], p3[2]
+      );
+      for (let k = 0; k < 4; k++) brickMedNorm.push(nx, ny, nz);
+      brickMedUv.push(u0, v0, u1, v0, u1, v1, u0, v1);
+      brickMedIdx.push(bmBase, bmBase + 1, bmBase + 2, bmBase, bmBase + 2, bmBase + 3);
+      bmBase += 4;
+    };
+
     const isNearCrossStreetOrJunction = (px, pz, selfYaw) => {
-      if (px > 1066) return true; // Keep Rupsha Ferry approach turn completely open
+      if (px > 955) return true; // Keep Rupsha Ferry & Rupsha Bridge climb approach open!
+      if ((px + 855) ** 2 + (pz + 765) ** 2 < 22 * 22) return true; // Shib Bari More Roundabout
+      if ((px + 885) ** 2 + (pz + 1015) ** 2 < 22 * 22) return true; // Khulna New Market front
+      if ((px + 835) ** 2 + (pz + 485) ** 2 < 16 * 16) return true; // Khulna City Hospital ambulance entry
+      if ((px + 938) ** 2 + (pz + 565) ** 2 < 16 * 16) return true; // BSN Petrol Pump West entry
+      if ((px + 1140) ** 2 + (pz - 774) ** 2 < 24 * 24) return true; // Zero Point Roundabout
+      if ((px + 1065) ** 2 + (pz - 225) ** 2 < 20 * 20) return true; // Gollamari More Roundabout
+      if ((px + 1120) ** 2 + (pz + 565) ** 2 < 22 * 22) return true; // Sonadanga Terminal entry
+      if ((px - 360) ** 2 + (pz - 766) ** 2 < 18 * 18) return true; // Expressway Petrol Pump opening
       const gx = Math.floor(px / cellSize);
       const gz = Math.floor(pz / cellSize);
       for (let dx = -1; dx <= 1; dx++) {
@@ -1126,18 +1220,21 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       return bestTwin;
     };
 
-    const MED_H = 0.22;
-    const MED_HALF_W = 0.44;
     const rnd = seeded(88421);
     let lampAccum = 0;
     let shrubAccum = 0;
+    let shoulderBollardAccum = 0;
 
     for (let rIdx = 0; rIdx < worldData.roads.length; rIdx++) {
       const r = worldData.roads[rIdx];
-      const isCandidateBoulevard = (r.t === 0 && (r.w || 0) >= 10.5) || (r.t === 1 && (r.w || 0) >= 10.8);
+      const isBrickMedian = Boolean(r.brickMedian);
+      const isCandidateBoulevard = isBrickMedian || (r.t === 0 && (r.w || 0) >= 10.5) || (r.t === 1 && (r.w || 0) >= 10.8);
       if (!isCandidateBoulevard) continue;
       const pts = r.p;
       if (!pts || pts.length < 4) continue;
+      const medH = isBrickMedian ? 0.34 : 0.22;
+      const medHalfW = isBrickMedian ? 0.68 : 0.44;
+      const isExpressway = (r.n || '').includes('Express Highway');
 
       let runDist = 0;
       for (let i = 0; i < pts.length - 2; i += 2) {
@@ -1151,7 +1248,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
         if (segLen < 4.0) continue;
 
         const yaw = Math.atan2(dx, dz);
-        const steps = Math.max(1, Math.ceil(segLen / 3.5));
+        const steps = Math.max(1, Math.ceil(segLen / 6.4));
         const stepLen = segLen / steps;
 
         for (let s = 0; s < steps; s++) {
@@ -1161,7 +1258,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
           let mx = x0 + dx * tm;
           let mz = z0 + dz * tm;
 
-          const twin = findParallelTwinMidpoint(mx, mz, rIdx, yaw);
+          const twin = isBrickMedian ? null : findParallelTwinMidpoint(mx, mz, rIdx, yaw);
           if (twin && twin.rIdx < rIdx) {
             // Only build once per twin dual-carriageway pair
             runDist += stepLen;
@@ -1182,7 +1279,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             az += shiftZ;
             bx += shiftX;
             bz += shiftZ;
-          } else if ((r.w || 0) < 10.8) {
+          } else if (!isBrickMedian && (r.w || 0) < 10.8) {
             runDist += stepLen;
             continue;
           }
@@ -1200,70 +1297,100 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
           const dirZ = dz / segLen;
           const perpX = -dirZ;
           const perpZ = dirX;
-          const cv0 = runDist / 0.96;
-          const cv1 = (runDist + stepLen) / 0.96;
+          const uvSpan = isBrickMedian ? 1.8 : 0.96;
+          const cv0 = runDist / uvSpan;
+          const cv1 = (runDist + stepLen) / uvSpan;
 
-          const l0 = [ax - perpX * MED_HALF_W, MED_H, az - perpZ * MED_HALF_W];
-          const r0 = [ax + perpX * MED_HALF_W, MED_H, az + perpZ * MED_HALF_W];
-          const r1 = [bx + perpX * MED_HALF_W, MED_H, bz + perpZ * MED_HALF_W];
-          const l1 = [bx - perpX * MED_HALF_W, MED_H, bz - perpZ * MED_HALF_W];
+          const l0 = [ax - perpX * medHalfW, medH, az - perpZ * medHalfW];
+          const r0 = [ax + perpX * medHalfW, medH, az + perpZ * medHalfW];
+          const r1 = [bx + perpX * medHalfW, medH, bz + perpZ * medHalfW];
+          const l1 = [bx - perpX * medHalfW, medH, bz - perpZ * medHalfW];
 
-          // Top yellow-black striped median slab + left/right vertical risers
-          pushCurbQuad(l0, r0, r1, l1, 0, 1, 0, 0, cv0, 1, cv1);
-          pushCurbQuad(
-            [l1[0], -0.02, l1[2]], [l1[0], MED_H, l1[2]], [l0[0], MED_H, l0[2]], [l0[0], -0.02, l0[2]],
-            -perpX, 0, -perpZ, cv1, 1, cv0, 0
-          );
-          pushCurbQuad(
-            [r0[0], -0.02, r0[2]], [r0[0], MED_H, r0[2]], [r1[0], MED_H, r1[2]], [r1[0], -0.02, r1[2]],
-            perpX, 0, perpZ, cv0, 0, cv1, 1
-          );
+          if (isBrickMedian) {
+            // Proud Bangladeshi Red-Brick Median Wall + Brick Planter Strip!
+            pushBrickQuad(l0, r0, r1, l1, 0, 1, 0, 0.15, cv0, 0.85, cv1);
+            pushBrickQuad(
+              [l1[0], -0.02, l1[2]], [l1[0], medH, l1[2]], [l0[0], medH, l0[2]], [l0[0], -0.02, l0[2]],
+              -perpX, 0, -perpZ, cv1, 1, cv0, 0
+            );
+            pushBrickQuad(
+              [r0[0], -0.02, r0[2]], [r0[0], medH, r0[2]], [r1[0], medH, r1[2]], [r1[0], -0.02, r1[2]],
+              perpX, 0, perpZ, cv0, 0, cv1, 1
+            );
+          } else {
+            // Standard Yellow-Black Striped Urban Curb Median
+            pushCurbQuad(l0, r0, r1, l1, 0, 1, 0, 0, cv0, 1, cv1);
+            pushCurbQuad(
+              [l1[0], -0.02, l1[2]], [l1[0], medH, l1[2]], [l0[0], medH, l0[2]], [l0[0], -0.02, l0[2]],
+              -perpX, 0, -perpZ, cv1, 1, cv0, 0
+            );
+            pushCurbQuad(
+              [r0[0], -0.02, r0[2]], [r0[0], medH, r0[2]], [r1[0], medH, r1[2]], [r1[0], -0.02, r1[2]],
+              perpX, 0, perpZ, cv0, 0, cv1, 1
+            );
+          }
 
           // Inner dark planter soil strip
           grBase = pushBoxSimple(
             greenPos, greenNorm, greenIdx, greenCol, grBase,
-            mx, MED_H + 0.018, mz, MED_HALF_W * 1.28, 0.036, stepLen * 0.96, yaw,
+            mx, medH + 0.018, mz, medHalfW * 1.24, 0.036, stepLen * 0.96, yaw,
             [0.24, 0.19, 0.14]
           );
 
           // Trimmed tropical Khulna boulevard median shrubs & ornamental bushes
           shrubAccum += stepLen;
-          if (shrubAccum >= 3.4) {
+          if (shrubAccum >= 3.2) {
             shrubAccum = 0;
             const shH = 0.58 + rnd() * 0.34;
-            const shR = 0.28 + rnd() * 0.09;
-            const isFlowering = rnd() > 0.78;
-            const leafRgb = isFlowering ? [0.76, 0.24, 0.15] : [0.18 + rnd() * 0.07, 0.44 + rnd() * 0.12, 0.16 + rnd() * 0.05];
+            const shR = (isBrickMedian ? 0.34 : 0.28) + rnd() * 0.09;
+            const isFlowering = rnd() > 0.72;
+            const leafRgb = isFlowering ? [0.80, 0.22, 0.16] : [0.18 + rnd() * 0.07, 0.46 + rnd() * 0.12, 0.16 + rnd() * 0.05];
             grBase = pushCylSimple(
               greenPos, greenNorm, null, greenIdx, greenCol, grBase,
-              mx, MED_H + shH * 0.52, mz, shR * 0.78, shR, shH, 7, leafRgb
+              mx, medH + shH * 0.52, mz, shR * 0.78, shR, shH, 7, leafRgb
             );
           }
 
-          // Galvanized Dual-Arm Khulna Highway Streetlights along boulevard median (~every 28m)
+          // Express Highway red-and-white BSN shoulder bollards
+          if (isExpressway) {
+            shoulderBollardAccum += stepLen;
+            if (shoulderBollardAccum >= 18.0) {
+              shoulderBollardAccum = 0;
+              const edgeOut = (r.w || 18.0) * 0.5 + 0.55;
+              for (const side of [-1, 1]) {
+                const bxS = mx + perpX * (edgeOut * side);
+                const bzS = mz + perpZ * (edgeOut * side);
+                blBase = pushCylSimple(
+                  bolPos, bolNorm, bolUv, bolIdx, null, blBase,
+                  bxS, FOOTPATH_TOP_Y + 0.39, bzS, 0.11, 0.125, 0.78, 8
+                );
+              }
+            }
+          }
+
+          // Galvanized Dual-Arm Khulna Highway Streetlights along median (~every 26m)
           lampAccum += stepLen;
-          if (lampAccum >= 28.0) {
+          if (lampAccum >= (isBrickMedian ? 25.0 : 28.0)) {
             lampAccum = 0;
-            const poleH = 8.4;
+            const poleH = isBrickMedian ? 9.2 : 8.4;
             plBase = pushCylSimple(
               polePos, poleNorm, null, poleIdx, null, plBase,
-              mx, MED_H + poleH * 0.5, mz, 0.075, 0.135, poleH, 8
+              mx, medH + poleH * 0.5, mz, 0.08, 0.14, poleH, 8
             );
-            // Cross-bracket arms spanning left & right carriageways
             plBase = pushBoxSimple(
               polePos, poleNorm, poleIdx, null, plBase,
-              mx, MED_H + poleH - 0.12, mz, 3.10, 0.09, 0.09, yaw
+              mx, medH + poleH - 0.12, mz, 3.40, 0.09, 0.09, yaw
             );
             for (const sgn of [-1, 1]) {
-              const lx = mx + perpX * (1.48 * sgn);
-              const lz = mz + perpZ * (1.48 * sgn);
+              const lx = mx + perpX * (1.62 * sgn);
+              const lz = mz + perpZ * (1.62 * sgn);
               plBase = pushBoxSimple(
                 polePos, poleNorm, poleIdx, null, plBase,
-                lx, MED_H + poleH - 0.08, lz, 0.52, 0.09, 0.26, yaw
+                lx, medH + poleH - 0.08, lz, 0.54, 0.09, 0.28, yaw
               );
               lmBase = pushBoxSimple(
                 lampPos, lampNorm, lampIdx, null, lmBase,
-                lx, MED_H + poleH - 0.14, lz, 0.42, 0.035, 0.19, yaw
+                lx, medH + poleH - 0.14, lz, 0.44, 0.04, 0.20, yaw
               );
             }
           }
@@ -1310,6 +1437,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
     return {
       medCurbGeo: makeGeo(medCurbPos, medCurbNorm, medCurbUv, null, medCurbIdx),
+      brickMedGeo: makeGeo(brickMedPos, brickMedNorm, brickMedUv, null, brickMedIdx),
       medGreenGeo: makeGeo(greenPos, greenNorm, null, greenCol, greenIdx),
       medPoleGeo: makeGeo(polePos, poleNorm, null, null, poleIdx),
       medLampGeo: makeGeo(lampPos, lampNorm, null, null, lampIdx),
@@ -1322,7 +1450,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   const laneGeo = buildRibbonRoadGeo((r) => r.t >= 4, -0.001, 9.0);
   const { apronGeo, zebraGeo } = buildIntersectionsAndCrosswalks();
   const { footpathGeo, curbGeo, drainGeo } = build3DSidewalksAndCurbs();
-  const { medCurbGeo, medGreenGeo, medPoleGeo, medLampGeo, bollardGeo } = buildKhulnaMediansAndBollards();
+  const { medCurbGeo, brickMedGeo, medGreenGeo, medPoleGeo, medLampGeo, bollardGeo } = buildKhulnaMediansAndBollards();
 
   for (const [geo, mat, casts] of [
     [majorGeo, roadMajorMat, false],
@@ -1334,10 +1462,11 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     [curbGeo, curbStripedMat, false],
     [drainGeo, drainGrateMat, false],
     [medCurbGeo, curbStripedMat, false],
-    [medGreenGeo, medianSoilAndFoliageMat, true],
-    [medPoleGeo, medianSteelPoleMat, true],
+    [brickMedGeo, brickMedianMat, false],
+    [medGreenGeo, medianSoilAndFoliageMat, false],
+    [medPoleGeo, medianSteelPoleMat, false],
     [medLampGeo, medianLampHeadMat, false],
-    [bollardGeo, bollardMat, true],
+    [bollardGeo, bollardMat, false],
   ]) {
     if (!geo) continue;
     const mesh = new THREE.Mesh(geo, mat);
@@ -1385,14 +1514,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   function setQualityMode(qualityMode = 'high', softwareFast = false) {
     const isLow = qualityMode === 'low';
     const nextEnv = isLow ? null : (skySystem?.getEnvTexture?.() || null);
-    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, drainGrateMat, bollardMat, medianSteelPoleMat]) {
+    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat]) {
       if (m.envMap !== nextEnv) {
         m.envMap = nextEnv;
         m.needsUpdate = true;
       }
     }
     const nextAniso = softwareFast ? 1 : (isLow ? 2 : (qualityMode === 'medium' ? Math.min(8, maxAniso) : maxAniso));
-    for (const t of [majorTex, midTex, laneTex, apronTex, hexPaverTex, curbStripedTex, bollardTex]) {
+    for (const t of [majorTex, midTex, laneTex, apronTex, hexPaverTex, curbStripedTex, brickMedianTex, bollardTex]) {
       if (t.anisotropy !== nextAniso) {
         t.anisotropy = nextAniso;
         t.needsUpdate = true;
@@ -1402,12 +1531,12 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
   function setNightFactor(nightFactor = 0) {
     const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
-    medianLampHeadMat.emissiveIntensity = 0.18 + nf * 2.15;
+    medianLampHeadMat.emissiveIntensity = 0.42 + nf * 2.15;
   }
 
   function setEnvironmentMap(envTex = null) {
     const nextEnv = envTex || null;
-    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, drainGrateMat, bollardMat, medianSteelPoleMat]) {
+    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat]) {
       if (m.envMap !== nextEnv) {
         m.envMap = nextEnv;
         m.needsUpdate = true;

@@ -2544,3 +2544,353 @@ body.freecam-active #damage-fx-overlay {
   cursor: pointer;
 }
 .garage-exit-btn:hover { background: #d97706; }
+
+/* ─── BRTA 3D Number Plate Studio (Workshop UI) ──────────────────────────── */
+.garage-plate-badge {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  background: rgba(34, 197, 94, 0.22);
+  color: #86efac;
+  border: 1px solid rgba(74, 222, 128, 0.45);
+}
+.garage-plate-badge.blank {
+  background: rgba(148, 163, 184, 0.20);
+  color: #e2e8f0;
+  border-color: rgba(203, 213, 225, 0.35);
+}
+.garage-plate-preview {
+  position: relative;
+  margin: 6px 0 7px;
+  min-height: 66px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #f8fafc 0%, #e9eff6 100%);
+  border: 3px solid #111620;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 12px rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #0b0e13;
+  cursor: pointer;
+  font-family: 'Anek Bangla', 'Noto Sans Bengali', sans-serif;
+}
+.garage-plate-preview:hover {
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55), 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+.garage-plate-kb-trigger {
+  width: 100%;
+  margin-bottom: 7px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.48), rgba(30, 58, 138, 0.48));
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: 'Anek Bangla', 'Manrope', sans-serif;
+}
+.garage-plate-kb-trigger:hover {
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.65), rgba(37, 99, 235, 0.62));
+}
+.garage-plate-preview[data-lang="en"] {
+  font-family: 'Barlow Condensed', 'Anek Bangla', sans-serif;
+}
+.garage-plate-preview.blank {
+  border-color: #d6dde6;
+  background: linear-gradient(165deg, #ffffff 0%, #eef2f7 100%);
+}
+.garage-plate-preview.theme-green_commercial {
+  background: linear-gradient(160deg, #27a855 0%, #1c8541 100%);
+  border-color: #0a140d;
+  color: #09100b;
+}
+.garage-plate-preview.theme-vip_red {
+  background: linear-gradient(160deg, #dc2626 0%, #9f121b 100%);
+  border-color: #f8fafc;
+  color: #ffffff;
+}
+.garage-plate-preview.theme-black_sport {
+  background: linear-gradient(160deg, #1b202b 0%, #0e1118 100%);
+  border-color: #d4a024;
+  color: #facc15;
+}
+.garage-plate-preview .gp-bolt {
+  position: absolute;
+  top: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94a3b8;
+  border: 1px solid #475569;
+}
+.garage-plate-preview .gp-bolt.left { left: 8px; }
+.garage-plate-preview .gp-bolt.right { right: 8px; }
+.garage-plate-preview .gp-inner { line-height: 1.08; width: 100%; }
+.garage-plate-preview .gp-l1 { font-size: 16px; font-weight: 800; letter-spacing: 0.01em; }
+.garage-plate-preview .gp-l2 { font-size: 21px; font-weight: 900; letter-spacing: 0.03em; margin-top: 2px; }
+.garage-plate-preview.blank .gp-l1 { font-size: 11px; font-weight: 700; color: #64748b; }
+.garage-plate-preview.blank .gp-l2 { font-size: 10px; font-weight: 600; color: #94a3b8; }
+
+.garage-plate-lang-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.garage-plate-lang-bar .garage-chip { padding: 4px 8px; font-size: 10px; }
+.garage-plate-select-row {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.garage-plate-select,
+.garage-plate-inputs input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: rgba(15, 23, 42, 0.86);
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: 'Anek Bangla', 'Noto Sans Bengali', system-ui, sans-serif;
+}
+.garage-plate-select:focus,
+.garage-plate-inputs input:focus {
+  outline: none;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
+}
+.garage-plate-inputs {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.garage-plate-inputs label {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  color: #94a3b8;
+  margin-bottom: 2px;
+}
+.garage-plate-action-row {
+  display: flex;
+  gap: 5px;
+  margin-top: 7px;
+}
+.garage-plate-install-btn {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(74, 222, 128, 0.65);
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  color: #f0fdf4;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.garage-plate-install-btn:hover { background: linear-gradient(135deg, #22c55e, #16a34a); }
+.garage-bike-plate-setup {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.25);
+}
+.garage-bike-plate-setup.hidden { display: none; }
+.garage-bike-mount-note {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 7px;
+  border-radius: 6px;
+  margin-bottom: 6px;
+  background: rgba(30, 41, 59, 0.78);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.garage-bike-mount-note.tail-tidy-hot {
+  background: rgba(20, 83, 45, 0.45);
+  color: #bbf7d0;
+  border-color: rgba(74, 222, 128, 0.55);
+}
+.garage-mini-link {
+  border: none;
+  background: none;
+  color: #38bdf8;
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+.garage-slider-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+.garage-slider-row {
+  display: grid;
+  grid-template-columns: 78px 1fr 44px;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: #cbd5e1;
+}
+.garage-slider-row input[type="range"] {
+  width: 100%;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+.garage-slider-row em {
+  font-style: normal;
+  font-weight: 800;
+  color: #fde047;
+  text-align: right;
+  font-size: 9.5px;
+}
+
+/* ─── Pop-Up On-Screen Custom Plate Keyboard (BN / EN) ───────────────────── */
+.garage-plate-keyboard {
+  position: fixed;
+  left: 326px;
+  bottom: 18px;
+  width: min(590px, calc(100vw - 344px));
+  z-index: 54;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(165deg, rgba(11, 18, 28, 0.96), rgba(15, 23, 42, 0.95));
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(14px);
+  color: #f8fafc;
+  user-select: none;
+}
+.garage-plate-keyboard.hidden { display: none; }
+.gpk-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.gpk-tabs,
+.gpk-lang-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.gpk-tab {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(30, 41, 59, 0.75);
+  color: #cbd5e1;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.gpk-tab.active {
+  border-color: #38bdf8;
+  background: rgba(2, 132, 199, 0.45);
+  color: #f0f9ff;
+}
+.gpk-readout {
+  flex: 1;
+  min-width: 90px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #fde047;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  font-family: 'Anek Bangla', 'Noto Sans Bengali', 'Barlow Condensed', sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gpk-close {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(127, 29, 29, 0.45);
+  color: #fecaca;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.gpk-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gpk-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.gpk-key {
+  min-width: 34px;
+  height: 31px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.30);
+  background: rgba(30, 41, 59, 0.88);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: 'Anek Bangla', 'Noto Sans Bengali', 'Barlow Condensed', sans-serif;
+  transition: transform 0.06s ease, background 0.12s ease;
+}
+.gpk-key:hover {
+  background: rgba(51, 65, 85, 0.96);
+  border-color: rgba(125, 211, 252, 0.55);
+}
+.gpk-key:active { transform: scale(0.94); }
+.gpk-key.gpk-num {
+  background: rgba(15, 23, 42, 0.94);
+  color: #7dd3fc;
+}
+.gpk-key.gpk-kar {
+  background: rgba(30, 58, 138, 0.42);
+  color: #fde047;
+}
+.gpk-actions {
+  display: flex;
+  gap: 5px;
+  margin-top: 7px;
+}
+.gpk-actions .gpk-key { font-size: 11.5px; height: 32px; }
+.gpk-key.gpk-wide { flex: 1.3; }
+.gpk-key.gpk-warn {
+  background: rgba(120, 53, 15, 0.65);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fef08a;
+}
+.gpk-key.gpk-danger {
+  background: rgba(127, 29, 29, 0.55);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+.gpk-key.gpk-install {
+  flex: 1.4;
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  border-color: rgba(74, 222, 128, 0.7);
+  color: #f0fdf4;
+}
+@media (max-width: 900px) {
+  .garage-plate-keyboard {
+    left: 14px;
+    right: 14px;
+    width: auto;
+  }
+}

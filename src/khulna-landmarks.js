@@ -12,6 +12,7 @@ import { buildHajiKaborkhanaCorridor } from './haji-kaborkhana-corridor.js';
 import { buildKhulnaJudgeCourt } from './khulna-judge-court.js';
 import { buildKhulnaCircuitHouse } from './khulna-circuit-house.js';
 import { buildKhulnaCircuitHouseMaidan } from './khulna-circuit-house-maidan.js';
+import { buildKhulnaNewMarketAndHubs } from './khulna-new-market.js';
 
 function makeSignTexture({
   title,
@@ -1579,6 +1580,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   const satrastaMore = buildSatrastaMoreDistrict(group, m, botanicalFoliage);
   const kjaCorridor = buildKjaCorridorDistrict(group, m, botanicalFoliage);
   const hajiKaborkhana = buildHajiKaborkhanaCorridor(group, m);
+  const newMarketHubs = buildKhulnaNewMarketAndHubs(group, renderer);
 
   for (const s of slices) {
     mergeStaticMeshes(s.staticG);
@@ -1601,6 +1603,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     satrastaMore.syncVisibility(playerPos);
     kjaCorridor.syncVisibility(playerPos);
     hajiKaborkhana.syncVisibility(playerPos);
+    newMarketHubs.syncVisibility(playerPos);
   }
 
   function setQualityMode(q = 'medium', softwareFast = false) {
@@ -1627,6 +1630,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     satrastaMore,
     kjaCorridor,
     hajiKaborkhana,
+    newMarketHubs,
     setQualityMode,
     setEnvironmentMap,
     syncVisibility,
@@ -1667,6 +1671,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
         satrastaMore.getGroundHeight?.(pos) ?? 0,
         kjaCorridor.getGroundHeight?.(pos) ?? 0,
         hajiKaborkhana.getGroundHeight?.(pos) ?? 0,
+        newMarketHubs.getGroundHeight?.(pos) ?? 0,
       );
     },
     applyCollisions(pos, radius, footY = 0, isVehicle = false) {
@@ -1696,6 +1701,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       satrastaMore.applyCollisions?.(pos, radius, footY);
       kjaCorridor.applyCollisions?.(pos, radius, footY);
       hajiKaborkhana.applyCollisions?.(pos, radius, footY);
+      newMarketHubs.applyCollisions?.(pos, radius, footY);
     },
     setNightFactor(nf) {
       circuitHouse.setNightFactor(nf);
@@ -1707,6 +1713,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       satrastaMore.setNightFactor(nf);
       kjaCorridor.setNightFactor(nf);
       hajiKaborkhana.setNightFactor(nf);
+      newMarketHubs.setNightFactor(nf);
     },
     update(time, playerPos = null, skipSyncVisibility = false) {
       if (playerPos && !skipSyncVisibility) syncVisibility(playerPos);
@@ -1719,6 +1726,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       satrastaMore.update(time, playerPos);
       kjaCorridor.update(time, playerPos);
       hajiKaborkhana.update(time, playerPos);
+      newMarketHubs.update(time, playerPos);
     },
     setVisible(visible) {
       group.visible = visible;

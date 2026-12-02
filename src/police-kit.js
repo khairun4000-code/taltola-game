@@ -897,8 +897,8 @@ export function createBangladeshPoliceKit({
     });
   }
 
-  // 3. Official Crimson Dhaka Metro Number Plates
-  if (Array.isArray(kitSpec.plate)) {
+  // 3. Number plates are handled universally by the Workshop BRTA 3D Plate System (starts blank white).
+  if (false && Array.isArray(kitSpec.plate)) {
     const fBaseZ = isLC300 ? 2.48 : (isSedan ? 2.26 : 2.34);
     if (!kitSpec.skipFrontPlate) {
       const frontPlateY = isSedan ? 0.39 : (isWhitePolice ? 0.45 : (kitSpec.bullbar ? 0.48 : 0.56));

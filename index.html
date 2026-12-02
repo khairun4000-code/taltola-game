@@ -15,7 +15,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@700;800&family=Barlow+Condensed:wght@700;800&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@700;800;900&display=swap" rel="stylesheet" />
   </head>
   <body>
     <canvas id="scene" aria-label="Interactive 3D Character Studio and Khulna Open-World Game"></canvas>
@@ -838,14 +838,90 @@
               <button type="button" class="garage-chip" data-tint="limo">Limo Black</button>
             </div>
           </div>
-          <div id="garage-plate-wrap">
-            <div class="garage-sub-label">License Plate (নাম্বার প্লেট)</div>
-            <div class="garage-chip-row" id="garage-plate-row">
-              <button type="button" class="garage-chip active" data-plate="stock">Stock</button>
-              <button type="button" class="garage-chip" data-plate="dhaka_metro">Dhaka Metro</button>
-              <button type="button" class="garage-chip" data-plate="vip_red">VIP Red</button>
-              <button type="button" class="garage-chip" data-plate="black_sport">Black</button>
-              <button type="button" class="garage-chip" data-plate="removed">Clean</button>
+        </div>
+
+        <div class="garage-group" id="garage-plate-group">
+          <div class="garage-group-title" style="display:flex;justify-content:space-between;align-items:center;">
+            <span>🔢 3D CUSTOM PLATE (নাম্বার প্লেট)</span>
+            <span id="garage-plate-status-badge" class="garage-plate-badge blank">BLANK WHITE</span>
+          </div>
+
+          <div id="garage-plate-preview" class="garage-plate-preview blank" data-lang="bn" title="ক্লিক করে নাম্বার প্লেটে লিখুন">
+            <span class="gp-bolt left"></span>
+            <span class="gp-bolt right"></span>
+            <div class="gp-inner">
+              <div id="garage-plate-preview-l1" class="gp-l1"></div>
+              <div id="garage-plate-preview-l2" class="gp-l2"></div>
+            </div>
+          </div>
+
+          <button type="button" id="garage-plate-open-kb-btn" class="garage-plate-kb-trigger">⌨️ নাম্বার প্লেটে নিজে লিখুন (কিবোর্ড অন করুন)</button>
+
+          <div class="garage-plate-lang-bar" id="garage-plate-lang-row">
+            <span class="garage-sub-label" style="margin:0;">ভাষা / ফন্ট:</span>
+            <button type="button" class="garage-chip active" data-plate-lang="bn">BN বাংলা</button>
+            <button type="button" class="garage-chip" data-plate-lang="en">EN English</button>
+          </div>
+
+          <div class="garage-plate-inputs">
+            <div>
+              <label for="garage-plate-line1">Line 1 (নাম / নিজের লেখা)</label>
+              <input id="garage-plate-line1" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="নিজের লেখা লিখুন..." />
+            </div>
+            <div>
+              <label for="garage-plate-line2">Line 2 (নম্বর / কোড)</label>
+              <input id="garage-plate-line2" type="text" maxlength="18" autocomplete="off" spellcheck="false" placeholder="নম্বর বসান..." />
+            </div>
+          </div>
+
+          <div class="garage-sub-label">Plate Color &amp; Style (প্লেটের রঙ)</div>
+          <div class="garage-chip-row" id="garage-plate-theme-row">
+            <button type="button" class="garage-chip" data-plate-theme="brta_white">সাদা-কালো</button>
+            <button type="button" class="garage-chip" data-plate-theme="green_commercial">সবুজ-কালো</button>
+            <button type="button" class="garage-chip" data-plate-theme="vip_red">লাল-সাদা</button>
+            <button type="button" class="garage-chip" data-plate-theme="black_sport">কালো-গোল্ড</button>
+            <button type="button" class="garage-chip active" data-plate-theme="blank">সাদা ব্ল্যাঙ্ক</button>
+          </div>
+
+          <div class="garage-plate-action-row">
+            <button type="button" id="garage-plate-install-btn" class="garage-plate-install-btn">✅ ইনস্টল করুন (Install)</button>
+            <button type="button" class="garage-chip" id="garage-plate-cam-front" data-plate-focus="plateFront">🔍 সামনে</button>
+            <button type="button" class="garage-chip" id="garage-plate-cam-rear" data-plate-focus="plateRear">🔍 পিছনে</button>
+          </div>
+
+          <div class="garage-chip-row" id="garage-plate-vis-row" style="margin-top:5px;">
+            <button type="button" class="garage-chip active" data-plate-vis="front">Front Plate: ON</button>
+            <button type="button" class="garage-chip active" data-plate-vis="rear">Rear Plate: ON</button>
+          </div>
+
+          <div id="garage-bike-plate-setup" class="garage-bike-plate-setup hidden">
+            <div class="garage-sub-label" style="display:flex;justify-content:space-between;align-items:center;">
+              <span>🏍️ TAIL-TIDY &amp; REAR SETUP (ছোট মাডগার্ড)</span>
+              <button type="button" id="garage-bike-setup-reset" class="garage-mini-link">Reset Auto</button>
+            </div>
+            <div id="garage-bike-plate-badge" class="garage-bike-mount-note">স্টক মাডগার্ড সেটআপ চালু আছে</div>
+            <div class="garage-chip-row" id="garage-bike-mount-row">
+              <button type="button" class="garage-chip active" data-bike-mount="auto">Auto</button>
+              <button type="button" class="garage-chip" data-bike-mount="tail_tidy">Tail-Tidy (ছোট)</button>
+              <button type="button" class="garage-chip" data-bike-mount="fender">Stock Fender</button>
+              <button type="button" class="garage-chip" data-bike-mount="swingarm">Hugger</button>
+            </div>
+            <div class="garage-slider-grid">
+              <label class="garage-slider-row">
+                <span>Tilt (হেলানো)</span>
+                <input id="garage-plate-tilt" type="range" min="-55" max="10" step="1" value="-18" />
+                <em id="garage-plate-tilt-val">-18°</em>
+              </label>
+              <label class="garage-slider-row">
+                <span>Height (↑↓)</span>
+                <input id="garage-plate-offset-y" type="range" min="-0.16" max="0.16" step="0.005" value="0" />
+                <em id="garage-plate-offset-y-val">0.00</em>
+              </label>
+              <label class="garage-slider-row">
+                <span>Depth (←→)</span>
+                <input id="garage-plate-offset-z" type="range" min="-0.18" max="0.18" step="0.005" value="0" />
+                <em id="garage-plate-offset-z-val">0.00</em>
+              </label>
             </div>
           </div>
         </div>
@@ -942,6 +1018,29 @@
         <button id="garage-exit-btn" type="button" class="garage-exit-btn">DRIVE OUT [ESC]</button>
       </div>
     </aside>
+
+    <section id="garage-plate-keyboard" class="garage-plate-keyboard hidden" aria-label="Custom Number Plate Keyboard">
+      <div class="gpk-header">
+        <div class="gpk-tabs">
+          <button type="button" class="gpk-tab active" data-kb-line="1">Line 1 (নাম/লেখা)</button>
+          <button type="button" class="gpk-tab" data-kb-line="2">Line 2 (নম্বর/কোড)</button>
+        </div>
+        <div id="garage-kb-live-readout" class="gpk-readout">খালি |</div>
+        <div class="gpk-lang-tabs">
+          <button type="button" class="gpk-tab active" data-kb-lang="bn">BN বাংলা</button>
+          <button type="button" class="gpk-tab" data-kb-lang="en">EN</button>
+          <button type="button" id="garage-kb-close-btn" class="gpk-close" title="Close Keyboard">✕</button>
+        </div>
+      </div>
+      <div id="garage-kb-keys" class="gpk-keys"></div>
+      <div class="gpk-actions">
+        <button type="button" class="gpk-key gpk-wide" data-kb-act="space">␣ স্পেস (Space)</button>
+        <button type="button" class="gpk-key" data-kb-act="dash">-</button>
+        <button type="button" class="gpk-key gpk-warn" data-kb-act="backspace">⌫ মুছুন</button>
+        <button type="button" class="gpk-key gpk-danger" data-kb-act="clear">সব মুছুন</button>
+        <button type="button" class="gpk-key gpk-install" data-kb-act="install">✅ প্লেটে বসান</button>
+      </div>
+    </section>
 
     <dialog id="reference-modal">
       <div class="reference-topline"><div><p class="eyebrow">SOURCE MATERIAL</p><h2>Street View Reference</h2></div><button id="close-reference" type="button" aria-label="Close reference">×</button></div>

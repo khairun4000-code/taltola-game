@@ -380,10 +380,11 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
 
     for (const r of worldData.roads) {
       const isGreenRoad = r.n === 'Altapole Lane' || r.n === 'Ahsan Ahmed Rd' || r.n === 'Mia Para Road';
+      const isBrickExpress = Boolean(r.brickMedian);
       bCtx.strokeStyle = isGreenRoad
         ? '#4ade80'
-        : (r.t <= 1 ? '#e8b054' : (r.t === 2 ? '#c2ccbe' : (r.t === 3 ? '#7c8f85' : 'rgba(130, 148, 138, 0.55)')));
-      bCtx.lineWidth = isGreenRoad ? 2.8 : (r.t <= 1 ? 2.4 : (r.t === 2 ? 1.6 : (r.t === 3 ? 1.15 : 0.7)));
+        : (isBrickExpress ? '#f97316' : (r.t <= 1 ? '#e8b054' : (r.t === 2 ? '#c2ccbe' : (r.t === 3 ? '#7c8f85' : 'rgba(130, 148, 138, 0.55)'))));
+      bCtx.lineWidth = isGreenRoad ? 2.8 : (isBrickExpress ? 3.2 : (r.t <= 1 ? 2.4 : (r.t === 2 ? 1.6 : (r.t === 3 ? 1.15 : 0.7))));
       bCtx.beginPath();
       for (let i = 0; i < r.p.length; i += 2) {
         const [px, py] = worldToBasePx(r.p[i], r.p[i + 1]);
@@ -430,6 +431,24 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
     bCtx.fillStyle = 'rgba(125, 211, 252, 0.72)';
     const [rx, rz] = worldToBasePx(1235, 320);
     bCtx.fillText('RUPSHA RIVER', rx - 35, rz);
+
+    bCtx.font = 'bold 10px "Manrope", sans-serif';
+    bCtx.fillStyle = 'rgba(253, 224, 71, 0.90)';
+    const [nmx, nmz] = worldToBasePx(-885, -1090);
+    bCtx.fillText('NEW MARKET', nmx - 34, nmz);
+    const [sbx, sbz] = worldToBasePx(-855, -745);
+    bCtx.fillText('SHIB BARI', sbx - 24, sbz);
+    const [sdx, sdz] = worldToBasePx(-1160, -565);
+    bCtx.fillText('SONADANGA', sdx - 12, sdz - 10);
+    const [glx, glz] = worldToBasePx(-1065, 225);
+    bCtx.fillText('GOLLAMARI', glx - 10, glz - 8);
+    const [kux, kuz] = worldToBasePx(-1155, 495);
+    bCtx.fillText('KHULNA UNIV.', kux - 10, kuz - 8);
+    const [zpx, zpz] = worldToBasePx(-1140, 774);
+    bCtx.fillText('ZERO POINT', zpx - 10, zpz + 18);
+    bCtx.fillStyle = 'rgba(251, 146, 60, 0.92)';
+    const [exx, exz] = worldToBasePx(160, 766);
+    bCtx.fillText('RUPSHA BRICK-MEDIAN EXPRESSWAY', exx - 85, exz - 10);
   }
   paintBaseLayer();
 

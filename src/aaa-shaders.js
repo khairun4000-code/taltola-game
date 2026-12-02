@@ -517,25 +517,25 @@ export const TIME_OF_DAY_PRESETS = {
     id: 'daylight',
     label: 'BSN KHULNA DAY',
     shortLabel: 'BSN DAY',
-    sunPos: [76, 92, -64],
-    sunColor: 0xfff8ec,
-    sunIntensity: 2.28,
-    hemiSky: 0xb2cde6,
-    hemiGround: 0x575d50,
-    hemiIntensity: 1.14,
-    ambientIntensity: 0.29,
-    skyTop: 0x3b72ad,
-    skyHorizon: 0xd7e2eb,
-    skySunGlow: 0xf4ead8,
-    fogColor: 0xcdd9e3,
-    exposure: 1.02,
-    bloomStrength: 0.05,
-    bloomThreshold: 1.18,
+    sunPos: [82, 86, -68],
+    sunColor: 0xfff3de,
+    sunIntensity: 2.68,
+    hemiSky: 0x99c4eb,
+    hemiGround: 0x4c5448,
+    hemiIntensity: 0.78,
+    ambientIntensity: 0.20,
+    skyTop: 0x1d5aa6,
+    skyHorizon: 0xd4e6f5,
+    skySunGlow: 0xffe4bd,
+    fogColor: 0xc5d8e8,
+    exposure: 1.05,
+    bloomStrength: 0.19,
+    bloomThreshold: 0.90,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
-    cloudTint: [0.99, 1.00, 1.01],
-    cloudDensity: 0.74,
+    cloudTint: [1.00, 0.99, 0.97],
+    cloudDensity: 0.70,
   },
   golden: {
     id: 'golden',
@@ -679,11 +679,11 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
 
       float fbmClouds(vec2 p) {
         float v = 0.0;
-        float a = 0.52;
-        for (int i = 0; i < 5; i++) {
+        float a = 0.54;
+        for (int i = 0; i < 3; i++) {
           v += a * noise2s(p);
-          p = p * 2.08 + vec2(7.3, 13.1);
-          a *= 0.49;
+          p = p * 2.12 + vec2(7.3, 13.1);
+          a *= 0.48;
         }
         return v;
       }
@@ -729,18 +729,18 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
           }
         }
 
-        // BSN V7.2 3D-Shaded Bangladeshi Cumulus / Monsoon-Edge Cloud Deck
+        // BSN V7.2 3D-Shaded Bangladeshi Cumulus / Monsoon-Edge Cloud Deck (fast 60FPS FBM)
         if (d.y > 0.015) {
           vec2 drift = vec2(uTime * 0.0068, uTime * 0.0024);
           vec2 cloudUv = d.xz / (d.y + 0.21) * 1.32 + drift;
-          float cMacro = fbmClouds(cloudUv * 0.68);
-          float cDetail = fbmClouds(cloudUv * 1.65 + vec2(4.2, -2.7));
-          float cDense = cMacro * 0.70 + cDetail * 0.30;
+          float cMacro = fbmClouds(cloudUv * 0.72);
+          float cDetail = noise2s(cloudUv * 2.35 + vec2(4.2, -2.7));
+          float cDense = cMacro * 0.78 + cDetail * 0.22;
 
           // Directional sun-step sample for realistic 3D dark grey-slate cloud bellies & bright silver-white crowns
           vec2 sunStep = sunNorm.xz * 0.14;
-          float cTowardSun = fbmClouds((cloudUv + sunStep) * 0.72) * 0.72 + fbmClouds((cloudUv + sunStep) * 1.55) * 0.28;
-          float crownLight = clamp((cDense - cTowardSun) * 2.55 + 0.52 + d.y * 0.16, 0.0, 1.0);
+          float cTowardSun = fbmClouds((cloudUv + sunStep) * 0.72);
+          float crownLight = clamp((cDense - cTowardSun) * 2.45 + 0.54 + d.y * 0.15, 0.0, 1.0);
 
           float threshLow = mix(0.56, 0.38, uCloudDensity);
           float threshHigh = mix(0.84, 0.69, uCloudDensity);

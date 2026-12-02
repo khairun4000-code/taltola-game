@@ -900,9 +900,16 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
       }
     }
     let district = 'KHULNA CITY';
-    if (x > 1045 && z > 760 && z < 880) district = 'KHAN JAHAN ALI (RUPSHA) BRIDGE';
-    else if (z > 740) district = 'SOUTH TOOTPARA · TALTOLA';
+    if (x > 1045 && z > 720 && z < 820) district = 'KHAN JAHAN ALI (RUPSHA) BRIDGE';
+    else if (x < -1040 && z > 660) district = 'ZERO POINT · KHULNA BYPASS';
+    else if (z > 680 && x >= -1040 && x <= 1045) district = 'RUPSHA BRICK-MEDIAN EXPRESSWAY';
+    else if (x < -1020 && z >= 340 && z <= 660) district = 'KHULNA UNIVERSITY · VARSITY GATE';
+    else if (x < -940 && z >= 90 && z < 340) district = 'GOLLAMARI MORE · SHER-E-BANGLA RD';
+    else if (x < -1000 && z < -420 && z >= -700) district = 'SONADANGA BUS TERMINAL · M.A. BARI RD';
     else if (x > 920) district = 'RUPSHA GHAT & STRAND RD';
+    else if (x < -740 && z < -930) district = 'KHULNA NEW MARKET · JESSORE RD';
+    else if (x < -720 && z < -620) district = 'SHIB BARI MORE · KDA AVE';
+    else if (x < -680 && z < -420) district = 'CITY HOSPITAL · KDA AVENUE';
     else if (z < -420) district = x < -200 ? 'HADIS PARK · JESSORE RD' : 'CIRCUIT HOUSE & BORO MAATH';
     else if (x < -210) district = z < -210 ? 'ROYAL MORE · TALTOLA LN' : 'PTI MORE · BABU KHAN RD';
     else if (x > 90 && z > 20 && z < 450) district = 'ALIA MADRASAH · KABORKHANA';
