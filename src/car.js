@@ -3469,6 +3469,9 @@ function rigMotorcycleWheels(orientedWrapper, config) {
         }
       });
       for (const m of wMeshes) spinPivot.attach(m);
+      if (spinPivot.children.length > 1) {
+        batchStaticCarMeshes(spinPivot, new Set());
+      }
       if (Math.abs(ownX) > 0.0001 && Math.abs(ownX) < 0.025) {
         steerPivot.position.x -= ownX;
       }
@@ -3625,6 +3628,9 @@ function rigMotorcycleWheels(orientedWrapper, config) {
       mk.rotation.x = ang;
       spinPivot.add(mk);
       usedSet.add(mk);
+    }
+    if (spinPivot.children.length > 1) {
+      batchStaticCarMeshes(spinPivot, new Set());
     }
     builtWheels.push({ wheelRoot: steerPivot, spinGroup: spinPivot, isFront, steerAxis: 'y', spinAxis: 'x', restY: steerPivot.position.y, parentSteers: isFront });
   }
@@ -6894,17 +6900,19 @@ export function createDrivableCar(scene, manager, config) {
           const saddleSet = new Set(saddleMeshes);
           const frameStaticNode = model.getObjectByName('Frame_Static');
           if (frameStaticNode) {
-            mergeStaticMeshes(frameStaticNode, {
-              skipPredicate: (o) => o === kickstandPivot || o === saddleAsm || saddleSet.has(o),
-            });
+            const frameSkip = new Set();
+            [kickstandPivot, saddleAsm].forEach((n) => n?.traverse?.((o) => { if (o.isMesh) frameSkip.add(o); }));
+            for (const sm of saddleSet) frameSkip.add(sm);
+            batchStaticCarMeshes(frameStaticNode, frameSkip);
           }
           if (steering) {
-            mergeStaticMeshes(steering, {
-              skipPredicate: (o) => o === wheelFront || o === gripAnchorL || o === gripAnchorR || saddleSet.has(o),
-            });
+            const steerSkip = new Set();
+            [wheelFront, gripAnchorL, gripAnchorR].forEach((n) => n?.traverse?.((o) => { if (o.isMesh) steerSkip.add(o); }));
+            for (const sm of saddleSet) steerSkip.add(sm);
+            batchStaticCarMeshes(steering, steerSkip);
           }
           for (const wNode of [wheelFront, wheelRear, wheelRearL, wheelRearR]) {
-            if (wNode) mergeStaticMeshes(wNode);
+            if (wNode) batchStaticCarMeshes(wNode, new Set());
           }
         } else if (config.isBike) {
           if (baseCfgId === 'honda_shadow_rs_2010') {
@@ -7325,6 +7333,7 @@ export function createDrivableCar(scene, manager, config) {
 
           // 2) AAA CNC Machined Stainless-Steel Front Brake Disc + Drilled Ventilation Ring + Anodized Caliper + Ultra Steel Sheen!
           const steelDiscMat = new THREE.MeshPhysicalMaterial({
+            name: 'CustomSteelBrakeDisc',
             color: new THREE.Color('#e2ebf5'),
             metalness: 0.96,
             roughness: 0.14,
@@ -7335,10 +7344,12 @@ export function createDrivableCar(scene, manager, config) {
             emissiveIntensity: currentQuality === 'ultra' ? 0.16 : (currentQuality === 'high' ? 0.07 : 0.0),
             side: THREE.DoubleSide,
           });
+          steelDiscMat.userData = { isBrakeDisc: true };
           glossyMaterials.push(steelDiscMat);
           bikeSteelDiscMat = steelDiscMat;
 
           const chromeForkMat = new THREE.MeshPhysicalMaterial({
+            name: 'CustomBrakeDiscBobbin',
             color: new THREE.Color('#edf4fc'),
             metalness: 0.98,
             roughness: 0.08,
@@ -7346,6 +7357,7 @@ export function createDrivableCar(scene, manager, config) {
             clearcoatRoughness: 0.04,
             envMapIntensity: 2.4,
           });
+          chromeForkMat.userData = { isBrakeDisc: true };
           glossyMaterials.push(chromeForkMat);
 
           // Upgrade existing front brake disc & chrome/steel parts directly on the GLB!
@@ -7404,11 +7416,13 @@ export function createDrivableCar(scene, manager, config) {
             rotorEdge.rotation.z = Math.PI * 0.5;
             discGroup.add(rotorEdge);
             // Dark gunmetal inner floating carrier + 6 stainless bobbins & vent slots
-            const carrierMat = new THREE.MeshStandardMaterial({ color: 0x222831, metalness: 0.82, roughness: 0.28 });
+            const carrierMat = new THREE.MeshStandardMaterial({ name: 'CustomBrakeDiscCarrier', color: 0x222831, metalness: 0.82, roughness: 0.28 });
+            carrierMat.userData = { isBrakeDisc: true };
             const carrier = new THREE.Mesh(new THREE.RingGeometry(rOut * 0.30, rMid + 0.004, 24), carrierMat);
             carrier.rotation.y = Math.PI * 0.5;
             discGroup.add(carrier);
-            const holeMat = new THREE.MeshStandardMaterial({ color: 0x10141b, roughness: 0.7, metalness: 0.3 });
+            const holeMat = new THREE.MeshStandardMaterial({ name: 'CustomBrakeDiscVent', color: 0x10141b, roughness: 0.7, metalness: 0.3 });
+            holeMat.userData = { isBrakeDisc: true };
             const boltGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.009, 8);
             const holeGeo = new THREE.CylinderGeometry(0.0042, 0.0042, 0.007, 6);
             for (let k = 0; k < 6; k++) {
@@ -8791,8 +8805,60 @@ export function createDrivableCar(scene, manager, config) {
         for (const m of rearPlateMeshes) dynamicNodes.add(m);
         for (const m of plateMeshes) dynamicNodes.add(m);
       }
-      // Batch static child sub-meshes inside hinged doors (preserving detachable mirrors!) & vehicle body before collecting shadow casters
+      // Deduplicate identical cloned GLB materials + batch static sub-meshes inside steering fork, hinged doors & vehicle body!
       if (!config.isBicycle && !config.isRickshaw) {
+        const dynamicMatSet = new Set([
+          ...paintMaterials, ...accentMats, ...caliperMats, ...rimMaterials,
+          ...drlMats, ...tailMats, ...reverseMats, ...windowTintMats,
+          ...headlightGlassMats, ...indicatorLMaterials, ...indicatorRMaterials,
+          ...plateRenderMats,
+        ]);
+        const staticMatDedup = new Map();
+        orientedWrapper.traverse((o) => {
+          if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+          const m = o.material;
+          if (dynamicMatSet.has(m) || m.userData?.keepMaterial) return;
+          const isGloss = glossyMaterials.includes(m) ? 1 : 0;
+          const sig = [
+            m.type,
+            m.color?.getHex?.() ?? 0,
+            m.emissive?.getHex?.() ?? 0,
+            Math.round((m.emissiveIntensity ?? 0) * 100),
+            Math.round((m.roughness ?? 0.5) * 100),
+            Math.round((m.metalness ?? 0) * 100),
+            Math.round((m.opacity ?? 1) * 100),
+            m.transparent ? 1 : 0,
+            m.depthWrite ? 1 : 0,
+            m.side,
+            Math.round((m.clearcoat ?? 0) * 100),
+            Math.round((m.envMapIntensity ?? 1) * 100),
+            m.map?.uuid || '',
+            m.normalMap?.uuid || '',
+            m.roughnessMap?.uuid || '',
+            m.metalnessMap?.uuid || '',
+            m.emissiveMap?.uuid || '',
+            isGloss,
+          ].join('|');
+          const hit = staticMatDedup.get(sig);
+          if (hit) o.material = hit;
+          else staticMatDedup.set(sig, m);
+        });
+        if (bikeRigOut?.frontAssemblyPivot) {
+          const bikeSteerSkip = new Set();
+          if (bikeRigOut.wheels) {
+            for (const bw of bikeRigOut.wheels) {
+              bw.wheelRoot?.traverse?.((o) => { if (o.isMesh) bikeSteerSkip.add(o); });
+            }
+          }
+          for (const list of Object.values(customPartsMap)) {
+            for (const m of list) bikeSteerSkip.add(m);
+          }
+          for (const m of plateMeshes) bikeSteerSkip.add(m);
+          batchStaticCarMeshes(bikeRigOut.frontAssemblyPivot, bikeSteerSkip);
+          bikeRigOut.frontAssemblyPivot.traverse((o) => {
+            if (o.isMesh) dynamicNodes.add(o);
+          });
+        }
         const mirrorSkipSet = new Set(customPartsMap.mirrors || []);
         for (const d of Object.values(carDoors)) {
           if (d?.pivot) {
@@ -8983,7 +9049,7 @@ export function createDrivableCar(scene, manager, config) {
             const mm = mats[0];
             if (!mm) continue;
             const mn = (mm.name || '').toLowerCase();
-            if (mm.userData?.isBikeTire || explicitTireSet.has(mn)) continue;
+            if (mm.userData?.isBrakeDisc || mm.userData?.isBikeTire || explicitTireSet.has(mn)) continue;
             if (baseCfgId === 'honda_shadow_rs_2010' && mn === 'aluminiumdetails') continue;
             if (baseCfgId === 'honda_concept_adventure' && mn === 'material_bike_005') continue;
             if (/tire|tyre|rubber|brake|disc|disk|caliper|pad|chain|sprocket|rotor|bolt|c_tire/.test(mn)) continue;
@@ -9107,10 +9173,10 @@ export function createDrivableCar(scene, manager, config) {
         if (!ch.isMesh || ch === shadowProxyMesh || ch === neonUnderglowMesh || realShadowSeen.has(ch)) return;
         const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
         const mNames = mats.map((m) => (m?.name || '').toLowerCase()).join(' ');
-        const isTransparentGlass = mats.every((m) => m && (m.transparent || /glass|window|headlight|taillight|indicator|bulb|decal|sprite|shadow/i.test(m.name || '')));
+        const isTransparentGlass = mats.every((m) => m && (m.transparent || m.userData?.isBikeSpoke || /glass|window|headlight|taillight|indicator|bulb|decal|sprite|shadow/i.test(m.name || '')));
         if (isTransparentGlass) return;
-        if (!config.isBike && !config.isBicycle && !config.isRickshaw) {
-          if (/^int_|carpet|stitch|headliner|leather|bolster|gauges|console|vent_dark|acnt_int|mirror_glass|plastic_egg/i.test(mNames)) return;
+        if (!config.isBike && !config.isBicycle && !config.isRickshaw && !config.isCNG) {
+          if (/^(int_|interior|m_int|black_plastic_int|black_rubber_int)|carpet|stitch|headliner|leather|bolster|gauges|console|vent_dark|acnt_int|mirror_glass|plastic_egg|seat_cushion|floor_mat|dash_mat|pedals|speaker/i.test(mNames)) return;
         }
         realShadowSeen.add(ch);
         realShadowMeshes.push(ch);
@@ -11398,6 +11464,8 @@ export function createDrivableCar(scene, manager, config) {
     const py = anchor.pos[1] + offY;
     const pz = anchor.pos[2] + offZ;
     const showRear = ps.rearVisible !== false;
+    const plateScale = THREE.MathUtils.clamp(Number(ps.bikePlateScale) || 1.0, 0.55, 1.40);
+    const scaleZ = THREE.MathUtils.clamp(plateScale, 0.78, 1.20);
 
     brtaPlateRearMount.position.set(px, py, pz);
     brtaPlateRearMount.rotation.order = 'YXZ';
@@ -11405,7 +11473,15 @@ export function createDrivableCar(scene, manager, config) {
     brtaPlateRearMount.rotation.x = tiltRad;
     brtaPlateRearMount.visible = showRear;
 
+    if (brtaPlateRear?.group) {
+      brtaPlateRear.group.scale.set(plateScale, plateScale, scaleZ);
+    }
+    if (brtaPlateFront?.group) {
+      brtaPlateFront.group.scale.set(plateScale, plateScale, scaleZ);
+    }
     if (bikeTailTidyBracket) {
+      const bracketScale = THREE.MathUtils.clamp(plateScale, 0.62, 1.28);
+      bikeTailTidyBracket.scale.set(bracketScale, bracketScale, 1);
       bikeTailTidyBracket.visible = showRear && mode === 'tail_tidy';
     }
   }
@@ -11562,6 +11638,16 @@ export function createDrivableCar(scene, manager, config) {
     if (patch.lang && patch.lang !== prev.lang) {
       if (patch.line1 === undefined) next.line1 = convertPlateTextLang(next.line1, patch.lang);
       if (patch.line2 === undefined) next.line2 = convertPlateTextLang(next.line2, patch.lang);
+    }
+    if (next.bikePlateScale !== undefined) {
+      next.bikePlateScale = Number.isFinite(Number(next.bikePlateScale))
+        ? THREE.MathUtils.clamp(Number(next.bikePlateScale), 0.55, 1.40)
+        : 1.0;
+    }
+    if (next.plateTextScale !== undefined) {
+      next.plateTextScale = Number.isFinite(Number(next.plateTextScale))
+        ? THREE.MathUtils.clamp(Number(next.plateTextScale), 0.55, 1.45)
+        : 1.0;
     }
     state.garageMods.plateSpec = next;
     state.garageMods.plateStyle = next.mode === 'blank' ? 'blank' : (next.theme || 'brta_white');

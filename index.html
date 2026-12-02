@@ -896,7 +896,7 @@
 
           <div id="garage-bike-plate-setup" class="garage-bike-plate-setup hidden">
             <div class="garage-sub-label" style="display:flex;justify-content:space-between;align-items:center;">
-              <span>🏍️ TAIL-TIDY &amp; REAR SETUP (ছোট মাডগার্ড)</span>
+              <span>🏍️ PLATE SIZE &amp; TAIL-TIDY (সাইজ ও সেটআপ)</span>
               <button type="button" id="garage-bike-setup-reset" class="garage-mini-link">Reset Auto</button>
             </div>
             <div id="garage-bike-plate-badge" class="garage-bike-mount-note">স্টক মাডগার্ড সেটআপ চালু আছে</div>
@@ -907,6 +907,16 @@
               <button type="button" class="garage-chip" data-bike-mount="swingarm">Hugger</button>
             </div>
             <div class="garage-slider-grid">
+              <label class="garage-slider-row">
+                <span>Plate (সাইজ)</span>
+                <input id="garage-plate-size" type="range" min="0.60" max="1.35" step="0.05" value="1.00" />
+                <em id="garage-plate-size-val">100%</em>
+              </label>
+              <label class="garage-slider-row">
+                <span>Text (লেখা)</span>
+                <input id="garage-plate-text-size" type="range" min="0.60" max="1.35" step="0.05" value="1.00" />
+                <em id="garage-plate-text-size-val">100%</em>
+              </label>
               <label class="garage-slider-row">
                 <span>Tilt (হেলানো)</span>
                 <input id="garage-plate-tilt" type="range" min="-55" max="10" step="1" value="-18" />

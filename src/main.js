@@ -588,6 +588,10 @@ const garagePlateOffsetYEl = document.querySelector('#garage-plate-offset-y');
 const garagePlateOffsetYValEl = document.querySelector('#garage-plate-offset-y-val');
 const garagePlateOffsetZEl = document.querySelector('#garage-plate-offset-z');
 const garagePlateOffsetZValEl = document.querySelector('#garage-plate-offset-z-val');
+const garagePlateSizeEl = document.querySelector('#garage-plate-size');
+const garagePlateSizeValEl = document.querySelector('#garage-plate-size-val');
+const garagePlateTextSizeEl = document.querySelector('#garage-plate-text-size');
+const garagePlateTextSizeValEl = document.querySelector('#garage-plate-text-size-val');
 let garagePlateDraft = null;
 let garagePlateActiveLine = 1;
 let garagePlateKbOpen = false;
@@ -754,13 +758,20 @@ function syncPlatePreviewBadge(spec) {
     garagePlateStatusBadgeEl.textContent = isBlank ? 'BLANK WHITE' : 'CUSTOM 3D';
   }
   if (garagePlatePreviewL1El && garagePlatePreviewL2El) {
+    const tScale = Math.max(0.6, Math.min(1.35, Number(spec.plateTextScale) || 1.0));
     if (isBlank) {
+      garagePlatePreviewL1El.style.fontSize = '';
+      garagePlatePreviewL2El.style.fontSize = '';
       garagePlatePreviewL1El.textContent = 'সাদা ব্ল্যাঙ্ক (ক্লিক করে লিখুন)';
       garagePlatePreviewL2El.textContent = 'নিজের নাম বা নম্বর বসান';
     } else if (l1 && l2) {
+      garagePlatePreviewL1El.style.fontSize = `${Math.round(16 * tScale)}px`;
+      garagePlatePreviewL2El.style.fontSize = `${Math.round(21 * tScale)}px`;
       garagePlatePreviewL1El.textContent = l1;
       garagePlatePreviewL2El.textContent = l2;
     } else {
+      garagePlatePreviewL1El.style.fontSize = '';
+      garagePlatePreviewL2El.style.fontSize = `${Math.round(21 * tScale)}px`;
       garagePlatePreviewL1El.textContent = '';
       garagePlatePreviewL2El.textContent = l1 || l2 || '';
     }
@@ -899,6 +910,12 @@ function syncGarageShopUI() {
     garageBikeMountRowEl?.querySelectorAll('[data-bike-mount]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.bikeMount === (livePs.bikeMountMode || 'auto'));
     });
+    const sizeVal = Number.isFinite(livePs.bikePlateScale) ? livePs.bikePlateScale : 1.0;
+    if (garagePlateSizeEl && document.activeElement !== garagePlateSizeEl) garagePlateSizeEl.value = sizeVal.toFixed(2);
+    if (garagePlateSizeValEl) garagePlateSizeValEl.textContent = `${Math.round(sizeVal * 100)}%`;
+    const textSizeVal = Number.isFinite(livePs.plateTextScale) ? livePs.plateTextScale : 1.0;
+    if (garagePlateTextSizeEl && document.activeElement !== garagePlateTextSizeEl) garagePlateTextSizeEl.value = textSizeVal.toFixed(2);
+    if (garagePlateTextSizeValEl) garagePlateTextSizeValEl.textContent = `${Math.round(textSizeVal * 100)}%`;
     const resolvedDefTilt = st.bikeResolvedMountMode === 'tail_tidy' ? -32 : (st.bikeResolvedMountMode === 'swingarm' ? -13 : -18);
     const tiltVal = Number.isFinite(livePs.bikeTiltDeg) ? Math.round(livePs.bikeTiltDeg) : resolvedDefTilt;
     if (garagePlateTiltEl && document.activeElement !== garagePlateTiltEl) garagePlateTiltEl.value = String(tiltVal);
@@ -1132,6 +1149,9 @@ const commitLivePlateText = (draft) => {
   const hasText = Boolean(String(draft.line1 || '').trim() || String(draft.line2 || '').trim());
   draft.mode = hasText ? 'custom' : 'blank';
   if (!draft.theme || draft.theme === 'blank') draft.theme = 'brta_white';
+  const curPs = garageShopCar.getGarageModState?.()?.plateSpec;
+  if (curPs && Number.isFinite(curPs.plateTextScale)) draft.plateTextScale = curPs.plateTextScale;
+  if (curPs && Number.isFinite(curPs.bikePlateScale)) draft.bikePlateScale = curPs.bikePlateScale;
   garageShopCar.applyCustomPlate?.({
     mode: draft.mode,
     lang: draft.lang || 'bn',
@@ -1351,6 +1371,22 @@ garageBikeMountRowEl?.addEventListener('click', (e) => {
   syncGarageShopUI();
 });
 
+garagePlateSizeEl?.addEventListener('input', (e) => {
+  if (!garageShopCar) return;
+  const val = Number(e.target.value);
+  if (garagePlateDraft) garagePlateDraft.bikePlateScale = val;
+  garageShopCar.applyCustomPlate?.({ bikePlateScale: val });
+  focusGarageCam('plateRear');
+  syncGarageShopUI();
+});
+garagePlateTextSizeEl?.addEventListener('input', (e) => {
+  if (!garageShopCar) return;
+  const val = Number(e.target.value);
+  if (garagePlateDraft) garagePlateDraft.plateTextScale = val;
+  garageShopCar.applyCustomPlate?.({ plateTextScale: val });
+  focusGarageCam('plateRear');
+  syncGarageShopUI();
+});
 garagePlateTiltEl?.addEventListener('input', (e) => {
   if (!garageShopCar) return;
   garageShopCar.applyCustomPlate?.({ bikeTiltDeg: Number(e.target.value) });
@@ -1371,7 +1407,18 @@ garagePlateOffsetZEl?.addEventListener('input', (e) => {
 });
 garageBikeSetupResetBtn?.addEventListener('click', () => {
   if (!garageShopCar) return;
-  garageShopCar.applyCustomPlate?.({ bikeMountMode: 'auto', bikeTiltDeg: null, bikeOffsetY: 0, bikeOffsetZ: 0 });
+  if (garagePlateDraft) {
+    garagePlateDraft.bikePlateScale = 1.0;
+    garagePlateDraft.plateTextScale = 1.0;
+  }
+  garageShopCar.applyCustomPlate?.({
+    bikeMountMode: 'auto',
+    bikeTiltDeg: null,
+    bikeOffsetY: 0,
+    bikeOffsetZ: 0,
+    bikePlateScale: 1.0,
+    plateTextScale: 1.0,
+  });
   banglaGarage?.playRepairSfx?.();
   focusGarageCam('plateRear', true);
   syncGarageShopUI();
@@ -2525,13 +2572,13 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
   const isWalkingMove = horizontalVelocity.lengthSq() > 0.01 || Math.abs(verticalVelocity) > 0.05;
   const isMovingNow = isActivelyDriving || isWalkingMove || forceDynamic;
 
-  const moveThresh = isActivelyDriving ? 0.001 : (quality === 'ultra' ? 0.25 : 0.45);
+  const moveThresh = isActivelyDriving ? 0.08 : (quality === 'ultra' ? 0.25 : 0.45);
   const anchorMoved = Math.abs(snapX - lastSunAnchorX) > moveThresh || Math.abs(snapZ - lastSunAnchorZ) > moveThresh;
   const shadowCadenceMs = isActivelyDriving
-    ? ((quality === 'ultra' || quality === 'high') ? 14 : (quality === 'medium' ? 24 : 40))
+    ? (quality === 'ultra' ? 24 : (quality === 'high' ? 32 : (quality === 'medium' ? 38 : 48)))
     : (isMovingNow
-      ? ((quality === 'ultra' || quality === 'high') ? 16 : (quality === 'medium' ? 32 : 85))
-      : (quality === 'ultra' ? 240 : (quality === 'high' ? 260 : (quality === 'medium' ? 300 : 99999))));
+      ? (quality === 'ultra' ? 28 : (quality === 'high' ? 32 : (quality === 'medium' ? 44 : 85)))
+      : (quality === 'ultra' ? 380 : (quality === 'high' ? 460 : (quality === 'medium' ? 540 : 99999))));
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
 
   if (lastShadowUpdateAt === 0 || (anchorMoved && elapsedSinceShadow >= shadowCadenceMs) || (isActivelyDriving && elapsedSinceShadow >= shadowCadenceMs)) {
@@ -2545,7 +2592,7 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
     return;
   }
 
-  const idleFoliageCadence = quality === 'low' ? 99999 : 200;
+  const idleFoliageCadence = quality === 'low' ? 99999 : 460;
   if ((forceDynamic && elapsedSinceShadow >= shadowCadenceMs) || elapsedSinceShadow >= idleFoliageCadence) {
     renderer.shadowMap.needsUpdate = true;
     lastShadowUpdateAt = nowPerf;
@@ -4856,6 +4903,40 @@ async function initialize() {
   loading.classList.add('complete');
   header?.classList.toggle('hidden', !inStudio);
   setTimeout(() => loading.classList.add('hidden'), 880);
+
+  // Non-blocking background GPU upload of all landmark/building textures (prevents teleport & approach hitches!)
+  if (typeof renderer.initTexture === 'function' && !softwareRendererDetected) {
+    const prewarmQueue = [];
+    const prewarmSeen = new Set();
+    scene.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const mList = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of mList) {
+        if (!mat) continue;
+        for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap, mat.alphaMap]) {
+          if (t && t.isTexture && !prewarmSeen.has(t)) {
+            prewarmSeen.add(t);
+            prewarmQueue.push(t);
+          }
+        }
+      }
+    });
+    let pwIdx = 0;
+    const warmNextBatch = () => {
+      if (document.hidden) {
+        setTimeout(warmNextBatch, 250);
+        return;
+      }
+      const end = Math.min(pwIdx + 2, prewarmQueue.length);
+      for (; pwIdx < end; pwIdx++) {
+        try { renderer.initTexture(prewarmQueue[pwIdx]); } catch {}
+      }
+      if (pwIdx < prewarmQueue.length) {
+        setTimeout(() => requestAnimationFrame(warmNextBatch), 24);
+      }
+    };
+    setTimeout(() => requestAnimationFrame(warmNextBatch), 1200);
+  }
 }
 
 function setStudioCameraPreset(preset) {
@@ -5192,8 +5273,8 @@ function syncSceneVisibility(force = false) {
     }
   }
   const parkedCarVisSq = (quality === 'ultra' ? (isDrivingNow ? 105 : 130) : (isDrivingNow ? 68 : 92)) ** 2;
-  const realShadowSq = (quality === 'ultra' ? 30 : (quality === 'high' ? 22 : 12)) ** 2;
-  const proxyShadowSq = (quality === 'ultra' ? 48 : (quality === 'high' ? 34 : 18)) ** 2;
+  const realShadowSq = (quality === 'ultra' ? 24 : (quality === 'high' ? 14 : 9)) ** 2;
+  const proxyShadowSq = (quality === 'ultra' ? 48 : (quality === 'high' ? 36 : 20)) ** 2;
   for (let i = 0; i < cars.length; i++) {
     const c = cars[i];
     if (!c) continue;
@@ -5222,8 +5303,11 @@ function syncSceneVisibility(force = false) {
   return lastVisSyncResult;
 }
 
+let lastWarpAt = 0;
 function warpToLandmark(lm, lockControls = false) {
   if (!lm) return;
+  lastWarpAt = performance.now();
+  lowFpsStreak = 0;
   const activeCar = getDrivingCar();
   if (sittingState.active) standUpFromSeat();
   liftKeypadOpen = false;
@@ -8272,12 +8356,13 @@ function animate() {
       cornerFpsEl.classList.toggle('fps-mid', currentFps >= 35 && currentFps < 50);
       cornerFpsEl.classList.toggle('fps-low', currentFps < 35);
     }
-    // Smooth GPU/UI perf adaptation ONLY when user has NOT manually locked quality & after shader warmup
+    // Smooth GPU/UI perf adaptation ONLY when user has NOT manually locked quality & after shader warmup + deferred fleet load
     const manualQualityLock = Boolean(localStorage.getItem('taltola_quality_manual'));
-    if (ready && !inStudio && !manualQualityLock && elapsed > 2.5) {
-      if (currentFps < 30 && quality !== 'low') {
+    const allStarterVehsLoaded = cars.length === 0 || cars.every((c) => c?.state?.loaded !== false);
+    if (ready && !inStudio && !manualQualityLock && elapsed > 8.0 && (now - lastWarpAt) > 4000 && allStarterVehsLoaded) {
+      if (currentFps < 26 && quality !== 'low') {
         lowFpsStreak++;
-        if (lowFpsStreak >= 4) {
+        if (lowFpsStreak >= 8) {
           const nextQ = quality === 'ultra' ? 'high' : (quality === 'high' ? 'medium' : 'low');
           if (nextQ === 'low') {
             softwareRendererDetected = true;
@@ -8287,9 +8372,9 @@ function animate() {
           lowFpsStreak = 0;
         }
       } else if (quality === 'low' && !ultraFastMode && softwareRendererDetected) {
-        if (currentFps < 20) {
+        if (currentFps < 18) {
           lowFpsStreak++;
-          if (lowFpsStreak >= 4) {
+          if (lowFpsStreak >= 8) {
             setUltraFastPerf(true);
           }
         } else {
