@@ -62,15 +62,37 @@ function clipRoadSouth(road, maxZ = 766) {
 }
 
 // 1) Strip 280+ narrow interior alleys & cut dangling southern roads past the Rupsha Express Highway
+function trimWestOfClamp(road, minX = -765) {
+  const out = [];
+  for (let i = 0; i < road.p.length; i += 2) {
+    if (road.p[i] < minX && road.p[i + 1] <= -980) continue;
+    out.push(road.p[i], road.p[i + 1]);
+  }
+  return out.length >= 4 ? { ...road, p: out } : null;
+}
+
 const curatedRoads = [];
 for (const r of d.roads) {
   if (!r.p || r.p.length < 4) continue;
   // Drop southern Khulna-Mongla road stub far outside the bridge/expressway ring
   if (r.n === 'Khulna - Mongla Road') continue;
+  // Remove clamped OSM stubs inside Khulna New Market District where we build exact avenues
+  if (r.n === 'Jessore Rd' && r.p[0] <= -790) continue;
+  if (r.n === 'Khan Jahan Ali Road' && r.p[0] === -840) {
+    const cleanKhan = r.p.filter((_, idx) => idx === 0 || idx === 1 ? false : true);
+    curatedRoads.push({ ...r, p: [-840, -1012, ...r.p.slice(4)] });
+    continue;
+  }
 
   if (r.t <= 2) {
     if (r.n === 'Shipyard Road') {
       curatedRoads.push(clipRoadSouth(r, 764));
+    } else if (r.n === 'Jessore Road' && r.p[r.p.length - 1] <= -990) {
+      const trimmed = trimWestOfClamp(r, -770);
+      if (trimmed) curatedRoads.push(clipRoadSouth(trimmed, 770));
+    } else if (!r.n && r.t === 2 && r.p[0] === -840 && r.p[1] === -1000) {
+      const trimmed = trimWestOfClamp(r, -730);
+      if (trimmed) curatedRoads.push(clipRoadSouth(trimmed, 770));
     } else {
       curatedRoads.push(clipRoadSouth(r, 770));
     }
@@ -133,7 +155,7 @@ const NEW_MAIN_ROADS = [
     t: 0,
     w: 13.0,
     n: 'Jessore Road (Shib Bari More – New Market)',
-    p: [-855, -765, -870, -890, -885, -1015],
+    p: [-855, -765, -870, -890, -885, -1012],
   },
   {
     t: 0,
@@ -151,7 +173,31 @@ const NEW_MAIN_ROADS = [
     t: 1,
     w: 11.4,
     n: 'Sonadanga – New Market Bypass',
-    p: [-1120, -565, -1075, -810, -975, -1015, -885, -1015],
+    p: [-1120, -565, -1075, -810, -964, -900, -964, -1012],
+  },
+  {
+    t: 0,
+    w: 12.4,
+    n: 'New Market Road South (Gate 1 – SW Mor – Baitun Noor)',
+    p: [-964, -1012, -885, -1012, -840, -1012, -810, -1012],
+  },
+  {
+    t: 0,
+    w: 12.2,
+    n: 'KDA Approach Road (Khulna New Market West)',
+    p: [-964, -1012, -964, -1090, -964, -1168],
+  },
+  {
+    t: 1,
+    w: 10.6,
+    n: 'New Market – Boyra Link Road (Kacha Bazar North)',
+    p: [-964, -1168, -885, -1168, -810, -1168],
+  },
+  {
+    t: 0,
+    w: 11.8,
+    n: 'Upper Jessore Road (New Market East – Baitun Noor)',
+    p: [-810, -1168, -810, -1090, -810, -1012],
   },
   {
     t: 1,
@@ -169,7 +215,7 @@ const NEW_MAIN_ROADS = [
     t: 1,
     w: 10.6,
     n: 'New Market Ring Road East',
-    p: [-885, -1015, -802, -1015, -765, -955, -677, -967],
+    p: [-810, -1012, -765, -955, -677, -967],
   },
   {
     t: 2,
@@ -194,7 +240,7 @@ for (const nr of NEW_MAIN_ROADS) {
 d.roads = curatedRoads;
 
 // 3) Tight compact bounds: Stops at New Market (North), Zero Point (SW), and Bridge/East Rupsha (East)
-d.meta.bounds = [-1220, 2060, -1120, 860];
+d.meta.bounds = [-1220, 2060, -1210, 860];
 
 // Helper segment distance
 const roadSegs = [];
@@ -265,7 +311,7 @@ const BRIDGE_CLEAR_SEGS = [
 
 const EXCLUDE_ZONES = [
   [-855, -765, 54],    // Shib Bari More
-  [-885, -1068, 76],   // Khulna New Market + Baitun Noor Mosque
+  [-885, -1082, 138],  // Khulna New Market 1:1 District + Baitun Noor Mosque + Eden Plaza + Kacha Bazar + Towers
   [-792, -485, 42],    // Khulna City Medical College Hospital
   [-978, -565, 34],    // BSN Petrol Pump Majid Sarani
   [982, 598, 34],      // BSN Petrol Pump Rupsha Approach
@@ -384,14 +430,14 @@ const EXTRA_LANDMARKS = [
   {
     id: 'khulna_new_market',
     n: '🛍️ Khulna New Market · খুলনা নিউ মার্কেট',
-    bn: 'খুলনা নিউ মার্কেট (শিববাড়ী–বয়রা মেইন রোড)',
+    bn: 'খুলনা নিউ মার্কেট, বায়তুন নূর মসজিদ ও আড়ং কমপ্লেক্স',
     c: 'hero',
     x: -885,
-    z: -1068,
+    z: -1082,
     spawnX: -885,
-    spawnZ: -1012,
+    spawnZ: -1011,
     lookX: -885,
-    lookZ: -1068,
+    lookZ: -1082,
   },
   {
     id: 'shib_bari_more',

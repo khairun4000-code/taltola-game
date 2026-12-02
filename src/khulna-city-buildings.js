@@ -949,9 +949,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     if ((x + 716.8) ** 2 + (z + 291.8) ** 2 < (112 + pad) ** 2) return true;
     // 9. Satrasta More
     if ((x + 920.0) ** 2 + (z + 292.0) ** 2 < (112 + pad) ** 2) return true;
-    // 9b. Shib Bari More, Khulna New Market (+ Baitun Noor Mosque), Khulna City Hospital & BSN Petrol Pumps
+    // 9b. Shib Bari More, Khulna New Market 1:1 District (+ Baitun Noor Mosque & Eden Plaza), Khulna City Hospital & BSN Petrol Pumps
     if ((x + 855.0) ** 2 + (z + 765.0) ** 2 < (54 + pad) ** 2) return true;
-    if ((x + 885.0) ** 2 + (z + 1068.0) ** 2 < (76 + pad) ** 2) return true;
+    if ((x + 885.0) ** 2 + (z + 1082.0) ** 2 < (138 + pad) ** 2) return true;
     if ((x + 792.0) ** 2 + (z + 485.0) ** 2 < (42 + pad) ** 2) return true;
     if ((x + 978.0) ** 2 + (z + 565.0) ** 2 < (28 + pad) ** 2) return true;
     if ((x - 982.0) ** 2 + (z - 598.0) ** 2 < (28 + pad) ** 2) return true;

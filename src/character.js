@@ -2354,19 +2354,26 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     root.updateMatrixWorld(true);
 
     // 3. Seat hips squarely inside the motorcycle saddle (hugging tank cleanly behind POV camera!)
-    ikTarget.copy(a.seat).addScaledVector(ikFwd, -0.012);
-    ikTarget.y -= 0.018 + 0.020 * idleFootDownBlend + 0.030 * reverseWalkBlend;
+    // On tall dirt/enduro bikes when stopped, shift slightly onto left cheek so left boot reaches ground naturally without hovering.
+    const groundY = typeof bike.groundY === 'number' ? bike.groundY : Math.max(0, a.seat.y - 1.00);
+    const tallSeatExcess = Math.max(0, (a.seat.y - groundY) - 0.955);
+    const idleCheekShift = tallSeatExcess > 0 ? Math.min(0.060, tallSeatExcess * 1.05) * idleFootDownBlend : 0;
+    const idleCheekDrop = tallSeatExcess > 0 ? Math.min(0.075, tallSeatExcess * 1.15) * idleFootDownBlend : 0;
+    const revCheekDrop = tallSeatExcess > 0 ? Math.min(0.065, tallSeatExcess * 0.95) * reverseWalkBlend : 0;
+    ikTarget.copy(a.seat).addScaledVector(ikFwd, -0.012).addScaledVector(ikRight, idleCheekShift);
+    ikTarget.y -= 0.018 + 0.020 * idleFootDownBlend + idleCheekDrop + 0.030 * reverseWalkBlend + revCheekDrop;
     alignHipsToWorldPoint(ikTarget);
 
     // 4. 2-Bone IK: GTA V two-foot alternating reverse duck-walk OR idle left-foot-down OR both boots hugging tank & planted on footpegs!
-    const groundY = typeof bike.groundY === 'number' ? bike.groundY : Math.max(0, a.seat.y - 1.00);
     if (reverseWalkBlend > 0.005) {
       const phL = reverseWalkPhase;
       const phR = reverseWalkPhase + Math.PI;
       const strideL = Math.sin(phL) * 0.22;
       const liftL = Math.max(0, Math.cos(phL)) * 0.09;
-      _idleFootL.copy(a.seat).addScaledVector(ikRight, 0.36).addScaledVector(ikFwd, 0.14 + strideL);
-      _idleFootL.y = groundY + 0.105 + liftL;
+      const revFootOut = tallSeatExcess > 0 ? 0.30 : 0.36;
+      const revBaseY = tallSeatExcess > 0 ? (groundY + 0.125) : (groundY + 0.105);
+      _idleFootL.copy(a.seat).addScaledVector(ikRight, revFootOut).addScaledVector(ikFwd, 0.14 + strideL);
+      _idleFootL.y = revBaseY + liftL;
       _blendFootL.lerpVectors(a.footL, _idleFootL, reverseWalkBlend);
       ikPole.copy(a.seat).addScaledVector(ikFwd, 0.48 + strideL * 0.45).addScaledVector(ikRight, 0.36);
       ikPole.y -= 0.08;
@@ -2374,19 +2381,25 @@ export function createPlayerCharacter(scene, manager, options = {}) {
 
       const strideR = Math.sin(phR) * 0.22;
       const liftR = Math.max(0, Math.cos(phR)) * 0.09;
-      _idleFootR.copy(a.seat).addScaledVector(ikRight, -0.36).addScaledVector(ikFwd, 0.14 + strideR);
-      _idleFootR.y = groundY + 0.105 + liftR;
+      _idleFootR.copy(a.seat).addScaledVector(ikRight, -revFootOut).addScaledVector(ikFwd, 0.14 + strideR);
+      _idleFootR.y = revBaseY + liftR;
       _blendFootR.lerpVectors(a.footR, _idleFootR, reverseWalkBlend);
       ikPole.copy(a.seat).addScaledVector(ikFwd, 0.48 + strideR * 0.45).addScaledVector(ikRight, -0.36);
       ikPole.y -= 0.08;
       solveTwoBoneIK(rightUpLeg, rightLeg, rightFoot, _blendFootR, ikPole);
     } else {
       if (idleFootDownBlend > 0.005) {
-        _idleFootL.copy(a.seat).addScaledVector(ikRight, 0.36).addScaledVector(ikFwd, 0.16);
-        _idleFootL.y = groundY + 0.105;
+        const idleFootOut = tallSeatExcess > 0 ? 0.28 : 0.36;
+        const idleFootAnkleY = tallSeatExcess > 0 ? groundY + 0.125 : groundY + 0.105;
+        _idleFootL.copy(a.seat).addScaledVector(ikRight, idleFootOut).addScaledVector(ikFwd, 0.14);
+        _idleFootL.y = idleFootAnkleY;
         _blendFootL.lerpVectors(a.footL, _idleFootL, idleFootDownBlend);
-        ikPole.copy(a.seat).addScaledVector(ikFwd, THREE.MathUtils.lerp(0.56, 0.48, idleFootDownBlend)).addScaledVector(_bikeBankLeft, THREE.MathUtils.lerp(0.20, 0.36, idleFootDownBlend)).addScaledVector(_bikeBankUp, THREE.MathUtils.lerp(0.05, -0.09, idleFootDownBlend));
+        ikPole.copy(a.seat).addScaledVector(ikFwd, THREE.MathUtils.lerp(0.56, 0.48, idleFootDownBlend)).addScaledVector(_bikeBankLeft, THREE.MathUtils.lerp(0.20, 0.34, idleFootDownBlend)).addScaledVector(_bikeBankUp, THREE.MathUtils.lerp(0.05, -0.09, idleFootDownBlend));
         solveTwoBoneIK(leftUpLeg, leftLeg, leftFoot, _blendFootL, ikPole);
+        if (leftToe) {
+          _footFwdTgt.copy(_blendFootL).addScaledVector(ikFwd, 0.16).addScaledVector(_bikeBankUp, -0.05);
+          aimBoneTowardWorldPoint(leftFoot, leftToe, _footFwdTgt, 0.65);
+        }
       } else {
         ikPole.copy(a.seat).addScaledVector(ikFwd, 0.56).addScaledVector(_bikeBankLeft, 0.20).addScaledVector(_bikeBankUp, 0.05);
         solveTwoBoneIK(leftUpLeg, leftLeg, leftFoot, a.footL, ikPole);

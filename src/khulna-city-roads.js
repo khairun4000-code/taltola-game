@@ -603,7 +603,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if ((x + 716.8) ** 2 + (z + 291.8) ** 2 < 92 * 92) return true;
     if ((x + 920.0) ** 2 + (z + 292.0) ** 2 < 92 * 92) return true;
     if ((x + 855.0) ** 2 + (z + 765.0) ** 2 < 22 * 22) return true; // Shib Bari More Roundabout
-    if (x >= -928 && x <= -844 && z >= -1104 && z <= -1034) return true; // Khulna New Market Courtyard & Baitun Noor Mosque
+    if (x >= -1018 && x <= -746 && z >= -1208 && z <= -966) return true; // Khulna New Market 1:1 District (custom hex sidewalks & curbs!)
     if (x >= -812 && x <= -772 && z >= -504 && z <= -466) return true; // Khulna City Medical College Hospital
     if ((x + 1077.5) ** 2 + (z - 290.0) ** 2 < 24 * 24) return true; // Gollamari Twin Steel Arch Bridge over Mayur Canal
     if ((x + 978) ** 2 + (z + 565) ** 2 < 14 * 14) return true; // BSN Petrol Pump West
@@ -765,7 +765,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
       // Smooth circular pitch-asphalt junction apron so crossing centerlines blend cleanly like real Khulna more/junctions!
       const rad = node.maxHalfW * 1.12;
-      const ay = -0.0002;
+      const ay = 0.0042;
       const segs = 14;
       const centerIdx = aBase;
       apronPos.push(node.x, ay, node.z);
@@ -802,14 +802,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             const off = (k - (stripeCount - 1) * 0.5) * 0.92;
             zBase = pushFlatQuad(
               zebraPos, zebraNorm, zebraUv, zebraIdx, zBase,
-              zx + perpX * off, zz + perpZ * off, 0.0025,
+              zx + perpX * off, zz + perpZ * off, 0.0055,
               0.46, 2.35, yaw
             );
           }
           // White stop bar 2.1m before zebra crosswalk
           zBase = pushFlatQuad(
             zebraPos, zebraNorm, zebraUv, zebraIdx, zBase,
-            zx - dirX * 2.1, zz - dirZ * 2.1, 0.0025,
+            zx - dirX * 2.1, zz - dirZ * 2.1, 0.0055,
             roadW * 0.46, 0.34, yaw
           );
         }
@@ -1154,7 +1154,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     const isNearCrossStreetOrJunction = (px, pz, selfYaw) => {
       if (px > 955) return true; // Keep Rupsha Ferry & Rupsha Bridge climb approach open!
       if ((px + 855) ** 2 + (pz + 765) ** 2 < 22 * 22) return true; // Shib Bari More Roundabout
-      if ((px + 885) ** 2 + (pz + 1015) ** 2 < 22 * 22) return true; // Khulna New Market front
+      if ((px + 885) ** 2 + (pz + 1012) ** 2 < 22 * 22) return true; // Khulna New Market Gate 1 front
+      if ((px + 964) ** 2 + (pz + 1012) ** 2 < 24 * 24) return true; // Khulna New Market SW Roundabout
+      if ((px + 810) ** 2 + (pz + 1012) ** 2 < 20 * 20) return true; // Khulna New Market SE Baitun Noor Junction
       if ((px + 835) ** 2 + (pz + 485) ** 2 < 16 * 16) return true; // Khulna City Hospital ambulance entry
       if ((px + 938) ** 2 + (pz + 565) ** 2 < 16 * 16) return true; // BSN Petrol Pump West entry
       if ((px + 1140) ** 2 + (pz - 774) ** 2 < 24 * 24) return true; // Zero Point Roundabout

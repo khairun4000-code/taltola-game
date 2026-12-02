@@ -5268,6 +5268,11 @@ function warpToLandmark(lm, lockControls = false) {
     sz = -520.2;
     lx = 40.0;
     lz = -548.0;
+  } else if (lm.id === 'khulna_new_market') {
+    sx = -885.0;
+    sz = -1011.0;
+    lx = -885.0;
+    lz = -1082.0;
   } else if (lm.id === 'rupsha_bridge') {
     sx = 1110.0;
     sz = 758.0;
@@ -5351,7 +5356,7 @@ function warpToLandmark(lm, lockControls = false) {
       if (hasOpt) spawnSelect.value = lm.id;
     }
     lastZoneText = null;
-    lastPromptText = null;
+    lastPromptText = '__refresh__';
     updateHUDPrompt();
     if (khulnaMapUI) {
       const info = environment?.city?.findNearestRoadAndDistrict?.(bestX, bestZ);
@@ -5418,7 +5423,7 @@ function warpToLandmark(lm, lockControls = false) {
     if (hasOpt) spawnSelect.value = lm.id;
   }
   lastZoneText = null;
-  lastPromptText = null;
+  lastPromptText = '__refresh__';
   updateHUDPrompt();
   if (khulnaMapUI) {
     const info = environment?.city?.findNearestRoadAndDistrict?.(playerPos.x, playerPos.z);

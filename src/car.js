@@ -1745,7 +1745,7 @@ export const CAR_FLEET_CONFIGS = [
     isBMW: false,
     isBike: true,
     nativeBikeLights: true,
-    bikeSportLean: true,
+    bikeSportLean: false,
     bikeSplitMergedWheels: false,
     bikeSplitProfile: 'ktm_dirt',
     bikeWheelNodes: {
@@ -1756,17 +1756,17 @@ export const CAR_FLEET_CONFIGS = [
     bikeAttachSteerExtraToAssembly: true,
     bikeFrontSteerBounds: { minHandleY: 99, minHandleZ: 99, maxHandleZ: -99, minForkZ: 99, centerForkZ: 99 },
     bikeRig: {
-      seat: [0, 0.90, -0.22],
-      footL: [0.21, 0.40, -0.15],
-      footR: [-0.21, 0.40, -0.15],
+      seat: [0, 1.01, -0.18],
+      footL: [0.205, 0.468, -0.172],
+      footR: [-0.205, 0.468, -0.172],
       steerPivot: [0, 1.01, 0.34],
-      gripL: [0.330, 0.164, -0.031],
-      gripR: [-0.329, 0.163, -0.026],
+      gripL: [0.305, 0.184, -0.104],
+      gripR: [-0.305, 0.183, -0.102],
       headlight: { pos: [0.002, 1.025, 0.465], width: 0.13, height: 0.11, beamZ: 0.05, nativeExternalLens: true },
       taillight: { pos: [0.005, 0.986, -0.917], width: 0.055, height: 0.025, nativeExternalLens: true },
       dash: [0.002, 1.12, 0.38],
-      povEye: [0, 1.38, -0.10],
-      povLook: [0, 0.98, 1.38],
+      povEye: [0, 1.54, -0.02],
+      povLook: [0, 1.06, 1.38],
     },
     gearCount: 6,
     soundProfile: 'bike_dirt',
@@ -5546,10 +5546,6 @@ export function createDrivableCar(scene, manager, config) {
     const next = THREE.MathUtils.clamp(Number(val) || 0, 0, 1);
     const prev = state.kickstandDeploy;
     state.kickstandDeploy = next;
-    if (!state.driving && next > 0.01) {
-      state.steerAngle *= (1 - Math.min(1, next * 0.45));
-      if (next > 0.98) state.steerAngle = 0;
-    }
     if (playSound && Math.abs(next - prev) > 0.01) {
       playKickstandSound(next > prev);
     }
@@ -10578,9 +10574,10 @@ export function createDrivableCar(scene, manager, config) {
     state.rideSeat = 'driver';
     if (state.hasKickstand) {
       state.kickstandDeploy = 1.0;
-      state.steerAngle = 0;
+      // Preserve parked handlebar & front wheel steering angle instead of snapping back to 0 on dismount
       state.dynRoll = 0;
       state.dynRollVel = 0;
+      state.roll = state.terrainRoll;
     }
     syncInteriorVisibility();
     syncPoliceStrobes();
@@ -10720,11 +10717,6 @@ export function createDrivableCar(scene, manager, config) {
         moved = true;
       } else if (state.speed !== 0) {
         state.speed = 0;
-        moved = true;
-      }
-      if (state.hasKickstand && !isPassengerSitting && Math.abs(state.steerAngle) > 0.0005) {
-        state.steerAngle = THREE.MathUtils.lerp(state.steerAngle, 0, Math.min(1, dt * 10.0));
-        if (Math.abs(state.steerAngle) < 0.001) state.steerAngle = 0;
         moved = true;
       }
       if (!state.grounded || Math.abs(state.suspHeave) > 0.001 || Math.abs(state.dynPitch) > 0.001 || Math.abs(state.dynRoll) > 0.001 || Math.abs(state.frontSuspOffset) > 0.0005 || Math.abs(state.rearSuspOffset) > 0.0005 || Math.abs(state.riderSag || 0) > 0.0005) {
@@ -10880,7 +10872,10 @@ export function createDrivableCar(scene, manager, config) {
     const absSpd = Math.abs(state.speed);
     const maxSteer = THREE.MathUtils.lerp(0.56, 0.19, Math.min(1, absSpd / 32));
     const steerResp = steerInput !== 0 ? (config.isBMW ? 11.5 : 8.8) : (6.5 + Math.min(8.0, absSpd * 0.45));
-    state.steerAngle = THREE.MathUtils.lerp(state.steerAngle, steerInput * maxSteer, Math.min(1, dt * steerResp));
+    // Keep turned handlebar & front wheel in place when stopped on two-wheelers; self-center only when rolling
+    if (!(state.hasKickstand && steerInput === 0 && absSpd <= 0.45)) {
+      state.steerAngle = THREE.MathUtils.lerp(state.steerAngle, steerInput * maxSteer, Math.min(1, dt * steerResp));
+    }
 
     // Progressive Pacejka-Style Tire Grip, Weight-Transfer Bite & BMW Power-Oversteer Drift
     const isDrifting = handbrake && absSpd > 4.8;
