@@ -2565,8 +2565,13 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     addOBB(ex, ez, 1.4, 2.7, eyaw, 1.8);
   }
 
-  // Batch all static geometry into minimal draw calls for locked 60+ FPS!
+  // Batch all static geometry + static dynamicG signboards/windows into minimal draw calls (keeping fans & doors animated!)
   mergeStaticMeshes(staticG);
+  const satrastaDynSkip = new Set([
+    ...animatedFans,
+    ...interactiveDoors.map((d) => d.pivot),
+  ]);
+  mergeStaticMeshes(dynamicG, { skipPredicate: (o) => satrastaDynSkip.has(o) });
 
   // ============================================================================
   // 13) RUNTIME API (QUALITY SCALING, STAIRS, COLLISIONS, DOORS, SEATS, 60 FPS)
@@ -2719,20 +2724,29 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     const lowFast = q === 'low' || currentSoftwareFast;
 
     for (const mt of pbrMats) {
-      mt.normalMap = lowFast ? null : (mt.userData._origNormalMap || null);
-      mt.roughnessMap = lowFast ? null : (mt.userData._origRoughnessMap || null);
-      mt.needsUpdate = true;
+      const wantN = lowFast ? null : (mt.userData._origNormalMap || null);
+      const wantR = lowFast ? null : (mt.userData._origRoughnessMap || null);
+      if (mt.normalMap !== wantN || mt.roughnessMap !== wantR) {
+        mt.normalMap = wantN;
+        mt.roughnessMap = wantR;
+        mt.needsUpdate = true;
+      }
     }
     for (const msh of banyanState.meshes) {
       msh.castShadow = !lowFast;
       msh.receiveShadow = !currentSoftwareFast;
     }
     for (const mt of banyanState.materials) {
-      mt.normalMap = lowFast ? null : (mt.userData._origNormalMap || null);
-      mt.roughnessMap = lowFast ? null : (mt.userData._origRoughnessMap || null);
-      mt.envMap = q === 'low' ? null : currentEnvMap;
-      mt.envMapIntensity = lowFast ? 0 : 0.72;
-      mt.needsUpdate = true;
+      const wantN = lowFast ? null : (mt.userData._origNormalMap || null);
+      const wantR = lowFast ? null : (mt.userData._origRoughnessMap || null);
+      const wantE = q === 'low' ? null : currentEnvMap;
+      const wantEI = lowFast ? 0 : 0.72;
+      const dirty = mt.normalMap !== wantN || mt.roughnessMap !== wantR || mt.envMap !== wantE;
+      mt.normalMap = wantN;
+      mt.roughnessMap = wantR;
+      mt.envMap = wantE;
+      mt.envMapIntensity = wantEI;
+      if (dirty) mt.needsUpdate = true;
     }
   }
 
@@ -2740,9 +2754,11 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     currentEnvMap = envTex;
     if (currentQuality === 'low' || currentSoftwareFast) return;
     for (const mt of banyanState.materials) {
-      mt.envMap = envTex;
-      mt.envMapIntensity = 0.72;
-      mt.needsUpdate = true;
+      if (mt.envMap !== envTex || mt.envMapIntensity !== 0.72) {
+        mt.envMap = envTex;
+        mt.envMapIntensity = 0.72;
+        mt.needsUpdate = true;
+      }
     }
   }
 

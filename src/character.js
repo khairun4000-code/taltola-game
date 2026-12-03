@@ -843,13 +843,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       // DoubleSide keeps open-hem panjabi & lashes solid; FrontSide shadowSide prevents thin fingers/hands from self-shadowing black!
       srcMat.side = (isTeeth || isTongue || isEyeBall) ? THREE.FrontSide : THREE.DoubleSide;
       srcMat.shadowSide = THREE.FrontSide;
+      const isTripoHero = options.id === 'kurta_blue' || options.id === 'police';
       const isHeadMat = matName.includes('head') || matName.includes('face') || matName.includes('skin_head');
-      const isKurtaBodyMat = options.id === 'kurta_blue' && !isHeadMat && !isAlphaDetail && !isEyelash && !isEyeBall && !isInnerMouth && !isTeeth && !isTongue;
-      if (options.id === 'kurta_blue' && 'metalness' in srcMat) {
+      const isKurtaBodyMat = isTripoHero && !isHeadMat && !isAlphaDetail && !isEyelash && !isEyeBall && !isInnerMouth && !isTeeth && !isTongue;
+      if (isTripoHero && 'metalness' in srcMat) {
         srcMat.metalness = 0.0;
       }
       if (isKurtaBodyMat) {
-        // Keep clean textile fabric detail on Huzzatullah while eliminating metallic palm artifacts
+        // Keep clean textile fabric detail on Tripo models while eliminating metallic palm artifacts
         if ('metalnessMap' in srcMat) srcMat.metalnessMap = null;
         if ('roughness' in srcMat) srcMat.roughness = Math.max(0.68, srcMat.roughness ?? 0.74);
         if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.45;
@@ -881,7 +882,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       if ('normalScale' in srcMat && srcMat.normalScale) {
         if (isKurtaBodyMat) {
           srcMat.normalScale.set(0.45, 0.45);
-        } else if (options.id === 'kurta_blue' && isHeadMat) {
+        } else if (isTripoHero && isHeadMat) {
           srcMat.normalScale.set(0.65, 0.65);
         } else {
           srcMat.normalScale.set(0.85, 0.85);
@@ -2675,6 +2676,191 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     }
   }
 
+  // 3D Steel Handcuffs Prop attached to character root and aligned dynamically between wrists
+  let handcuffsGroup = null;
+  let cuffLeftRing = null;
+  let cuffRightRing = null;
+  let cuffChainMeshes = [];
+  let customPoseClock = 0;
+  const _cuffWristL = new THREE.Vector3();
+  const _cuffWristR = new THREE.Vector3();
+  const _cuffMid = new THREE.Vector3();
+  const _cuffSpan = new THREE.Vector3();
+  const _cuffChest = new THREE.Vector3();
+  const _cuffHips = new THREE.Vector3();
+  const _cuffUp = new THREE.Vector3(0, 1, 0);
+  const _cuffZAxis = new THREE.Vector3(0, 0, 1);
+  const _cuffRotQ = new THREE.Quaternion();
+
+  function ensureHandcuffsProp() {
+    if (handcuffsGroup) return handcuffsGroup;
+    const g = new THREE.Group();
+    g.name = 'PoliceSteelHandcuffs';
+    g.visible = false;
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0xdbe2ea,
+      metalness: 0.92,
+      roughness: 0.20,
+    });
+    const ringGeo = new THREE.TorusGeometry(0.044, 0.009, 10, 22);
+    const lockGeo = new THREE.BoxGeometry(0.020, 0.024, 0.022);
+    const makeRing = () => {
+      const wrap = new THREE.Group();
+      const ring = new THREE.Mesh(ringGeo, steelMat);
+      ring.rotation.x = Math.PI * 0.5;
+      wrap.add(ring);
+      const lock = new THREE.Mesh(lockGeo, steelMat);
+      lock.position.set(0, 0.01, 0.044);
+      wrap.add(lock);
+      return wrap;
+    };
+    cuffLeftRing = makeRing();
+    cuffRightRing = makeRing();
+    g.add(cuffLeftRing, cuffRightRing);
+
+    const linkGeo = new THREE.TorusGeometry(0.013, 0.0042, 6, 14);
+    cuffChainMeshes = [];
+    for (let i = 0; i < 4; i++) {
+      const link = new THREE.Mesh(linkGeo, steelMat);
+      if (i % 2 === 1) link.rotation.y = Math.PI * 0.5;
+      g.add(link);
+      cuffChainMeshes.push(link);
+    }
+    root.add(g);
+    handcuffsGroup = g;
+    return handcuffsGroup;
+  }
+
+  function updateCustomPoliceAndCuffPose(dt, customPose, customTargetWorld) {
+    const hcGroup = ensureHandcuffsProp();
+    if (!customPose || !root.visible || !state.loaded) {
+      hcGroup.visible = false;
+      customPoseClock = 0;
+      return;
+    }
+
+    customPoseClock += dt;
+    root.updateMatrixWorld(true);
+    const h = state.facingYaw || 0;
+    ikFwd.set(Math.sin(h), 0, Math.cos(h));
+    ikRight.set(Math.cos(h), 0, -Math.sin(h)); // +ikRight = character LEFT, -ikRight = character RIGHT
+
+    if (customPose === 'stop_signal') {
+      hcGroup.visible = false;
+      if (spine2Bone && hipsBone && rightArm && rightForeArm && rightHand) {
+        spine2Bone.getWorldPosition(_cuffChest);
+        const pulse = Math.sin(customPoseClock * 4.2) * 0.032;
+        ikTarget.copy(_cuffChest)
+          .addScaledVector(ikFwd, 0.44)
+          .addScaledVector(ikRight, -0.17);
+        ikTarget.y += 0.25 + pulse;
+        ikPole.copy(_cuffChest)
+          .addScaledVector(ikFwd, 0.14)
+          .addScaledVector(ikRight, -0.38);
+        ikPole.y -= 0.05;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole);
+        if (leftArm && leftForeArm && leftHand) {
+          hipsBone.getWorldPosition(_cuffHips);
+          ikTarget.copy(_cuffHips)
+            .addScaledVector(ikFwd, 0.06)
+            .addScaledVector(ikRight, 0.25);
+          ikTarget.y -= 0.02;
+          ikPole.copy(_cuffChest)
+            .addScaledVector(ikFwd, -0.10)
+            .addScaledVector(ikRight, 0.36);
+          ikPole.y -= 0.18;
+          solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole);
+        }
+        applyWorldBoneDelta(neckBone, restNeckQ, h, -0.04, 0, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, -0.05, 0, 0);
+      }
+      return;
+    }
+
+    if (customPose === 'handcuffing') {
+      hcGroup.visible = false;
+      if (spine2Bone && leftArm && leftForeArm && leftHand && rightArm && rightForeArm && rightHand) {
+        spine2Bone.getWorldPosition(_cuffChest);
+        if (customTargetWorld) {
+          _cuffMid.copy(customTargetWorld);
+        } else {
+          _cuffMid.copy(_cuffChest).addScaledVector(ikFwd, 0.42);
+          _cuffMid.y -= 0.10;
+        }
+        ikTarget.copy(_cuffMid).addScaledVector(ikRight, 0.07);
+        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.16).addScaledVector(ikRight, 0.36);
+        ikPole.y -= 0.16;
+        solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole, true);
+
+        ikTarget.copy(_cuffMid).addScaledVector(ikRight, -0.07);
+        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.16).addScaledVector(ikRight, -0.36);
+        ikPole.y -= 0.16;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
+
+        applyWorldBoneDelta(spineBone, restSpineQ, h, 0.18, 0, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, 0.16, 0, 0);
+      }
+      return;
+    }
+
+    if (customPose === 'handcuffed') {
+      if (hipsBone && spine2Bone && leftArm && leftForeArm && leftHand && rightArm && rightForeArm && rightHand) {
+        hipsBone.getWorldPosition(_cuffHips);
+        spine2Bone.getWorldPosition(_cuffChest);
+
+        // Lock both wrists cleanly together in front of waist so cuffs are unmistakable
+        const cuffCenter = _cuffMid.copy(_cuffHips)
+          .addScaledVector(ikFwd, 0.23);
+        cuffCenter.y += 0.11;
+
+        ikTarget.copy(cuffCenter).addScaledVector(ikRight, 0.055);
+        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.04).addScaledVector(ikRight, 0.36);
+        ikPole.y -= 0.18;
+        solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole, true);
+
+        ikTarget.copy(cuffCenter).addScaledVector(ikRight, -0.055);
+        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.04).addScaledVector(ikRight, -0.36);
+        ikPole.y -= 0.18;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
+
+        applyClenchedFingersOnly();
+        applyWorldBoneDelta(neckBone, restNeckQ, h, 0.14, 0, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, 0.24, 0, 0);
+
+        // Snap chrome 3D handcuffs cleanly onto actual LeftHand & RightHand world positions
+        root.updateMatrixWorld(true);
+        leftHand.getWorldPosition(_cuffWristL);
+        rightHand.getWorldPosition(_cuffWristR);
+        root.worldToLocal(_cuffWristL);
+        root.worldToLocal(_cuffWristR);
+
+        cuffLeftRing.position.copy(_cuffWristL);
+        cuffRightRing.position.copy(_cuffWristR);
+
+        _cuffSpan.subVectors(_cuffWristR, _cuffWristL);
+        const spanLen = Math.max(0.01, _cuffSpan.length());
+        _cuffSpan.multiplyScalar(1 / spanLen);
+        _cuffRotQ.setFromUnitVectors(_cuffUp, _cuffSpan);
+        cuffLeftRing.quaternion.copy(_cuffRotQ);
+        cuffRightRing.quaternion.copy(_cuffRotQ);
+
+        for (let i = 0; i < cuffChainMeshes.length; i++) {
+          const frac = (i + 1) / (cuffChainMeshes.length + 1);
+          const link = cuffChainMeshes[i];
+          link.position.lerpVectors(_cuffWristL, _cuffWristR, frac);
+          link.quaternion.setFromUnitVectors(_cuffZAxis, _cuffSpan);
+          if (i % 2 === 1) link.rotateZ(Math.PI * 0.5);
+        }
+        hcGroup.visible = true;
+      } else {
+        hcGroup.visible = false;
+      }
+      return;
+    }
+
+    hcGroup.visible = false;
+  }
+
   function update(delta, {
     position,
     yaw = 0,
@@ -2701,6 +2887,8 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     ledgeHang = null,
     vehicleAnim = null,
     customClip = null,
+    customPose = null,
+    customTargetWorld = null,
   }) {
     const rawDt = Number.isFinite(delta) ? delta : 0.016;
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
@@ -3177,8 +3365,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       if (rightThumb3) rightThumb3.quaternion.copy(restRightThumb3Q);
     }
 
+    if (phonePalmFrame && root.visible && isDrivingCar) {
+      // keep existing vehicle branch untouched
+    }
+
+    updateCustomPoliceAndCuffPose(dt, customPose, customTargetWorld);
+
     if (root.visible) {
-      applyProceduralHeadAndFace(dt, Boolean(isRidingRickshaw || isRidingBike || isDrivingCar || isVehicleAnim || phoneAnimActive));
+      applyProceduralHeadAndFace(dt, Boolean(isRidingRickshaw || isRidingBike || isDrivingCar || isVehicleAnim || phoneAnimActive || customPose));
       if (isVehicleAnim) {
         lockHeadAndNeckStraight();
       }
@@ -3223,6 +3417,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     setEnvironmentMap,
     cycleCameraMode,
     getPickMeshes: () => meshEntries.map((m) => m.mesh),
+    getBoneWorldPosition: (suffix, outVec = new THREE.Vector3()) => {
+      if (!state.loaded || !modelHolder) return null;
+      const b = suffix === 'LeftHand' ? leftHand : suffix === 'RightHand' ? rightHand : suffix === 'Hips' ? hipsBone : findBoneBySuffix(modelHolder, suffix);
+      if (!b) return null;
+      root.updateMatrixWorld(true);
+      b.getWorldPosition(outVec);
+      return outVec;
+    },
     update,
   };
 }

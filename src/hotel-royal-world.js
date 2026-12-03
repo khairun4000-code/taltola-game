@@ -309,8 +309,10 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
     const dx = playerPos.x - CX;
     const dz = playerPos.z - CZ;
     const distSq = dx * dx + dz * dz;
+    const footY = (playerPos.y ?? 1.68) - 1.68;
     const showPodiumInt = distSq <= state.podiumIntDistSq;
-    const showTowerInt = distSq <= state.towerIntDistSq;
+    // Upper tower rooms sit inside opaque 22m×18m walls — skip rendering hidden upper-floor beds/desks when outdoors at street level!
+    const showTowerInt = distSq <= state.towerIntDistSq && (footY > 4.0 || isInsideBuilding(playerPos) || isInTowerFootprint(playerPos, 5.0));
     if (interiorG.visible !== showPodiumInt) interiorG.visible = showPodiumInt;
     if (towerIntG.visible !== showTowerInt) towerIntG.visible = showTowerInt;
   }

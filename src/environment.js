@@ -11,7 +11,7 @@ import { buildAltapoleOppositeGoli } from './altapole-goli.js';
 import { createKhulnaTraffic } from './khulna-vehicles.js';
 import { buildKhulnaWildlife } from './khulna-wildlife.js';
 import { createCityBotanicalFoliage } from './botanical-foliage.js';
-import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
+import { TALTOLA_HOUSE_OFFSET, getExpresswayTerrainY } from './khulna-geo.js';
 import { createHyperWaterHub, createWaterReactionSystem } from './hyper-water.js';
 
 function leafClusterTexture() {
@@ -435,6 +435,55 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
     [[-1152, 540, 9.8, 315], [-1152, 450, 9.8, 317], [-1088, 745, 9.4, 319], [-1042, 198, 9.2, 321], [-1142, -590, 9.4, 323], [320, 742, 9.2, 325], [680, 742, 9.4, 327]],
     [[-1146, 774, 0.55, 376], [-1134, 774, 0.55, 377], [-1136, 508, 0.56, 378], [-1136, 482, 0.56, 379], [-1138, -565, 0.55, 380]]
   );
+
+  // Abundant large Circuit-House-style shade trees, palms & bushes lining Rupsha Bridge <-> Zero Point embankments & lower fields
+  {
+    let tSeed = 90517;
+    const trnd = () => {
+      tSeed = (tSeed * 1664525 + 1013904223) >>> 0;
+      return tSeed / 4294967296;
+    };
+    const isExprClearForTree = (tx, tz) => {
+      // Keep junctions, Taltola Express connector (x≈0, z<774), and Petrol Pump (360, 732) unobstructed
+      if (tx < -1055 || tx > 970) return false;
+      if (Math.abs(tx - 0) < 22 && tz < 775) return false;
+      if ((tx - 360) ** 2 + (tz - 732) ** 2 < 46 * 46) return false;
+      if (Math.abs(tx - (-310)) < 18 || Math.abs(tx - 55) < 18 || Math.abs(tx - 810) < 22) return false;
+      return true;
+    };
+    let idx = 0;
+    for (let x = -1035; x <= 965; x += 26) {
+      const hz = 768.0 - 0.0052 * x;
+      for (const side of [-1, 1]) {
+        // Primary tall Circuit-House-style shade-tree avenue framing both highway embankments
+        const tx = x + (trnd() - 0.5) * 10.0;
+        const offZ = 19.5 + trnd() * 14.0;
+        const tz = hz + side * offZ;
+        if (isExprClearForTree(tx, tz)) {
+          const ty = getExpresswayTerrainY(tx, tz) - 0.14;
+          const sc = 11.4 + trnd() * 3.8;
+          botanicalFoliage.addShadeTree(tx, ty, tz, sc, 700 + idx, { withBushes: true });
+          idx++;
+        }
+        // Secondary grove & palm silhouettes deeper down in the agricultural fields
+        if (trnd() < 0.76) {
+          const px = x + 12 + (trnd() - 0.5) * 11.0;
+          const pOffZ = 34.0 + trnd() * 20.0;
+          const pz = hz + side * pOffZ;
+          if (isExprClearForTree(px, pz)) {
+            const py = getExpresswayTerrainY(px, pz) - 0.14;
+            if (trnd() < 0.62) {
+              botanicalFoliage.addShadeTree(px, py, pz, 10.8 + trnd() * 3.6, 900 + idx, { withBushes: true });
+            } else {
+              botanicalFoliage.addPalm(px, py, pz, 9.2 + trnd() * 2.4, 1100 + idx);
+              botanicalFoliage.addBush(px + (trnd() - 0.5) * 4, py, pz + (trnd() - 0.5) * 4, 0.55 + trnd() * 0.25, 1300 + idx);
+            }
+            idx++;
+          }
+        }
+      }
+    }
+  }
 
   const corridorHelpers = {
     manager,

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, cylinder, rodBetween } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { decorateCorridorPole, addBigNetaWallPoster } from './khulna-street-props.js';
 import { buildCNGAuto, buildEasybike } from './khulna-vehicles.js';
@@ -2380,43 +2380,17 @@ export function buildPtiMoreDistrict(parent, m) {
   staticG.add(schoolEasy);
   phys.addOBB(-296.0, -124.0, 1.4, 2.7, Math.PI + 0.04, 1.8);
 
-  // Merge all static meshes by material for locked 60+ FPS across Low, Medium, High & Ultra!
-  staticG.updateWorldMatrix(true, true);
-  const invRoot = staticG.matrixWorld.clone().invert();
-  const buckets = new Map();
-  staticG.traverse((obj) => {
-    if (!obj.isMesh || obj.isInstancedMesh || Array.isArray(obj.material) || !obj.material) return;
-    const key = `${obj.material.uuid}-${obj.castShadow}-${obj.receiveShadow}`;
-    if (!buckets.has(key)) {
-      buckets.set(key, { material: obj.material, cast: obj.castShadow, receive: obj.receiveShadow, meshes: [], geometries: [] });
-    }
-    const b = buckets.get(key);
-    const g = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
-    g.applyMatrix4(invRoot.clone().multiply(obj.matrixWorld));
-    g.clearGroups();
-    for (const attr of Object.keys(g.attributes)) {
-      if (attr !== 'position' && attr !== 'normal' && attr !== 'uv') g.deleteAttribute(attr);
-    }
-    if (!g.attributes.normal) g.computeVertexNormals();
-    if (!g.attributes.uv) {
-      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    }
-    b.meshes.push(obj);
-    b.geometries.push(g);
-  });
-  for (const b of buckets.values()) {
-    if (b.meshes.length < 2) continue;
-    const merged = mergeGeometries(b.geometries, false);
-    for (const g of b.geometries) g.dispose();
-    if (!merged) continue;
-    const mesh = new THREE.Mesh(merged, b.material);
-    mesh.castShadow = b.cast;
-    mesh.receiveShadow = b.receive;
-    mesh.matrixAutoUpdate = false;
-    mesh.updateMatrix();
-    for (const orig of b.meshes) orig.removeFromParent();
-    staticG.add(mesh);
-  }
+  // Merge static geometry and static signboards/lit windows (preserving animated gates, lanterns & traffic officer!)
+  mergeStaticMeshes(staticG);
+  const ptiDynSkip = new Set([
+    ptiGate.leftLeaf,
+    ptiGate.rightLeaf,
+    sjGate.leftLeaf,
+    sjGate.rightLeaf,
+    trafficOfficer.officer,
+    ...chineseLanterns.map((l) => l.mesh),
+  ]);
+  mergeStaticMeshes(dynamicG, { skipPredicate: (o) => ptiDynSkip.has(o) });
 
   const maxDistSq = 265 * 265;
 

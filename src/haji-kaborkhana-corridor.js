@@ -475,7 +475,9 @@ function addSignBox(dynamicG, bank, opts, pos, rotY, w, h) {
   grp.position.set(pos[0], pos[1], pos[2]);
   grp.rotation.y = rotY;
   const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.12), bank.steelDark);
+  bezel.castShadow = false;
   const face = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.145), mat);
+  face.castShadow = false;
   grp.add(bezel, face);
   dynamicG.add(grp);
   return grp;
@@ -1365,6 +1367,7 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
 
   for (const s of slices) {
     mergeStaticMeshes(s.staticG);
+    mergeStaticMeshes(s.dynamicG);
   }
 
   function syncVisibility(playerPos) {

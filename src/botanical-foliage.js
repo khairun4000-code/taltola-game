@@ -128,7 +128,7 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
   let built = false;
   let qualityMode = 'high';
   const sectorMap = new Map(); // key -> { cx, cz, group, entries: [{ mesh, isTrunk, isFoliage, canCast }] }
-  const SECTOR_SIZE = 70;
+  const SECTOR_SIZE = 130;
   const builtMaterials = [];
   let lastPlayerPos = null;
 
@@ -146,10 +146,10 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
     const rotY = r1 * Math.PI * 2;
     const clampedScale = THREE.MathUtils.clamp(scale * (0.88 + r2 * 0.24), 0.52, 1.25);
 
-    // Natural Khulna variety: ~46% ShadeTree A, ~42% ShadeTree B, ~12% Ornamental Norfolk Pine
-    if (r2 > 0.88) {
+    // Natural Khulna variety: ~52% ShadeTree A, ~44% ShadeTree B, ~4% Ornamental Norfolk Pine
+    if (r2 > 0.96) {
       addPlacement('norfolk', x, y, z, clampedScale * 0.78, rotY);
-    } else if (r1 < 0.52) {
+    } else if (r1 < 0.54) {
       addPlacement('shadeA', x, y, z, clampedScale, rotY);
     } else {
       addPlacement('shadeB', x, y, z, clampedScale, rotY);
@@ -183,19 +183,22 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
   function syncVisibility(playerPos = null) {
     if (playerPos) lastPlayerPos = playerPos;
     const isLow = qualityMode === 'low';
-    const visDist = isLow ? 300 : (qualityMode === 'medium' ? 400 : (qualityMode === 'high' ? 490 : 570));
+    const visDist = isLow ? 195 : (qualityMode === 'medium' ? 245 : (qualityMode === 'high' ? 295 : 365));
     const visDistSq = visDist * visDist;
-    const shadowDistSq = 105 * 105; // Active 70m sectors covering the nearby 34m sun shadow frustum + high-speed lookahead
+    const trunkShadowDistSq = 92 * 92;
+    const foliageShadowDistSq = 66 * 66;
     for (const sec of sectorMap.values()) {
       const dx = lastPlayerPos ? (lastPlayerPos.x - sec.cx) : 0;
       const dz = lastPlayerPos ? (lastPlayerPos.z - sec.cz) : 0;
       const dSq = dx * dx + dz * dz;
       const wantVis = !lastPlayerPos || dSq <= visDistSq;
       if (sec.group.visible !== wantVis) sec.group.visible = wantVis;
-      const wantShadow = !isLow && wantVis && (!lastPlayerPos || dSq <= shadowDistSq);
       for (let i = 0; i < sec.entries.length; i++) {
         const e = sec.entries[i];
-        if (e.canCast && e.mesh.castShadow !== wantShadow) {
+        if (!e.canCast) continue;
+        const capSq = e.isFoliage ? foliageShadowDistSq : trunkShadowDistSq;
+        const wantShadow = !isLow && wantVis && (!lastPlayerPos || dSq <= capSq);
+        if (e.mesh.castShadow !== wantShadow) {
           e.mesh.castShadow = wantShadow;
         }
       }
@@ -271,7 +274,7 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
         inst.computeBoundingSphere();
         if (depthMat) inst.customDepthMaterial = depthMat;
         inst.receiveShadow = false;
-        const canCast = kind !== 'bush' || isTrunk === false;
+        const canCast = kind !== 'bush';
         inst.castShadow = canCast;
         sec.group.add(inst);
         sec.entries.push({ mesh: inst, isTrunk, isFoliage: !isTrunk, canCast });

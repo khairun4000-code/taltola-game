@@ -335,9 +335,18 @@ function addBuildingToChunk(mapObj, b) {
   mapObj[ck].push(b);
 }
 
-function isPlacementValid(bx, bz, halfExtent = 8) {
+function expresswayCenterZ(bx) {
+  return 768.0 - 0.0052 * bx;
+}
+
+function isPlacementValid(bx, bz, halfExtent = 8, allowExpresswaySetback = false) {
   if (bx < bMinX + 18 || bx > bMaxX - 18 || bz < bMinZ + 18 || bz > bMaxZ - 18) return false;
   if (bx > 1035 && bz > 520) return false; // Protect Rupsha Riverfront & East Bank Bridge
+  const inExpresswayBelt = bx >= -1045 && bx <= 975 && Math.abs(bz - expresswayCenterZ(bx)) < 95;
+  if (inExpresswayBelt) {
+    const distFromExpr = Math.abs(bz - expresswayCenterZ(bx));
+    if (distFromExpr < 52.0) return false; // Keep embankments, trees & lower fields open along Rupsha <-> Zero Point
+  }
   for (const [ax, az, bx2, bz2, rad] of BRIDGE_CLEAR_SEGS) {
     if (pointToSegDistSq(bx, bz, ax, az, bx2, bz2) < (rad + halfExtent) ** 2) return false;
   }
@@ -345,7 +354,8 @@ function isPlacementValid(bx, bz, halfExtent = 8) {
     if ((bx - ex) ** 2 + (bz - ez) ** 2 < (er + halfExtent) ** 2) return false;
   }
   const { bestMargin } = minRoadMargin(bx, bz);
-  if (bestMargin < 6.0 || bestMargin > maxRoadEdgeDist) return false;
+  const maxDist = allowExpresswaySetback ? 82 : maxRoadEdgeDist;
+  if (bestMargin < 6.0 || bestMargin > maxDist) return false;
   return true;
 }
 
@@ -353,6 +363,10 @@ for (const list of Object.values(d.chunks)) {
   for (const item of list) {
     const [bx, bz, bw, bd] = item;
     if (!isPlacementValid(bx, bz, Math.max(bw, bd) * 0.45)) continue;
+    if (bx >= -1045 && bx <= 975 && Math.abs(bz - expresswayCenterZ(bx)) < 95) {
+      // Keep only very sparse countryside homesteads deep inside the highway basin
+      if (((Math.abs(Math.round(bx * 0.17 + bz * 0.11)) % 4) !== 0)) continue;
+    }
     addBuildingToChunk(nextChunks, item);
   }
 }
@@ -366,18 +380,18 @@ function rnd() {
 }
 
 const SYNTH_CORRIDORS = [
-  // Rupsha Express Highway (both sides outside 18m highway!)
-  [-1050, 774, 880, 760, 26, 23.0],
+  // Rupsha Express Highway: very sparse rural homesteads far back off the raised expressway (58-72m setback, ~145m apart!)
+  [-990, 773, 885, 761, 145, 60.0, true],
   // Zero Point -> Varsity -> Gollamari -> Sonadanga -> New Market
-  [-1136, 720, -1068, 265, 25, 20.5],
-  [-1068, 175, -1118, -510, 24, 19.5],
-  [-1115, -620, -900, -1000, 26, 19.5],
-  [-1075, -595, -890, -740, 26, 19.0],
+  [-1136, 720, -1068, 265, 25, 20.5, false],
+  [-1068, 175, -1118, -510, 24, 19.5, false],
+  [-1115, -620, -900, -1000, 26, 19.5, false],
+  [-1075, -595, -890, -740, 26, 19.0, false],
   // Gollamari -> Royal More
-  [-1025, 190, -760, -245, 26, 17.5],
+  [-1025, 190, -760, -245, 26, 17.5, false],
 ];
 
-for (const [ax, az, bx, bz, stepM, offsetM] of SYNTH_CORRIDORS) {
+for (const [ax, az, bx, bz, stepM, offsetM, isExpresswayRural] of SYNTH_CORRIDORS) {
   const dx = bx - ax;
   const dz = bz - az;
   const len = Math.hypot(dx, dz);
@@ -390,10 +404,11 @@ for (const [ax, az, bx, bz, stepM, offsetM] of SYNTH_CORRIDORS) {
     const px = ax + ux * (i * stepM);
     const pz = az + uz * (i * stepM);
     for (const side of [-1, 1]) {
-      if (rnd() < 0.16) continue; // natural plot breathing room / driveway
-      const sx = px + nx * side * (offsetM + rnd() * 3.5);
-      const sz = pz + nz * side * (offsetM + rnd() * 3.5);
-      if (!isPlacementValid(sx, sz, 7.5)) continue;
+      if (rnd() < (isExpresswayRural ? 0.34 : 0.16)) continue; // very sparse rural cottages along expressway
+      const extraOff = isExpresswayRural ? rnd() * 10.0 : rnd() * 3.5;
+      const sx = px + nx * side * (offsetM + extraOff);
+      const sz = pz + nz * side * (offsetM + extraOff);
+      if (!isPlacementValid(sx, sz, 7.5, isExpresswayRural)) continue;
       // Avoid ponds/river
       let inWater = false;
       for (const w of d.waters) {
@@ -405,10 +420,10 @@ for (const [ax, az, bx, bz, stepM, offsetM] of SYNTH_CORRIDORS) {
         if (inside) { inWater = true; break; }
       }
       if (inWater) continue;
-      const bw = 11.5 + rnd() * 6.5;
-      const bd = 9.5 + rnd() * 4.5;
+      const bw = isExpresswayRural ? (8.5 + rnd() * 4.5) : (11.5 + rnd() * 6.5);
+      const bd = isExpresswayRural ? (7.5 + rnd() * 3.5) : (9.5 + rnd() * 4.5);
       const rot = Math.atan2(dx, dz) + (side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
-      const floors = 2 + Math.floor(rnd() * 5);
+      const floors = isExpresswayRural ? (1 + Math.floor(rnd() * 2)) : (2 + Math.floor(rnd() * 5));
       const style = Math.floor(rnd() * 5);
       addBuildingToChunk(nextChunks, [
         Math.round(sx * 10) / 10,

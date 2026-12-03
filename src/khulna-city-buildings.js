@@ -6,7 +6,7 @@ import {
   upgradeReflectiveBuildingFacade,
   applyFoliageWindShader,
 } from './aaa-shaders.js';
-import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
+import { TALTOLA_HOUSE_OFFSET, getExpresswayTerrainY } from './khulna-geo.js';
 
 function seeded(seed = 9187) {
   let s = seed >>> 0;
@@ -1174,7 +1174,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
         sy = THREE.MathUtils.clamp((floors * 3.22) / spec.baseH, 0.72, 1.48);
       }
 
-      _pos.set(bx, 0, bz);
+      const terrainY = getExpresswayTerrainY(bx, bz);
+      const groundOffsetY = terrainY < -0.05 ? terrainY - 0.06 : 0;
+      _pos.set(bx, groundOffsetY, bz);
       _quat.setFromAxisAngle(_axisY, rot);
       _scale.set(sx, sy, sz);
       const matrix = new THREE.Matrix4().compose(_pos, _quat, _scale);
@@ -1198,7 +1200,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
         hd: (spec.baseD * sz) * 0.5 + 0.22,
         cosY: Math.cos(rot),
         sinY: Math.sin(rot),
-        topY: spec.baseH * sy + 1.2,
+        topY: groundOffsetY + spec.baseH * sy + 1.2,
       });
 
       // BSN V7.2 High-Voltage Steel Lattice Transmission Pylon along Rupsha Riverfront / Highway Corridor
@@ -1207,11 +1209,12 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
         const pyZ = bz;
         if (!isInHeroSafeZone(pyX, pyZ, 4.5) && queryRoadClearance(pyX, pyZ).minMargin > 4.2) {
           chunkHasPylon = true;
+          const pyBase = getExpresswayTerrainY(pyX, pyZ);
           const pyH = 22.0;
-          pushColoredCyl(trimGeos, 0.42, 1.35, pyH * 0.55, 4, pyX, pyH * 0.275, pyZ, 0x64748b);
-          pushColoredCyl(trimGeos, 0.22, 0.42, pyH * 0.45, 4, pyX, pyH * 0.775, pyZ, 0x94a3b8);
-          pushColoredBox(trimGeos, 6.4, 0.28, 0.28, pyX, pyH * 0.68, pyZ, 0, 0x64748b);
-          pushColoredBox(trimGeos, 4.8, 0.24, 0.24, pyX, pyH * 0.86, pyZ, 0, 0x64748b);
+          pushColoredCyl(trimGeos, 0.42, 1.35, pyH * 0.55, 4, pyX, pyBase + pyH * 0.275, pyZ, 0x64748b);
+          pushColoredCyl(trimGeos, 0.22, 0.42, pyH * 0.45, 4, pyX, pyBase + pyH * 0.775, pyZ, 0x94a3b8);
+          pushColoredBox(trimGeos, 6.4, 0.28, 0.28, pyX, pyBase + pyH * 0.68, pyZ, 0, 0x64748b);
+          pushColoredBox(trimGeos, 4.8, 0.24, 0.24, pyX, pyBase + pyH * 0.86, pyZ, 0, 0x64748b);
         }
       }
 
@@ -1224,23 +1227,25 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
         if (!isInHeroSafeZone(tx, tz, 3.0)) {
           const rc = queryRoadClearance(tx, tz);
           if (rc.minMargin > 2.3) {
+            const tTerrY = getExpresswayTerrainY(tx, tz);
+            const tBase = tTerrY < -0.05 ? tTerrY - 0.08 : 0;
             const treeRoll = rnd();
             if (treeRoll < 0.22) {
               const th = 6.8 + rnd() * 3.2;
-              pushColoredCyl(trimGeos, 0.14, 0.26, th * 0.52, 6, tx, th * 0.26, tz, 0x574838);
-              pushColoredCyl(canopyGeos, th * 0.34, th * 0.46, th * 0.30, 8, tx, th * 0.66, tz, 0xc8321b);
-              pushColoredCyl(canopyGeos, th * 0.18, th * 0.38, th * 0.24, 8, tx, th * 0.86, tz, 0xeb5324);
+              pushColoredCyl(trimGeos, 0.14, 0.26, th * 0.52, 6, tx, tBase + th * 0.26, tz, 0x574838);
+              pushColoredCyl(canopyGeos, th * 0.34, th * 0.46, th * 0.30, 8, tx, tBase + th * 0.66, tz, 0xc8321b);
+              pushColoredCyl(canopyGeos, th * 0.18, th * 0.38, th * 0.24, 8, tx, tBase + th * 0.86, tz, 0xeb5324);
             } else if (treeRoll < 0.40) {
               const ph = 8.8 + rnd() * 4.2;
-              pushColoredCyl(trimGeos, 0.10, 0.18, ph * 0.86, 6, tx, ph * 0.43, tz, 0x6b5d4d);
-              pushColoredCyl(canopyGeos, 0.22, ph * 0.24, 1.35, 7, tx, ph * 0.88, tz, 0x2f6f2a);
-              pushColoredCyl(canopyGeos, ph * 0.22, 0.12, 0.95, 7, tx, ph * 0.95, tz, 0x3f8535);
+              pushColoredCyl(trimGeos, 0.10, 0.18, ph * 0.86, 6, tx, tBase + ph * 0.43, tz, 0x6b5d4d);
+              pushColoredCyl(canopyGeos, 0.22, ph * 0.24, 1.35, 7, tx, tBase + ph * 0.88, tz, 0x2f6f2a);
+              pushColoredCyl(canopyGeos, ph * 0.22, 0.12, 0.95, 7, tx, tBase + ph * 0.95, tz, 0x3f8535);
             } else {
               const th = 6.4 + rnd() * 4.2;
-              pushColoredCyl(trimGeos, 0.14, 0.26, th * 0.52, 6, tx, th * 0.26, tz, 0x564737);
+              pushColoredCyl(trimGeos, 0.14, 0.26, th * 0.52, 6, tx, tBase + th * 0.26, tz, 0x564737);
               const crownCol = rnd() > 0.45 ? 0x35702e : 0x295e25;
-              pushColoredCyl(canopyGeos, th * 0.20, th * 0.39, th * 0.48, 7, tx, th * 0.68, tz, crownCol);
-              pushColoredCyl(canopyGeos, 0.08, th * 0.28, th * 0.34, 7, tx, th * 0.94, tz, 0x45853b);
+              pushColoredCyl(canopyGeos, th * 0.20, th * 0.39, th * 0.48, 7, tx, tBase + th * 0.68, tz, crownCol);
+              pushColoredCyl(canopyGeos, 0.08, th * 0.28, th * 0.34, 7, tx, tBase + th * 0.94, tz, 0x45853b);
             }
           }
         }

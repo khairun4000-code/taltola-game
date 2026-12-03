@@ -2610,6 +2610,48 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
     addBridgeRampLamp(bridgeSlice.staticG, bridgeSlice.dynamicG, px, BRIDGE_Z + hw, -1);
   }
 
+  // Seamless Pedestrian Approach Sidewalks (West Ramp -> GLB Sidewalks & GLB Sidewalks -> East Toll Apron) + Bottom Ground Flights for 4 Bridge Staircases
+  {
+    const approachSegs = [
+      { x0: 1110.0, x1: WEST_DECK_X0 + 0.4, n: 10, dir: 1 },
+      { x0: 1602.5, x1: 1620.5, n: 6, dir: -1 },
+    ];
+    for (const ap of approachSegs) {
+      for (let i = 0; i < ap.n; i++) {
+        const xa = ap.x0 + (i / ap.n) * (ap.x1 - ap.x0);
+        const xb = ap.x0 + ((i + 1) / ap.n) * (ap.x1 - ap.x0);
+        const xm = (xa + xb) * 0.5;
+        const tRaw = (xm - ap.x0) / (ap.x1 - ap.x0);
+        const rampT = ap.dir > 0 ? Math.min(1, tRaw / 0.55) : Math.max(0, 1 - tRaw / 0.72);
+        const sideH = 0.215 * rampT;
+        if (sideH < 0.025) continue;
+        const ya = sampleRupshaCorridorY(xa);
+        const yb = sampleRupshaCorridorY(xb);
+        const ym = (ya + yb) * 0.5;
+        const slopeZ = Math.atan2(yb - ya, xb - xa);
+        const segLen = Math.hypot(xb - xa, yb - ya) + 0.10;
+        for (const sz of [-1, 1]) {
+          addBox(bridgeSlice.staticG, [segLen, sideH + 0.06, 1.72], [xm, ym + sideH * 0.5 - 0.03, BRIDGE_Z + sz * 6.24], m.concrete, { rotZ: slopeZ, uvScale: 4.0 });
+          addBox(bridgeSlice.staticG, [segLen, sideH + 0.075, 0.24], [xm, ym + sideH * 0.5 - 0.025, BRIDGE_Z + sz * 5.42], bank.dampPlinth, { rotZ: slopeZ });
+        }
+      }
+    }
+    // Lower Riverbank Concrete Access Steps meeting the 4 GLB Switchback Staircases (|localX| 178.5..182.2, localY 2.31 -> 0)
+    for (const sxSign of [-1, 1]) {
+      for (const szSign of [-1, 1]) {
+        const zCenter = BRIDGE_Z + szSign * (9.35 * BRIDGE_SCALE);
+        for (let st = 0; st < 7; st++) {
+          const t = (st + 0.5) / 7;
+          const locX = sxSign * (178.5 + t * 3.8);
+          const worldX = BRIDGE_CENTER_X + locX * BRIDGE_SCALE;
+          const worldTopY = (BRIDGE_BASE_Y + 2.31 * BRIDGE_SCALE) * (1 - t);
+          if (worldTopY < 0.05) continue;
+          addBox(bridgeSlice.staticG, [0.58, worldTopY, 2.02], [worldX, worldTopY * 0.5, zCenter], m.concrete, { uvScale: 3.0 });
+        }
+      }
+    }
+  }
+
   const eastVillage = buildEastRupshaVillage(villageSlice.staticG, villageSlice.dynamicG, villageSlice.treesG, bank, m, helpers);
 
   buildTaltolaNeighborhoodCorridor(taltolaSlice.staticG, taltolaSlice.dynamicG, bank, m, helpers, taltolaSlice.treesG);
@@ -2639,12 +2681,61 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
       const t = (x - (EAST_DECK_X1 + 1.5)) / 48.5;
       return 14.2 - 6.7 * t;
     }
+    if (x >= WEST_DECK_X0 - 1.5 && x < 1602.0) return 7.95; // Full outer GLB parapet span (~8.04m)
     return 7.65;
+  }
+
+  function sampleRupshaStairTowerY(x, z, footY) {
+    const absLocalX = Math.abs(x - BRIDGE_CENTER_X) / BRIDGE_SCALE;
+    const absLocalZ = Math.abs(z - BRIDGE_Z) / BRIDGE_SCALE;
+    if (absLocalX < 168.3 || absLocalX > 182.6 || absLocalZ < 7.75 || absLocalZ > 13.45) return null;
+    const candidates = [];
+    // Bottom riverbank concrete apron (178.5..182.3 -> localY 2.31..0)
+    if (absLocalX >= 178.2 && absLocalX <= 182.5 && absLocalZ >= 8.1 && absLocalZ <= 10.6) {
+      const t = Math.max(0, Math.min(1, (absLocalX - 178.5) / 3.8));
+      candidates.push((BRIDGE_BASE_Y + 2.31 * BRIDGE_SCALE) * (1 - t));
+    }
+    // Inner stair lane (|localZ| 8.1..10.6): Flight 1 (localY 2.31->6.0) & Flight 3 (localY 10.33->14.34)
+    if (absLocalZ >= 8.0 && absLocalZ <= 10.65) {
+      if (absLocalX >= 172.5 && absLocalX <= 178.7) {
+        const f = Math.max(0, Math.min(1, (178.5 - absLocalX) / 5.7));
+        candidates.push(BRIDGE_BASE_Y + (2.31 + f * (6.20 - 2.31)) * BRIDGE_SCALE);
+        candidates.push(BRIDGE_BASE_Y + (14.28 - f * (14.28 - 10.33)) * BRIDGE_SCALE);
+      }
+      // Upper bridge connection landing (168.3..172.8)
+      if (absLocalX >= 168.3 && absLocalX <= 172.9) {
+        candidates.push(BRIDGE_BASE_Y + 6.25 * BRIDGE_SCALE);
+        candidates.push(BRIDGE_BASE_Y + 14.32 * BRIDGE_SCALE);
+      }
+    }
+    // Mid Switchback Landings at |localZ| 8.0..13.45
+    if (absLocalX >= 169.0 && absLocalX <= 172.9 && absLocalZ >= 8.0 && absLocalZ <= 13.4) {
+      candidates.push(BRIDGE_BASE_Y + 6.25 * BRIDGE_SCALE);
+    }
+    if (absLocalX >= 177.5 && absLocalX <= 181.3 && absLocalZ >= 8.0 && absLocalZ <= 13.4) {
+      candidates.push(BRIDGE_BASE_Y + 10.33 * BRIDGE_SCALE);
+    }
+    // Outer stair lane (|localZ| 10.9..13.3): Flight 2 (localY 6.25->10.33)
+    if (absLocalX >= 172.5 && absLocalX <= 178.1 && absLocalZ >= 10.75 && absLocalZ <= 13.35) {
+      const f = Math.max(0, Math.min(1, (absLocalX - 172.8) / 5.1));
+      candidates.push(BRIDGE_BASE_Y + (6.25 + f * (10.33 - 6.25)) * BRIDGE_SCALE);
+    }
+    if (!candidates.length) return null;
+    let best = null;
+    for (const cy of candidates) {
+      if (cy <= footY + 0.85 && (best === null || cy > best)) {
+        best = cy;
+      }
+    }
+    return best;
   }
 
   function getGroundHeight(pos) {
     if (!pos) return 0;
+    const estFootY = typeof pos.y === 'number' ? pos.y - 1.62 : 0;
     if (pos.x >= WEST_RAMP_X0 && pos.x <= EAST_RAMP_X1) {
+      const stairY = sampleRupshaStairTowerY(pos.x, pos.z, estFootY);
+      if (stairY !== null) return Math.max(0, stairY);
       const halfW = getBridgeHalfWidthAtX(pos.x);
       const absDz = Math.abs(pos.z - BRIDGE_Z);
       if (absDz <= halfW) {
@@ -2652,9 +2743,19 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
         const onHighRiverSpan = pos.x > WEST_DECK_X0 + 25.0 && pos.x < EAST_DECK_X1 - 65.0;
         if (onHighRiverSpan && typeof pos.y === 'number' && pos.y < 2.2) return 0;
         const baseDeckY = sampleRupshaCorridorY(pos.x);
-        // Raised concrete pedestrian footpaths flanking the GLB bridge deck roadways
-        if (pos.x >= WEST_DECK_X0 && pos.x <= 1600.0 && absDz >= 5.36) {
-          return baseDeckY + 0.18;
+        // Raised concrete pedestrian footpaths flanking the GLB bridge deck roadways + seamless approach tapers
+        if (absDz >= 5.26 && absDz <= 7.82) {
+          if (pos.x >= WEST_DECK_X0 - 0.5 && pos.x <= 1604.5) {
+            return baseDeckY + 0.215;
+          }
+          if (pos.x >= 1110.0 && pos.x < WEST_DECK_X0 - 0.5) {
+            const rampT = Math.min(1, (pos.x - 1110.0) / ((WEST_DECK_X0 - 1110.0) * 0.55));
+            return baseDeckY + 0.215 * rampT;
+          }
+          if (pos.x > 1604.5 && pos.x <= 1620.5) {
+            const eastT = Math.max(0, 1 - (pos.x - 1604.5) / 14.0);
+            return baseDeckY + 0.215 * eastT;
+          }
         }
         return baseDeckY;
       }
@@ -2689,16 +2790,30 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
       if (Math.abs(dzFromCenter) < fullHalfW + radius + 2.0) {
         const deckY = sampleRupshaCorridorY(pos.x);
         if (footY >= deckY - 1.35) {
-          // Up on deck/ramps: vehicles stay strictly on asphalt inside concrete barriers (~5.08m), pedestrians can walk sidewalk (~7.25m)
-          const isTollOrEastRamp = pos.x >= 1604.0 && pos.x <= EAST_RAMP_X1;
+          // Up on deck/ramps: vehicles stay strictly on asphalt inside concrete barriers (~5.08m),
+          // pedestrians walk the full GLB bridge sidewalks (up to outer parapet inner wall ±7.52m) and step into riverbank staircases
+          const absLocalX = Math.abs(pos.x - BRIDGE_CENTER_X) / BRIDGE_SCALE;
+          const nearStairGate = !isVehicle && absLocalX >= 168.3 && absLocalX <= 182.5
+            && (absLocalX <= 173.5 || Math.abs(dzFromCenter) > 7.35);
+          const isTollOrEastRamp = pos.x >= 1604.5 && pos.x <= EAST_RAMP_X1;
           const isInTollBoothZone = pos.x >= 1615.0 && pos.x <= 1666.0;
           const guardHalf = isInTollBoothZone
             ? 13.18
             : (isTollOrEastRamp
               ? Math.max(5.2, fullHalfW - 0.85)
-              : (isVehicle && pos.x >= WEST_DECK_X0 - 2.0 && pos.x <= 1604.0 ? 5.08 : fullHalfW - 0.55));
+              : (isVehicle && pos.x >= WEST_DECK_X0 - 2.0 && pos.x <= 1604.5
+                ? 5.08
+                : (pos.x >= WEST_DECK_X0 - 2.0 && pos.x <= 1604.5 ? (nearStairGate ? 13.05 : 7.52) : fullHalfW - 0.42)));
           if (dzFromCenter < -guardHalf + radius) pos.z = BRIDGE_Z - guardHalf + radius;
           else if (dzFromCenter > guardHalf - radius) pos.z = BRIDGE_Z + guardHalf - radius;
+          if (!isVehicle && Math.abs(dzFromCenter) > 7.52) {
+            // Inside switchback staircase bay: keep horizontally within tower footprint
+            const stairSide = absLocalX <= 175 ? -1 : 1;
+            if (Math.abs(dzFromCenter) > 12.8 - radius) {
+              pos.z = BRIDGE_Z + Math.sign(dzFromCenter) * (12.8 - radius);
+            }
+            void stairSide;
+          }
 
           // Center median divider curb across toll apron (x = 1610..1660) + 5 Toll Booth islands (x = 1637.8..1643.6)
           if (pos.x >= 1609.0 && pos.x <= 1661.0) {

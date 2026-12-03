@@ -19,6 +19,7 @@ import { createAliaPrincipalMic } from './alia-pa-mic.js';
 import { createGTACharacterSwitch } from './gta-character-switch.js';
 import { createSpecialAbilitySystem } from './special-abilities.js';
 import { createHealthSystem } from './health-system.js';
+import { createPoliceChaseSystem } from './police-chase.js';
 import { createAtmosphericSkyAndPMREM, TIME_OF_DAY_PRESETS } from './aaa-shaders.js';
 import { CAR_FLEET_CONFIGS, createDrivableCar, createDrivableCarFleet } from './car.js';
 import { buildBangladeshiGarage, GARAGE_WORLD_POS, GARAGE_FACING_YAW } from './bangla-garage.js';
@@ -486,6 +487,7 @@ let cars = [];
 const MAX_CHEAT_SPAWNED_VEHICLES = 4;
 const cheatSpawnedCars = [];
 let bmwCar;
+let policeChaseSystem = null;
 function getDrivingCar() {
   return cars.find((c) => c.state.driving) || null;
 }
@@ -552,6 +554,8 @@ const garageBikePartsGroupEl = document.querySelector('#garage-bike-parts-group'
 const garageBikePartTogglesEl = document.querySelector('#garage-bike-part-toggles');
 const garageForkRowEl = document.querySelector('#garage-fork-row');
 const garageBikeExhaustRowEl = document.querySelector('#garage-bike-exhaust-row');
+const garageBikeHeadlightRowEl = document.querySelector('#garage-bike-headlight-row');
+const garageBikeIndicatorRowEl = document.querySelector('#garage-bike-indicator-row');
 const garageCarPartsGroupEl = document.querySelector('#garage-car-parts-group');
 const garageCarPartTogglesEl = document.querySelector('#garage-car-part-toggles');
 const garageCarDoorsLabelEl = document.querySelector('#garage-car-doors-label');
@@ -850,6 +854,18 @@ function syncGarageShopUI() {
     btn.classList.toggle('unavailable', !avail);
     btn.classList.toggle('active', avail && btn.dataset.bikeExhaust === (parts.exhaustMode || 'stock'));
   });
+  garageBikeHeadlightRowEl?.querySelectorAll('[data-bike-headlight]').forEach((btn) => {
+    const avail = caps.bikeHeadlightTint !== false;
+    btn.disabled = !avail;
+    btn.classList.toggle('unavailable', !avail);
+    btn.classList.toggle('active', avail && btn.dataset.bikeHeadlight === (parts.headlightFinish || 'stock'));
+  });
+  garageBikeIndicatorRowEl?.querySelectorAll('[data-bike-indicator]').forEach((btn) => {
+    const avail = caps.bikeIndicatorTint !== false;
+    btn.disabled = !avail;
+    btn.classList.toggle('unavailable', !avail);
+    btn.classList.toggle('active', avail && btn.dataset.bikeIndicator === (parts.indicatorFinish || 'stock'));
+  });
   if (garageCarDoorsLabelEl && garageCarDoorsRowEl) {
     garageCarDoorsLabelEl.classList.toggle('hidden', !st.hasDoors);
     garageCarDoorsRowEl.classList.toggle('hidden', !st.hasDoors);
@@ -1102,6 +1118,22 @@ garageBikeExhaustRowEl?.addEventListener('click', (e) => {
   garageShopCar.applyPartMods?.({ exhaustMode: btn.dataset.bikeExhaust });
   banglaGarage?.playUpgradeSfx?.();
   if (!garageShopCar.state?.isBike) focusGarageCam('rear');
+  syncGarageShopUI();
+});
+garageBikeHeadlightRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-bike-headlight]');
+  if (!btn || btn.disabled || !garageShopCar) return;
+  garageShopCar.applyPartMods?.({ headlightFinish: btn.dataset.bikeHeadlight });
+  banglaGarage?.playUpgradeSfx?.();
+  focusGarageCam('front');
+  syncGarageShopUI();
+});
+garageBikeIndicatorRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-bike-indicator]');
+  if (!btn || btn.disabled || !garageShopCar) return;
+  garageShopCar.applyPartMods?.({ indicatorFinish: btn.dataset.bikeIndicator });
+  banglaGarage?.playUpgradeSfx?.();
+  focusGarageCam('threeQuarter');
   syncGarageShopUI();
 });
 garageCarDoorsRowEl?.addEventListener('click', (e) => {
@@ -4507,13 +4539,14 @@ async function initialize() {
       }
       controls.getHorizontalVectors(forwardVec, rightVec);
       const onRupshaBridgeDeck = playerPos.y > 2.2 && playerPos.x >= 1044 && playerPos.x <= 1788 && Math.abs(playerPos.z - 758.0) <= 18.0;
+      const isCompactThreeWheeler = Boolean(baseCfg.isRickshaw || baseCfg.isEasybike);
       const dist = onRupshaBridgeDeck
         ? (baseCfg.isBus ? 8.2 : (baseCfg.isTata2515 ? 7.2 : 4.8))
-        : (baseCfg.isRickshaw ? 3.8 : (baseCfg.isBus ? 6.8 : 5.6));
+        : (isCompactThreeWheeler ? 3.6 : (baseCfg.isBus ? 6.8 : 5.6));
       const sideStep = onRupshaBridgeDeck
         ? (baseCfg.isBus ? 3.4 : 2.6)
-        : (baseCfg.isRickshaw ? 2.4 : (baseCfg.isBus ? 13.0 : 5.8));
-      const minSpacing = baseCfg.isRickshaw ? 2.4 : (baseCfg.isBus ? 8.5 : 4.8);
+        : (isCompactThreeWheeler ? 2.4 : (baseCfg.isBus ? 13.0 : 5.8));
+      const minSpacing = isCompactThreeWheeler ? 2.4 : (baseCfg.isBus ? 8.5 : 4.8);
       let sx = playerPos.x + forwardVec.x * dist;
       let sz = playerPos.z + forwardVec.z * dist;
       for (const slot of [0, 1, -1, 2, -2]) {
@@ -4555,6 +4588,7 @@ async function initialize() {
       spawnedCar.setEnvironmentMap?.(vehicleEnv);
       cars.push(spawnedCar);
       cheatSpawnedCars.push(spawnedCar);
+      syncSceneVisibility(true);
       syncCarHUD();
       updateHUDPrompt();
       return { ok: true, replacedName, count: cheatSpawnedCars.length, max: MAX_CHEAT_SPAWNED_VEHICLES };
@@ -4755,22 +4789,30 @@ async function initialize() {
       updateHUDPrompt();
     },
   });
-  // Spawn starter bikes & bicycle right in front of Taltola House; all vehicles also spawn on demand via [P] iFruit Phone!
+  // Keep street in front of Taltola House clean at startup for max FPS; all vehicles spawn on demand via [P] iFruit Phone cheat codes!
   cars = [];
+  policeChaseSystem = createPoliceChaseSystem({
+    scene,
+    manager,
+    cars,
+    environment,
+    computeGroundHeight,
+    onToast: (msg) => gtaPhoneUI?.showToast?.(msg),
+    onBustedRespawn: () => {
+      const activeCar = getDrivingCar();
+      if (activeCar) {
+        activeCar.exitCar(playerPos);
+        syncCarHUD();
+      }
+      const safeLm = khulnaMapUI?.landmarks?.find((l) => l.id === 'kaborkhana_more')
+        || khulnaMapUI?.landmarks?.find((l) => l.id === 'taltola_house')
+        || { id: 'taltola_house' };
+      warpToLandmark(safeLm, true);
+      gtaPhoneUI?.showToast?.('🔓 জরিমানা দিয়ে ছাড়া পেয়েছ — আবার সাবধানে চলো!');
+    },
+  });
   bmwCar = null;
-  const starterVehicleIds = [
-    'atlas_roadster_bicycle',
-    'bike_125cc',
-    'pulsar_150',
-    'honda_shadow_rs_2010',
-    'honda_concept_adventure',
-    'suzuki_gsxr_600',
-    'ktm_dirt_bike',
-    'bd_police_escort_suv',
-    'bd_police_white_suv',
-    'bd_police_prado_vip',
-    'bd_police_camry_vip',
-  ];
+  const starterVehicleIds = [];
   const vehicleEnvStartup = skySystem?.getEnvTexture?.() || null;
   for (const vid of starterVehicleIds) {
     const vCfg = CAR_FLEET_CONFIGS.find((c) => c.id === vid);
@@ -4869,6 +4911,7 @@ async function initialize() {
     get selectedCharacterId() { return selectedCharacterId; },
     bmwCar,
     cars,
+    get policeChaseSystem() { return policeChaseSystem; },
     getDrivingCar,
     toggleCarDriving,
     playerPos,
@@ -6824,11 +6867,13 @@ function computeGroundHeight(pos, isGroundedOverride = grounded, velYOverride = 
     ((lz >= -5.12 && lz <= -1.48) || (lz >= 1.52 && lz <= 5.12));
 
   if (!insideMainSlab && !inFrontBalconyZone) {
-    return Math.max(
-      environment?.landmarks?.getGroundHeight?.(pos) ?? 0.0,
-      environment?.city?.getGroundHeight?.(pos) ?? 0.0,
-      environment?.corridors?.getGroundHeight?.(pos) ?? 0.0,
-    );
+    const cityY = environment?.city?.getGroundHeight?.(pos) ?? 0.0;
+    const lmY = environment?.landmarks?.getGroundHeight?.(pos) ?? 0.0;
+    const corY = environment?.corridors?.getGroundHeight?.(pos) ?? 0.0;
+    let groundY = cityY;
+    if (lmY > 0.005 && lmY > groundY) groundY = lmY;
+    if (corY > 0.005 && corY > groundY) groundY = corY;
+    return groundY;
   }
 
   let bestHouseY = 0.0;
@@ -7669,6 +7714,10 @@ function updateMovement(delta) {
     carCamSmoothY = null;
   }
 
+  if (policeChaseSystem?.isPlayerLocked?.()) {
+    return;
+  }
+
   const forwardInput = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
   const rightInput = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
 
@@ -8255,6 +8304,15 @@ function animate() {
   const isLow = quality === 'low';
 
   if (inStudio) {
+    policeChaseSystem?.update?.(rawDelta, {
+      inStudio: true,
+      selectedCharacterId,
+      playerPos,
+      playerSpeed: 0,
+      playerCar: null,
+      playerCharacter,
+      camera,
+    });
     updateStudioCamera(rawDelta);
     renderer.render(scene, camera);
   } else {
@@ -8267,6 +8325,17 @@ function animate() {
       gtaCharacterSwitch?.update(rawDelta);
       updateMovement(delta);
     }
+    const activePlayerCar = getDrivingCar();
+    const playerSpeedNow = activePlayerCar ? Math.abs(activePlayerCar.state.speed) : horizontalVelocity.length();
+    policeChaseSystem?.update?.(delta, {
+      inStudio: false,
+      selectedCharacterId,
+      playerPos: activePlayerCar ? activePlayerCar.state.pos : playerPos,
+      playerSpeed: playerSpeedNow,
+      playerCar: activePlayerCar,
+      playerCharacter,
+      camera,
+    });
     autonomousPartner.update(delta, {
       playerPos,
       playerCharacter,

@@ -671,7 +671,7 @@ export function buildHajiMohsinRoad(parent, m) {
   for (let ly = 3.2; ly <= 20.5; ly += 3.0) {
     box(staticGroup, [0.25, 0.22, 14.2], [13.7, ly, 26.5], modernStuccoMat);
     for (const wz of [22.0, 26.5, 31.0]) {
-      box(staticGroup, [0.12, 1.65, 2.4], [13.72, ly - 1.3, wz], blueGlassMat);
+      box(staticGroup, [0.12, 1.65, 2.4], [13.72, ly - 1.3, wz], blueGlassMat, { castShadow: false });
     }
   }
 
@@ -728,6 +728,9 @@ export function buildHajiMohsinRoad(parent, m) {
 
   mergeStaticMeshes(staticGroup);
   mergeStaticMeshes(towerHostGroup);
+  mergeStaticMeshes(dynamicGroup, {
+    skipPredicate: (o) => /^SkArshan(SlidingGate|ElevatorCabin)|^LiftLandingDoors_/.test(o.name || ''),
+  });
   skArshanTower.exteriorStaticGroup = staticGroup;
   skArshanTower.districtGroup = districtGroup;
   return skArshanTower;

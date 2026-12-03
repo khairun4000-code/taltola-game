@@ -36,6 +36,7 @@ export const PHONE_CHEAT_CODES = [
   { code: '4500', carId: 'honda_concept_adventure', label: 'Honda Concept Adventure' },
   { code: '6000', carId: 'suzuki_gsxr_600', label: 'Suzuki GSX-R600 (2017)' },
   { code: '0000', carId: 'bangladeshi_cng', label: 'Bangladeshi CNG Auto' },
+  { code: '2024', carId: 'dowedo_autorickshaw', label: 'Dowedo Electric Auto-Rickshaw' },
   { code: '1234', carId: 'atlas_roadster_bicycle', label: 'Atlas Roadster Bicycle' },
   { code: '5678', carId: 'bangladeshi_cargo_van', label: 'Bangladeshi Cargo Van' },
   { code: '9110', carId: 'bd_police_escort_suv', label: 'BD Police VIP Escort SUV' },
