@@ -3936,6 +3936,38 @@ export function createDrivableCar(scene, manager, config) {
   );
   root.add(contactShadow);
 
+  // Instant glowing holographic vehicle spawn pad while GLB downloads/decodes so a spawned vehicle is NEVER invisible!
+  let spawnPadGroup = null;
+  let spawnPadPhase = 0;
+  function clearSpawnPad() {
+    if (!spawnPadGroup) return;
+    spawnPadGroup.traverse((o) => {
+      if (o.isMesh) {
+        o.geometry?.dispose?.();
+        o.material?.dispose?.();
+      }
+    });
+    root.remove(spawnPadGroup);
+    spawnPadGroup = null;
+  }
+  if (!config.isTata2515) {
+    spawnPadGroup = new THREE.Group();
+    const padR = (config.isBike || config.isBicycle) ? 0.85 : Math.max(1.25, (config.width || 1.85) * 0.72);
+    const padRing = new THREE.Mesh(
+      new THREE.RingGeometry(padR * 0.72, padR, 28),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.82 })
+    );
+    padRing.rotation.x = -Math.PI / 2;
+    padRing.position.y = 0.035;
+    const padBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(padR * 0.65, padR * 0.88, 1.35, 20, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.24, depthWrite: false })
+    );
+    padBeam.position.y = 0.68;
+    spawnPadGroup.add(padRing, padBeam);
+    root.add(spawnPadGroup);
+  }
+
   const state = {
     id: config.id,
     name: config.name,
@@ -9486,12 +9518,15 @@ export function createDrivableCar(scene, manager, config) {
       });
       syncShadowCasters();
       state.loaded = true;
+      clearSpawnPad();
       setQualityMode(currentQuality);
       if (activeEnvMap) setEnvironmentMap(activeEnvMap);
       syncTransform();
+      config.onLoaded?.();
     },
     undefined,
     (err) => {
+      clearSpawnPad();
       console.warn(`Could not load car model (${config.name}):`, err);
     },
   );
@@ -11116,6 +11151,12 @@ export function createDrivableCar(scene, manager, config) {
 
   function update(delta, keys, houseRef, envRef, allCars = [], groundHeightFn = null) {
     const dt = Math.min(delta, 0.05);
+    if (spawnPadGroup) {
+      spawnPadPhase += dt * 4.5;
+      const pulse = 0.92 + 0.12 * Math.sin(spawnPadPhase);
+      spawnPadGroup.scale.set(pulse, 1, pulse);
+      spawnPadGroup.rotation.y += dt * 1.4;
+    }
     const isPassengerSitting = (config.isRickshaw || config.isBus) && state.rideSeat === 'passenger';
     const isAIDriven = Boolean(state.aiDriving && !state.driving);
     // Ultra-fast skip for distant/hidden parked vehicles with zero motion or particles (saves per-frame CPU across 16 parked vehicles!)
@@ -11232,9 +11273,13 @@ export function createDrivableCar(scene, manager, config) {
       boost = shiftPressed && throttle > 0 ? 1.42 : 1.0;
     }
 
+    const pursuitBoost = Boolean(isAIDriven && aiControlInput?.pursuitBoost);
     const modTopMult = 1 + (state.garageMods.engineTier || 0) * 0.06 + (state.garageMods.turboTier || 0) * 0.07;
     const modPowerMult = 1 + (state.garageMods.engineTier || 0) * 0.14 + (state.garageMods.turboTier || 0) * 0.12;
-    const maxForwardSpeed = (boost > 1 ? (config.boostMaxSpeed || 35.0) : (config.maxSpeed || 25.0)) * modTopMult;
+    const maxForwardSpeed = Math.max(
+      (boost > 1 ? (config.boostMaxSpeed || 35.0) : (config.maxSpeed || 25.0)) * modTopMult,
+      pursuitBoost ? 64.0 : 0,
+    );
     // Realistic progressive torque curve + gear shift pause + proportional aero drag across bikes, cars, and heavy vehicles!
     const speedFrac = THREE.MathUtils.clamp(Math.abs(state.speed) / Math.max(1, maxForwardSpeed), 0, 1);
     const accelScale = config.isRickshaw
@@ -11249,8 +11294,8 @@ export function createDrivableCar(scene, manager, config) {
     const torqueCurve = config.isRickshaw ? 1.0 : (1.24 * (1.0 - 0.48 * Math.pow(speedFrac, 1.08)));
     state.shiftDipTimer = Math.max(0, (state.shiftDipTimer || 0) - dt);
     state.shiftCooldown = Math.max(0, (state.shiftCooldown || 0) - dt);
-    const shiftMult = state.shiftDipTimer > 0 ? 0.28 : 1.0;
-    const baseEngineF = (config.engineForce || 14.5) * accelScale * modPowerMult * (boost > 1 ? 1.12 : 1.0);
+    const shiftMult = pursuitBoost ? 1.0 : (state.shiftDipTimer > 0 ? 0.28 : 1.0);
+    const baseEngineF = (config.engineForce || 14.5) * accelScale * modPowerMult * (boost > 1 ? 1.12 : 1.0) * (pursuitBoost ? 1.85 : 1.0);
     const engineForce = baseEngineF * torqueCurve * shiftMult;
     const modBrakeMult = 1 + (state.garageMods.brakeTier || 0) * 0.16;
     const brakeForce = (config.isBike ? 26.5 : ((config.isTata2515 || config.isBus) ? 20.5 : 25.5)) * modBrakeMult;
@@ -11301,7 +11346,7 @@ export function createDrivableCar(scene, manager, config) {
     // GTA VI Speed-Sensitive Progressive Steering + Self-Centering Return Torque
     const absSpd = Math.abs(state.speed);
     const maxSteer = THREE.MathUtils.lerp(0.56, 0.19, Math.min(1, absSpd / 32));
-    const steerResp = steerInput !== 0 ? (config.isBMW ? 11.5 : 8.8) : (6.5 + Math.min(8.0, absSpd * 0.45));
+    const steerResp = (steerInput !== 0 ? (config.isBMW ? 11.5 : 8.8) : (6.5 + Math.min(8.0, absSpd * 0.45))) * (pursuitBoost ? 1.55 : 1.0);
     // Keep turned handlebar & front wheel in place when stopped on two-wheelers; self-center only when rolling
     if (!(state.hasKickstand && steerInput === 0 && absSpd <= 0.45)) {
       state.steerAngle = THREE.MathUtils.lerp(state.steerAngle, steerInput * maxSteer, Math.min(1, dt * steerResp));
@@ -11315,7 +11360,7 @@ export function createDrivableCar(scene, manager, config) {
         + (state.garageMods.parts?.frontSplitter ? 0.045 : 0))
       : 0;
     const modStanceGrip = (state.garageMods.stanceTier || 0) * 0.055;
-    const baseGrip = (config.isBMW ? 9.6 : (config.isBike ? 10.4 : (config.isCNG ? 7.0 : 8.0))) * (1 + modAeroGrip + modStanceGrip);
+    const baseGrip = (config.isBMW ? 9.6 : (config.isBike ? 10.4 : (config.isCNG ? 7.0 : 8.0))) * (1 + modAeroGrip + modStanceGrip) * (pursuitBoost ? 1.45 : 1.0);
     const brakeWeightBite = (brake > 0 && absSpd > 3.0) ? 1.14 : 1.0;
     const grip = isDrifting ? 2.15 : (powerSlide ? 4.2 : baseGrip * brakeWeightBite);
 
@@ -12448,6 +12493,7 @@ export function createDrivableCar(scene, manager, config) {
     },
     destroy() {
       state.driving = false;
+      clearSpawnPad();
       policeKitApi?.stopSiren?.();
       updateEngineAudio(false, 920, 0);
       try { osc1?.stop?.(); } catch {}

@@ -4860,7 +4860,7 @@ async function initialize() {
         activeCar.exitCar(playerPos);
         syncCarHUD();
       }
-      const targetLmId = unitId === 'rupsha_highway' ? 'rupsha_expressway' : 'kaborkhana_more';
+      const targetLmId = unitId === 'rupsha_highway' ? 'rupsha_expressway' : 'khulna_new_market';
       const safeLm = khulnaMapUI?.landmarks?.find((l) => l.id === targetLmId)
         || khulnaMapUI?.landmarks?.find((l) => l.id === 'taltola_house')
         || { id: 'taltola_house' };

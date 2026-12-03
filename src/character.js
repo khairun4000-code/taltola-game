@@ -2731,7 +2731,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     return handcuffsGroup;
   }
 
-  function updateCustomPoliceAndCuffPose(dt, customPose, customTargetWorld) {
+  function updateCustomPoliceAndCuffPose(dt, customPose, customTargetWorld, horizSpeed = 0) {
     const hcGroup = ensureHandcuffsProp();
     if (!customPose || !root.visible || !state.loaded) {
       hcGroup.visible = false;
@@ -2749,17 +2749,18 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       hcGroup.visible = false;
       if (spine2Bone && hipsBone && rightArm && rightForeArm && rightHand) {
         spine2Bone.getWorldPosition(_cuffChest);
-        const pulse = Math.sin(customPoseClock * 4.2) * 0.032;
+        // Raise one hand up high and motion toward the side of the road ("ek haat uchu kore side a ashar signal")
+        const sideWave = Math.sin(customPoseClock * 4.4) * 0.14;
         ikTarget.copy(_cuffChest)
-          .addScaledVector(ikFwd, 0.44)
-          .addScaledVector(ikRight, -0.17);
-        ikTarget.y += 0.25 + pulse;
+          .addScaledVector(ikFwd, 0.24)
+          .addScaledVector(ikRight, -0.24 + sideWave);
+        ikTarget.y += 0.44 + Math.cos(customPoseClock * 4.4) * 0.04;
         ikPole.copy(_cuffChest)
-          .addScaledVector(ikFwd, 0.14)
-          .addScaledVector(ikRight, -0.38);
-        ikPole.y -= 0.05;
-        solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole);
-        if (leftArm && leftForeArm && leftHand) {
+          .addScaledVector(ikFwd, 0.10)
+          .addScaledVector(ikRight, -0.44);
+        ikPole.y += 0.12;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
+        if (leftArm && leftForeArm && leftHand && horizSpeed <= 0.15) {
           hipsBone.getWorldPosition(_cuffHips);
           ikTarget.copy(_cuffHips)
             .addScaledVector(ikFwd, 0.06)
@@ -2785,20 +2786,20 @@ export function createPlayerCharacter(scene, manager, options = {}) {
           _cuffMid.copy(customTargetWorld);
         } else {
           _cuffMid.copy(_cuffChest).addScaledVector(ikFwd, 0.42);
-          _cuffMid.y -= 0.10;
+          _cuffMid.y -= 0.14;
         }
         ikTarget.copy(_cuffMid).addScaledVector(ikRight, 0.07);
-        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.16).addScaledVector(ikRight, 0.36);
-        ikPole.y -= 0.16;
+        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.16).addScaledVector(ikRight, 0.34);
+        ikPole.y -= 0.14;
         solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole, true);
 
         ikTarget.copy(_cuffMid).addScaledVector(ikRight, -0.07);
-        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.16).addScaledVector(ikRight, -0.36);
-        ikPole.y -= 0.16;
+        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.16).addScaledVector(ikRight, -0.34);
+        ikPole.y -= 0.14;
         solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
 
-        applyWorldBoneDelta(spineBone, restSpineQ, h, 0.18, 0, 0);
-        applyWorldBoneDelta(headBone, restHeadQ, h, 0.16, 0, 0);
+        applyWorldBoneDelta(spineBone, restSpineQ, h, 0.15, 0, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, 0.18, 0, 0);
       }
       return;
     }
@@ -2808,26 +2809,26 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         hipsBone.getWorldPosition(_cuffHips);
         spine2Bone.getWorldPosition(_cuffChest);
 
-        // Lock both wrists cleanly together in front of waist so cuffs are unmistakable
+        // Lock BOTH hands straight behind the lower back/buttocks ("dui hat soja pachar oikhane")
         const cuffCenter = _cuffMid.copy(_cuffHips)
-          .addScaledVector(ikFwd, 0.23);
-        cuffCenter.y += 0.11;
+          .addScaledVector(ikFwd, -0.22);
+        cuffCenter.y -= 0.03;
 
-        ikTarget.copy(cuffCenter).addScaledVector(ikRight, 0.055);
-        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.04).addScaledVector(ikRight, 0.36);
-        ikPole.y -= 0.18;
+        ikTarget.copy(cuffCenter).addScaledVector(ikRight, 0.06);
+        ikPole.copy(_cuffChest).addScaledVector(ikFwd, -0.26).addScaledVector(ikRight, 0.28);
+        ikPole.y -= 0.08;
         solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole, true);
 
-        ikTarget.copy(cuffCenter).addScaledVector(ikRight, -0.055);
-        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.04).addScaledVector(ikRight, -0.36);
-        ikPole.y -= 0.18;
+        ikTarget.copy(cuffCenter).addScaledVector(ikRight, -0.06);
+        ikPole.copy(_cuffChest).addScaledVector(ikFwd, -0.26).addScaledVector(ikRight, -0.28);
+        ikPole.y -= 0.08;
         solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
 
         applyClenchedFingersOnly();
         applyWorldBoneDelta(neckBone, restNeckQ, h, 0.14, 0, 0);
-        applyWorldBoneDelta(headBone, restHeadQ, h, 0.24, 0, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, 0.22, 0, 0);
 
-        // Snap chrome 3D handcuffs cleanly onto actual LeftHand & RightHand world positions
+        // Snap chrome 3D handcuffs cleanly onto actual LeftHand & RightHand world positions behind the back
         root.updateMatrixWorld(true);
         leftHand.getWorldPosition(_cuffWristL);
         rightHand.getWorldPosition(_cuffWristR);
@@ -3369,7 +3370,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       // keep existing vehicle branch untouched
     }
 
-    updateCustomPoliceAndCuffPose(dt, customPose, customTargetWorld);
+    updateCustomPoliceAndCuffPose(dt, customPose, customTargetWorld, horizSpeed);
 
     if (root.visible) {
       applyProceduralHeadAndFace(dt, Boolean(isRidingRickshaw || isRidingBike || isDrivingCar || isVehicleAnim || phoneAnimActive || customPose));
