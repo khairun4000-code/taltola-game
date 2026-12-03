@@ -6,6 +6,7 @@ import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { decorateCorridorPole } from './khulna-street-props.js';
 import { buildHotelRoyalWorld } from './hotel-royal-world.js';
 import { buildHotelCastleSalamWorld } from './hotel-castle-salam.js';
+import { createTripoFoliageBatcher } from './tripo-median-foliage.js';
 
 /**
  * ROYAL MORE / CHINGRI CHATTAR (খুলনা রয়্যালের মোড় · চিংড়ি চত্বর)
@@ -442,20 +443,28 @@ function makeRealKhulnaPitchAsphaltTex() {
     return (a + (b - a) * ux) * (1 - uy) + (cc + (d - cc) * ux) * uy;
   };
 
-  // Authentic rich dark Bangladeshi hot-mix bitumen pitch road (fine crushed stone aggregate, zero grid/lines!)
+  // Authentic dry matte Bangladeshi hot-mix bitumen pitch road (fine crushed stone aggregate, matched 1:1 with Satrasta KDA!)
   for (let y = 0; y < H; y++) {
     const v = y / H;
     for (let x = 0; x < W; x++) {
       const u = x / W;
-      const nMacro = samplePeriodicNoise(u, v, 5, 1);
-      const nMid = samplePeriodicNoise(u + 0.31, v + 0.17, 19, 2);
-      const nFine = samplePeriodicNoise(u + 0.63, v + 0.41, 88, 3);
-      const grain = hash2D(x, y, 15991);
-      const base = 0.205 + (nMacro - 0.5) * 0.026 + (nMid - 0.5) * 0.024 + (nFine - 0.5) * 0.032 + (grain - 0.5) * 0.038;
+      const nMacro = samplePeriodicNoise(u, v, 4, 1);
+      const nMid = samplePeriodicNoise(u + 0.31, v + 0.17, 16, 2);
+      const nFine = samplePeriodicNoise(u + 0.63, v + 0.41, 64, 3);
+      const stoneA = hash2D(x, y, 15991);
+      const stoneB = hash2D(x >> 1, y >> 1, 22447);
+      let base = 0.275
+        + (nMacro - 0.5) * 0.026
+        + (nMid - 0.5) * 0.022
+        + (nFine - 0.5) * 0.028
+        + (stoneB - 0.5) * 0.024
+        + (stoneA - 0.5) * 0.046;
+      if (stoneA > 0.965) base += 0.055;
+      else if (stoneA < 0.035) base -= 0.032;
       const idx = (y * W + x) * 4;
-      data[idx] = Math.max(28, Math.min(96, Math.round((base - 0.002) * 255)));
-      data[idx + 1] = Math.max(28, Math.min(98, Math.round((base + 0.002) * 255)));
-      data[idx + 2] = Math.max(30, Math.min(104, Math.round((base + 0.010) * 255)));
+      data[idx] = Math.max(38, Math.min(126, Math.round((base - 0.002) * 255)));
+      data[idx + 1] = Math.max(39, Math.min(128, Math.round((base + 0.001) * 255)));
+      data[idx + 2] = Math.max(42, Math.min(134, Math.round((base + 0.008) * 255)));
       data[idx + 3] = 255;
     }
   }
@@ -945,16 +954,22 @@ function createRoyalBank(m) {
     return mat;
   };
 
-  // Authentic Dark Charcoal Khulna Bitumen Pitch Road
+  // Authentic Dry Matte Charcoal Khulna Bitumen Pitch Road (matched 1:1 with Satrasta KDA Avenue, ZERO plastic shine!)
   const royalAsphaltTex = makeRealKhulnaPitchAsphaltTex();
   const royalAsphaltMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: royalAsphaltTex,
-    roughness: 0.86,
-    metalness: 0.02,
-    envMapIntensity: 0.30,
+    roughness: 0.93,
+    metalness: 0.0,
+    envMapIntensity: 0.14,
   });
-  attachDerivedPBRMaps(royalAsphaltMat, royalAsphaltTex, { strength: 1.35, roughBase: 0.86, normalScale: 0.34 });
+  attachDerivedPBRMaps(royalAsphaltMat, royalAsphaltTex, {
+    strength: 0.95,
+    roughBase: 0.93,
+    roughSpread: 0.06,
+    normalScale: 0.22,
+    size: 512,
+  });
 
   // Authentic Weathered Concrete Curb Blocks (0.85m block scale, zero barcode pinstripes!)
   const blackYellowCurbTex = makeCurbStripeTexture('#232529', '#d49b24');
@@ -1639,7 +1654,7 @@ function addOrnamentalPalm(staticG, bank, phys, x, z, height = 6.6, seed = 11) {
 /* ============================================================================
  * 1. URBAN PAVED GROUND + EXACT MAP-MATCHED ROADS + WALKABLE FOOTPATHS
  * ========================================================================== */
-function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
+function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys, tripoFoliage = null) {
   const CX = ROYAL_MORE_CENTER.x;
   const CZ = ROYAL_MORE_CENTER.z;
 
@@ -1757,23 +1772,49 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
       }
     }
 
-    // 4) Dense feathered organic grass & flowering roadside shrub clusters growing out of the soil bed!
-    const tuftCount = Math.max(4, Math.floor(len / 1.35));
+    // 4) Continuous lush interlocking Tripo 3D evergreen hedge base + untouched flowering Ixora nestled INSIDE (ZERO bare gaps!)
+    const tuftCount = Math.max(2, Math.round(len / 0.96));
     const r = seeded(Math.abs(Math.round(mx * 17 + mz * 31)));
     for (let k = 0; k < tuftCount; k++) {
-      const t = (k + 0.35 + r() * 0.3) / tuftCount;
-      const lat = (r() - 0.5) * (width - 0.68);
+      const t = (k + 0.5) / tuftCount;
+      const lat = (r() - 0.5) * Math.min(0.22, Math.max(0.06, width - 1.24));
       const px = x0 + dx * t + nx * lat;
       const pz = z0 + dz * t + nz * lat;
-      const h = 0.58 + r() * 0.48;
-      const w = 0.68 + r() * 0.44;
-      for (let p = 0; p < 2; p++) {
-        const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h), bank.medianShrubSpray);
-        card.position.set(px, 0.24 + h * 0.46, pz);
-        card.rotation.y = yaw + p * (Math.PI * 0.5) + (r() - 0.5) * 0.6;
-        card.rotation.x = (r() - 0.5) * 0.14;
-        staticG.add(card);
+      if (tripoFoliage) {
+        const hBase = 0.62 + r() * 0.18;
+        tripoFoliage.add('./assets/kda_median_green_hedge.glb', px, 0.18, pz, hBase, r() * Math.PI * 2, {
+          scaleXZ: 1.12, swayAmp: 0.016, castShadow: false, maxDist: 145,
+        });
+        if ((k % 3) === 1) {
+          tripoFoliage.add('./assets/kda_median_ixora_bush.glb', px + (r() - 0.5) * 0.12, 0.24, pz + (r() - 0.5) * 0.12, 0.68 + r() * 0.16, r() * Math.PI * 2, {
+            scaleXZ: 0.94, swayAmp: 0.020, castShadow: false, maxDist: 120,
+          });
+        }
       }
+    }
+    if (tripoFoliage) {
+      const gSteps = Math.max(2, Math.round(len / 1.55));
+      for (let g = 0; g < gSteps; g++) {
+        const t = (g + 0.5) / gSteps;
+        for (const sgn of [-1, 1]) {
+          const gLat = sgn * Math.max(0.18, width * 0.5 - 0.52);
+          tripoFoliage.add('./assets/durba_grass_3d.glb', x0 + dx * t + nx * gLat, 0.21, z0 + dz * t + nz * gLat, 0.22 + r() * 0.10, r() * Math.PI * 2, {
+            scaleXZ: 0.85, swayAmp: 0.015, castShadow: false, maxDist: 85,
+          });
+        }
+      }
+    }
+    if (tripoFoliage && len > 14) {
+      const tTree = 0.28;
+      tripoFoliage.add(
+        './assets/kda_median_ashok_tree.glb',
+        x0 + dx * tTree,
+        0.22,
+        z0 + dz * tTree,
+        3.25 + r() * 0.55,
+        r() * Math.PI * 2,
+        { scaleXZ: 0.96, swayAmp: 0.028, castShadow: true, maxDist: 260 },
+      );
     }
     phys.addOBB(mx, mz, width, len, yaw, 0.85);
     if (addLamp) addDoubleArmLamp(staticG, dynamicG, bank, mx, mz, yaw);
@@ -3277,6 +3318,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
 
   const bank = createRoyalBank(m);
   const phys = createPhysicsRegistry();
+  const tripoFoliage = createTripoFoliageBatcher(root, m.shaderUniforms);
 
   const tigerState = { meshes: [], materials: [] };
   let currentQuality = 'high';
@@ -3284,7 +3326,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
   let currentEnvMap = null;
 
   // 1) Urban Paved Ground + Exact OSM Roads + Walkable Raised Footpaths
-  buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys);
+  buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys, tripoFoliage);
 
   // 2) Authentic Chingri Chattar Dual-Boundary Island + 3 Prawns + Full 3-Sided Billboard Mast
   const fountainJets = buildChingriChattarMonument(staticG, dynamicG, bank, phys, waterHub);
@@ -3749,6 +3791,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
   for (let i = 0; i < fountainJets.length; i++) {
     jetsG.attach(fountainJets[i].mesh);
   }
+  tripoFoliage.build();
   try {
     mergeStaticMeshes(dynamicG);
   } catch {}
@@ -3907,6 +3950,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
       }
       hotelRoyal.setQualityMode(q, softwareFast);
       castleSalam.setQualityMode(q, softwareFast);
+      tripoFoliage.setQualityMode(q, softwareFast);
       syncRoyalNightLights();
     },
     setEnvironmentMap(envTex = null) {
@@ -3927,6 +3971,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
       }
       hotelRoyal.setEnvironmentMap(envTex);
       castleSalam.setEnvironmentMap(envTex);
+      tripoFoliage.setEnvironmentMap(envTex);
     },
     setNightFactor(nightFactor = 0) {
       const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
@@ -3948,6 +3993,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
       if (want) {
         hotelRoyal.syncInteriorVisibility(playerPos);
         castleSalam.syncInteriorVisibility(playerPos);
+        tripoFoliage.syncVisibility(playerPos);
       }
     },
     update(time, playerPos = null) {

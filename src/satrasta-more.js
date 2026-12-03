@@ -1,23 +1,23 @@
 import * as THREE from 'three';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
-import { attachDerivedPBRMaps, applyFoliageWindShader } from './aaa-shaders.js';
+import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { decorateCorridorPole } from './khulna-street-props.js';
-import { buildCNGAuto, buildEasybike, buildSedanCar } from './khulna-vehicles.js';
+import { createTripoFoliageBatcher } from './tripo-median-foliage.js';
 
 /**
  * SATRASTA MORE (খুলনা সাতরাস্তার মোড় · 7 Rasta More) & FULL 315m KDA AVENUE (N7) — AAA EDITION
  * World Center: (-1030.0, -292.0) | Connected East via 315m Dual-Carriageway KDA Avenue to Royal More (-716.8, -291.8)
  *
- * Upgraded Road, Median & Realism Engineering (Matched to Reference Video + May-2024 Street View):
- *  1. Normal-Mapped Crushed-Stone Bitumen Asphalt with Specular Tire-Polished Wheel Tracks & Soft Gutter AO.
- *  2. Bold V-Bordered White Highway Chevron Gore Markings (>>>>>>>), Solid Edge Lines & Slim Dashed Lane Dividers.
- *  3. Authentic 1.15m Alternating Black/Highway-Yellow Concrete Curb Stones (ZERO barcode texture stretching!).
+ * Upgraded Road, Median & Realism Engineering (Matched to BSN Reference Video + May-2024 Street View):
+ *  1. Dry Matte Fine-Aggregate Bitumen Asphalt (World-Planar Seamless UVs, ZERO plastic shine, ZERO concentric rings!).
+ *  2. Clean Weathered Matte Dashed Lane Dividers & Natural Concrete Sidewalk Curbs (ZERO harsh curb-edge stripes!).
+ *  3. Authentic 1.15m Alternating Black/Highway-Yellow Concrete Median Curb Stones (ZERO barcode texture stretching!).
  *  4. Natural Sandy-Loam Soil & Patchy Wild-Grass Median Planter Beds populated with Layered Feathered Grass Tufts,
  *     Flowering Red/Orange Ixora Bushes, Cement Planter Rings, Weeping Ashok Saplings & Thin Wire Guards (ZERO green boxes!).
- *  5. Dusty Weathered Interlocking Concrete Slab Footpaths (ZERO chessboard tiles!) with Red-Brick Drain Curbs.
+ *  5. Dusty Weathered Interlocking Concrete Slab Footpaths (ZERO chessboard tiles!).
  *  6. Tripo 3D Matte-Black Leafless Banyan Monument (`./assets/satrasta_banyan_monument.glb`), 6 Yellow Police Pyramid Blocks,
- *     Curved Steel U-Bumper, Railed Black Granite Memorial Stele & Tiled Bakul Tree Bench.
+ *     Curved Steel U-Bumper, Railed Black Granite Memorial Stele & Tiled Bakul Tree Bench on clean seamless open tarmac.
  *  7. Full 315m KDA Avenue May-2024 Storefronts, Side Alleys & Walk-In Restaurants (Kacchi Ghor, Star Kabab, Shamim Hotel,
  *     Al-Madina/Billal Bhai Viral Malta Tea House & Walkable 5F Shimla Plaza Kacchi Bhai).
  */
@@ -39,7 +39,7 @@ function sampleSpline2D(ctrlPts, subdivisions = 36) {
   return curve.getPoints(subdivisions).map((p) => [p.x, p.z]);
 }
 
-function makeWeatheredPlasterTex(baseHex, seedVal = 701, { streakAlpha = 0.13, brickLines = false, slatLines = false } = {}) {
+function makeWeatheredPlasterTex(baseHex, seedVal = 701, { streakAlpha = 0.16, brickLines = false, slatLines = false, curbGrime = false } = {}) {
   const S = 512;
   const c = document.createElement('canvas');
   c.width = S;
@@ -50,27 +50,62 @@ function makeWeatheredPlasterTex(baseHex, seedVal = 701, { streakAlpha = 0.13, b
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, S, S);
 
-  for (let i = 0; i < 6200; i++) {
+  // Subtle architectural plaster blotches (breaks flat CG uniformity like UE5 Quixel scans!)
+  for (let i = 0; i < 42; i++) {
+    const px = rnd() * S;
+    const py = rnd() * S;
+    const rad = 24 + rnd() * 68;
+    const gr = ctx.createRadialGradient(px, py, 2, px, py, rad);
+    gr.addColorStop(0, rnd() > 0.45 ? 'rgba(22,20,18,0.085)' : 'rgba(255,250,242,0.055)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+  }
+
+  for (let i = 0; i < 7200; i++) {
     const x = rnd() * S;
     const y = rnd() * S;
-    const sz = 1.2 + rnd() * 3.4;
-    ctx.fillStyle = rnd() > 0.52 ? 'rgba(255,255,255,0.04)' : `rgba(18,16,14,${0.035 + rnd() * 0.058})`;
+    const sz = 1.0 + rnd() * 2.8;
+    ctx.fillStyle = rnd() > 0.52 ? 'rgba(255,255,255,0.045)' : `rgba(18,16,14,${0.038 + rnd() * 0.062})`;
     ctx.fillRect(x, y, sz, sz);
   }
 
-  for (let i = 0; i < 52; i++) {
+  // Monsoon vertical rainwater drip weathering streaks
+  for (let i = 0; i < 64; i++) {
     const x = rnd() * S;
-    const y0 = rnd() * (S * 0.55);
-    const h = 44 + rnd() * 175;
+    const y0 = rnd() * (S * 0.50);
+    const h = 48 + rnd() * 190;
     const g = ctx.createLinearGradient(0, y0, 0, y0 + h);
-    g.addColorStop(0, `rgba(22,24,20,${streakAlpha})`);
-    g.addColorStop(1, 'rgba(22,24,20,0)');
+    g.addColorStop(0, `rgba(20,23,19,${streakAlpha})`);
+    g.addColorStop(1, 'rgba(20,23,19,0)');
     ctx.fillStyle = g;
-    ctx.fillRect(x, y0, 3 + rnd() * 11, h);
+    ctx.fillRect(x, y0, 2.5 + rnd() * 10, h);
+  }
+
+  // Subtle weathered concrete road-curb chip wear at top & tire-splash grime AO at bottom!
+  if (curbGrime) {
+    const topWear = ctx.createLinearGradient(0, 0, 0, S * 0.14);
+    topWear.addColorStop(0, 'rgba(154,148,138,0.44)');
+    topWear.addColorStop(1, 'rgba(154,148,138,0)');
+    ctx.fillStyle = topWear;
+    ctx.fillRect(0, 0, S, S * 0.14);
+
+    const botSplash = ctx.createLinearGradient(0, S * 0.62, 0, S);
+    botSplash.addColorStop(0, 'rgba(26,24,20,0)');
+    botSplash.addColorStop(0.55, 'rgba(34,31,26,0.34)');
+    botSplash.addColorStop(1, 'rgba(18,17,15,0.58)');
+    ctx.fillStyle = botSplash;
+    ctx.fillRect(0, S * 0.62, S, S * 0.38);
+
+    // Occasional concrete edge chips exposing pale stone beneath paint
+    for (let i = 0; i < 38; i++) {
+      ctx.fillStyle = `rgba(148,143,134,${0.25 + rnd() * 0.35})`;
+      ctx.fillRect(rnd() * S, rnd() * S * 0.18, 4 + rnd() * 14, 3 + rnd() * 8);
+    }
   }
 
   if (brickLines) {
-    ctx.strokeStyle = 'rgba(28,18,14,0.32)';
+    ctx.strokeStyle = 'rgba(28,18,14,0.34)';
     ctx.lineWidth = 2;
     for (let row = 0; row < S / 20; row++) {
       const y = row * 20;
@@ -107,126 +142,123 @@ function makeWeatheredPlasterTex(baseHex, seedVal = 701, { streakAlpha = 0.13, b
 }
 
 /**
- * BSN Reference-Video Grade Bitumen Asphalt Diffuse + Roughness Maps (paired with derived NormalMap!).
- * Features realistic crushed-basalt micro-grain, glossy tire-polished wheel tracks,
- * sealed tar hairline cracks, and dark gutter Ambient Occlusion along both curb edges.
+ * Photorealistic Dry Matte Crushed-Stone Bitumen Asphalt Texture (512x512 strictly periodic tileable!).
+ * Designed for World-Planar UV mapping across KDA Avenue & Satrasta More:
+ *  - ZERO plastic gloss / wet mirror specular reflections
+ *  - ZERO longitudinal tar grooves / dark strips
+ *  - ZERO concentric roundabout bullseye circles around the banyan monument
+ *  - 100% seamless dry fine-aggregate Bangladeshi tarmac matching BSN reference video + Royal More!
  */
-function makeBitumenAsphaltMaps(isRoundabout = false) {
-  const S = 1024;
-  const diffC = document.createElement('canvas');
-  diffC.width = S;
-  diffC.height = S;
-  const dCtx = diffC.getContext('2d');
+function makeDryBitumenAsphaltTex() {
+  const W = 512;
+  const H = 512;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  const data = img.data;
 
-  const roughC = document.createElement('canvas');
-  roughC.width = S;
-  roughC.height = S;
-  const rCtx = roughC.getContext('2d');
+  // Non-linear 32-bit avalanche hash (zero plaid/grid artifacts)
+  const hash2D = (ix, iy, s = 6089) => {
+    let h = (Math.imul(ix | 0, 374761393) + Math.imul(iy | 0, 668265263) + Math.imul(s | 0, 1442695041)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
 
-  // Authentic BSN weathered dark charcoal tarmac (#484c54 sRGB -> rich natural highway asphalt, never smooth grey vinyl!)
-  dCtx.fillStyle = '#484c54';
-  dCtx.fillRect(0, 0, S, S);
-  rCtx.fillStyle = '#d8d8d8'; // ~0.85 coarse matte stone base
-  rCtx.fillRect(0, 0, S, S);
+  // Strictly periodic tileable 2D smooth value noise
+  const samplePeriodicNoise = (fx, fy, period, sOff = 0) => {
+    const gx = ((fx * period) % period + period) % period;
+    const gy = ((fy * period) % period + period) % period;
+    const x0 = gx | 0;
+    const y0 = gy | 0;
+    const x1 = (x0 + 1) % period;
+    const y1 = (y0 + 1) % period;
+    const tx = gx - x0;
+    const ty = gy - y0;
+    const ux = tx * tx * (3 - 2 * tx);
+    const uy = ty * ty * (3 - 2 * ty);
+    const s = 6089 + sOff * 7919;
+    const a = hash2D(x0, y0, s);
+    const b = hash2D(x1, y0, s);
+    const cc = hash2D(x0, y1, s);
+    const d = hash2D(x1, y1, s);
+    return (a + (b - a) * ux) * (1 - uy) + (cc + (d - cc) * ux) * uy;
+  };
 
-  const rnd = seeded(isRoundabout ? 9041 : 9013);
+  for (let y = 0; y < H; y++) {
+    const v = y / H;
+    for (let x = 0; x < W; x++) {
+      const u = x / W;
+      const nMacro = samplePeriodicNoise(u, v, 4, 1);
+      const nMid = samplePeriodicNoise(u + 0.31, v + 0.17, 16, 2);
+      const nFine = samplePeriodicNoise(u + 0.63, v + 0.41, 64, 3);
+      const stoneA = hash2D(x, y, 15991);
+      const stoneB = hash2D(x >> 1, y >> 1, 22447);
 
-  // Subtle macro-mottling / asphalt roller patches (breaks up uniform CG flatness!)
-  for (let i = 0; i < 90; i++) {
-    const px = rnd() * S;
-    const py = rnd() * S;
-    const rad = 28 + rnd() * 78;
-    const gr = dCtx.createRadialGradient(px, py, 2, px, py, rad);
-    const dark = rnd() > 0.45;
-    gr.addColorStop(0, dark ? 'rgba(34,37,42,0.18)' : 'rgba(104,108,114,0.14)');
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-    dCtx.fillStyle = gr;
-    dCtx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+      // Sun-baked dry charcoal-slate Bangladeshi tarmac (sRGB ~68..74: rich matte dark grey in sun & shadow, never plastic!)
+      let base = 0.275
+        + (nMacro - 0.5) * 0.026
+        + (nMid - 0.5) * 0.022
+        + (nFine - 0.5) * 0.028
+        + (stoneB - 0.5) * 0.024
+        + (stoneA - 0.5) * 0.046;
+
+      // Occasional tiny pale crushed-stone mineral flecks (real hot-mix bitumen look)
+      if (stoneA > 0.965) base += 0.055;
+      else if (stoneA < 0.035) base -= 0.032;
+
+      const idx = (y * W + x) * 4;
+      data[idx] = Math.max(38, Math.min(126, Math.round((base - 0.002) * 255)));
+      data[idx + 1] = Math.max(39, Math.min(128, Math.round((base + 0.001) * 255)));
+      data[idx + 2] = Math.max(42, Math.min(134, Math.round((base + 0.008) * 255)));
+      data[idx + 3] = 255;
+    }
   }
+  ctx.putImageData(img, 0, 0);
 
-  // Dense high-frequency crushed-stone aggregate (drives derived NormalMap micro-sparkle!)
-  for (let i = 0; i < 42000; i++) {
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Weathered matte thermoplastic road-paint texture (slightly worn off-white/yellow with fine bitumen pores,
+ * so painted lane dashes & crosswalks look baked into the tarmac instead of glowing CG plastic bars!).
+ */
+function makeWeatheredRoadPaintTex(baseHex = '#dcdad2', seedVal = 4111) {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(seedVal);
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 4200; i++) {
     const x = rnd() * S;
     const y = rnd() * S;
-    const v = 46 + Math.floor(rnd() * 72);
-    const sz = 1.0 + rnd() * 2.2;
-    dCtx.fillStyle = `rgba(${v},${v + 1},${v + 4},0.56)`;
-    dCtx.fillRect(x, y, sz, sz);
+    const a = 0.06 + rnd() * 0.16;
+    ctx.fillStyle = rnd() > 0.25 ? `rgba(68,72,78,${a})` : `rgba(248,246,240,${a * 0.7})`;
+    ctx.fillRect(x, y, 1.2 + rnd() * 2.4, 1.2 + rnd() * 2.4);
   }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
 
-  if (isRoundabout) {
-    const cx = S * 0.5;
-    const cy = S * 0.5;
-    for (const [rad, lw, alpha] of [
-      [S * 0.16, 28, 0.24],
-      [S * 0.24, 38, 0.28],
-      [S * 0.33, 34, 0.22],
-      [S * 0.42, 26, 0.16],
-    ]) {
-      dCtx.strokeStyle = `rgba(28,31,36,${alpha})`;
-      dCtx.lineWidth = lw;
-      dCtx.beginPath();
-      dCtx.arc(cx, cy, rad, 0, Math.PI * 2);
-      dCtx.stroke();
-
-      rCtx.strokeStyle = '#626262'; // ~0.38 polished tire sheen
-      rCtx.lineWidth = lw * 0.85;
-      rCtx.beginPath();
-      rCtx.arc(cx, cy, rad, 0, Math.PI * 2);
-      rCtx.stroke();
-    }
-  } else {
-    // Lane tire-polished wheel tracks + realistic soft dark gutter Ambient Occlusion shadow at curb edges!
-    const g = dCtx.createLinearGradient(0, 0, S, 0);
-    g.addColorStop(0.00, 'rgba(18,20,24,0.44)');  // dark curb gutter AO shadow
-    g.addColorStop(0.05, 'rgba(116,110,98,0.22)'); // fine roadside sand dust inside gutter
-    g.addColorStop(0.14, 'rgba(56,60,66,0.08)');
-    g.addColorStop(0.28, 'rgba(28,31,36,0.34)');  // left glossy rubber wheel path
-    g.addColorStop(0.50, 'rgba(84,88,94,0.10)');  // slightly dusty center crown
-    g.addColorStop(0.72, 'rgba(28,31,36,0.34)');  // right glossy rubber wheel path
-    g.addColorStop(0.86, 'rgba(56,60,66,0.08)');
-    g.addColorStop(0.95, 'rgba(116,110,98,0.22)');
-    g.addColorStop(1.00, 'rgba(18,20,24,0.44)');  // dark curb gutter AO shadow
-    dCtx.fillStyle = g;
-    dCtx.fillRect(0, 0, S, S);
-
-    const rg = rCtx.createLinearGradient(0, 0, S, 0);
-    rg.addColorStop(0.00, '#eaeaea');
-    rg.addColorStop(0.18, '#b8b8b8');
-    rg.addColorStop(0.28, '#5c5c5c'); // ~0.36 tire-polished specular track!
-    rg.addColorStop(0.38, '#b2b2b2');
-    rg.addColorStop(0.50, '#d2d2d2');
-    rg.addColorStop(0.62, '#b2b2b2');
-    rg.addColorStop(0.72, '#5c5c5c'); // ~0.36 tire-polished specular track!
-    rg.addColorStop(0.82, '#b8b8b8');
-    rg.addColorStop(1.00, '#eaeaea');
-    rCtx.fillStyle = rg;
-    rCtx.fillRect(0, 0, S, S);
-
-    // Subtle longitudinal asphalt paver seam + tar cracks
-    dCtx.strokeStyle = 'rgba(20,22,26,0.44)';
-    dCtx.lineWidth = 2.2;
-    for (const sx of [S * 0.50, S * 0.27, S * 0.73]) {
-      dCtx.beginPath();
-      dCtx.moveTo(sx, 0);
-      for (let y = 0; y <= S; y += 28) {
-        dCtx.lineTo(sx + Math.sin(y * 0.025 + sx) * 2.2, y);
-      }
-      dCtx.stroke();
-    }
+function applyWorldPlanarUV(geo, uvScale = 6.4) {
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, pos.getX(i) / uvScale, pos.getZ(i) / uvScale);
   }
-
-  const map = new THREE.CanvasTexture(diffC);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 8;
-
-  const roughnessMap = new THREE.CanvasTexture(roughC);
-  roughnessMap.colorSpace = THREE.NoColorSpace;
-  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
-  roughnessMap.anisotropy = 4;
-
-  return { map, roughnessMap };
+  uv.needsUpdate = true;
+  return geo;
 }
 
 function makeWeatheredConcreteFootpathTex() {
@@ -267,7 +299,7 @@ function makeWeatheredConcreteFootpathTex() {
 }
 
 function makeMedianSoilBedTex() {
-  // Authentic Khulna sandy-loam earth, dry grass patches, tiny pebbles & leaf litter (matches kda_153_south.jpg!)
+  // Quixel Megascans-grade dark moist tropical Khulna humic earth, mulch, moss patches, pebbles & leaf litter!
   const S = 512;
   const c = document.createElement('canvas');
   c.width = S;
@@ -275,26 +307,32 @@ function makeMedianSoilBedTex() {
   const ctx = c.getContext('2d');
   const rnd = seeded(5173);
 
-  ctx.fillStyle = '#6c5f4c'; // warm Bangladeshi sandy earth
+  ctx.fillStyle = '#3f3528'; // rich dark tropical humic loam (grounds 3D bushes naturally!)
   ctx.fillRect(0, 0, S, S);
 
-  for (let i = 0; i < 65; i++) {
+  for (let i = 0; i < 85; i++) {
     const x = rnd() * S;
     const y = rnd() * S;
-    const rad = 18 + rnd() * 54;
+    const rad = 16 + rnd() * 52;
     const g = ctx.createRadialGradient(x, y, 2, x, y, rad);
-    const isGrassPatch = rnd() > 0.42;
-    g.addColorStop(0, isGrassPatch ? 'rgba(54,82,42,0.58)' : 'rgba(132,116,92,0.48)');
+    const pick = rnd();
+    const col = pick > 0.60 ? 'rgba(38,62,28,0.52)' : (pick > 0.28 ? 'rgba(84,70,52,0.44)' : 'rgba(24,19,14,0.54)');
+    g.addColorStop(0, col);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
-  for (let i = 0; i < 7500; i++) {
+  for (let i = 0; i < 11000; i++) {
     const x = rnd() * S;
     const y = rnd() * S;
     const r = rnd();
-    ctx.fillStyle = r > 0.62 ? 'rgba(48,78,38,0.45)' : (r > 0.30 ? 'rgba(128,112,86,0.40)' : 'rgba(42,34,24,0.44)');
-    ctx.fillRect(x, y, 1.8 + rnd() * 3.5, 1.8 + rnd() * 3.5);
+    ctx.fillStyle = r > 0.70 ? 'rgba(44,68,32,0.46)' : (r > 0.36 ? 'rgba(104,88,66,0.38)' : 'rgba(22,18,13,0.52)');
+    ctx.fillRect(x, y, 1.4 + rnd() * 3.0, 1.4 + rnd() * 3.0);
+  }
+  // Tiny fallen dry twigs & crushed gravel specks
+  for (let i = 0; i < 180; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(138,128,112,0.42)' : 'rgba(112,92,58,0.45)';
+    ctx.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 5, 1.5 + rnd() * 2.5);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -444,49 +482,66 @@ function makeSignTexture({
 }
 
 function makeWindowCurtainTex(lit = false) {
+  // Unreal Engine 5 / GTA VI multi-pane reflective Bangladeshi architectural sliding window with interior depth & grille
   const W = 256;
   const H = 256;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, W * 0.5, H);
-  if (lit) {
-    g.addColorStop(0, '#463a28');
-    g.addColorStop(0.5, '#9c7d4c');
-    g.addColorStop(1, '#32281b');
-  } else {
-    g.addColorStop(0, '#13202c');
-    g.addColorStop(0.45, '#22384a');
-    g.addColorStop(1, '#0e1821');
-  }
-  ctx.fillStyle = g;
+
+  // Deep recessed concrete outer reveal shadow
+  ctx.fillStyle = '#333a42';
   ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#1e262e';
+  ctx.fillRect(8, 8, W - 16, H - 16);
 
-  ctx.fillStyle = lit ? 'rgba(255,232,185,0.22)' : 'rgba(165,190,210,0.12)';
-  for (let x = 14; x < 86; x += 14) ctx.fillRect(x, 12, 7, H - 24);
-  for (let x = W - 86; x < W - 14; x += 14) ctx.fillRect(x, 12, 7, H - 24);
+  // 2-pane reflective sliding glass with soft sky bounce & interior room curtains
+  for (const px of [14, 132]) {
+    const pw = 110;
+    const g = ctx.createLinearGradient(px, 14, px + pw, H - 14);
+    if (lit) {
+      g.addColorStop(0, '#786240');
+      g.addColorStop(0.45, '#b89458');
+      g.addColorStop(1, '#3d3020');
+    } else {
+      g.addColorStop(0, '#5a748a');
+      g.addColorStop(0.32, '#344c61');
+      g.addColorStop(0.68, '#1e3142');
+      g.addColorStop(1, '#15222e');
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(px, 14, pw, H - 28);
 
-  ctx.fillStyle = 'rgba(210,235,255,0.14)';
-  ctx.beginPath();
-  ctx.moveTo(24, H - 16);
-  ctx.lineTo(128, 16);
-  ctx.lineTo(168, 16);
-  ctx.lineTo(64, H - 16);
-  ctx.closePath();
-  ctx.fill();
+    // Subtle interior venetian/curtain folds behind glass
+    ctx.fillStyle = lit ? 'rgba(255,238,195,0.28)' : 'rgba(205,220,235,0.16)';
+    for (let cx = px + 6; cx < px + 36; cx += 9) ctx.fillRect(cx, 16, 4, H - 32);
 
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, W - 8, H - 8);
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(W * 0.5, 4);
-  ctx.lineTo(W * 0.5, H - 4);
-  ctx.stroke();
+    // Diagonal sky reflection band
+    ctx.fillStyle = 'rgba(225,240,255,0.18)';
+    ctx.beginPath();
+    ctx.moveTo(px + 8, H - 18);
+    ctx.lineTo(px + pw - 22, 16);
+    ctx.lineTo(px + pw - 4, 16);
+    ctx.lineTo(px + 28, H - 18);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Authentic subtle horizontal Bangladeshi iron safety grille lines
+  ctx.fillStyle = 'rgba(18,24,30,0.42)';
+  for (let gy = 56; gy <= 204; gy += 48) ctx.fillRect(14, gy, W - 28, 3);
+
+  // Anodized silver-grey aluminum outer frame & center mullion
+  ctx.strokeStyle = '#7c8896';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(8, 8, W - 16, H - 16);
+  ctx.fillStyle = '#7c8896';
+  ctx.fillRect(W * 0.5 - 3, 8, 6, H - 16);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -580,6 +635,13 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   root.add(staticG, dynamicG);
   parent.add(root);
 
+  // Unreal Engine 5 / GTA VI GPU-Instanced Tripo 3D Photorealistic Botanical Foliage Batcher
+  const tripoFoliage = createTripoFoliageBatcher(root, m.shaderUniforms);
+  const TRIPO_IXORA_URL = './assets/kda_median_ixora_bush.glb';
+  const TRIPO_HEDGE_URL = './assets/kda_median_green_hedge.glb';
+  const TRIPO_ASHOK_URL = './assets/kda_median_ashok_tree.glb';
+  const TRIPO_BAKUL_URL = './assets/satrasta_bakul_tree.glb';
+
   let currentQuality = 'high';
   let currentSoftwareFast = false;
   let currentEnvMap = null;
@@ -608,34 +670,26 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     return mat;
   };
 
-  // Reference-video grade crushed-stone bitumen asphalt WITH derived NormalMap + Specular Wheel-Wear RoughnessMap!
-  const laneMaps = makeBitumenAsphaltMaps(false);
+  // Unified Dry Matte Crushed-Stone Bitumen Asphalt (World-Planar Seamless UVs, ZERO plastic glare, ZERO rings!)
+  const asphaltTex = makeDryBitumenAsphaltTex();
   const asphaltLaneMat = new THREE.MeshStandardMaterial({
-    map: laneMaps.map,
-    roughnessMap: laneMaps.roughnessMap,
-    roughness: 0.94,
-    metalness: 0.06,
-    envMapIntensity: 0.85,
+    color: 0xffffff,
+    map: asphaltTex,
+    roughness: 0.93,
+    metalness: 0.0,
+    envMapIntensity: 0.14,
   });
-  attachDerivedPBRMaps(asphaltLaneMat, laneMaps.map, { strength: 2.3, roughBase: 0.86, normalScale: 0.72, skipRoughness: true });
-  asphaltLaneMat.roughnessMap = laneMaps.roughnessMap;
+  attachDerivedPBRMaps(asphaltLaneMat, asphaltTex, {
+    strength: 0.95,
+    roughBase: 0.93,
+    roughSpread: 0.06,
+    normalScale: 0.22,
+    size: 512,
+  });
   asphaltLaneMat.userData._origNormalMap = asphaltLaneMat.normalMap || null;
-  asphaltLaneMat.userData._origRoughnessMap = laneMaps.roughnessMap;
+  asphaltLaneMat.userData._origRoughnessMap = asphaltLaneMat.roughnessMap || null;
   pbrMats.push(asphaltLaneMat);
-
-  const plazaMaps = makeBitumenAsphaltMaps(true);
-  const asphaltPlazaMat = new THREE.MeshStandardMaterial({
-    map: plazaMaps.map,
-    roughnessMap: plazaMaps.roughnessMap,
-    roughness: 0.94,
-    metalness: 0.06,
-    envMapIntensity: 0.85,
-  });
-  attachDerivedPBRMaps(asphaltPlazaMat, plazaMaps.map, { strength: 2.1, roughBase: 0.86, normalScale: 0.68, skipRoughness: true });
-  asphaltPlazaMat.roughnessMap = plazaMaps.roughnessMap;
-  asphaltPlazaMat.userData._origNormalMap = asphaltPlazaMat.normalMap || null;
-  asphaltPlazaMat.userData._origRoughnessMap = plazaMaps.roughnessMap;
-  pbrMats.push(asphaltPlazaMat);
+  const asphaltPlazaMat = asphaltLaneMat;
 
   // Subtle weathered concrete footpath slabs (ZERO red-white chessboard!)
   const footpathTex = makeWeatheredConcreteFootpathTex();
@@ -661,27 +715,27 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   soilBedMat.userData._origRoughnessMap = soilBedMat.roughnessMap || null;
   pbrMats.push(soilBedMat);
 
-  // Authentic individual painted concrete curb-stone materials (1.15m real stones, ZERO squashed barcodes!)
-  const curbStoneBlackMat = mkPbrPlaster('#22252a', 741, 0.82, { streakAlpha: 0.16 });
-  const curbStoneYellowMat = mkPbrPlaster('#cfa224', 743, 0.80, { streakAlpha: 0.18 });
+  // Authentic weathered painted concrete curb stones (road-splash grime AO + chipped top wear — ZERO toy Lego cubes!)
+  const curbStoneBlackMat = mkPbrPlaster('#2b2e33', 741, 0.88, { streakAlpha: 0.16, curbGrime: true });
+  const curbStoneYellowMat = mkPbrPlaster('#c4982c', 743, 0.86, { streakAlpha: 0.18, curbGrime: true });
   const redBrickCurbMat = mkPbrPlaster('#8c4538', 731, 0.88, { brickLines: true, streakAlpha: 0.18 });
-  const brickWallMat = mkPbrPlaster('#944537', 733, 0.86, { brickLines: true, streakAlpha: 0.15 });
-  const blackDiagSlatMat = mkPbrPlaster('#1b1d21', 735, 0.52, { slatLines: true, streakAlpha: 0.06, metalness: 0.25 });
+  const brickWallMat = mkPbrPlaster('#8d473a', 733, 0.88, { brickLines: true, streakAlpha: 0.17 });
+  const blackDiagSlatMat = mkPbrPlaster('#212429', 735, 0.56, { slatLines: true, streakAlpha: 0.08, metalness: 0.22 });
 
-  // Exact May-2024 Street View Facade Palette:
-  const crispWhitePlaster = mkPbrPlaster('#eae7df', 701, 0.80, { streakAlpha: 0.14 });
-  const creamWall = mkPbrPlaster('#e2dacb', 703, 0.82, { streakAlpha: 0.15 });
-  const bengalRoseWall = mkPbrPlaster('#cf6876', 705, 0.80, { streakAlpha: 0.14 });
-  const bengalDeepTrim = mkPbrPlaster('#ae4d5b', 706, 0.84, { streakAlpha: 0.14 });
-  const alMadinaMintWall = mkPbrPlaster('#89a89b', 707, 0.85, { streakAlpha: 0.19 });
-  const garibSandWall = mkPbrPlaster('#bcb097', 709, 0.84, { streakAlpha: 0.16 });
-  const meemSkyBlueWall = mkPbrPlaster('#7fa8c9', 711, 0.76, { streakAlpha: 0.13 });
+  // Desaturated Photorealistic Sun-Baked Khulna Street View Facade Palette (Unreal Engine 5 / GTA VI Realism):
+  const crispWhitePlaster = mkPbrPlaster('#dfd9ce', 701, 0.84, { streakAlpha: 0.17 });
+  const creamWall = mkPbrPlaster('#d5ccb9', 703, 0.86, { streakAlpha: 0.18 });
+  const bengalRoseWall = mkPbrPlaster('#b8616b', 705, 0.84, { streakAlpha: 0.16 });
+  const bengalDeepTrim = mkPbrPlaster('#994854', 706, 0.86, { streakAlpha: 0.16 });
+  const alMadinaMintWall = mkPbrPlaster('#7d968a', 707, 0.87, { streakAlpha: 0.21 });
+  const garibSandWall = mkPbrPlaster('#b4a890', 709, 0.86, { streakAlpha: 0.18 });
+  const meemSkyBlueWall = mkPbrPlaster('#6c8294', 711, 0.84, { streakAlpha: 0.18 });
   const darkConcreteMat = mkPbrPlaster('#595c60', 713, 0.88, { streakAlpha: 0.18 });
   const concreteRingMat = mkPbrPlaster('#8d8b85', 714, 0.88, { streakAlpha: 0.14 });
-  const modernSlate = mkPbrPlaster('#27303a', 715, 0.58, { streakAlpha: 0.09 });
-  const maroonWall = mkPbrPlaster('#641920', 717, 0.68, { streakAlpha: 0.10 });
-  const emeraldWall = mkPbrPlaster('#13462e', 719, 0.68, { streakAlpha: 0.10 });
-  const greenTarpMat = mkPbrPlaster('#1f5a38', 721, 0.78, { streakAlpha: 0.12 });
+  const modernSlate = mkPbrPlaster('#2e3640', 715, 0.64, { streakAlpha: 0.11 });
+  const maroonWall = mkPbrPlaster('#6a302f', 717, 0.78, { streakAlpha: 0.14 });
+  const emeraldWall = mkPbrPlaster('#1e4934', 719, 0.76, { streakAlpha: 0.13 });
+  const greenTarpMat = mkPbrPlaster('#27593c', 721, 0.82, { streakAlpha: 0.14 });
   const urbanLotMat = mkPbrPlaster('#63605a', 725, 0.94, { streakAlpha: 0.12 });
 
   const benchTileMat = new THREE.MeshStandardMaterial({ map: makeBlueWhiteBenchTileTex(), roughness: 0.34, metalness: 0.06 });
@@ -702,8 +756,25 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     metalness: 0.18,
   });
 
-  const roadLineWhite = new THREE.MeshStandardMaterial({ color: 0xe3e7ec, roughness: 0.78 });
-  const roadLineYellow = new THREE.MeshStandardMaterial({ color: 0xd9a820, roughness: 0.78 });
+  const roadLineWhite = new THREE.MeshStandardMaterial({
+    map: makeWeatheredRoadPaintTex('#d6d4cc', 4111),
+    roughness: 0.91,
+    metalness: 0.0,
+    envMapIntensity: 0.12,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const roadLineYellow = new THREE.MeshStandardMaterial({
+    map: makeWeatheredRoadPaintTex('#cca028', 4127),
+    roughness: 0.91,
+    metalness: 0.0,
+    envMapIntensity: 0.12,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const sidewalkCurbMat = mkPbrPlaster('#85827a', 737, 0.88, { streakAlpha: 0.15 });
   const drainGrateMat = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.48, metalness: 0.76 });
   const blackGraniteSteleMat = new THREE.MeshPhysicalMaterial({
     color: 0x15181c,
@@ -731,146 +802,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   const pvcPipeMat = m.pvcPipe || new THREE.MeshStandardMaterial({ color: 0xb4bcb8, roughness: 0.44 });
   const terracottaMat = m.terracotta || new THREE.MeshStandardMaterial({ color: 0x8f442b, roughness: 0.84 });
   const darkWoodMat = m.darkWood || new THREE.MeshStandardMaterial({ color: 0x3f2617, roughness: 0.56 });
-  const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.90 });
-
-  // ----------------------------------------------------------------------------
-  // FEATHERED ALPHA-TESTED BOTANICAL TEXTURES (ZERO GREEN BOXES OR BALLS!)
-  //   1) Wild roadside grass & low flowering Ixora shrub cards for planted medians
-  //   2) Dense serrated Bakul / Ashok leafy canopy sprays for shade trees & palms
-  // ----------------------------------------------------------------------------
-  const makeMedianShrubSprayTex = (withFlowers = true) => {
-    const S = 256;
-    const c = document.createElement('canvas');
-    c.width = S;
-    c.height = S;
-    const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, S, S);
-    const rnd = seeded(withFlowers ? 7721 : 7789);
-
-    // Feathered wild Bangladeshi roadside grass blades curving naturally from the ground
-    for (let i = 0; i < 48; i++) {
-      const x0 = 22 + rnd() * (S - 44);
-      const h = 44 + rnd() * 96;
-      const bend = (rnd() - 0.5) * 48;
-      ctx.strokeStyle = i % 3 === 0 ? '#2a5024' : (i % 3 === 1 ? '#39642c' : '#203f1c');
-      ctx.lineWidth = 2.5 + rnd() * 3.0;
-      ctx.beginPath();
-      ctx.moveTo(x0, S - 2);
-      ctx.quadraticCurveTo(x0 + bend * 0.48, S - h * 0.52, x0 + bend, S - h);
-      ctx.stroke();
-    }
-
-    // Layered natural green broadleaf shrub clusters (matching kda_153_south.jpg & shot_05_seg2_012.4s.jpg!)
-    const shades = ['#1c3e1d', '#264e24', '#315f2a', '#3d6e30', '#234721'];
-    for (let i = 0; i < 74; i++) {
-      const ang = rnd() * Math.PI * 2;
-      const dist = rnd() * 92;
-      const lx = S * 0.5 + Math.cos(ang) * dist * 0.92;
-      const ly = S * 0.56 + Math.sin(ang) * dist * 0.72;
-      if (ly > S - 10) continue;
-      const rw = 10 + rnd() * 14;
-      const rh = 5 + rnd() * 5;
-      ctx.save();
-      ctx.translate(lx, ly);
-      ctx.rotate(ang + (rnd() - 0.5) * 0.9);
-      ctx.fillStyle = shades[i % shades.length];
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rw, rh, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Authentic Khulna roadside red/orange Ixora (রঙ্গন ফুল) blossom clusters visible in kda_122_south.jpg!
-    if (withFlowers) {
-      for (let i = 0; i < 12; i++) {
-        const fx = 46 + rnd() * (S - 92);
-        const fy = 48 + rnd() * (S - 115);
-        ctx.fillStyle = i % 2 === 0 ? '#cc3328' : '#de6a28';
-        for (let p = 0; p < 4; p++) {
-          ctx.beginPath();
-          ctx.arc(fx + (rnd() - 0.5) * 8, fy + (rnd() - 0.5) * 8, 3.2 + rnd() * 2.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    }
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  };
-
-  const makeLeafSprayTex = () => {
-    const S = 256;
-    const c = document.createElement('canvas');
-    c.width = S;
-    c.height = S;
-    const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, S, S);
-    const rnd = seeded(6109);
-    ctx.strokeStyle = '#3b2b1d';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(S * 0.5, S * 0.94);
-    ctx.lineTo(S * 0.5, S * 0.18);
-    ctx.stroke();
-    const shades = ['#1d401e', '#264f25', '#2f5e2c', '#386b32', '#224722'];
-    for (let i = 0; i < 72; i++) {
-      const ang = rnd() * Math.PI * 2;
-      const dist = 10 + rnd() * 90;
-      const lx = S * 0.5 + Math.cos(ang) * dist * 0.92;
-      const ly = S * 0.48 + Math.sin(ang) * dist * 0.88;
-      const rot = ang + (rnd() - 0.5) * 0.8;
-      const rw = 16 + rnd() * 14;
-      const rh = 7 + rnd() * 5;
-      ctx.save();
-      ctx.translate(lx, ly);
-      ctx.rotate(rot);
-      ctx.fillStyle = shades[i % shades.length];
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rw, rh, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(15,30,15,0.45)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(-rw * 0.8, 0);
-      ctx.lineTo(rw * 0.8, 0);
-      ctx.stroke();
-      ctx.restore();
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  };
-
-  const medianShrubFlowerMat = applyFoliageWindShader(new THREE.MeshStandardMaterial({
-    map: makeMedianShrubSprayTex(true),
-    alphaTest: 0.36,
-    side: THREE.DoubleSide,
-    roughness: 0.86,
-    metalness: 0.01,
-  }), m.shaderUniforms);
-
-  const medianGrassTuftMat = applyFoliageWindShader(new THREE.MeshStandardMaterial({
-    map: makeMedianShrubSprayTex(false),
-    alphaTest: 0.36,
-    side: THREE.DoubleSide,
-    roughness: 0.88,
-    metalness: 0.01,
-  }), m.shaderUniforms);
-
-  const leafSprayMat = applyFoliageWindShader(new THREE.MeshStandardMaterial({
-    map: makeLeafSprayTex(),
-    alphaTest: 0.40,
-    side: THREE.DoubleSide,
-    roughness: 0.82,
-    metalness: 0.02,
-  }), m.shaderUniforms);
-
-  const foliageMid = applyFoliageWindShader(new THREE.MeshStandardMaterial({
-    color: 0x2d592b,
-    roughness: 0.84,
-    metalness: 0.02,
-  }), m.shaderUniforms);
   const panGreenMat = new THREE.MeshStandardMaterial({ color: 0x1e6b34, roughness: 0.68 });
   const flowerRed = new THREE.MeshStandardMaterial({ color: 0xc22b2b, roughness: 0.78 });
   const flowerGold = new THREE.MeshStandardMaterial({ color: 0xd98a16, roughness: 0.78 });
@@ -1008,59 +939,40 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     box(parentG, [0.05, 0.30, 0.34], [x + 0.30, y - 0.28, z - 0.02], steelDark);
   }
 
-  function addLeafSprayCanopy(parentG, cx, cy, cz, rx, ry, rz, cardCount = 24, seedOff = 1) {
-    const rnd = seeded(9100 + Math.round(Math.abs(cx * 13 + cz * 7)) + seedOff);
-    for (let i = 0; i < cardCount; i++) {
-      const th = rnd() * Math.PI * 2;
-      const ph = (rnd() - 0.35) * Math.PI * 0.75;
-      const rad = 0.35 + rnd() * 0.65;
-      const px = cx + Math.cos(th) * Math.cos(ph) * rx * rad;
-      const py = cy + Math.sin(ph) * ry * rad + ry * 0.15;
-      const pz = cz + Math.sin(th) * Math.cos(ph) * rz * rad;
-      const sz = (0.95 + rnd() * 0.55) * Math.min(rx, rz);
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), leafSprayMat);
-      plane.position.set(px, py, pz);
-      plane.rotation.set((rnd() - 0.5) * 0.9, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.6);
-      plane.castShadow = true;
-      parentG.add(plane);
-    }
-  }
-
   function addNaturalShadeTree(x, z, scale = 1.0, trunkBaseY = 0.24) {
-    const h = 2.85 * scale;
-    cylinder(staticG, 0.16 * scale, 0.27 * scale, h, [x, trunkBaseY + h * 0.5, z], treeTrunkMat, 8);
-    for (const [bx, bz] of [[-0.95, 0.55], [0.98, -0.50], [-0.48, -0.92], [0.62, 0.85]]) {
-      rodBetween(
-        staticG,
-        [x, trunkBaseY + h * 0.78, z],
-        [x + bx * scale, trunkBaseY + h + 0.95 * scale, z + bz * scale],
-        0.075 * scale,
-        treeTrunkMat,
-        6,
-      );
-      addLeafSprayCanopy(staticG, x + bx * scale * 1.15, trunkBaseY + h + 1.15 * scale, z + bz * scale * 1.15, 1.35 * scale, 0.95 * scale, 1.35 * scale, 14, Math.round((bx + 2) * 17));
-    }
-    addLeafSprayCanopy(staticG, x, trunkBaseY + h + 1.55 * scale, z, 1.75 * scale, 1.15 * scale, 1.75 * scale, 22, 99);
+    // True Tripo v3.1 3D Photorealistic Bakul Shade Tree (ZERO procedural stick-and-card trees!)
+    tripoFoliage.add(TRIPO_BAKUL_URL, x, trunkBaseY - 0.04, z, 5.6 * scale, 0.55, {
+      scaleXZ: 1.02,
+      swayAmp: 0.024,
+      castShadow: true,
+    });
   }
 
-  function addWeepingAshokSapling(x, z, baseY = 0.25) {
-    cylinder(staticG, 0.055, 0.085, 1.45, [x, baseY + 0.72, z], treeTrunkMat, 7);
-    addLeafSprayCanopy(staticG, x, baseY + 1.65, z, 0.85, 1.15, 0.85, 16, Math.round(Math.abs(x * 7)));
+  function addWeepingAshokSapling(x, z, baseY = 0.25, seedVal = 1) {
+    // True Tripo v3.1 3D Slender Bangladeshi Debdaru / Ashoka Boulevard Median Tree!
+    const rnd = seeded(Math.abs(Math.round(x * 13 + z * 17 + seedVal * 29)));
+    const h = 3.05 + rnd() * 0.75;
+    tripoFoliage.add(TRIPO_ASHOK_URL, x, baseY - 0.03, z, h, rnd() * Math.PI * 2, {
+      scaleXZ: 0.96,
+      swayAmp: 0.028,
+      castShadow: true,
+    });
   }
 
   /**
-   * Builds a reference-video-grade natural planted median strip:
-   * - Alternating 1.15m painted black & weathered highway-yellow concrete curb stones (ZERO barcodes!)
-   * - Recessed sandy-loam earth & patchy grass soil bed (ZERO solid green rectangular boxes!)
-   * - Dense feathered alpha-tested roadside grass tufts & flowering red/orange Ixora shrubs
-   * - Authentic cement planter rings, weeping Ashok saplings & thin rusted iron guard wires!
+   * Builds an Unreal Engine 5 / GTA VI grade planted KDA Avenue road median:
+   * - Weathered individual 1.15m black & ochre-yellow concrete curb stones with road-dust splash AO
+   * - Recessed moist dark humic soil planter trough with curb-edge AO
+   * - Dense GPU-instanced Tripo 3D photorealistic volumetric tropical shrubs (Golden Duranta + Red-Orange Ixora)
+   * - Authentic cement planter rings, Tripo 3D slender Ashoka saplings & thin iron guard wires!
    */
   function addNaturalPlantedMedianStrip(pts, width = 1.58, { withLamps = true, withSaplings = true } = {}) {
     let runDist = 0;
     let nextLamp = 14.0;
-    let nextSapling = 7.5;
-    let nextRing = 12.0;
+    let nextSapling = 7.0;
+    let nextRing = 11.0;
     let curbIndex = 0;
+    let shrubSerial = 0;
 
     for (let i = 0; i < pts.length - 1; i++) {
       const [x0, z0] = pts[i];
@@ -1075,7 +987,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       const nx = Math.cos(yaw);
       const nz = -Math.sin(yaw);
 
-      // 1) Crisp individual 1.15m alternating black & highway-yellow concrete curb blocks on both edges
+      // 1) Crisp weathered 1.15m alternating black & ochre-yellow concrete curb blocks on both edges
       const steps = Math.max(1, Math.round(segLen / 1.15));
       const blockL = segLen / steps;
       for (let s = 0; s < steps; s++) {
@@ -1089,54 +1001,80 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
         }
       }
 
-      // 2) Recessed natural sandy-loam earth & patchy wild-grass soil bed flush inside the curb (NO green box!)
+      // 2) Recessed moist tropical humic soil bed flush inside the curb
       addRotBox(staticG, [width - 0.42, 0.23, segLen + 0.08], [mx, 0.125, mz], soilBedMat, yaw, { castShadow: false, uvScale: 2.2 });
 
-      // 3) Thin rusted iron plant-guard posts + twin galvanized wire strands along curb rim (kda_153_south.jpg!)
+      // 3) Thin rusted iron plant-guard posts + twin galvanized wire strands along curb rim
       for (const sgn of [-1, 1]) {
         const off = (width * 0.5 - 0.13) * sgn;
-        rodBetween(staticG, [x0 + nx * off, 0.52, z0 + nz * off], [x1 + nx * off, 0.52, z1 + nz * off], 0.008, steelDark, 4);
-        rodBetween(staticG, [x0 + nx * off, 0.37, z0 + nz * off], [x1 + nx * off, 0.37, z1 + nz * off], 0.008, steelDark, 4);
+        rodBetween(staticG, [x0 + nx * off, 0.50, z0 + nz * off], [x1 + nx * off, 0.50, z1 + nz * off], 0.008, steelDark, 4);
+        rodBetween(staticG, [x0 + nx * off, 0.36, z0 + nz * off], [x1 + nx * off, 0.36, z1 + nz * off], 0.008, steelDark, 4);
         if (i % 2 === 0) {
-          cylinder(staticG, 0.015, 0.017, 0.42, [x0 + nx * off, 0.43, z0 + nz * off], terracottaMat, 5);
+          cylinder(staticG, 0.015, 0.017, 0.40, [x0 + nx * off, 0.42, z0 + nz * off], terracottaMat, 5);
         }
       }
 
-      // 4) Dense organic feathered grass tufts & flowering red/orange Ixora shrubs planted directly in the soil bed!
+      // 4) Continuous, lush, interlocking Tripo 3D evergreen hedge base + untouched flowering Ixora nestled INSIDE (ZERO bare gaps!)
       const rnd = seeded(Math.abs(Math.round(mx * 19 + mz * 29 + i * 7)));
-      const tufts = Math.max(3, Math.round(segLen / 1.15));
+      const tufts = Math.max(2, Math.round(segLen / 0.96));
       for (let k = 0; k < tufts; k++) {
-        const t = (k + 0.25 + rnd() * 0.5) / tufts;
-        const lat = (rnd() - 0.5) * (width - 0.62);
+        const t = (k + 0.5) / tufts;
+        const lat = (rnd() - 0.5) * Math.min(0.22, Math.max(0.06, width - 1.28));
         const px = x0 + dx * t + nx * lat;
         const pz = z0 + dz * t + nz * lat;
-        const h = 0.52 + rnd() * 0.56;
-        const w = 0.64 + rnd() * 0.46;
-        const mat = (k % 2 === 0) ? medianShrubFlowerMat : medianGrassTuftMat;
-        for (let p = 0; p < 2; p++) {
-          const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-          card.position.set(px, 0.22 + h * 0.45, pz);
-          card.rotation.y = yaw + p * (Math.PI * 0.5) + (rnd() - 0.5) * 0.65;
-          card.rotation.x = (rnd() - 0.5) * 0.16;
-          staticG.add(card);
+        const hBase = 0.62 + rnd() * 0.18;
+        // Dense full emerald hedge core at EVERY step (zero empty starving dirt gaps!)
+        tripoFoliage.add(TRIPO_HEDGE_URL, px, 0.18, pz, hBase, rnd() * Math.PI * 2, {
+          scaleXZ: 1.10 + rnd() * 0.14,
+          swayAmp: 0.016,
+          castShadow: false,
+          maxDist: 145,
+        });
+        // Every 3rd lush hedge clump bursts with untouched Tripo 3D coral-red Ixora flowers emerging naturally from the dense greenery!
+        if ((shrubSerial++ % 3) === 1) {
+          tripoFoliage.add(TRIPO_IXORA_URL, px + (rnd() - 0.5) * 0.12, 0.24, pz + (rnd() - 0.5) * 0.12, 0.68 + rnd() * 0.16, rnd() * Math.PI * 2, {
+            scaleXZ: 0.94 + rnd() * 0.10,
+            swayAmp: 0.020,
+            castShadow: false,
+            maxDist: 120,
+          });
+        }
+      }
+      // Lush 3D Durba grass tufts carpeting inside the curb rims (cleanly inside concrete walls, zero curb poking!)
+      const grassSteps = Math.max(2, Math.round(segLen / 1.45));
+      for (let g = 0; g < grassSteps; g++) {
+        const t = (g + 0.5) / grassSteps;
+        for (const sgn of [-1, 1]) {
+          const gLat = sgn * Math.max(0.18, width * 0.5 - 0.52);
+          tripoFoliage.add('./assets/durba_grass_3d.glb', x0 + dx * t + nx * gLat, 0.21, z0 + dz * t + nz * gLat, 0.22 + rnd() * 0.10, rnd() * Math.PI * 2, {
+            scaleXZ: 0.85,
+            swayAmp: 0.015,
+            castShadow: false,
+            maxDist: 85,
+          });
         }
       }
 
-      // 5) Periodic concrete planter rings, weeping Ashok saplings & highway double-arm streetlamps
+      // 5) Periodic concrete planter rings, Tripo 3D Ashoka saplings & highway double-arm streetlamps
       const segEndDist = runDist + segLen;
       while (nextRing < segEndDist) {
         const t = (nextRing - runDist) / segLen;
         const rx = x0 + dx * t;
         const rz = z0 + dz * t;
         cylinder(staticG, 0.36, 0.38, 0.38, [rx, 0.40, rz], concreteRingMat, 12);
-        addLeafSprayCanopy(staticG, rx, 0.78, rz, 0.56, 0.46, 0.56, 8, Math.round(nextRing));
+        tripoFoliage.add(TRIPO_IXORA_URL, rx, 0.46, rz, 0.66, (nextRing * 0.7) % (Math.PI * 2), {
+          scaleXZ: 0.90,
+          swayAmp: 0.018,
+          castShadow: false,
+          maxDist: 150,
+        });
         nextRing += 16.5;
       }
       if (withSaplings) {
         while (nextSapling < segEndDist) {
           const t = (nextSapling - runDist) / segLen;
-          addWeepingAshokSapling(x0 + dx * t, z0 + dz * t, 0.24);
-          nextSapling += 17.0;
+          addWeepingAshokSapling(x0 + dx * t, z0 + dz * t, 0.23, Math.round(nextSapling));
+          nextSapling += 14.0;
         }
       }
       if (withLamps) {
@@ -1168,13 +1106,14 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     staticG.add(g);
   }
 
-  function addSmoothRoadRibbon(pts, width, y = 0.0223, repeatLen = 14.0) {
+  const PITCH_UV_SCALE = 6.4;
+
+  function addSmoothRoadRibbon(pts, width, y = 0.0221) {
     const pos = [];
     const norm = [];
     const uv = [];
     const idx = [];
     const halfW = width * 0.5;
-    let runV = 0;
 
     for (let i = 0; i < pts.length; i++) {
       const [px, pz] = pts[i];
@@ -1187,16 +1126,20 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       if (i > 0) {
         tx += px - pts[i - 1][0];
         tz += pz - pts[i - 1][1];
-        runV += Math.hypot(px - pts[i - 1][0], pz - pts[i - 1][1]);
       }
       const len = Math.hypot(tx, tz) || 1;
       const nx = (-tz / len) * halfW;
       const nz = (tx / len) * halfW;
-      const v = runV / repeatLen;
 
-      pos.push(px - nx, y, pz - nz, px + nx, y, pz + nz);
+      const lx = px - nx;
+      const lz = pz - nz;
+      const rx = px + nx;
+      const rz = pz + nz;
+
+      // World-planar UV projection (matches Satrasta Plaza & Royal More 1:1 with ZERO stretching or seams!)
+      pos.push(lx, y, lz, rx, y, rz);
       norm.push(0, 1, 0, 0, 1, 0);
-      uv.push(0, v, 1, v);
+      uv.push(lx / PITCH_UV_SCALE, lz / PITCH_UV_SCALE, rx / PITCH_UV_SCALE, rz / PITCH_UV_SCALE);
 
       if (i < pts.length - 1) {
         const b = i * 2;
@@ -1215,7 +1158,19 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     return mesh;
   }
 
-  function addRoadMarkings(pts, width, { dashedWhite = false, doubleYellow = false, dashedYellow = false, whiteEdges = true, y = 0.0265 } = {}) {
+  function addFlatRoadStripe(w, l, cx, y, cz, mat, yaw) {
+    const geo = new THREE.PlaneGeometry(w, l);
+    geo.rotateX(-Math.PI * 0.5);
+    geo.rotateY(yaw);
+    geo.translate(cx, y, cz);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    staticG.add(mesh);
+    return mesh;
+  }
+
+  function addRoadMarkings(pts, width, { dashedWhite = false, doubleYellow = false, dashedYellow = false, whiteEdges = false, y = 0.0242 } = {}) {
     const halfW = width * 0.5;
     let dashAcc = 0;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -1232,23 +1187,23 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       const mz = (z0 + z1) * 0.5;
 
       if (whiteEdges) {
-        const edgeOff = halfW - 0.30;
+        const edgeOff = halfW - 0.55;
         for (const sgn of [-1, 1]) {
-          addRotBox(staticG, [0.15, 0.004, segLen + 0.14], [mx + nx * edgeOff * sgn, y, mz + nz * edgeOff * sgn], roadLineWhite, yaw, { castShadow: false });
+          addFlatRoadStripe(0.11, segLen + 0.10, mx + nx * edgeOff * sgn, y, mz + nz * edgeOff * sgn, roadLineWhite, yaw);
         }
       }
       if (doubleYellow) {
-        for (const sgn of [-0.14, 0.14]) {
-          addRotBox(staticG, [0.12, 0.004, segLen + 0.08], [mx + nx * sgn, y, mz + nz * sgn], roadLineYellow, yaw, { castShadow: false });
+        for (const sgn of [-0.13, 0.13]) {
+          addFlatRoadStripe(0.10, segLen + 0.08, mx + nx * sgn, y, mz + nz * sgn, roadLineYellow, yaw);
         }
       }
       if (dashedWhite || dashedYellow) {
         const lineMat = dashedYellow ? roadLineYellow : roadLineWhite;
-        const step = 6.8;
+        const step = 8.2; // Authentic BSN highway dash rhythm: 3.0m painted dash + 5.2m clean gap
         let d = ((step - (dashAcc % step)) % step);
-        while (d + 1.6 < segLen) {
-          const t = (d + 1.4) / segLen;
-          addRotBox(staticG, [0.13, 0.004, 2.7], [x0 + dx * t, y, z0 + dz * t], lineMat, yaw, { castShadow: false });
+        while (d + 1.8 < segLen) {
+          const t = (d + 1.5) / segLen;
+          addFlatRoadStripe(0.12, 3.0, x0 + dx * t, y, z0 + dz * t, lineMat, yaw);
           d += step;
         }
         dashAcc += segLen;
@@ -1256,34 +1211,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     }
   }
 
-  function addHighwayChevronGore(tipX, tipZ, yaw, length = 7.2, maxHalfW = 1.05) {
-    // Reference-video crisp V-bordered painted white chevron gore triangle (exact shot_05_seg2_012.4s.jpg!)
-    const fx = Math.sin(yaw);
-    const fz = Math.cos(yaw);
-    const rx = Math.cos(yaw);
-    const rz = -Math.sin(yaw);
-    const y = 0.0268;
-    const baseL = [tipX + fx * length - rx * maxHalfW, tipZ + fz * length - rz * maxHalfW];
-    const baseR = [tipX + fx * length + rx * maxHalfW, tipZ + fz * length + rz * maxHalfW];
-
-    // Left & Right solid white border arms of the gore V
-    for (const [bx, bz] of [baseL, baseR]) {
-      const dx = bx - tipX;
-      const dz = bz - tipZ;
-      const len = Math.hypot(dx, dz);
-      addRotBox(staticG, [0.14, 0.004, len], [(tipX + bx) * 0.5, y, (tipZ + bz) * 0.5], roadLineWhite, Math.atan2(dx, dz), { castShadow: false });
-    }
-    // Bold angled white chevron hatch bars inside the V
-    for (let d = 1.4; d < length - 0.5; d += 1.25) {
-      const hw = (d / length) * maxHalfW * 0.86;
-      const px = tipX + fx * d;
-      const pz = tipZ + fz * d;
-      addRotBox(staticG, [0.26, 0.004, hw * 1.15], [px - rx * (hw * 0.45), y, pz - rz * (hw * 0.45)], roadLineWhite, yaw + 0.62, { castShadow: false });
-      addRotBox(staticG, [0.26, 0.004, hw * 1.15], [px + rx * (hw * 0.45), y, pz + rz * (hw * 0.45)], roadLineWhite, yaw - 0.62, { castShadow: false });
-    }
-  }
-
-  function addSidewalkAlongPolyline(pts, roadHalfW, sideSign, { walkWidth = 2.4, brickCurb = true, addGrates = true } = {}) {
+  function addSidewalkAlongPolyline(pts, roadHalfW, sideSign, { walkWidth = 2.4, concreteCurb = true, addGrates = true } = {}) {
     let curbIdx = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const [x0, z0] = pts[i];
@@ -1299,8 +1227,8 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       const mz = (z0 + z1) * 0.5;
 
       const curbOff = roadHalfW + 0.12;
-      if (brickCurb) {
-        addRotBox(staticG, [0.24, 0.18, segLen + 0.22], [mx + nx * curbOff, 0.09, mz + nz * curbOff], redBrickCurbMat, yaw, { castShadow: false, uvScale: 2.0 });
+      if (concreteCurb) {
+        addRotBox(staticG, [0.24, 0.18, segLen + 0.22], [mx + nx * curbOff, 0.09, mz + nz * curbOff], sidewalkCurbMat, yaw, { castShadow: false, uvScale: 2.0 });
       } else {
         const steps = Math.max(1, Math.round(segLen / 1.2));
         const sl = segLen / steps;
@@ -1319,7 +1247,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
 
       if (addGrates && i % 3 === 1) {
         const grateOff = roadHalfW - 0.28;
-        addRotBox(staticG, [0.44, 0.008, 0.82], [mx + nx * grateOff, 0.025, mz + nz * grateOff], drainGrateMat, yaw, { castShadow: false });
+        addRotBox(staticG, [0.44, 0.008, 0.82], [mx + nx * grateOff, 0.024, mz + nz * grateOff], drainGrateMat, yaw, { castShadow: false });
       }
     }
   }
@@ -1333,9 +1261,9 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     const start = -((stripes - 1) * 0.92) * 0.5;
     for (let i = 0; i < stripes; i++) {
       const off = start + i * 0.92;
-      addRotBox(staticG, [0.45, 0.004, 2.35], [cx + nx * off, 0.0268, cz + nz * off], roadLineWhite, yaw, { castShadow: false });
+      addFlatRoadStripe(0.42, 2.25, cx + nx * off, 0.0246, cz + nz * off, roadLineWhite, yaw);
     }
-    addRotBox(staticG, [roadWidth - 0.7, 0.004, 0.34], [cx + fx * 1.95, 0.0268, cz + fz * 1.95], roadLineWhite, yaw, { castShadow: false });
+    addFlatRoadStripe(roadWidth - 0.8, 0.30, cx + fx * 1.95, 0.0246, cz + fz * 1.95, roadLineWhite, yaw);
   }
 
   function addDetailedDiningBooth(intG, tx, tz, cushionMat, toWorld, seatYaw, seatLabel, fy = 0.18) {
@@ -1365,11 +1293,12 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   // ============================================================================
   box(staticG, [340, 0.02, 200], [-992, -0.048, -292], urbanLotMat, { castShadow: false, uvScale: 16.0 });
 
-  // Central Satrasta More Roundabout Asphalt Plaza (r = 18.8m at y = 0.0220)
+  // Central Satrasta More Open Tarmac Intersection (r = 18.8m, world-planar seamless UVs — ZERO concentric rings!)
   const plazaGeo = new THREE.CircleGeometry(18.8, 64);
   plazaGeo.rotateX(-Math.PI / 2);
+  plazaGeo.translate(CX, 0.0224, CZ);
+  applyWorldPlanarUV(plazaGeo, PITCH_UV_SCALE);
   const plazaMesh = new THREE.Mesh(plazaGeo, asphaltPlazaMat);
-  plazaMesh.position.set(CX, 0.0220, CZ);
   plazaMesh.receiveShadow = true;
   staticG.add(plazaMesh);
 
@@ -1392,12 +1321,12 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     [-842.5, -285.3],
   ], 42);
 
-  addSmoothRoadRibbon(kdaEastNorthPts, 9.2, 0.0223, 14.0);
-  addSmoothRoadRibbon(kdaEastSouthPts, 9.4, 0.0224, 14.0);
-  addRoadMarkings(kdaEastNorthPts.slice(3), 9.2, { dashedWhite: true, whiteEdges: true, y: 0.0265 });
-  addRoadMarkings(kdaEastSouthPts.slice(3), 9.4, { dashedWhite: true, whiteEdges: true, y: 0.0265 });
-  addSidewalkAlongPolyline(kdaEastNorthPts.slice(2), 4.6, 1, { walkWidth: 2.45, brickCurb: true, addGrates: true });
-  addSidewalkAlongPolyline(kdaEastSouthPts.slice(2), 4.7, -1, { walkWidth: 2.45, brickCurb: true, addGrates: true });
+  addSmoothRoadRibbon(kdaEastNorthPts, 9.2, 0.0221);
+  addSmoothRoadRibbon(kdaEastSouthPts, 9.4, 0.0221);
+  addRoadMarkings(kdaEastNorthPts.slice(3), 9.2, { dashedWhite: true, whiteEdges: false, y: 0.0242 });
+  addRoadMarkings(kdaEastSouthPts.slice(3), 9.4, { dashedWhite: true, whiteEdges: false, y: 0.0242 });
+  addSidewalkAlongPolyline(kdaEastNorthPts.slice(2), 4.6, 1, { walkWidth: 2.45, concreteCurb: true, addGrates: true });
+  addSidewalkAlongPolyline(kdaEastSouthPts.slice(2), 4.7, -1, { walkWidth: 2.45, concreteCurb: true, addGrates: true });
 
   // 2. WEST KDA AVENUE (N7 TOWARD MOYLAPOTA: -1038.5 -> -1148.0)
   const kdaWestPts = sampleSpline2D([
@@ -1406,33 +1335,33 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     [CX - 80.0, CZ],
     [CX - 118.0, CZ],
   ], 24);
-  addSmoothRoadRibbon(kdaWestPts, 15.4, 0.0222, 14.0);
-  addRoadMarkings(kdaWestPts.slice(2), 15.4, { dashedWhite: true, whiteEdges: true, y: 0.0265 });
-  addSidewalkAlongPolyline(kdaWestPts.slice(2), 7.7, -1, { walkWidth: 2.35, brickCurb: true, addGrates: true });
-  addSidewalkAlongPolyline(kdaWestPts.slice(2), 7.7, 1, { walkWidth: 2.35, brickCurb: true, addGrates: true });
+  addSmoothRoadRibbon(kdaWestPts, 15.4, 0.0221);
+  // Proper dual-carriageway dashed lane dividers on North & South halves of West KDA (clear of center median!)
+  addRoadMarkings([[CX - 18.5, CZ - 4.15], [CX - 118.0, CZ - 4.15]], 6.9, { dashedWhite: true, whiteEdges: false, y: 0.0242 });
+  addRoadMarkings([[CX - 18.5, CZ + 4.15], [CX - 118.0, CZ + 4.15]], 6.9, { dashedWhite: true, whiteEdges: false, y: 0.0242 });
+  addSidewalkAlongPolyline(kdaWestPts.slice(2), 7.7, -1, { walkWidth: 2.35, concreteCurb: true, addGrates: true });
+  addSidewalkAlongPolyline(kdaWestPts.slice(2), 7.7, 1, { walkWidth: 2.35, concreteCurb: true, addGrates: true });
 
   // 3-7. FIVE RADIAL ROADS OF 7 RASTA MORE (Connected 1:1 to Khulna OSM City Network!)
   const radialRoads = [
-    { pts: sampleSpline2D([[CX - 7.5, CZ - 9.0], [CX - 32.0, -332.0], [CX - 65.0, -372.0]], 16), w: 10.6, y: 0.0209 }, // NW Majid Sarani
-    { pts: sampleSpline2D([[CX + 5.5, CZ - 10.0], [CX + 22.0, -332.0], [CX + 42.0, -372.0]], 16), w: 9.6, y: 0.0209 }, // NNE Tarer Pukur Rd
-    { pts: sampleSpline2D([[CX - 7.5, CZ + 9.0], [CX - 32.0, -252.0], [CX - 65.0, -214.0]], 16), w: 10.2, y: 0.0208 }, // SW Iqbalnagar Rd
-    { pts: sampleSpline2D([[CX + 7.5, CZ + 9.5], [CX + 30.0, -254.0], [CX + 58.0, -218.0]], 16), w: 9.4, y: 0.0208 }, // SE Dolkhola Link
-    { pts: sampleSpline2D([[CX - 0.2, CZ + 11.0], [CX, -252.0], [CX, -214.0]], 14), w: 7.8, y: 0.0207 },               // South Islampur Rd
+    { pts: sampleSpline2D([[CX - 7.5, CZ - 9.0], [CX - 32.0, -332.0], [CX - 65.0, -372.0]], 16), w: 10.6, y: 0.0218 }, // NW Majid Sarani
+    { pts: sampleSpline2D([[CX + 5.5, CZ - 10.0], [CX + 22.0, -332.0], [CX + 42.0, -372.0]], 16), w: 9.6, y: 0.0218 }, // NNE Tarer Pukur Rd
+    { pts: sampleSpline2D([[CX - 7.5, CZ + 9.0], [CX - 32.0, -252.0], [CX - 65.0, -214.0]], 16), w: 10.2, y: 0.0218 }, // SW Iqbalnagar Rd
+    { pts: sampleSpline2D([[CX + 7.5, CZ + 9.5], [CX + 30.0, -254.0], [CX + 58.0, -218.0]], 16), w: 9.4, y: 0.0218 }, // SE Dolkhola Link
+    { pts: sampleSpline2D([[CX - 0.2, CZ + 11.0], [CX, -252.0], [CX, -214.0]], 14), w: 7.8, y: 0.0218 },               // South Islampur Rd
   ];
   for (const r of radialRoads) {
-    addSmoothRoadRibbon(r.pts, r.w, r.y, 13.0);
-    addRoadMarkings(r.pts.slice(2), r.w, { dashedYellow: true, whiteEdges: true, y: 0.0252 });
-    addSidewalkAlongPolyline(r.pts.slice(2), r.w * 0.5, 1, { walkWidth: 1.75, brickCurb: false, addGrates: false });
-    addSidewalkAlongPolyline(r.pts.slice(2), r.w * 0.5, -1, { walkWidth: 1.75, brickCurb: false, addGrates: false });
+    addSmoothRoadRibbon(r.pts, r.w, r.y);
+    addRoadMarkings(r.pts.slice(2), r.w, { dashedYellow: true, whiteEdges: false, y: 0.0242 });
+    addSidewalkAlongPolyline(r.pts.slice(2), r.w * 0.5, 1, { walkWidth: 1.75, concreteCurb: true, addGrates: false });
+    addSidewalkAlongPolyline(r.pts.slice(2), r.w * 0.5, -1, { walkWidth: 1.75, concreteCurb: true, addGrates: false });
   }
 
-  // Reference-Video Crisp White V-Bordered Chevron Gore Triangles & Zebra Crosswalks!
-  addHighwayChevronGore(CX + 2.8, CZ - 0.2, Math.PI * 0.5, 6.2, 0.96);
-  addHighwayChevronGore(CX - 3.0, CZ, -Math.PI * 0.5, 6.2, 0.96);
-  addZebraCrosswalk(CX + 13.5, CZ - 4.4, Math.PI * 0.5, 8.2);
-  addZebraCrosswalk(CX - 14.5, CZ - 3.6, -Math.PI * 0.5, 6.6);
-  addZebraCrosswalk(CX - 14.5, CZ + 3.6, -Math.PI * 0.5, 6.6);
-  addZebraCrosswalk(CX, CZ + 15.0, 0.0, 7.0);
+  // Clean Zebra Pedestrian Crosswalks set neatly back at the intersection approaches (open tarmac around banyan monument!)
+  addZebraCrosswalk(CX + 12.6, CZ - 5.35, Math.PI * 0.5, 6.4);
+  addZebraCrosswalk(CX - 15.8, CZ - 4.15, -Math.PI * 0.5, 5.8);
+  addZebraCrosswalk(CX - 15.8, CZ + 4.15, -Math.PI * 0.5, 5.8);
+  addZebraCrosswalk(CX, CZ + 16.4, 0.0, 6.4);
 
   // ============================================================================
   // 2) AUTHENTIC MAY-2024 SATRASTA MORE CENTERPIECE (-1030.0, -292.0):
@@ -1445,9 +1374,10 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   {
     addCircle(CX, CZ, 1.92, 9.5);
 
-    const collarGeo = new THREE.CylinderGeometry(1.86, 1.90, 0.14, 32);
-    const collarMesh = new THREE.Mesh(collarGeo, redBrickCurbMat);
-    collarMesh.position.set(CX, 0.07, CZ);
+    // Subtle weathered grey concrete base collar neatly matching the real 7 Rasta More stone island
+    const collarGeo = new THREE.CylinderGeometry(1.74, 1.78, 0.12, 32);
+    const collarMesh = new THREE.Mesh(collarGeo, darkConcreteMat);
+    collarMesh.position.set(CX, 0.06, CZ);
     staticG.add(collarMesh);
 
     const centerPoleX = CX + 0.56;
@@ -1598,10 +1528,11 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     const bakulX = CX + 15.8;
     box(staticG, [1.55, 0.36, 1.44], [CX + 13.4, 0.40, noseZ], benchTileMat);
     box(staticG, [1.30, 0.37, 1.20], [CX + 13.4, 0.405, noseZ], soilBedMat);
+    tripoFoliage.add(TRIPO_IXORA_URL, CX + 13.4, 0.56, noseZ, 0.82, 0.65, { scaleXZ: 1.05, swayAmp: 0.020, castShadow: true });
     box(staticG, [2.35, 0.48, 2.08], [bakulX, 0.46, noseZ], benchTileMat);
     box(staticG, [2.42, 0.06, 2.14], [bakulX, 0.72, noseZ], porcelainMat);
     box(staticG, [0.76, 0.14, 0.76], [bakulX, 0.76, noseZ], darkConcreteMat);
-    addNaturalShadeTree(bakulX, noseZ, 1.22, 0.75);
+    addNaturalShadeTree(bakulX, noseZ, 1.15, 0.78);
     addOBB(bakulX, noseZ, 2.42, 2.14, 0, 1.2);
     seats.push({ seatX: bakulX, seatZ: noseZ + 1.05, seatY: 0.75, yaw: 0, fy: 0.16, label: 'সাতরাস্তা বকুলতলার টাইলস বেদী' });
     seats.push({ seatX: bakulX, seatZ: noseZ - 1.05, seatY: 0.75, yaw: Math.PI, fy: 0.16, label: 'সাতরাস্তা বকুলতলার টাইলস বেদী' });
@@ -1838,7 +1769,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     shopZones.push({ cx, cz, hx: hw, hz: hd, cos: cosR, sin: sinR, minY: -1, maxY: h + 0.5, label: zoneLabel });
   }
 
-  // Reusable weathered Bangladeshi commercial facade builder for non-enterable real 2024 corridor blocks
+  // Reusable weathered Bangladeshi commercial facade builder (with corner pilasters, base plinth AO & side windows — ZERO blank boxes!)
   function addCorridorCommercialBlock(b) {
     addOBB(b.cx, b.cz, b.w, b.d, b.rotY, b.h + 2);
     const bg = new THREE.Group();
@@ -1846,14 +1777,29 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     bg.rotation.y = b.rotY;
     staticG.add(bg);
     box(bg, [b.w, b.h, b.d], [0, b.h * 0.5, 0], b.wall, { uvScale: 2.8 });
-    for (let fy = 3.9; fy < b.h - 1.2; fy += 3.25) {
-      box(bg, [b.w + 0.24, b.bandH || 0.42, b.d + 0.24], [0, fy, 0], b.band);
-      for (let wx = -b.w * 0.38; wx <= b.w * 0.39; wx += 3.5) {
-        box(bg, [2.20, 1.54, 0.09], [wx, fy + 1.52, b.d * 0.5 + 0.03], winUnlitMat, { castShadow: false });
-        box(bg, [2.42, 0.10, 0.38], [wx, fy + 2.34, b.d * 0.5 + 0.16], darkConcreteMat);
+    // Grounded concrete base plinth skirt + 4 vertical architectural corner pilasters
+    box(bg, [b.w + 0.18, 0.55, b.d + 0.18], [0, 0.275, 0], darkConcreteMat);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        box(bg, [0.46, b.h, 0.46], [sx * (b.w * 0.5 - 0.10), b.h * 0.5, sz * (b.d * 0.5 - 0.10)], b.band);
       }
     }
-    box(bg, [b.w + 0.28, 0.85, b.d + 0.28], [0, b.h + 0.42, 0], b.band);
+    for (let fy = 3.9; fy < b.h - 1.2; fy += 3.25) {
+      box(bg, [b.w + 0.28, b.bandH || 0.40, b.d + 0.28], [0, fy, 0], b.band);
+      for (let wx = -b.w * 0.38; wx <= b.w * 0.39; wx += 3.5) {
+        box(bg, [2.20, 1.54, 0.09], [wx, fy + 1.52, b.d * 0.5 + 0.03], winUnlitMat, { castShadow: false });
+        box(bg, [2.44, 0.10, 0.38], [wx, fy + 2.34, b.d * 0.5 + 0.16], darkConcreteMat);
+        box(bg, [2.32, 0.08, 0.20], [wx, fy + 0.72, b.d * 0.5 + 0.08], b.band);
+      }
+      // Architectural side windows & concrete sunshades on East/West walls (eliminates flat blank box sides!)
+      for (const sideSgn of [-1, 1]) {
+        for (let wz = -b.d * 0.28; wz <= b.d * 0.29; wz += 3.6) {
+          box(bg, [0.09, 1.48, 2.05], [sideSgn * (b.w * 0.5 + 0.03), fy + 1.52, wz], winUnlitMat, { castShadow: false });
+          box(bg, [0.32, 0.10, 2.26], [sideSgn * (b.w * 0.5 + 0.14), fy + 2.32, wz], darkConcreteMat);
+        }
+      }
+    }
+    box(bg, [b.w + 0.30, 0.85, b.d + 0.30], [0, b.h + 0.42, 0], b.band);
     for (let sx = -b.w * 0.36; sx <= b.w * 0.37; sx += 3.6) {
       box(bg, [2.95, 2.48, 0.10], [sx, 1.38, b.d * 0.5 - 0.16], shutterMat, { castShadow: false });
       const awn = box(bg, [3.2, 0.08, 1.10], [sx, 2.80, b.d * 0.5 + 0.44], tinAwningMat);
@@ -1893,7 +1839,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       subtitle: 'TOGETHER IN EVERY STEP · KHULNA BRANCH',
       bg: '#f1f5f9', fg: '#334155', accent: '#7c3aed', border: '#94a3b8', width: 1024, height: 260,
     },
-    customExterior(sG, _dG, { h, hw, hd }) {
+    customExterior(sG, _dG, { h, hw, hd, toWorld }) {
       box(sG, [3.8, 1.08, 0.62], [-hw + 1.95, h + 0.62, hd + 0.26], brickWallMat);
       box(sG, [3.8, 1.08, 0.62], [hw - 1.95, h + 0.62, hd + 0.26], brickWallMat);
       for (let i = 0; i < 7; i++) {
@@ -1901,10 +1847,12 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       }
       for (const px of [-3.6, -2.0, -0.6, 2.8]) {
         cylinder(sG, 0.22, 0.16, 0.36, [px, 0.32, hd + 0.62], terracottaMat, 8);
-        for (const ox of [-0.12, 0.0, 0.12]) {
-          cylinder(sG, 0.025, 0.04, 2.15, [px + ox, 1.40, hd + 0.62], foliageMid, 6);
-        }
-        addLeafSprayCanopy(sG, px, 2.25, hd + 0.65, 0.85, 0.78, 0.68, 12, Math.round((px + 5) * 11));
+        const wp = toWorld(px, hd + 0.62);
+        tripoFoliage.add(TRIPO_HEDGE_URL, wp.x, 0.46, wp.z, 0.82, px * 1.7, {
+          scaleXZ: 0.85,
+          swayAmp: 0.018,
+          castShadow: true,
+        });
       }
     },
     buildInterior(intG, shopDyn, toWorld, { hw, hd, h }) {
@@ -1972,13 +1920,30 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     mdg.rotation.y = -0.02;
     dynamicG.add(mdg);
     box(mg, [mW, mH, mD], [0, mH * 0.5, 0], meemSkyBlueWall, { uvScale: 2.6 });
-    box(mg, [mW + 0.25, 0.22, mD + 0.25], [0, 3.8, 0], darkConcreteMat);
-    box(mg, [mW + 0.25, 0.22, mD + 0.25], [0, 7.1, 0], darkConcreteMat);
-    box(mg, [mW + 0.30, 0.78, mD + 0.30], [0, mH + 0.39, 0], meemSkyBlueWall);
+    box(mg, [mW + 0.20, 0.52, mD + 0.20], [0, 0.26, 0], darkConcreteMat);
+    for (const csx of [-1, 1]) {
+      for (const csz of [-1, 1]) {
+        box(mg, [0.44, mH, 0.44], [csx * (mW * 0.5 - 0.10), mH * 0.5, csz * (mD * 0.5 - 0.10)], darkConcreteMat);
+      }
+    }
+    box(mg, [mW + 0.28, 0.26, mD + 0.28], [0, 3.8, 0], darkConcreteMat);
+    box(mg, [mW + 0.28, 0.26, mD + 0.28], [0, 7.1, 0], darkConcreteMat);
+    box(mg, [mW + 0.30, 0.78, mD + 0.30], [0, mH + 0.39, 0], darkConcreteMat);
     for (let bx = -5.4; bx <= 5.5; bx += 3.6) {
       box(mg, [3.0, 2.5, 0.10], [bx, 1.45, mD * 0.5 - 0.14], Math.abs(bx) < 2.0 ? glassMat : shutterMat, { castShadow: false });
       box(mg, [2.9, 1.55, 0.10], [bx, 5.45, mD * 0.5 + 0.03], winUnlitMat, { castShadow: false });
+      box(mg, [3.1, 0.10, 0.36], [bx, 6.28, mD * 0.5 + 0.15], darkConcreteMat);
       box(mg, [2.9, 1.55, 0.10], [bx, 8.65, mD * 0.5 + 0.03], winUnlitMat, { castShadow: false });
+      box(mg, [3.1, 0.10, 0.36], [bx, 9.48, mD * 0.5 + 0.15], darkConcreteMat);
+    }
+    // Side facade architectural windows & concrete chajja sunshades (zero blank box side!)
+    for (const sgn of [-1, 1]) {
+      for (let bz = -3.0; bz <= 3.1; bz += 3.0) {
+        box(mg, [0.10, 1.50, 2.15], [sgn * (mW * 0.5 + 0.03), 5.45, bz], winUnlitMat, { castShadow: false });
+        box(mg, [0.32, 0.10, 2.38], [sgn * (mW * 0.5 + 0.14), 6.26, bz], darkConcreteMat);
+        box(mg, [0.10, 1.50, 2.15], [sgn * (mW * 0.5 + 0.03), 8.65, bz], winUnlitMat, { castShadow: false });
+        box(mg, [0.32, 0.10, 2.38], [sgn * (mW * 0.5 + 0.14), 9.46, bz], darkConcreteMat);
+      }
     }
     addSignBox(mdg, {
       title: 'মীম বিভাগীয় স্টোর · বনফুল ফাস্ট ফুড · সালমাস বিউটি',
@@ -2033,35 +1998,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       subtitle: 'দেশী-বিদেশী ঔষধ · ২৪ ঘণ্টা',
       bg: '#b91c1c', fg: '#ffffff', accent: '#fde047', width: 512,
     }, [8.4, 3.55, bD * 0.5 + 0.22], 0, 6.2, 1.02);
-
-    // Parked White & Blue Toyota HiAce Khulna Ambulance outside Bright Diagnostic
-    const amb = new THREE.Group();
-    amb.position.set(-989.5, 0.025, -300.1);
-    amb.rotation.y = Math.PI * 0.5 - 0.02;
-    const ambBlue = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.32, metalness: 0.25 });
-    box(amb, [1.80, 0.82, 4.46], [0, 0.72, 0], porcelainMat);
-    box(amb, [1.83, 0.26, 4.48], [0, 0.48, 0], ambBlue);
-    box(amb, [1.74, 0.68, 3.65], [0, 1.44, -0.32], porcelainMat);
-    const noseCab = box(amb, [1.72, 0.72, 0.85], [0, 1.38, 1.72], porcelainMat);
-    noseCab.rotation.x = 0.42;
-    const windSh = box(amb, [1.58, 0.58, 0.08], [0, 1.44, 2.02], glassDarkSmoke);
-    windSh.rotation.x = -0.46;
-    box(amb, [1.77, 0.48, 3.25], [0, 1.44, -0.35], glassDarkSmoke);
-    box(amb, [1.86, 0.22, 0.24], [0, 0.36, 2.20], steelDark);
-    box(amb, [1.86, 0.22, 0.22], [0, 0.36, -2.20], steelDark);
-    for (const sx of [-0.62, 0.62]) {
-      box(amb, [0.30, 0.14, 0.06], [sx, 0.72, 2.24], lampGlow);
-      box(amb, [0.24, 0.26, 0.06], [sx, 0.82, -2.24], flowerRed);
-    }
-    box(amb, [0.82, 0.12, 0.28], [0, 1.84, 1.05], flowerRed);
-    for (const [wx, wz] of [[-0.86, 1.38], [0.86, 1.38], [-0.86, -1.38], [0.86, -1.38]]) {
-      const wh = cylinder(amb, 0.33, 0.33, 0.22, [wx, 0.33, wz], steelDark, 14);
-      wh.rotation.z = Math.PI / 2;
-      const hub = cylinder(amb, 0.19, 0.19, 0.24, [wx, 0.33, wz], aluminumMat, 10);
-      hub.rotation.z = Math.PI / 2;
-    }
-    staticG.add(amb);
-    addOBB(-989.5, -300.1, 4.5, 1.9, -0.02, 2.0);
   }
 
   // 3F) ICONIC NORTH-NNE WEDGE BEHIND MONUMENT: বেঙ্গল এন্ড কোং (BENGAL & CO.) (CX - 1.5, -318.8)
@@ -2195,10 +2131,25 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     hdg.rotation.y = hRot;
     dynamicG.add(hdg);
 
-    box(hg, [hwB * 0.68, hhB, hdB], [-hwB * 0.16, hhB * 0.5, 0], modernSlate);
-    box(hg, [hwB * 0.32, hhB, hdB], [hwB * 0.34, hhB * 0.5, 0], brickWallMat);
+    box(hg, [hwB * 0.68, hhB, hdB], [-hwB * 0.16, hhB * 0.5, 0], modernSlate, { uvScale: 2.6 });
+    box(hg, [hwB * 0.32, hhB, hdB], [hwB * 0.34, hhB * 0.5, 0], brickWallMat, { uvScale: 2.4 });
+    box(hg, [hwB + 0.24, 0.52, hdB + 0.24], [0, 0.26, 0], darkConcreteMat);
+    box(hg, [hwB + 0.28, 0.26, hdB + 0.28], [0, 7.1, 0], darkConcreteMat);
+    box(hg, [hwB + 0.30, 0.72, hdB + 0.30], [0, hhB + 0.36, 0], darkConcreteMat);
     box(hg, [hwB * 0.64, 2.35, 0.10], [-hwB * 0.16, 5.45, hdB * 0.5 + 0.04], glassDarkSmoke);
     box(hg, [hwB * 0.64, 2.35, 0.10], [-hwB * 0.16, 8.65, hdB * 0.5 + 0.04], glassDarkSmoke);
+    for (let mx = -hwB * 0.45; mx <= hwB * 0.14; mx += 2.1) {
+      box(hg, [0.08, 6.2, 0.14], [mx, 7.05, hdB * 0.5 + 0.06], aluminumMat);
+    }
+    // Side facade architectural windows & concrete sunshades on East/West brick & slate ends
+    for (const sideSgn of [-1, 1]) {
+      for (const fy of [5.45, 8.65]) {
+        for (let bz = -3.0; bz <= 3.1; bz += 3.0) {
+          box(hg, [0.10, 1.50, 2.05], [sideSgn * (hwB * 0.5 + 0.03), fy, bz], winUnlitMat, { castShadow: false });
+          box(hg, [0.32, 0.10, 2.28], [sideSgn * (hwB * 0.5 + 0.14), fy + 0.80, bz], darkConcreteMat);
+        }
+      }
+    }
     box(hg, [hwB + 0.2, 0.16, 1.15], [0, 3.85, hdB * 0.5 + 0.55], darkConcreteMat);
     rodBetween(hg, [-hwB * 0.48, 4.75, hdB * 0.5 + 1.08], [hwB * 0.48, 4.75, hdB * 0.5 + 1.08], 0.022, aluminumMat, 6);
     rodBetween(hg, [-0.8, 0.2, hdB * 0.5 + 0.95], [1.4, 3.85, hdB * 0.5 + 0.95], 0.09, maroonWall, 6);
@@ -2659,39 +2610,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   ];
   for (const b of outerBlocks) addCorridorCommercialBlock(b);
 
-  // Authentic Curbside Parked Khulna White Corolla Sedan, Easybikes & CNG Auto-Rickshaws
-  const vBank = {
-    tire: steelDark, rim: chromeMat, darkTrim: steelDark, chrome: chromeMat,
-    windshield: glassDarkSmoke, headlight: lampGlow, taillight: flowerRed, amber: flowerGold,
-    cngGreen: emeraldWall, cngYellow: roadLineYellow, cngRexine: steelDark,
-    easyTeal: glassMat, easyCrimson: redClothMat, easyRoof: creamWall, plate: roadLineYellow,
-    aoShadow: new THREE.MeshBasicMaterial({ color: 0x11151c, transparent: true, opacity: 0.48, depthWrite: false }),
-  };
-  const whiteCorolla = buildSedanCar(vBank, porcelainMat);
-  whiteCorolla.position.set(CX + 6.2, 0.025, -301.2);
-  whiteCorolla.rotation.y = 1.92;
-  staticG.add(whiteCorolla);
-  addOBB(CX + 6.2, -301.2, 1.9, 4.4, 1.92, 1.6);
-
-  const cng = buildCNGAuto(vBank);
-  cng.position.set(CX - 16.5, 0.025, -283.2);
-  cng.rotation.y = 1.25;
-  staticG.add(cng);
-  addOBB(CX - 16.5, -283.2, 1.5, 2.8, 1.25, 1.8);
-
-  for (const [ex, ez, eyaw] of [
-    [-1004.5, -282.8, 1.62],
-    [-962.0, -282.6, 1.55],
-    [-902.0, -282.5, 1.58],
-    [CX - 19.0, -299.6, -1.52],
-  ]) {
-    const easy = buildEasybike(vBank, false);
-    easy.position.set(ex, 0.025, ez);
-    easy.rotation.y = eyaw;
-    staticG.add(easy);
-    addOBB(ex, ez, 1.4, 2.7, eyaw, 1.8);
-  }
-
   // Batch all static geometry + static dynamicG signboards/windows into minimal draw calls (keeping fans & doors animated!)
   mergeStaticMeshes(staticG);
   const satrastaDynSkip = new Set([
@@ -2699,6 +2617,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     ...interactiveDoors.map((d) => d.pivot),
   ]);
   mergeStaticMeshes(dynamicG, { skipPredicate: (o) => satrastaDynSkip.has(o) });
+  tripoFoliage.build();
 
   // ============================================================================
   // 6) RUNTIME API (WIDE 360m VISIBILITY, QUALITY SCALING, STAIRS, DOORS, SEATS)
@@ -2838,6 +2757,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     const dz = playerPos.z - CZ;
     const want = dx * dx + dz * dz <= maxDistSq;
     if (root.visible !== want) root.visible = want;
+    if (want) tripoFoliage.syncVisibility(playerPos);
   }
 
   function setQualityMode(q = 'high', softwareFast = false) {
@@ -2872,10 +2792,12 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       mt.envMapIntensity = wantEI;
       if (dirty) mt.needsUpdate = true;
     }
+    tripoFoliage.setQualityMode(q, currentSoftwareFast);
   }
 
   function setEnvironmentMap(envTex = null) {
     currentEnvMap = envTex;
+    tripoFoliage.setEnvironmentMap(envTex);
     if (currentQuality === 'low' || currentSoftwareFast) return;
     for (const mt of banyanState.materials) {
       if (mt.envMap !== envTex || mt.envMapIntensity !== 0.72) {
