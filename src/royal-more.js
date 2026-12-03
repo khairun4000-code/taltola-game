@@ -1175,8 +1175,73 @@ function createRoyalBank(m) {
       opacity: 0.72,
       roughness: 0.18,
     }),
-    grassTurf: new THREE.MeshStandardMaterial({ color: 0x2f7d3a, roughness: 0.92 }),
+    grassTurf: (() => {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#5c4f3d'; // realistic Khulna sandy-loam median earth
+      ctx.fillRect(0, 0, 256, 256);
+      const r = seeded(3141);
+      for (let i = 0; i < 2400; i++) {
+        const x = r() * 256;
+        const y = r() * 256;
+        const g = r();
+        ctx.fillStyle = g > 0.58 ? 'rgba(46,78,38,0.48)' : (g > 0.25 ? 'rgba(98,85,64,0.42)' : 'rgba(44,36,26,0.40)');
+        ctx.fillRect(x, y, 2 + r() * 5, 2 + r() * 5);
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(2, 6);
+      return new THREE.MeshStandardMaterial({ map: t, roughness: 0.94 });
+    })(),
     foliageDeep: new THREE.MeshStandardMaterial({ color: 0x1f5c2e, roughness: 0.90 }),
+    medianShrubSpray: (() => {
+      const S = 256;
+      const c = document.createElement('canvas');
+      c.width = S;
+      c.height = S;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, S, S);
+      const r = seeded(8842);
+      // Wild grass blades at base + natural feathered Khulna road-divider foliage & red Ixora blossoms
+      for (let i = 0; i < 42; i++) {
+        const x0 = 28 + r() * (S - 56);
+        const h = 48 + r() * 88;
+        const bend = (r() - 0.5) * 44;
+        ctx.strokeStyle = i % 3 === 0 ? '#2b5226' : (i % 3 === 1 ? '#39662d' : '#21421e');
+        ctx.lineWidth = 3 + r() * 3;
+        ctx.beginPath();
+        ctx.moveTo(x0, S - 4);
+        ctx.quadraticCurveTo(x0 + bend * 0.5, S - h * 0.55, x0 + bend, S - h);
+        ctx.stroke();
+      }
+      const leafCols = ['#1e421e', '#295426', '#34632c', '#3e7031', '#244a22'];
+      for (let i = 0; i < 65; i++) {
+        const lx = 34 + r() * (S - 68);
+        const ly = 36 + r() * (S - 86);
+        const rw = 12 + r() * 14;
+        const rh = 6 + r() * 5;
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate((r() - 0.5) * Math.PI);
+        ctx.fillStyle = leafCols[i % leafCols.length];
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rw, rh, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      for (let i = 0; i < 10; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#c83228' : '#d96b27';
+        ctx.beginPath();
+        ctx.arc(48 + r() * (S - 96), 54 + r() * (S - 120), 4 + r() * 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.38, side: THREE.DoubleSide, roughness: 0.86 });
+    })(),
     flowerRed: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.82 }),
     flowerGold: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.82 }),
     redCarpet: new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.86 }),
@@ -1649,11 +1714,73 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
   addRoadRibbon(staticG, slipKDAtoNW, 7.8, 0.0209, bank.asphalt, PITCH_UV_SCALE);
   addRoadRibbon(staticG, localStreetENE, 6.8, 0.0208, bank.asphalt, PITCH_UV_SCALE);
 
-  // Authentic Splitter Median Island between KDA North & NW Slip Lane in front of Hotel Royal (matches Drone B06!)
-  addRotBox(staticG, [1.55, 0.28, 6.4], [-735.8, 0.14, -298.6], bank.curbBlackYellow, -0.56);
-  addRotBox(staticG, [1.05, 0.34, 5.7], [-735.8, 0.17, -298.6], bank.grassTurf, -0.56);
-  addRotBox(staticG, [0.78, 0.54, 4.8], [-735.8, 0.52, -298.6], bank.foliageDeep, -0.56);
-  phys.addOBB(-735.8, -298.6, 1.55, 6.4, -0.56, 0.85);
+  // Helper: authentic Khulna alternating painted concrete curb stones + organic soil-planted grass/shrubs (ZERO solid green boxes!)
+  const addNaturalPlantedMedianSegment = (x0, z0, x1, z1, width = 1.50, addLamp = true) => {
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.8) return;
+    const yaw = Math.atan2(dx, dz);
+    const mx = (x0 + x1) * 0.5;
+    const mz = (z0 + z1) * 0.5;
+    const nx = Math.cos(yaw);
+    const nz = -Math.sin(yaw);
+
+    // 1) Crisp 1.1m alternating painted black & weathered highway-yellow concrete curb stones along both sides
+    const blockLen = 1.15;
+    const steps = Math.max(2, Math.round(len / blockLen));
+    const stepL = len / steps;
+    const blackCurbM = bank.steelDark;
+    const yellowCurbM = bank.busAccent;
+    for (let s = 0; s < steps; s++) {
+      const t = (s + 0.5) / steps;
+      const sx = x0 + dx * t;
+      const sz = z0 + dz * t;
+      const cm = s % 2 === 0 ? blackCurbM : yellowCurbM;
+      for (const sgn of [-1, 1]) {
+        const off = (width * 0.5 - 0.11) * sgn;
+        addRotBox(staticG, [0.22, 0.28, stepL - 0.02], [sx + nx * off, 0.14, sz + nz * off], cm, yaw, { castShadow: false });
+      }
+    }
+    // 2) Recessed sandy-loam earth & patchy grass soil bed inside the curb (flush at y = 0.25m — NO green rectangular brick!)
+    addRotBox(staticG, [width - 0.42, 0.24, len - 0.1], [mx, 0.13, mz], bank.grassTurf, yaw, { castShadow: false });
+
+    // 3) Thin rusted iron guard posts + galvanized tension wire along curb rim (exact May-2024 KDA Avenue!)
+    const postCount = Math.max(2, Math.floor(len / 3.4));
+    for (const sgn of [-1, 1]) {
+      const off = (width * 0.5 - 0.14) * sgn;
+      rodBetween(staticG, [x0 + nx * off, 0.54, z0 + nz * off], [x1 + nx * off, 0.54, z1 + nz * off], 0.008, bank.steelDark, 4);
+      rodBetween(staticG, [x0 + nx * off, 0.39, z0 + nz * off], [x1 + nx * off, 0.39, z1 + nz * off], 0.008, bank.steelDark, 4);
+      for (let p = 0; p <= postCount; p++) {
+        const t = p / postCount;
+        cylinder(staticG, 0.016, 0.018, 0.42, [x0 + dx * t + nx * off, 0.44, z0 + dz * t + nz * off], bank.royalTerracotta, 5);
+      }
+    }
+
+    // 4) Dense feathered organic grass & flowering roadside shrub clusters growing out of the soil bed!
+    const tuftCount = Math.max(4, Math.floor(len / 1.35));
+    const r = seeded(Math.abs(Math.round(mx * 17 + mz * 31)));
+    for (let k = 0; k < tuftCount; k++) {
+      const t = (k + 0.35 + r() * 0.3) / tuftCount;
+      const lat = (r() - 0.5) * (width - 0.68);
+      const px = x0 + dx * t + nx * lat;
+      const pz = z0 + dz * t + nz * lat;
+      const h = 0.58 + r() * 0.48;
+      const w = 0.68 + r() * 0.44;
+      for (let p = 0; p < 2; p++) {
+        const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h), bank.medianShrubSpray);
+        card.position.set(px, 0.24 + h * 0.46, pz);
+        card.rotation.y = yaw + p * (Math.PI * 0.5) + (r() - 0.5) * 0.6;
+        card.rotation.x = (r() - 0.5) * 0.14;
+        staticG.add(card);
+      }
+    }
+    phys.addOBB(mx, mz, width, len, yaw, 0.85);
+    if (addLamp) addDoubleArmLamp(staticG, dynamicG, bank, mx, mz, yaw);
+  };
+
+  // Authentic Splitter Median Island between KDA North & NW Slip Lane in front of Hotel Royal (ZERO green boxes!)
+  addNaturalPlantedMedianSegment(-734.1, -301.3, -737.5, -295.9, 1.48, false);
 
   // Walkable Raised Footpaths (0.16m) with Black-and-Yellow Curbs along all approaches
   const seWalkPts = [[-628, -238], [-644, -248], [-670, -264], [-686, -276], [-699, -283.5]];
@@ -1679,36 +1806,12 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys) {
     addSidewalkBench(staticG, bank, bx, bz, byaw);
   }
 
-  // KDA Avenue Central Planted Median with Black-and-Yellow Curbs (Camera A, S07)
-  // Tiger Median spans (-746.5 to -757.5), so planted median starts west of (-759.2, -280.0)
+  // KDA Avenue Central Planted Median with Real Soil Bed, Organic Shrubs & 1.1m Curbs (ZERO green boxes!)
   const kdaMedianPts = [[-759.5, -280.0], [-774, -278.4], [-802, -279.6], [-836, -288.0]];
   for (let i = 0; i < kdaMedianPts.length - 1; i++) {
     const [x0, z0] = kdaMedianPts[i];
     const [x1, z1] = kdaMedianPts[i + 1];
-    const dx = x1 - x0;
-    const dz = z1 - z0;
-    const len = Math.hypot(dx, dz);
-    const yaw = Math.atan2(dx, dz);
-    const mx = (x0 + x1) * 0.5;
-    const mz = (z0 + z1) * 0.5;
-    addRotBox(staticG, [1.50, 0.30, len], [mx, 0.15, mz], bank.curbBlackYellow, yaw);
-    addRotBox(staticG, [0.98, 0.36, len - 0.6], [mx, 0.18, mz], bank.grassTurf, yaw);
-    addRotBox(staticG, [0.84, 0.62, Math.max(2.0, len - 1.4)], [mx, 0.62, mz], bank.foliageDeep, yaw);
-    for (const f of [0.22, 0.78]) {
-      const tx = x0 + dx * f;
-      const tz = z0 + dz * f;
-      if (royalBotanicalFoliage) {
-        royalBotanicalFoliage.addBush(tx, 0.35, tz, 0.56, Math.abs(tx + tz));
-        continue;
-      }
-      cylinder(staticG, 0.08, 0.11, 1.55, [tx, 1.05, tz], bank.royalTerracotta, 6);
-      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.82, 1), bank.grassTurf);
-      crown.position.set(tx, 1.98, tz);
-      crown.scale.set(1.0, 0.78, 1.0);
-      staticG.add(crown);
-    }
-    phys.addOBB(mx, mz, 1.50, len, yaw, 0.95);
-    addDoubleArmLamp(staticG, dynamicG, bank, mx, mz, yaw);
+    addNaturalPlantedMedianSegment(x0, z0, x1, z1, 1.50, true);
   }
 
   // SE Khan Jahan Ali Road Raised Center Divider + Median Signs (matches Camera C!)

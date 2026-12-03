@@ -552,9 +552,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   // Zones that already have custom high-detail road ribbons at y > 0
   const isInsideCustomRoadZone = (x, z, roadName = '') => {
     if ((x + 716.8) ** 2 + (z + 291.8) ** 2 < 88 * 88) return true; // Royal More custom pitch road zone
-    if ((x + 920.0) ** 2 + (z + 292.0) ** 2 < 98 * 98) return true; // Satrasta More custom 7-road pitch zone
-    if (roadName === 'KDA Avenue (Royal More – Satrasta More)' && x >= -1022) return true;
-    if (x >= -1020 && x <= -710 && z >= -312 && z <= -270) return true; // Full KDA Avenue Royal-to-Satrasta custom spline corridor
+    if ((x + 1030.0) ** 2 + (z + 292.0) ** 2 < 104 * 104) return true; // Satrasta More custom 7-road pitch zone
+    if (roadName === 'KDA Avenue (Royal More – Satrasta More)' && x >= -1152) return true;
+    if (x >= -1150 && x <= -710 && z >= -314 && z <= -268) return true; // Full 315m KDA Avenue Royal-to-Satrasta custom spline corridor
     if (x >= -370 && x <= -256 && z >= -228 && z <= 12) return true; // PTI More
     if (roadName === 'Khan Jahan Ali Road' && x >= -652 && x <= 52 && z >= -262 && z <= 150) return true;
     if (x >= -56 && x <= 4 && z >= 90 && z <= 120) return true;
@@ -603,8 +603,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     // 7. PTI More, Royal More, Satrasta More & Rupsha Waterfront
     if (x >= -372 && x <= -254 && z >= -230 && z <= 14) return true;
     if ((x + 716.8) ** 2 + (z + 291.8) ** 2 < 92 * 92) return true;
-    if ((x + 920.0) ** 2 + (z + 292.0) ** 2 < 100 * 100) return true;
-    if (x >= -1020 && x <= -710 && z >= -316 && z <= -266) return true; // Full KDA Avenue custom red-brick & checkered footpaths
+    if ((x + 1030.0) ** 2 + (z + 292.0) ** 2 < 106 * 106) return true;
+    if (x >= -1150 && x <= -710 && z >= -318 && z <= -264) return true; // Full 315m KDA Avenue custom footpaths
     if ((x + 855.0) ** 2 + (z + 765.0) ** 2 < 22 * 22) return true; // Shib Bari More Roundabout
     if (x >= -928 && x <= -844 && z >= -1104 && z <= -1034) return true; // Khulna New Market Courtyard & Baitun Noor Mosque
     if (x >= -812 && x <= -772 && z >= -504 && z <= -466) return true; // Khulna City Medical College Hospital

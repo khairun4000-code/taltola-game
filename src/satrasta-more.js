@@ -6,30 +6,23 @@ import { decorateCorridorPole } from './khulna-street-props.js';
 import { buildCNGAuto, buildEasybike, buildSedanCar } from './khulna-vehicles.js';
 
 /**
- * SATRASTA MORE (খুলনা সাতরাস্তার মোড় · 7 Rasta More & KDA Avenue N7) — MAY-2024 PHOTOREALISTIC AAA EDITION
- * World Center: (-920.0, -292.0) | Seamlessly connected East along KDA Avenue to Royal More (-716.8, -291.8)
+ * SATRASTA MORE (খুলনা সাতরাস্তার মোড় · 7 Rasta More) & FULL 315m KDA AVENUE (N7) — AAA EDITION
+ * World Center: (-1030.0, -292.0) | Connected East via 315m Dual-Carriageway KDA Avenue to Royal More (-716.8, -291.8)
  *
- * Ground-Truth May-2024 Highlights (Zero Guessing — Verified against May-2024 Street View & Z21 Satellite):
- *  1. Real Tripo 3D Matte-Black Sculpted Leafless Banyan Monument (`./assets/satrasta_banyan_monument.glb`)
- *     on its authentic 3.58m weathered red-brick & concrete circular island + 10.8m utility pole & radial wires.
- *  2. 6 Weathered Yellow Truncated-Pyramid Concrete Police Divider Blocks ("পুলিশকে সহায়তা করুন · BUILD SAFE BE SAFE").
- *  3. Authentic East KDA Median Nose: Curved Steel U-Bumper + Stainless-Steel-Railed Black Granite Memorial Stele
- *     + White-and-Blue Ceramic-Tiled Square Seating Platform under a shady Bakul Tree + Orange Banglalink Median Boards.
- *  4. Smooth Catmull-Rom Subdivided Bitumen Asphalt Roads (y = 0.0211) with Tire-Polished Specular Wheel Tracks,
- *     Highway Chevron Gore Markings, Zebra Crosswalks & Red-Brick / Checkered Concrete Footpaths.
- *  5. Authentic May-2024 Storefronts & Enterable Viral Restaurants:
- *     - কাচ্চি ঘর (Kacchi Ghor) & পদ্মা ব্যাংক (4F red-brick & matte-black diagonal-slatted GF, Areca palms, 7 ACs, walk-in Mughlai hall)
- *     - নূর কাচ্চি হাউজ · ব্রাইট ডায়াগনস্টিক এন্ড কনসালটেশন সেন্টার · মা ফার্মেসী + মীম বিভাগীয় স্টোর + Parked Ambulance
- *     - বেঙ্গল এন্ড কোং (Bengal & Co. — Iconic 3F dusty terracotta-rose exposed-RCC-grid corner building)
- *     - স্টার কাবাব এন্ড রেস্টুরেন্ট (Star Kabab & Restaurant + Mojo rooftop sign + Green Line Paribahan — walk-in live grill)
- *     - হানিফ এন্টারপ্রাইজ · JEDDAH EXPRESS · সৌদিয়া পরিবহন (3F dark-glass & exposed-brick building with green shade tarp)
- *     - শামীম হোটেল · Trust Bank | ট্রাস্ট ব্যাংক লিমিটেড · ডিফেন্স ডেন্টাল কেয়ার (4F white corner building — walk-in hotel)
- *     - আল-মদিনা বেকারী · pepsi · সাতরাস্তার ভাইরাল মাল্টা চা ও বিল্লাল ভাইয়ের চায়ের দোকান (2F weathered mint-green corner building)
- *     - গরীব নেওয়াজ ক্লিনিক · মেসার্স শামীম ড্রাগ স্টোর (6F sandstone cantilevered-balcony tower)
- *     - শিমলা প্লাজা · কাচ্চি ভাই (Walkable 5F tower — 3rd & 4th Floor Panoramic Kacchi Bhai Dining Halls) & পূবালী ব্যাংক
+ * Upgraded Road, Median & Realism Engineering (Matched to Reference Video + May-2024 Street View):
+ *  1. Normal-Mapped Crushed-Stone Bitumen Asphalt with Specular Tire-Polished Wheel Tracks & Soft Gutter AO.
+ *  2. Bold V-Bordered White Highway Chevron Gore Markings (>>>>>>>), Solid Edge Lines & Slim Dashed Lane Dividers.
+ *  3. Authentic 1.15m Alternating Black/Highway-Yellow Concrete Curb Stones (ZERO barcode texture stretching!).
+ *  4. Natural Sandy-Loam Soil & Patchy Wild-Grass Median Planter Beds populated with Layered Feathered Grass Tufts,
+ *     Flowering Red/Orange Ixora Bushes, Cement Planter Rings, Weeping Ashok Saplings & Thin Wire Guards (ZERO green boxes!).
+ *  5. Dusty Weathered Interlocking Concrete Slab Footpaths (ZERO chessboard tiles!) with Red-Brick Drain Curbs.
+ *  6. Tripo 3D Matte-Black Leafless Banyan Monument (`./assets/satrasta_banyan_monument.glb`), 6 Yellow Police Pyramid Blocks,
+ *     Curved Steel U-Bumper, Railed Black Granite Memorial Stele & Tiled Bakul Tree Bench.
+ *  7. Full 315m KDA Avenue May-2024 Storefronts, Side Alleys & Walk-In Restaurants (Kacchi Ghor, Star Kabab, Shamim Hotel,
+ *     Al-Madina/Billal Bhai Viral Malta Tea House & Walkable 5F Shimla Plaza Kacchi Bhai).
  */
 
-export const SATRASTA_MORE_CENTER = { x: -920.0, z: -292.0 };
+export const SATRASTA_MORE_CENTER = { x: -1030.0, z: -292.0 };
 
 function seeded(seedVal = 1701) {
   let s = seedVal >>> 0;
@@ -39,12 +32,11 @@ function seeded(seedVal = 1701) {
   };
 }
 
-function sampleSpline2D(ctrlPts, subdivisions = 24) {
+function sampleSpline2D(ctrlPts, subdivisions = 36) {
   if (ctrlPts.length <= 2) return ctrlPts;
   const v3 = ctrlPts.map(([x, z]) => new THREE.Vector3(x, 0, z));
   const curve = new THREE.CatmullRomCurve3(v3, false, 'centripetal', 0.35);
-  const sampled = curve.getPoints(subdivisions);
-  return sampled.map((p) => [p.x, p.z]);
+  return curve.getPoints(subdivisions).map((p) => [p.x, p.z]);
 }
 
 function makeWeatheredPlasterTex(baseHex, seedVal = 701, { streakAlpha = 0.13, brickLines = false, slatLines = false } = {}) {
@@ -58,19 +50,18 @@ function makeWeatheredPlasterTex(baseHex, seedVal = 701, { streakAlpha = 0.13, b
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, S, S);
 
-  for (let i = 0; i < 6400; i++) {
+  for (let i = 0; i < 6200; i++) {
     const x = rnd() * S;
     const y = rnd() * S;
     const sz = 1.2 + rnd() * 3.4;
-    ctx.fillStyle = rnd() > 0.52 ? 'rgba(255,255,255,0.042)' : `rgba(18,16,14,${0.035 + rnd() * 0.06})`;
+    ctx.fillStyle = rnd() > 0.52 ? 'rgba(255,255,255,0.04)' : `rgba(18,16,14,${0.035 + rnd() * 0.058})`;
     ctx.fillRect(x, y, sz, sz);
   }
 
-  // Realistic monsoon dampness & cornice drip stains (eliminates flat cartoon look)
-  for (let i = 0; i < 56; i++) {
+  for (let i = 0; i < 52; i++) {
     const x = rnd() * S;
     const y0 = rnd() * (S * 0.55);
-    const h = 44 + rnd() * 180;
+    const h = 44 + rnd() * 175;
     const g = ctx.createLinearGradient(0, y0, 0, y0 + h);
     g.addColorStop(0, `rgba(22,24,20,${streakAlpha})`);
     g.addColorStop(1, 'rgba(22,24,20,0)');
@@ -116,9 +107,9 @@ function makeWeatheredPlasterTex(baseHex, seedVal = 701, { streakAlpha = 0.13, b
 }
 
 /**
- * Reference-Video Grade Bitumen Asphalt Diffuse + Tire-Wear Specular Roughness Maps.
- * Wheel tracks have lower roughness (~0.44) while shoulder aggregate stays matte (~0.86),
- * creating realistic directional sunlight & headlight sheen along lanes!
+ * BSN Reference-Video Grade Bitumen Asphalt Diffuse + Roughness Maps (paired with derived NormalMap!).
+ * Features realistic crushed-basalt micro-grain, glossy tire-polished wheel tracks,
+ * sealed tar hairline cracks, and dark gutter Ambient Occlusion along both curb edges.
  */
 function makeBitumenAsphaltMaps(isRoundabout = false) {
   const S = 1024;
@@ -132,90 +123,94 @@ function makeBitumenAsphaltMaps(isRoundabout = false) {
   roughC.height = S;
   const rCtx = roughC.getContext('2d');
 
-  // Authentic sun-baked Bangladeshi stone-matrix bitumen (#646870 sRGB -> realistic ~14% linear albedo, never pitch-black!)
-  dCtx.fillStyle = '#646870';
+  // Authentic BSN weathered dark charcoal tarmac (#484c54 sRGB -> rich natural highway asphalt, never smooth grey vinyl!)
+  dCtx.fillStyle = '#484c54';
   dCtx.fillRect(0, 0, S, S);
-  rCtx.fillStyle = '#dcdcdc'; // ~0.86 matte base
+  rCtx.fillStyle = '#d8d8d8'; // ~0.85 coarse matte stone base
   rCtx.fillRect(0, 0, S, S);
 
   const rnd = seeded(isRoundabout ? 9041 : 9013);
 
-  // Fine crushed-basalt & sand aggregate grain
-  for (let i = 0; i < 26000; i++) {
+  // Subtle macro-mottling / asphalt roller patches (breaks up uniform CG flatness!)
+  for (let i = 0; i < 90; i++) {
+    const px = rnd() * S;
+    const py = rnd() * S;
+    const rad = 28 + rnd() * 78;
+    const gr = dCtx.createRadialGradient(px, py, 2, px, py, rad);
+    const dark = rnd() > 0.45;
+    gr.addColorStop(0, dark ? 'rgba(34,37,42,0.18)' : 'rgba(104,108,114,0.14)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    dCtx.fillStyle = gr;
+    dCtx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+  }
+
+  // Dense high-frequency crushed-stone aggregate (drives derived NormalMap micro-sparkle!)
+  for (let i = 0; i < 42000; i++) {
     const x = rnd() * S;
     const y = rnd() * S;
-    const v = 78 + Math.floor(rnd() * 52);
-    const sz = 1.2 + rnd() * 2.2;
-    dCtx.fillStyle = `rgba(${v},${v + 2},${v + 5},0.46)`;
+    const v = 46 + Math.floor(rnd() * 72);
+    const sz = 1.0 + rnd() * 2.2;
+    dCtx.fillStyle = `rgba(${v},${v + 1},${v + 4},0.56)`;
     dCtx.fillRect(x, y, sz, sz);
   }
 
   if (isRoundabout) {
-    // Sweeping circular & diagonal tire-wear tracks matching 02_nw_kda_ave_wide.jpg!
     const cx = S * 0.5;
     const cy = S * 0.5;
     for (const [rad, lw, alpha] of [
-      [S * 0.16, 26, 0.24],
-      [S * 0.23, 34, 0.28],
-      [S * 0.31, 30, 0.22],
-      [S * 0.39, 24, 0.16],
+      [S * 0.16, 28, 0.24],
+      [S * 0.24, 38, 0.28],
+      [S * 0.33, 34, 0.22],
+      [S * 0.42, 26, 0.16],
     ]) {
-      dCtx.strokeStyle = `rgba(42,45,50,${alpha})`;
+      dCtx.strokeStyle = `rgba(28,31,36,${alpha})`;
       dCtx.lineWidth = lw;
       dCtx.beginPath();
       dCtx.arc(cx, cy, rad, 0, Math.PI * 2);
       dCtx.stroke();
 
-      rCtx.strokeStyle = '#747474'; // ~0.45 polished tire track
+      rCtx.strokeStyle = '#626262'; // ~0.38 polished tire sheen
       rCtx.lineWidth = lw * 0.85;
       rCtx.beginPath();
-      dCtx.arc(cx, cy, rad, 0, Math.PI * 2);
       rCtx.arc(cx, cy, rad, 0, Math.PI * 2);
       rCtx.stroke();
     }
-    // Sweeping KDA through-traffic tire arcs across the junction
-    for (let k = -3; k <= 3; k++) {
-      dCtx.strokeStyle = 'rgba(40,43,48,0.20)';
-      dCtx.lineWidth = 14;
-      dCtx.beginPath();
-      dCtx.moveTo(0, cy + k * 28 - 40);
-      dCtx.quadraticCurveTo(cx, cy + k * 22 + 34, S, cy + k * 26 - 18);
-      dCtx.stroke();
-    }
   } else {
-    // Lane tire-wear bands + realistic warm urban curb dust gradient
+    // Lane tire-polished wheel tracks + realistic soft dark gutter Ambient Occlusion shadow at curb edges!
     const g = dCtx.createLinearGradient(0, 0, S, 0);
-    g.addColorStop(0.00, 'rgba(136,128,114,0.34)'); // authentic Khulna roadside dust edge
-    g.addColorStop(0.14, 'rgba(82,86,92,0.10)');
-    g.addColorStop(0.27, 'rgba(44,47,53,0.30)');    // left wheel track
-    g.addColorStop(0.50, 'rgba(98,102,108,0.08)');
-    g.addColorStop(0.73, 'rgba(44,47,53,0.30)');    // right wheel track
-    g.addColorStop(0.86, 'rgba(82,86,92,0.10)');
-    g.addColorStop(1.00, 'rgba(136,128,114,0.34)');
+    g.addColorStop(0.00, 'rgba(18,20,24,0.44)');  // dark curb gutter AO shadow
+    g.addColorStop(0.05, 'rgba(116,110,98,0.22)'); // fine roadside sand dust inside gutter
+    g.addColorStop(0.14, 'rgba(56,60,66,0.08)');
+    g.addColorStop(0.28, 'rgba(28,31,36,0.34)');  // left glossy rubber wheel path
+    g.addColorStop(0.50, 'rgba(84,88,94,0.10)');  // slightly dusty center crown
+    g.addColorStop(0.72, 'rgba(28,31,36,0.34)');  // right glossy rubber wheel path
+    g.addColorStop(0.86, 'rgba(56,60,66,0.08)');
+    g.addColorStop(0.95, 'rgba(116,110,98,0.22)');
+    g.addColorStop(1.00, 'rgba(18,20,24,0.44)');  // dark curb gutter AO shadow
     dCtx.fillStyle = g;
     dCtx.fillRect(0, 0, S, S);
 
     const rg = rCtx.createLinearGradient(0, 0, S, 0);
-    rg.addColorStop(0.00, '#e6e6e6');
-    rg.addColorStop(0.20, '#bcbcbc');
-    rg.addColorStop(0.27, '#707070'); // polished wheel path (~0.44)
-    rg.addColorStop(0.35, '#b4b4b4');
-    rg.addColorStop(0.50, '#d0d0d0');
-    rg.addColorStop(0.65, '#b4b4b4');
-    rg.addColorStop(0.73, '#707070'); // polished wheel path (~0.44)
-    rg.addColorStop(0.80, '#bcbcbc');
-    rg.addColorStop(1.00, '#e6e6e6');
+    rg.addColorStop(0.00, '#eaeaea');
+    rg.addColorStop(0.18, '#b8b8b8');
+    rg.addColorStop(0.28, '#5c5c5c'); // ~0.36 tire-polished specular track!
+    rg.addColorStop(0.38, '#b2b2b2');
+    rg.addColorStop(0.50, '#d2d2d2');
+    rg.addColorStop(0.62, '#b2b2b2');
+    rg.addColorStop(0.72, '#5c5c5c'); // ~0.36 tire-polished specular track!
+    rg.addColorStop(0.82, '#b8b8b8');
+    rg.addColorStop(1.00, '#eaeaea');
     rCtx.fillStyle = rg;
     rCtx.fillRect(0, 0, S, S);
 
-    // Subtle sealed tar micro-cracks & paver longitudinal joint
-    dCtx.strokeStyle = 'rgba(14,16,19,0.40)';
-    dCtx.lineWidth = 2.0;
-    for (const sx of [S * 0.50, S * 0.26, S * 0.74]) {
+    // Subtle longitudinal asphalt paver seam + tar cracks
+    dCtx.strokeStyle = 'rgba(20,22,26,0.44)';
+    dCtx.lineWidth = 2.2;
+    for (const sx of [S * 0.50, S * 0.27, S * 0.73]) {
       dCtx.beginPath();
       dCtx.moveTo(sx, 0);
-      for (let y = 0; y <= S; y += 32) {
-        dCtx.lineTo(sx + Math.sin(y * 0.025 + sx) * 2.4, y);
+      for (let y = 0; y <= S; y += 28) {
+        dCtx.lineTo(sx + Math.sin(y * 0.025 + sx) * 2.2, y);
       }
       dCtx.stroke();
     }
@@ -234,27 +229,35 @@ function makeBitumenAsphaltMaps(isRoundabout = false) {
   return { map, roughnessMap };
 }
 
-function makeCheckeredFootpathTex() {
+function makeWeatheredConcreteFootpathTex() {
+  // Subtle, authentic Khulna dusty interlocking concrete pavers (ZERO loud red-white chessboard!)
   const S = 512;
   const c = document.createElement('canvas');
   c.width = S;
   c.height = S;
   const ctx = c.getContext('2d');
-  const rnd = seeded(3319);
+  const rnd = seeded(3329);
 
-  // Authentic KDA Avenue terracotta-rose & weathered cream concrete tile footpath (kda_122_north.jpg!)
-  ctx.fillStyle = '#6d655e';
+  ctx.fillStyle = '#5a5650'; // dark dusty grout lines
   ctx.fillRect(0, 0, S, S);
-  const cells = 8;
-  const step = S / cells;
-  for (let r = 0; r < cells; r++) {
-    for (let col = 0; col < cells; col++) {
-      const isTerracotta = (r + col) % 2 === 0;
-      ctx.fillStyle = isTerracotta ? '#a87467' : '#c9c0b1';
-      ctx.fillRect(col * step + 2, r * step + 2, step - 4, step - 4);
-      ctx.fillStyle = `rgba(30,26,22,${0.04 + rnd() * 0.09})`;
-      ctx.fillRect(col * step + 4, r * step + 4, step - 8, step - 8);
+
+  const rows = 8;
+  const cols = 4;
+  const rw = S / cols;
+  const rh = S / rows;
+  const tones = ['#9d978c', '#948e83', '#a3998d', '#8e887e', '#999086'];
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * (rw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      ctx.fillStyle = tones[(r * 3 + col + 8) % tones.length];
+      ctx.fillRect(col * rw + off + 2.5, r * rh + 2.5, rw - 5, rh - 5);
     }
+  }
+  // Fine dust grain & subtle pedestrian wear stains
+  for (let i = 0; i < 5500; i++) {
+    const v = 90 + Math.floor(rnd() * 68);
+    ctx.fillStyle = `rgba(${v},${v - 3},${v - 8},0.22)`;
+    ctx.fillRect(rnd() * S, rnd() * S, 1.5 + rnd() * 3, 1.5 + rnd() * 3);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -263,35 +266,44 @@ function makeCheckeredFootpathTex() {
   return tex;
 }
 
-function makeCurbStripeTex() {
+function makeMedianSoilBedTex() {
+  // Authentic Khulna sandy-loam earth, dry grass patches, tiny pebbles & leaf litter (matches kda_153_south.jpg!)
+  const S = 512;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 128;
+  c.width = S;
+  c.height = S;
   const ctx = c.getContext('2d');
-  const rnd = seeded(812);
-  for (let x = 0; x < 512; x += 128) {
-    ctx.fillStyle = (x / 128) % 2 === 0 ? '#1c1d21' : '#d6a51c'; // realistic weathered highway yellow & charcoal
-    ctx.fillRect(x, 0, 128, 128);
+  const rnd = seeded(5173);
+
+  ctx.fillStyle = '#6c5f4c'; // warm Bangladeshi sandy earth
+  ctx.fillRect(0, 0, S, S);
+
+  for (let i = 0; i < 65; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const rad = 18 + rnd() * 54;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, rad);
+    const isGrassPatch = rnd() > 0.42;
+    g.addColorStop(0, isGrassPatch ? 'rgba(54,82,42,0.58)' : 'rgba(132,116,92,0.48)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
-  // Tire scuff & road dust along lower curb edge
-  const g = ctx.createLinearGradient(0, 72, 0, 128);
-  g.addColorStop(0, 'rgba(40,38,34,0)');
-  g.addColorStop(1, 'rgba(48,45,40,0.52)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 72, 512, 56);
-  for (let i = 0; i < 900; i++) {
-    ctx.fillStyle = `rgba(30,28,24,${0.05 + rnd() * 0.12})`;
-    ctx.fillRect(rnd() * 512, rnd() * 128, 3, 3);
+  for (let i = 0; i < 7500; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const r = rnd();
+    ctx.fillStyle = r > 0.62 ? 'rgba(48,78,38,0.45)' : (r > 0.30 ? 'rgba(128,112,86,0.40)' : 'rgba(42,34,24,0.44)');
+    ctx.fillRect(x, y, 1.8 + rnd() * 3.5, 1.8 + rnd() * 3.5);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 1);
+  tex.anisotropy = 8;
   return tex;
 }
 
 function makeBlueWhiteBenchTileTex() {
-  // Exact white-and-blue ceramic tile bench pattern around the KDA median Bakul tree (04_ne_meem_bright_diag.jpg!)
   const S = 256;
   const c = document.createElement('canvas');
   c.width = S;
@@ -313,7 +325,6 @@ function makeBlueWhiteBenchTileTex() {
       ctx.fill();
     }
   }
-  // Subtle mossy urban weathering
   ctx.fillStyle = 'rgba(42,48,40,0.16)';
   ctx.fillRect(0, S - 42, S, 42);
   const tex = new THREE.CanvasTexture(c);
@@ -324,7 +335,6 @@ function makeBlueWhiteBenchTileTex() {
 }
 
 function makePolicePyramidBlockTex() {
-  // Exact May-2024 yellow concrete pyramid block texture ("পুলিশকে সহায়তা করুন · BUILD SAFE BE SAFE")
   const W = 512;
   const H = 512;
   const c = document.createElement('canvas');
@@ -333,26 +343,18 @@ function makePolicePyramidBlockTex() {
   const ctx = c.getContext('2d');
   const rnd = seeded(5502);
 
-  ctx.fillStyle = '#c8a32c'; // weathered mustard-yellow concrete
+  ctx.fillStyle = '#c8a32c';
   ctx.fillRect(0, 0, W, H);
-
   for (let i = 0; i < 4200; i++) {
-    const x = rnd() * W;
-    const y = rnd() * H;
     ctx.fillStyle = rnd() > 0.5 ? 'rgba(60,50,25,0.14)' : 'rgba(245,228,160,0.09)';
-    ctx.fillRect(x, y, 2 + rnd() * 5, 2 + rnd() * 5);
+    ctx.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 5, 2 + rnd() * 5);
   }
-  // Vertical concrete wear streaks
   for (let i = 0; i < 28; i++) {
     ctx.fillStyle = 'rgba(48,42,28,0.16)';
     ctx.fillRect(rnd() * W, rnd() * H * 0.4, 4 + rnd() * 9, 90 + rnd() * 200);
   }
-
-  // Black dashed base band along bottom rim
   ctx.fillStyle = '#1e1b18';
-  for (let x = 12; x < W; x += 56) {
-    ctx.fillRect(x, H - 52, 34, 24);
-  }
+  for (let x = 12; x < W; x += 56) ctx.fillRect(x, H - 52, 34, 24);
 
   ctx.fillStyle = '#1c1917';
   ctx.textAlign = 'center';
@@ -390,7 +392,6 @@ function makeSignTexture({
   c.height = height;
   const ctx = c.getContext('2d');
 
-  // Realistic slightly muted ACP / PVC flex board (zero cartoon neon!)
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
@@ -401,7 +402,6 @@ function makeSignTexture({
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle outdoor dust vignette on flex signboard
   const vg = ctx.createRadialGradient(width * 0.5, height * 0.5, height * 0.2, width * 0.5, height * 0.5, width * 0.65);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
   vg.addColorStop(1, 'rgba(15,15,15,0.22)');
@@ -463,12 +463,10 @@ function makeWindowCurtainTex(lit = false) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle interior curtain folds behind glass
   ctx.fillStyle = lit ? 'rgba(255,232,185,0.22)' : 'rgba(165,190,210,0.12)';
   for (let x = 14; x < 86; x += 14) ctx.fillRect(x, 12, 7, H - 24);
   for (let x = W - 86; x < W - 14; x += 14) ctx.fillRect(x, 12, 7, H - 24);
 
-  // Diagonal sky reflection band
   ctx.fillStyle = 'rgba(210,235,255,0.14)';
   ctx.beginPath();
   ctx.moveTo(24, H - 16);
@@ -478,7 +476,6 @@ function makeWindowCurtainTex(lit = false) {
   ctx.closePath();
   ctx.fill();
 
-  // Anodized aluminum sliding window frame & grille bars
   ctx.strokeStyle = '#64748b';
   ctx.lineWidth = 8;
   ctx.strokeRect(4, 4, W - 8, H - 8);
@@ -516,7 +513,7 @@ function makeGalvanizedShutterTex() {
   return tex;
 }
 
-function makeTileFloorTexture(c1 = '#ece8df', c2 = '#dfd8ca', grout = '#b8b0a0') {
+function makeTileFloorTexture(c1 = '#ece8df', c2 = '#ded8ca', grout = '#b5ad9d') {
   const S = 512;
   const c = document.createElement('canvas');
   c.width = S;
@@ -529,12 +526,6 @@ function makeTileFloorTexture(c1 = '#ece8df', c2 = '#dfd8ca', grout = '#b8b0a0')
     for (let x = 0; x < S; x += step) {
       ctx.fillStyle = ((x / step + y / step) % 2 === 0) ? c1 : c2;
       ctx.fillRect(x + 3, y + 3, step - 6, step - 6);
-      ctx.strokeStyle = 'rgba(255,255,255,0.20)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x + 12, y + 24);
-      ctx.bezierCurveTo(x + 48, y + 54, x + 78, y + 36, x + 114, y + 98);
-      ctx.stroke();
     }
   }
   const tex = new THREE.CanvasTexture(c);
@@ -579,8 +570,8 @@ function addRotBox(parent, size, pos, mat, rotY = 0, opts = {}) {
 }
 
 export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
-  const CX = SATRASTA_MORE_CENTER.x;
-  const CZ = SATRASTA_MORE_CENTER.z;
+  const CX = SATRASTA_MORE_CENTER.x; // -1030.0 (315m West of Royal More!)
+  const CZ = SATRASTA_MORE_CENTER.z; // -292.0
 
   const root = new THREE.Group();
   root.name = 'KhulnaLandmark_SatrastaMore';
@@ -595,7 +586,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   const banyanState = { meshes: [], materials: [] };
 
   // ============================================================================
-  // SHARED REALISTIC BANGLADESHI PBR MATERIALS (ZERO CARTOON BRIGHTNESS!)
+  // SHARED REALISTIC BANGLADESHI PBR MATERIALS (BSN-VIDEO + MAY-2024 GRADE)
   // ============================================================================
   const pbrMats = [];
   const mkPbrPlaster = (hex, seedVal, rough = 0.82, opts = {}) => {
@@ -617,15 +608,18 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     return mat;
   };
 
-  // Reference-video grade dark bitumen road + roundabout materials
+  // Reference-video grade crushed-stone bitumen asphalt WITH derived NormalMap + Specular Wheel-Wear RoughnessMap!
   const laneMaps = makeBitumenAsphaltMaps(false);
   const asphaltLaneMat = new THREE.MeshStandardMaterial({
     map: laneMaps.map,
     roughnessMap: laneMaps.roughnessMap,
-    roughness: 0.92,
-    metalness: 0.05,
-    envMapIntensity: 0.72,
+    roughness: 0.94,
+    metalness: 0.06,
+    envMapIntensity: 0.85,
   });
+  attachDerivedPBRMaps(asphaltLaneMat, laneMaps.map, { strength: 2.3, roughBase: 0.86, normalScale: 0.72, skipRoughness: true });
+  asphaltLaneMat.roughnessMap = laneMaps.roughnessMap;
+  asphaltLaneMat.userData._origNormalMap = asphaltLaneMat.normalMap || null;
   asphaltLaneMat.userData._origRoughnessMap = laneMaps.roughnessMap;
   pbrMats.push(asphaltLaneMat);
 
@@ -633,44 +627,63 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   const asphaltPlazaMat = new THREE.MeshStandardMaterial({
     map: plazaMaps.map,
     roughnessMap: plazaMaps.roughnessMap,
-    roughness: 0.92,
-    metalness: 0.05,
-    envMapIntensity: 0.72,
+    roughness: 0.94,
+    metalness: 0.06,
+    envMapIntensity: 0.85,
   });
+  attachDerivedPBRMaps(asphaltPlazaMat, plazaMaps.map, { strength: 2.1, roughBase: 0.86, normalScale: 0.68, skipRoughness: true });
+  asphaltPlazaMat.roughnessMap = plazaMaps.roughnessMap;
+  asphaltPlazaMat.userData._origNormalMap = asphaltPlazaMat.normalMap || null;
   asphaltPlazaMat.userData._origRoughnessMap = plazaMaps.roughnessMap;
   pbrMats.push(asphaltPlazaMat);
 
-  const footpathTex = makeCheckeredFootpathTex();
+  // Subtle weathered concrete footpath slabs (ZERO red-white chessboard!)
+  const footpathTex = makeWeatheredConcreteFootpathTex();
   const footpathMat = new THREE.MeshStandardMaterial({
     map: footpathTex,
-    roughness: 0.84,
+    roughness: 0.86,
     metalness: 0.02,
   });
-  attachDerivedPBRMaps(footpathMat, footpathTex, { strength: 1.9, roughBase: 0.84, normalScale: 0.58 });
+  attachDerivedPBRMaps(footpathMat, footpathTex, { strength: 2.0, roughBase: 0.86, normalScale: 0.62 });
   footpathMat.userData._origNormalMap = footpathMat.normalMap || null;
   footpathMat.userData._origRoughnessMap = footpathMat.roughnessMap || null;
   pbrMats.push(footpathMat);
 
-  const redBrickCurbMat = mkPbrPlaster('#8c4336', 731, 0.88, { brickLines: true, streakAlpha: 0.18 });
+  // Natural sandy-loam earth & patchy wild-grass soil bed inside medians!
+  const soilBedTex = makeMedianSoilBedTex();
+  const soilBedMat = new THREE.MeshStandardMaterial({
+    map: soilBedTex,
+    roughness: 0.94,
+    metalness: 0.01,
+  });
+  attachDerivedPBRMaps(soilBedMat, soilBedTex, { strength: 2.2, roughBase: 0.94, normalScale: 0.66 });
+  soilBedMat.userData._origNormalMap = soilBedMat.normalMap || null;
+  soilBedMat.userData._origRoughnessMap = soilBedMat.roughnessMap || null;
+  pbrMats.push(soilBedMat);
+
+  // Authentic individual painted concrete curb-stone materials (1.15m real stones, ZERO squashed barcodes!)
+  const curbStoneBlackMat = mkPbrPlaster('#22252a', 741, 0.82, { streakAlpha: 0.16 });
+  const curbStoneYellowMat = mkPbrPlaster('#cfa224', 743, 0.80, { streakAlpha: 0.18 });
+  const redBrickCurbMat = mkPbrPlaster('#8c4538', 731, 0.88, { brickLines: true, streakAlpha: 0.18 });
   const brickWallMat = mkPbrPlaster('#944537', 733, 0.86, { brickLines: true, streakAlpha: 0.15 });
   const blackDiagSlatMat = mkPbrPlaster('#1b1d21', 735, 0.52, { slatLines: true, streakAlpha: 0.06, metalness: 0.25 });
 
   // Exact May-2024 Street View Facade Palette:
-  const crispWhitePlaster = mkPbrPlaster('#eae7df', 701, 0.80, { streakAlpha: 0.14 }); // Trust Bank / Bright Diagnostic
+  const crispWhitePlaster = mkPbrPlaster('#eae7df', 701, 0.80, { streakAlpha: 0.14 });
   const creamWall = mkPbrPlaster('#e2dacb', 703, 0.82, { streakAlpha: 0.15 });
-  const bengalRoseWall = mkPbrPlaster('#cf6876', 705, 0.80, { streakAlpha: 0.14 });   // Bengal & Co. authentic sun-washed dusty rose!
+  const bengalRoseWall = mkPbrPlaster('#cf6876', 705, 0.80, { streakAlpha: 0.14 });
   const bengalDeepTrim = mkPbrPlaster('#ae4d5b', 706, 0.84, { streakAlpha: 0.14 });
-  const alMadinaMintWall = mkPbrPlaster('#89a89b', 707, 0.85, { streakAlpha: 0.19 }); // Al-Madina / Pepsi weathered mint-green!
-  const garibSandWall = mkPbrPlaster('#bcb097', 709, 0.84, { streakAlpha: 0.16 });    // Garib Newaz 6F sandstone apartment!
-  const meemSkyBlueWall = mkPbrPlaster('#7fa8c9', 711, 0.76, { streakAlpha: 0.13 });  // Meem Store / Clinic sky-blue ACP!
+  const alMadinaMintWall = mkPbrPlaster('#89a89b', 707, 0.85, { streakAlpha: 0.19 });
+  const garibSandWall = mkPbrPlaster('#bcb097', 709, 0.84, { streakAlpha: 0.16 });
+  const meemSkyBlueWall = mkPbrPlaster('#7fa8c9', 711, 0.76, { streakAlpha: 0.13 });
   const darkConcreteMat = mkPbrPlaster('#595c60', 713, 0.88, { streakAlpha: 0.18 });
+  const concreteRingMat = mkPbrPlaster('#8d8b85', 714, 0.88, { streakAlpha: 0.14 });
   const modernSlate = mkPbrPlaster('#27303a', 715, 0.58, { streakAlpha: 0.09 });
   const maroonWall = mkPbrPlaster('#641920', 717, 0.68, { streakAlpha: 0.10 });
   const emeraldWall = mkPbrPlaster('#13462e', 719, 0.68, { streakAlpha: 0.10 });
-  const greenTarpMat = mkPbrPlaster('#1f5a38', 721, 0.78, { streakAlpha: 0.12 });     // Hanif construction green shade tarp!
-
+  const greenTarpMat = mkPbrPlaster('#1f5a38', 721, 0.78, { streakAlpha: 0.12 });
   const urbanLotMat = mkPbrPlaster('#63605a', 725, 0.94, { streakAlpha: 0.12 });
-  const curbBlackYellow = new THREE.MeshStandardMaterial({ map: makeCurbStripeTex(), roughness: 0.74 });
+
   const benchTileMat = new THREE.MeshStandardMaterial({ map: makeBlueWhiteBenchTileTex(), roughness: 0.34, metalness: 0.06 });
   const policeBlockMat = new THREE.MeshStandardMaterial({ map: makePolicePyramidBlockTex(), roughness: 0.86, metalness: 0.02 });
   const shutterMat = new THREE.MeshStandardMaterial({ map: makeGalvanizedShutterTex(), roughness: 0.54, metalness: 0.56 });
@@ -689,8 +702,8 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     metalness: 0.18,
   });
 
-  const roadLineWhite = new THREE.MeshStandardMaterial({ color: 0xdfe4ea, roughness: 0.82 });
-  const roadLineYellow = new THREE.MeshStandardMaterial({ color: 0xd8a620, roughness: 0.80 });
+  const roadLineWhite = new THREE.MeshStandardMaterial({ color: 0xe3e7ec, roughness: 0.78 });
+  const roadLineYellow = new THREE.MeshStandardMaterial({ color: 0xd9a820, roughness: 0.78 });
   const drainGrateMat = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.48, metalness: 0.76 });
   const blackGraniteSteleMat = new THREE.MeshPhysicalMaterial({
     color: 0x15181c,
@@ -704,7 +717,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   const wireBlackMat = new THREE.MeshBasicMaterial({ color: 0x141619 });
   const chromeMat = m.chrome || new THREE.MeshStandardMaterial({ color: 0xdce3ea, roughness: 0.18, metalness: 0.90 });
   const aluminumMat = m.aluminum || new THREE.MeshStandardMaterial({ color: 0xcfd6dc, roughness: 0.26, metalness: 0.82 });
-  const railMat = m.rail || chromeMat;
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a017, roughness: 0.26, metalness: 0.84 });
   const copperMat = new THREE.MeshStandardMaterial({ color: 0xb8622e, roughness: 0.26, metalness: 0.80 });
   const redClothMat = new THREE.MeshStandardMaterial({ color: 0xa81c1c, roughness: 0.84 });
@@ -718,11 +730,75 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   const ceilingBrightMat = m.ceilingMat || new THREE.MeshStandardMaterial({ color: 0xfaf8f2, emissive: 0x58554e, emissiveIntensity: 0.62, roughness: 0.86 });
   const pvcPipeMat = m.pvcPipe || new THREE.MeshStandardMaterial({ color: 0xb4bcb8, roughness: 0.44 });
   const terracottaMat = m.terracotta || new THREE.MeshStandardMaterial({ color: 0x8f442b, roughness: 0.84 });
-  const wallArtMat = m.wallArt || new THREE.MeshStandardMaterial({ color: 0x115e59, roughness: 0.52 });
   const darkWoodMat = m.darkWood || new THREE.MeshStandardMaterial({ color: 0x3f2617, roughness: 0.56 });
   const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.90 });
 
-  // Natural non-cartoon Bangladeshi olive/forest foliage materials + crisp alpha-tested leaf-cluster spray texture!
+  // ----------------------------------------------------------------------------
+  // FEATHERED ALPHA-TESTED BOTANICAL TEXTURES (ZERO GREEN BOXES OR BALLS!)
+  //   1) Wild roadside grass & low flowering Ixora shrub cards for planted medians
+  //   2) Dense serrated Bakul / Ashok leafy canopy sprays for shade trees & palms
+  // ----------------------------------------------------------------------------
+  const makeMedianShrubSprayTex = (withFlowers = true) => {
+    const S = 256;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, S, S);
+    const rnd = seeded(withFlowers ? 7721 : 7789);
+
+    // Feathered wild Bangladeshi roadside grass blades curving naturally from the ground
+    for (let i = 0; i < 48; i++) {
+      const x0 = 22 + rnd() * (S - 44);
+      const h = 44 + rnd() * 96;
+      const bend = (rnd() - 0.5) * 48;
+      ctx.strokeStyle = i % 3 === 0 ? '#2a5024' : (i % 3 === 1 ? '#39642c' : '#203f1c');
+      ctx.lineWidth = 2.5 + rnd() * 3.0;
+      ctx.beginPath();
+      ctx.moveTo(x0, S - 2);
+      ctx.quadraticCurveTo(x0 + bend * 0.48, S - h * 0.52, x0 + bend, S - h);
+      ctx.stroke();
+    }
+
+    // Layered natural green broadleaf shrub clusters (matching kda_153_south.jpg & shot_05_seg2_012.4s.jpg!)
+    const shades = ['#1c3e1d', '#264e24', '#315f2a', '#3d6e30', '#234721'];
+    for (let i = 0; i < 74; i++) {
+      const ang = rnd() * Math.PI * 2;
+      const dist = rnd() * 92;
+      const lx = S * 0.5 + Math.cos(ang) * dist * 0.92;
+      const ly = S * 0.56 + Math.sin(ang) * dist * 0.72;
+      if (ly > S - 10) continue;
+      const rw = 10 + rnd() * 14;
+      const rh = 5 + rnd() * 5;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(ang + (rnd() - 0.5) * 0.9);
+      ctx.fillStyle = shades[i % shades.length];
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rw, rh, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Authentic Khulna roadside red/orange Ixora (রঙ্গন ফুল) blossom clusters visible in kda_122_south.jpg!
+    if (withFlowers) {
+      for (let i = 0; i < 12; i++) {
+        const fx = 46 + rnd() * (S - 92);
+        const fy = 48 + rnd() * (S - 115);
+        ctx.fillStyle = i % 2 === 0 ? '#cc3328' : '#de6a28';
+        for (let p = 0; p < 4; p++) {
+          ctx.beginPath();
+          ctx.arc(fx + (rnd() - 0.5) * 8, fy + (rnd() - 0.5) * 8, 3.2 + rnd() * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
   const makeLeafSprayTex = () => {
     const S = 256;
     const c = document.createElement('canvas');
@@ -731,7 +807,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, S, S);
     const rnd = seeded(6109);
-    // Woody twig stem in center
     ctx.strokeStyle = '#3b2b1d';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -739,9 +814,9 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     ctx.lineTo(S * 0.5, S * 0.18);
     ctx.stroke();
     const shades = ['#1d401e', '#264f25', '#2f5e2c', '#386b32', '#224722'];
-    for (let i = 0; i < 68; i++) {
+    for (let i = 0; i < 72; i++) {
       const ang = rnd() * Math.PI * 2;
-      const dist = 12 + rnd() * 88;
+      const dist = 10 + rnd() * 90;
       const lx = S * 0.5 + Math.cos(ang) * dist * 0.92;
       const ly = S * 0.48 + Math.sin(ang) * dist * 0.88;
       const rot = ang + (rnd() - 0.5) * 0.8;
@@ -766,30 +841,39 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   };
+
+  const medianShrubFlowerMat = applyFoliageWindShader(new THREE.MeshStandardMaterial({
+    map: makeMedianShrubSprayTex(true),
+    alphaTest: 0.36,
+    side: THREE.DoubleSide,
+    roughness: 0.86,
+    metalness: 0.01,
+  }), m.shaderUniforms);
+
+  const medianGrassTuftMat = applyFoliageWindShader(new THREE.MeshStandardMaterial({
+    map: makeMedianShrubSprayTex(false),
+    alphaTest: 0.36,
+    side: THREE.DoubleSide,
+    roughness: 0.88,
+    metalness: 0.01,
+  }), m.shaderUniforms);
+
   const leafSprayMat = applyFoliageWindShader(new THREE.MeshStandardMaterial({
     map: makeLeafSprayTex(),
-    alphaTest: 0.42,
+    alphaTest: 0.40,
     side: THREE.DoubleSide,
     roughness: 0.82,
     metalness: 0.02,
   }), m.shaderUniforms);
 
-  const foliageDeep = applyFoliageWindShader(new THREE.MeshStandardMaterial({
-    color: 0x224624,
-    roughness: 0.86,
-    metalness: 0.02,
-  }), m.shaderUniforms);
   const foliageMid = applyFoliageWindShader(new THREE.MeshStandardMaterial({
     color: 0x2d592b,
     roughness: 0.84,
     metalness: 0.02,
   }), m.shaderUniforms);
-  const grassTurfMat = new THREE.MeshStandardMaterial({ color: 0x35582c, roughness: 0.94 });
   const panGreenMat = new THREE.MeshStandardMaterial({ color: 0x1e6b34, roughness: 0.68 });
   const flowerRed = new THREE.MeshStandardMaterial({ color: 0xc22b2b, roughness: 0.78 });
   const flowerGold = new THREE.MeshStandardMaterial({ color: 0xd98a16, roughness: 0.78 });
-  const flowerPink = new THREE.MeshStandardMaterial({ color: 0xc84382, roughness: 0.78 });
-  const warmOchre = mkPbrPlaster('#c99a62', 729, 0.82);
 
   const tileTex1 = makeTileFloorTexture('#ece8df', '#ded8ca', '#b5ad9d');
   const tileFloorMat = new THREE.MeshStandardMaterial({ map: tileTex1, roughness: 0.34, metalness: 0.05 });
@@ -860,7 +944,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       map: tex,
       emissive: 0xffffff,
       emissiveMap: tex,
-      emissiveIntensity: 0.08, // realistic daytime matte sign; glows warmly at night!
+      emissiveIntensity: 0.08,
       roughness: 0.36,
       side: THREE.DoubleSide,
     });
@@ -924,8 +1008,167 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     box(parentG, [0.05, 0.30, 0.34], [x + 0.30, y - 0.28, z - 0.02], steelDark);
   }
 
-  // Smooth continuous ribbon mesh builder (u = [0..1] across road width so tire-wear tracks follow the curve!)
-  function addSmoothRoadRibbon(pts, width, y = 0.0211, repeatLen = 14.0) {
+  function addLeafSprayCanopy(parentG, cx, cy, cz, rx, ry, rz, cardCount = 24, seedOff = 1) {
+    const rnd = seeded(9100 + Math.round(Math.abs(cx * 13 + cz * 7)) + seedOff);
+    for (let i = 0; i < cardCount; i++) {
+      const th = rnd() * Math.PI * 2;
+      const ph = (rnd() - 0.35) * Math.PI * 0.75;
+      const rad = 0.35 + rnd() * 0.65;
+      const px = cx + Math.cos(th) * Math.cos(ph) * rx * rad;
+      const py = cy + Math.sin(ph) * ry * rad + ry * 0.15;
+      const pz = cz + Math.sin(th) * Math.cos(ph) * rz * rad;
+      const sz = (0.95 + rnd() * 0.55) * Math.min(rx, rz);
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), leafSprayMat);
+      plane.position.set(px, py, pz);
+      plane.rotation.set((rnd() - 0.5) * 0.9, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.6);
+      plane.castShadow = true;
+      parentG.add(plane);
+    }
+  }
+
+  function addNaturalShadeTree(x, z, scale = 1.0, trunkBaseY = 0.24) {
+    const h = 2.85 * scale;
+    cylinder(staticG, 0.16 * scale, 0.27 * scale, h, [x, trunkBaseY + h * 0.5, z], treeTrunkMat, 8);
+    for (const [bx, bz] of [[-0.95, 0.55], [0.98, -0.50], [-0.48, -0.92], [0.62, 0.85]]) {
+      rodBetween(
+        staticG,
+        [x, trunkBaseY + h * 0.78, z],
+        [x + bx * scale, trunkBaseY + h + 0.95 * scale, z + bz * scale],
+        0.075 * scale,
+        treeTrunkMat,
+        6,
+      );
+      addLeafSprayCanopy(staticG, x + bx * scale * 1.15, trunkBaseY + h + 1.15 * scale, z + bz * scale * 1.15, 1.35 * scale, 0.95 * scale, 1.35 * scale, 14, Math.round((bx + 2) * 17));
+    }
+    addLeafSprayCanopy(staticG, x, trunkBaseY + h + 1.55 * scale, z, 1.75 * scale, 1.15 * scale, 1.75 * scale, 22, 99);
+  }
+
+  function addWeepingAshokSapling(x, z, baseY = 0.25) {
+    cylinder(staticG, 0.055, 0.085, 1.45, [x, baseY + 0.72, z], treeTrunkMat, 7);
+    addLeafSprayCanopy(staticG, x, baseY + 1.65, z, 0.85, 1.15, 0.85, 16, Math.round(Math.abs(x * 7)));
+  }
+
+  /**
+   * Builds a reference-video-grade natural planted median strip:
+   * - Alternating 1.15m painted black & weathered highway-yellow concrete curb stones (ZERO barcodes!)
+   * - Recessed sandy-loam earth & patchy grass soil bed (ZERO solid green rectangular boxes!)
+   * - Dense feathered alpha-tested roadside grass tufts & flowering red/orange Ixora shrubs
+   * - Authentic cement planter rings, weeping Ashok saplings & thin rusted iron guard wires!
+   */
+  function addNaturalPlantedMedianStrip(pts, width = 1.58, { withLamps = true, withSaplings = true } = {}) {
+    let runDist = 0;
+    let nextLamp = 14.0;
+    let nextSapling = 7.5;
+    let nextRing = 12.0;
+    let curbIndex = 0;
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, z0] = pts[i];
+      const [x1, z1] = pts[i + 1];
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const segLen = Math.hypot(dx, dz);
+      if (segLen < 0.45) continue;
+      const yaw = Math.atan2(dx, dz);
+      const mx = (x0 + x1) * 0.5;
+      const mz = (z0 + z1) * 0.5;
+      const nx = Math.cos(yaw);
+      const nz = -Math.sin(yaw);
+
+      // 1) Crisp individual 1.15m alternating black & highway-yellow concrete curb blocks on both edges
+      const steps = Math.max(1, Math.round(segLen / 1.15));
+      const blockL = segLen / steps;
+      for (let s = 0; s < steps; s++) {
+        const t = (s + 0.5) / steps;
+        const sx = x0 + dx * t;
+        const sz = z0 + dz * t;
+        const cm = (curbIndex++ % 2 === 0) ? curbStoneBlackMat : curbStoneYellowMat;
+        for (const sgn of [-1, 1]) {
+          const off = (width * 0.5 - 0.11) * sgn;
+          addRotBox(staticG, [0.22, 0.28, blockL - 0.025], [sx + nx * off, 0.14, sz + nz * off], cm, yaw, { castShadow: false });
+        }
+      }
+
+      // 2) Recessed natural sandy-loam earth & patchy wild-grass soil bed flush inside the curb (NO green box!)
+      addRotBox(staticG, [width - 0.42, 0.23, segLen + 0.08], [mx, 0.125, mz], soilBedMat, yaw, { castShadow: false, uvScale: 2.2 });
+
+      // 3) Thin rusted iron plant-guard posts + twin galvanized wire strands along curb rim (kda_153_south.jpg!)
+      for (const sgn of [-1, 1]) {
+        const off = (width * 0.5 - 0.13) * sgn;
+        rodBetween(staticG, [x0 + nx * off, 0.52, z0 + nz * off], [x1 + nx * off, 0.52, z1 + nz * off], 0.008, steelDark, 4);
+        rodBetween(staticG, [x0 + nx * off, 0.37, z0 + nz * off], [x1 + nx * off, 0.37, z1 + nz * off], 0.008, steelDark, 4);
+        if (i % 2 === 0) {
+          cylinder(staticG, 0.015, 0.017, 0.42, [x0 + nx * off, 0.43, z0 + nz * off], terracottaMat, 5);
+        }
+      }
+
+      // 4) Dense organic feathered grass tufts & flowering red/orange Ixora shrubs planted directly in the soil bed!
+      const rnd = seeded(Math.abs(Math.round(mx * 19 + mz * 29 + i * 7)));
+      const tufts = Math.max(3, Math.round(segLen / 1.15));
+      for (let k = 0; k < tufts; k++) {
+        const t = (k + 0.25 + rnd() * 0.5) / tufts;
+        const lat = (rnd() - 0.5) * (width - 0.62);
+        const px = x0 + dx * t + nx * lat;
+        const pz = z0 + dz * t + nz * lat;
+        const h = 0.52 + rnd() * 0.56;
+        const w = 0.64 + rnd() * 0.46;
+        const mat = (k % 2 === 0) ? medianShrubFlowerMat : medianGrassTuftMat;
+        for (let p = 0; p < 2; p++) {
+          const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+          card.position.set(px, 0.22 + h * 0.45, pz);
+          card.rotation.y = yaw + p * (Math.PI * 0.5) + (rnd() - 0.5) * 0.65;
+          card.rotation.x = (rnd() - 0.5) * 0.16;
+          staticG.add(card);
+        }
+      }
+
+      // 5) Periodic concrete planter rings, weeping Ashok saplings & highway double-arm streetlamps
+      const segEndDist = runDist + segLen;
+      while (nextRing < segEndDist) {
+        const t = (nextRing - runDist) / segLen;
+        const rx = x0 + dx * t;
+        const rz = z0 + dz * t;
+        cylinder(staticG, 0.36, 0.38, 0.38, [rx, 0.40, rz], concreteRingMat, 12);
+        addLeafSprayCanopy(staticG, rx, 0.78, rz, 0.56, 0.46, 0.56, 8, Math.round(nextRing));
+        nextRing += 16.5;
+      }
+      if (withSaplings) {
+        while (nextSapling < segEndDist) {
+          const t = (nextSapling - runDist) / segLen;
+          addWeepingAshokSapling(x0 + dx * t, z0 + dz * t, 0.24);
+          nextSapling += 17.0;
+        }
+      }
+      if (withLamps) {
+        while (nextLamp < segEndDist) {
+          const t = (nextLamp - runDist) / segLen;
+          addDoubleLamp(x0 + dx * t, z0 + dz * t, yaw);
+          nextLamp += 28.0;
+        }
+      }
+
+      addOBB(mx, mz, width, segLen, yaw, 0.90);
+      runDist = segEndDist;
+    }
+  }
+
+  function addDoubleLamp(x, z, rotY = 0) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = rotY;
+    cylinder(g, 0.085, 0.135, 8.2, [0, 4.1, 0], aluminumMat, 8);
+    for (const sx of [-1, 1]) {
+      box(g, [1.55, 0.055, 0.065], [sx * 0.77, 8.05, 0], aluminumMat);
+      box(g, [0.46, 0.09, 0.20], [sx * 1.46, 8.10, 0], steelDark);
+      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.045, 0.14), lampGlow);
+      bulb.position.set(x + Math.cos(rotY) * (sx * 1.46), 8.04, z - Math.sin(rotY) * (sx * 1.46));
+      bulb.rotation.y = rotY;
+      dynamicG.add(bulb);
+    }
+    staticG.add(g);
+  }
+
+  function addSmoothRoadRibbon(pts, width, y = 0.0223, repeatLen = 14.0) {
     const pos = [];
     const norm = [];
     const uv = [];
@@ -972,7 +1215,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     return mesh;
   }
 
-  function addRoadMarkings(pts, width, { dashedWhite = false, doubleYellow = false, dashedYellow = false, whiteEdges = true, y = 0.0245 } = {}) {
+  function addRoadMarkings(pts, width, { dashedWhite = false, doubleYellow = false, dashedYellow = false, whiteEdges = true, y = 0.0265 } = {}) {
     const halfW = width * 0.5;
     let dashAcc = 0;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -989,23 +1232,23 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       const mz = (z0 + z1) * 0.5;
 
       if (whiteEdges) {
-        const edgeOff = halfW - 0.32;
+        const edgeOff = halfW - 0.30;
         for (const sgn of [-1, 1]) {
-          addRotBox(staticG, [0.13, 0.004, segLen + 0.14], [mx + nx * edgeOff * sgn, y, mz + nz * edgeOff * sgn], roadLineWhite, yaw, { castShadow: false });
+          addRotBox(staticG, [0.15, 0.004, segLen + 0.14], [mx + nx * edgeOff * sgn, y, mz + nz * edgeOff * sgn], roadLineWhite, yaw, { castShadow: false });
         }
       }
       if (doubleYellow) {
-        for (const sgn of [-0.13, 0.13]) {
-          addRotBox(staticG, [0.11, 0.004, segLen + 0.08], [mx + nx * sgn, y, mz + nz * sgn], roadLineYellow, yaw, { castShadow: false });
+        for (const sgn of [-0.14, 0.14]) {
+          addRotBox(staticG, [0.12, 0.004, segLen + 0.08], [mx + nx * sgn, y, mz + nz * sgn], roadLineYellow, yaw, { castShadow: false });
         }
       }
       if (dashedWhite || dashedYellow) {
         const lineMat = dashedYellow ? roadLineYellow : roadLineWhite;
-        const step = 6.2;
+        const step = 6.8;
         let d = ((step - (dashAcc % step)) % step);
-        while (d + 1.4 < segLen) {
-          const t = (d + 1.1) / segLen;
-          addRotBox(staticG, [0.14, 0.004, 2.3], [x0 + dx * t, y, z0 + dz * t], lineMat, yaw, { castShadow: false });
+        while (d + 1.6 < segLen) {
+          const t = (d + 1.4) / segLen;
+          addRotBox(staticG, [0.13, 0.004, 2.7], [x0 + dx * t, y, z0 + dz * t], lineMat, yaw, { castShadow: false });
           d += step;
         }
         dashAcc += segLen;
@@ -1013,25 +1256,35 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     }
   }
 
-  function addChevronGore(cx, cz, yaw, count = 4, width = 1.55) {
-    // Reference-video highway chevron gore nose markings (>>>) before median islands!
+  function addHighwayChevronGore(tipX, tipZ, yaw, length = 7.2, maxHalfW = 1.05) {
+    // Reference-video crisp V-bordered painted white chevron gore triangle (exact shot_05_seg2_012.4s.jpg!)
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
     const rx = Math.cos(yaw);
     const rz = -Math.sin(yaw);
-    const y = 0.0248;
-    for (let i = 0; i < count; i++) {
-      const dist = i * 1.15;
-      const w = width * (0.55 + (i / count) * 0.55);
-      const px = cx + fx * dist;
-      const pz = cz + fz * dist;
-      addRotBox(staticG, [0.13, 0.004, w], [px - rx * (w * 0.32), y, pz - rz * (w * 0.32)], roadLineWhite, yaw + 0.58, { castShadow: false });
-      addRotBox(staticG, [0.13, 0.004, w], [px + rx * (w * 0.32), y, pz + rz * (w * 0.32)], roadLineWhite, yaw - 0.58, { castShadow: false });
+    const y = 0.0268;
+    const baseL = [tipX + fx * length - rx * maxHalfW, tipZ + fz * length - rz * maxHalfW];
+    const baseR = [tipX + fx * length + rx * maxHalfW, tipZ + fz * length + rz * maxHalfW];
+
+    // Left & Right solid white border arms of the gore V
+    for (const [bx, bz] of [baseL, baseR]) {
+      const dx = bx - tipX;
+      const dz = bz - tipZ;
+      const len = Math.hypot(dx, dz);
+      addRotBox(staticG, [0.14, 0.004, len], [(tipX + bx) * 0.5, y, (tipZ + bz) * 0.5], roadLineWhite, Math.atan2(dx, dz), { castShadow: false });
+    }
+    // Bold angled white chevron hatch bars inside the V
+    for (let d = 1.4; d < length - 0.5; d += 1.25) {
+      const hw = (d / length) * maxHalfW * 0.86;
+      const px = tipX + fx * d;
+      const pz = tipZ + fz * d;
+      addRotBox(staticG, [0.26, 0.004, hw * 1.15], [px - rx * (hw * 0.45), y, pz - rz * (hw * 0.45)], roadLineWhite, yaw + 0.62, { castShadow: false });
+      addRotBox(staticG, [0.26, 0.004, hw * 1.15], [px + rx * (hw * 0.45), y, pz + rz * (hw * 0.45)], roadLineWhite, yaw - 0.62, { castShadow: false });
     }
   }
 
-  function addSidewalkAlongPolyline(pts, roadHalfW, sideSign, { walkWidth = 2.3, brickCurb = true, addGrates = true } = {}) {
-    const curbMat = brickCurb ? redBrickCurbMat : curbBlackYellow;
+  function addSidewalkAlongPolyline(pts, roadHalfW, sideSign, { walkWidth = 2.4, brickCurb = true, addGrates = true } = {}) {
+    let curbIdx = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const [x0, z0] = pts[i];
       const [x1, z1] = pts[i + 1];
@@ -1046,11 +1299,22 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       const mz = (z0 + z1) * 0.5;
 
       const curbOff = roadHalfW + 0.12;
-      addRotBox(staticG, [0.24, 0.175, segLen + 0.28], [mx + nx * curbOff, 0.088, mz + nz * curbOff], curbMat, yaw, { castShadow: false, uvScale: 2.0 });
+      if (brickCurb) {
+        addRotBox(staticG, [0.24, 0.18, segLen + 0.22], [mx + nx * curbOff, 0.09, mz + nz * curbOff], redBrickCurbMat, yaw, { castShadow: false, uvScale: 2.0 });
+      } else {
+        const steps = Math.max(1, Math.round(segLen / 1.2));
+        const sl = segLen / steps;
+        for (let s = 0; s < steps; s++) {
+          const t = (s + 0.5) / steps;
+          const cm = (curbIdx++ % 2 === 0) ? curbStoneBlackMat : curbStoneYellowMat;
+          addRotBox(staticG, [0.24, 0.18, sl - 0.02], [x0 + dx * t + nx * curbOff, 0.09, z0 + dz * t + nz * curbOff], cm, yaw, { castShadow: false });
+        }
+      }
+
       const walkOff = roadHalfW + 0.24 + walkWidth * 0.5;
       const wx = mx + nx * walkOff;
       const wz = mz + nz * walkOff;
-      addRotBox(staticG, [walkWidth, 0.16, segLen + 0.28], [wx, 0.08, wz], footpathMat, yaw, { castShadow: false, uvScale: 2.0 });
+      addRotBox(staticG, [walkWidth, 0.16, segLen + 0.28], [wx, 0.08, wz], footpathMat, yaw, { castShadow: false, uvScale: 2.2 });
       addWalkableSlab(wx, wz, walkWidth + 0.28, segLen + 0.35, yaw, 0.16);
 
       if (addGrates && i % 3 === 1) {
@@ -1069,66 +1333,9 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     const start = -((stripes - 1) * 0.92) * 0.5;
     for (let i = 0; i < stripes; i++) {
       const off = start + i * 0.92;
-      addRotBox(staticG, [0.45, 0.004, 2.35], [cx + nx * off, 0.0248, cz + nz * off], roadLineWhite, yaw, { castShadow: false });
+      addRotBox(staticG, [0.45, 0.004, 2.35], [cx + nx * off, 0.0268, cz + nz * off], roadLineWhite, yaw, { castShadow: false });
     }
-    addRotBox(staticG, [roadWidth - 0.7, 0.004, 0.34], [cx + fx * 1.95, 0.0248, cz + fz * 1.95], roadLineWhite, yaw, { castShadow: false });
-  }
-
-  function addLeafSprayCanopy(parentG, cx, cy, cz, rx, ry, rz, cardCount = 26, seedOff = 1) {
-    const rnd = seeded(9100 + Math.round(Math.abs(cx * 13 + cz * 7)) + seedOff);
-    for (let i = 0; i < cardCount; i++) {
-      const th = rnd() * Math.PI * 2;
-      const ph = (rnd() - 0.35) * Math.PI * 0.75;
-      const rad = 0.35 + rnd() * 0.65;
-      const px = cx + Math.cos(th) * Math.cos(ph) * rx * rad;
-      const py = cy + Math.sin(ph) * ry * rad + ry * 0.15;
-      const pz = cz + Math.sin(th) * Math.cos(ph) * rz * rad;
-      const sz = (0.95 + rnd() * 0.55) * Math.min(rx, rz);
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), leafSprayMat);
-      plane.position.set(px, py, pz);
-      plane.rotation.set((rnd() - 0.5) * 0.9, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.6);
-      plane.castShadow = true;
-      parentG.add(plane);
-    }
-  }
-
-  function addNaturalShadeTree(x, z, scale = 1.0, trunkBaseY = 0.24) {
-    const h = 2.85 * scale;
-    cylinder(staticG, 0.16 * scale, 0.27 * scale, h, [x, trunkBaseY + h * 0.5, z], treeTrunkMat, 8);
-    // 4 forked structural woody boughs + dense alpha-tested Bakul leaf-spray canopy (04_ne_meem_bright_diag.jpg!)
-    for (const [bx, bz] of [[-0.95, 0.55], [0.98, -0.50], [-0.48, -0.92], [0.62, 0.85]]) {
-      rodBetween(
-        staticG,
-        [x, trunkBaseY + h * 0.78, z],
-        [x + bx * scale, trunkBaseY + h + 0.95 * scale, z + bz * scale],
-        0.075 * scale,
-        treeTrunkMat,
-        6,
-      );
-      addLeafSprayCanopy(staticG, x + bx * scale * 1.15, trunkBaseY + h + 1.15 * scale, z + bz * scale * 1.15, 1.35 * scale, 0.95 * scale, 1.35 * scale, 14, Math.round((bx + 2) * 17));
-    }
-    addLeafSprayCanopy(staticG, x, trunkBaseY + h + 1.55 * scale, z, 1.75 * scale, 1.15 * scale, 1.75 * scale, 22, 99);
-  }
-
-  function addWeepingAshokTree(x, z, baseY = 0.26) {
-    cylinder(staticG, 0.06, 0.09, 1.35, [x, baseY + 0.68, z], treeTrunkMat, 7);
-    addLeafSprayCanopy(staticG, x, baseY + 1.55, z, 0.88, 1.15, 0.88, 14, 7);
-  }
-
-  function addDoubleLamp(x, z, rotY = 0) {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.rotation.y = rotY;
-    cylinder(g, 0.085, 0.135, 8.2, [0, 4.1, 0], aluminumMat, 8);
-    for (const sx of [-1, 1]) {
-      box(g, [1.55, 0.055, 0.065], [sx * 0.77, 8.05, 0], aluminumMat);
-      box(g, [0.46, 0.09, 0.20], [sx * 1.46, 8.10, 0], steelDark);
-      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.045, 0.14), lampGlow);
-      bulb.position.set(x + Math.cos(rotY) * (sx * 1.46), 8.04, z - Math.sin(rotY) * (sx * 1.46));
-      bulb.rotation.y = rotY;
-      dynamicG.add(bulb);
-    }
-    staticG.add(g);
+    addRotBox(staticG, [roadWidth - 0.7, 0.004, 0.34], [cx + fx * 1.95, 0.0268, cz + fz * 1.95], roadLineWhite, yaw, { castShadow: false });
   }
 
   function addDetailedDiningBooth(intG, tx, tz, cushionMat, toWorld, seatYaw, seatLabel, fy = 0.18) {
@@ -1152,36 +1359,38 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   }
 
   // ============================================================================
-  // 1) REFERENCE-VIDEO GRADE SPLINE ROADS, ROUNDABOUT PLAZA & RED-BRICK FOOTPATHS
-  //    Seamlessly welded to Royal More West exit at [-843.5, -292.9] & [-843.5, -285.4] (y = 0.0211)!
+  // 1) FULL 315m KDA AVENUE SPLINE ROADS, ROUNDABOUT PLAZA & WEATHERED FOOTPATHS
+  //    Seamlessly welded to Royal More West exit at [-842.5, -292.8] & [-842.5, -285.3]
+  //    all the way to Satrasta More (-1030.0, -292.0) and West KDA (-1148.0, -292.0)!
   // ============================================================================
-  // Subtle urban lot pad safely below y=0 (-0.035 top) so it NEVER z-fights with terrain or roads
-  box(staticG, [215, 0.02, 185], [-920, -0.045, -292], urbanLotMat, { castShadow: false, uvScale: 12.0 });
+  box(staticG, [340, 0.02, 200], [-992, -0.048, -292], urbanLotMat, { castShadow: false, uvScale: 16.0 });
 
-  // Central Satrasta More Asphalt Roundabout Plaza (disc r = 18.6m at y = 0.0220, cleanly above seam)
-  const plazaGeo = new THREE.CircleGeometry(18.6, 64);
+  // Central Satrasta More Roundabout Asphalt Plaza (r = 18.8m at y = 0.0220)
+  const plazaGeo = new THREE.CircleGeometry(18.8, 64);
   plazaGeo.rotateX(-Math.PI / 2);
   const plazaMesh = new THREE.Mesh(plazaGeo, asphaltPlazaMat);
   plazaMesh.position.set(CX, 0.0220, CZ);
   plazaMesh.receiveShadow = true;
   staticG.add(plazaMesh);
 
-  // 1a & 1b. EAST KDA AVENUE (N7) SMOOTH S-CURVE CARRIAGEWAYS -> ROYAL MORE
+  // 1a & 1b. GRAND 185m EAST KDA AVENUE DUAL-CARRIAGEWAY (Royal More Seam -842.5 -> Satrasta -1025.0)
   const kdaEastNorthPts = sampleSpline2D([
     [CX + 5.0, CZ - 4.2],
-    [-902.0, -296.4],
-    [-878.0, -296.2],
-    [-858.0, -294.7],
+    [-990.0, -296.4],
+    [-940.0, -296.4],
+    [-892.0, -295.6],
+    [-860.0, -294.2],
     [-842.5, -292.8],
-  ], 26);
+  ], 42);
 
   const kdaEastSouthPts = sampleSpline2D([
     [CX + 5.0, CZ + 4.4],
-    [-902.0, -287.2],
-    [-878.0, -287.1],
-    [-858.0, -286.4],
+    [-990.0, -287.2],
+    [-940.0, -287.1],
+    [-892.0, -286.8],
+    [-860.0, -286.1],
     [-842.5, -285.3],
-  ], 26);
+  ], 42);
 
   addSmoothRoadRibbon(kdaEastNorthPts, 9.2, 0.0223, 14.0);
   addSmoothRoadRibbon(kdaEastSouthPts, 9.4, 0.0224, 14.0);
@@ -1190,64 +1399,57 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   addSidewalkAlongPolyline(kdaEastNorthPts.slice(2), 4.6, 1, { walkWidth: 2.45, brickCurb: true, addGrates: true });
   addSidewalkAlongPolyline(kdaEastSouthPts.slice(2), 4.7, -1, { walkWidth: 2.45, brickCurb: true, addGrates: true });
 
-  // 2. WEST KDA AVENUE (N7 TOWARD MOYLAPOTA — Divided Dual-Carriageway Feel)
+  // 2. WEST KDA AVENUE (N7 TOWARD MOYLAPOTA: -1038.5 -> -1148.0)
   const kdaWestPts = sampleSpline2D([
     [CX - 8.5, CZ],
-    [-952.0, -292.0],
-    [-988.0, -292.0],
-    [-1022.0, -292.0],
-  ], 18);
-  addSmoothRoadRibbon(kdaWestPts, 15.2, 0.0222, 14.0);
-  addRoadMarkings(kdaWestPts.slice(2), 15.2, { dashedWhite: true, whiteEdges: true, y: 0.0265 });
-  addSidewalkAlongPolyline(kdaWestPts.slice(2), 7.6, -1, { walkWidth: 2.35, brickCurb: true, addGrates: true });
-  addSidewalkAlongPolyline(kdaWestPts.slice(2), 7.6, 1, { walkWidth: 2.35, brickCurb: true, addGrates: true });
+    [CX - 40.0, CZ],
+    [CX - 80.0, CZ],
+    [CX - 118.0, CZ],
+  ], 24);
+  addSmoothRoadRibbon(kdaWestPts, 15.4, 0.0222, 14.0);
+  addRoadMarkings(kdaWestPts.slice(2), 15.4, { dashedWhite: true, whiteEdges: true, y: 0.0265 });
+  addSidewalkAlongPolyline(kdaWestPts.slice(2), 7.7, -1, { walkWidth: 2.35, brickCurb: true, addGrates: true });
+  addSidewalkAlongPolyline(kdaWestPts.slice(2), 7.7, 1, { walkWidth: 2.35, brickCurb: true, addGrates: true });
 
   // 3-7. FIVE RADIAL ROADS OF 7 RASTA MORE (Connected 1:1 to Khulna OSM City Network!)
   const radialRoads = [
-    // 3. NW Majid Sarani (Shib Bari More Link)
-    { pts: sampleSpline2D([[CX - 7.5, CZ - 9.0], [-952.0, -332.0], [-985.0, -372.0]], 16), w: 10.6, y: 0.0208 },
-    // 4. NNE Tarer Pukur / Shantidham Rd
-    { pts: sampleSpline2D([[CX + 5.5, CZ - 10.0], [-898.0, -332.0], [-878.0, -372.0]], 16), w: 9.6, y: 0.0208 },
-    // 5. SW Iqbalnagar Main Rd / Banorgati Link
-    { pts: sampleSpline2D([[CX - 7.5, CZ + 9.0], [-952.0, -252.0], [-985.0, -214.0]], 16), w: 10.2, y: 0.0207 },
-    // 6. SE Dolkhola / South Central Link
-    { pts: sampleSpline2D([[CX + 7.5, CZ + 9.5], [-890.0, -254.0], [-862.0, -218.0]], 16), w: 9.4, y: 0.0207 },
-    // 7. South Islampur Rd / Satrasta Market Cross Rd
-    { pts: sampleSpline2D([[CX - 0.2, CZ + 11.0], [-920.0, -252.0], [-920.0, -214.0]], 14), w: 7.8, y: 0.0206 },
+    { pts: sampleSpline2D([[CX - 7.5, CZ - 9.0], [CX - 32.0, -332.0], [CX - 65.0, -372.0]], 16), w: 10.6, y: 0.0209 }, // NW Majid Sarani
+    { pts: sampleSpline2D([[CX + 5.5, CZ - 10.0], [CX + 22.0, -332.0], [CX + 42.0, -372.0]], 16), w: 9.6, y: 0.0209 }, // NNE Tarer Pukur Rd
+    { pts: sampleSpline2D([[CX - 7.5, CZ + 9.0], [CX - 32.0, -252.0], [CX - 65.0, -214.0]], 16), w: 10.2, y: 0.0208 }, // SW Iqbalnagar Rd
+    { pts: sampleSpline2D([[CX + 7.5, CZ + 9.5], [CX + 30.0, -254.0], [CX + 58.0, -218.0]], 16), w: 9.4, y: 0.0208 }, // SE Dolkhola Link
+    { pts: sampleSpline2D([[CX - 0.2, CZ + 11.0], [CX, -252.0], [CX, -214.0]], 14), w: 7.8, y: 0.0207 },               // South Islampur Rd
   ];
   for (const r of radialRoads) {
     addSmoothRoadRibbon(r.pts, r.w, r.y, 13.0);
-    addRoadMarkings(r.pts.slice(2), r.w, { dashedYellow: true, whiteEdges: true });
+    addRoadMarkings(r.pts.slice(2), r.w, { dashedYellow: true, whiteEdges: true, y: 0.0252 });
     addSidewalkAlongPolyline(r.pts.slice(2), r.w * 0.5, 1, { walkWidth: 1.75, brickCurb: false, addGrates: false });
     addSidewalkAlongPolyline(r.pts.slice(2), r.w * 0.5, -1, { walkWidth: 1.75, brickCurb: false, addGrates: false });
   }
 
-  // Highway Chevron Gore Markings (>>>) & Crisp Zebra Crosswalks
-  addChevronGore(-913.6, -291.8, Math.PI * 0.5, 3, 1.45);
-  addChevronGore(-927.5, -292.0, -Math.PI * 0.5, 3, 1.40);
-  addZebraCrosswalk(-913.5, -296.2, Math.PI * 0.5, 8.2);
-  addZebraCrosswalk(-932.5, -295.6, -Math.PI * 0.5, 6.6);
-  addZebraCrosswalk(-932.5, -288.4, -Math.PI * 0.5, 6.6);
-  addZebraCrosswalk(-920.0, -277.0, 0.0, 7.0);
+  // Reference-Video Crisp White V-Bordered Chevron Gore Triangles & Zebra Crosswalks!
+  addHighwayChevronGore(CX + 2.8, CZ - 0.2, Math.PI * 0.5, 6.2, 0.96);
+  addHighwayChevronGore(CX - 3.0, CZ, -Math.PI * 0.5, 6.2, 0.96);
+  addZebraCrosswalk(CX + 13.5, CZ - 4.4, Math.PI * 0.5, 8.2);
+  addZebraCrosswalk(CX - 14.5, CZ - 3.6, -Math.PI * 0.5, 6.6);
+  addZebraCrosswalk(CX - 14.5, CZ + 3.6, -Math.PI * 0.5, 6.6);
+  addZebraCrosswalk(CX, CZ + 15.0, 0.0, 7.0);
 
   // ============================================================================
-  // 2) AUTHENTIC MAY-2024 SATRASTA MORE CENTERPIECE:
+  // 2) AUTHENTIC MAY-2024 SATRASTA MORE CENTERPIECE (-1030.0, -292.0):
   //    - Tripo 3D Matte-Black Sculpted Leafless Banyan Monument (`satrasta_banyan_monument.glb`)
-  //    - 6 Yellow Truncated-Pyramid Police Concrete Blocks ("পুলিশকে সহায়তা করুন · BUILD SAFE BE SAFE")
-  //    - East KDA Median Nose: Curved Steel U-Bumper + Railed Black Granite Memorial Stele
-  //      + White-and-Blue Tiled Square Seating Bench under Shady Bakul Tree!
+  //    - 6 Yellow Concrete Pyramid Police Blocks ("পুলিশকে সহায়তা করুন · BUILD SAFE BE SAFE")
+  //    - East KDA Median Nose: Curved Steel U-Bumper + Stainless-Railed Black Granite Stele
+  //      + White-and-Blue Ceramic-Tiled Square Seating Bench under Shady Bakul Tree!
+  //    - Full 175m Natural Planted Soil & Flowering Shrub Median East to Royal More (-836.0)!
   // ============================================================================
   {
-    // Compact authentic 3.6m diameter center island physics (vehicles circulate freely around it!)
     addCircle(CX, CZ, 1.92, 9.5);
 
-    // Subtle outer weathered red-brick & faded blue/white curb collar flush with asphalt
     const collarGeo = new THREE.CylinderGeometry(1.86, 1.90, 0.14, 32);
     const collarMesh = new THREE.Mesh(collarGeo, redBrickCurbMat);
     collarMesh.position.set(CX, 0.07, CZ);
     staticG.add(collarMesh);
 
-    // Adjacent Tall 10.8m Weathered Concrete Utility Pole on NE rim of island + Radial Overhead Wires (02_nw_kda_ave_wide.jpg!)
     const centerPoleX = CX + 0.56;
     const centerPoleZ = CZ - 0.42;
     cylinder(staticG, 0.11, 0.18, 10.8, [centerPoleX, 5.4, centerPoleZ], darkConcreteMat, 10);
@@ -1257,7 +1459,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
         cylinder(staticG, 0.035, 0.04, 0.14, [centerPoleX + ix, py + 0.10, centerPoleZ], porcelainMat, 6);
       }
     }
-    // Fiber-optic coil rings & black junction box on center pole
     const coil = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.03, 6, 18), steelDark);
     coil.position.set(centerPoleX + 0.18, 6.9, centerPoleZ + 0.12);
     staticG.add(coil);
@@ -1269,7 +1470,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     banyanHolder.position.set(CX, 0, CZ);
     root.add(banyanHolder);
 
-    // Lightweight instant stand-in removed automatically once the 164KB Draco+WebP Tripo GLB decodes
     const fallbackGroup = new THREE.Group();
     cylinder(fallbackGroup, 1.78, 1.82, 0.26, [0, 0.13, 0], darkConcreteMat, 24);
     cylinder(fallbackGroup, 0.36, 0.46, 4.4, [0, 2.35, 0], steelDark, 10);
@@ -1280,12 +1480,10 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       './assets/satrasta_banyan_monument.glb',
       (gltf) => {
         const model = gltf.scene;
-        // Raw GLB bounds: X=[-0.3642, +0.3640], Y=[-0.4893, +0.4897], Z=[-0.3626, +0.3642]
-        // S = 4.92 -> circular brick-and-concrete pad diameter = 3.58m, total monument height = 4.82m!
         const S = 4.92;
         model.scale.setScalar(S);
         model.position.set(0, 0.4893 * S - 0.004, 0);
-        model.rotation.y = -0.45; // Aligns pruned white-ringed boughs with NW/East KDA sightlines!
+        model.rotation.y = -0.45;
 
         const meshes = [];
         const mats = [];
@@ -1319,14 +1517,12 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
         banyanState.materials = mats;
       },
       undefined,
-      () => {
-        // Keep fallback visible if offline fetch fails
-      },
+      () => {},
     );
 
     // 6 Weathered Yellow Truncated-Pyramid Concrete Police Divider Blocks (02_nw_kda_ave_wide.jpg!)
-    const blockStart = [-918.2, -290.35];
-    const blockEnd = [-912.1, -287.15];
+    const blockStart = [CX + 1.8, CZ + 1.65];
+    const blockEnd = [CX + 7.9, CZ + 4.85];
     for (let i = 0; i < 6; i++) {
       const t = i / 5;
       const bx = blockStart[0] + (blockEnd[0] - blockStart[0]) * t;
@@ -1340,7 +1536,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       pyr.receiveShadow = true;
       staticG.add(pyr);
 
-      // Curved iron rebar lifting loop on top of each concrete block
       const loop = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.014, 6, 12, Math.PI), steelDark);
       loop.position.set(bx, 0.87, bz);
       loop.rotation.y = -0.46;
@@ -1348,44 +1543,43 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       addCircle(bx, bz, 0.34, 0.95);
     }
 
-    // ==========================================================================
-    // EAST KDA MEDIAN NOSE (Exact 04_ne_meem_bright_diag.jpg & 05_east_toward_royal_more.jpg!)
-    //   1. Rounded Black-and-Yellow Curb Nose + Low Curved Black Steel Bumper Pipe
-    //   2. Stainless-Steel-Railed Polished Black Granite Memorial Stele
-    //   3. White-and-Blue Ceramic-Tiled Planter & Square Seating Bench around Shady Bakul Tree
-    // ==========================================================================
+    // EAST KDA MEDIAN NOSE (CX + 8.8 .. CX + 18.2 -> -1021.2 .. -1011.8)
     const noseZ = -291.8;
-    // Paved median nose apron (-911.4 to -902.0)
-    box(staticG, [9.2, 0.22, 1.96], [-906.6, 0.11, noseZ], curbBlackYellow);
-    box(staticG, [8.8, 0.24, 1.56], [-906.6, 0.12, noseZ], footpathMat, { uvScale: 1.6 });
-    cylinder(staticG, 0.98, 0.98, 0.22, [-911.2, 0.11, noseZ], curbBlackYellow, 20);
-    cylinder(staticG, 0.78, 0.78, 0.24, [-911.2, 0.12, noseZ], footpathMat, 20);
-    addOBB(-906.8, noseZ, 10.6, 1.98, 0, 1.15);
+    const noseTipX = CX + 8.8;
+    const noseMidX = CX + 13.4;
+    // Individual alternating black/yellow curb blocks around the nose apron (ZERO barcode!)
+    for (let k = 0; k < 8; k++) {
+      const kx = noseTipX + 0.55 + k * 1.15;
+      const cm = k % 2 === 0 ? curbStoneBlackMat : curbStoneYellowMat;
+      box(staticG, [1.12, 0.24, 0.20], [kx, 0.12, noseZ - 0.88], cm);
+      box(staticG, [1.12, 0.24, 0.20], [kx, 0.12, noseZ + 0.88], cm);
+    }
+    box(staticG, [9.2, 0.228, 1.56], [noseMidX, 0.114, noseZ], footpathMat, { uvScale: 1.8 });
+    cylinder(staticG, 0.98, 0.98, 0.212, [noseTipX, 0.106, noseZ], curbStoneYellowMat, 20);
+    cylinder(staticG, 0.78, 0.78, 0.230, [noseTipX, 0.115, noseZ], footpathMat, 20);
+    addOBB(noseMidX, noseZ, 10.6, 1.98, 0, 1.15);
 
-    // Low curved black steel U-bumper pipe on the western nose tip!
+    // Low curved black steel U-bumper pipe on western nose tip
     const bumperArc = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.032, 8, 20, Math.PI), steelDark);
     bumperArc.rotation.x = Math.PI / 2;
     bumperArc.rotation.z = Math.PI / 2;
-    bumperArc.position.set(-911.15, 0.31, noseZ);
+    bumperArc.position.set(noseTipX + 0.05, 0.31, noseZ);
     staticG.add(bumperArc);
     for (const sz of [-0.84, 0, 0.84]) {
-      cylinder(staticG, 0.025, 0.025, 0.16, [-911.15 + (sz === 0 ? -0.84 : 0), 0.23, noseZ + sz], steelDark, 6);
+      cylinder(staticG, 0.025, 0.025, 0.16, [noseTipX + 0.05 + (sz === 0 ? -0.84 : 0), 0.23, noseZ + sz], steelDark, 6);
     }
 
-    // Polished Black Granite Memorial Stele + Stepped White Marble Plinth + Brushed Stainless Railing (-908.9, -291.8)
-    const steleX = -908.9;
+    // Polished Black Granite Memorial Stele + Stepped Marble Plinth + Stainless Steel 2-Rail Fence
+    const steleX = CX + 11.1;
     box(staticG, [1.22, 0.10, 0.96], [steleX, 0.29, noseZ], porcelainMat);
     box(staticG, [0.84, 0.16, 0.44], [steleX, 0.42, noseZ], blackGraniteSteleMat);
-    // Vertical black granite slab + rounded circular-arch crown with central vertical slit (exact 04_ne_meem_bright_diag.jpg!)
     box(staticG, [0.16, 1.24, 0.72], [steleX, 1.12, noseZ], blackGraniteSteleMat);
     const archCrown = cylinder(staticG, 0.36, 0.36, 0.16, [steleX, 1.74, noseZ], blackGraniteSteleMat, 24);
     archCrown.rotation.z = Math.PI / 2;
-    // Central architectural slit + circular hole detail
     box(staticG, [0.18, 0.56, 0.035], [steleX, 1.72, noseZ], acWhiteMat);
     const keyhole = cylinder(staticG, 0.055, 0.055, 0.18, [steleX, 1.62, noseZ], acWhiteMat, 12);
     keyhole.rotation.z = Math.PI / 2;
 
-    // 2-Rail Stainless Steel Rectangular Enclosure around Memorial Stele (2.35m x 1.52m)
     const rHx = 1.18;
     const rHz = 0.76;
     for (const px of [-rHx, 0, rHx]) {
@@ -1395,60 +1589,37 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     }
     for (const ry of [0.54, 0.78]) {
       rodBetween(staticG, [steleX - rHx, ry, noseZ - rHz], [steleX + rHx, ry, noseZ - rHz], 0.018, chromeMat, 6);
-      rodBetween(staticG, [steleX - rHx, ry, noseZ + rHz], [steXHelper(steleX, rHx), ry, noseZ + rHz], 0.018, chromeMat, 6);
+      rodBetween(staticG, [steleX - rHx, ry, noseZ + rHz], [steleX + rHx, ry, noseZ + rHz], 0.018, chromeMat, 6);
       rodBetween(staticG, [steleX - rHx, ry, noseZ - rHz], [steleX - rHx, ry, noseZ + rHz], 0.018, chromeMat, 6);
       rodBetween(staticG, [steleX + rHx, ry, noseZ - rHz], [steleX + rHx, ry, noseZ + rHz], 0.018, chromeMat, 6);
     }
 
-    // White-and-Blue Ceramic-Tiled Planter & Raised Square Seating Platform around Large Shady Bakul Tree (-904.4, -291.8)!
-    box(staticG, [1.55, 0.36, 1.44], [-906.6, 0.40, noseZ], benchTileMat);
-    box(staticG, [1.30, 0.38, 1.20], [-906.6, 0.41, noseZ], grassTurfMat);
-    box(staticG, [2.35, 0.48, 2.08], [-904.2, 0.46, noseZ], benchTileMat);
-    box(staticG, [2.42, 0.06, 2.14], [-904.2, 0.72, noseZ], porcelainMat);
-    box(staticG, [0.76, 0.14, 0.76], [-904.2, 0.76, noseZ], darkConcreteMat);
-    addNaturalShadeTree(-904.2, noseZ, 1.18, 0.75);
-    addOBB(-904.2, noseZ, 2.42, 2.14, 0, 1.2);
-    // Interactive [F] shady tree-bench seat!
-    seats.push({ seatX: -904.2, seatZ: noseZ + 1.05, seatY: 0.75, yaw: 0, fy: 0.16, label: 'সাতরাস্তা বকুলতলার টাইলস বেদী' });
-    seats.push({ seatX: -904.2, seatZ: noseZ - 1.05, seatY: 0.75, yaw: Math.PI, fy: 0.16, label: 'সাতরাস্তা বকুলতলার টাইলস বেদী' });
+    // White-and-Blue Ceramic-Tiled Planter & Square Seating Bench around Large Shady Bakul Tree!
+    const bakulX = CX + 15.8;
+    box(staticG, [1.55, 0.36, 1.44], [CX + 13.4, 0.40, noseZ], benchTileMat);
+    box(staticG, [1.30, 0.37, 1.20], [CX + 13.4, 0.405, noseZ], soilBedMat);
+    box(staticG, [2.35, 0.48, 2.08], [bakulX, 0.46, noseZ], benchTileMat);
+    box(staticG, [2.42, 0.06, 2.14], [bakulX, 0.72, noseZ], porcelainMat);
+    box(staticG, [0.76, 0.14, 0.76], [bakulX, 0.76, noseZ], darkConcreteMat);
+    addNaturalShadeTree(bakulX, noseZ, 1.22, 0.75);
+    addOBB(bakulX, noseZ, 2.42, 2.14, 0, 1.2);
+    seats.push({ seatX: bakulX, seatZ: noseZ + 1.05, seatY: 0.75, yaw: 0, fy: 0.16, label: 'সাতরাস্তা বকুলতলার টাইলস বেদী' });
+    seats.push({ seatX: bakulX, seatZ: noseZ - 1.05, seatY: 0.75, yaw: Math.PI, fy: 0.16, label: 'সাতরাস্তা বকুলতলার টাইলস বেদী' });
 
-    // Continuous Curved KDA Avenue Planted Median East (-902.0 -> -836.0, meeting Royal More at [-836, -288.0]!)
+    // FULL 176m NATURAL PLANTED EAST KDA MEDIAN (CX + 18.0 = -1012.0 -> Royal More -836.0 — ZERO GREEN BOXES!)
     const kdaMedianSpline = sampleSpline2D([
-      [-902.0, -291.8],
-      [-882.0, -291.6],
-      [-860.0, -290.5],
+      [CX + 18.0, -291.8],
+      [-980.0, -291.8],
+      [-935.0, -291.7],
+      [-892.0, -291.2],
+      [-860.0, -290.1],
       [-836.0, -288.0],
-    ], 14);
-    for (let i = 0; i < kdaMedianSpline.length - 1; i++) {
-      const [x0, z0] = kdaMedianSpline[i];
-      const [x1, z1] = kdaMedianSpline[i + 1];
-      const dx = x1 - x0;
-      const dz = z1 - z0;
-      const segLen = Math.hypot(dx, dz);
-      const yaw = Math.atan2(dx, dz);
-      const mx = (x0 + x1) * 0.5;
-      const mz = (z0 + z1) * 0.5;
+    ], 34);
+    addNaturalPlantedMedianStrip(kdaMedianSpline, 1.56, { withLamps: true, withSaplings: true });
 
-      addRotBox(staticG, [1.52, 0.28, segLen + 0.16], [mx, 0.14, mz], curbBlackYellow, yaw);
-      addRotBox(staticG, [1.06, 0.31, segLen + 0.08], [mx, 0.155, mz], grassTurfMat, yaw, { castShadow: false });
-      addRotBox(staticG, [0.78, 0.52, Math.max(1.2, segLen - 0.6)], [mx, 0.48, mz], foliageDeep, yaw);
-      addOBB(mx, mz, 1.52, segLen, yaw, 0.95);
-
-      // Authentic iron-post wire plant guards along median curb (kda_153_south.jpg!)
-      const nx = Math.cos(yaw) * 0.62;
-      const nz = -Math.sin(yaw) * 0.62;
-      for (const sgn of [-1, 1]) {
-        cylinder(staticG, 0.018, 0.018, 0.48, [x0 + nx * sgn, 0.50, z0 + nz * sgn], terracottaMat, 5);
-        rodBetween(staticG, [x0 + nx * sgn, 0.64, z0 + nz * sgn], [x1 + nx * sgn, 0.64, z1 + nz * sgn], 0.008, steelDark, 4);
-      }
-
-      if (i % 2 === 1) addWeepingAshokTree(mx, mz, 0.26);
-      if (i % 4 === 2) addDoubleLamp(mx, mz, yaw);
-    }
-
-    // 2 Authentic Orange Banglalink Vertical Median Billboards along KDA Median (pedestal ends cleanly below sign!)
-    for (const [bx, bz] of [[-890.0, -291.7], [-862.5, -290.6]]) {
-      cylinder(staticG, 0.08, 0.095, 1.66, [bx, 0.83, bz], steelDark, 8);
+    // 3 Authentic Orange Banglalink Vertical Median Pedestal Billboards (cleanly spaced clear of streetlamps!)
+    for (const [bx, bz] of [[-990.5, -291.8], [-932.5, -291.7], [-877.5, -290.8]]) {
+      cylinder(staticG, 0.075, 0.09, 1.66, [bx, 0.83, bz], steelDark, 8);
       addSignBox(dynamicG, {
         title: 'টানা ৪ বছর OOKLA FASTEST',
         subtitle: 'banglalink 4G · KHULNA KDA AVENUE',
@@ -1456,42 +1627,38 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       }, [bx, 2.75, bz], Math.PI * 0.5, 1.45, 2.15);
     }
 
-    // West KDA Median Nose (-931.0 -> -1012.0, matching 02_nw_kda_ave_wide.jpg poster drum + orange median board!)
-    cylinder(staticG, 0.85, 0.88, 1.05, [-931.2, 0.52, -292.0], maroonWall, 16);
-    cylinder(staticG, 0.92, 0.94, 0.22, [-931.2, 0.11, -292.0], curbBlackYellow, 18);
-    addCircle(-931.2, -292.0, 0.92, 2.8);
-    cylinder(staticG, 0.075, 0.085, 1.70, [-934.0, 0.85, -292.0], steelDark, 8);
+    // West KDA Median Nose + Natural Planted Median West (CX - 11.2 = -1041.2 -> -1140.0 — ZERO GREEN BOXES!)
+    cylinder(staticG, 0.85, 0.88, 1.05, [CX - 11.2, 0.52, CZ], maroonWall, 16);
+    cylinder(staticG, 0.92, 0.94, 0.22, [CX - 11.2, 0.11, CZ], curbStoneYellowMat, 18);
+    addCircle(CX - 11.2, CZ, 0.92, 2.8);
+    cylinder(staticG, 0.075, 0.085, 1.70, [CX - 14.0, 0.85, CZ], steelDark, 8);
     addSignBox(dynamicG, {
       title: 'সাতরাস্তা মোড় · কেডিএ এভিনিউ',
       subtitle: '← ময়লাপোতা মোড়  |  রয়্যাল মোড় →',
       bg: '#b45309', fg: '#ffffff', accent: '#fef08a', width: 512, height: 512, align: 'center',
-    }, [-934.0, 2.65, -292.0], -Math.PI * 0.5, 1.42, 1.85);
+    }, [CX - 14.0, 2.65, CZ], -Math.PI * 0.5, 1.42, 1.85);
 
-    const westMedianPts = [[-932.5, -292.0], [-972.0, -292.0], [-1014.0, -292.0]];
-    for (let i = 0; i < westMedianPts.length - 1; i++) {
-      const [x0, z0] = westMedianPts[i];
-      const [x1, z1] = westMedianPts[i + 1];
-      const len = Math.abs(x1 - x0);
-      const mx = (x0 + x1) * 0.5;
-      addRotBox(staticG, [1.38, 0.26, len - 0.5], [mx, 0.13, z0], curbBlackYellow, Math.PI * 0.5);
-      addRotBox(staticG, [0.92, 0.29, len - 1.0], [mx, 0.145, z0], grassTurfMat, Math.PI * 0.5, { castShadow: false });
-      addRotBox(staticG, [0.68, 0.46, len - 1.8], [mx, 0.44, z0], foliageDeep, Math.PI * 0.5);
-      addOBB(mx, z0, 1.38, len - 0.5, Math.PI * 0.5, 0.9);
-      addDoubleLamp(mx, z0, Math.PI * 0.5);
-      addWeepingAshokTree(mx - 8.5, z0, 0.25);
-      addWeepingAshokTree(mx + 8.5, z0, 0.25);
-    }
+    const westMedianSpline = sampleSpline2D([
+      [CX - 12.6, CZ],
+      [CX - 52.0, CZ],
+      [CX - 110.0, CZ],
+    ], 18);
+    addNaturalPlantedMedianStrip(westMedianSpline, 1.42, { withLamps: true, withSaplings: true });
 
-    // Overhead Black Utility Cables Radiating from the Satrasta Center Pole to Corner Poles (02_nw_kda_ave_wide.jpg!)
+    // Overhead Black Utility Cables Radiating from the Satrasta Center Pole to Sidewalk Poles along all 315m!
     const cornerPoles = [
-      [-904.5, -303.2, 0.1],
-      [-874.0, -302.5, 0.0],
-      [-848.0, -300.5, 0.0],
-      [-902.5, -280.6, Math.PI],
-      [-874.0, -280.4, Math.PI],
-      [-938.5, -281.2, Math.PI],
-      [-938.5, -302.4, 0.0],
-      [-968.0, -301.8, 0.0],
+      [CX + 15.5, -303.2, 0.1],
+      [-980.0, -303.0, 0.0],
+      [-938.0, -302.8, 0.0],
+      [-895.0, -302.2, 0.0],
+      [-854.0, -300.8, 0.0],
+      [CX + 17.5, -280.6, Math.PI],
+      [-975.0, -280.4, Math.PI],
+      [-930.0, -280.3, Math.PI],
+      [-886.0, -280.0, Math.PI],
+      [CX - 18.5, -281.2, Math.PI],
+      [CX - 18.5, -302.4, 0.0],
+      [CX - 54.0, -301.8, 0.0],
     ];
     for (let i = 0; i < cornerPoles.length; i++) {
       const [px, pz, pyaw] = cornerPoles[i];
@@ -1499,7 +1666,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       addCircle(px, pz, 0.22, 9.2);
       decorateCorridorPole(dynamicG, px, pz, pyaw, 1420 + i);
     }
-    const radialTargets = [cornerPoles[0], cornerPoles[3], cornerPoles[5], cornerPoles[6]];
+    const radialTargets = [cornerPoles[0], cornerPoles[5], cornerPoles[9], cornerPoles[10]];
     for (const [tx, tz] of radialTargets) {
       for (const hOff of [8.2, 8.8]) {
         const a = [centerPoleX, hOff + 0.9, centerPoleZ];
@@ -1509,18 +1676,13 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
         rodBetween(staticG, mid, b, 0.013, wireBlackMat, 4);
       }
     }
-    // Longitudinal KDA sidewalk cable spans
-    for (const [iA, iB] of [[0, 1], [1, 2], [3, 4], [6, 7]]) {
+    for (const [iA, iB] of [[0, 1], [1, 2], [2, 3], [3, 4], [5, 6], [6, 7], [7, 8], [10, 11]]) {
       const [ax, az] = cornerPoles[iA];
       const [bx, bz] = cornerPoles[iB];
-      const mid = [(ax + bx) * 0.5, 7.75, (az + bz) * 0.5];
+      const mid = [(ax + bx) * 0.5, 7.72, (az + bz) * 0.5];
       rodBetween(staticG, [ax, 8.2, az], mid, 0.013, wireBlackMat, 4);
       rodBetween(staticG, mid, [bx, 8.2, bz], 0.013, wireBlackMat, 4);
     }
-  }
-
-  function steXHelper(x, hx) {
-    return x + hx;
   }
 
   // ============================================================================
@@ -1554,12 +1716,11 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     dynamicG.add(shopDyn);
 
     box(shopStatic, [w, 0.18, d], [0, 0.09, 0], floorMat, { uvScale: 1.8 });
-    box(shopStatic, [w + 0.6, 0.15, 2.0], [0, 0.075, hd + 1.0], footpathMat, { castShadow: false, uvScale: 1.8 });
+    box(shopStatic, [w + 0.6, 0.15, 2.0], [0, 0.075, hd + 1.0], footpathMat, { castShadow: false, uvScale: 2.0 });
     addWalkableSlab(cx, cz, w + 0.8, d + 2.4, rotY, 0.18);
     box(shopStatic, [w + 0.30, 0.24, d + 0.30], [0, h, 0], darkConcreteMat);
     box(shopStatic, [w - 0.48, 0.05, d - 0.48], [0, h - 0.14, 0], ceilingBrightMat, { castShadow: false });
 
-    // Ground-floor corner structural columns
     for (const px of [-hw + 0.18, hw - 0.18]) {
       box(shopStatic, [0.42, h, 0.42], [px, h * 0.5, hd - 0.08], accentMat);
       box(shopStatic, [0.48, 0.44, 0.48], [px, 0.22, hd - 0.08], graniteMat);
@@ -1592,7 +1753,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     const headerMat = gfFasciaMat || accentMat;
     box(shopStatic, [w + 0.08, h - 2.72, 0.30], [0, 2.72 + (h - 2.72) * 0.5, hd - 0.04], headerMat, { uvScale: 2.2 });
 
-    // Corrugated steel sun canopy + realistic ACP signboard
     const awn = box(shopStatic, [w + 0.4, 0.09, 1.65], [0, 2.98, hd + 0.76], awningMat);
     awn.rotation.x = 0.14;
     for (let lx = -hw + 1.6; lx <= hw - 1.6; lx += 3.0) {
@@ -1674,19 +1834,55 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     buildInterior(intG, shopDyn, toWorld, { w, d, h, hw, hd });
     mergeStaticMeshes(intG);
     root.add(intG);
-    interiorGroups.push({ group: intG, cx, cz, maxDistSq: 64 * 64 });
+    interiorGroups.push({ group: intG, cx, cz, maxDistSq: 66 * 66 });
     shopZones.push({ cx, cz, hx: hw, hz: hd, cos: cosR, sin: sinR, minY: -1, maxY: h + 0.5, label: zoneLabel });
   }
 
+  // Reusable weathered Bangladeshi commercial facade builder for non-enterable real 2024 corridor blocks
+  function addCorridorCommercialBlock(b) {
+    addOBB(b.cx, b.cz, b.w, b.d, b.rotY, b.h + 2);
+    const bg = new THREE.Group();
+    bg.position.set(b.cx, 0, b.cz);
+    bg.rotation.y = b.rotY;
+    staticG.add(bg);
+    box(bg, [b.w, b.h, b.d], [0, b.h * 0.5, 0], b.wall, { uvScale: 2.8 });
+    for (let fy = 3.9; fy < b.h - 1.2; fy += 3.25) {
+      box(bg, [b.w + 0.24, b.bandH || 0.42, b.d + 0.24], [0, fy, 0], b.band);
+      for (let wx = -b.w * 0.38; wx <= b.w * 0.39; wx += 3.5) {
+        box(bg, [2.20, 1.54, 0.09], [wx, fy + 1.52, b.d * 0.5 + 0.03], winUnlitMat, { castShadow: false });
+        box(bg, [2.42, 0.10, 0.38], [wx, fy + 2.34, b.d * 0.5 + 0.16], darkConcreteMat);
+      }
+    }
+    box(bg, [b.w + 0.28, 0.85, b.d + 0.28], [0, b.h + 0.42, 0], b.band);
+    for (let sx = -b.w * 0.36; sx <= b.w * 0.37; sx += 3.6) {
+      box(bg, [2.95, 2.48, 0.10], [sx, 1.38, b.d * 0.5 - 0.16], shutterMat, { castShadow: false });
+      const awn = box(bg, [3.2, 0.08, 1.10], [sx, 2.80, b.d * 0.5 + 0.44], tinAwningMat);
+      awn.rotation.x = 0.14;
+    }
+    const cosR = Math.cos(b.rotY);
+    const sinR = Math.sin(b.rotY);
+    const sx = b.cx + (b.d * 0.5 + 0.22) * sinR;
+    const sz = b.cz + (b.d * 0.5 + 0.22) * cosR;
+    addSignBox(dynamicG, { title: b.title, subtitle: b.sub, bg: b.bg, fg: b.fg || '#ffffff', accent: b.accent || '#fde047', width: 768 }, [sx, 3.55, sz], b.rotY, b.w - 1.2, 1.05);
+  }
+
   // ============================================================================
-  // 3) BUILDING #1 (NORTH KDA EAST): কাচ্চি ঘর (KACCHI GHOR) & পদ্মা ব্যাংক (PADMA BANK)
-  //    Exact May-2024 kda_122_north.jpg: 4-story red-brick corbel & white concrete,
-  //    matte-black diagonal-slatted GF fascia, Areca palm cluster, 7 white split ACs!
+  // 3) NORTH KDA AVENUE CORRIDOR (EAST -> WEST FROM ROYAL MORE TO SATRASTA -1030!)
   // ============================================================================
+  // 3A) Khulna Medical Diagnostic & Dr. Sayedur Rahman Chambers (-860.0, -310.4)
+  addCorridorCommercialBlock({
+    cx: -860.0, cz: -310.4, rotY: -0.05, w: 19.5, d: 11.8, h: 16.5,
+    wall: creamWall, band: darkConcreteMat,
+    title: 'খুলনা মেডিকেল ডায়াগনস্টিক · ডাঃ এম.ডি. সায়েদুর রহমান',
+    sub: 'বিশেষজ্ঞ চিকিৎসক চেম্বার ও ২৪/৭ ফার্মেসী · কেডিএ এভিনিউ',
+    bg: '#0c4a6e',
+  });
+
+  // 3B) ENTERABLE কাচ্চি ঘর খুলনা (KACCHI GHOR) & পদ্মা ব্যাংক (PADMA BANK) (-889.0, -311.0)
   createEnterableShop({
     name: 'কাচ্চি ঘর খুলনা (KACCHI GHOR)',
     zoneLabel: 'SATRASTA MORE · GRAND KACCHI GHOR RESTAURANT',
-    cx: -855.5, cz: -310.8, rotY: -0.06, w: 21.4, d: 13.6, h: 4.35, upperFloors: 3,
+    cx: -889.0, cz: -311.0, rotY: -0.03, w: 21.8, d: 13.6, h: 4.35, upperFloors: 3,
     wallMat: crispWhitePlaster, accentMat: brickWallMat, awningMat: tinGreenAwning, floorMat: kacchiGhorFloorMat,
     gfFasciaMat: blackDiagSlatMat, doorWidth: 4.0, hasGlassDoor: true,
     signTitle: 'কাচ্চি ঘর · KACCHI GHOR KHULNA',
@@ -1697,21 +1893,18 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       subtitle: 'TOGETHER IN EVERY STEP · KHULNA BRANCH',
       bg: '#f1f5f9', fg: '#334155', accent: '#7c3aed', border: '#94a3b8', width: 1024, height: 260,
     },
-    customExterior(sG, _dG, { h, hw, hd, toWorld }) {
-      // Exposed red-brick corbelled side wings on 1st floor (exact kda_122_north.jpg!)
+    customExterior(sG, _dG, { h, hw, hd }) {
       box(sG, [3.8, 1.08, 0.62], [-hw + 1.95, h + 0.62, hd + 0.26], brickWallMat);
       box(sG, [3.8, 1.08, 0.62], [hw - 1.95, h + 0.62, hd + 0.26], brickWallMat);
-      // Row of 7 white outdoor split-AC condensers lined across the 1st-floor gallery ledge!
       for (let i = 0; i < 7; i++) {
         addOutdoorACCondenser(sG, -5.4 + i * 1.8, h + 0.68, hd + 0.20);
       }
-      // Lush cluster of multi-stem Areca palms with alpha-tested leaf sprays along storefront glass (kda_122_north.jpg!)
       for (const px of [-3.6, -2.0, -0.6, 2.8]) {
         cylinder(sG, 0.22, 0.16, 0.36, [px, 0.32, hd + 0.62], terracottaMat, 8);
         for (const ox of [-0.12, 0.0, 0.12]) {
           cylinder(sG, 0.025, 0.04, 2.15, [px + ox, 1.40, hd + 0.62], foliageMid, 6);
         }
-        addLeafSprayCanopy(sG, px, 2.25, hd + 0.65, 0.85, 0.78, 0.68, 10, Math.round((px + 5) * 11));
+        addLeafSprayCanopy(sG, px, 2.25, hd + 0.65, 0.85, 0.78, 0.68, 12, Math.round((px + 5) * 11));
       }
     },
     buildInterior(intG, shopDyn, toWorld, { hw, hd, h }) {
@@ -1729,7 +1922,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       box(intG, [2.1, 1.06, 0.88], [-7.8, 0.53, -hd + 1.75], darkWoodMat);
       box(intG, [2.4, 1.62, 0.85], [5.8, 0.81, -hd + 1.75], acWhiteMat);
       box(intG, [2.2, 1.02, 0.88], [5.8, 1.08, -hd + 1.75], glassMat, { castShadow: false });
-
       const kgMenu = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 1.95), new THREE.MeshStandardMaterial({
         map: makeMenuBoardTexture('কাচ্চি ঘর খুলনা · স্পেশাল মেনু', [
           'খাসির শাহী কাচ্চি বিরিয়ানি .......... ৪২০ টাকা',
@@ -1740,13 +1932,11 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       }));
       kgMenu.position.set(-1.2, 2.76, -hd + 0.34);
       intG.add(kgMenu);
-
       box(intG, [0.64, 0.88, 2.10], [hw - 0.62, 0.44, 0.2], porcelainMat);
       box(intG, [0.06, 0.98, 1.80], [hw - 0.34, 1.66, 0.2], mirrorSurfaceMat);
-
       for (const tx of [-7.0, -0.4, 6.2]) {
         for (const tz of [-2.4, 0.8, 4.0]) {
-          addDetailedDiningBooth(intG, tx, tz, emeraldWall, toWorld, Math.PI - 0.06, 'কাচ্চি ঘর ডাইনিং টেবিল', 0.18);
+          addDetailedDiningBooth(intG, tx, tz, emeraldWall, toWorld, Math.PI - 0.03, 'কাচ্চি ঘর ডাইনিং টেবিল', 0.18);
         }
       }
       for (const cxCh of [-6.8, -0.4, 6.0]) addChandelier(intG, cxCh, h - 0.15, 0.8);
@@ -1756,104 +1946,102 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     },
   });
 
-  // ============================================================================
-  // 4) BUILDING #2 (NORTH KDA MID & NE CORNER — Exact 04_ne_meem_bright_diag.jpg!):
-  //    - 3-Story Sky-Blue Facade: মীম বিভাগীয় স্টোর · বনফুল ফাস্ট ফুড · সালমাস বিউটি (-874.2, -310.5)
-  //    - 4-Story White ACP & Sapphire Ribbon-Glass: নূর কাচ্চি হাউজ · ব্রাইট ডায়াগনস্টিক · মা ফার্মেসী (-891.5, -310.6)
-  //    - Parked 3D White & Blue Khulna Hospital Ambulance outside Bright Diagnostic!
-  // ============================================================================
+  // 3C) Kacchi Ghor Party Center & Pharmacy Plaza (-919.5, -310.8)
+  addCorridorCommercialBlock({
+    cx: -919.5, cz: -310.8, rotY: -0.02, w: 19.0, d: 11.8, h: 13.8,
+    wall: garibSandWall, band: brickWallMat,
+    title: 'কাচ্চি ঘর পার্টি সেন্টার · আধুনিক চশমা ও ফার্মেসী',
+    sub: 'KACCHI GHOR PARTY HALL & OPTICS · KDA AVENUE',
+    bg: '#451a03',
+  });
+
+  // 3D) Sky-Blue 3-Story Salmas Beauty / Meem Departmental Store & Bonoful Fast Food (-948.5, -310.8)
   {
-    // 2A) Sky-Blue 3-Story Meem Departmental Store & Bonoful Fast Food
-    const mCx = -874.2;
-    const mCz = -310.5;
-    const mW = 12.6;
-    const mD = 11.4;
-    const mH = 10.4;
-    addOBB(mCx, mCz, mW, mD, -0.04, mH + 1.5);
+    const mCx = -948.5;
+    const mCz = -310.8;
+    const mW = 16.4;
+    const mD = 11.6;
+    const mH = 10.6;
+    addOBB(mCx, mCz, mW, mD, -0.02, mH + 1.5);
     const mg = new THREE.Group();
     mg.position.set(mCx, 0, mCz);
-    mg.rotation.y = -0.04;
+    mg.rotation.y = -0.02;
     staticG.add(mg);
     const mdg = new THREE.Group();
     mdg.position.set(mCx, 0, mCz);
-    mdg.rotation.y = -0.04;
+    mdg.rotation.y = -0.02;
     dynamicG.add(mdg);
-
     box(mg, [mW, mH, mD], [0, mH * 0.5, 0], meemSkyBlueWall, { uvScale: 2.6 });
     box(mg, [mW + 0.25, 0.22, mD + 0.25], [0, 3.8, 0], darkConcreteMat);
     box(mg, [mW + 0.25, 0.22, mD + 0.25], [0, 7.1, 0], darkConcreteMat);
     box(mg, [mW + 0.30, 0.78, mD + 0.30], [0, mH + 0.39, 0], meemSkyBlueWall);
-    for (let bx = -4.0; bx <= 4.1; bx += 4.0) {
-      box(mg, [3.2, 2.5, 0.10], [bx, 1.45, mD * 0.5 - 0.14], bx === 0 ? glassMat : shutterMat, { castShadow: false });
-      box(mg, [3.1, 1.55, 0.10], [bx, 5.45, mD * 0.5 + 0.03], winUnlitMat, { castShadow: false });
-      box(mg, [3.1, 1.55, 0.10], [bx, 8.65, mD * 0.5 + 0.03], winUnlitMat, { castShadow: false });
+    for (let bx = -5.4; bx <= 5.5; bx += 3.6) {
+      box(mg, [3.0, 2.5, 0.10], [bx, 1.45, mD * 0.5 - 0.14], Math.abs(bx) < 2.0 ? glassMat : shutterMat, { castShadow: false });
+      box(mg, [2.9, 1.55, 0.10], [bx, 5.45, mD * 0.5 + 0.03], winUnlitMat, { castShadow: false });
+      box(mg, [2.9, 1.55, 0.10], [bx, 8.65, mD * 0.5 + 0.03], winUnlitMat, { castShadow: false });
     }
     addSignBox(mdg, {
-      title: 'মীম বিভাগীয় স্টোর · বনফুল ফাস্ট ফুড',
+      title: 'মীম বিভাগীয় স্টোর · বনফুল ফাস্ট ফুড · সালমাস বিউটি',
       subtitle: 'MEEM DEPARTMENTAL STORE & BONOFUL · SATRASTA',
       bg: '#1e3a8a', fg: '#ffffff', accent: '#fde047', width: 768,
-    }, [0, 3.45, mD * 0.5 + 0.20], 0, 11.8, 0.98);
+    }, [0, 3.45, mD * 0.5 + 0.20], 0, 15.2, 0.98);
+  }
 
-    // 2B) 4-Story White-ACP & Deep-Sapphire Ribbon-Window Building (Bright Diagnostic + Noor Kacchi + Maa Pharmacy!)
-    const bCx = -891.5;
-    const bCz = -310.6;
-    const bW = 18.4;
-    const bD = 11.8;
-    const bH = 13.8;
-    addOBB(bCx, bCz, bW, bD, -0.02, bH + 1.5);
+  // 3E) 4-Story White-ACP & Sapphire Ribbon-Glass: Noor Kacchi + Bright Diagnostic + Maa Pharmacy (-985.5, -310.9) + Parked Ambulance!
+  {
+    const bCx = -985.5;
+    const bCz = -310.9;
+    const bW = 24.0;
+    const bD = 12.0;
+    const bH = 14.0;
+    addOBB(bCx, bCz, bW, bD, -0.01, bH + 1.5);
     const bg = new THREE.Group();
     bg.position.set(bCx, 0, bCz);
-    bg.rotation.y = -0.02;
+    bg.rotation.y = -0.01;
     staticG.add(bg);
     const bdg = new THREE.Group();
     bdg.position.set(bCx, 0, bCz);
-    bdg.rotation.y = -0.02;
+    bdg.rotation.y = -0.01;
     dynamicG.add(bdg);
 
     box(bg, [bW, bH, bD], [0, bH * 0.5, 0], crispWhitePlaster, { uvScale: 2.8 });
-    // Continuous horizontal sapphire ribbon windows on 2F, 3F & 4F (exact 04_ne_meem_bright_diag.jpg!)
     for (const ry of [5.45, 8.75, 12.05]) {
       box(bg, [bW - 1.2, 1.48, 0.10], [0, ry, bD * 0.5 + 0.04], glassRibbonSapphire);
       box(bg, [bW + 0.22, 0.24, bD + 0.22], [0, ry - 0.95, 0], aluminumMat);
-      for (let mx = -bW * 0.44; mx <= bW * 0.45; mx += 2.2) {
+      for (let mx = -bW * 0.45; mx <= bW * 0.46; mx += 2.2) {
         box(bg, [0.07, 1.50, 0.14], [mx, ry, bD * 0.5 + 0.05], aluminumMat);
       }
     }
-    // Ground-floor galvanized steel rolling shutters & diagnostic glass lobby
-    for (let sx = -6.6; sx <= 6.7; sx += 3.3) {
-      const isLobby = Math.abs(sx) < 1.0;
-      box(bg, [2.85, 2.48, 0.10], [sx, 1.38, bD * 0.5 - 0.15], isLobby ? glassMat : shutterMat, { castShadow: false });
-      const awn = box(bg, [3.15, 0.08, 1.15], [sx, 2.80, bD * 0.5 + 0.44], tinAwningMat);
+    for (let sx = -9.6; sx <= 9.7; sx += 3.2) {
+      const isLobby = Math.abs(sx) < 1.8;
+      box(bg, [2.78, 2.48, 0.10], [sx, 1.38, bD * 0.5 - 0.15], isLobby ? glassMat : shutterMat, { castShadow: false });
+      const awn = box(bg, [3.05, 0.08, 1.15], [sx, 2.80, bD * 0.5 + 0.44], tinAwningMat);
       awn.rotation.x = 0.14;
     }
-    // 3 Distinct Real Signboards across the front: Noor Kacchi (Left), Bright Diagnostic (Center), Maa Pharmacy (Right)!
     addSignBox(bdg, {
       title: 'নূর কাচ্চি হাউজ',
-      subtitle: 'এন্ড চাইনিজ রেস্টুরেন্ট',
+      subtitle: 'এন্ড চাইনিজ রেস্টুরেন্ট · সাতরাস্তা',
       bg: '#e0f2fe', fg: '#1e3a8a', accent: '#b91c1c', border: '#38bdf8', width: 512,
-    }, [-6.1, 3.55, bD * 0.5 + 0.22], 0, 5.4, 1.05);
-
+    }, [-7.6, 3.55, bD * 0.5 + 0.22], 0, 7.2, 1.05);
     addSignBox(bdg, {
       title: 'ব্রাইট ডায়াগনস্টিক এন্ড কনসালটেশন সেন্টার',
       subtitle: 'ডাঃ মোহাম্মদ হাসান · ৭ ইসলামপুর রোড, সাতরাস্তা খুলনা',
       bg: '#f8fafc', fg: '#0f172a', accent: '#0284c7', border: '#cbd5e1', width: 768,
-    }, [0.4, 3.55, bD * 0.5 + 0.22], 0, 7.2, 1.05);
-
+    }, [0.4, 3.55, bD * 0.5 + 0.22], 0, 8.6, 1.05);
     addSignBox(bdg, {
       title: 'মা ফার্মেসী',
       subtitle: 'দেশী-বিদেশী ঔষধ · ২৪ ঘণ্টা',
       bg: '#b91c1c', fg: '#ffffff', accent: '#fde047', width: 512,
-    }, [6.6, 3.55, bD * 0.5 + 0.22], 0, 4.6, 1.02);
+    }, [8.4, 3.55, bD * 0.5 + 0.22], 0, 6.2, 1.02);
 
-    // Parked 3D White & Blue Toyota HiAce Khulna Ambulance outside Bright Diagnostic (exact 04_ne_meem_bright_diag.jpg!)
+    // Parked White & Blue Toyota HiAce Khulna Ambulance outside Bright Diagnostic
     const amb = new THREE.Group();
-    amb.position.set(-889.2, 0.025, -300.1);
-    amb.rotation.y = Math.PI * 0.5 - 0.04;
+    amb.position.set(-989.5, 0.025, -300.1);
+    amb.rotation.y = Math.PI * 0.5 - 0.02;
     const ambBlue = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.32, metalness: 0.25 });
     box(amb, [1.80, 0.82, 4.46], [0, 0.72, 0], porcelainMat);
     box(amb, [1.83, 0.26, 4.48], [0, 0.48, 0], ambBlue);
     box(amb, [1.74, 0.68, 3.65], [0, 1.44, -0.32], porcelainMat);
-    // Sloped aerodynamic front windshield & cab nose
     const noseCab = box(amb, [1.72, 0.72, 0.85], [0, 1.38, 1.72], porcelainMat);
     noseCab.rotation.x = 0.42;
     const windSh = box(amb, [1.58, 0.58, 0.08], [0, 1.44, 2.02], glassDarkSmoke);
@@ -1873,39 +2061,30 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       hub.rotation.z = Math.PI / 2;
     }
     staticG.add(amb);
-    addOBB(-889.2, -300.1, 4.5, 1.9, -0.04, 2.0);
+    addOBB(-989.5, -300.1, 4.5, 1.9, -0.02, 2.0);
   }
 
-  // ============================================================================
-  // 5) BUILDING #3 (ICONIC NORTH-NNE WEDGE BEHIND MONUMENT — Exact 02_nw_kda_ave_wide.jpg!):
-  //    বেঙ্গল এন্ড কোং (BENGAL & CO.) — 3-Story Dusty Terracotta-Rose Exposed-RCC-Grid Building!
-  // ============================================================================
+  // 3F) ICONIC NORTH-NNE WEDGE BEHIND MONUMENT: বেঙ্গল এন্ড কোং (BENGAL & CO.) (CX - 1.5, -318.8)
   {
-    const bx = -921.5;
+    const bx = CX - 1.5;
     const bz = -318.8;
-    const bw = 17.6;
+    const bw = 17.8;
     const bd = 11.4;
-    const bh = 10.6; // Authentic 3-story Khulna commercial masonry grid
+    const bh = 10.6;
     const brot = 0.08;
     addOBB(bx, bz, bw, bd, brot, bh + 1.5);
-
     const bg = new THREE.Group();
     bg.position.set(bx, 0, bz);
     bg.rotation.y = brot;
     staticG.add(bg);
-
     const bdg = new THREE.Group();
     bdg.position.set(bx, 0, bz);
     bdg.rotation.y = brot;
     dynamicG.add(bdg);
 
-    // Main recessed wall core + proud exposed structural RCC columns & floor beams (gives real 3D architectural shadow grid!)
     box(bg, [bw - 0.5, bh, bd - 0.5], [0, bh * 0.5, 0], bengalDeepTrim, { uvScale: 2.8 });
-    // Stepped corner parapet turret visible in 02_nw_kda_ave_wide.jpg!
     box(bg, [bw + 0.16, 0.85, bd + 0.16], [0, bh + 0.42, 0], bengalRoseWall);
     box(bg, [3.6, 1.45, 3.6], [bw * 0.5 - 1.8, bh + 0.72, bd * 0.5 - 1.8], bengalRoseWall);
-
-    // Exposed structural columns around front & both visible flank walls
     for (let cxP = -bw * 0.5; cxP <= bw * 0.5 + 0.05; cxP += bw / 5) {
       box(bg, [0.44, bh + 0.8, 0.48], [cxP, (bh + 0.8) * 0.5, bd * 0.5 - 0.12], bengalRoseWall);
     }
@@ -1916,8 +2095,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     for (const fy of [3.65, 7.10, bh]) {
       box(bg, [bw + 0.24, 0.36, bd + 0.24], [0, fy, 0], bengalRoseWall);
     }
-
-    // Recessed grille windows & ground-floor shutters inside the structural bays
     const bayW = bw / 5;
     for (let i = 0; i < 5; i++) {
       const lx = -bw * 0.5 + (i + 0.5) * bayW;
@@ -1925,14 +2102,11 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       box(bg, [bayW - 0.68, 1.58, 0.10], [lx, 5.42, bd * 0.5 - 0.22], winUnlitMat, { castShadow: false });
       box(bg, [bayW - 0.68, 1.58, 0.10], [lx, 8.85, bd * 0.5 - 0.22], winUnlitMat, { castShadow: false });
     }
-
-    // Wraparound Maroon & Gold "বেঙ্গল এন্ড কোং" Signboards on Front & East Corner Bay!
     addSignBox(bdg, {
       title: 'বেঙ্গল এন্ড কোং · BENGAL & CO.',
       subtitle: 'সাতরাস্তা মোড় · খুলনা (স্থাপিত ঐতিহ্যবাহী প্রতিষ্ঠান)',
       bg: '#691b26', fg: '#fde047', accent: '#ffffff', border: '#d97706', width: 768,
     }, [1.6, 3.35, bd * 0.5 + 0.16], 0, 11.4, 0.96);
-
     addSignBox(bdg, {
       title: 'বেঙ্গল এন্ড কোং',
       subtitle: 'BENGAL & CO. · KHULNA',
@@ -1941,14 +2115,13 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   }
 
   // ============================================================================
-  // 6) BUILDING #4 (SOUTH KDA EAST — Exact kda_153_south.jpg!):
-  //    ENTERABLE স্টার কাবাব এন্ড রেস্টুরেন্ট (STAR KABAB & RESTAURANT) + MOJO Rooftop Sign
-  //    + গ্রীন লাইন পরিবহন (GREEN LINE PARIBAHAN) + খুলনা গার্ডেন আবাসিক!
+  // 4) SOUTH KDA AVENUE CORRIDOR (EAST -> WEST FROM ROYAL MORE TO SATRASTA -1030!)
   // ============================================================================
+  // 4A) ENTERABLE স্টার কাবাব এন্ড রেস্টুরেন্ট (STAR KABAB & RESTAURANT) + MOJO + গ্রীন লাইন (-864.5, -273.3)
   createEnterableShop({
     name: 'স্টার কাবাব এন্ড রেস্টুরেন্ট (STAR KABAB)',
     zoneLabel: 'SATRASTA MORE · STAR KABAB & RESTAURANT',
-    cx: -855.5, cz: -273.5, rotY: Math.PI - 0.06, w: 18.2, d: 11.6, h: 3.95, upperFloors: 1,
+    cx: -864.5, cz: -273.3, rotY: Math.PI - 0.05, w: 19.2, d: 11.6, h: 3.95, upperFloors: 1,
     wallMat: crispWhitePlaster, accentMat: modernSlate, awningMat: tinAwningMat, floorMat: tileFloorMat,
     doorWidth: 4.2, hasGlassDoor: false,
     signTitle: 'স্টার কাবাব এন্ড রেস্টুরেন্ট · গ্রীন লাইন পরিবহন',
@@ -1965,7 +2138,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       bg: '#f1f5f9', fg: '#0f172a', accent: '#dc2626', border: '#dc2626', width: 1024, height: 260, align: 'center',
     },
     buildInterior(intG, shopDyn, toWorld, { hd, h }) {
-      // Live Charcoal Kabab Grill Pit with Glowing Embers & Skewers
       box(intG, [3.8, 0.96, 0.96], [-2.8, 0.48, hd - 1.55], steelDark);
       box(intG, [3.5, 0.08, 0.70], [-2.8, 0.98, hd - 1.55], emberGlowMat, { castShadow: false });
       for (let kx = -4.2; kx <= -1.4; kx += 0.36) {
@@ -1976,10 +2148,9 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       cylinder(intG, 0.22, 0.14, 0.78, [0.8, 1.48, hd - 1.55], meatSkewMat, 10);
       cylinder(intG, 0.58, 0.64, 0.98, [3.4, 0.49, -hd + 1.40], copperMat, 12);
       cylinder(intG, 0.34, 0.34, 0.06, [3.4, 1.00, -hd + 1.40], emberGlowMat, 10);
-
       for (const tx of [-4.2, 3.2]) {
         for (const tz of [-1.8, 1.0]) {
-          addDetailedDiningBooth(intG, tx, tz, redClothMat, toWorld, -0.06, 'স্টার কাবাব ডাইনিং টেবিল', 0.18);
+          addDetailedDiningBooth(intG, tx, tz, redClothMat, toWorld, -0.05, 'স্টার কাবাব ডাইনিং টেবিল', 0.18);
         }
       }
       addChandelier(intG, 0, h - 0.15, -0.5);
@@ -1988,20 +2159,33 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     },
   });
 
-  // ============================================================================
-  // 7) BUILDING #5 (SOUTH KDA MID — Exact kda_122_south.jpg & 06_se_shamim_hanif_islampur.jpg!):
-  //    3-Story Dark-Glass & Exposed-Brick Commercial Building + Green Shade Tarp
-  //    + হানিফ এন্টারপ্রাইজ (HANIF ENTERPRISE) + JEDDAH EXPRESS + সৌদিয়া পরিবহন!
-  // ============================================================================
+  // 4B) Tata Motors (Nitol Motors) & Game Zone (-894.0, -273.5)
+  addCorridorCommercialBlock({
+    cx: -894.0, cz: -273.5, rotY: Math.PI - 0.02, w: 18.5, d: 11.4, h: 13.4,
+    wall: creamWall, band: modernSlate,
+    title: 'টাটা মোটরস (নিটল মোটরস লিঃ) · লাঞ্চপট · গেম জোন',
+    sub: 'TATA MOTORS COMMERCIAL VEHICLES · KDA AVENUE',
+    bg: '#1e3a8a',
+  });
+
+  // 4C) Soudia Paribahan & Skin Rejuvenation (-923.0, -273.6)
+  addCorridorCommercialBlock({
+    cx: -923.0, cz: -273.6, rotY: Math.PI - 0.01, w: 19.0, d: 11.4, h: 11.5,
+    wall: crispWhitePlaster, band: darkConcreteMat,
+    title: 'সৌদিয়া পরিবহন · SKIN REJUVENATION (ডাঃ আরিফা বেগম)',
+    sub: 'SOUDIA COACH SERVICE · খুলনা ⇄ চট্টগ্রাম · কক্সবাজার · ঢাকা',
+    bg: '#dc2626',
+  });
+
+  // 4D) 3-Story Dark-Glass & Exposed-Brick + Draped Green Shade Tarp: হানিফ এন্টারপ্রাইজ & JEDDAH EXPRESS (-954.0, -273.7)
   {
-    const hx = -874.2;
-    const hz = -273.6;
-    const hwB = 16.2;
+    const hx = -954.0;
+    const hz = -273.7;
+    const hwB = 20.5;
     const hdB = 11.4;
     const hhB = 10.6;
-    const hRot = Math.PI - 0.02;
+    const hRot = Math.PI - 0.01;
     addOBB(hx, hz, hwB, hdB, hRot, hhB + 1.5);
-
     const hg = new THREE.Group();
     hg.position.set(hx, 0, hz);
     hg.rotation.y = hRot;
@@ -2011,48 +2195,45 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     hdg.rotation.y = hRot;
     dynamicG.add(hdg);
 
-    // Left 2/3 modern dark-smoke glass & steel-frame commercial block + Right 1/3 exposed red-brick under-renovation bay!
     box(hg, [hwB * 0.68, hhB, hdB], [-hwB * 0.16, hhB * 0.5, 0], modernSlate);
     box(hg, [hwB * 0.32, hhB, hdB], [hwB * 0.34, hhB * 0.5, 0], brickWallMat);
     box(hg, [hwB * 0.64, 2.35, 0.10], [-hwB * 0.16, 5.45, hdB * 0.5 + 0.04], glassDarkSmoke);
     box(hg, [hwB * 0.64, 2.35, 0.10], [-hwB * 0.16, 8.65, hdB * 0.5 + 0.04], glassDarkSmoke);
-
-    // Authentic cantilevered steel balcony & exterior iron stair flight + draped green shade tarp (06_se_shamim_hanif_islampur.jpg!)
     box(hg, [hwB + 0.2, 0.16, 1.15], [0, 3.85, hdB * 0.5 + 0.55], darkConcreteMat);
     rodBetween(hg, [-hwB * 0.48, 4.75, hdB * 0.5 + 1.08], [hwB * 0.48, 4.75, hdB * 0.5 + 1.08], 0.022, aluminumMat, 6);
     rodBetween(hg, [-0.8, 0.2, hdB * 0.5 + 0.95], [1.4, 3.85, hdB * 0.5 + 0.95], 0.09, maroonWall, 6);
-
-    // Draped green construction shade tarp on the exposed-brick right bay!
-    const tarp = box(hg, [4.9, 1.95, 0.08], [hwB * 0.33, 5.25, hdB * 0.5 + 0.98], greenTarpMat);
+    const tarp = box(hg, [5.6, 1.95, 0.08], [hwB * 0.33, 5.25, hdB * 0.5 + 0.98], greenTarpMat);
     tarp.rotation.x = -0.12;
     tarp.rotation.z = 0.04;
-
-    // Ground-floor ticket counters (Jeddah Express + Soudia + Hanif Enterprise)
-    for (const lx of [-5.2, 0.2, 5.2]) {
-      box(hg, [4.2, 2.5, 0.10], [lx, 1.38, hdB * 0.5 - 0.16], glassMat, { castShadow: false });
+    for (const lx of [-6.4, 0.2, 6.4]) {
+      box(hg, [4.8, 2.5, 0.10], [lx, 1.38, hdB * 0.5 - 0.16], glassMat, { castShadow: false });
     }
     addSignBox(hdg, {
-      title: 'JEDDAH EXPRESS · সৌদিয়া পরিবহন',
-      subtitle: 'ঢাকা · চট্টগ্রাম · কক্সবাজার এসি/নন-এসি সার্ভিস',
+      title: 'JEDDAH EXPRESS · জেদ্দা এক্সপ্রেস',
+      subtitle: 'খুলনা ⇄ ঢাকা · বেনাপোল এসি/নন-এসি কাউন্টার',
       bg: '#dc2626', fg: '#ffffff', accent: '#fde047', width: 640,
-    }, [-3.8, 3.32, hdB * 0.5 + 0.24], 0, 7.8, 0.92);
-
+    }, [-4.6, 3.32, hdB * 0.5 + 0.24], 0, 9.2, 0.92);
     addSignBox(hdg, {
       title: 'হানিফ এন্টারপ্রাইজ · HANIF ENTERPRISE',
       subtitle: 'সাতরাস্তা কাউন্টার · খুলনা ⇄ ঢাকা (পদ্মা সেতু)',
       bg: '#b91c1c', fg: '#ffffff', accent: '#fef08a', width: 640,
-    }, [4.1, 3.32, hdB * 0.5 + 0.24], 0, 7.6, 0.92);
+    }, [5.0, 3.32, hdB * 0.5 + 0.24], 0, 9.2, 0.92);
   }
 
-  // ============================================================================
-  // 8) BUILDING #6 (SE CORNER — Exact 06_se_shamim_hanif_islampur.jpg!):
-  //    ENTERABLE শামীম হোটেল (SHAMIM HOTEL) on GF + Trust Bank | ট্রাস্ট ব্যাংক লিমিটেড (2F)
-  //    + ডিফেন্স ডেন্টাল কেয়ার (DEFENCE DENTAL CARE, 3F) on 4-Story Crisp White Building!
-  // ============================================================================
+  // 4E) Food Corner & Travels (-979.0, -273.8)
+  addCorridorCommercialBlock({
+    cx: -979.0, cz: -273.8, rotY: Math.PI, w: 16.5, d: 11.2, h: 13.8,
+    wall: garibSandWall, band: darkConcreteMat,
+    title: 'ফুড ভিলেজ · সাতরাস্তা ট্রাভেলস এন্ড ট্যুরস',
+    sub: 'এয়ার টিকেট · ভিসা প্রসেসিং · কফি ও ফাস্ট ফুড · খুলনা',
+    bg: '#0f172a',
+  });
+
+  // 4F) ENTERABLE SE CORNER: শামীম হোটেল · Trust Bank | ট্রাস্ট ব্যাংক লিমিটেড · ডিফেন্স ডেন্টাল কেয়ার (-1000.6, -273.8)
   createEnterableShop({
     name: 'শামীম হোটেল (SHAMIM HOTEL)',
     zoneLabel: 'SATRASTA MORE · SHAMIM HOTEL & RESTAURANT',
-    cx: -890.8, cz: -273.8, rotY: Math.PI, w: 14.2, d: 11.2, h: 3.9, upperFloors: 3,
+    cx: -1000.6, cz: -273.8, rotY: Math.PI, w: 14.6, d: 11.2, h: 3.9, upperFloors: 3,
     wallMat: crispWhitePlaster, accentMat: darkConcreteMat, awningMat: tinGreenAwning, floorMat: tileFloorMat,
     doorWidth: 5.8, hasGlassDoor: false,
     signTitle: 'শামীম হোটেল · SHAMIM HOTEL',
@@ -2064,25 +2245,20 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       bg: '#3f8f29', fg: '#ffffff', accent: '#dcfce7', border: '#86efac', width: 1024, height: 280,
     },
     customExterior(sG, dG, { w, h, hw, hd }) {
-      // 3rd Floor Dark-Green "ডিফেন্স ডেন্টাল কেয়ার / Defence Dental Care" Sign (exact 06_se_shamim_hanif_islampur.jpg!)
       addSignBox(dG, {
         title: 'ডিফেন্স ডেন্টাল কেয়ার · Defence Dental Care',
         subtitle: 'ডেন্টিস্ট: মোঃ রাসেল পারভেজ · ইসলামপুর রোড ও সাতরাস্তা মোড়, খুলনা',
         bg: '#14532d', fg: '#e2e8f0', accent: '#86efac', width: 768,
       }, [0, h + 4.35, hd + 0.22], 0, w - 0.8, 1.05);
-
-      // Authentic Outdoor Props in front of Shamim Hotel: Blue Plastic Water Drum + 2 Red LPG Cylinders (06_se_shamim_hanif_islampur.jpg!)
       cylinder(sG, 0.28, 0.28, 0.88, [1.9, 0.60, hd + 0.55], blueDrumMat, 12);
       for (const lx of [2.75, 3.25]) {
         cylinder(sG, 0.19, 0.19, 0.72, [lx, 0.52, hd + 0.72], lpgRedMat, 10);
         cylinder(sG, 0.09, 0.09, 0.14, [lx, 0.92, hd + 0.72], lpgRedMat, 8);
       }
-      // Vertical stairwell slit louver bands on right side of white facade
       box(sG, [0.22, 9.2, 0.12], [-hw + 1.1, h + 4.8, hd + 0.05], darkConcreteMat);
       box(sG, [0.22, 9.2, 0.12], [-hw + 1.6, h + 4.8, hd + 0.05], darkConcreteMat);
     },
     buildInterior(intG, shopDyn, toWorld, { hd, h }) {
-      // Stainless-steel Bengali hotel curry showcase & steaming rice bain-marie right at the open front!
       box(intG, [4.2, 0.98, 0.92], [-2.2, 0.49, hd - 1.35], chromeMat);
       box(intG, [4.0, 0.62, 0.84], [-2.2, 1.28, hd - 1.35], glassMat, { castShadow: false });
       for (let i = 0; i < 5; i++) {
@@ -2099,14 +2275,16 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   });
 
   // ============================================================================
-  // 9) BUILDING #7 (SW CORNER — Exact 08_west_yunus_shamim_drug.jpg!):
-  //    ENTERABLE 2-Story Weathered Mint-Green Khulna Corner Building:
-  //    আল-মদিনা বেকারী এন্ড চাইনিজ অভিজাত রেস্তোরাঁ · pepsi · সাতরাস্তার ভাইরাল মাল্টা চা ও বিল্লাল ভাইয়ের চা!
+  // 5) WEST / SW / NW SATRASTA MORE (-1030 -> -1145):
+  //    - SW Corner: ENTERABLE আল-মদিনা বেকারী · pepsi · ভাইরাল মাল্টা চা ও বিল্লাল ভাইয়ের চা
+  //    - NW Corner: 6F গরীব নেওয়াজ ক্লিনিক · মেসার্স শামীম ড্রাগ স্টোর
+  //    - NW Mid: WALKABLE 5F শিমলা প্লাজা · কাচ্চি ভাই (3rd & 4th Floor VIP Halls)
+  //    - West Blocks: পূবালী ব্যাংক, দুলাভাই হোটেল & Radial Throat Skyline Enclosure!
   // ============================================================================
   createEnterableShop({
     name: 'সাতরাস্তার ভাইরাল মাল্টা চা · বিল্লাল ভাই ও আল-মদিনা কর্নার',
     zoneLabel: 'SATRASTA MORE · BILLAL BHAI & VIRAL MALTA TEA HOUSE',
-    cx: -952.5, cz: -274.2, rotY: Math.PI, w: 18.0, d: 12.2, h: 3.85, upperFloors: 1,
+    cx: CX - 32.5, cz: -274.2, rotY: Math.PI, w: 18.0, d: 12.2, h: 3.85, upperFloors: 1,
     wallMat: alMadinaMintWall, accentMat: darkConcreteMat, awningMat: tinAwningMat, floorMat: luxuryMarbleMat,
     doorWidth: 6.6, hasGlassDoor: false,
     signTitle: 'আল-মদিনা বেকারী এন্ড চাইনিজ রেস্তোরাঁ  ·  pepsi',
@@ -2118,13 +2296,11 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       bg: '#3f3f46', fg: '#e4e4e7', accent: '#facc15', width: 768,
     },
     customExterior(sG, dG, { hw, hd, h }) {
-      // Authentic weathered iron balcony railing across 2nd floor of mint-green corner building (08_west_yunus_shamim_drug.jpg!)
       box(sG, [16.8, 0.14, 0.92], [0, h + 0.08, hd + 0.44], darkConcreteMat);
       rodBetween(sG, [-8.2, h + 0.92, hd + 0.86], [8.2, h + 0.92, hd + 0.86], 0.02, steelDark, 6);
       for (let rx = -8.0; rx <= 8.1; rx += 1.0) {
         rodBetween(sG, [rx, h + 0.14, hd + 0.86], [rx, h + 0.92, hd + 0.86], 0.014, steelDark, 4);
       }
-      // Corner red Nagad / Tea fascia wrap facing East toward the black banyan roundabout!
       addSignBox(dG, {
         title: 'ভাইরাল মাল্টা চা · বিল্লাল ভাই ও ইউনুস টি স্টল',
         subtitle: 'নগদ উদ্যোক্তা পয়েন্ট · মালাই চা · শাহী মিষ্টি পান',
@@ -2137,7 +2313,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       const bananaMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.58 });
       const woodPanelMat = new THREE.MeshStandardMaterial({ color: 0x6b3f20, roughness: 0.58 });
 
-      // Rolled-up open steel shutter housing + warm hanging Edison bulbs across wide entrance
       cylinder(intG, 0.20, 0.20, 6.5, [0, 2.72, hd - 0.22], steelDark, 10);
       for (let bx = -2.8; bx <= 2.9; bx += 1.12) {
         cylinder(intG, 0.008, 0.008, 0.30, [bx, 2.64, hd + 0.10], steelDark, 5);
@@ -2146,7 +2321,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
         shopDyn.add(eBulb);
       }
 
-      // A) Front Left (-X): Live Steaming Malai & Viral Malta Tea Bar (3 brass/copper kettles, cups, banana bunch, biscuit glass case!)
       const teaZ = hd - 1.85;
       box(intG, [3.2, 1.02, 1.10], [-hw + 2.2, 0.51, teaZ], emeraldWall);
       box(intG, [3.28, 0.08, 1.16], [-hw + 2.2, 1.04, teaZ], chromeMat);
@@ -2161,7 +2335,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
         s1.position.set(kx, 1.84, teaZ);
         intG.add(s1);
       }
-      // Hanging banana bunch + biscuit/bakery glass cabinet
       rodBetween(intG, [-hw + 3.3, 2.75, teaZ + 0.42], [-hw + 3.3, 2.15, teaZ + 0.42], 0.015, steelDark, 5);
       for (let bi = 0; bi < 7; bi++) {
         const ba = (bi / 7) * Math.PI * 2;
@@ -2172,7 +2345,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       box(intG, [0.76, 1.82, 2.45], [-hw + 0.65, 0.91, teaZ - 1.95], chromeMat);
       box(intG, [0.68, 0.96, 2.35], [-hw + 0.68, 1.40, teaZ - 1.95], glassMat, { castShadow: false });
 
-      // B) Front Right (+X): শাহী মিষ্টি পান স্টল (Betel leaf stacks, spice jars & sit-able pan stool!)
       const panX = hw - 1.45;
       const panZ = hd - 1.25;
       box(intG, [1.72, 0.98, 1.32], [panX, 0.49, panZ], woodPanelMat);
@@ -2185,7 +2357,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       const swPan = toWorld(panX, panZ - 1.05);
       seats.push({ seatX: swPan.x, seatZ: swPan.z, seatY: 0.52, yaw: shopRotY, fy: 0.18, label: 'শাহী মিষ্টি পান স্টলের আসন' });
 
-      // C) Tea & Bakery Adda Booths + 55" Live Smart TV + Menu Board
       for (const tz of [1.4, -1.4, -4.0]) {
         for (const sgn of [-1, 1]) {
           addDetailedDiningBooth(intG, sgn * 3.8, tz, emeraldWall, toWorld, shopRotY + Math.PI, 'বিল্লাল ভাই ও মাল্টা চায়ের আড্ডা বুথ', 0.18);
@@ -2205,18 +2376,13 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       }));
       menu.position.set(0, 1.28, -hd + 0.34);
       intG.add(menu);
-
       for (const lz of [2.8, -0.8, -4.0]) addSpinningFan(0, h - 0.18, lz, shopDyn);
     },
   });
 
-  // ============================================================================
-  // 10) BUILDING #8 (W / NW CORNER — Exact 02_nw_kda_ave_wide.jpg & 08_west_yunus_shamim_drug.jpg!):
-  //     6-Story Sandstone/Beige Cantilevered-Balcony Apartment & Clinic Tower:
-  //     গরীব নেওয়াজ ক্লিনিক ডায়াগনস্টিক লিঃ · মেসার্স শামীম ড্রাগ স্টোর!
-  // ============================================================================
+  // 6-Story Sandstone Cantilevered-Balcony Garib Newaz Clinic & Shamim Drug Store (CX - 31.5, -310.0)
   {
-    const gx = -951.5;
+    const gx = CX - 31.5;
     const gz = -310.0;
     const gw = 18.4;
     const gd = 11.8;
@@ -2225,7 +2391,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     const floors = 6;
     const totalH = gfH + (floors - 1) * flH;
     addOBB(gx, gz, gw, gd, 0, totalH + 2.0);
-
     const gg = new THREE.Group();
     gg.position.set(gx, 0, gz);
     staticG.add(gg);
@@ -2236,21 +2401,16 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     box(gg, [gw, totalH, gd], [0, totalH * 0.5, 0], garibSandWall, { uvScale: 3.2 });
     box(gg, [gw + 0.24, 0.24, gd + 0.24], [0, gfH, 0], darkConcreteMat);
     box(gg, [gw + 0.28, 0.85, gd + 0.28], [0, totalH + 0.42, 0], garibSandWall);
-
-    // Ground-floor pharmacies & diagnostic clinic shutters
     for (let sx = -6.4; sx <= 6.5; sx += 3.2) {
       box(gg, [2.7, 2.5, 0.10], [sx, 1.38, gd * 0.5 - 0.16], Math.abs(sx) < 2.0 ? glassMat : shutterMat, { castShadow: false });
       const awn = box(gg, [3.0, 0.08, 1.15], [sx, 2.78, gd * 0.5 + 0.44], tinAwningMat);
       awn.rotation.x = 0.14;
     }
-
-    // Signature projecting cantilevered sandstone box balconies on both Front (+Z) & East (+X) faces across all 5 upper floors!
     const rnd = seeded(8821);
     for (let f = 1; f < floors; f++) {
       const fy = gfH + (f - 1) * flH;
       box(gg, [gw + 0.18, 0.16, gd + 0.18], [0, fy + flH, 0], darkConcreteMat);
       for (const bx of [-6.0, -2.0, 2.0, 6.0]) {
-        // Projecting box balcony with solid beige parapet wall (exact 02_nw_kda_ave_wide.jpg!)
         box(gg, [3.05, 0.18, 1.18], [bx, fy + 0.10, gd * 0.5 + 0.56], garibSandWall);
         box(gg, [3.05, 0.96, 0.18], [bx, fy + 0.62, gd * 0.5 + 1.06], garibSandWall);
         box(gg, [0.16, 0.96, 1.12], [bx - 1.44, fy + 0.62, gd * 0.5 + 0.56], garibSandWall);
@@ -2258,18 +2418,15 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
         const lit = rnd() > 0.64;
         box(lit ? gdg : gg, [2.15, 1.56, 0.10], [bx, fy + 1.55, gd * 0.5 + 0.02], lit ? winLitMat : winUnlitMat, { castShadow: false });
       }
-      // East-side projecting balconies facing Satrasta Roundabout!
       for (const bzOff of [-3.0, 2.8]) {
         box(gg, [1.15, 0.18, 3.1], [gw * 0.5 + 0.54, fy + 0.10, bzOff], garibSandWall);
         box(gg, [0.18, 0.96, 3.1], [gw * 0.5 + 1.04, fy + 0.62, bzOff], garibSandWall);
         box(gg, [0.10, 1.52, 2.05], [gw * 0.5 + 0.02, fy + 1.55, bzOff], winUnlitMat, { castShadow: false });
       }
     }
-    // Rooftop telecom microwave dishes & lattice mast (visible in 02_nw_kda_ave_wide.jpg!)
     cylinder(gg, 0.12, 0.24, 4.6, [6.2, totalH + 2.3, 3.2], aluminumMat, 6);
     const dish = cylinder(gg, 0.62, 0.42, 0.22, [6.5, totalH + 3.1, 3.5], acWhiteMat, 12);
     dish.rotation.z = Math.PI * 0.45;
-
     addSignBox(gdg, {
       title: 'গরীব নেওয়াজ ক্লিনিক ডায়াগনস্টিক লিঃ · শামীম ড্রাগ স্টোর',
       subtitle: 'খুলনা কোলন-রেকটাম রিসার্চ সেন্টার · সাতরাস্তা মোড়, খুলনা',
@@ -2277,13 +2434,9 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     }, [0, 3.45, gd * 0.5 + 0.22], 0, 15.8, 1.04);
   }
 
-  // ============================================================================
-  // 11) BUILDING #9 (NW KDA AVENUE — 12 KDA AVENUE):
-  //     WALKABLE 5-STORY শিমলা প্লাজা · কাচ্চি ভাই (KACCHI BHAI, 3rd & 4th Floor VIP Halls!)
-  //     Walkable Marble Staircase climbs GF (0.18m) -> 2nd (3.68m) -> 3rd (7.18m) -> 4th (10.68m)!
-  // ============================================================================
+  // WALKABLE 5-STORY SHIMLA PLAZA · KACCHI BHAI (CX - 53.5, -310.2)
   {
-    const KCX = -973.5;
+    const KCX = CX - 53.5;
     const KCZ = -310.2;
     const KW = 17.6;
     const KD = 13.0;
@@ -2297,7 +2450,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     const plazaStatic = new THREE.Group();
     plazaStatic.position.set(KCX, 0, KCZ);
     staticG.add(plazaStatic);
-
     const plazaDyn = new THREE.Group();
     plazaDyn.position.set(KCX, 0, KCZ);
     dynamicG.add(plazaDyn);
@@ -2394,13 +2546,11 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     const roofY = floorYs[4];
     box(plazaStatic, [KW + 0.5, 0.32, KD + 0.5], [0, roofY, 0], crispWhitePlaster);
     box(plazaStatic, [KW + 0.5, 1.05, 0.28], [0, roofY + 0.60, hd + 0.14], maroonWall);
-
     addSignBox(plazaDyn, {
       title: 'কাচ্চি ভাই · KACCHI BHAI (৩য় ও ৪র্থ তলা)',
       subtitle: 'শিমলা প্লাজা · বাসমতি মাটন কাচ্চি · বোরহানি · ফিরনি · ১২ কেডিএ এভিনিউ',
       bg: '#691b20', fg: '#ffffff', accent: '#fde047', border: '#d97706', width: 896,
     }, [0, floorYs[3] + 0.12, hd + 0.26], 0, 14.8, 1.48);
-
     addSignBox(plazaDyn, {
       title: 'SHIMLA PLAZA · শিমলা প্লাজা (১২ কেডিএ এভিনিউ)',
       subtitle: 'শাওয়ার্মা হাউস এক্সপ্রেস · আদ-দ্বীন শপ · ব্যাংক বুথ',
@@ -2414,7 +2564,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       const fGroup = new THREE.Group();
       fGroup.position.set(0, fy, 0);
       kbIntG.add(fGroup);
-
       box(fGroup, [7.6, 1.04, 0.98], [-2.2, 0.52, -hd + 1.65], maroonWall);
       box(fGroup, [7.7, 0.08, 1.06], [-2.2, 1.06, -hd + 1.65], brassMat);
       for (const dx of [-4.6, -3.0, -1.4, 0.2]) {
@@ -2422,7 +2571,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
         cylinder(fGroup, 0.46, 0.46, 0.08, [dx, 1.64, -hd + 1.65], copperMat, 12);
       }
       box(fGroup, [2.0, 1.06, 0.80], [3.2, 0.53, -hd + 1.65], darkWoodMat);
-
       const kbMenu = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.68), new THREE.MeshStandardMaterial({
         map: makeMenuBoardTexture(fl === 2 ? 'কাচ্চি ভাই · ৩য় তলা স্পেশাল মেনু' : 'কাচ্চি ভাই · ৪র্থ তলা VIP লাউঞ্জ', [
           'বাসমতি মাটন কাচ্চি (১:১) .......... ৪৬০ টাকা',
@@ -2433,7 +2581,6 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
       }));
       kbMenu.position.set(-1.6, 2.38, -hd + 0.34);
       fGroup.add(kbMenu);
-
       for (const tx of [-5.8, -0.6]) {
         for (const tz of [-1.4, 1.4, 4.1]) {
           addDetailedDiningBooth(fGroup, tx, tz, maroonWall, toWorld, Math.PI, `কাচ্চি ভাই (${fl + 1}য়/৪র্থ তলা) টেবিল`, fy);
@@ -2451,89 +2598,68 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     interiorGroups.push({ group: kbIntG, cx: KCX, cz: KCZ, maxDistSq: 68 * 68 });
   }
 
-  // ============================================================================
-  // 12) WEST KDA AVENUE COMMERCIAL BLOCKS:
-  //     - 4-Story Red-Brick & White পূবালী ব্যাংক লিমিটেড · আদ-দ্বীন শপ (Exact 02_nw_kda_ave_wide.jpg!)
-  //     - South West KDA দুলাভাই হোটেল · মনিহার টিয়া স্টল · সোনালী ব্যাংক বুথ (Exact TRUE_satrasta_z21_hyb.jpg!)
-  // ============================================================================
-  const westBlocks = [
+  // West KDA Commercial Blocks + Radial Throat Skyline Enclosure Blocks
+  const outerBlocks = [
     {
-      cx: -996.5, cz: -309.8, rotY: 0, w: 19.2, d: 11.6, h: 13.8,
-      wall: crispWhitePlaster, band: brickWallMat,
+      cx: CX - 76.5, cz: -309.8, rotY: 0, w: 19.2, d: 11.6, h: 13.8,
+      wall: crispWhitePlaster, band: brickWallMat, bandH: 0.72,
       title: 'পূবালী ব্যাংক পিএলসি · PUBALI BANK PLC',
       sub: 'আদ-দ্বীন শপ · কেডিএ এভিনিউ শাখা, খুলনা',
       bg: '#14532d',
     },
     {
-      cx: -978.5, cz: -274.2, rotY: Math.PI, w: 21.6, d: 11.4, h: 12.6,
+      cx: CX - 58.5, cz: -274.2, rotY: Math.PI, w: 21.6, d: 11.4, h: 12.6,
       wall: creamWall, band: darkConcreteMat,
       title: 'দুলাভাই হোটেল এন্ড রেস্টুরেন্ট · মনিহার টিয়া স্টল',
       sub: 'সোনালী ব্যাংক বুথ · সাতরাস্তা পশ্চিম · খুলনা',
       bg: '#78350f',
     },
-    // Radial Throat Skyline Enclosure Blocks (eliminates empty flat horizon behind the 7 converging roads!)
     {
-      cx: -888.5, cz: -339.5, rotY: 0.56, w: 18.0, d: 11.2, h: 14.5,
+      cx: CX - 84.5, cz: -274.2, rotY: Math.PI, w: 21.0, d: 11.4, h: 14.5,
+      wall: garibSandWall, band: darkConcreteMat,
+      title: 'সাতরাস্তা পশ্চিম শপিং কমপ্লেক্স · ময়লাপোতা লিংক',
+      sub: 'ব্যাংক · ইলেকট্রনিক্স ও ফার্মেসী · কেডিএ এভিনিউ',
+      bg: '#1e293b',
+    },
+    {
+      cx: CX + 31.5, cz: -339.5, rotY: 0.56, w: 18.0, d: 11.2, h: 14.5,
       wall: creamWall, band: darkConcreteMat,
       title: 'শান্তিধাম মোড় সংযোগ মার্কেট · তারের পুকুর রোড',
       sub: 'ফার্মেসি · ডায়াগনস্টিক ও জেনারেল স্টোর · খুলনা',
       bg: '#1e3a8a',
     },
     {
-      cx: -912.5, cz: -346.0, rotY: -1.02, w: 17.5, d: 11.0, h: 16.2,
+      cx: CX + 7.5, cz: -346.0, rotY: -1.02, w: 17.5, d: 11.0, h: 16.2,
       wall: garibSandWall, band: darkConcreteMat,
       title: 'সাতরাস্তা উত্তর আবাসিক টাওয়ার · তারের পুকুর লেন',
       sub: 'খুলনা সিটি কর্পোরেশন · ওয়ার্ড ২৪',
       bg: '#334155',
     },
     {
-      cx: -942.0, cz: -344.5, rotY: 0.68, w: 18.5, d: 11.4, h: 16.8,
+      cx: CX - 22.0, cz: -344.5, rotY: 0.68, w: 18.5, d: 11.4, h: 16.8,
       wall: crispWhitePlaster, band: maroonWall,
       title: 'মজিদ সরণি কমার্শিয়াল প্লাজা · শিববাড়ী লিংক',
       sub: 'ব্যাংক বীমা ও কর্পোরেট অফিস · খুলনা',
       bg: '#0f172a',
     },
     {
-      cx: -907.5, cz: -252.0, rotY: -Math.PI * 0.5, w: 16.5, d: 10.6, h: 13.5,
+      cx: CX + 12.5, cz: -252.0, rotY: -Math.PI * 0.5, w: 16.5, d: 10.6, h: 13.5,
       wall: creamWall, band: brickWallMat,
       title: 'ইসলামপুর রোড ট্রেডিং এন্ড হার্ডওয়্যার',
       sub: 'সাতরাস্তা দক্ষিণ বাজার · খুলনা',
       bg: '#14532d',
     },
     {
-      cx: -933.0, cz: -252.5, rotY: Math.PI * 0.5, w: 16.5, d: 10.6, h: 14.0,
+      cx: CX - 13.0, cz: -252.5, rotY: Math.PI * 0.5, w: 16.5, d: 10.6, h: 14.0,
       wall: garibSandWall, band: darkConcreteMat,
       title: 'ইকবালনগর কমার্শিয়াল ভবন · সাতরাস্তা মোড়',
       sub: 'মেডিসিন কর্নার ও ডিপার্টমেন্টাল স্টোর',
       bg: '#1e293b',
     },
   ];
-  for (const b of westBlocks) {
-    addOBB(b.cx, b.cz, b.w, b.d, b.rotY, b.h + 2);
-    const bg = new THREE.Group();
-    bg.position.set(b.cx, 0, b.cz);
-    bg.rotation.y = b.rotY;
-    staticG.add(bg);
-    box(bg, [b.w, b.h, b.d], [0, b.h * 0.5, 0], b.wall, { uvScale: 2.8 });
-    // Horizontal red-brick spandrel bands matching 02_nw_kda_ave_wide.jpg!
-    for (let fy = 3.9; fy < b.h - 1.2; fy += 3.25) {
-      box(bg, [b.w + 0.24, 0.72, b.d + 0.24], [0, fy, 0], b.band);
-      for (let wx = -b.w * 0.38; wx <= b.w * 0.39; wx += 3.6) {
-        box(bg, [2.25, 1.55, 0.09], [wx, fy + 1.52, b.d * 0.5 + 0.03], winUnlitMat, { castShadow: false });
-      }
-    }
-    box(bg, [b.w + 0.28, 0.85, b.d + 0.28], [0, b.h + 0.42, 0], b.band);
-    for (let sx = -b.w * 0.36; sx <= b.w * 0.37; sx += 3.8) {
-      box(bg, [3.1, 2.45, 0.10], [sx, 1.38, b.d * 0.5 - 0.16], shutterMat, { castShadow: false });
-    }
-    const cosR = Math.cos(b.rotY);
-    const sinR = Math.sin(b.rotY);
-    const sx = b.cx + (b.d * 0.5 + 0.22) * sinR;
-    const sz = b.cz + (b.d * 0.5 + 0.22) * cosR;
-    addSignBox(dynamicG, { title: b.title, subtitle: b.sub, bg: b.bg, accent: '#fde047', width: 768 }, [sx, 3.55, sz], b.rotY, b.w - 1.2, 1.05);
-  }
+  for (const b of outerBlocks) addCorridorCommercialBlock(b);
 
-  // Authentic Curbside Parked Khulna White Corolla Sedan, Easybikes & CNG Auto-Rickshaws (02_nw_kda_ave_wide.jpg!)
+  // Authentic Curbside Parked Khulna White Corolla Sedan, Easybikes & CNG Auto-Rickshaws
   const vBank = {
     tire: steelDark, rim: chromeMat, darkTrim: steelDark, chrome: chromeMat,
     windshield: glassDarkSmoke, headlight: lampGlow, taillight: flowerRed, amber: flowerGold,
@@ -2542,21 +2668,22 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     aoShadow: new THREE.MeshBasicMaterial({ color: 0x11151c, transparent: true, opacity: 0.48, depthWrite: false }),
   };
   const whiteCorolla = buildSedanCar(vBank, porcelainMat);
-  whiteCorolla.position.set(-913.8, 0.025, -301.2);
+  whiteCorolla.position.set(CX + 6.2, 0.025, -301.2);
   whiteCorolla.rotation.y = 1.92;
   staticG.add(whiteCorolla);
-  addOBB(-913.8, -301.2, 1.9, 4.4, 1.92, 1.6);
+  addOBB(CX + 6.2, -301.2, 1.9, 4.4, 1.92, 1.6);
 
   const cng = buildCNGAuto(vBank);
-  cng.position.set(-936.5, 0.025, -283.2);
+  cng.position.set(CX - 16.5, 0.025, -283.2);
   cng.rotation.y = 1.25;
   staticG.add(cng);
-  addOBB(-936.5, -283.2, 1.5, 2.8, 1.25, 1.8);
+  addOBB(CX - 16.5, -283.2, 1.5, 2.8, 1.25, 1.8);
 
   for (const [ex, ez, eyaw] of [
-    [-894.5, -282.8, 1.62],
-    [-879.0, -282.6, 1.55],
-    [-939.0, -299.6, -1.52],
+    [-1004.5, -282.8, 1.62],
+    [-962.0, -282.6, 1.55],
+    [-902.0, -282.5, 1.58],
+    [CX - 19.0, -299.6, -1.52],
   ]) {
     const easy = buildEasybike(vBank, false);
     easy.position.set(ex, 0.025, ez);
@@ -2565,19 +2692,16 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
     addOBB(ex, ez, 1.4, 2.7, eyaw, 1.8);
   }
 
-  // Batch all static geometry into minimal draw calls for locked 60+ FPS!
   mergeStaticMeshes(staticG);
 
   // ============================================================================
-  // 13) RUNTIME API (QUALITY SCALING, STAIRS, COLLISIONS, DOORS, SEATS, 60 FPS)
+  // 6) RUNTIME API (WIDE 360m VISIBILITY, QUALITY SCALING, STAIRS, DOORS, SEATS)
   // ============================================================================
-  let maxDistSq = 310 * 310;
+  let maxDistSq = 380 * 380;
 
   function inBounds(pos) {
     if (!pos) return false;
-    const dx = pos.x - CX;
-    const dz = pos.z - CZ;
-    return dx * dx + dz * dz <= 175 * 175;
+    return pos.x >= -1180 && pos.x <= -820 && pos.z >= -410 && pos.z <= -190;
   }
 
   function getGroundHeight(pos) {
@@ -2689,9 +2813,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   }
 
   function getZoneName(x, z, footY = 0) {
-    const dxC = x - CX;
-    const dzC = z - CZ;
-    if (dxC * dxC + dzC * dzC > 138 * 138) return null;
+    if (x < -1165 || x > -835 || z < -395 || z > -200) return null;
     for (const sz of shopZones) {
       if (footY < sz.minY || footY > sz.maxY) continue;
       const dx = x - sz.cx;
@@ -2705,7 +2827,8 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
 
   function syncVisibility(playerPos) {
     if (!playerPos) return;
-    const dx = playerPos.x - CX;
+    // Measure distance to the corridor midpoint (-960, -292) so BOTH Royal More approach AND West KDA stay smoothly visible!
+    const dx = playerPos.x - (-960.0);
     const dz = playerPos.z - CZ;
     const want = dx * dx + dz * dz <= maxDistSq;
     if (root.visible !== want) root.visible = want;
@@ -2714,7 +2837,7 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   function setQualityMode(q = 'high', softwareFast = false) {
     currentQuality = q;
     currentSoftwareFast = Boolean(softwareFast);
-    const d = q === 'low' ? 230 : (q === 'medium' ? 285 : 340);
+    const d = q === 'low' ? 310 : (q === 'medium' ? 360 : 420);
     maxDistSq = d * d;
     const lowFast = q === 'low' || currentSoftwareFast;
 

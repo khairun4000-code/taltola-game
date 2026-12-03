@@ -924,9 +924,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     [-242.0, 30.0, -182.0, 93.0, 32.0],
     [-182.0, 93.0, -12.0, 107.0, 32.0],
     [-12.0, 107.0, 55.0, 145.0, 32.0],
-    // KDA Avenue (Royal More -> Satrasta More -> Moylapota link)
-    [-716.8, -284.0, -920.0, -292.0, 42.0],
-    [-920.0, -292.0, -1018.0, -292.0, 36.0],
+    // KDA Avenue (Royal More -> Satrasta More -> Moylapota link, full 315m corridor)
+    [-716.8, -284.0, -1030.0, -292.0, 44.0],
+    [-1030.0, -292.0, -1148.0, -292.0, 38.0],
   ];
 
   const tOx = TALTOLA_HOUSE_OFFSET.x;
@@ -950,8 +950,8 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     if (x > -348 - pad && x < -262 + pad && z > -156 - pad && z < 4 + pad) return true;
     // 8. Royal More & Hotel Royal International
     if ((x + 716.8) ** 2 + (z + 291.8) ** 2 < (112 + pad) ** 2) return true;
-    // 9. Satrasta More
-    if ((x + 920.0) ** 2 + (z + 292.0) ** 2 < (112 + pad) ** 2) return true;
+    // 9. Satrasta More (315m West of Royal More along KDA Avenue)
+    if ((x + 1030.0) ** 2 + (z + 292.0) ** 2 < (118 + pad) ** 2) return true;
     // 9b. Shib Bari More, Khulna New Market (+ Baitun Noor Mosque), Khulna City Hospital & BSN Petrol Pumps
     if ((x + 855.0) ** 2 + (z + 765.0) ** 2 < (54 + pad) ** 2) return true;
     if ((x + 885.0) ** 2 + (z + 1068.0) ** 2 < (76 + pad) ** 2) return true;

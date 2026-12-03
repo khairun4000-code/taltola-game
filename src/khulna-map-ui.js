@@ -107,6 +107,20 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
         if (lm.id === 'pti_more') {
           return { ...lm, c: 'hero', isPti: true, n: 'PTI More · Ahsan Ahmed Rd', bn: 'PTI More · Ahsan Ahmed Rd' };
         }
+        if (lm.id === 'satrasta_more') {
+          return {
+            ...lm,
+            c: 'hero',
+            n: '🌳 Satrasta More (7 Rasta More) · সাতরাস্তা মোড়',
+            bn: 'সাতরাস্তা মোড় · কালো বটগাছ ভাস্কর্য ও কেডিএ এভিনিউ',
+            x: -1030.0,
+            z: -292.0,
+            spawnX: -1021.5,
+            spawnZ: -284.8,
+            lookX: -1030.5,
+            lookZ: -292.5,
+          };
+        }
         if (lm.id === 'circuit_house') {
           return {
             ...lm,
