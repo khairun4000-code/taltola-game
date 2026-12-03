@@ -1767,6 +1767,8 @@ let lastResolvedCamMode = null;
 let ultraFastMode = isEarlySoftwareGpu && !urlForcedQuality;
 let softwareRendererDetected = isEarlySoftwareGpu;
 let lowFpsStreak = 0;
+let playStartedAt = 0;
+let lastVehicleSpawnAt = 0;
 let khulnaMapUI = null;
 let gtaPhoneUI = null;
 let aliaPrincipalMic = null;
@@ -4537,34 +4539,80 @@ async function initialize() {
           oldest.destroy?.();
         }
       }
+      lastVehicleSpawnAt = performance.now();
+      lowFpsStreak = 0;
       controls.getHorizontalVectors(forwardVec, rightVec);
       const onRupshaBridgeDeck = playerPos.y > 2.2 && playerPos.x >= 1044 && playerPos.x <= 1788 && Math.abs(playerPos.z - 758.0) <= 18.0;
       const isCompactThreeWheeler = Boolean(baseCfg.isRickshaw || baseCfg.isEasybike);
       const dist = onRupshaBridgeDeck
         ? (baseCfg.isBus ? 8.2 : (baseCfg.isTata2515 ? 7.2 : 4.8))
-        : (isCompactThreeWheeler ? 3.6 : (baseCfg.isBus ? 6.8 : 5.6));
+        : (isCompactThreeWheeler ? 3.8 : (baseCfg.isBus ? 6.8 : 5.4));
       const sideStep = onRupshaBridgeDeck
         ? (baseCfg.isBus ? 3.4 : 2.6)
-        : (isCompactThreeWheeler ? 2.4 : (baseCfg.isBus ? 13.0 : 5.8));
+        : (isCompactThreeWheeler ? 2.4 : (baseCfg.isBus ? 13.0 : 5.2));
       const minSpacing = isCompactThreeWheeler ? 2.4 : (baseCfg.isBus ? 8.5 : 4.8);
+      const tlx = playerPos.x - TALTOLA_HOUSE_OFFSET.x;
+      const tlz = playerPos.z - TALTOLA_HOUSE_OFFSET.z;
+      const insideTaltolaGateOrHouse = tlx >= 1.2 && tlx <= 16.5 && Math.abs(tlz) <= 8.5;
+      const vehCheckRad = Math.max(0.95, Math.min(2.2, (baseCfg.width || 1.85) * 0.48));
+      const isSpotClear = (cx, cz) => {
+        if (cheatSpawnedCars.some((c) => Math.hypot(c.state.pos.x - cx, c.state.pos.z - cz) < minSpacing)) return false;
+        const cLx = cx - TALTOLA_HOUSE_OFFSET.x;
+        const cLz = cz - TALTOLA_HOUSE_OFFSET.z;
+        if (cLx >= 2.0 && cLx <= 16.2 && Math.abs(cLz) <= 7.2) return false;
+        const probeY = Math.max(playerPos.y, EYE_HEIGHT, 1.8);
+        const testPos = new THREE.Vector3(cx, probeY, cz);
+        const footY = Math.max(-2.0, computeGroundHeight(testPos, true, 0));
+        testPos.y = footY + EYE_HEIGHT;
+        const bx0 = testPos.x;
+        const bz0 = testPos.z;
+        environment?.city?.applyCityCollisions?.(testPos, vehCheckRad, footY);
+        environment?.landmarks?.applyCollisions?.(testPos, vehCheckRad, footY);
+        environment?.corridors?.applyCollisions?.(testPos, vehCheckRad, footY);
+        return Math.hypot(testPos.x - bx0, testPos.z - bz0) < 0.22;
+      };
       let sx = playerPos.x + forwardVec.x * dist;
       let sz = playerPos.z + forwardVec.z * dist;
-      for (const slot of [0, 1, -1, 2, -2]) {
-        let candX = playerPos.x + forwardVec.x * dist + rightVec.x * sideStep * slot;
-        let candZ = playerPos.z + forwardVec.z * dist + rightVec.z * sideStep * slot;
-        if (onRupshaBridgeDeck) {
-          candX = THREE.MathUtils.clamp(candX, 1052.0, 1780.0);
-          const bridgeHalf = candX >= 1602.0 ? 11.2 : Math.max(2.2, 4.7 - (baseCfg.width || 1.85) * 0.48);
-          candZ = THREE.MathUtils.clamp(candZ, 758.0 - bridgeHalf, 758.0 + bridgeHalf);
-          // Step clear of center Toll Booth divider island around x=1612..1658
-          if (candX >= 1606.0 && candX <= 1662.0 && Math.abs(candZ - 758.0) < 1.35) {
-            candZ = 758.0 + (candZ >= 758.0 ? 2.4 : -2.4);
+      let foundOpenSpot = false;
+      if (insideTaltolaGateOrHouse) {
+        // Player summoned from inside Taltola House or behind closed Main Gate -> place cleanly on open street right outside!
+        for (const zOff of [0, 4.2, -4.2, 8.4, -8.4]) {
+          const candX = TALTOLA_HOUSE_OFFSET.x - 2.6;
+          const candZ = TALTOLA_HOUSE_OFFSET.z + zOff;
+          if (isSpotClear(candX, candZ)) {
+            sx = candX;
+            sz = candZ;
+            foundOpenSpot = true;
+            break;
           }
         }
-        if (!cheatSpawnedCars.some((c) => Math.hypot(c.state.pos.x - candX, c.state.pos.z - candZ) < minSpacing)) {
-          sx = candX;
-          sz = candZ;
-          break;
+      }
+      if (!foundOpenSpot) {
+        const candidateDirs = [
+          [forwardVec.x, forwardVec.z, dist],
+          [-forwardVec.x, -forwardVec.z, dist],
+          [rightVec.x, rightVec.z, dist],
+          [-rightVec.x, -rightVec.z, dist],
+        ];
+        outer: for (const [dxDir, dzDir, dDist] of candidateDirs) {
+          for (const slot of [0, 1, -1, 2, -2]) {
+            let candX = playerPos.x + dxDir * dDist + rightVec.x * sideStep * slot;
+            let candZ = playerPos.z + dzDir * dDist + rightVec.z * sideStep * slot;
+            if (onRupshaBridgeDeck) {
+              candX = THREE.MathUtils.clamp(candX, 1052.0, 1780.0);
+              const bridgeHalf = candX >= 1602.0 ? 11.2 : Math.max(2.2, 4.7 - (baseCfg.width || 1.85) * 0.48);
+              candZ = THREE.MathUtils.clamp(candZ, 758.0 - bridgeHalf, 758.0 + bridgeHalf);
+              if (candX >= 1606.0 && candX <= 1662.0 && Math.abs(candZ - 758.0) < 1.35) {
+                candZ = 758.0 + (candZ >= 758.0 ? 2.4 : -2.4);
+              }
+            }
+            if (isSpotClear(candX, candZ)) {
+              sx = candX;
+              sz = candZ;
+              foundOpenSpot = true;
+              break outer;
+            }
+          }
         }
       }
       if (onRupshaBridgeDeck) {
@@ -4574,14 +4622,22 @@ async function initialize() {
       }
       const heading = onRupshaBridgeDeck
         ? (forwardVec.x >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5)
-        : (Math.atan2(forwardVec.x, forwardVec.z) + Math.PI * 0.5);
+        : (insideTaltolaGateOrHouse ? 0.0 : (Math.atan2(forwardVec.x, forwardVec.z) + Math.PI * 0.5));
       const probeY = Math.max(playerPos.y, EYE_HEIGHT) + 1.8;
-      const spawnGroundY = Math.max(0, computeGroundHeight(new THREE.Vector3(sx, probeY, sz), true, 0));
+      const spawnGroundY = Math.max(-2.0, computeGroundHeight(new THREE.Vector3(sx, probeY, sz), true, 0));
       const spawnedCar = createDrivableCar(scene, undefined, {
         ...baseCfg,
         id: `${baseCfg.id}_spawn_${Date.now()}_${cheatSpawnedCars.length + 1}`,
         spawnPos: [sx, spawnGroundY, sz],
         spawnHeading: heading,
+        onLoaded: () => {
+          lastVehicleSpawnAt = performance.now();
+          lowFpsStreak = 0;
+          syncSceneVisibility(true);
+          syncCarHUD();
+          updateHUDPrompt();
+          gtaPhoneUI?.showToast?.(`✅ ${baseCfg.name} রেডি! কাছে গিয়ে [F] চাপো`);
+        },
       });
       spawnedCar.setQualityMode?.(quality);
       const vehicleEnv = skySystem?.getEnvTexture?.() || null;
@@ -4798,13 +4854,14 @@ async function initialize() {
     environment,
     computeGroundHeight,
     onToast: (msg) => gtaPhoneUI?.showToast?.(msg),
-    onBustedRespawn: () => {
+    onBustedRespawn: (unitId) => {
       const activeCar = getDrivingCar();
       if (activeCar) {
         activeCar.exitCar(playerPos);
         syncCarHUD();
       }
-      const safeLm = khulnaMapUI?.landmarks?.find((l) => l.id === 'kaborkhana_more')
+      const targetLmId = unitId === 'rupsha_highway' ? 'rupsha_expressway' : 'kaborkhana_more';
+      const safeLm = khulnaMapUI?.landmarks?.find((l) => l.id === targetLmId)
         || khulnaMapUI?.landmarks?.find((l) => l.id === 'taltola_house')
         || { id: 'taltola_house' };
       warpToLandmark(safeLm, true);
@@ -5325,7 +5382,9 @@ function syncSceneVisibility(force = false) {
     const dx = cPos.x - playerPos.x;
     const dz = cPos.z - playerPos.z;
     const dSq = dx * dx + dz * dz;
-    const wantVis = Boolean(c.state.driving) || c === garageShopCar || dSq < parkedCarVisSq;
+    const isCheatSpawn = cheatSpawnedCars.includes(c);
+    const visLimitSq = isCheatSpawn ? ((quality === 'low' ? 115 : 175) ** 2) : parkedCarVisSq;
+    const wantVis = Boolean(c.state.driving) || c === garageShopCar || dSq < visLimitSq;
     const wantCabinVis = Boolean(c.state.driving) || c === garageShopCar || dSq < (38 * 38);
     let shadowMode = false;
     if (c.state.driving || c === garageShopCar || dSq < realShadowSq) {
@@ -5568,6 +5627,7 @@ function warpToLandmark(lm, lockControls = false) {
 }
 
 function beginWalking(preserveCursor = false) {
+  if (!playStartedAt) playStartedAt = performance.now();
   if (!preserveCursor) {
     freeCursorMode = false;
   }
@@ -8428,7 +8488,7 @@ function animate() {
     // Smooth GPU/UI perf adaptation ONLY when user has NOT manually locked quality & after shader warmup + deferred fleet load
     const manualQualityLock = Boolean(localStorage.getItem('taltola_quality_manual'));
     const allStarterVehsLoaded = cars.length === 0 || cars.every((c) => c?.state?.loaded !== false);
-    if (ready && !inStudio && !manualQualityLock && elapsed > 8.0 && (now - lastWarpAt) > 4000 && allStarterVehsLoaded) {
+    if (ready && !inStudio && !manualQualityLock && playStartedAt > 0 && (now - playStartedAt) > 12000 && (now - lastWarpAt) > 4500 && (now - lastVehicleSpawnAt) > 5000 && allStarterVehsLoaded) {
       if (currentFps < 26 && quality !== 'low') {
         lowFpsStreak++;
         if (lowFpsStreak >= 8) {
