@@ -2731,7 +2731,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     return handcuffsGroup;
   }
 
-  function updateCustomPoliceAndCuffPose(dt, customPose, customTargetWorld, horizSpeed = 0) {
+  const _cuffRestL = new THREE.Vector3();
+  const _cuffRestR = new THREE.Vector3();
+  const _cuffBeltPos = new THREE.Vector3();
+
+  function updateCustomPoliceAndCuffPose(dt, customPose, customTargetWorld, horizSpeed = 0, customPoseProgress = 0) {
     const hcGroup = ensureHandcuffsProp();
     if (!customPose || !root.visible || !state.loaded) {
       hcGroup.visible = false;
@@ -2779,80 +2783,161 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     }
 
     if (customPose === 'handcuffing') {
-      hcGroup.visible = false;
-      if (spine2Bone && leftArm && leftForeArm && leftHand && rightArm && rightForeArm && rightHand) {
+      if (hipsBone && spineBone && spine2Bone && leftArm && leftForeArm && leftHand && rightArm && rightForeArm && rightHand) {
+        const t = Math.max(0, customPoseProgress || 0);
+        const cuffingPhase = t < 1.85;
+        // Apply torso & head lean FIRST before reading world positions & solving IK so hands stay locked onto target!
+        const spineLean = cuffingPhase ? 0.12 : 0.05;
+        const headLookDown = cuffingPhase ? 0.28 : 0.10;
+        applyWorldBoneDelta(spineBone, restSpineQ, h, spineLean, 0, 0);
+        applyWorldBoneDelta(neckBone, restNeckQ, h, headLookDown * 0.45, 0, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, headLookDown, 0, 0);
+        root.updateMatrixWorld(true);
+
+        hipsBone.getWorldPosition(_cuffHips);
         spine2Bone.getWorldPosition(_cuffChest);
         if (customTargetWorld) {
           _cuffMid.copy(customTargetWorld);
         } else {
-          _cuffMid.copy(_cuffChest).addScaledVector(ikFwd, 0.42);
-          _cuffMid.y -= 0.14;
+          _cuffMid.copy(_cuffHips).addScaledVector(ikFwd, 0.26);
+          _cuffMid.y -= 0.02;
         }
-        ikTarget.copy(_cuffMid).addScaledVector(ikRight, 0.07);
-        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.16).addScaledVector(ikRight, 0.34);
-        ikPole.y -= 0.14;
+
+        // Duty belt holster on right hip
+        _cuffBeltPos.copy(_cuffHips)
+          .addScaledVector(ikRight, -0.21)
+          .addScaledVector(ikFwd, 0.03);
+        _cuffBeltPos.y -= 0.03;
+
+        // Left hand: grips suspect's left wrist during cuffing, then holds suspect's left upper arm/shoulder firmly
+        if (t < 1.85) {
+          ikTarget.copy(_cuffMid).addScaledVector(ikRight, 0.075);
+          ikTarget.y += 0.02;
+        } else {
+          const holdBlend = THREE.MathUtils.clamp((t - 1.85) / 0.35, 0, 1);
+          ikTarget.copy(_cuffMid).addScaledVector(ikRight, THREE.MathUtils.lerp(0.075, 0.16, holdBlend));
+          ikTarget.y += THREE.MathUtils.lerp(0.02, 0.34, holdBlend);
+          ikTarget.addScaledVector(ikFwd, THREE.MathUtils.lerp(0, 0.04, holdBlend));
+        }
+        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.04).addScaledVector(ikRight, 0.34);
+        ikPole.y -= 0.16;
         solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole, true);
 
-        ikTarget.copy(_cuffMid).addScaledVector(ikRight, -0.07);
-        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.16).addScaledVector(ikRight, -0.34);
-        ikPole.y -= 0.14;
+        // Right hand: unholsters handcuffs from belt (0..0.38s) -> brings to suspect's wrists (0.38..0.85s) -> ratchets lock (0.85..1.85s) -> holds chain
+        if (t < 0.38) {
+          const u = THREE.MathUtils.clamp(t / 0.38, 0, 1);
+          rightHand.getWorldPosition(_cuffRestR);
+          ikTarget.lerpVectors(_cuffRestR, _cuffBeltPos, u * (2 - u));
+        } else if (t < 0.85) {
+          const u = THREE.MathUtils.clamp((t - 0.38) / 0.47, 0, 1);
+          const smoothU = u * u * (3 - 2 * u);
+          ikTarget.copy(_cuffMid).addScaledVector(ikRight, -0.055);
+          ikTarget.lerpVectors(_cuffBeltPos, ikTarget, smoothU);
+        } else if (t < 1.85) {
+          const ratchet = Math.sin((t - 0.85) * 16.0) * 0.022;
+          ikTarget.copy(_cuffMid).addScaledVector(ikRight, -0.045 + ratchet);
+          ikTarget.y += Math.cos((t - 0.85) * 16.0) * 0.015;
+        } else {
+          ikTarget.copy(_cuffMid).addScaledVector(ikRight, -0.02);
+          ikTarget.y += 0.01;
+        }
+        ikPole.copy(_cuffChest).addScaledVector(ikFwd, 0.02).addScaledVector(ikRight, -0.35);
+        ikPole.y -= 0.16;
         solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
+        applyClenchedFingersOnly();
 
-        applyWorldBoneDelta(spineBone, restSpineQ, h, 0.15, 0, 0);
-        applyWorldBoneDelta(headBone, restHeadQ, h, 0.18, 0, 0);
+        // Show handcuffs in officer's right hand while bringing from belt before snapping onto player's wrists at 0.85s
+        if (t >= 0.32 && t < 0.85) {
+          root.updateMatrixWorld(true);
+          rightHand.getWorldPosition(_cuffWristR);
+          root.worldToLocal(_cuffWristR);
+          cuffLeftRing.position.copy(_cuffWristR);
+          cuffRightRing.position.copy(_cuffWristR).addScaledVector(_cuffZAxis, 0.05);
+          for (let i = 0; i < cuffChainMeshes.length; i++) {
+            cuffChainMeshes[i].position.lerpVectors(cuffLeftRing.position, cuffRightRing.position, (i + 1) / (cuffChainMeshes.length + 1));
+          }
+          hcGroup.visible = true;
+        } else {
+          hcGroup.visible = false;
+        }
+      } else {
+        hcGroup.visible = false;
       }
       return;
     }
 
     if (customPose === 'handcuffed') {
-      if (hipsBone && spine2Bone && leftArm && leftForeArm && leftHand && rightArm && rightForeArm && rightHand) {
+      if (hipsBone && spineBone && spine2Bone && leftArm && leftForeArm && leftHand && rightArm && rightForeArm && rightHand) {
+        const t = Math.max(0, customPoseProgress || 0);
+        const sweepBlend = THREE.MathUtils.clamp(t / 0.52, 0, 1);
+        const smoothSweep = sweepBlend * sweepBlend * (3 - 2 * sweepBlend);
+
+        // Apply restrained forward torso & bowed head lean FIRST before IK!
+        applyWorldBoneDelta(spineBone, restSpineQ, h, 0.14 * smoothSweep, 0, 0);
+        applyWorldBoneDelta(neckBone, restNeckQ, h, 0.14 * smoothSweep, 0, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, 0.22 * smoothSweep, 0, 0);
+        root.updateMatrixWorld(true);
+
+        leftHand.getWorldPosition(_cuffRestL);
+        rightHand.getWorldPosition(_cuffRestR);
         hipsBone.getWorldPosition(_cuffHips);
         spine2Bone.getWorldPosition(_cuffChest);
 
         // Lock BOTH hands straight behind the lower back/buttocks ("dui hat soja pachar oikhane")
         const cuffCenter = _cuffMid.copy(_cuffHips)
-          .addScaledVector(ikFwd, -0.22);
-        cuffCenter.y -= 0.03;
+          .addScaledVector(ikFwd, -0.19);
+        cuffCenter.y -= 0.04;
 
-        ikTarget.copy(cuffCenter).addScaledVector(ikRight, 0.06);
+        ikTarget.copy(cuffCenter).addScaledVector(ikRight, 0.054);
+        if (smoothSweep < 0.999) {
+          // Arc outward around hips so hands never clip through waist while sweeping behind back
+          _cuffRestL.addScaledVector(ikRight, Math.sin(smoothSweep * Math.PI) * 0.14);
+          ikTarget.lerpVectors(_cuffRestL, ikTarget, smoothSweep);
+        }
         ikPole.copy(_cuffChest).addScaledVector(ikFwd, -0.26).addScaledVector(ikRight, 0.28);
         ikPole.y -= 0.08;
         solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole, true);
 
-        ikTarget.copy(cuffCenter).addScaledVector(ikRight, -0.06);
+        ikTarget.copy(cuffCenter).addScaledVector(ikRight, -0.054);
+        if (smoothSweep < 0.999) {
+          _cuffRestR.addScaledVector(ikRight, -Math.sin(smoothSweep * Math.PI) * 0.14);
+          ikTarget.lerpVectors(_cuffRestR, ikTarget, smoothSweep);
+        }
         ikPole.copy(_cuffChest).addScaledVector(ikFwd, -0.26).addScaledVector(ikRight, -0.28);
         ikPole.y -= 0.08;
         solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
 
         applyClenchedFingersOnly();
-        applyWorldBoneDelta(neckBone, restNeckQ, h, 0.14, 0, 0);
-        applyWorldBoneDelta(headBone, restHeadQ, h, 0.22, 0, 0);
 
-        // Snap chrome 3D handcuffs cleanly onto actual LeftHand & RightHand world positions behind the back
-        root.updateMatrixWorld(true);
-        leftHand.getWorldPosition(_cuffWristL);
-        rightHand.getWorldPosition(_cuffWristR);
-        root.worldToLocal(_cuffWristL);
-        root.worldToLocal(_cuffWristR);
+        // Snap chrome 3D handcuffs cleanly onto actual LeftHand & RightHand world positions once officer brings cuffs at t >= 0.85s
+        if (t >= 0.85) {
+          root.updateMatrixWorld(true);
+          leftHand.getWorldPosition(_cuffWristL);
+          rightHand.getWorldPosition(_cuffWristR);
+          root.worldToLocal(_cuffWristL);
+          root.worldToLocal(_cuffWristR);
 
-        cuffLeftRing.position.copy(_cuffWristL);
-        cuffRightRing.position.copy(_cuffWristR);
+          cuffLeftRing.position.copy(_cuffWristL);
+          cuffRightRing.position.copy(_cuffWristR);
 
-        _cuffSpan.subVectors(_cuffWristR, _cuffWristL);
-        const spanLen = Math.max(0.01, _cuffSpan.length());
-        _cuffSpan.multiplyScalar(1 / spanLen);
-        _cuffRotQ.setFromUnitVectors(_cuffUp, _cuffSpan);
-        cuffLeftRing.quaternion.copy(_cuffRotQ);
-        cuffRightRing.quaternion.copy(_cuffRotQ);
+          _cuffSpan.subVectors(_cuffWristR, _cuffWristL);
+          const spanLen = Math.max(0.01, _cuffSpan.length());
+          _cuffSpan.multiplyScalar(1 / spanLen);
+          _cuffRotQ.setFromUnitVectors(_cuffUp, _cuffSpan);
+          cuffLeftRing.quaternion.copy(_cuffRotQ);
+          cuffRightRing.quaternion.copy(_cuffRotQ);
 
-        for (let i = 0; i < cuffChainMeshes.length; i++) {
-          const frac = (i + 1) / (cuffChainMeshes.length + 1);
-          const link = cuffChainMeshes[i];
-          link.position.lerpVectors(_cuffWristL, _cuffWristR, frac);
-          link.quaternion.setFromUnitVectors(_cuffZAxis, _cuffSpan);
-          if (i % 2 === 1) link.rotateZ(Math.PI * 0.5);
+          for (let i = 0; i < cuffChainMeshes.length; i++) {
+            const frac = (i + 1) / (cuffChainMeshes.length + 1);
+            const link = cuffChainMeshes[i];
+            link.position.lerpVectors(_cuffWristL, _cuffWristR, frac);
+            link.quaternion.setFromUnitVectors(_cuffZAxis, _cuffSpan);
+            if (i % 2 === 1) link.rotateZ(Math.PI * 0.5);
+          }
+          hcGroup.visible = true;
+        } else {
+          hcGroup.visible = false;
         }
-        hcGroup.visible = true;
       } else {
         hcGroup.visible = false;
       }
@@ -2890,6 +2975,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     customClip = null,
     customPose = null,
     customTargetWorld = null,
+    customPoseProgress = 0,
   }) {
     const rawDt = Number.isFinite(delta) ? delta : 0.016;
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
@@ -3370,7 +3456,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       // keep existing vehicle branch untouched
     }
 
-    updateCustomPoliceAndCuffPose(dt, customPose, customTargetWorld, horizSpeed);
+    updateCustomPoliceAndCuffPose(dt, customPose, customTargetWorld, horizSpeed, customPoseProgress);
 
     if (root.visible) {
       applyProceduralHeadAndFace(dt, Boolean(isRidingRickshaw || isRidingBike || isDrivingCar || isVehicleAnim || phoneAnimActive || customPose));

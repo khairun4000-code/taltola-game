@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { createPlayerCharacter } from './character.js';
 import { CAR_FLEET_CONFIGS, createDrivableCar } from './car.js';
 
-// Two active KMP Police Checkpoints:
+// Three active KMP Police Checkpoints:
 // 1. Inside City: Khulna New Market Front Gate Intersection
-// 2. Highway: Zero Point -> Rupsha Bridge Expressway right before ascending Rupsha Bridge ramp
+// 2. Highway (Rupsha Bridge Approach): North/Opposite carriageway (z < 759.8) before ascending Rupsha Bridge
+// 3. Highway (Before Zero Point): South/Opposite carriageway (z > 770.0) approaching Zero Point
 const CHECKPOINT_SPECS = [
   {
     id: 'new_market',
@@ -23,24 +24,47 @@ const CHECKPOINT_SPECS = [
     stopRadius: 21,
     enterBubbleRadius: 24,
     fleeRadius: 26,
+    sameSide: () => true,
   },
   {
     id: 'rupsha_highway',
-    labelBn: 'রূপসা ব্রিজ হাইওয়ে চেকপোস্ট (জিরো পয়েন্ট রোড)',
-    checkpointPos: { x: 978.0, z: 763.8 },
-    carHome: { x: 984.2, z: 764.8, heading: -1.55 },
-    officerHome: { x: 978.2, z: 767.2, heading: -1.55 },
-    roadCenterPos: { x: 974.6, z: 763.5 },
+    labelBn: 'রূপসা ব্রিজ হাইওয়ে চেকপোস্ট',
+    checkpointPos: { x: 966.0, z: 755.2 },
+    carHome: { x: 974.5, z: 752.6, heading: -1.55 },
+    officerHome: { x: 968.5, z: 752.8, heading: -1.55 },
+    roadCenterPos: { x: 965.5, z: 755.2 },
     cones: [
-      [974.2, 766.8],
-      [974.2, 761.6],
+      [963.2, 752.4],
+      [963.2, 757.8],
     ],
-    signPos: [975.8, 767.8, -1.55],
-    detectRadius: 84,
+    signPos: [965.2, 751.8, -1.55],
+    detectRadius: 86,
     alertRadius: 52,
     stopRadius: 24,
     enterBubbleRadius: 28,
-    fleeRadius: 31,
+    fleeRadius: 32,
+    // Strictly stays on North carriageway (z <= 759.8) — NEVER crosses the brick median to opposite side!
+    sameSide: (_px, pz) => pz <= 759.8,
+  },
+  {
+    id: 'zero_point_highway',
+    labelBn: 'জিরো পয়েন্ট হাইওয়ে পুলিশ চেকপোস্ট',
+    checkpointPos: { x: -1053.0, z: 774.6 },
+    carHome: { x: -1061.5, z: 777.2, heading: 1.57 },
+    officerHome: { x: -1055.5, z: 777.0, heading: 1.57 },
+    roadCenterPos: { x: -1052.5, z: 774.6 },
+    cones: [
+      [-1050.2, 777.4],
+      [-1050.2, 772.0],
+    ],
+    signPos: [-1052.2, 778.0, 1.57],
+    detectRadius: 86,
+    alertRadius: 52,
+    stopRadius: 24,
+    enterBubbleRadius: 28,
+    fleeRadius: 32,
+    // Strictly stays on South carriageway (z >= 770.0) — NEVER crosses the brick median to opposite side!
+    sameSide: (_px, pz) => pz >= 770.0,
   },
 ];
 
@@ -88,39 +112,55 @@ function createPoliceAudio() {
     osc.stop(now + 0.30);
   }
 
-  function playHandcuffClick() {
+  function playHandcuffRatchet() {
     const ac = getCtx();
     if (!ac) return;
     const now = ac.currentTime;
-    for (const offset of [0.0, 0.16, 0.34]) {
+    // Crisp multi-tooth steel handcuff ratchet & lock clicks
+    const clicks = [0.0, 0.07, 0.14, 0.28, 0.36, 0.52];
+    for (let i = 0; i < clicks.length; i++) {
+      const offset = clicks[i];
       const osc = ac.createOscillator();
       const gain = ac.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(1950 + offset * 600, now + offset);
-      osc.frequency.exponentialRampToValueAtTime(480, now + offset + 0.06);
-      gain.gain.setValueAtTime(0.16, now + offset);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.07);
+      osc.type = i === clicks.length - 1 ? 'square' : 'triangle';
+      osc.frequency.setValueAtTime(2350 + (i % 3) * 320, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(620, now + offset + 0.045);
+      gain.gain.setValueAtTime(0.14, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.055);
       osc.connect(gain).connect(ac.destination);
       osc.start(now + offset);
-      osc.stop(now + offset + 0.075);
+      osc.stop(now + offset + 0.06);
     }
   }
 
-  function playBustedSting() {
+  function playRadioSquawkAndSting() {
     const ac = getCtx();
     if (!ac) return;
     const now = ac.currentTime;
-    for (const f of [110, 146.83, 196]) {
+    // Police radio PTT beep
+    const beep = ac.createOscillator();
+    const bGain = ac.createGain();
+    beep.type = 'sine';
+    beep.frequency.setValueAtTime(1580, now);
+    beep.frequency.setValueAtTime(1240, now + 0.06);
+    bGain.gain.setValueAtTime(0.065, now);
+    bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    beep.connect(bGain).connect(ac.destination);
+    beep.start(now);
+    beep.stop(now + 0.15);
+
+    // Deep dramatic BUSTED bass chord
+    for (const f of [98, 146.83, 196]) {
       const osc = ac.createOscillator();
       const gain = ac.createGain();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(f, now);
-      osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 1.25);
-      gain.gain.setValueAtTime(0.075, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
+      osc.frequency.setValueAtTime(f, now + 0.08);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.74, now + 1.35);
+      gain.gain.setValueAtTime(0.07, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
       osc.connect(gain).connect(ac.destination);
-      osc.start(now);
-      osc.stop(now + 1.32);
+      osc.start(now + 0.08);
+      osc.stop(now + 1.42);
     }
   }
 
@@ -142,7 +182,7 @@ function createPoliceAudio() {
     }
   }
 
-  return { playWhistle, playHandcuffClick, playBustedSting, playClearChime };
+  return { playWhistle, playHandcuffRatchet, playRadioSquawkAndSting, playClearChime };
 }
 
 function createTrafficConeMesh() {
@@ -300,15 +340,18 @@ export function createPoliceChaseSystem({
   const units = CHECKPOINT_SPECS.map(createPostUnit);
 
   const state = {
-    phase: 'patrol', // 'patrol' | 'chasing' | 'evading' | 'busted'
+    phase: 'patrol', // 'patrol' | 'chasing' | 'evading' | 'intercept_block' | 'busted'
     wantedStars: 0,
     activeUnitId: null,
     boardingTimer: 0,
     chaseElapsed: 0,
-    pinDownTimer: 0,
+    interceptTimer: 0,
     outOfSightTimer: 0,
     evadeTimer: 0,
     bustedTimer: 0,
+    cuffProgress: 0,
+    officerReadyBehind: false,
+    ratchetSoundPlayed: false,
     bustedStage: 'none',
     stuckTimer: 0,
     stuckReverseTimer: 0,
@@ -319,11 +362,15 @@ export function createPoliceChaseSystem({
     bannerCleared: false,
     sightRayTimer: 0,
     lastSightClear: true,
-    bustedCamAngle: 0.45,
+    bustedCamAngle: 0,
+    bustedLockedFacing: 0,
     playerTrail: [],
     avoidBias: 0,
     whiskerTimer: 0,
     playerTargetWristWorld: new THREE.Vector3(),
+    camSmoothPos: new THREE.Vector3(),
+    camSmoothLook: new THREE.Vector3(),
+    camInitialized: false,
     checkpointPositions: CHECKPOINT_SPECS.map((s) => ({ id: s.id, labelBn: s.labelBn, ...s.checkpointPos })),
   };
 
@@ -332,6 +379,8 @@ export function createPoliceChaseSystem({
   const _rayFrom = new THREE.Vector3();
   const _rayTo = new THREE.Vector3();
   const _rayDir = new THREE.Vector3();
+  const _wristL = new THREE.Vector3();
+  const _wristR = new THREE.Vector3();
   let occluderMeshesCache = null;
 
   function collectOccluderMeshes() {
@@ -405,7 +454,6 @@ export function createPoliceChaseSystem({
       const hits = _raycaster.intersectObjects(occluders, false);
       if (hits.length > 0 && hits[0].distance < probeRange) {
         const weight = (probeRange - hits[0].distance) / probeRange;
-        // Turn away from the blocked side; if dead center (offset === 0) nudge left or right
         if (Math.abs(offset) < 0.05) {
           bias += state.stuckSign * 0.75 * weight;
         } else {
@@ -489,10 +537,14 @@ export function createPoliceChaseSystem({
     activeUnit = null;
     state.boardingTimer = 0;
     state.chaseElapsed = 0;
-    state.pinDownTimer = 0;
+    state.interceptTimer = 0;
     state.outOfSightTimer = 0;
     state.evadeTimer = 0;
     state.bustedTimer = 0;
+    state.cuffProgress = 0;
+    state.officerReadyBehind = false;
+    state.ratchetSoundPlayed = false;
+    state.camInitialized = false;
     state.bustedStage = 'none';
     state.stuckTimer = 0;
     state.stuckReverseTimer = 0;
@@ -508,15 +560,15 @@ export function createPoliceChaseSystem({
   }
 
   function startChase(unit, playerPos, reason = 'থামার সিগন্যাল অমান্য করেছ! ফরচুনার নিয়ে পুলিশ ধাওয়া করছে!') {
-    if (state.phase === 'chasing' || state.phase === 'busted') return;
+    if (state.phase === 'chasing' || state.phase === 'intercept_block' || state.phase === 'busted') return;
     activeUnit = unit || units[0];
     state.activeUnitId = activeUnit.spec.id;
     state.phase = 'chasing';
     state.wantedStars = Math.max(2, state.wantedStars);
     state.chaseElapsed = 0;
+    state.interceptTimer = 0;
     state.outOfSightTimer = 0;
     state.evadeTimer = 0;
-    state.pinDownTimer = 0;
     state.stuckTimer = 0;
     state.stuckReverseTimer = 0;
     state.avoidBias = 0;
@@ -534,7 +586,7 @@ export function createPoliceChaseSystem({
     );
     if (distToCar < 18) {
       activeUnit.officerInCar = false;
-      state.boardingTimer = 0.42;
+      state.boardingTimer = 0.35;
     } else {
       activeUnit.officerInCar = true;
       state.boardingTimer = 0;
@@ -547,39 +599,66 @@ export function createPoliceChaseSystem({
     syncHUD();
   }
 
-  function triggerBusted(unit, playerPos, playerCar, playerCharacter) {
+  function startFrontBlockIntercept(unit) {
+    if (state.phase === 'intercept_block' || state.phase === 'busted') return;
+    activeUnit = unit || activeUnit || units[0];
+    state.phase = 'intercept_block';
+    state.interceptTimer = 0;
+    state.bannerText = '';
+    activeUnit.patrolCar.pulsePoliceYelp?.(900);
+  }
+
+  function triggerBusted(unit, playerPos, playerCar, playerCharacter, fromCarBlock = false) {
     if (state.phase === 'busted') return;
     activeUnit = unit || activeUnit || units[0];
     state.activeUnitId = activeUnit.spec.id;
     state.phase = 'busted';
     state.bustedTimer = 0;
+    state.cuffProgress = 0;
     state.bustedStage = 'cuffing';
     state.bannerText = '';
-    state.pinDownTimer = 0;
-    activeUnit.officerInCar = false;
+    state.ratchetSoundPlayed = false;
+    state.camInitialized = false;
 
+    let facing = playerCharacter?.state?.facingYaw ?? 0;
     if (playerCar && playerCar.state.driving) {
+      facing = playerCar.state.heading;
+      // Park police Fortuner angled directly across the front of the player's car ("fast samne jeye daraya porbe")
+      if (fromCarBlock) {
+        const blockDist = (playerCar.state.halfLength || 2.3) + 2.45;
+        const bx = playerCar.state.pos.x + Math.sin(facing) * blockDist;
+        const bz = playerCar.state.pos.z + Math.cos(facing) * blockDist;
+        const bGy = computeGroundHeight({ x: bx, y: 1.7, z: bz }) || playerCar.state.pos.y;
+        activeUnit.patrolCar.spawnAt?.(bx, bz, facing + 1.18, bGy);
+      }
       playerCar.exitCar(playerPos);
     }
+
     activeUnit.patrolCar.setAIControl?.({ throttle: 0, brake: 1, steerInput: 0, handbrake: true });
     activeUnit.patrolCar.exitAICar?.();
-    activeUnit.patrolCar.state.headlightsMode = 1;
+    activeUnit.patrolCar.state.speed = 0;
+    activeUnit.patrolCar.state.headlightsMode = 2;
     activeUnit.patrolCar.setPoliceSirenMode?.('lights');
 
-    // Place the police officer BEHIND the player facing the player's back to lock handcuffs behind glutes
     const py = computeGroundHeight(playerPos) || 0;
     playerPos.y = py + 1.68;
-    const facing = playerCharacter?.state?.facingYaw ?? 0;
-    const behindDist = 0.68;
-    activeUnit.officerX = playerPos.x - Math.sin(facing) * behindDist;
-    activeUnit.officerZ = playerPos.z - Math.cos(facing) * behindDist;
-    activeUnit.officerY = (computeGroundHeight({ x: activeUnit.officerX, y: 1.7, z: activeUnit.officerZ }) || py) + 1.68;
-    activeUnit.officerYaw = facing;
-    activeUnit.officerSpeed = 0;
-    // Frame rear 3/4 view so player's hands behind backside + handcuffs + officer behind them are clearly visible
-    state.bustedCamAngle = facing + Math.PI + 0.56;
+    state.bustedLockedFacing = facing;
 
-    audio.playHandcuffClick();
+    if (activeUnit.officerInCar || fromCarBlock) {
+      // Officer hops out of the blocking Fortuner door and sprints closely behind the player!
+      activeUnit.officerInCar = false;
+      const carH = activeUnit.patrolCar.state.heading;
+      activeUnit.officerX = activeUnit.patrolCar.state.pos.x - Math.cos(carH) * 1.35;
+      activeUnit.officerZ = activeUnit.patrolCar.state.pos.z + Math.sin(carH) * 1.35;
+      state.officerReadyBehind = false;
+    } else {
+      activeUnit.officerInCar = false;
+      state.officerReadyBehind = false;
+    }
+
+    activeUnit.officerY = (computeGroundHeight({ x: activeUnit.officerX, y: 1.7, z: activeUnit.officerZ }) || py) + 1.68;
+    activeUnit.officerYaw = Math.atan2(playerPos.x - activeUnit.officerX, playerPos.z - activeUnit.officerZ);
+    state.bustedCamAngle = facing + Math.PI + 0.62;
     syncHUD();
   }
 
@@ -597,7 +676,6 @@ export function createPoliceChaseSystem({
     const cz = unit.patrolCar.state.pos.z;
     const distDirect = Math.hypot(px - cx, pz - cz);
 
-    // Prune reached breadcrumbs
     while (state.playerTrail.length > 0) {
       const wp = state.playerTrail[0];
       if (Math.hypot(wp.x - cx, wp.z - cz) < 11.5) {
@@ -607,7 +685,7 @@ export function createPoliceChaseSystem({
       }
     }
 
-    if (distDirect <= 30 && hasClearSight(cx, cz, px, pz)) {
+    if (distDirect <= 32 && hasClearSight(cx, cz, px, pz)) {
       return { x: px, z: pz, distToPlayer: distDirect };
     }
     if (state.playerTrail.length > 0) {
@@ -642,9 +720,9 @@ export function createPoliceChaseSystem({
 
     if (distToPlayer > 6.5 && absSpd < 1.1) {
       state.stuckTimer += dt;
-      if (state.stuckTimer > 0.95) {
+      if (state.stuckTimer > 0.85) {
         state.stuckTimer = 0;
-        state.stuckReverseTimer = 0.72;
+        state.stuckReverseTimer = 0.68;
         state.stuckSign = angleDiff >= 0 ? 1 : -1;
         return;
       }
@@ -670,14 +748,11 @@ export function createPoliceChaseSystem({
     let brake = 0;
 
     if (sharpTurn && absSpd > 14) {
-      throttle = 0.45;
-      brake = 0.25;
-    } else if (distToPlayer < 4.5 && absSpd > 9.0) {
+      throttle = 0.48;
+      brake = 0.22;
+    } else if (distToPlayer < 4.2 && absSpd > 9.5) {
       throttle = 0;
-      brake = 0.78;
-    } else if (distToPlayer < 2.8) {
-      throttle = 0;
-      brake = 1.0;
+      brake = 0.75;
     }
 
     car.setAIControl?.({
@@ -694,6 +769,7 @@ export function createPoliceChaseSystem({
     const { spec } = unit;
     const distHome = Math.hypot(px - spec.checkpointPos.x, pz - spec.checkpointPos.z);
     const distOfficer = Math.hypot(px - unit.officerX, pz - unit.officerZ);
+    const onMySide = spec.sameSide ? spec.sameSide(px, pz) : true;
 
     let officerPose = null;
     let officerEmote = null;
@@ -702,7 +778,7 @@ export function createPoliceChaseSystem({
       const dx = tx - unit.officerX;
       const dz = tz - unit.officerZ;
       const d = Math.hypot(dx, dz);
-      if (d > 0.28) {
+      if (d > 0.26) {
         const step = Math.min(d, moveSpd * dt);
         unit.officerX += (dx / d) * step;
         unit.officerZ += (dz / d) * step;
@@ -731,10 +807,10 @@ export function createPoliceChaseSystem({
       }
     } else if (unit.patrolCar.state.driving) {
       startChase(unit, playerPos, 'পুলিশের ফরচুনার গাড়ি নেওয়ার চেষ্টা! ধাওয়া শুরু!');
-    } else if (distHome <= spec.detectRadius) {
-      // Far away approach: officer WALKS to middle of road holding one hand high waving player to pull over!
+    } else if (onMySide && distHome <= spec.detectRadius) {
+      // Player approaching on THIS officer's side of the road -> walk only to middle of THIS lane, never crossing median!
       const aimYaw = Math.atan2(px - unit.officerX, pz - unit.officerZ);
-      moveOfficerToward(spec.roadCenterPos.x, spec.roadCenterPos.z, 2.45, aimYaw);
+      moveOfficerToward(spec.roadCenterPos.x, spec.roadCenterPos.z, 2.55, aimYaw);
       officerPose = 'stop_signal';
 
       if (!unit.whistlePlayedForStop && distHome <= spec.alertRadius) {
@@ -780,18 +856,19 @@ export function createPoliceChaseSystem({
         }
       }
     } else {
+      // Player far away OR on opposite side of divided highway median -> stay on own roadside, never cross!
       unit.enteredStopBubble = false;
       unit.stopHoldTimer = 0;
       unit.blowPastTimer = 0;
       unit.whistlePlayedForStop = false;
       unit.bannerText = '';
-      moveOfficerToward(spec.officerHome.x, spec.officerHome.z, 2.0, spec.officerHome.heading);
+      moveOfficerToward(spec.officerHome.x, spec.officerHome.z, 2.1, spec.officerHome.heading);
     }
 
     return { officerPose, officerEmote, distHome };
   }
 
-  function syncUnitActorMesh(unit, dt, officerPose, officerEmote, officerTargetWorld) {
+  function syncUnitActorMesh(unit, dt, officerPose, officerEmote, officerTargetWorld, poseProgress = 0) {
     const offGround = computeGroundHeight({ x: unit.officerX, y: 1.7, z: unit.officerZ }) || 0;
     unit.officerY = offGround + 1.68;
     unit.officerPos.set(unit.officerX, unit.officerY, unit.officerZ);
@@ -802,15 +879,16 @@ export function createPoliceChaseSystem({
       position: unit.officerPos,
       yaw: unit.officerYaw + Math.PI,
       speed: unit.officerSpeed,
-      maxSpeed: 6.8,
+      maxSpeed: 7.5,
       grounded: true,
-      isSprinting: unit.officerSpeed > 4.8,
+      isSprinting: unit.officerSpeed > 4.6,
       moveDirX: Math.sin(unit.officerYaw),
       moveDirZ: Math.cos(unit.officerYaw),
       inStudio: false,
       hideMesh: Boolean(unit.officerInCar),
       customPose: officerPose,
       customTargetWorld: officerTargetWorld,
+      customPoseProgress: poseProgress,
     });
   }
 
@@ -852,19 +930,73 @@ export function createPoliceChaseSystem({
     for (const unit of units) {
       const dHome = Math.hypot(px - unit.spec.checkpointPos.x, pz - unit.spec.checkpointPos.z);
       const dCar = Math.hypot(px - unit.patrolCar.state.pos.x, pz - unit.patrolCar.state.pos.z);
-      if (dHome < 185 || dCar < 185 || unit === activeUnit) {
+      if (dHome < 190 || dCar < 190 || unit === activeUnit) {
         unit.patrolCar.ensureLoaded?.();
       }
     }
 
+    // Fast Front-Block Maneuver when chasing a stuck/stopped vehicle (NO timeout!)
+    if (state.phase === 'intercept_block' && activeUnit) {
+      const unit = activeUnit;
+      state.interceptTimer += dt;
+      const pHeading = playerCar ? playerCar.state.heading : (playerCharacter?.state?.facingYaw ?? 0);
+      const frontBlockX = px + Math.sin(pHeading) * 4.6;
+      const frontBlockZ = pz + Math.cos(pHeading) * 4.6;
+      const dBlock = Math.hypot(frontBlockX - unit.patrolCar.state.pos.x, frontBlockZ - unit.patrolCar.state.pos.z);
+
+      // If player suddenly breaks free at high speed before Fortuner reaches front, resume chase seamlessly
+      if (Math.abs(playerSpeed) > 7.5 && dBlock > 8.0) {
+        state.phase = 'chasing';
+      } else if (dBlock <= 4.2 || state.interceptTimer >= 0.48) {
+        triggerBusted(unit, playerPos, playerCar, playerCharacter, true);
+        return;
+      } else {
+        drivePursuitFortuner(unit, dt, frontBlockX, frontBlockZ, dBlock, false);
+        unit.officerX = unit.patrolCar.state.pos.x;
+        unit.officerZ = unit.patrolCar.state.pos.z;
+        unit.officerYaw = unit.patrolCar.state.heading;
+      }
+
+      for (const u of units) {
+        syncUnitActorMesh(u, dt, null, null, null, 0);
+      }
+      syncHUD();
+      return;
+    }
+
+    // Professional Close-Behind Handcuffing & BUSTED Scene
     if (state.phase === 'busted' && activeUnit) {
       const unit = activeUnit;
       state.bustedTimer += dt;
       const py = computeGroundHeight(playerPos) || 0;
       playerPos.y = py + 1.68;
 
-      const facing = playerCharacter?.state?.facingYaw ?? unit.officerYaw;
+      const facing = state.bustedLockedFacing;
+      // Exact flush close position right behind the player's back ("akdom closely pichone", 0.41m!)
+      const closeBehindDist = 0.41;
+      const targetOffX = playerPos.x - Math.sin(facing) * closeBehindDist;
+      const targetOffZ = playerPos.z - Math.cos(facing) * closeBehindDist;
+      const dToBehind = Math.hypot(targetOffX - unit.officerX, targetOffZ - unit.officerZ);
+
+      if (!state.officerReadyBehind && dToBehind > 0.06 && state.bustedTimer < 0.75) {
+        // Officer sprints fast right up behind the player's back!
+        const runSpd = 8.4;
+        const step = Math.min(dToBehind, runSpd * dt);
+        unit.officerX += ((targetOffX - unit.officerX) / dToBehind) * step;
+        unit.officerZ += ((targetOffZ - unit.officerZ) / dToBehind) * step;
+        unit.officerYaw = Math.atan2(targetOffX - unit.officerX, targetOffZ - unit.officerZ);
+        unit.officerSpeed = runSpd;
+      } else {
+        state.officerReadyBehind = true;
+        unit.officerX = targetOffX;
+        unit.officerZ = targetOffZ;
+        unit.officerYaw = facing;
+        unit.officerSpeed = 0;
+        state.cuffProgress += dt;
+      }
+
       if (playerCharacter) {
+        playerCharacter.state.facingYaw = facing;
         playerCharacter.update(dt, {
           position: playerPos,
           yaw: facing + Math.PI,
@@ -873,53 +1005,66 @@ export function createPoliceChaseSystem({
           inStudio: false,
           hideMesh: false,
           customPose: 'handcuffed',
+          customPoseProgress: state.officerReadyBehind ? (0.35 + state.cuffProgress) : (state.bustedTimer * 0.7),
         });
       }
 
-      // Target the player's actual wrists behind lower back / buttocks!
-      const wristTarget = state.playerTargetWristWorld.set(
-        playerPos.x - Math.sin(facing) * 0.24,
-        py + 0.90,
-        playerPos.z - Math.cos(facing) * 0.24,
-      );
-
-      let officerPose = null;
-      let officerTargetWorld = null;
-      if (state.bustedTimer < 1.55) {
-        state.bustedStage = 'cuffing';
-        officerPose = 'handcuffing';
-        officerTargetWorld = wristTarget;
+      // Read exact live world midpoint of player's LeftHand & RightHand behind their buttocks!
+      const gotL = playerCharacter?.getBoneWorldPosition?.('LeftHand', _wristL);
+      const gotR = playerCharacter?.getBoneWorldPosition?.('RightHand', _wristR);
+      if (gotL && gotR) {
+        state.playerTargetWristWorld.lerpVectors(_wristL, _wristR, 0.5);
       } else {
-        if (state.bustedStage !== 'banner') {
-          state.bustedStage = 'banner';
-          audio.playBustedSting();
-        }
-        officerPose = 'handcuffing';
-        officerTargetWorld = wristTarget;
+        state.playerTargetWristWorld.set(
+          playerPos.x - Math.sin(facing) * 0.20,
+          py + 0.89,
+          playerPos.z - Math.cos(facing) * 0.20,
+        );
       }
 
+      if (state.officerReadyBehind && state.cuffProgress >= 0.78 && !state.ratchetSoundPlayed) {
+        state.ratchetSoundPlayed = true;
+        audio.playHandcuffRatchet();
+      }
+
+      if (state.officerReadyBehind && state.cuffProgress >= 1.55 && state.bustedStage !== 'banner') {
+        state.bustedStage = 'banner';
+        audio.playRadioSquawkAndSting();
+      }
+
+      // Smooth professional rear-3/4 close-up dolly framing wrists, steel cuffs, officer behind, & strobing Fortuner!
       if (camera) {
-        state.bustedCamAngle += dt * 0.24;
-        const midX = (playerPos.x + unit.officerX) * 0.5;
-        const midZ = (playerPos.z + unit.officerZ) * 0.5;
-        const camDist = 2.85;
-        camera.position.set(
-          midX + Math.sin(state.bustedCamAngle) * camDist,
-          py + 1.38,
-          midZ + Math.cos(state.bustedCamAngle) * camDist,
-        );
-        camera.lookAt(midX, py + 0.96, midZ);
+        state.bustedCamAngle += dt * 0.16;
+        const dollyT = THREE.MathUtils.clamp(state.bustedTimer / 3.8, 0, 1);
+        const camDist = THREE.MathUtils.lerp(1.78, 2.38, dollyT * (2 - dollyT));
+        const focusX = (playerPos.x + unit.officerX) * 0.5;
+        const focusZ = (playerPos.z + unit.officerZ) * 0.5;
+        const desiredCamX = focusX + Math.sin(state.bustedCamAngle) * camDist;
+        const desiredCamY = py + THREE.MathUtils.lerp(1.14, 1.32, dollyT);
+        const desiredCamZ = focusZ + Math.cos(state.bustedCamAngle) * camDist;
+
+        if (!state.camInitialized) {
+          state.camInitialized = true;
+          state.camSmoothPos.set(desiredCamX, desiredCamY, desiredCamZ);
+          state.camSmoothLook.set(focusX, py + 0.96, focusZ);
+        } else {
+          state.camSmoothPos.lerp(_rayFrom.set(desiredCamX, desiredCamY, desiredCamZ), Math.min(1, dt * 8.5));
+          state.camSmoothLook.lerp(_rayTo.set(focusX, py + 0.96, focusZ), Math.min(1, dt * 10.0));
+        }
+        camera.position.copy(state.camSmoothPos);
+        camera.lookAt(state.camSmoothLook);
       }
 
       for (const u of units) {
         if (u === unit) {
-          syncUnitActorMesh(u, dt, officerPose, null, officerTargetWorld);
+          const offPose = state.officerReadyBehind ? 'handcuffing' : null;
+          syncUnitActorMesh(u, dt, offPose, null, state.playerTargetWristWorld, state.cuffProgress);
         } else {
-          syncUnitActorMesh(u, dt, null, null, null);
+          syncUnitActorMesh(u, dt, null, null, null, 0);
         }
       }
 
-      if (state.bustedTimer >= 4.8) {
+      if (state.officerReadyBehind && state.cuffProgress >= 3.8) {
         const bustedAtUnit = unit;
         resetCheckpointPatrol();
         onBustedRespawn?.(bustedAtUnit.spec.id);
@@ -944,13 +1089,13 @@ export function createPoliceChaseSystem({
         const doorZ = unit.patrolCar.state.pos.z + Math.sin(unit.patrolCar.state.heading) * 1.1;
         const dDoor = Math.hypot(doorX - unit.officerX, doorZ - unit.officerZ);
         if (dDoor > 0.35) {
-          const step = Math.min(dDoor, 8.6 * dt);
+          const step = Math.min(dDoor, 9.2 * dt);
           const dirX = (doorX - unit.officerX) / dDoor;
           const dirZ = (doorZ - unit.officerZ) / dDoor;
           unit.officerX += dirX * step;
           unit.officerZ += dirZ * step;
           unit.officerYaw = Math.atan2(dirX, dirZ);
-          unit.officerSpeed = 7.4;
+          unit.officerSpeed = 8.0;
         }
         if (state.boardingTimer <= 0 || dDoor <= 0.55) {
           state.boardingTimer = 0;
@@ -958,20 +1103,20 @@ export function createPoliceChaseSystem({
           unit.patrolCar.enterAICar?.();
           unit.patrolCar.setPoliceSirenMode?.('wail');
         }
-      } else if (!unit.officerInCar) {
+      } else if (!state.officerInCar) {
         const dx = px - unit.officerX;
         const dz = pz - unit.officerZ;
         const dFoot = Math.hypot(dx, dz);
-        if (playerCar && dFoot > 12.0) {
+        if (playerCar && dFoot > 11.0) {
           unit.officerInCar = true;
           unit.patrolCar.enterAICar?.();
           unit.patrolCar.setPoliceSirenMode?.('wail');
-        } else if (dFoot <= 1.9 && !playerCar) {
-          triggerBusted(unit, playerPos, playerCar, playerCharacter);
+        } else if (dFoot <= 1.75 && !playerCar) {
+          triggerBusted(unit, playerPos, playerCar, playerCharacter, false);
           return;
         } else {
-          const runSpd = 7.4;
-          const move = Math.min(Math.max(0, dFoot - 1.1), runSpd * dt);
+          const runSpd = 8.2;
+          const move = Math.min(Math.max(0, dFoot - 0.8), runSpd * dt);
           if (dFoot > 0.1) {
             unit.officerX += (dx / dFoot) * move;
             unit.officerZ += (dz / dFoot) * move;
@@ -992,32 +1137,39 @@ export function createPoliceChaseSystem({
           const pursuitTgt = pickPursuitTarget(unit, px, pz);
           drivePursuitFortuner(unit, dt, pursuitTgt.x, pursuitTgt.z, pursuitTgt.distToPlayer, false);
 
-          if (!playerCar && distPlayerToCar <= 8.2 && Math.abs(unit.patrolCar.state.speed) < 11.0) {
+          // Instant arrest with NO timeout if player is on foot nearby OR player's vehicle gets stuck/stopped!
+          if (!playerCar && distPlayerToCar <= 9.5) {
             unit.officerInCar = false;
             unit.patrolCar.setAIControl?.({ throttle: 0, brake: 1, steerInput: 0, handbrake: true });
             unit.patrolCar.exitAICar?.();
             unit.patrolCar.setPoliceSirenMode?.('lights');
-            unit.officerX = unit.patrolCar.state.pos.x - Math.cos(unit.patrolCar.state.heading) * 1.45;
-            unit.officerZ = unit.patrolCar.state.pos.z + Math.sin(unit.patrolCar.state.heading) * 1.45;
-          } else if (playerCar && distPlayerToCar <= 7.5 && Math.abs(playerSpeed) <= 4.8) {
-            state.pinDownTimer += dt;
-            state.bannerCleared = false;
-            state.bannerText = `⚠️ পুলিশ গাড়ি আটকে দিয়েছে! পালাও (${Math.min(100, Math.round((state.pinDownTimer / 1.1) * 100))}%)`;
-            if (state.pinDownTimer >= 1.1) {
-              triggerBusted(unit, playerPos, playerCar, playerCharacter);
-              return;
-            }
-          } else {
-            state.pinDownTimer = Math.max(0, state.pinDownTimer - dt * 1.6);
-            state.bannerText = '';
+            unit.officerX = unit.patrolCar.state.pos.x - Math.cos(unit.patrolCar.state.heading) * 1.4;
+            unit.officerZ = unit.patrolCar.state.pos.z + Math.sin(unit.patrolCar.state.heading) * 1.4;
+          } else if (
+            playerCar
+            && state.chaseElapsed > 1.2
+            && (
+              (distPlayerToCar <= 16.5 && Math.abs(playerSpeed) <= 3.2)
+              || (distPlayerToCar <= 6.8 && Math.abs(playerSpeed) <= 5.4)
+            )
+          ) {
+            // Player got stuck/stopped! Immediately surge in front, block, & handcuff (NO timeout!)
+            startFrontBlockIntercept(unit);
+            return;
           }
         } else {
-          drivePursuitFortuner(unit, dt, state.lastKnownX, state.lastKnownZ, Math.hypot(state.lastKnownX - unit.patrolCar.state.pos.x, state.lastKnownZ - unit.patrolCar.state.pos.z), true);
+          drivePursuitFortuner(
+            unit,
+            dt,
+            state.lastKnownX,
+            state.lastKnownZ,
+            Math.hypot(state.lastKnownX - unit.patrolCar.state.pos.x, state.lastKnownZ - unit.patrolCar.state.pos.z),
+            true,
+          );
           state.bannerText = '';
         }
       }
 
-      // Long-range pursuit persistence -> only starts blinking/evading once genuinely disappeared far away
       if (state.phase === 'chasing' || state.phase === 'evading') {
         const policeRefX = unit.officerInCar ? unit.patrolCar.state.pos.x : unit.officerX;
         const policeRefZ = unit.officerInCar ? unit.patrolCar.state.pos.z : unit.officerZ;
@@ -1052,24 +1204,24 @@ export function createPoliceChaseSystem({
 
       for (const u of units) {
         if (u === unit) {
-          syncUnitActorMesh(u, dt, null, null, null);
+          syncUnitActorMesh(u, dt, null, null, null, 0);
         } else {
           const idleRes = updateStationaryCheckpointUnit(u, dt, px, pz, playerPos, playerSpeed);
-          syncUnitActorMesh(u, dt, idleRes.officerPose, idleRes.officerEmote, null);
+          syncUnitActorMesh(u, dt, idleRes.officerPose, idleRes.officerEmote, null, 0);
         }
       }
       syncHUD();
       return;
     }
 
-    // Patrol / stationary phase: both New Market & Highway checkpoints watch incoming traffic
+    // Patrol / stationary phase across all 3 checkpoints
     let bestBannerText = '';
     let bestBannerCleared = false;
     let bestBannerDist = Infinity;
 
     for (const u of units) {
       const res = updateStationaryCheckpointUnit(u, dt, px, pz, playerPos, playerSpeed);
-      syncUnitActorMesh(u, dt, res.officerPose, res.officerEmote, null);
+      syncUnitActorMesh(u, dt, res.officerPose, res.officerEmote, null, 0);
       if (state.phase !== 'patrol') return;
       if (u.bannerText && res.distHome < bestBannerDist) {
         bestBannerDist = res.distHome;
@@ -1084,7 +1236,7 @@ export function createPoliceChaseSystem({
   }
 
   function isPlayerLocked() {
-    return state.phase === 'busted';
+    return state.phase === 'busted' || state.phase === 'intercept_block';
   }
 
   return {
