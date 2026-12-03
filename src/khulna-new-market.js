@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStaticMeshes } from './scene-utils.js';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { attachDerivedPBRMaps, createUnifiedDryAsphaltTexture } from './aaa-shaders.js';
 
@@ -85,7 +86,7 @@ export function buildKhulnaNewMarketAndHubs(parent, renderer = null) {
   whiteRing.position.y = 0.028;
   shibGroup.add(whiteRing);
 
-  function registerGLBHub({ name, url, x, z, rotY, visDist = 360, colliders = [], disks = [], groundBoxes = [] }) {
+  function registerGLBHub({ name, url, x, z, rotY, visDist = 360, colRange = 48, colliders = [], disks = [], groundBoxes = [] }) {
     const grp = new THREE.Group();
     grp.name = name;
     grp.position.set(x, 0, z);
@@ -102,6 +103,7 @@ export function buildKhulnaNewMarketAndHubs(parent, renderer = null) {
       hd: c.hd,
       cosY,
       sinY,
+      minY: c.minY ?? -1.0,
       topY: c.topY ?? 24.0,
     }));
 
@@ -110,6 +112,7 @@ export function buildKhulnaNewMarketAndHubs(parent, renderer = null) {
       x,
       z,
       visDistSq: visDist * visDist,
+      colRange,
       group: grp,
       loaded: false,
       loading: false,
@@ -133,6 +136,7 @@ export function buildKhulnaNewMarketAndHubs(parent, renderer = null) {
         const model = gltf.scene;
         model.traverse((obj) => {
           if (!obj.isMesh) return;
+          const n = obj.name || '';
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           let isEmissiveOrGlass = false;
           for (const m of mats) {
@@ -145,10 +149,21 @@ export function buildKhulnaNewMarketAndHubs(parent, renderer = null) {
               emissiveMats.push(m);
             }
           }
-          obj.castShadow = !isEmissiveOrGlass;
+          const isFlatGroundOrSmallProp = (
+            n.includes('Forecourt_And_Plazas')
+            || n.includes('Sidewalks_Curbs')
+            || n.includes('Utility_Poles')
+          );
+          obj.castShadow = !isEmissiveOrGlass && !isFlatGroundOrSmallProp;
           obj.receiveShadow = true;
         });
         hub.group.add(model);
+        try {
+          model.updateMatrixWorld(true);
+          mergeStaticMeshes(model);
+        } catch (err) {
+          console.warn(`[KhulnaNewMarket] Static batching fallback for ${hub.name}:`, err);
+        }
       },
       undefined,
       (err) => {
@@ -158,25 +173,84 @@ export function buildKhulnaNewMarketAndHubs(parent, renderer = null) {
     );
   }
 
-  // 1. Khulna New Market (-885, -1068, front +Y -> -Z rotated PI -> faces +Z toward Shib Bari Plaza!)
+  // 1. Khulna New Market 1:1 District (-885, -1082, rotY = 0 exact match to curated world roads!)
+  // Includes KDA New Market w/ 3D zig-zag folded roof, 4 open gates, inner blocks & courtyard,
+  // Baitun Noor Jame Masjid + minaret, Eden Plaza (Aarong), Kacha Bazar & all surrounding blocks.
   registerGLBHub({
     name: 'KhulnaNewMarket_3D',
     url: './assets/khulna_new_market.glb',
     x: -885,
-    z: -1068,
-    rotY: Math.PI,
-    visDist: 440,
+    z: -1082,
+    rotY: 0,
+    visDist: 490,
+    colRange: 155,
     colliders: [
-      { lx: -16.0, lz: -19.5, hw: 10.0, hd: 4.1, topY: 9.0 },  // South Wing West (central gate lx=-5..+5 stays open!)
-      { lx: 16.0, lz: -19.5, hw: 10.0, hd: 4.1, topY: 9.0 },   // South Wing East
-      { lx: 0.0, lz: 19.5, hw: 23.2, hd: 4.2, topY: 9.0 },     // North Wing
-      { lx: -25.0, lz: 0.0, hw: 4.2, hd: 17.5, topY: 9.0 },    // East Wing (rotated PI)
-      { lx: 25.0, lz: 0.0, hw: 4.2, hd: 17.5, topY: 9.0 },     // West Wing
-      { lx: 0.0, lz: 1.5, hw: 8.3, hd: 5.6, topY: 7.5 },       // Central Inner Courtyard Pavilion
-      { lx: -35.5, lz: 14.5, hw: 5.9, hd: 7.1, topY: 19.0 },   // Baitun Noor Jame Masjid & Minaret
+      // Outer Market Perimeter (Gate portals -4.4..+4.4 stay OPEN on 1F; inner 2F shop wall starts at +-36.4 / +-42.4!)
+      { lx: -26.95, lz: 40.0, hw: 22.55, hd: 3.6, topY: 9.0 },   // South Wing West (Gate 1 open)
+      { lx: 26.95, lz: 40.0, hw: 22.55, hd: 3.6, topY: 9.0 },    // South Wing East
+      { lx: -26.95, lz: -40.0, hw: 22.55, hd: 3.6, topY: 9.0 },  // North Wing West (Gate 3 open)
+      { lx: 26.95, lz: -40.0, hw: 22.55, hd: 3.6, topY: 9.0 },   // North Wing East
+      { lx: -46.0, lz: -22.0, hw: 3.6, hd: 17.6, topY: 9.0 },    // West Wing North (Gate 2 open)
+      { lx: -46.0, lz: 22.0, hw: 3.6, hd: 17.6, topY: 9.0 },     // West Wing South
+      { lx: 46.0, lz: -22.0, hw: 3.6, hd: 17.6, topY: 9.0 },     // East Wing North (Gate 4 open)
+      { lx: 46.0, lz: 22.0, hw: 3.6, hd: 17.6, topY: 9.0 },      // East Wing South
+      // 2F Gate Overhead Breeze-Block Bridges (open underneath on 1F 0..3.5m; solid wall behind 2F gallery at 3.5..9.0m!)
+      { lx: 0.0, lz: 40.0, hw: 4.5, hd: 3.6, minY: 3.4, topY: 9.0 },
+      { lx: 0.0, lz: -40.0, hw: 4.5, hd: 3.6, minY: 3.4, topY: 9.0 },
+      { lx: -46.0, lz: 0.0, hw: 3.6, hd: 4.5, minY: 3.4, topY: 9.0 },
+      { lx: 46.0, lz: 0.0, hw: 3.6, hd: 4.5, minY: 3.4, topY: 9.0 },
+      // 2F Inner Balcony Railings (keeps player from walking off 2nd floor, leaving stair landings +-18.8..22.8 OPEN!)
+      { lx: 0.0, lz: 32.65, hw: 18.4, hd: 0.18, minY: 3.2, topY: 5.0 },
+      { lx: -28.6, lz: 32.65, hw: 5.8, hd: 0.18, minY: 3.2, topY: 5.0 },
+      { lx: 28.6, lz: 32.65, hw: 5.8, hd: 0.18, minY: 3.2, topY: 5.0 },
+      { lx: 0.0, lz: -32.65, hw: 18.4, hd: 0.18, minY: 3.2, topY: 5.0 },
+      { lx: -28.6, lz: -32.65, hw: 5.8, hd: 0.18, minY: 3.2, topY: 5.0 },
+      { lx: 28.6, lz: -32.65, hw: 5.8, hd: 0.18, minY: 3.2, topY: 5.0 },
+      { lx: -38.65, lz: 0.0, hw: 0.18, hd: 28.0, minY: 3.2, topY: 5.0 },
+      { lx: 38.65, lz: 0.0, hw: 0.18, hd: 28.0, minY: 3.2, topY: 5.0 },
+      // Staircase high-end under-clearance on 1F (above 1.8m stairs only blocks ground floor, letting 2F climbers pass!)
+      { lx: 18.2, lz: 31.8, hw: 2.2, hd: 1.4, minY: -0.5, topY: 1.85 },
+      { lx: -18.2, lz: 31.8, hw: 2.2, hd: 1.4, minY: -0.5, topY: 1.85 },
+      { lx: 18.2, lz: -31.8, hw: 2.2, hd: 1.4, minY: -0.5, topY: 1.85 },
+      { lx: -18.2, lz: -31.8, hw: 2.2, hd: 1.4, minY: -0.5, topY: 1.85 },
+      // 4 Inner 1-Story Quadrant Market Blocks (walkable cross-aisles & ring corridor remain OPEN!)
+      { lx: -15.5, lz: -12.5, hw: 7.9, hd: 5.4, topY: 4.6 },
+      { lx: 15.5, lz: -12.5, hw: 7.9, hd: 5.4, topY: 4.6 },
+      { lx: -15.5, lz: 12.5, hw: 7.9, hd: 5.4, topY: 4.6 },
+      { lx: 15.5, lz: 12.5, hw: 7.9, hd: 5.4, topY: 4.6 },
+      // Central Courtyard Botanical Garden Bed & Corner Planters
+      { lx: 0.0, lz: 0.0, hw: 3.85, hd: 3.45, topY: 1.6 },
+      { lx: 0.0, lz: 4.6, hw: 2.4, hd: 0.25, topY: 2.2 },
+      // Baitun Noor Jame Masjid Complex & Octagonal Minaret
+      { lx: 111.5, lz: 30.0, hw: 13.6, hd: 14.5, topY: 24.0 },
+      { lx: 98.5, lz: 13.5, hw: 2.5, hd: 2.5, topY: 32.0 },
+      // West Across KDA Approach Rd (Eden Plaza Aarong Khulna, Safe 'N' Save, Mixed-Use Plazas)
+      { lx: -105.0, lz: 10.0, hw: 9.1, hd: 13.1, topY: 20.0 },
+      { lx: -105.0, lz: 42.0, hw: 8.8, hd: 11.1, topY: 18.0 },
+      { lx: -105.0, lz: -24.0, hw: 8.6, hd: 10.1, topY: 15.0 },
+      { lx: -105.0, lz: -56.0, hw: 8.3, hd: 9.1, topY: 11.5 },
+      // South Plazas Across New Market Rd South (4Cheez, SW Block, SE Sapphire Plaza)
+      { lx: -31.0, lz: 100.0, hw: 10.6, hd: 8.1, topY: 18.0 },
+      { lx: -57.0, lz: 100.0, hw: 9.1, hd: 7.8, topY: 15.0 },
+      { lx: -121.0, lz: 108.0, hw: 10.1, hd: 7.8, topY: 12.0 },
+      { lx: 23.0, lz: 100.0, hw: 10.1, hd: 7.8, topY: 22.0 },
+      // East Upper Jessore Rd Skyline Towers, Sundarban Courier & Teletalk
+      { lx: 117.0, lz: -14.0, hw: 9.6, hd: 10.1, topY: 32.0 },
+      { lx: 121.0, lz: -50.0, hw: 9.1, hd: 10.1, topY: 28.0 },
+      { lx: 115.0, lz: -84.0, hw: 8.1, hd: 10.1, topY: 12.0 },
+      { lx: 117.0, lz: 70.0, hw: 7.6, hd: 9.1, topY: 15.0 },
+      // North Kacha Bazar & Boyra Road Commercial Row
+      { lx: 0.0, lz: -63.0, hw: 46.5, hd: 10.5, topY: 4.5 },
+      { lx: -51.0, lz: -108.0, hw: 11.1, hd: 7.6, topY: 8.0 },
+      { lx: 0.0, lz: -108.0, hw: 13.1, hd: 7.8, topY: 15.0 },
+      { lx: 51.0, lz: -108.0, hw: 11.1, hd: 7.8, topY: 18.0 },
+    ],
+    disks: [
+      { cx: -964.0, cz: -1012.0, r: 5.55 }, // New Market SW Roundabout Island
     ],
     groundBoxes: [
-      { minX: -928, maxX: -846, minZ: -1104, maxZ: -1034, y: 0.14 },
+      { minX: -956, maxX: -817, minZ: -1132, maxZ: -1019, y: 0.14 }, // Forecourt + New Market Courtyard
+      { minX: -803, maxX: -757, minZ: -1072, maxZ: -1026, y: 0.16 }, // Baitun Noor Hex-Paver Plaza
     ],
   });
 
@@ -427,31 +501,97 @@ export function buildKhulnaNewMarketAndHubs(parent, renderer = null) {
     for (let i = 0; i < hubs.length; i++) {
       const h = hubs[i];
       if (!h.group.visible) continue;
-      if (Math.abs(pos.x - h.x) > 45 || Math.abs(pos.z - h.z) > 45) continue;
+      const rng = h.colRange || 48;
+      if (Math.abs(pos.x - h.x) > rng || Math.abs(pos.z - h.z) > rng) continue;
       for (let j = 0; j < h.colliders.length; j++) {
         const c = h.colliders[j];
-        if (footY < c.topY) resolveCircleOBB(pos, radius, c.cx, c.cz, c.hw, c.hd, c.cosY, c.sinY);
+        if (footY >= c.minY && footY < c.topY) {
+          resolveCircleOBB(pos, radius, c.cx, c.cz, c.hw, c.hd, c.cosY, c.sinY);
+        }
       }
       for (let j = 0; j < h.disks.length; j++) {
         const d = h.disks[j];
         if (footY < 4.0) resolveCircleDisk(pos, radius, d.cx, d.cz, d.r);
+      }
+      // Keep 2F corner balcony walkers cleanly inside curved 4-corner railings & away from inner 2F shop curve!
+      if (h.name === 'KhulnaNewMarket_3D' && footY > 3.1 && footY < 4.9) {
+        const lx = pos.x - h.x;
+        const lz = pos.z - h.z;
+        const ax = Math.abs(lx);
+        const az = Math.abs(lz);
+        if (ax > 34.0 && az > 28.0) {
+          const dx = ax - 34.0;
+          const dz = az - 28.0;
+          const d = Math.hypot(dx, dz);
+          const minR = 5.05 + radius;
+          const maxR = 7.45 - radius;
+          if (d > 1e-4 && d < minR) {
+            const nx = (lx >= 0 ? 1 : -1) * (dx / d);
+            const nz = (lz >= 0 ? 1 : -1) * (dz / d);
+            pos.x = (lx >= 0 ? h.x + 34.0 : h.x - 34.0) + nx * minR;
+            pos.z = (lz >= 0 ? h.z + 28.0 : h.z - 28.0) + nz * minR;
+          } else if (d > maxR && d < 12.0) {
+            const nx = (lx >= 0 ? 1 : -1) * (dx / d);
+            const nz = (lz >= 0 ? 1 : -1) * (dz / d);
+            pos.x = (lx >= 0 ? h.x + 34.0 : h.x - 34.0) + nx * maxR;
+            pos.z = (lz >= 0 ? h.z + 28.0 : h.z - 28.0) + nz * maxR;
+          }
+        }
       }
     }
   }
 
   function getGroundHeight(pos) {
     if (!pos) return 0;
+    const footY = typeof pos.y === 'number' ? pos.y - 1.68 : 0.0;
+    const maxStep = 0.72;
+    let bestY = 0;
+
+    // Khulna New Market Walkable 4 Staircases + Continuous 2nd-Floor Gallery Ring + Baitun Noor Steps!
+    const nmLx = pos.x - (-885.0);
+    const nmLz = pos.z - (-1082.0);
+    if (Math.abs(nmLx) <= 135 && Math.abs(nmLz) <= 125) {
+      const tryNM = (yVal) => {
+        if (yVal <= footY + maxStep && yVal > bestY) bestY = yVal;
+      };
+      // 1) 4 Wide Tiled Staircases (|lx| in [10..20], |lz| in [30.3..33.3]) rising 0.14m -> 3.70m!
+      if (Math.abs(nmLx) >= 9.6 && Math.abs(nmLx) <= 20.4 && Math.abs(nmLz) >= 30.25 && Math.abs(nmLz) <= 33.35) {
+        const t = THREE.MathUtils.clamp((Math.abs(nmLx) - 10.0) / 10.0, 0, 1);
+        tryNM(0.14 + t * 3.56);
+      }
+      // 2) Staircase Top Landing Bridges (|lx| in [19.8..23.0], |lz| in [30.2..35.8])
+      if (Math.abs(nmLx) >= 19.6 && Math.abs(nmLx) <= 23.2 && Math.abs(nmLz) >= 30.25 && Math.abs(nmLz) <= 35.8) {
+        tryNM(3.70);
+      }
+      // 3) Continuous Walkable 2nd-Floor Ring Gallery Deck (y = 3.70m around all 4 straight wings + 4 rounded corners!)
+      const onSNGallery = Math.abs(nmLx) <= 34.4 && Math.abs(nmLz) >= 32.55 && Math.abs(nmLz) <= 37.2;
+      const onWEGallery = Math.abs(nmLz) <= 28.4 && Math.abs(nmLx) >= 38.55 && Math.abs(nmLx) <= 43.2;
+      let onCornerGallery = false;
+      if (Math.abs(nmLx) > 34.0 && Math.abs(nmLz) > 28.0) {
+        const rC = Math.hypot(Math.abs(nmLx) - 34.0, Math.abs(nmLz) - 28.0);
+        if (rC >= 4.55 && rC <= 8.95) onCornerGallery = true;
+      }
+      if (onSNGallery || onWEGallery || onCornerGallery) {
+        tryNM(3.70);
+      }
+      // 4) Baitun Noor Mosque Monumental West Entrance Staircase (lx in [91..98.2], lz in [21.5..39.5])
+      if (nmLx >= 91.0 && nmLx <= 98.4 && nmLz >= 21.5 && nmLz <= 39.5) {
+        const st = THREE.MathUtils.clamp((nmLx - 91.2) / 6.6, 0, 1);
+        tryNM(0.16 + st * 2.54);
+      }
+    }
+
     for (let i = 0; i < hubs.length; i++) {
       const h = hubs[i];
       if (!h.group.visible) continue;
       for (let j = 0; j < h.groundBoxes.length; j++) {
         const b = h.groundBoxes[j];
         if (pos.x >= b.minX && pos.x <= b.maxX && pos.z >= b.minZ && pos.z <= b.maxZ) {
-          return b.y;
+          if (b.y > bestY) bestY = b.y;
         }
       }
     }
-    return 0;
+    return bestY;
   }
 
   function setNightFactor(nf = 0) {

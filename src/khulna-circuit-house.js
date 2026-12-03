@@ -178,10 +178,8 @@ export function buildKhulnaCircuitHouse(parent, m, renderer = null, botanicalFol
         const model = gltf.scene;
         model.name = 'KhulnaCircuitHouse_GLB_Scene';
         model.updateMatrixWorld(true);
-        // Defer cross-city foliage cloning slightly so Circuit House GLB attach never stalls a riding frame!
-        setTimeout(() => {
-          botanicalFoliage?.ingestCircuitHouseGLB?.(model);
-        }, 65);
+        // Extract cross-city botanical tree/bush prototypes BEFORE dynamicRoot.attach() & mergeStaticMeshes() detach/merge them!
+        botanicalFoliage?.ingestCircuitHouseGLB?.(model);
 
         const dynamicRoot = new THREE.Group();
         dynamicRoot.name = 'KhulnaCircuitHouse_Dynamic';

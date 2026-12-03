@@ -19,6 +19,7 @@ import { createAliaPrincipalMic } from './alia-pa-mic.js';
 import { createGTACharacterSwitch } from './gta-character-switch.js';
 import { createSpecialAbilitySystem } from './special-abilities.js';
 import { createHealthSystem } from './health-system.js';
+import { createPoliceChaseSystem } from './police-chase.js';
 import { createAtmosphericSkyAndPMREM, TIME_OF_DAY_PRESETS } from './aaa-shaders.js';
 import { CAR_FLEET_CONFIGS, createDrivableCar, createDrivableCarFleet } from './car.js';
 import { buildBangladeshiGarage, GARAGE_WORLD_POS, GARAGE_FACING_YAW } from './bangla-garage.js';
@@ -486,6 +487,7 @@ let cars = [];
 const MAX_CHEAT_SPAWNED_VEHICLES = 4;
 const cheatSpawnedCars = [];
 let bmwCar;
+let policeChaseSystem = null;
 function getDrivingCar() {
   return cars.find((c) => c.state.driving) || null;
 }
@@ -552,6 +554,8 @@ const garageBikePartsGroupEl = document.querySelector('#garage-bike-parts-group'
 const garageBikePartTogglesEl = document.querySelector('#garage-bike-part-toggles');
 const garageForkRowEl = document.querySelector('#garage-fork-row');
 const garageBikeExhaustRowEl = document.querySelector('#garage-bike-exhaust-row');
+const garageBikeHeadlightRowEl = document.querySelector('#garage-bike-headlight-row');
+const garageBikeIndicatorRowEl = document.querySelector('#garage-bike-indicator-row');
 const garageCarPartsGroupEl = document.querySelector('#garage-car-parts-group');
 const garageCarPartTogglesEl = document.querySelector('#garage-car-part-toggles');
 const garageCarDoorsLabelEl = document.querySelector('#garage-car-doors-label');
@@ -588,6 +592,10 @@ const garagePlateOffsetYEl = document.querySelector('#garage-plate-offset-y');
 const garagePlateOffsetYValEl = document.querySelector('#garage-plate-offset-y-val');
 const garagePlateOffsetZEl = document.querySelector('#garage-plate-offset-z');
 const garagePlateOffsetZValEl = document.querySelector('#garage-plate-offset-z-val');
+const garagePlateSizeEl = document.querySelector('#garage-plate-size');
+const garagePlateSizeValEl = document.querySelector('#garage-plate-size-val');
+const garagePlateTextSizeEl = document.querySelector('#garage-plate-text-size');
+const garagePlateTextSizeValEl = document.querySelector('#garage-plate-text-size-val');
 let garagePlateDraft = null;
 let garagePlateActiveLine = 1;
 let garagePlateKbOpen = false;
@@ -754,13 +762,20 @@ function syncPlatePreviewBadge(spec) {
     garagePlateStatusBadgeEl.textContent = isBlank ? 'BLANK WHITE' : 'CUSTOM 3D';
   }
   if (garagePlatePreviewL1El && garagePlatePreviewL2El) {
+    const tScale = Math.max(0.6, Math.min(1.35, Number(spec.plateTextScale) || 1.0));
     if (isBlank) {
+      garagePlatePreviewL1El.style.fontSize = '';
+      garagePlatePreviewL2El.style.fontSize = '';
       garagePlatePreviewL1El.textContent = 'সাদা ব্ল্যাঙ্ক (ক্লিক করে লিখুন)';
       garagePlatePreviewL2El.textContent = 'নিজের নাম বা নম্বর বসান';
     } else if (l1 && l2) {
+      garagePlatePreviewL1El.style.fontSize = `${Math.round(16 * tScale)}px`;
+      garagePlatePreviewL2El.style.fontSize = `${Math.round(21 * tScale)}px`;
       garagePlatePreviewL1El.textContent = l1;
       garagePlatePreviewL2El.textContent = l2;
     } else {
+      garagePlatePreviewL1El.style.fontSize = '';
+      garagePlatePreviewL2El.style.fontSize = `${Math.round(21 * tScale)}px`;
       garagePlatePreviewL1El.textContent = '';
       garagePlatePreviewL2El.textContent = l1 || l2 || '';
     }
@@ -839,6 +854,18 @@ function syncGarageShopUI() {
     btn.classList.toggle('unavailable', !avail);
     btn.classList.toggle('active', avail && btn.dataset.bikeExhaust === (parts.exhaustMode || 'stock'));
   });
+  garageBikeHeadlightRowEl?.querySelectorAll('[data-bike-headlight]').forEach((btn) => {
+    const avail = caps.bikeHeadlightTint !== false;
+    btn.disabled = !avail;
+    btn.classList.toggle('unavailable', !avail);
+    btn.classList.toggle('active', avail && btn.dataset.bikeHeadlight === (parts.headlightFinish || 'stock'));
+  });
+  garageBikeIndicatorRowEl?.querySelectorAll('[data-bike-indicator]').forEach((btn) => {
+    const avail = caps.bikeIndicatorTint !== false;
+    btn.disabled = !avail;
+    btn.classList.toggle('unavailable', !avail);
+    btn.classList.toggle('active', avail && btn.dataset.bikeIndicator === (parts.indicatorFinish || 'stock'));
+  });
   if (garageCarDoorsLabelEl && garageCarDoorsRowEl) {
     garageCarDoorsLabelEl.classList.toggle('hidden', !st.hasDoors);
     garageCarDoorsRowEl.classList.toggle('hidden', !st.hasDoors);
@@ -899,6 +926,12 @@ function syncGarageShopUI() {
     garageBikeMountRowEl?.querySelectorAll('[data-bike-mount]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.bikeMount === (livePs.bikeMountMode || 'auto'));
     });
+    const sizeVal = Number.isFinite(livePs.bikePlateScale) ? livePs.bikePlateScale : 1.0;
+    if (garagePlateSizeEl && document.activeElement !== garagePlateSizeEl) garagePlateSizeEl.value = sizeVal.toFixed(2);
+    if (garagePlateSizeValEl) garagePlateSizeValEl.textContent = `${Math.round(sizeVal * 100)}%`;
+    const textSizeVal = Number.isFinite(livePs.plateTextScale) ? livePs.plateTextScale : 1.0;
+    if (garagePlateTextSizeEl && document.activeElement !== garagePlateTextSizeEl) garagePlateTextSizeEl.value = textSizeVal.toFixed(2);
+    if (garagePlateTextSizeValEl) garagePlateTextSizeValEl.textContent = `${Math.round(textSizeVal * 100)}%`;
     const resolvedDefTilt = st.bikeResolvedMountMode === 'tail_tidy' ? -32 : (st.bikeResolvedMountMode === 'swingarm' ? -13 : -18);
     const tiltVal = Number.isFinite(livePs.bikeTiltDeg) ? Math.round(livePs.bikeTiltDeg) : resolvedDefTilt;
     if (garagePlateTiltEl && document.activeElement !== garagePlateTiltEl) garagePlateTiltEl.value = String(tiltVal);
@@ -1087,6 +1120,22 @@ garageBikeExhaustRowEl?.addEventListener('click', (e) => {
   if (!garageShopCar.state?.isBike) focusGarageCam('rear');
   syncGarageShopUI();
 });
+garageBikeHeadlightRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-bike-headlight]');
+  if (!btn || btn.disabled || !garageShopCar) return;
+  garageShopCar.applyPartMods?.({ headlightFinish: btn.dataset.bikeHeadlight });
+  banglaGarage?.playUpgradeSfx?.();
+  focusGarageCam('front');
+  syncGarageShopUI();
+});
+garageBikeIndicatorRowEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-bike-indicator]');
+  if (!btn || btn.disabled || !garageShopCar) return;
+  garageShopCar.applyPartMods?.({ indicatorFinish: btn.dataset.bikeIndicator });
+  banglaGarage?.playUpgradeSfx?.();
+  focusGarageCam('threeQuarter');
+  syncGarageShopUI();
+});
 garageCarDoorsRowEl?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-car-doors]');
   if (!btn || !garageShopCar) return;
@@ -1132,6 +1181,9 @@ const commitLivePlateText = (draft) => {
   const hasText = Boolean(String(draft.line1 || '').trim() || String(draft.line2 || '').trim());
   draft.mode = hasText ? 'custom' : 'blank';
   if (!draft.theme || draft.theme === 'blank') draft.theme = 'brta_white';
+  const curPs = garageShopCar.getGarageModState?.()?.plateSpec;
+  if (curPs && Number.isFinite(curPs.plateTextScale)) draft.plateTextScale = curPs.plateTextScale;
+  if (curPs && Number.isFinite(curPs.bikePlateScale)) draft.bikePlateScale = curPs.bikePlateScale;
   garageShopCar.applyCustomPlate?.({
     mode: draft.mode,
     lang: draft.lang || 'bn',
@@ -1351,6 +1403,22 @@ garageBikeMountRowEl?.addEventListener('click', (e) => {
   syncGarageShopUI();
 });
 
+garagePlateSizeEl?.addEventListener('input', (e) => {
+  if (!garageShopCar) return;
+  const val = Number(e.target.value);
+  if (garagePlateDraft) garagePlateDraft.bikePlateScale = val;
+  garageShopCar.applyCustomPlate?.({ bikePlateScale: val });
+  focusGarageCam('plateRear');
+  syncGarageShopUI();
+});
+garagePlateTextSizeEl?.addEventListener('input', (e) => {
+  if (!garageShopCar) return;
+  const val = Number(e.target.value);
+  if (garagePlateDraft) garagePlateDraft.plateTextScale = val;
+  garageShopCar.applyCustomPlate?.({ plateTextScale: val });
+  focusGarageCam('plateRear');
+  syncGarageShopUI();
+});
 garagePlateTiltEl?.addEventListener('input', (e) => {
   if (!garageShopCar) return;
   garageShopCar.applyCustomPlate?.({ bikeTiltDeg: Number(e.target.value) });
@@ -1371,7 +1439,18 @@ garagePlateOffsetZEl?.addEventListener('input', (e) => {
 });
 garageBikeSetupResetBtn?.addEventListener('click', () => {
   if (!garageShopCar) return;
-  garageShopCar.applyCustomPlate?.({ bikeMountMode: 'auto', bikeTiltDeg: null, bikeOffsetY: 0, bikeOffsetZ: 0 });
+  if (garagePlateDraft) {
+    garagePlateDraft.bikePlateScale = 1.0;
+    garagePlateDraft.plateTextScale = 1.0;
+  }
+  garageShopCar.applyCustomPlate?.({
+    bikeMountMode: 'auto',
+    bikeTiltDeg: null,
+    bikeOffsetY: 0,
+    bikeOffsetZ: 0,
+    bikePlateScale: 1.0,
+    plateTextScale: 1.0,
+  });
   banglaGarage?.playRepairSfx?.();
   focusGarageCam('plateRear', true);
   syncGarageShopUI();
@@ -1688,6 +1767,8 @@ let lastResolvedCamMode = null;
 let ultraFastMode = isEarlySoftwareGpu && !urlForcedQuality;
 let softwareRendererDetected = isEarlySoftwareGpu;
 let lowFpsStreak = 0;
+let playStartedAt = 0;
+let lastVehicleSpawnAt = 0;
 let khulnaMapUI = null;
 let gtaPhoneUI = null;
 let aliaPrincipalMic = null;
@@ -2525,13 +2606,13 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
   const isWalkingMove = horizontalVelocity.lengthSq() > 0.01 || Math.abs(verticalVelocity) > 0.05;
   const isMovingNow = isActivelyDriving || isWalkingMove || forceDynamic;
 
-  const moveThresh = isActivelyDriving ? 0.001 : (quality === 'ultra' ? 0.25 : 0.45);
+  const moveThresh = isActivelyDriving ? 0.08 : (quality === 'ultra' ? 0.25 : 0.45);
   const anchorMoved = Math.abs(snapX - lastSunAnchorX) > moveThresh || Math.abs(snapZ - lastSunAnchorZ) > moveThresh;
   const shadowCadenceMs = isActivelyDriving
-    ? ((quality === 'ultra' || quality === 'high') ? 14 : (quality === 'medium' ? 24 : 40))
+    ? (quality === 'ultra' ? 24 : (quality === 'high' ? 32 : (quality === 'medium' ? 38 : 48)))
     : (isMovingNow
-      ? ((quality === 'ultra' || quality === 'high') ? 16 : (quality === 'medium' ? 32 : 85))
-      : (quality === 'ultra' ? 240 : (quality === 'high' ? 260 : (quality === 'medium' ? 300 : 99999))));
+      ? (quality === 'ultra' ? 28 : (quality === 'high' ? 32 : (quality === 'medium' ? 44 : 85)))
+      : (quality === 'ultra' ? 380 : (quality === 'high' ? 460 : (quality === 'medium' ? 540 : 99999))));
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
 
   if (lastShadowUpdateAt === 0 || (anchorMoved && elapsedSinceShadow >= shadowCadenceMs) || (isActivelyDriving && elapsedSinceShadow >= shadowCadenceMs)) {
@@ -2545,7 +2626,7 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
     return;
   }
 
-  const idleFoliageCadence = quality === 'low' ? 99999 : 200;
+  const idleFoliageCadence = quality === 'low' ? 99999 : 460;
   if ((forceDynamic && elapsedSinceShadow >= shadowCadenceMs) || elapsedSinceShadow >= idleFoliageCadence) {
     renderer.shadowMap.needsUpdate = true;
     lastShadowUpdateAt = nowPerf;
@@ -4458,33 +4539,80 @@ async function initialize() {
           oldest.destroy?.();
         }
       }
+      lastVehicleSpawnAt = performance.now();
+      lowFpsStreak = 0;
       controls.getHorizontalVectors(forwardVec, rightVec);
       const onRupshaBridgeDeck = playerPos.y > 2.2 && playerPos.x >= 1044 && playerPos.x <= 1788 && Math.abs(playerPos.z - 758.0) <= 18.0;
+      const isCompactThreeWheeler = Boolean(baseCfg.isRickshaw || baseCfg.isEasybike);
       const dist = onRupshaBridgeDeck
         ? (baseCfg.isBus ? 8.2 : (baseCfg.isTata2515 ? 7.2 : 4.8))
-        : (baseCfg.isRickshaw ? 3.8 : (baseCfg.isBus ? 6.8 : 5.6));
+        : (isCompactThreeWheeler ? 3.8 : (baseCfg.isBus ? 6.8 : 5.4));
       const sideStep = onRupshaBridgeDeck
         ? (baseCfg.isBus ? 3.4 : 2.6)
-        : (baseCfg.isRickshaw ? 2.4 : (baseCfg.isBus ? 13.0 : 5.8));
-      const minSpacing = baseCfg.isRickshaw ? 2.4 : (baseCfg.isBus ? 8.5 : 4.8);
+        : (isCompactThreeWheeler ? 2.4 : (baseCfg.isBus ? 13.0 : 5.2));
+      const minSpacing = isCompactThreeWheeler ? 2.4 : (baseCfg.isBus ? 8.5 : 4.8);
+      const tlx = playerPos.x - TALTOLA_HOUSE_OFFSET.x;
+      const tlz = playerPos.z - TALTOLA_HOUSE_OFFSET.z;
+      const insideTaltolaGateOrHouse = tlx >= 1.2 && tlx <= 16.5 && Math.abs(tlz) <= 8.5;
+      const vehCheckRad = Math.max(0.95, Math.min(2.2, (baseCfg.width || 1.85) * 0.48));
+      const isSpotClear = (cx, cz) => {
+        if (cheatSpawnedCars.some((c) => Math.hypot(c.state.pos.x - cx, c.state.pos.z - cz) < minSpacing)) return false;
+        const cLx = cx - TALTOLA_HOUSE_OFFSET.x;
+        const cLz = cz - TALTOLA_HOUSE_OFFSET.z;
+        if (cLx >= 2.0 && cLx <= 16.2 && Math.abs(cLz) <= 7.2) return false;
+        const probeY = Math.max(playerPos.y, EYE_HEIGHT, 1.8);
+        const testPos = new THREE.Vector3(cx, probeY, cz);
+        const footY = Math.max(-2.0, computeGroundHeight(testPos, true, 0));
+        testPos.y = footY + EYE_HEIGHT;
+        const bx0 = testPos.x;
+        const bz0 = testPos.z;
+        environment?.city?.applyCityCollisions?.(testPos, vehCheckRad, footY);
+        environment?.landmarks?.applyCollisions?.(testPos, vehCheckRad, footY);
+        environment?.corridors?.applyCollisions?.(testPos, vehCheckRad, footY);
+        return Math.hypot(testPos.x - bx0, testPos.z - bz0) < 0.22;
+      };
       let sx = playerPos.x + forwardVec.x * dist;
       let sz = playerPos.z + forwardVec.z * dist;
-      for (const slot of [0, 1, -1, 2, -2]) {
-        let candX = playerPos.x + forwardVec.x * dist + rightVec.x * sideStep * slot;
-        let candZ = playerPos.z + forwardVec.z * dist + rightVec.z * sideStep * slot;
-        if (onRupshaBridgeDeck) {
-          candX = THREE.MathUtils.clamp(candX, 1052.0, 1780.0);
-          const bridgeHalf = candX >= 1602.0 ? 11.2 : Math.max(2.2, 4.7 - (baseCfg.width || 1.85) * 0.48);
-          candZ = THREE.MathUtils.clamp(candZ, 758.0 - bridgeHalf, 758.0 + bridgeHalf);
-          // Step clear of center Toll Booth divider island around x=1612..1658
-          if (candX >= 1606.0 && candX <= 1662.0 && Math.abs(candZ - 758.0) < 1.35) {
-            candZ = 758.0 + (candZ >= 758.0 ? 2.4 : -2.4);
+      let foundOpenSpot = false;
+      if (insideTaltolaGateOrHouse) {
+        // Player summoned from inside Taltola House or behind closed Main Gate -> place cleanly on open street right outside!
+        for (const zOff of [0, 4.2, -4.2, 8.4, -8.4]) {
+          const candX = TALTOLA_HOUSE_OFFSET.x - 2.6;
+          const candZ = TALTOLA_HOUSE_OFFSET.z + zOff;
+          if (isSpotClear(candX, candZ)) {
+            sx = candX;
+            sz = candZ;
+            foundOpenSpot = true;
+            break;
           }
         }
-        if (!cheatSpawnedCars.some((c) => Math.hypot(c.state.pos.x - candX, c.state.pos.z - candZ) < minSpacing)) {
-          sx = candX;
-          sz = candZ;
-          break;
+      }
+      if (!foundOpenSpot) {
+        const candidateDirs = [
+          [forwardVec.x, forwardVec.z, dist],
+          [-forwardVec.x, -forwardVec.z, dist],
+          [rightVec.x, rightVec.z, dist],
+          [-rightVec.x, -rightVec.z, dist],
+        ];
+        outer: for (const [dxDir, dzDir, dDist] of candidateDirs) {
+          for (const slot of [0, 1, -1, 2, -2]) {
+            let candX = playerPos.x + dxDir * dDist + rightVec.x * sideStep * slot;
+            let candZ = playerPos.z + dzDir * dDist + rightVec.z * sideStep * slot;
+            if (onRupshaBridgeDeck) {
+              candX = THREE.MathUtils.clamp(candX, 1052.0, 1780.0);
+              const bridgeHalf = candX >= 1602.0 ? 11.2 : Math.max(2.2, 4.7 - (baseCfg.width || 1.85) * 0.48);
+              candZ = THREE.MathUtils.clamp(candZ, 758.0 - bridgeHalf, 758.0 + bridgeHalf);
+              if (candX >= 1606.0 && candX <= 1662.0 && Math.abs(candZ - 758.0) < 1.35) {
+                candZ = 758.0 + (candZ >= 758.0 ? 2.4 : -2.4);
+              }
+            }
+            if (isSpotClear(candX, candZ)) {
+              sx = candX;
+              sz = candZ;
+              foundOpenSpot = true;
+              break outer;
+            }
+          }
         }
       }
       if (onRupshaBridgeDeck) {
@@ -4494,20 +4622,29 @@ async function initialize() {
       }
       const heading = onRupshaBridgeDeck
         ? (forwardVec.x >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5)
-        : (Math.atan2(forwardVec.x, forwardVec.z) + Math.PI * 0.5);
+        : (insideTaltolaGateOrHouse ? 0.0 : (Math.atan2(forwardVec.x, forwardVec.z) + Math.PI * 0.5));
       const probeY = Math.max(playerPos.y, EYE_HEIGHT) + 1.8;
-      const spawnGroundY = Math.max(0, computeGroundHeight(new THREE.Vector3(sx, probeY, sz), true, 0));
+      const spawnGroundY = Math.max(-2.0, computeGroundHeight(new THREE.Vector3(sx, probeY, sz), true, 0));
       const spawnedCar = createDrivableCar(scene, undefined, {
         ...baseCfg,
         id: `${baseCfg.id}_spawn_${Date.now()}_${cheatSpawnedCars.length + 1}`,
         spawnPos: [sx, spawnGroundY, sz],
         spawnHeading: heading,
+        onLoaded: () => {
+          lastVehicleSpawnAt = performance.now();
+          lowFpsStreak = 0;
+          syncSceneVisibility(true);
+          syncCarHUD();
+          updateHUDPrompt();
+          gtaPhoneUI?.showToast?.(`✅ ${baseCfg.name} রেডি! কাছে গিয়ে [F] চাপো`);
+        },
       });
       spawnedCar.setQualityMode?.(quality);
       const vehicleEnv = skySystem?.getEnvTexture?.() || null;
       spawnedCar.setEnvironmentMap?.(vehicleEnv);
       cars.push(spawnedCar);
       cheatSpawnedCars.push(spawnedCar);
+      syncSceneVisibility(true);
       syncCarHUD();
       updateHUDPrompt();
       return { ok: true, replacedName, count: cheatSpawnedCars.length, max: MAX_CHEAT_SPAWNED_VEHICLES };
@@ -4708,22 +4845,35 @@ async function initialize() {
       updateHUDPrompt();
     },
   });
-  // Spawn starter bikes & bicycle right in front of Taltola House; all vehicles also spawn on demand via [P] iFruit Phone!
+  // Keep street in front of Taltola House clean at startup for max FPS; all vehicles spawn on demand via [P] iFruit Phone cheat codes!
   cars = [];
+  policeChaseSystem = createPoliceChaseSystem({
+    scene,
+    manager,
+    cars,
+    environment,
+    computeGroundHeight,
+    onToast: (msg) => gtaPhoneUI?.showToast?.(msg),
+    onBustedRespawn: (unitId) => {
+      const activeCar = getDrivingCar();
+      if (activeCar) {
+        activeCar.exitCar(playerPos);
+        syncCarHUD();
+      }
+      const targetLmId = unitId === 'zero_point_highway'
+        ? 'khulna_zero_point'
+        : unitId === 'rupsha_highway'
+          ? 'rupsha_expressway'
+          : 'khulna_new_market';
+      const safeLm = khulnaMapUI?.landmarks?.find((l) => l.id === targetLmId)
+        || khulnaMapUI?.landmarks?.find((l) => l.id === 'taltola_house')
+        || { id: 'taltola_house' };
+      warpToLandmark(safeLm, true);
+      gtaPhoneUI?.showToast?.('🔓 জরিমানা দিয়ে ছাড়া পেয়েছ — আবার সাবধানে চলো!');
+    },
+  });
   bmwCar = null;
-  const starterVehicleIds = [
-    'atlas_roadster_bicycle',
-    'bike_125cc',
-    'pulsar_150',
-    'honda_shadow_rs_2010',
-    'honda_concept_adventure',
-    'suzuki_gsxr_600',
-    'ktm_dirt_bike',
-    'bd_police_escort_suv',
-    'bd_police_white_suv',
-    'bd_police_prado_vip',
-    'bd_police_camry_vip',
-  ];
+  const starterVehicleIds = [];
   const vehicleEnvStartup = skySystem?.getEnvTexture?.() || null;
   for (const vid of starterVehicleIds) {
     const vCfg = CAR_FLEET_CONFIGS.find((c) => c.id === vid);
@@ -4822,6 +4972,7 @@ async function initialize() {
     get selectedCharacterId() { return selectedCharacterId; },
     bmwCar,
     cars,
+    get policeChaseSystem() { return policeChaseSystem; },
     getDrivingCar,
     toggleCarDriving,
     playerPos,
@@ -4856,6 +5007,40 @@ async function initialize() {
   loading.classList.add('complete');
   header?.classList.toggle('hidden', !inStudio);
   setTimeout(() => loading.classList.add('hidden'), 880);
+
+  // Non-blocking background GPU upload of all landmark/building textures (prevents teleport & approach hitches!)
+  if (typeof renderer.initTexture === 'function' && !softwareRendererDetected) {
+    const prewarmQueue = [];
+    const prewarmSeen = new Set();
+    scene.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const mList = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of mList) {
+        if (!mat) continue;
+        for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap, mat.alphaMap]) {
+          if (t && t.isTexture && !prewarmSeen.has(t)) {
+            prewarmSeen.add(t);
+            prewarmQueue.push(t);
+          }
+        }
+      }
+    });
+    let pwIdx = 0;
+    const warmNextBatch = () => {
+      if (document.hidden) {
+        setTimeout(warmNextBatch, 250);
+        return;
+      }
+      const end = Math.min(pwIdx + 2, prewarmQueue.length);
+      for (; pwIdx < end; pwIdx++) {
+        try { renderer.initTexture(prewarmQueue[pwIdx]); } catch {}
+      }
+      if (pwIdx < prewarmQueue.length) {
+        setTimeout(() => requestAnimationFrame(warmNextBatch), 24);
+      }
+    };
+    setTimeout(() => requestAnimationFrame(warmNextBatch), 1200);
+  }
 }
 
 function setStudioCameraPreset(preset) {
@@ -5192,8 +5377,8 @@ function syncSceneVisibility(force = false) {
     }
   }
   const parkedCarVisSq = (quality === 'ultra' ? (isDrivingNow ? 105 : 130) : (isDrivingNow ? 68 : 92)) ** 2;
-  const realShadowSq = (quality === 'ultra' ? 30 : (quality === 'high' ? 22 : 12)) ** 2;
-  const proxyShadowSq = (quality === 'ultra' ? 48 : (quality === 'high' ? 34 : 18)) ** 2;
+  const realShadowSq = (quality === 'ultra' ? 24 : (quality === 'high' ? 14 : 9)) ** 2;
+  const proxyShadowSq = (quality === 'ultra' ? 48 : (quality === 'high' ? 36 : 20)) ** 2;
   for (let i = 0; i < cars.length; i++) {
     const c = cars[i];
     if (!c) continue;
@@ -5201,7 +5386,9 @@ function syncSceneVisibility(force = false) {
     const dx = cPos.x - playerPos.x;
     const dz = cPos.z - playerPos.z;
     const dSq = dx * dx + dz * dz;
-    const wantVis = Boolean(c.state.driving) || c === garageShopCar || dSq < parkedCarVisSq;
+    const isCheatSpawn = cheatSpawnedCars.includes(c);
+    const visLimitSq = isCheatSpawn ? ((quality === 'low' ? 115 : 175) ** 2) : parkedCarVisSq;
+    const wantVis = Boolean(c.state.driving) || c === garageShopCar || dSq < visLimitSq;
     const wantCabinVis = Boolean(c.state.driving) || c === garageShopCar || dSq < (38 * 38);
     let shadowMode = false;
     if (c.state.driving || c === garageShopCar || dSq < realShadowSq) {
@@ -5222,8 +5409,11 @@ function syncSceneVisibility(force = false) {
   return lastVisSyncResult;
 }
 
+let lastWarpAt = 0;
 function warpToLandmark(lm, lockControls = false) {
   if (!lm) return;
+  lastWarpAt = performance.now();
+  lowFpsStreak = 0;
   const activeCar = getDrivingCar();
   if (sittingState.active) standUpFromSeat();
   liftKeypadOpen = false;
@@ -5268,6 +5458,11 @@ function warpToLandmark(lm, lockControls = false) {
     sz = -520.2;
     lx = 40.0;
     lz = -548.0;
+  } else if (lm.id === 'khulna_new_market') {
+    sx = -885.0;
+    sz = -1011.0;
+    lx = -885.0;
+    lz = -1082.0;
   } else if (lm.id === 'rupsha_bridge') {
     sx = 1110.0;
     sz = 758.0;
@@ -5351,7 +5546,7 @@ function warpToLandmark(lm, lockControls = false) {
       if (hasOpt) spawnSelect.value = lm.id;
     }
     lastZoneText = null;
-    lastPromptText = null;
+    lastPromptText = '__refresh__';
     updateHUDPrompt();
     if (khulnaMapUI) {
       const info = environment?.city?.findNearestRoadAndDistrict?.(bestX, bestZ);
@@ -5418,7 +5613,7 @@ function warpToLandmark(lm, lockControls = false) {
     if (hasOpt) spawnSelect.value = lm.id;
   }
   lastZoneText = null;
-  lastPromptText = null;
+  lastPromptText = '__refresh__';
   updateHUDPrompt();
   if (khulnaMapUI) {
     const info = environment?.city?.findNearestRoadAndDistrict?.(playerPos.x, playerPos.z);
@@ -5436,6 +5631,7 @@ function warpToLandmark(lm, lockControls = false) {
 }
 
 function beginWalking(preserveCursor = false) {
+  if (!playStartedAt) playStartedAt = performance.now();
   if (!preserveCursor) {
     freeCursorMode = false;
   }
@@ -6735,11 +6931,13 @@ function computeGroundHeight(pos, isGroundedOverride = grounded, velYOverride = 
     ((lz >= -5.12 && lz <= -1.48) || (lz >= 1.52 && lz <= 5.12));
 
   if (!insideMainSlab && !inFrontBalconyZone) {
-    return Math.max(
-      environment?.landmarks?.getGroundHeight?.(pos) ?? 0.0,
-      environment?.city?.getGroundHeight?.(pos) ?? 0.0,
-      environment?.corridors?.getGroundHeight?.(pos) ?? 0.0,
-    );
+    const cityY = environment?.city?.getGroundHeight?.(pos) ?? 0.0;
+    const lmY = environment?.landmarks?.getGroundHeight?.(pos) ?? 0.0;
+    const corY = environment?.corridors?.getGroundHeight?.(pos) ?? 0.0;
+    let groundY = cityY;
+    if (lmY > 0.005 && lmY > groundY) groundY = lmY;
+    if (corY > 0.005 && corY > groundY) groundY = corY;
+    return groundY;
   }
 
   let bestHouseY = 0.0;
@@ -7580,6 +7778,10 @@ function updateMovement(delta) {
     carCamSmoothY = null;
   }
 
+  if (policeChaseSystem?.isPlayerLocked?.()) {
+    return;
+  }
+
   const forwardInput = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
   const rightInput = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
 
@@ -8166,6 +8368,15 @@ function animate() {
   const isLow = quality === 'low';
 
   if (inStudio) {
+    policeChaseSystem?.update?.(rawDelta, {
+      inStudio: true,
+      selectedCharacterId,
+      playerPos,
+      playerSpeed: 0,
+      playerCar: null,
+      playerCharacter,
+      camera,
+    });
     updateStudioCamera(rawDelta);
     renderer.render(scene, camera);
   } else {
@@ -8178,6 +8389,17 @@ function animate() {
       gtaCharacterSwitch?.update(rawDelta);
       updateMovement(delta);
     }
+    const activePlayerCar = getDrivingCar();
+    const playerSpeedNow = activePlayerCar ? Math.abs(activePlayerCar.state.speed) : horizontalVelocity.length();
+    policeChaseSystem?.update?.(delta, {
+      inStudio: false,
+      selectedCharacterId,
+      playerPos: activePlayerCar ? activePlayerCar.state.pos : playerPos,
+      playerSpeed: playerSpeedNow,
+      playerCar: activePlayerCar,
+      playerCharacter,
+      camera,
+    });
     autonomousPartner.update(delta, {
       playerPos,
       playerCharacter,
@@ -8267,12 +8489,13 @@ function animate() {
       cornerFpsEl.classList.toggle('fps-mid', currentFps >= 35 && currentFps < 50);
       cornerFpsEl.classList.toggle('fps-low', currentFps < 35);
     }
-    // Smooth GPU/UI perf adaptation ONLY when user has NOT manually locked quality & after shader warmup
+    // Smooth GPU/UI perf adaptation ONLY when user has NOT manually locked quality & after shader warmup + deferred fleet load
     const manualQualityLock = Boolean(localStorage.getItem('taltola_quality_manual'));
-    if (ready && !inStudio && !manualQualityLock && elapsed > 2.5) {
-      if (currentFps < 30 && quality !== 'low') {
+    const allStarterVehsLoaded = cars.length === 0 || cars.every((c) => c?.state?.loaded !== false);
+    if (ready && !inStudio && !manualQualityLock && playStartedAt > 0 && (now - playStartedAt) > 12000 && (now - lastWarpAt) > 4500 && (now - lastVehicleSpawnAt) > 5000 && allStarterVehsLoaded) {
+      if (currentFps < 26 && quality !== 'low') {
         lowFpsStreak++;
-        if (lowFpsStreak >= 4) {
+        if (lowFpsStreak >= 8) {
           const nextQ = quality === 'ultra' ? 'high' : (quality === 'high' ? 'medium' : 'low');
           if (nextQ === 'low') {
             softwareRendererDetected = true;
@@ -8282,9 +8505,9 @@ function animate() {
           lowFpsStreak = 0;
         }
       } else if (quality === 'low' && !ultraFastMode && softwareRendererDetected) {
-        if (currentFps < 20) {
+        if (currentFps < 18) {
           lowFpsStreak++;
-          if (lowFpsStreak >= 4) {
+          if (lowFpsStreak >= 8) {
             setUltraFastPerf(true);
           }
         } else {

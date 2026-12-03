@@ -108,46 +108,70 @@ export function mergeStaticMeshes(root, { skipPredicate = null } = {}) {
     if (!mat || !object.geometry || !object.geometry.attributes?.position) return;
 
     const transform = inverseRoot.clone().multiply(object.matrixWorld);
-    let geometry = object.geometry.clone();
-    geometry.clearGroups();
-    geometry.morphAttributes = {};
-
-    // De-interleave any InterleavedBufferAttribute before matrix transform / merging
-    for (const attrName of Object.keys(geometry.attributes)) {
-      const attr = geometry.attributes[attrName];
-      if (attr && attr.isInterleavedBufferAttribute) {
-        const count = attr.count;
-        const itemSize = attr.itemSize;
-        const out = new Float32Array(count * itemSize);
-        for (let i = 0; i < count; i++) {
-          for (let c = 0; c < itemSize; c++) {
-            out[i * itemSize + c] = attr.getComponent(i, c);
-          }
-        }
-        geometry.setAttribute(attrName, new THREE.BufferAttribute(out, itemSize, false));
+    const src = object.geometry;
+    const geometry = new THREE.BufferGeometry();
+    const toFloat32 = (attr) => {
+      if (!attr) return null;
+      if (!attr.isInterleavedBufferAttribute && attr.array instanceof Float32Array) {
+        return attr.clone();
       }
-    }
+      const count = attr.count;
+      const itemSize = attr.itemSize;
+      const out = new Float32Array(count * itemSize);
+      for (let i = 0; i < count; i++) {
+        out[i * itemSize] = attr.getX(i);
+        if (itemSize >= 2) out[i * itemSize + 1] = attr.getY(i);
+        if (itemSize >= 3) out[i * itemSize + 2] = attr.getZ(i);
+        if (itemSize >= 4) out[i * itemSize + 3] = attr.getW(i);
+      }
+      return new THREE.BufferAttribute(out, itemSize, false);
+    };
 
-    if (!mat.vertexTangents && geometry.attributes.tangent) {
-      geometry.deleteAttribute('tangent');
+    geometry.setAttribute('position', toFloat32(src.attributes.position));
+    if (src.attributes.normal) geometry.setAttribute('normal', toFloat32(src.attributes.normal));
+    if (src.attributes.uv) geometry.setAttribute('uv', toFloat32(src.attributes.uv));
+    if ((mat.aoMap || mat.lightMap) && src.attributes.uv1) {
+      geometry.setAttribute('uv1', toFloat32(src.attributes.uv1));
     }
+    if (mat.vertexColors && src.attributes.color) {
+      geometry.setAttribute('color', toFloat32(src.attributes.color));
+    }
+    if (mat.vertexTangents && src.attributes.tangent) {
+      geometry.setAttribute('tangent', toFloat32(src.attributes.tangent));
+    }
+    if (src.index) geometry.setIndex(src.index.clone());
+    if (!geometry.attributes.normal) geometry.computeVertexNormals();
 
     geometry.applyMatrix4(transform);
+    if (transform.determinant() < 0) {
+      if (!geometry.index) {
+        const count = geometry.attributes.position.count;
+        const arr = new Uint32Array(count);
+        for (let i = 0; i < count; i++) arr[i] = i;
+        geometry.setIndex(new THREE.BufferAttribute(arr, 1));
+      }
+      const idx = geometry.index;
+      for (let i = 0; i < idx.count; i += 3) {
+        const b = idx.getX(i + 1);
+        const c = idx.getX(i + 2);
+        idx.setX(i + 1, c);
+        idx.setX(i + 2, b);
+      }
+      idx.needsUpdate = true;
+    }
 
     const attrSig = Object.keys(geometry.attributes)
       .sort()
-      .map((k) => {
-        const a = geometry.attributes[k];
-        return `${k}:${a.itemSize}:${a.normalized ? 1 : 0}:${a.array?.constructor?.name || 'Arr'}`;
-      })
+      .map((k) => `${k}:${geometry.attributes[k].itemSize}`)
       .join('|');
 
-    const key = `${mat.uuid}-${object.castShadow}-${object.receiveShadow}-${attrSig}`;
+    const key = `${mat.uuid}-${object.castShadow}-${object.receiveShadow}-${object.renderOrder}-${attrSig}`;
     if (!buckets.has(key)) {
       buckets.set(key, {
         material: mat,
         cast: object.castShadow,
         receive: object.receiveShadow,
+        order: object.renderOrder,
         meshes: [],
         geometries: [],
       });
@@ -195,9 +219,46 @@ export function mergeStaticMeshes(root, { skipPredicate = null } = {}) {
     const mesh = new THREE.Mesh(geometry, bucket.material);
     mesh.castShadow = bucket.cast;
     mesh.receiveShadow = bucket.receive;
+    mesh.renderOrder = bucket.order || 0;
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
     for (const original of bucket.meshes) original.removeFromParent();
     root.add(mesh);
   }
+}
+
+export function dedupeStaticMaterials(root, skipMats = null) {
+  const matCache = new Map();
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.material || Array.isArray(obj.material)) return;
+    const m = obj.material;
+    if ((skipMats && skipMats.has(m)) || m.userData?.keepMaterial || m.userData?.dynamicMat) return;
+    const key = [
+      m.type,
+      m.color?.getHex?.() ?? 0,
+      m.emissive?.getHex?.() ?? 0,
+      Math.round((m.emissiveIntensity ?? 0) * 100),
+      Math.round((m.roughness ?? 0.5) * 100),
+      Math.round((m.metalness ?? 0) * 100),
+      Math.round((m.opacity ?? 1) * 100),
+      m.transparent ? 1 : 0,
+      m.depthWrite ? 1 : 0,
+      m.side,
+      Math.round((m.alphaTest ?? 0) * 100),
+      Math.round((m.clearcoat ?? 0) * 100),
+      Math.round((m.envMapIntensity ?? 1) * 100),
+      m.map?.uuid || '',
+      m.normalMap?.uuid || '',
+      m.roughnessMap?.uuid || '',
+      m.metalnessMap?.uuid || '',
+      m.emissiveMap?.uuid || '',
+      m.userData?._uvScale ?? m.userData?.uvScale ?? '',
+    ].join('|');
+    const existing = matCache.get(key);
+    if (existing) {
+      obj.material = existing;
+    } else {
+      matCache.set(key, m);
+    }
+  });
 }

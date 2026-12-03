@@ -1,7 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import worldData from './data/khulna-world-data.json';
-import { clampToKhulnaBounds, worldXZToLatLon, TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
+import {
+  clampToKhulnaBounds,
+  worldXZToLatLon,
+  TALTOLA_HOUSE_OFFSET,
+  EXPRESSWAY_BASIN,
+  getExpresswayTerrainY,
+} from './khulna-geo.js';
 import { createKhulnaStreetPropsSystem } from './khulna-street-props.js';
 import { createKhulnaCityBuildingsSystem } from './khulna-city-buildings.js';
 import { buildCircuitGradeCityRoadSystem } from './khulna-city-roads.js';
@@ -638,7 +644,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     subFloorMat
   );
   subFloor.rotation.x = -Math.PI / 2;
-  subFloor.position.set((minX + maxX) * 0.5, -1.65, (minZ + maxZ) * 0.5);
+  subFloor.position.set((minX + maxX) * 0.5, -2.35, (minZ + maxZ) * 0.5);
   group.add(subFloor);
 
   const landShape = new THREE.Shape([
@@ -647,6 +653,13 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     new THREE.Vector2(maxX + 250, -(maxZ + 250)),
     new THREE.Vector2(minX - 250, -(maxZ + 250)),
   ]);
+  const basinHole = new THREE.Path();
+  basinHole.moveTo(EXPRESSWAY_BASIN.minX, -EXPRESSWAY_BASIN.minZ);
+  basinHole.lineTo(EXPRESSWAY_BASIN.maxX, -EXPRESSWAY_BASIN.minZ);
+  basinHole.lineTo(EXPRESSWAY_BASIN.maxX, -EXPRESSWAY_BASIN.maxZ);
+  basinHole.lineTo(EXPRESSWAY_BASIN.minX, -EXPRESSWAY_BASIN.maxZ);
+  basinHole.closePath();
+  landShape.holes.push(basinHole);
 
   function computeFlatPolyBounds(flat) {
     let bMinX = Infinity, bMaxX = -Infinity, bMinZ = Infinity, bMaxZ = -Infinity;
@@ -728,6 +741,49 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
   landMesh.receiveShadow = true;
   group.add(landMesh);
 
+  // Tessellated lower agricultural terrain (jomi) + grassy highway embankments along Zero Point <-> Rupsha Bridge
+  {
+    const bw = EXPRESSWAY_BASIN.maxX - EXPRESSWAY_BASIN.minX;
+    const bd = EXPRESSWAY_BASIN.maxZ - EXPRESSWAY_BASIN.minZ;
+    const cx = (EXPRESSWAY_BASIN.minX + EXPRESSWAY_BASIN.maxX) * 0.5;
+    const cz = (EXPRESSWAY_BASIN.minZ + EXPRESSWAY_BASIN.maxZ) * 0.5;
+    const segsX = Math.round(bw / 8);
+    const segsZ = Math.round(bd / 8);
+    const basinGeo = new THREE.PlaneGeometry(bw, bd, segsX, segsZ);
+    basinGeo.rotateX(-Math.PI / 2);
+    const pos = basinGeo.attributes.position;
+    const uv = basinGeo.attributes.uv;
+    const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const wx = cx + pos.getX(i);
+      const wz = cz + pos.getZ(i);
+      const terrY = getExpresswayTerrainY(wx, wz);
+      pos.setXYZ(i, wx, -0.09 + terrY, wz);
+      uv.setXY(i, wx, -wz);
+      const depthT = Math.min(1, Math.max(0, -terrY / 1.35));
+      const slopeT = terrY < -0.12 && terrY > -1.40 ? 1.0 - Math.abs(terrY + 0.75) / 0.75 : 0.0;
+      const patch = 0.5 + 0.5 * Math.sin(wx * 0.031 + Math.cos(wz * 0.047) * 1.4);
+      const lowR = 0.54 + patch * 0.16;
+      const lowG = 0.72 + patch * 0.14;
+      const lowB = 0.42 + patch * 0.08;
+      const embR = 0.62, embG = 0.74, embB = 0.48;
+      const baseR = 1.0 + (lowR - 1.0) * depthT;
+      const baseG = 1.0 + (lowG - 1.0) * depthT;
+      const baseB = 1.0 + (lowB - 1.0) * depthT;
+      const blendS = Math.max(0, slopeT * 0.42);
+      colors[i * 3] = baseR + (embR - baseR) * blendS;
+      colors[i * 3 + 1] = baseG + (embG - baseG) * blendS;
+      colors[i * 3 + 2] = baseB + (embB - baseB) * blendS;
+    }
+    basinGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    basinGeo.computeVertexNormals();
+    const basinMat = landMat.clone();
+    basinMat.vertexColors = true;
+    const basinMesh = new THREE.Mesh(basinGeo, basinMat);
+    basinMesh.receiveShadow = true;
+    group.add(basinMesh);
+  }
+
   // Merge Ponds into 1 draw call + store polygons for real-time swimming & splash detection
   const pondGeos = [];
   const pondPolys = [];
@@ -741,8 +797,16 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
       basePondGeo.translate(0, -0.012, 0);
       const subPondGeo = subdivideWaterPolygonGeometry(basePondGeo, pw.p, 3.6, 5);
       basePondGeo.dispose();
-      pondGeos.push(subPondGeo.toNonIndexed());
+      const nonIdxPond = subPondGeo.toNonIndexed();
       subPondGeo.dispose();
+      const pPos = nonIdxPond.attributes.position;
+      for (let i = 0; i < pPos.count; i++) {
+        const vx = pPos.getX(i);
+        const vz = pPos.getZ(i);
+        const terrY = getExpresswayTerrainY(vx, vz);
+        if (terrY !== 0) pPos.setY(i, pPos.getY(i) + terrY);
+      }
+      pondGeos.push(nonIdxPond);
     }
   }
   if (pondGeos.length > 0) {
@@ -793,7 +857,11 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
       pitchGeos.push(gGeo);
     } else {
       for (let i = 0; i < pos.count; i++) {
-        uv.setXY(i, pos.getX(i) * 0.11, pos.getZ(i) * 0.11);
+        const vx = pos.getX(i);
+        const vz = pos.getZ(i);
+        const terrY = getExpresswayTerrainY(vx, vz);
+        if (terrY !== 0) pos.setY(i, pos.getY(i) + terrY);
+        uv.setXY(i, vx * 0.11, vz * 0.11);
       }
       grassGeos.push(gGeo);
     }
@@ -828,7 +896,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
       const p = pondPolys[i];
       if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
       if (pointInFlatPoly(x, z, p.flat)) {
-        return { inWater: true, surfaceY: -0.012, kind: 'pond' };
+        return { inWater: true, surfaceY: -0.012 + getExpresswayTerrainY(x, z), kind: 'pond' };
       }
     }
     for (let i = 0; i < riverPolys.length; i++) {
@@ -858,6 +926,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
   function refreshActiveChunks(playerX, playerZ, qualityMode = 'high') {
     streetProps.refreshActiveChunks(playerX, playerZ, qualityMode);
     cityBuildings.refreshActiveChunks(playerX, playerZ, qualityMode);
+    cityRoads.syncShadowFocus?.(playerX, qualityMode !== 'low');
   }
 
   // Initialize around Taltola House cleanly on frame 0
@@ -986,7 +1055,11 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     data: worldData,
     bounds: worldData.meta?.bounds || [-985, 2240, -980, 1080],
     refreshActiveChunks,
-    getGroundHeight: (pos) => cityRoads.getGroundHeight(pos),
+    getGroundHeight: (pos) => {
+      const roadY = cityRoads.getGroundHeight(pos);
+      if (roadY > 0.005) return roadY;
+      return getExpresswayTerrainY(pos.x, pos.z);
+    },
     applyCityCollisions,
     applyPoleCollisions: (pos, radius, opts) => streetProps.applyPoleCollisions(pos, radius, opts),
     updatePoles: (dt) => streetProps.updatePoles(dt),

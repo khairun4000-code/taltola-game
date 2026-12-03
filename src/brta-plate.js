@@ -36,6 +36,8 @@ export function createDefaultPlateSpec() {
     bikeTiltDeg: null, // null = follow recommended mount angle (-18° fender, -31° tail-tidy)
     bikeOffsetY: 0,
     bikeOffsetZ: 0,
+    bikePlateScale: 1.0,
+    plateTextScale: 1.0,
   };
 }
 
@@ -79,15 +81,22 @@ function drawRoundedRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function fitFontText(ctx, text, maxW, startSize, minSize, lang) {
-  let size = startSize;
+function fitFontText(ctx, text, maxW, startSize, minSize, lang, textScale = 1.0) {
+  let baseSize = startSize;
   const family = getFontStack(lang);
-  while (size > minSize) {
-    ctx.font = `800 ${size}px ${family}`;
+  while (baseSize > minSize) {
+    ctx.font = `800 ${baseSize}px ${family}`;
     if (ctx.measureText(text).width <= maxW) break;
-    size -= 2;
+    baseSize -= 2;
   }
-  return `800 ${size}px ${family}`;
+  const scale = THREE.MathUtils.clamp(Number(textScale) || 1.0, 0.55, 1.45);
+  const maxPxCap = startSize <= 120 ? 172 : 226;
+  const size = THREE.MathUtils.clamp(Math.round(baseSize * scale), 26, maxPxCap);
+  ctx.font = `800 ${size}px ${family}`;
+  const safeMaxW = scale > 1.0 ? Math.max(maxW, 956) : maxW;
+  const measured = ctx.measureText(text).width;
+  const scaleX = measured > safeMaxW ? Math.max(0.58, safeMaxW / measured) : 1.0;
+  return { fontSpec: `800 ${size}px ${family}`, scaleX };
 }
 
 function generateNormalMapFromHeightCanvas(heightCanvas, strength = 2.6) {
@@ -230,40 +239,49 @@ export function createEmbossedBrtaTextures(plateSpec = {}, { singleLine = false 
     const l1 = spec.lang === 'en' ? rawL1.toUpperCase() : rawL1;
     const l2 = spec.lang === 'en' ? rawL2.toUpperCase() : rawL2;
     const combinedSingle = [l1, l2].filter(Boolean).join(' ').trim();
+    const textScale = THREE.MathUtils.clamp(Number(spec.plateTextScale) || 1.0, 0.55, 1.45);
+    const strokeScale = THREE.MathUtils.clamp(textScale, 0.72, 1.25);
 
     const paintEmbossedLine = (text, cx, cy, maxW, startPx, minPx, boldWidth) => {
       if (!text) return;
-      const fontSpec = fitFontText(ctx, text, maxW, startPx, minPx, spec.lang);
+      const { fontSpec, scaleX } = fitFontText(ctx, text, maxW, startPx, minPx, spec.lang, textScale);
+      const scaledBold = Number((boldWidth * strokeScale).toFixed(2));
 
       // Draw blurred height bump first for 3D normal map bevel!
       hctx.save();
       hctx.filter = 'blur(2.0px)';
+      hctx.translate(cx, cy);
+      if (scaleX < 0.999) hctx.scale(scaleX, 1);
       hctx.font = fontSpec;
       hctx.textAlign = 'center';
       hctx.textBaseline = 'middle';
       hctx.lineJoin = 'round';
-      hctx.lineWidth = boldWidth + 2;
+      hctx.lineWidth = scaledBold + 2;
       hctx.strokeStyle = '#f2f2f2';
-      hctx.strokeText(text, cx, cy);
+      hctx.strokeText(text, 0, 0);
       hctx.fillStyle = '#ffffff';
-      hctx.fillText(text, cx, cy);
+      hctx.fillText(text, 0, 0);
       hctx.restore();
 
       // Roughness mask for raised matte-satin ink
       rctx.save();
+      rctx.translate(cx, cy);
+      if (scaleX < 0.999) rctx.scale(scaleX, 1);
       rctx.font = fontSpec;
       rctx.textAlign = 'center';
       rctx.textBaseline = 'middle';
       rctx.lineJoin = 'round';
-      rctx.lineWidth = boldWidth;
+      rctx.lineWidth = scaledBold;
       rctx.strokeStyle = inkRough;
-      rctx.strokeText(text, cx, cy);
+      rctx.strokeText(text, 0, 0);
       rctx.fillStyle = inkRough;
-      rctx.fillText(text, cx, cy);
+      rctx.fillText(text, 0, 0);
       rctx.restore();
 
       // Crisp heavy pressed ink stroke + fill on color canvas + subtle micro highlight shadow
       ctx.save();
+      ctx.translate(cx, cy);
+      if (scaleX < 0.999) ctx.scale(scaleX, 1);
       ctx.font = fontSpec;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -272,12 +290,12 @@ export function createEmbossedBrtaTextures(plateSpec = {}, { singleLine = false 
       ctx.shadowColor = 'rgba(0,0,0,0.22)';
       ctx.shadowBlur = 4;
       ctx.shadowOffsetY = 2.5;
-      ctx.lineWidth = boldWidth;
+      ctx.lineWidth = scaledBold;
       ctx.strokeStyle = inkColor;
-      ctx.strokeText(text, cx, cy);
+      ctx.strokeText(text, 0, 0);
       ctx.shadowColor = 'transparent';
       ctx.fillStyle = inkColor;
-      ctx.fillText(text, cx, cy);
+      ctx.fillText(text, 0, 0);
       ctx.restore();
     };
 
@@ -286,8 +304,10 @@ export function createEmbossedBrtaTextures(plateSpec = {}, { singleLine = false 
         paintEmbossedLine(combinedSingle, w * 0.5, h * 0.53, w - 96, 110, 52, spec.lang === 'bn' ? 4.2 : 3.2);
       }
     } else if (l1 && l2) {
-      paintEmbossedLine(l1, w * 0.5, h * 0.34, w - 108, spec.lang === 'bn' ? 116 : 114, 52, spec.lang === 'bn' ? 4.4 : 3.2);
-      paintEmbossedLine(l2, w * 0.5, h * 0.71, w - 108, spec.lang === 'bn' ? 156 : 162, 68, spec.lang === 'bn' ? 5.2 : 3.8);
+      const y1Ratio = textScale > 1.05 ? 0.315 : 0.34;
+      const y2Ratio = textScale > 1.05 ? 0.72 : 0.71;
+      paintEmbossedLine(l1, w * 0.5, h * y1Ratio, w - 108, spec.lang === 'bn' ? 116 : 114, 52, spec.lang === 'bn' ? 4.4 : 3.2);
+      paintEmbossedLine(l2, w * 0.5, h * y2Ratio, w - 108, spec.lang === 'bn' ? 156 : 162, 68, spec.lang === 'bn' ? 5.2 : 3.8);
     } else if (l1 || l2) {
       const onlyText = l1 || l2;
       paintEmbossedLine(onlyText, w * 0.5, h * 0.52, w - 108, 150, 62, spec.lang === 'bn' ? 5.0 : 3.6);
@@ -416,7 +436,8 @@ export function createBrta3DPlateAssembly({ width = 0.31, height = 0.155, single
 
   function applySpec(spec = {}, force = false) {
     currentSpec = { ...createDefaultPlateSpec(), ...spec };
-    const key = `${currentSpec.mode}|${currentSpec.lang}|${currentSpec.theme}|${currentSpec.line1}|${currentSpec.line2}|${singleLine ? 1 : 0}`;
+    const textScaleKey = THREE.MathUtils.clamp(Number(currentSpec.plateTextScale) || 1.0, 0.55, 1.45).toFixed(2);
+    const key = `${currentSpec.mode}|${currentSpec.lang}|${currentSpec.theme}|${currentSpec.line1}|${currentSpec.line2}|${textScaleKey}|${singleLine ? 1 : 0}`;
     if (!force && key === lastKey) return;
     lastKey = key;
 
