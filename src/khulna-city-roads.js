@@ -112,32 +112,32 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
 
         // Crisp painted white edge stripes on Major, Express4 & Mid city streets
         if (mode === 'major' || mode === 'mid' || mode === 'express4') {
-          const edgeU = mode === 'express4' ? 0.036 : 0.082;
-          const onEdgeLine = Math.abs(u - edgeU) < 0.0072 || Math.abs(u - (1.0 - edgeU)) < 0.0072;
+          const edgeU = mode === 'express4' ? 0.042 : 0.082;
+          const onEdgeLine = Math.abs(u - edgeU) < 0.0085 || Math.abs(u - (1.0 - edgeU)) < 0.0085;
           if (onEdgeLine) {
-            const pw = 0.78 + (nMid - 0.5) * 0.16;
-            r = r * (1.0 - pw) + 0.89 * pw;
-            g = g * (1.0 - pw) + 0.89 * pw;
-            b = b * (1.0 - pw) + 0.86 * pw;
+            const pw = mode === 'express4' ? 0.92 : (0.78 + (nMid - 0.5) * 0.16);
+            r = r * (1.0 - pw) + 0.94 * pw;
+            g = g * (1.0 - pw) + 0.94 * pw;
+            b = b * (1.0 - pw) + 0.92 * pw;
           }
         }
 
         // Center & 4-lane dashed markings
         if (mode === 'express4') {
-          // 2 Wide Forward lanes (left of narrow median) + 2 Wide Backward lanes (right of narrow median)
-          const inDash = (v % 0.5) > 0.10 && (v % 0.5) < 0.36;
-          if (inDash && (Math.abs(u - 0.252) < 0.0058 || Math.abs(u - 0.748) < 0.0058)) {
-            const pw = 0.82 + (nMid - 0.5) * 0.14;
-            r = r * (1.0 - pw) + 0.91 * pw;
-            g = g * (1.0 - pw) + 0.91 * pw;
-            b = b * (1.0 - pw) + 0.88 * pw;
+          // Bold Google-Maps N709 Khulna Bypass 2+2 White Dashed Lane Dividers + Yellow Median Lines
+          const inDash = (v % 0.5) > 0.09 && (v % 0.5) < 0.37;
+          if (inDash && (Math.abs(u - 0.252) < 0.0082 || Math.abs(u - 0.748) < 0.0082)) {
+            const pw = 0.92 + (nMid - 0.5) * 0.10;
+            r = r * (1.0 - pw) + 0.96 * pw;
+            g = g * (1.0 - pw) + 0.96 * pw;
+            b = b * (1.0 - pw) + 0.94 * pw;
           }
           // Yellow median shoulder lines hugging the sleek narrow brick wall
-          if (Math.abs(u - 0.468) < 0.0052 || Math.abs(u - 0.532) < 0.0052) {
-            const py = 0.85 + (nMid - 0.5) * 0.14;
-            r = r * (1.0 - py) + 0.92 * py;
-            g = g * (1.0 - py) + 0.72 * py;
-            b = b * (1.0 - py) + 0.16 * py;
+          if (Math.abs(u - 0.464) < 0.0068 || Math.abs(u - 0.536) < 0.0068) {
+            const py = 0.90 + (nMid - 0.5) * 0.10;
+            r = r * (1.0 - py) + 0.95 * py;
+            g = g * (1.0 - py) + 0.76 * py;
+            b = b * (1.0 - py) + 0.14 * py;
           }
         } else if (mode === 'major') {
           // Continuous Double-Yellow Highway/Avenue Center Lines (exact Maidan match!)
@@ -1363,6 +1363,57 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     const medianColGrid = new Map();
     const medianCellSize = 32;
 
+    const expWhitePos = [];
+    const expWhiteNorm = [];
+    const expWhiteIdx = [];
+    let ewBase = 0;
+
+    const expYellowPos = [];
+    const expYellowNorm = [];
+    const expYellowIdx = [];
+    let eyBase = 0;
+
+    const expStudPos = [];
+    const expStudNorm = [];
+    const expStudIdx = [];
+    let esBase = 0;
+
+    const pushFlatStripQuad = (pArr, nArr, iArr, base, cx, cz, y, wX, lenZ, yaw) => {
+      const c = Math.cos(yaw);
+      const s = Math.sin(yaw);
+      const hw = wX * 0.5;
+      const hl = lenZ * 0.5;
+      for (const [lx, lz] of [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]]) {
+        pArr.push(cx + lx * c + lz * s, y, cz - lx * s + lz * c);
+        nArr.push(0, 1, 0);
+      }
+      iArr.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      return base + 4;
+    };
+
+    const pushHighwayArrow = (cx, cz, yaw, dirSign = 1) => {
+      const dX = Math.sin(yaw) * dirSign;
+      const dZ = Math.cos(yaw) * dirSign;
+      const pX = Math.cos(yaw) * dirSign;
+      const pZ = -Math.sin(yaw) * dirSign;
+      const y = 0.009;
+      // Arrow shaft
+      ewBase = pushFlatStripQuad(expWhitePos, expWhiteNorm, expWhiteIdx, ewBase, cx - dX * 0.45, cz - dZ * 0.45, y, 0.24, 2.2, yaw);
+      // Arrow head triangle pointing along travel direction
+      const tipX = cx + dX * 1.45;
+      const tipZ = cz + dZ * 1.45;
+      const bX = cx + dX * 0.45;
+      const bZ = cz + dZ * 0.45;
+      expWhitePos.push(
+        bX - pX * 0.44, y, bZ - pZ * 0.44,
+        bX + pX * 0.44, y, bZ + pZ * 0.44,
+        tipX, y, tipZ,
+      );
+      for (let k = 0; k < 3; k++) expWhiteNorm.push(0, 1, 0);
+      expWhiteIdx.push(ewBase, ewBase + 1, ewBase + 2);
+      ewBase += 3;
+    };
+
     for (let rIdx = 0; rIdx < worldData.roads.length; rIdx++) {
       const r = worldData.roads[rIdx];
       const isBrickMedian = Boolean(r.brickMedian);
@@ -1420,6 +1471,51 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
           } else if (!isBrickMedian && (r.w || 0) < 10.8) {
             runDist += stepLen;
             continue;
+          }
+
+          if (isExpressway) {
+            // 3D Flush Retro-Reflective Google-Maps N709 Highway Lane Markings (Dashed White Lane Dividers + Edge Stripes + Median Yellow + Arrows)
+            const hwHalf = (r.w || 26.0) * 0.5;
+            const dashLaneOff = 6.45;
+            const edgeOff = hwHalf - 1.10;
+            const medYellowOff = 1.02;
+            const clearAll = !isInsideCustomRoadZone(mx, mz, r.n) && !isInsideCustomSidewalkZone(mx, mz);
+            const clearPerp = clearAll && !isPointInOtherRoadCarriageway(mx, mz, rIdx, 3.0);
+            if (clearPerp && mx > -1105 && mx < 972) {
+              for (const side of [-1, 1]) {
+                // Crisp 3.8m White Dashed Lane Divider ("সাদা ড্যাশ ড্যাশ") down middle of BOTH 2-lane carriageways!
+                const dCx = mx + perpX * (dashLaneOff * side);
+                const dCz = mz + perpZ * (dashLaneOff * side);
+                ewBase = pushFlatStripQuad(expWhitePos, expWhiteNorm, expWhiteIdx, ewBase, dCx, dCz, 0.0085, 0.24, 3.85, yaw);
+
+                // Retro-reflective white cat's-eye stud centered cleanly in alternate dash gaps
+                if (s % 2 === 0) {
+                  const stX = dCx + dirX * (stepLen * 0.48);
+                  const stZ = dCz + dirZ * (stepLen * 0.48);
+                  esBase = pushBoxSimple(expStudPos, expStudNorm, expStudIdx, null, esBase, stX, 0.011, stZ, 0.14, 0.016, 0.14, yaw);
+                }
+
+                // Crisp continuous white outer shoulder boundary strip
+                const eCx = mx + perpX * (edgeOff * side);
+                const eCz = mz + perpZ * (edgeOff * side);
+                ewBase = pushFlatStripQuad(expWhitePos, expWhiteNorm, expWhiteIdx, ewBase, eCx, eCz, 0.0082, 0.20, stepLen + 0.06, yaw);
+
+                // Continuous highway yellow shoulder stripe hugging narrow central brick median
+                if (!isNearCrossStreetOrJunction(mx, mz, yaw)) {
+                  const yCx = mx + perpX * (medYellowOff * side);
+                  const yCz = mz + perpZ * (medYellowOff * side);
+                  eyBase = pushFlatStripQuad(expYellowPos, expYellowNorm, expYellowIdx, eyBase, yCx, yCz, 0.0082, 0.18, stepLen + 0.06, yaw);
+                }
+              }
+
+              // Highway Forward Directional Arrows inside lanes every ~96m
+              if (s % 12 === 4 && !isNearCrossStreetOrJunction(mx, mz, yaw)) {
+                pushHighwayArrow(mx + perpX * 3.8, mz + perpZ * 3.8, yaw, 1);
+                pushHighwayArrow(mx + perpX * 9.2, mz + perpZ * 9.2, yaw, 1);
+                pushHighwayArrow(mx - perpX * 3.8, mz - perpZ * 3.8, yaw, -1);
+                pushHighwayArrow(mx - perpX * 9.2, mz - perpZ * 9.2, yaw, -1);
+              }
+            }
           }
 
           if (
@@ -1616,6 +1712,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       medPoleGeo: makeGeo(polePos, poleNorm, null, null, poleIdx),
       medLampGeo: makeGeo(lampPos, lampNorm, null, null, lampIdx),
       bollardGeo: makeGeo(bolPos, bolNorm, bolUv, null, bolIdx),
+      expWhiteGeo: makeGeo(expWhitePos, expWhiteNorm, null, null, expWhiteIdx),
+      expYellowGeo: makeGeo(expYellowPos, expYellowNorm, null, null, expYellowIdx),
+      expStudGeo: makeGeo(expStudPos, expStudNorm, null, null, expStudIdx),
       expressMedianTransforms,
       expressOuterGrassTransforms,
       expressMedianBoxes,
@@ -1639,8 +1738,33 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   });
   const {
     medCurbGeo, brickMedGeo, medGreenGeo, medPoleGeo, medLampGeo, bollardGeo,
+    expWhiteGeo, expYellowGeo, expStudGeo,
     expressMedianTransforms, expressOuterGrassTransforms, expressMedianBoxes, medianColGrid, medianCellSize,
   } = buildKhulnaMediansAndBollards();
+
+  const highwayWhiteMat = new THREE.MeshStandardMaterial({
+    color: 0xf4f6f9,
+    roughness: 0.56,
+    metalness: 0.02,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const highwayYellowMat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    roughness: 0.54,
+    metalness: 0.02,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const highwayStudMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: 0xffe6b3,
+    emissiveIntensity: 0.72,
+    roughness: 0.24,
+    metalness: 0.45,
+  });
 
   // Instance ultra-realistic 3D Blender Brick Median (taller/wider, no steel borders) + Outer Shoulder Grass Strips (no steel guardrails!)
   const bypassModularMats = [];
@@ -1744,6 +1868,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     [medPoleGeo, medianSteelPoleMat, false],
     [medLampGeo, medianLampHeadMat, false],
     [bollardGeo, bollardMat, false],
+    [expWhiteGeo, highwayWhiteMat, false],
+    [expYellowGeo, highwayYellowMat, false],
+    [expStudGeo, highwayStudMat, false],
   ]) {
     if (!geo) continue;
     const mesh = new THREE.Mesh(geo, mat);
@@ -1938,6 +2065,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   function setNightFactor(nightFactor = 0) {
     const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
     medianLampHeadMat.emissiveIntensity = 0.50 + nf * 3.10;
+    highwayStudMat.emissiveIntensity = 0.72 + nf * 2.25;
   }
 
   function setEnvironmentMap(envTex = null) {
