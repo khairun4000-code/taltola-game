@@ -12085,73 +12085,73 @@ export function createDrivableCar(scene, manager, config) {
 
   const BIKE_BRTA_PLATE_MOUNTS = {
     bike_125cc: {
-      front: { pos: [0, 0.770, 0.562], rotX: -0.14 },
-      fender: { pos: [0, 0.655, -0.968], rotX: -0.34 },
-      tailTidy: { pos: [0, 0.745, -0.918], rotX: -0.52 },
+      front: { pos: [0, 0.775, 0.550], rotX: -0.14 },
+      fender: { pos: [0, 0.650, -0.980], rotX: -0.34 },
+      tailTidy: { pos: [0, 0.735, -0.922], rotX: -0.50 },
       swingarm: { pos: [0, 0.36, -1.040], rotX: -0.22 },
     },
     honda_nxr_bros: {
-      front: { pos: [0, 0.925, 0.558], rotX: -0.16 },
-      fender: { pos: [0, 0.755, -1.064], rotX: -0.42 },
-      tailTidy: { pos: [0, 0.840, -0.970], rotX: -0.54 },
+      front: { pos: [0, 0.925, 0.544], rotX: -0.16 },
+      fender: { pos: [0, 0.765, -1.055], rotX: -0.38 },
+      tailTidy: { pos: [0, 0.840, -0.970], rotX: -0.52 },
       swingarm: { pos: [0, 0.36, -1.045], rotX: -0.22 },
     },
     pulsar_150: {
-      front: { pos: [0, 0.730, 0.594], rotX: -0.12 },
-      fender: { pos: [0, 0.595, -0.985], rotX: -0.36 },
-      tailTidy: { pos: [0, 0.715, -0.942], rotX: -0.52 },
+      front: { pos: [0, 0.710, 0.598], rotX: -0.14 },
+      fender: { pos: [0, 0.702, -0.916], rotX: -0.32 },
+      tailTidy: { pos: [0, 0.748, -0.896], rotX: -0.46 },
       swingarm: { pos: [0, 0.36, -1.040], rotX: -0.22 },
     },
     honda_shadow_rs_2010: {
-      front: { pos: [0, 0.745, 0.568], rotX: -0.14 },
-      fender: { pos: [0, 0.530, -1.098], rotX: -0.26 },
-      tailTidy: { pos: [0, 0.575, -1.088], rotX: -0.44 },
+      front: { pos: [0, 0.755, 0.548], rotX: -0.14 },
+      fender: { pos: [0, 0.545, -1.096], rotX: -0.24 },
+      tailTidy: { pos: [0, 0.590, -1.112], rotX: -0.42 },
       swingarm: { pos: [0, 0.35, -1.120], rotX: -0.20 },
     },
     honda_concept_adventure: {
-      front: { pos: [0, 0.928, 0.745], rotX: -0.16 },
-      fender: { pos: [0, 0.625, -1.104], rotX: -0.34 },
-      tailTidy: { pos: [0, 0.720, -1.088], rotX: -0.52 },
+      front: { pos: [0, 0.915, 0.764], rotX: -0.18 },
+      fender: { pos: [0, 0.655, -1.085], rotX: -0.34 },
+      tailTidy: { pos: [0, 0.745, -1.038], rotX: -0.50 },
       swingarm: { pos: [0, 0.36, -1.110], rotX: -0.20 },
     },
     suzuki_gsxr_600: {
-      front: { pos: [0, 0.960, 0.776], rotX: -0.60 },
+      front: { pos: [0, 0.955, 0.765], rotX: -0.58 },
       fender: { pos: [0, 0.685, -1.032], rotX: -0.34 },
-      tailTidy: { pos: [0, 0.795, -1.002], rotX: -0.52 },
+      tailTidy: { pos: [0, 0.785, -0.986], rotX: -0.50 },
       swingarm: { pos: [0, 0.35, -1.045], rotX: -0.20 },
     },
     ktm_dirt_bike: {
-      front: { pos: [0, 1.115, 0.472], rotX: -0.34 },
-      fender: { pos: [0, 0.855, -1.005], rotX: -0.36 },
-      tailTidy: { pos: [0, 0.865, -0.975], rotX: -0.52 },
+      front: { pos: [0, 1.105, 0.462], rotX: -0.26 },
+      fender: { pos: [0, 0.928, -0.960], rotX: -0.46 },
+      tailTidy: { pos: [0, 0.938, -0.956], rotX: -0.52 },
       swingarm: { pos: [0, 0.36, -1.100], rotX: -0.22 },
     },
   };
 
   const CAR_PLATE_Y_HINTS = {
-    bmw_m3: { fY: 0.42, rY: 0.68 },
-    bmw_m3_e92: { fY: 0.42, rY: 0.68 },
-    bmw_m5_cs: { fY: 0.45, rY: 0.78 },
-    bmw_m8_widebody: { fY: 0.43, rY: 0.58 },
-    bmw_m4_csl: { fY: 0.42, rY: 0.66 },
-    honda_civic_type_r: { fY: 0.43, rY: 0.72 },
-    honda_crv_2026: { fY: 0.48, rY: 0.86 },
-    bd_police_white_suv: { fY: 0.48, rY: 0.86 },
-    toyota_alphard: { fY: 0.46, rY: 0.98 },
-    toyota_corolla: { fY: 0.43, rY: 0.78 },
-    bd_police_camry_vip: { fY: 0.43, rY: 0.78 },
-    toyota_townace: { fY: 0.48, rY: 0.94 },
-    toyota_fortuner: { fY: 0.55, rY: 0.92 },
-    bd_police_escort_suv: { fY: 0.55, rY: 0.92 },
-    toyota_land_cruiser: { fY: 0.54, rY: 0.94 },
-    bd_police_prado_vip: { fY: 0.54, rY: 0.94 },
-    toyota_hiace: { fY: 0.46, rY: 0.86 },
-    toyota_prius: { fY: 0.42, rY: 0.72 },
-    nissan_sunny: { fY: 0.44, rY: 0.70 },
-    honda_vezel_rs: { fY: 0.44, rY: 0.82 },
-    audi_r8_v10: { fY: 0.40, rY: 0.60 },
-    audi_r15_tdi: { fY: 0.36, rY: 0.52 },
-    audi_quattro_s1: { fY: 0.40, rY: 0.64 },
+    bmw_m3: { fY: 0.43, rY: 0.74 },
+    bmw_m3_e92: { fY: 0.43, rY: 0.74 },
+    bmw_m5_cs: { fY: 0.45, rY: 0.801 },
+    bmw_m8_widebody: { fY: 0.44, rY: 0.502 },
+    bmw_m4_csl: { fY: 0.44, rY: 0.74 },
+    honda_civic_type_r: { fY: 0.424, rY: 0.703 },
+    honda_crv_2026: { fY: 0.507, rY: 0.994 },
+    bd_police_white_suv: { fY: 0.507, rY: 0.994 },
+    toyota_alphard: { fY: 0.46, rY: 0.90 },
+    toyota_corolla: { fY: 0.46, rY: 0.784 },
+    bd_police_camry_vip: { fY: 0.46, rY: 0.784 },
+    toyota_townace: { fY: 0.49, rY: 0.94 },
+    toyota_fortuner: { fY: 0.56, rY: 0.92 },
+    bd_police_escort_suv: { fY: 0.56, rY: 0.92 },
+    toyota_land_cruiser: { fY: 0.52, rY: 0.92 },
+    bd_police_prado_vip: { fY: 0.52, rY: 0.92 },
+    toyota_hiace: { fY: 0.46, rY: 0.88 },
+    toyota_prius: { fY: 0.45, rY: 0.82 },
+    nissan_sunny: { fY: 0.45, rY: 0.78 },
+    honda_vezel_rs: { fY: 0.54, rY: 0.79 },
+    audi_r8_v10: { fY: 0.45, rY: 0.62 },
+    audi_r15_tdi: { fY: 0.42, rY: 0.46 },
+    audi_quattro_s1: { fY: 0.45, rY: 0.66 },
   };
 
   function resolveBikeMountAnchor() {
@@ -12208,6 +12208,19 @@ export function createDrivableCar(scene, manager, config) {
     const spec = state.garageMods.plateSpec || createDefaultPlateSpec();
 
     if (config.isBike) {
+      // Hide any native factory license plates (e.g. Pulsar 150 Object_582 / Object_871 NumberPlate) before mounting
+      const bikePlateSet = new Set(config.plateMats || []);
+      (exteriorWrapper || bodyTiltGroup).traverse((o) => {
+        if (!o.isMesh || !o.visible) return;
+        const mList = Array.isArray(o.material) ? o.material : [o.material];
+        const mNames = mList.map((m) => m?.name || '').join(' ');
+        if (bikePlateSet.size && mList.some((m) => bikePlateSet.has(m?.name || ''))) {
+          o.visible = false;
+        } else if (/number.?plate|license.?plate/i.test(`${o.name || ''} ${mNames}`)) {
+          o.visible = false;
+        }
+      });
+
       const bSpec = BIKE_BRTA_PLATE_MOUNTS[baseCfgId] || BIKE_BRTA_PLATE_MOUNTS.bike_125cc;
       bikeRearMountSpec = bSpec;
 
@@ -12242,9 +12255,16 @@ export function createDrivableCar(scene, manager, config) {
     }
 
     if (config.isTata2515 || config.isGameReadyBus || config.isBus) {
+      if (config.isGameReadyBus || config.isBus) {
+        (exteriorWrapper || bodyTiltGroup).traverse((o) => {
+          if (o.isMesh && /bus_plate/i.test(`${o.name || ''} ${o.material?.name || ''}`)) {
+            o.visible = false;
+          }
+        });
+      }
       const dims = config.isTata2515
-        ? { w: 0.40, h: 0.18, fPos: [0, 0.72, 4.568], rPos: [0, 0.56, -4.552] }
-        : { w: 0.41, h: 0.185, fPos: [0, 0.56, 5.855], rPos: [0, 0.74, -5.905] };
+        ? { w: 0.40, h: 0.18, fPos: [0, 0.72, 4.568], rPos: [0, 0.56, -4.550] }
+        : { w: 0.41, h: 0.185, fPos: [0, 0.557, 5.848], rPos: [0, 0.744, -5.902] };
 
       brtaPlateFront = createBrta3DPlateAssembly({ width: dims.w, height: dims.h, singleLine: false, initialSpec: spec });
       brtaPlateFrontMount = new THREE.Group();
@@ -12272,7 +12292,8 @@ export function createDrivableCar(scene, manager, config) {
     const plateRay = new THREE.Raycaster();
     const plateTargets = [];
     const skipRayRe = /shadow|wheel|tire|rim|caliper|disc|glass|window|windshield|headlight|taillight|light|lamp|indicator|lens|rotor|steering|driver|seat|exhaust|mirror|splitter|spoiler|wing|bullbar|siren|strobe|flag/i;
-    const stockPlateRe = /license.?plate|number.?plate|manufacturer.?plate|reg.?plate/i;
+    const stockPlateRe = /license.?plate|number.?plate|manufacturer.?plate|reg.?plate|bus_plate|m_plate|shared_003_number|^plate$/i;
+    const cfgPlateMats = new Set(config.plateMats || []);
     const bodyBox = new THREE.Box3();
     const tmpBox = new THREE.Box3();
     const tmpSize = new THREE.Vector3();
@@ -12283,7 +12304,8 @@ export function createDrivableCar(scene, manager, config) {
     const scanRoot = exteriorWrapper || bodyTiltGroup;
     scanRoot.traverse((o) => {
       if (!o.isMesh || !o.visible || o === shadowProxyMesh) return;
-      const matName = !Array.isArray(o.material) ? (o.material?.name || '') : o.material.map((m) => m?.name || '').join(' ');
+      const matList = Array.isArray(o.material) ? o.material : [o.material];
+      const matName = matList.map((m) => m?.name || '').join(' ');
       const nm = `${o.name || ''} ${matName}`;
       if (skipRayRe.test(nm)) return;
 
@@ -12294,7 +12316,8 @@ export function createDrivableCar(scene, manager, config) {
         tmpBox.getCenter(tmpCenter);
 
         // Hide standalone factory license plate meshes and record their exact (y, z) pocket!
-        if (stockPlateRe.test(nm) && tmpSize.x < 0.72 && tmpSize.y < 0.36 && tmpSize.z < 0.25 && Math.abs(tmpCenter.x) < 0.35) {
+        const isCfgPlateMat = cfgPlateMats.size > 0 && matList.some((m) => cfgPlateMats.has(m?.name || ''));
+        if ((stockPlateRe.test(nm) || isCfgPlateMat) && tmpSize.x < 0.72 && tmpSize.y < 0.36 && tmpSize.z < 0.25 && Math.abs(tmpCenter.x) < 0.35) {
           o.visible = false;
           if (tmpCenter.z > 0.4) {
             stockFrontAnchor = { y: tmpCenter.y, z: tmpBox.max.z };
@@ -12356,10 +12379,14 @@ export function createDrivableCar(scene, manager, config) {
 
       let pitchX = 0;
       if (zTop !== null && zBot !== null) {
-        const rawSlope = Math.atan2(zBot - zTop, 0.09);
-        pitchX = THREE.MathUtils.clamp(isFront ? rawSlope : -rawSlope, -0.28, 0.28);
+        // Ignore deep step discontinuities (>5.5cm over 9cm height) caused by bumper shelves;
+        // for continuous angled trunk/bumper slopes, match surface normal upward!
+        const dz = isFront ? (zBot - zTop) : (zTop - zBot);
+        if (Math.abs(dz) <= 0.055) {
+          pitchX = THREE.MathUtils.clamp(-Math.atan2(dz, 0.09), -0.24, 0.24);
+        }
       }
-      const clearance = 0.008 + Math.abs(Math.sin(pitchX)) * 0.012;
+      const clearance = 0.008 + Math.abs(Math.sin(pitchX)) * 0.016;
       return {
         z: baseZ + (isFront ? clearance : -clearance),
         pitchX,
