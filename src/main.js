@@ -20,7 +20,7 @@ import { createGTACharacterSwitch } from './gta-character-switch.js';
 import { createSpecialAbilitySystem } from './special-abilities.js';
 import { createHealthSystem } from './health-system.js';
 import { createPoliceChaseSystem } from './police-chase.js';
-import { createAtmosphericSkyAndPMREM, TIME_OF_DAY_PRESETS } from './aaa-shaders.js';
+import { createAtmosphericSkyAndPMREM, createSunFlareSystem, TIME_OF_DAY_PRESETS } from './aaa-shaders.js';
 import { CAR_FLEET_CONFIGS, createDrivableCar, createDrivableCarFleet } from './car.js';
 import { buildBangladeshiGarage, GARAGE_WORLD_POS, GARAGE_FACING_YAW } from './bangla-garage.js';
 import { convertPlateTextLang, toBanglaDigits, toLatinDigits } from './brta-plate.js';
@@ -160,6 +160,8 @@ if (!localStorage.getItem('taltola_bsn_day_v1')) {
 let timeOfDayId = localStorage.getItem('taltola_time_of_day') || 'daylight';
 if (!TIME_OF_DAY_PRESETS[timeOfDayId]) timeOfDayId = 'daylight';
 let skySystem = null;
+let sunFlareSystem = null;
+let latestFrameDt = 0.016;
 let composer = null;
 let bloomPass = null;
 let fxaaPass = null;
@@ -299,6 +301,19 @@ function renderActiveScene() {
     composer.render();
   } else {
     renderer.render(scene, camera);
+  }
+  if (sunFlareSystem && !inStudio) {
+    camera.updateMatrixWorld();
+    sunFlareSystem.update(latestFrameDt, {
+      camera,
+      inStudio,
+      occluderRoots: [
+        house?.group,
+        environment?.group,
+        banglaGarage?.group,
+      ],
+    });
+    sunFlareSystem.render(renderer);
   }
 }
 
@@ -4456,6 +4471,7 @@ async function initialize() {
   const materials = createMaterials(renderer, manager);
   sceneMaterials = materials;
   skySystem = createAtmosphericSkyAndPMREM(scene, renderer);
+  sunFlareSystem = createSunFlareSystem(skySystem.sharedUniforms);
   if (!isEarlySoftwareGpu) setupPostProcessing();
   setupLighting();
   studioGroup = buildStudioEnvironment();
@@ -8413,6 +8429,7 @@ window.addEventListener('resize', () => {
     Math.max(135, Math.floor(window.innerHeight * 0.25))
   );
   updateFxaaResolution();
+  sunFlareSystem?.setAspect?.(window.innerWidth / Math.max(1, window.innerHeight));
 });
 
 let fpsFrames = 0;
@@ -8439,6 +8456,7 @@ function animate() {
   });
   const delta = rawDelta * (gtaCharacterSwitch?.timeScale ?? 1.0) * (specialAbility?.timeScale ?? 1.0);
   const elapsed = clock.elapsedTime;
+  latestFrameDt = rawDelta;
   const isLow = quality === 'low';
 
   if (inStudio) {
