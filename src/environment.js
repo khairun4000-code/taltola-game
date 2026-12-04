@@ -647,6 +647,7 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
   const altapoleGoli = buildAltapoleOppositeGoli(group, m, corridorHelpers);
   const traffic = createKhulnaTraffic(group);
   let lastEnvUpdateTime = null;
+  let lastHajiShadowState = null;
 
   function syncVisibility(playerPos = null) {
     if (!playerPos) return;
@@ -675,13 +676,26 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       if (altapoleGoli.group.visible !== wantAG) altapoleGoli.group.visible = wantAG;
     }
 
-    // Stream/cull Haji Mohsin Road & 10-Story Sk Arshan Tower exterior (around 0,0) when > 290m away
+    // Stream/cull Haji Mohsin Road & 10-Story Sk Arshan Tower exterior (around 0,0) when > 290m away,
+    // and skip off-frustum shadow casting beyond 110m (outside the 34m sun shadow camera).
     const hajiDistSq = playerPos.x * playerPos.x + playerPos.z * playerPos.z;
     const showHaji = hajiDistSq <= 290 * 290;
+    const wantHajiShadow = showHaji && hajiDistSq <= 110 * 110;
     if (tower?.districtGroup && tower.districtGroup.visible !== showHaji) tower.districtGroup.visible = showHaji;
     if (roadBaseGroup.visible !== showHaji) roadBaseGroup.visible = showHaji;
     if (farGroup.visible !== showHaji) farGroup.visible = showHaji;
     if (detailsGroup.visible !== showHaji) detailsGroup.visible = showHaji;
+    if (lastHajiShadowState !== wantHajiShadow) {
+      lastHajiShadowState = wantHajiShadow;
+      for (const grp of [tower?.districtGroup, roadBaseGroup, farGroup, detailsGroup]) {
+        if (!grp) continue;
+        grp.traverse((o) => {
+          if (!o.isMesh) return;
+          if (o.userData._origCastShadow === undefined) o.userData._origCastShadow = o.castShadow;
+          o.castShadow = wantHajiShadow ? o.userData._origCastShadow : false;
+        });
+      }
+    }
 
     // Stream/cull Taltola House street wires & foliage when > 290m away
     const dxT = playerPos.x - tx;

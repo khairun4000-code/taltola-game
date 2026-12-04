@@ -1292,7 +1292,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     const rad = (qualityMode === 'low' || qualityMode === 'medium') ? 1 : 2;
     const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 235 : (qualityMode === 'high' ? 295 : 355));
     const maxDistSq = maxDist * maxDist;
-    const shadowCullDistSq = (qualityMode === 'low' || activeSoftwareFast) ? 0 : (qualityMode === 'medium' ? 75 * 75 : 105 * 105);
+    const shadowCullDistSq = (qualityMode === 'low' || activeSoftwareFast) ? 0 : (qualityMode === 'medium' ? 62 * 62 : 76 * 76);
 
     const streamKey = `${cx},${cz},${rad},${maxDist}`;
     const shadowBucket = `${Math.floor(playerX / 48)},${Math.floor(playerZ / 48)}`;

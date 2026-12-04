@@ -999,6 +999,17 @@ export function createPoliceChaseSystem({
   }
 
   function syncUnitActorMesh(unit, dt, officerPose, officerEmote, officerTargetWorld, poseProgress = 0) {
+    const isFarIdle = Boolean(
+      unit !== activeUnit
+      && latestPlayerPos
+      && (((latestPlayerPos.x - unit.officerX) ** 2 + (latestPlayerPos.z - unit.officerZ) ** 2) > 165 * 165)
+    );
+    if (isFarIdle) {
+      unit._farActorTick = (unit._farActorTick || 0) + 1;
+      if (unit._farActorTick > 2 && (unit._farActorTick % 24) !== 0) return;
+    } else {
+      unit._farActorTick = 0;
+    }
     const offGround = computeGroundHeight({ x: unit.officerX, y: 1.7, z: unit.officerZ }) || 0;
     unit.officerY = offGround + 1.68;
     unit.officerPos.set(unit.officerX, unit.officerY, unit.officerZ);
@@ -1015,7 +1026,7 @@ export function createPoliceChaseSystem({
       moveDirX: Math.sin(unit.officerYaw),
       moveDirZ: Math.cos(unit.officerYaw),
       inStudio: false,
-      hideMesh: Boolean(unit.officerInCar),
+      hideMesh: Boolean(unit.officerInCar) || isFarIdle,
       customPose: officerPose,
       customTargetWorld: officerTargetWorld,
       customPoseProgress: poseProgress,
@@ -1036,10 +1047,18 @@ export function createPoliceChaseSystem({
 
     const showActors = !inStudio;
     for (const unit of units) {
-      if (unit.patrolCar?.group && unit.patrolCar.group.visible !== showActors) {
-        unit.patrolCar.group.visible = showActors;
+      if (inStudio) {
+        if (unit.patrolCar?.group && unit.patrolCar.group.visible) {
+          unit.patrolCar.group.visible = false;
+        }
+        unit.propsGroup.visible = false;
+      } else {
+        const dHomeSq = (playerPos.x - unit.spec.checkpointPos.x) ** 2 + (playerPos.z - unit.spec.checkpointPos.z) ** 2;
+        unit.propsGroup.visible = (unit === activeUnit) || dHomeSq < 185 * 185;
+        if (unit === activeUnit && unit.patrolCar?.group && !unit.patrolCar.group.visible) {
+          unit.patrolCar.group.visible = true;
+        }
       }
-      unit.propsGroup.visible = showActors;
     }
 
     if (inStudio) {

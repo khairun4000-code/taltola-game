@@ -20,7 +20,7 @@ import { createGTACharacterSwitch } from './gta-character-switch.js';
 import { createSpecialAbilitySystem } from './special-abilities.js';
 import { createHealthSystem } from './health-system.js';
 import { createPoliceChaseSystem } from './police-chase.js';
-import { createAtmosphericSkyAndPMREM, createSunFlareSystem, TIME_OF_DAY_PRESETS } from './aaa-shaders.js';
+import { createAtmosphericSkyAndPMREM, createSunFlareSystem, createMonsoonRainSystem, TIME_OF_DAY_PRESETS, WEATHER_MODES } from './aaa-shaders.js';
 import { CAR_FLEET_CONFIGS, createDrivableCar, createDrivableCarFleet } from './car.js';
 import { buildBangladeshiGarage, GARAGE_WORLD_POS, GARAGE_FACING_YAW } from './bangla-garage.js';
 import { convertPlateTextLang, toBanglaDigits, toLatinDigits } from './brta-plate.js';
@@ -161,6 +161,9 @@ let timeOfDayId = localStorage.getItem('taltola_time_of_day') || 'daylight';
 if (!TIME_OF_DAY_PRESETS[timeOfDayId]) timeOfDayId = 'daylight';
 let skySystem = null;
 let sunFlareSystem = null;
+let monsoonRainSystem = null;
+let weatherModeId = localStorage.getItem('taltola_weather') || 'auto';
+if (!WEATHER_MODES.includes(weatherModeId)) weatherModeId = 'auto';
 let latestFrameDt = 0.016;
 let composer = null;
 let bloomPass = null;
@@ -181,7 +184,7 @@ function setupPostProcessing() {
     Math.max(1, window.innerHeight),
     {
       type: THREE.HalfFloatType,
-      samples: (renderer.capabilities.isWebGL2 && !isEarlySoftwareGpu) ? 4 : 0,
+      samples: (renderer.capabilities.isWebGL2 && !isEarlySoftwareGpu && (window.devicePixelRatio || 1) < 1.45) ? 2 : 0,
       stencilBuffer: false,
     }
   );
@@ -278,18 +281,27 @@ function cycleTimeOfDay() {
   applyTimeOfDay(next);
 }
 
+function applyWeatherMode(nextMode) {
+  if (!WEATHER_MODES.includes(nextMode)) return;
+  weatherModeId = nextMode;
+  try {
+    localStorage.setItem('taltola_weather', weatherModeId);
+  } catch {}
+  skySystem?.setWeatherMode?.(weatherModeId);
+}
+
 timeToggleButton?.addEventListener('click', cycleTimeOfDay);
 
 function renderActiveScene() {
-  // Single-pass native WebGL2 rendering in daylight/medium/low keeps framerate locked 60+ FPS;
-  // engage 1/4-res HDR UnrealBloomPass on Ultra 4K or Sunset/Night hardware GPU!
+  // Single-pass native WebGL2 hardware-MSAA rendering in daylight keeps Ultra 1.75x & High locked 60 FPS;
+  // engage HDR UnrealBloomPass for Golden/Sunset/Night glowing streetlamps & headlights!
   const useComposer = Boolean(
     !inStudio
     && !softwareRendererDetected
     && !isEarlySoftwareGpu
     && composer
     && bloomPass
-    && ((quality === 'ultra' || (quality === 'high' && timeOfDayId !== 'daylight')) && bloomPass.strength > 0.02)
+    && (timeOfDayId !== 'daylight' && (quality === 'ultra' || quality === 'high') && bloomPass.strength > 0.02)
   );
   if (useComposer) {
     if (bloomPass) {
@@ -310,8 +322,8 @@ function renderActiveScene() {
       occluderRoots: [
         house?.group,
         banglaGarage?.group,
-        environment?.group,
         environment?.tower?.districtGroup,
+        environment?.group,
       ],
     });
     sunFlareSystem.render(renderer);
@@ -2654,10 +2666,10 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
   const moveThresh = isActivelyDriving ? 0.08 : (quality === 'ultra' ? 0.25 : 0.45);
   const anchorMoved = Math.abs(snapX - lastSunAnchorX) > moveThresh || Math.abs(snapZ - lastSunAnchorZ) > moveThresh;
   const shadowCadenceMs = isActivelyDriving
-    ? (quality === 'ultra' ? 32 : (quality === 'high' ? 42 : (quality === 'medium' ? 50 : 65)))
+    ? (quality === 'ultra' ? 52 : (quality === 'high' ? 62 : (quality === 'medium' ? 74 : 95)))
     : (isMovingNow
-      ? (quality === 'ultra' ? 36 : (quality === 'high' ? 46 : (quality === 'medium' ? 58 : 95)))
-      : (quality === 'ultra' ? 440 : (quality === 'high' ? 540 : (quality === 'medium' ? 640 : 99999))));
+      ? (quality === 'ultra' ? 56 : (quality === 'high' ? 66 : (quality === 'medium' ? 78 : 110)))
+      : (quality === 'ultra' ? 950 : (quality === 'high' ? 1100 : (quality === 'medium' ? 1300 : 99999))));
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
 
   if (lastShadowUpdateAt === 0 || (anchorMoved && elapsedSinceShadow >= shadowCadenceMs) || (isActivelyDriving && elapsedSinceShadow >= shadowCadenceMs)) {
@@ -2671,7 +2683,7 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
     return;
   }
 
-  const idleFoliageCadence = quality === 'low' ? 99999 : 460;
+  const idleFoliageCadence = quality === 'low' ? 99999 : 1100;
   if ((forceDynamic && elapsedSinceShadow >= shadowCadenceMs) || elapsedSinceShadow >= idleFoliageCadence) {
     renderer.shadowMap.needsUpdate = true;
     lastShadowUpdateAt = nowPerf;
@@ -2713,6 +2725,15 @@ function applyQuality(nextQuality) {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMappingExposure = isUltra ? 1.06 : (isHigh ? 1.04 : 1.03);
   if (composer) {
+    const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2 && activeRatio < 1.45) ? 2 : 0;
+    if (composer.renderTarget1 && composer.renderTarget1.samples !== wantSamples) {
+      composer.renderTarget1.samples = wantSamples;
+      composer.renderTarget1.dispose();
+    }
+    if (composer.renderTarget2 && composer.renderTarget2.samples !== wantSamples) {
+      composer.renderTarget2.samples = wantSamples;
+      composer.renderTarget2.dispose();
+    }
     composer.setPixelRatio(activeRatio);
     composer.setSize(window.innerWidth, window.innerHeight);
     bloomPass?.setSize?.(
@@ -2722,8 +2743,8 @@ function applyQuality(nextQuality) {
     updateFxaaResolution();
   }
   renderer.shadowMap.enabled = useShadows;
-  // Crisp fast PCFShadowMap on High/Medium keeps GPU locked at 60+ FPS; PCFSoftShadowMap reserved for Ultra 4K
-  renderer.shadowMap.type = isUltra ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  // Crisp hardware WebGL2 PCFShadowMap keeps GPU locked 60 FPS at full 3072/2048 shadow resolution!
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   if (useShadows) {
     renderer.shadowMap.needsUpdate = true;
@@ -4161,6 +4182,9 @@ function syncGtaPauseSettingsUI() {
   document.querySelectorAll('[data-gta-time]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.gtaTime === timeOfDayId);
   });
+  document.querySelectorAll('[data-gta-weather]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.gtaWeather === weatherModeId);
+  });
   const shadowsOn = shadowsOverride === 'on' ? true : (shadowsOverride === 'off' ? false : quality !== 'low');
   document.querySelectorAll('[data-gta-shadow]').forEach((btn) => {
     btn.classList.toggle('active', (btn.dataset.gtaShadow === 'on') === shadowsOn);
@@ -4205,6 +4229,14 @@ function bindGtaPauseSettingsUI() {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       applyTimeOfDay(btn.dataset.gtaTime);
+      syncGtaPauseSettingsUI();
+    });
+  });
+
+  document.querySelectorAll('[data-gta-weather]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      applyWeatherMode(btn.dataset.gtaWeather);
       syncGtaPauseSettingsUI();
     });
   });
@@ -4476,7 +4508,9 @@ async function initialize() {
   const materials = createMaterials(renderer, manager);
   sceneMaterials = materials;
   skySystem = createAtmosphericSkyAndPMREM(scene, renderer);
+  skySystem.setWeatherMode?.(weatherModeId);
   sunFlareSystem = createSunFlareSystem(skySystem.sharedUniforms);
+  monsoonRainSystem = createMonsoonRainSystem(scene);
   if (!isEarlySoftwareGpu) setupPostProcessing();
   setupLighting();
   studioGroup = buildStudioEnvironment();
@@ -5068,6 +5102,8 @@ async function initialize() {
     khulnaMapUI,
     setQuality: applyQuality,
     setTimeOfDay: applyTimeOfDay,
+    setWeatherMode: applyWeatherMode,
+    getWeatherState: () => skySystem?.getWeatherState?.(),
     waterSystem: environment?.waterSystem,
     waterHub: environment?.waterHub,
     measureSceneStats() {
@@ -7617,7 +7653,7 @@ function updateMovement(delta) {
         car.ensureLoaded?.();
       }
       const isActiveVeh = car.state.driving || car.state.aiDriving || Math.abs(car.state.speed) > 0.04;
-      if (isActiveVeh || dSq < 16 * 16 || (car._settledFrames || 0) < 48) {
+      if (isActiveVeh || dSq < 16 * 16 || (car._settledFrames || 0) < 18) {
         const freezeInputs = (garageShopOpen && car === garageShopCar)
           || (car.state.driving && policeChaseSystem?.isPlayerLocked?.());
         car.update(delta, freezeInputs ? EMPTY_DRIVE_KEYS : keys, house, environment, cars, computeGroundHeight);
@@ -8469,6 +8505,7 @@ function animate() {
   const isLow = quality === 'low';
 
   if (inStudio) {
+    monsoonRainSystem?.update?.(elapsed, playerPos, { rainFactor: 0, paused: true });
     policeChaseSystem?.update?.(rawDelta, {
       inStudio: true,
       selectedCharacterId,
@@ -8521,8 +8558,7 @@ function animate() {
       partnerLive ? { name: partnerLive.name, x: partnerLive.x, z: partnerLive.z, inCar: partnerLive.inCar } : null,
     );
     const isShadowSceneDynamic = (
-      !started
-      || horizontalVelocity.lengthSq() > 0.01
+      horizontalVelocity.lengthSq() > 0.01
       || Math.abs(verticalVelocity) > 0.05
       || Boolean(activeCar && Math.abs(activeCar.state.speed) > 0.08)
       || Boolean(playerCharacter?.state?.emote || playerCharacter?.state?.attackTimer > 0)
@@ -8539,7 +8575,24 @@ function animate() {
       if (environment?.altapoleTower) environment.altapoleTower.update(delta, playerPos, isLow);
       if (environment?.altapoleGoli) environment.altapoleGoli.update(delta, playerPos, isLow);
     }
-    if (skySystem) skySystem.update(elapsed, camera.position);
+    if (skySystem) skySystem.update(elapsed, camera.position, { sun, hemisphereLight, ambientLight });
+    if (monsoonRainSystem && skySystem) {
+      const ws = skySystem.getWeatherState?.();
+      const insideHouseRoof = Boolean(
+        nearTaltolaVis
+        && (playerPos.x - TALTOLA_HOUSE_OFFSET.x) > 5.8
+        && (playerPos.x - TALTOLA_HOUSE_OFFSET.x) < 15.0
+        && Math.abs(playerPos.z - TALTOLA_HOUSE_OFFSET.z) < 5.6
+        && (playerPos.y - EYE_HEIGHT) < 14.5
+      );
+      monsoonRainSystem.update(elapsed, activeCar ? activeCar.state.pos : playerPos, {
+        rainFactor: ws?.rainFactor || 0,
+        lightning: ws?.lightning || 0,
+        indoors: Boolean(deepInTowerUpper || insideHouseRoof),
+        paused: Boolean(pause && !pause.classList.contains('hidden')),
+        computeGroundHeight,
+      });
+    }
     if (environment && !deepInTowerUpper) environment.update(elapsed, activeCar ? activeCar.state.pos : playerPos, isLow, true);
     if (banglaGarage && !deepInTowerUpper) {
       const canUseGarage = activeCar ? Boolean(activeCar.canCustomizeInGarage?.()) : true;
@@ -8593,7 +8646,7 @@ function animate() {
     // Smooth GPU/UI perf adaptation ONLY when user has NOT manually locked quality & after shader warmup + deferred fleet load
     const manualQualityLock = Boolean(localStorage.getItem('taltola_quality_manual'));
     const allStarterVehsLoaded = cars.length === 0 || cars.every((c) => c?.state?.loaded !== false);
-    if (ready && !inStudio && !manualQualityLock && playStartedAt > 0 && (now - playStartedAt) > 12000 && (now - lastWarpAt) > 4500 && (now - lastVehicleSpawnAt) > 5000 && allStarterVehsLoaded) {
+    if (softwareRendererDetected && ready && !inStudio && !manualQualityLock && playStartedAt > 0 && (now - playStartedAt) > 12000 && (now - lastWarpAt) > 4500 && (now - lastVehicleSpawnAt) > 5000 && allStarterVehsLoaded) {
       if (currentFps < 26 && quality !== 'low') {
         lowFpsStreak++;
         if (lowFpsStreak >= 8) {

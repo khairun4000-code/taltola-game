@@ -612,9 +612,19 @@ export const TIME_OF_DAY_PRESETS = {
   },
 };
 
+export const WEATHER_MODES = ['auto', 'blue', 'white_clouds', 'dark_clouds', 'rain'];
+
+export const WEATHER_MODE_META = {
+  auto: { id: 'auto', label: 'Dynamic Cycle (Auto)', shortLabel: 'AUTO SKY' },
+  blue: { id: 'blue', label: 'Clear Blue Sky', shortLabel: 'BLUE SKY' },
+  white_clouds: { id: 'white_clouds', label: 'White Clouds', shortLabel: 'WHITE CLOUDS' },
+  dark_clouds: { id: 'dark_clouds', label: 'Dark Storm Clouds', shortLabel: 'DARK CLOUDS' },
+  rain: { id: 'rain', label: 'Monsoon Rain', shortLabel: 'RAIN' },
+};
+
 /**
- * Creates the shared atmospheric shader sky dome with BSN V7.2-style 3D shaded cumulus cloud banks,
- * solar Mie scattering halo, and fast baked PMREM scene.environment IBL.
+ * Creates the shared atmospheric shader sky dome with slow 3D-shaded white cumulus & dark monsoon storm clouds,
+ * dynamic blue/overcast/rain transitions, solar Mie scattering halo, and fast baked PMREM scene.environment IBL.
  */
 export function createAtmosphericSkyAndPMREM(scene, renderer) {
   const sharedUniforms = {
@@ -626,7 +636,11 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     uSunGlow: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.skySunGlow) },
     uFogColor: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.fogColor) },
     uCloudTint: { value: new THREE.Vector3(0.99, 1.00, 1.01) },
-    uCloudDensity: { value: 0.74 },
+    uCloudDensity: { value: 0.72 },
+    uCloudDarkness: { value: 0.0 },
+    uSkyBlueBoost: { value: 0.85 },
+    uRainFactor: { value: 0.0 },
+    uLightningFlash: { value: 0.0 },
     uStarAlpha: { value: 0.0 },
     uNightFactor: { value: 0.0 },
   };
@@ -657,6 +671,10 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
       uniform vec3 uFogColor;
       uniform vec3 uCloudTint;
       uniform float uCloudDensity;
+      uniform float uCloudDarkness;
+      uniform float uSkyBlueBoost;
+      uniform float uRainFactor;
+      uniform float uLightningFlash;
       uniform float uStarAlpha;
       uniform float uNightFactor;
       varying vec3 vDir;
@@ -681,9 +699,9 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
       float fbmClouds(vec2 p) {
         float v = 0.0;
         float a = 0.54;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
           v += a * noise2s(p);
-          p = p * 2.12 + vec2(7.3, 13.1);
+          p = p * 2.08 + vec2(7.3, 13.1);
           a *= 0.48;
         }
         return v;
@@ -693,44 +711,55 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         vec3 d = normalize(vDir);
         float h = clamp(d.y, -0.05, 1.0);
         float nightW = smoothstep(0.45, 0.95, uNightFactor);
-        // Natural vertical sky gradient (BSN V7.2 humid Bangladeshi sky -> soft hazy horizon)
-        vec3 col = mix(uSkyHorizon, uSkyTop, pow(max(h, 0.0), mix(0.56, 0.42, nightW)));
+        float dayVis = 1.0 - nightW;
+        float stormCover = clamp(max(uCloudDarkness * 0.85, uRainFactor), 0.0, 1.0);
 
-        // Subtle realistic city light-pollution haze band right above the horizon at night
+        // Vivid azure blue zenith/horizon when clear/white-clouds, shifting smoothly to moody storm slate when dark/rainy
+        vec3 clearBlueTop = vec3(0.08, 0.31, 0.72);
+        vec3 clearBlueHorizon = vec3(0.60, 0.78, 0.95);
+        vec3 activeTop = mix(uSkyTop, clearBlueTop, uSkyBlueBoost * dayVis * 0.58);
+        vec3 activeHorizon = mix(uSkyHorizon, clearBlueHorizon, uSkyBlueBoost * dayVis * 0.42);
+
+        vec3 stormTop = mix(vec3(0.11, 0.14, 0.20), vec3(0.025, 0.032, 0.050), nightW);
+        vec3 stormHorizon = mix(vec3(0.28, 0.33, 0.39), vec3(0.06, 0.075, 0.11), nightW);
+        activeTop = mix(activeTop, stormTop, stormCover * 0.86);
+        activeHorizon = mix(activeHorizon, stormHorizon, stormCover * 0.82);
+
+        vec3 col = mix(activeHorizon, activeTop, pow(max(h, 0.0), mix(0.56, 0.42, nightW)));
+
         if (nightW > 0.01) {
-          float cityGlow = exp(-max(h, 0.0) * 14.0) * nightW;
+          float cityGlow = exp(-max(h, 0.0) * 14.0) * nightW * (1.0 - stormCover * 0.35);
           col += vec3(0.055, 0.052, 0.068) * cityGlow;
         }
 
-        // Daytime Dual-Lobe Mie sun halo + tight solar aureole + realistic pale-silver Moon at night
+        // Daytime Dual-Lobe Mie sun halo + solar aureole (softly attenuated behind storm overcast)
         vec3 sunNorm = normalize(uSunDir);
         float sunCos = max(dot(d, sunNorm), 0.0);
-        float dayVis = 1.0 - nightW;
-        // Broad warm horizon Mie wrap + medium corona + hot inner aureole
-        col += uSunGlow * pow(sunCos, 3.4) * (0.19 * dayVis + 0.04 * nightW);
-        col += uSunGlow * pow(sunCos, 9.5) * (0.28 * dayVis + 0.06 * nightW);
-        col += uSunColor * pow(sunCos, 52.0) * (0.46 * dayVis + 0.11 * nightW);
-        col += uSunColor * pow(sunCos, 210.0) * (0.72 * dayVis);
-        // Sun disc by day, soft realistic Moon disc by night
-        float dayDisc = smoothstep(0.9985, 0.99968, sunCos) * 2.25 * dayVis;
-        float moonDisc = smoothstep(0.9990, 0.99945, sunCos) * 0.78 * nightW;
+        float sunClearVis = 1.0 - stormCover * 0.86;
+        col += uSunGlow * pow(sunCos, 3.4) * (0.19 * dayVis + 0.04 * nightW) * sunClearVis;
+        col += uSunGlow * pow(sunCos, 9.5) * (0.28 * dayVis + 0.06 * nightW) * sunClearVis;
+        col += uSunColor * pow(sunCos, 52.0) * (0.46 * dayVis + 0.11 * nightW) * sunClearVis;
+        col += uSunColor * pow(sunCos, 210.0) * (0.72 * dayVis) * sunClearVis;
+        float dayDisc = smoothstep(0.9985, 0.99968, sunCos) * 2.25 * dayVis * (1.0 - stormCover * 0.92);
+        float moonDisc = smoothstep(0.9990, 0.99945, sunCos) * 0.78 * nightW * (1.0 - stormCover * 0.88);
         col += uSunColor * dayDisc + vec3(0.86, 0.90, 0.97) * moonDisc;
 
-        // Subtle volumetric crepuscular sunbeam shafts fanning from sun azimuth (0 extra draw calls)
-        if (dayVis > 0.05 && sunCos > 0.36 && d.y > -0.01) {
+        // Crepuscular sunbeam shafts when sunlit sky is clear or partly cloudy
+        if (dayVis > 0.05 && sunClearVis > 0.20 && sunCos > 0.36 && d.y > -0.01) {
           vec3 rayRight = normalize(cross(vec3(0.0, 1.0, 0.0), sunNorm) + vec3(1e-4, 0.0, 0.0));
           vec3 rayUp = normalize(cross(sunNorm, rayRight));
           float rayAng = atan(dot(d, rayUp), dot(d, rayRight));
-          float ray1 = sin(rayAng * 9.0 + uTime * 0.14);
-          float ray2 = cos(rayAng * 17.0 - uTime * 0.11 + 1.2);
-          float ray3 = sin(rayAng * 29.0 + uTime * 0.07);
+          float ray1 = sin(rayAng * 9.0 + uTime * 0.10);
+          float ray2 = cos(rayAng * 17.0 - uTime * 0.08 + 1.2);
+          float ray3 = sin(rayAng * 29.0 + uTime * 0.05);
           float shaftMask = clamp(0.42 + 0.34 * ray1 + 0.18 * ray2 + 0.12 * ray3, 0.0, 1.0);
           float shaftFade = pow(sunCos, 5.2) * (1.0 - pow(sunCos, 96.0));
-          col += uSunGlow * shaftMask * shaftFade * 0.24 * dayVis;
+          col += uSunGlow * shaftMask * shaftFade * 0.24 * dayVis * sunClearVis;
         }
 
-        // Crisp natural multi-brightness starfield in the dark upper sky (rendered behind clouds)
-        if (uStarAlpha > 0.01 && d.y > 0.07) {
+        // Crisp natural multi-brightness starfield in clear dark night skies
+        float starVis = uStarAlpha * (1.0 - clamp(uCloudDensity * 0.45 + stormCover * 0.85, 0.0, 0.98));
+        if (starVis > 0.01 && d.y > 0.07) {
           vec2 sp = d.xz / (d.y + 0.30) * 165.0;
           vec2 starCell = floor(sp);
           vec2 starLocal = fract(sp) - 0.5;
@@ -742,41 +771,62 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
             float tw = 0.70 + 0.30 * sin(uTime * 2.1 + starRnd * 50.0);
             float mag = 0.38 + 0.55 * hash2s(starCell + 7.1);
             vec3 starCol = mix(vec3(0.84, 0.90, 1.0), vec3(1.0, 0.94, 0.86), hash2s(starCell + 29.3));
-            col += starCol * pin * tw * mag * uStarAlpha * smoothstep(0.07, 0.30, d.y);
+            col += starCol * pin * tw * mag * starVis * smoothstep(0.07, 0.30, d.y);
           }
         }
 
-        // BSN V7.2 3D-Shaded Bangladeshi Cumulus / Monsoon-Edge Cloud Deck (fast 60FPS FBM)
+        // Very Slow Drifting Multi-Layer Realistic Clouds (White Cumulus & Dark Monsoon Storm Clouds)
         if (d.y > 0.015) {
-          vec2 drift = vec2(uTime * 0.0068, uTime * 0.0024);
-          vec2 cloudUv = d.xz / (d.y + 0.21) * 1.32 + drift;
-          float cMacro = fbmClouds(cloudUv * 0.72);
-          float cDetail = noise2s(cloudUv * 2.35 + vec2(4.2, -2.7));
-          float cDense = cMacro * 0.78 + cDetail * 0.22;
+          // Ultra-calm natural sky drift speed ("অনেক ধীরে ধীরে যাবে")
+          vec2 slowDrift = vec2(uTime * 0.00135, uTime * 0.00052);
+          vec2 cloudUv = d.xz / (d.y + 0.21) * 1.32 + slowDrift;
 
-          // Directional sun-step sample for realistic 3D dark grey-slate cloud bellies & bright silver-white crowns
+          // Subtle high-altitude wispy cirrus over blue sky
+          vec2 cirrusUv = d.xz / (d.y + 0.34) * 1.95 + slowDrift * 0.65;
+          float cCirrus = fbmClouds(cirrusUv * 0.85 + vec2(3.1, -5.4));
+          float cirrusMask = smoothstep(0.56, 0.84, cCirrus) * smoothstep(0.05, 0.32, d.y) * (0.28 + uCloudDensity * 0.22) * (1.0 - stormCover * 0.6);
+          vec3 cirrusCol = mix(vec3(0.95, 0.97, 1.0), vec3(0.14, 0.18, 0.26), nightW);
+          col = mix(col, cirrusCol, cirrusMask * 0.38);
+
+          // Main 3D volumetric-style cumulus / nimbus bank with ultra-slow internal morph
+          float cMacro = fbmClouds(cloudUv * 0.72);
+          float cDetail = noise2s(cloudUv * 2.45 + vec2(4.2 + uTime * 0.00032, -2.7 - uTime * 0.00020));
+          float cDense = cMacro * 0.76 + cDetail * 0.24;
+
           vec2 sunStep = sunNorm.xz * 0.14;
           float cTowardSun = fbmClouds((cloudUv + sunStep) * 0.72);
-          float crownLight = clamp((cDense - cTowardSun) * 2.45 + 0.54 + d.y * 0.15, 0.0, 1.0);
+          float crownLight = clamp((cDense - cTowardSun) * 2.55 + 0.54 + d.y * 0.15, 0.0, 1.0);
 
-          float threshLow = mix(0.56, 0.38, uCloudDensity);
-          float threshHigh = mix(0.84, 0.69, uCloudDensity);
+          float threshLow = mix(0.66, 0.24, uCloudDensity);
+          float threshHigh = mix(0.88, 0.58, uCloudDensity);
           float cloudMask = smoothstep(threshLow, threshHigh, cDense) * smoothstep(0.015, 0.16, d.y);
 
-          // Grounded BSN V7.2 slate-grey cloud base -> crisp sunlit silver-white cloud tops + silver lining
-          vec3 dayBelly = mix(vec3(0.47, 0.53, 0.60), uFogColor * 0.82, 0.35);
-          vec3 dayCrown = uCloudTint * (1.03 + pow(sunCos, 4.0) * 0.28);
-          float silverRim = pow(sunCos, 8.0) * (1.0 - smoothstep(threshLow, threshHigh, cDense * 0.92)) * 0.36;
-          vec3 dayCloud = mix(dayBelly, dayCrown, smoothstep(0.18, 0.86, crownLight)) + uSunColor * silverRim;
+          // Sunlit crisp white cumulus vs deep charcoal-indigo dark storm clouds
+          vec3 whiteBelly = mix(vec3(0.54, 0.61, 0.69), uFogColor * 0.85, 0.28);
+          vec3 whiteCrown = uCloudTint * (1.06 + pow(sunCos, 4.0) * 0.26);
+          float silverRim = pow(sunCos, 8.0) * (1.0 - smoothstep(threshLow, threshHigh, cDense * 0.92)) * 0.38 * (1.0 - uCloudDarkness * 0.78);
+          vec3 whiteCloud = mix(whiteBelly, whiteCrown, smoothstep(0.18, 0.86, crownLight)) + uSunColor * silverRim;
 
-          vec3 nightCloud = mix(vec3(0.032, 0.042, 0.068), uCloudTint * (0.76 + pow(sunCos, 6.0) * 0.32), 0.52);
+          vec3 darkBelly = vec3(0.065, 0.080, 0.110);
+          vec3 darkCrown = vec3(0.24, 0.28, 0.35);
+          vec3 darkCloud = mix(darkBelly, darkCrown, smoothstep(0.14, 0.88, crownLight));
+          // Subtle internal sheet-lightning glow inside storm cloud cores
+          darkCloud += vec3(0.74, 0.85, 1.0) * uLightningFlash * smoothstep(0.40, 0.82, cDense) * 1.45;
+
+          vec3 dayCloud = mix(whiteCloud, darkCloud, uCloudDarkness);
+          vec3 nightWhite = mix(vec3(0.032, 0.042, 0.068), uCloudTint * (0.76 + pow(sunCos, 6.0) * 0.32), 0.52);
+          vec3 nightDark = mix(vec3(0.014, 0.018, 0.028), vec3(0.055, 0.068, 0.095), crownLight) + vec3(0.70, 0.82, 1.0) * uLightningFlash * smoothstep(0.42, 0.82, cDense) * 1.65;
+          vec3 nightCloud = mix(nightWhite, nightDark, uCloudDarkness);
+
           vec3 cloudLit = mix(dayCloud, nightCloud, nightW);
-          col = mix(col, cloudLit, cloudMask * mix(0.88, 0.50, nightW));
+          float cloudAlpha = cloudMask * mix(mix(0.90, 0.97, uCloudDarkness), mix(0.52, 0.84, uCloudDarkness), nightW);
+          col = mix(col, cloudLit, cloudAlpha);
         }
 
-        // Blend horizon cleanly into BSN aerial-perspective haze so far tree lines & skyline fade naturally
-        float horBlend = 1.0 - smoothstep(-0.04, 0.14, d.y);
-        col = mix(col, uFogColor, horBlend * 0.95);
+        // Aerial-perspective horizon haze blended smoothly with storm/rain atmosphere
+        float horBlend = 1.0 - smoothstep(-0.04, 0.14 + uRainFactor * 0.08, d.y);
+        vec3 activeFog = mix(uFogColor, mix(vec3(0.24, 0.29, 0.35), vec3(0.05, 0.065, 0.095), nightW), stormCover * 0.82);
+        col = mix(col, activeFog, horBlend * (0.95 + uRainFactor * 0.04));
 
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -924,6 +974,52 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
 
   rebakePMREM(TIME_OF_DAY_PRESETS.daylight);
 
+  let weatherMode = 'auto';
+  let curCloudDensity = 0.72;
+  let curCloudDarkness = 0.0;
+  let curSkyBlueBoost = 0.85;
+  let curRainFactor = 0.0;
+  let curLightning = 0.0;
+  let nextLightningAt = 18.0;
+  let lastWeatherUpdateTime = null;
+  let baseSunIntensity = TIME_OF_DAY_PRESETS.daylight.sunIntensity;
+  let baseHemiIntensity = TIME_OF_DAY_PRESETS.daylight.hemiIntensity;
+  let baseAmbientIntensity = TIME_OF_DAY_PRESETS.daylight.ambientIntensity;
+  const baseHemiColor = new THREE.Color(TIME_OF_DAY_PRESETS.daylight.hemiSky);
+  const baseFogColor = new THREE.Color(TIME_OF_DAY_PRESETS.daylight.fogColor);
+  const _stormHemiColor = new THREE.Color(0x526072);
+  const _stormFogColorDay = new THREE.Color(0x3e4957);
+  const _stormFogColorNight = new THREE.Color(0x0c1018);
+
+  const WEATHER_TARGETS = {
+    blue: { density: 0.16, darkness: 0.0, blueBoost: 1.0, rain: 0.0 },
+    white_clouds: { density: 0.72, darkness: 0.0, blueBoost: 0.86, rain: 0.0 },
+    dark_clouds: { density: 0.89, darkness: 0.94, blueBoost: 0.0, rain: 0.0 },
+    rain: { density: 0.95, darkness: 1.0, blueBoost: 0.0, rain: 1.0 },
+  };
+
+  function sampleAutoWeatherTargets(elapsedSec) {
+    // 240s calm serene sky cycle: White Clouds -> Clear Blue Sky -> Dark Monsoon Clouds -> Realistic Rain -> White Clouds
+    const cycle = ((elapsedSec % 240) + 240) % 240;
+    const lerpTargets = (a, b, t) => {
+      const s = t * t * (3 - 2 * t);
+      return {
+        density: THREE.MathUtils.lerp(a.density, b.density, s),
+        darkness: THREE.MathUtils.lerp(a.darkness, b.darkness, s),
+        blueBoost: THREE.MathUtils.lerp(a.blueBoost, b.blueBoost, s),
+        rain: THREE.MathUtils.lerp(a.rain, b.rain, s),
+      };
+    };
+    if (cycle < 50) return WEATHER_TARGETS.white_clouds;
+    if (cycle < 64) return lerpTargets(WEATHER_TARGETS.white_clouds, WEATHER_TARGETS.blue, (cycle - 50) / 14);
+    if (cycle < 110) return WEATHER_TARGETS.blue;
+    if (cycle < 126) return lerpTargets(WEATHER_TARGETS.blue, WEATHER_TARGETS.dark_clouds, (cycle - 110) / 16);
+    if (cycle < 168) return WEATHER_TARGETS.dark_clouds;
+    if (cycle < 180) return lerpTargets(WEATHER_TARGETS.dark_clouds, WEATHER_TARGETS.rain, (cycle - 168) / 12);
+    if (cycle < 224) return WEATHER_TARGETS.rain;
+    return lerpTargets(WEATHER_TARGETS.rain, WEATHER_TARGETS.white_clouds, (cycle - 224) / 16);
+  }
+
   function applyPreset(presetId, { sun, hemisphereLight, ambientLight, composerPasses, quality }) {
     const preset = TIME_OF_DAY_PRESETS[presetId] || TIME_OF_DAY_PRESETS.daylight;
     activePresetId = preset.id;
@@ -935,27 +1031,32 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     sharedUniforms.uSunGlow.value.setHex(preset.skySunGlow);
     sharedUniforms.uFogColor.value.setHex(preset.fogColor);
     sharedUniforms.uCloudTint.value.set(...preset.cloudTint);
-    sharedUniforms.uCloudDensity.value = preset.cloudDensity ?? 0.62;
     sharedUniforms.uStarAlpha.value = preset.starAlpha;
     sharedUniforms.uNightFactor.value = preset.nightFactor;
 
     const lowFillMult = quality === 'low' ? 1.12 : (quality === 'medium' ? 1.06 : 1.0);
+    baseSunIntensity = preset.sunIntensity * (quality === 'ultra' ? 1.14 : (quality === 'high' ? 1.06 : 1.0));
+    baseHemiIntensity = preset.hemiIntensity * lowFillMult;
+    baseAmbientIntensity = preset.ambientIntensity * (quality === 'low' ? 1.18 : 1.0);
+    baseHemiColor.setHex(preset.hemiSky);
+    baseFogColor.setHex(preset.fogColor);
+
     if (sun) {
       sun.color.setHex(preset.sunColor);
-      sun.intensity = preset.sunIntensity * (quality === 'ultra' ? 1.14 : (quality === 'high' ? 1.06 : 1.0));
+      sun.intensity = baseSunIntensity;
     }
     if (hemisphereLight) {
-      hemisphereLight.color.setHex(preset.hemiSky);
+      hemisphereLight.color.copy(baseHemiColor);
       hemisphereLight.groundColor.setHex(preset.hemiGround);
-      hemisphereLight.intensity = preset.hemiIntensity * lowFillMult;
+      hemisphereLight.intensity = baseHemiIntensity;
     }
     if (ambientLight) {
-      ambientLight.intensity = preset.ambientIntensity * (quality === 'low' ? 1.18 : 1.0);
+      ambientLight.intensity = baseAmbientIntensity;
     }
     if (scene.fog) {
-      scene.fog.color.setHex(preset.fogColor);
+      scene.fog.color.copy(baseFogColor);
     }
-    scene.background = new THREE.Color(preset.fogColor);
+    scene.background = baseFogColor.clone();
     renderer.toneMappingExposure = quality === 'ultra' ? preset.exposure : Math.max(1.03, preset.exposure - 0.02);
 
     if (composerPasses?.bloom) {
@@ -987,11 +1088,70 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     skyDome,
     getActivePreset: () => TIME_OF_DAY_PRESETS[activePresetId],
     getActiveId: () => activePresetId,
+    getWeatherMode: () => weatherMode,
+    setWeatherMode(nextMode = 'auto') {
+      if (WEATHER_MODES.includes(nextMode)) {
+        weatherMode = nextMode;
+      }
+    },
+    getWeatherState: () => ({
+      mode: weatherMode,
+      cloudDensity: curCloudDensity,
+      cloudDarkness: curCloudDarkness,
+      skyBlueBoost: curSkyBlueBoost,
+      rainFactor: curRainFactor,
+      lightning: curLightning,
+    }),
     getEnvTexture: () => currentEnvRT?.texture || null,
     applyPreset,
-    update(time, cameraPos) {
+    update(time, cameraPos, lightsCtx = null) {
       sharedUniforms.uTime.value = time;
       if (cameraPos) skyDome.position.copy(cameraPos);
+
+      const dt = lastWeatherUpdateTime === null ? 0.016 : Math.min(0.1, Math.max(0.001, time - lastWeatherUpdateTime));
+      lastWeatherUpdateTime = time;
+
+      const target = weatherMode === 'auto'
+        ? sampleAutoWeatherTargets(time)
+        : (WEATHER_TARGETS[weatherMode] || WEATHER_TARGETS.white_clouds);
+      const blend = Math.min(1, dt * 0.72);
+      curCloudDensity += (target.density - curCloudDensity) * blend;
+      curCloudDarkness += (target.darkness - curCloudDarkness) * blend;
+      curSkyBlueBoost += (target.blueBoost - curSkyBlueBoost) * blend;
+      curRainFactor += (target.rain - curRainFactor) * blend;
+
+      // Occasional subtle intra-cloud lightning pulse during dark storm / rain
+      if (curCloudDarkness > 0.65 && time >= nextLightningAt) {
+        curLightning = 0.85 + Math.random() * 0.35;
+        nextLightningAt = time + (curRainFactor > 0.4 ? (9.0 + Math.random() * 14.0) : (16.0 + Math.random() * 20.0));
+      } else {
+        curLightning = Math.max(0, curLightning - dt * 5.2);
+      }
+
+      const preset = TIME_OF_DAY_PRESETS[activePresetId] || TIME_OF_DAY_PRESETS.daylight;
+      const presetCloudFactor = preset.isNight ? 0.55 : 1.0;
+      sharedUniforms.uCloudDensity.value = THREE.MathUtils.clamp(curCloudDensity * presetCloudFactor + (curRainFactor * 0.35), 0.08, 0.98);
+      sharedUniforms.uCloudDarkness.value = curCloudDarkness;
+      sharedUniforms.uSkyBlueBoost.value = curSkyBlueBoost;
+      sharedUniforms.uRainFactor.value = curRainFactor;
+      sharedUniforms.uLightningFlash.value = curLightning;
+
+      const stormCover = THREE.MathUtils.clamp(Math.max(curCloudDarkness * 0.85, curRainFactor), 0, 1);
+      if (lightsCtx?.sun) {
+        lightsCtx.sun.intensity = baseSunIntensity * (1.0 - stormCover * 0.68) + curLightning * 1.45;
+      }
+      if (lightsCtx?.hemisphereLight) {
+        lightsCtx.hemisphereLight.color.copy(baseHemiColor).lerp(_stormHemiColor, stormCover * 0.65);
+        lightsCtx.hemisphereLight.intensity = baseHemiIntensity * (1.0 - stormCover * 0.22) + curLightning * 0.55;
+      }
+      if (lightsCtx?.ambientLight) {
+        lightsCtx.ambientLight.intensity = baseAmbientIntensity * (1.0 + stormCover * 0.35);
+      }
+      if (scene.fog) {
+        const targetStormFog = preset.isNight ? _stormFogColorNight : _stormFogColorDay;
+        scene.fog.color.copy(baseFogColor).lerp(targetStormFog, stormCover * 0.80);
+        if (scene.background?.isColor) scene.background.copy(scene.fog.color);
+      }
     },
     dispose() {
       if (currentEnvRT) currentEnvRT.dispose();
@@ -1331,15 +1491,17 @@ export function createSunFlareSystem(skySharedUniforms) {
   }
 
   // GTA-VI calibrated optical scatter layers: restrained warm golden Mie haze + delicate optical glint (never blinding)
-  const layerCore = makeFlareLayer(texGlow, 0xfff0cc, 0.38);
+  const layerCore = makeFlareLayer(texGlow, 0xfff0cc, 0.40);
+  const layerCorona = makeFlareLayer(texGlow, 0xffdf9e, 0.18);
   const layerStar = makeFlareLayer(texStarburst, 0xffdca8, 0.12);
   const layerStreak = makeFlareLayer(texAnamorphic, 0xffd79e, 0.15);
-  const layerHalo = makeFlareLayer(texGlow, 0xffbd75, 0.22);
-  const layerSpectralHalo = makeFlareLayer(texSpectralHalo, 0xffe4bc, 0.085);
+  const layerHalo = makeFlareLayer(texGlow, 0xffbd75, 0.24);
+  const layerSpectralHalo = makeFlareLayer(texSpectralHalo, 0xffe4bc, 0.095);
 
   const ghosts = [
     { ...makeFlareLayer(texHexGhost, 0xffd9a0, 0.048), axisT: -0.34, size: 0.16 },
-    { ...makeFlareLayer(texGlow, 0xffb86b, 0.055), axisT: -0.72, size: 0.10 },
+    { ...makeFlareLayer(texHexGhost, 0xffe5b8, 0.032), axisT: -0.54, size: 0.085 },
+    { ...makeFlareLayer(texGlow, 0xffb86b, 0.055), axisT: -0.76, size: 0.10 },
   ];
 
   const _sunWorldPos = new THREE.Vector3();
@@ -1360,10 +1522,83 @@ export function createSunFlareSystem(skySharedUniforms) {
   let lastOccluderBuildAt = -99999;
   const lastOccluderCamPos = new THREE.Vector3(99999, 0, 99999);
   let lastRaycastAt = -99999;
+  let lastProbeCamPos = new THREE.Vector3(99999, 0, 99999);
+  let lastProbeSunDir = new THREE.Vector3(0, 1, 0);
   let targetOcclusionVis = 1.0;
   let smoothOcclusionVis = 1.0;
   let smoothIntensity = 0.0;
   let isVisible = false;
+  const _instMat = new THREE.Matrix4();
+  const _hitPt = new THREE.Vector3();
+
+  function buildGeometrySubBoxes(geo) {
+    if (!geo) return null;
+    if (geo.userData._sunSubBoxes !== undefined) return geo.userData._sunSubBoxes;
+    const posAttr = geo.attributes?.position;
+    if (!posAttr) {
+      geo.userData._sunSubBoxes = null;
+      return null;
+    }
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const idx = geo.index;
+    const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(posAttr.count / 3);
+    if (triCount <= 36 || !bb) {
+      geo.userData._sunSubBoxes = bb ? [bb.clone()] : [];
+      return geo.userData._sunSubBoxes;
+    }
+
+    const cell = 2.6;
+    const buckets = new Map();
+    const idxArr = idx ? idx.array : null;
+    // Cap sampled triangles per geometry to <= 5500 so startup/runtime NEVER stalls while catching walls/roofs accurately!
+    const triStep = Math.max(1, Math.floor(triCount / 5500));
+
+    for (let t = 0; t < triCount; t += triStep) {
+      const aIdx = idxArr ? idxArr[t * 3] : t * 3;
+      const bIdx = idxArr ? idxArr[t * 3 + 1] : t * 3 + 1;
+      const cIdx = idxArr ? idxArr[t * 3 + 2] : t * 3 + 2;
+
+      const ax = posAttr.getX(aIdx); const ay = posAttr.getY(aIdx); const az = posAttr.getZ(aIdx);
+      const bx = posAttr.getX(bIdx); const by = posAttr.getY(bIdx); const bz = posAttr.getZ(bIdx);
+      const cx = posAttr.getX(cIdx); const cy = posAttr.getY(cIdx); const cz = posAttr.getZ(cIdx);
+
+      const maxY = Math.max(ay, by, cy);
+      const minY = Math.min(ay, by, cy);
+      if (maxY - minY < 0.08 && maxY < 0.45) continue;
+
+      const ix = Math.floor((ax + bx + cx) / (3 * cell)) + 1024;
+      const iy = Math.floor((ay + by + cy) / (3 * cell)) + 256;
+      const iz = Math.floor((az + bz + cz) / (3 * cell)) + 1024;
+      const key = (ix * 2048 + iz) * 512 + iy;
+      let b = buckets.get(key);
+      const minX = Math.min(ax, bx, cx);
+      const maxX = Math.max(ax, bx, cx);
+      const minZ = Math.min(az, bz, cz);
+      const maxZ = Math.max(az, bz, cz);
+      if (!b) {
+        b = [minX, minY, minZ, maxX, maxY, maxZ];
+        buckets.set(key, b);
+      } else {
+        if (minX < b[0]) b[0] = minX;
+        if (minY < b[1]) b[1] = minY;
+        if (minZ < b[2]) b[2] = minZ;
+        if (maxX > b[3]) b[3] = maxX;
+        if (maxY > b[4]) b[4] = maxY;
+        if (maxZ > b[5]) b[5] = maxZ;
+      }
+    }
+
+    const boxes = [];
+    for (const b of buckets.values()) {
+      boxes.push(new THREE.Box3(
+        new THREE.Vector3(b[0], b[1], b[2]),
+        new THREE.Vector3(b[3], b[4], b[5]),
+      ));
+    }
+    geo.userData._sunSubBoxes = boxes;
+    return boxes;
+  }
 
   function getCachedWorldBox(obj) {
     if (!obj.geometry) return null;
@@ -1379,57 +1614,120 @@ export function createSunFlareSystem(skySharedUniforms) {
     return wb;
   }
 
+  function getObjectOccluderSubBoxes(obj, wb, budgetState) {
+    if (obj.isInstancedMesh) {
+      if (obj.count > 24) return null;
+      if (obj.matrixAutoUpdate === false && obj.userData._sunInstBoxes && obj.userData._sunInstCount === obj.count) {
+        return obj.userData._sunInstBoxes;
+      }
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+      const lbb = obj.geometry.boundingBox;
+      if (!lbb) return null;
+      const res = [];
+      for (let i = 0; i < obj.count; i++) {
+        obj.getMatrixAt(i, _instMat);
+        _instMat.premultiply(obj.matrixWorld);
+        const ib = new THREE.Box3().copy(lbb).applyMatrix4(_instMat);
+        if (ib.max.y - ib.min.y >= 1.8) res.push(ib);
+      }
+      if (obj.matrixAutoUpdate === false) {
+        obj.userData._sunInstBoxes = res;
+        obj.userData._sunInstCount = obj.count;
+      }
+      return res;
+    }
+    if (wb) {
+      wb.getSize(_tmpSize);
+      if (_tmpSize.x <= 6.5 && _tmpSize.z <= 6.5 && _tmpSize.y <= 14.0) {
+        return [wb.clone()];
+      }
+    }
+    if (obj.matrixAutoUpdate === false && obj.userData._sunWorldSubBoxes) {
+      return obj.userData._sunWorldSubBoxes;
+    }
+    if (obj.geometry.userData._sunSubBoxes === undefined) {
+      if (budgetState.built >= budgetState.maxBuild) return wb ? [wb.clone()] : null;
+      budgetState.built++;
+    }
+    const localSubs = buildGeometrySubBoxes(obj.geometry);
+    if (!localSubs || !localSubs.length) return null;
+    const worldSubs = [];
+    for (let i = 0; i < localSubs.length; i++) {
+      worldSubs.push(localSubs[i].clone().applyMatrix4(obj.matrixWorld));
+    }
+    if (obj.matrixAutoUpdate === false) {
+      obj.userData._sunWorldSubBoxes = worldSubs;
+    }
+    return worldSubs;
+  }
+
   function rebuildOccludersIfNeeded(nowPerf, camPos, occluderRoots) {
     if (!occluderRoots || !occluderRoots.length) return;
-    if (nowPerf - lastOccluderBuildAt < 500 && camPos.distanceToSquared(lastOccluderCamPos) < 225) {
+    if (nowPerf - lastOccluderBuildAt < 450 && camPos.distanceToSquared(lastOccluderCamPos) < 144) {
       return;
     }
+    const isFirstBuild = lastOccluderBuildAt < 0;
     lastOccluderBuildAt = nowPerf;
     lastOccluderCamPos.copy(camPos);
     const list = [];
-    const skipNameRe = /road|asphalt|ground|terrain|floor|base|slab|water|river|grass|curb|marking|wire|sky|leaf|leaves|shadow|pad|lawn|paver|carpet|tile/i;
-    const stack = [];
-    for (let r = 0; r < occluderRoots.length; r++) {
+    const skipNameRe = /road|asphalt|ground|terrain|floor|base|slab|water|river|grass|curb|marking|wire|sky|leaf|leaves|shadow|pad|lawn|paver|carpet|tile|botanical|tripo/i;
+    const budgetState = { built: 0, maxBuild: isFirstBuild ? 12 : 4 };
+    const maxList = 240;
+
+    // Traverse each root fairly so hero buildings (house, garage, tower) are NEVER starved by city chunks!
+    for (let r = 0; r < occluderRoots.length && list.length < maxList; r++) {
       const root = occluderRoots[r];
-      if (root && root.visible) stack.push(root);
-    }
-    while (stack.length > 0 && list.length < 220) {
-      const obj = stack.pop();
-      if (!obj || !obj.visible) continue;
-      if (obj.name && skipNameRe.test(obj.name)) continue;
-      if (obj.isMesh && obj.geometry) {
-        const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-        if (mat && mat.transparent && (mat.opacity ?? 1) < 0.72) continue;
-        // Skip leaf cards / foliage alphaCutout meshes so solid walls/buildings cleanly handle occlusion at 60fps
-        if (mat && mat.name && /leafcard|foliage/i.test(mat.name)) continue;
-        const wb = obj.isInstancedMesh
-          ? (() => {
-            if (!obj.boundingBox) obj.computeBoundingBox();
-            return obj.boundingBox ? _tmpBox.copy(obj.boundingBox).applyMatrix4(obj.matrixWorld) : null;
-          })()
-          : getCachedWorldBox(obj);
-        if (wb) {
-          wb.getSize(_tmpSize);
-          // Require solid vertical structure (>= 2.1m tall) whose world top can rise above camera horizon
-          if (_tmpSize.y >= 2.1 && wb.max.y >= camPos.y + 0.25 && _tmpSize.x < 500 && _tmpSize.z < 500) {
-            wb.getCenter(_tmpCenter);
-            const dx = _tmpCenter.x - camPos.x;
-            const dy = _tmpCenter.y - camPos.y;
-            const dz = _tmpCenter.z - camPos.z;
-            const halfDiag = 0.5 * Math.hypot(_tmpSize.x, _tmpSize.y, _tmpSize.z);
-            const distSqToCam = wb.distanceToPoint(camPos);
-            const projAlongSun = dx * _sunDirCopy.x + dy * _sunDirCopy.y + dz * _sunDirCopy.z;
-            // Only keep objects within 195m AND ahead/beside in the sunward hemisphere!
-            if (distSqToCam <= 195 && projAlongSun > -halfDiag - 10) {
-              list.push({ obj, box: wb.clone() });
+      if (!root || !root.visible) continue;
+      const rootQuota = r < 2 ? 90 : (list.length + Math.max(50, Math.floor((maxList - list.length) / Math.max(1, occluderRoots.length - r))));
+      const stack = [root];
+      let popped = 0;
+      while (stack.length > 0 && list.length < rootQuota && list.length < maxList && popped < 650) {
+        const obj = stack.pop();
+        popped++;
+        if (!obj || !obj.visible) continue;
+        if (obj.name && skipNameRe.test(obj.name)) continue;
+        if (obj.isMesh && obj.geometry) {
+          const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          if (mat && mat.transparent && (mat.opacity ?? 1) < 0.72) continue;
+          if (mat && mat.name && /leafcard|foliage/i.test(mat.name)) continue;
+          const wb = obj.isInstancedMesh
+            ? (() => {
+              if (!obj.boundingBox) obj.computeBoundingBox();
+              return obj.boundingBox ? _tmpBox.copy(obj.boundingBox).applyMatrix4(obj.matrixWorld) : null;
+            })()
+            : getCachedWorldBox(obj);
+          if (wb) {
+            wb.getSize(_tmpSize);
+            // Include solid vertical structures AND overhead roof/ceiling slabs when indoors!
+            const isSolidWall = _tmpSize.y >= 1.8 && wb.max.y >= camPos.y + 0.15;
+            const isOverheadRoof = wb.min.y >= camPos.y + 0.12 && _tmpSize.y >= 0.12 && _tmpSize.x >= 1.5 && _tmpSize.z >= 1.5;
+            if ((isSolidWall || isOverheadRoof) && _tmpSize.x < 500 && _tmpSize.z < 500) {
+              wb.getCenter(_tmpCenter);
+              const dx = _tmpCenter.x - camPos.x;
+              const dy = _tmpCenter.y - camPos.y;
+              const dz = _tmpCenter.z - camPos.z;
+              const halfDiag = 0.5 * Math.hypot(_tmpSize.x, _tmpSize.y, _tmpSize.z);
+              const distToCam = wb.distanceToPoint(camPos);
+              const projAlongSun = dx * _sunDirCopy.x + dy * _sunDirCopy.y + dz * _sunDirCopy.z;
+              if (distToCam <= 195 && projAlongSun > -halfDiag - 10) {
+                const subBoxes = getObjectOccluderSubBoxes(obj, wb, budgetState);
+                if (subBoxes) {
+                  for (let sb = 0; sb < subBoxes.length && list.length < rootQuota && list.length < maxList; sb++) {
+                    const sub = subBoxes[sb];
+                    if (sub.max.y >= camPos.y + 0.08 && sub.distanceToPoint(camPos) <= 195) {
+                      list.push(sub);
+                    }
+                  }
+                }
+              }
             }
           }
         }
-      }
-      const children = obj.children;
-      if (children && children.length) {
-        for (let c = 0; c < children.length; c++) {
-          stack.push(children[c]);
+        const children = obj.children;
+        if (children && children.length) {
+          for (let c = 0; c < children.length; c++) {
+            stack.push(children[c]);
+          }
         }
       }
     }
@@ -1444,33 +1742,32 @@ export function createSunFlareSystem(skySharedUniforms) {
     _sunUp.crossVectors(_sunRight, _sunDirCopy).normalize();
 
     const offsets = [
-      [0, 0, 0.36],
-      [0.016, 0, 0.16],
-      [-0.016, 0, 0.16],
-      [0, 0.016, 0.16],
-      [0, -0.016, 0.16],
+      [0, 0, 0.44],
+      [0.015, 0, 0.14],
+      [-0.015, 0, 0.14],
+      [0, 0.015, 0.14],
+      [0, -0.015, 0.14],
     ];
     let visWeight = 0.0;
-    const candidates = [];
-    _raycaster.set(camPos, _sunDirCopy);
-    _raycaster.near = 0.65;
-    _raycaster.far = 210;
-    for (let k = 0; k < occlusionList.length; k++) {
-      const entry = occlusionList[k];
-      if (_raycaster.ray.intersectsBox(entry.box)) {
-        candidates.push(entry.obj);
-      }
-    }
-    if (!candidates.length) return 1.0;
-
     for (let p = 0; p < offsets.length; p++) {
       const [ox, oy, w] = offsets[p];
       _rayDir.copy(_sunDirCopy).addScaledVector(_sunRight, ox).addScaledVector(_sunUp, oy).normalize();
       _raycaster.set(camPos, _rayDir);
-      _raycaster.near = 0.65;
-      _raycaster.far = 210;
-      const hits = _raycaster.intersectObjects(candidates, false);
-      if (hits.length === 0) visWeight += w;
+      let hit = false;
+      for (let c = 0; c < occlusionList.length; c++) {
+        if (_raycaster.ray.intersectBox(occlusionList[c], _hitPt)) {
+          const dSq = camPos.distanceToSquared(_hitPt);
+          if (dSq >= 0.04 && dSq <= 44100) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (!hit) visWeight += w;
+      else if (p === 0) {
+        // Center solar disc blocked by solid wall/roof: clamp rim bleed strictly!
+        visWeight = Math.min(visWeight, 0.12);
+      }
     }
     return visWeight;
   }
@@ -1528,11 +1825,13 @@ export function createSunFlareSystem(skySharedUniforms) {
         rebuildOccludersIfNeeded(nowPerf, camera.position, occluderRoots);
         targetOcclusionVis = probeSunVisibility(camera.position);
       }
-      smoothOcclusionVis += (targetOcclusionVis - smoothOcclusionVis) * Math.min(1, dt * 15.0);
+      smoothOcclusionVis += (targetOcclusionVis - smoothOcclusionVis) * Math.min(1, dt * 20.0);
 
+      const stormCover = Math.max((skySharedUniforms.uCloudDarkness?.value || 0) * 0.85, skySharedUniforms.uRainFactor?.value || 0);
+      const stormVis = 1.0 - THREE.MathUtils.smoothstep(stormCover, 0.18, 0.82);
       const centerFocus = Math.pow(Math.max(0, sunLookCos), 2.2);
-      const targetInt = dayVis * edgeFade * horizonFade * smoothOcclusionVis * (0.24 + centerFocus * 0.76);
-      smoothIntensity += (targetInt - smoothIntensity) * Math.min(1, dt * 14.0);
+      const targetInt = dayVis * edgeFade * horizonFade * smoothOcclusionVis * stormVis * (0.24 + centerFocus * 0.76);
+      smoothIntensity += (targetInt - smoothIntensity) * Math.min(1, dt * 18.0);
       isVisible = smoothIntensity > 0.004;
       if (!isVisible) return;
 
@@ -1543,12 +1842,18 @@ export function createSunFlareSystem(skySharedUniforms) {
         _colWork.setHex(0xfff0d2);
       }
 
-      // 1. Subtle GTA-VI silky warm solar bloom core
-      const coreScale = 0.92 + centerFocus * 0.58;
+      // 1. Subtle GTA-VI silky warm solar bloom core + layered inner optical corona glow
+      const coreScale = 0.94 + centerFocus * 0.58;
       layerCore.mesh.position.set(sx, sy, 0);
       layerCore.mesh.scale.set(coreScale, coreScale, 1);
       layerCore.mat.color.copy(_colWork).lerp(layerCore.baseColor, 0.45);
       layerCore.mat.opacity = layerCore.baseOpacity * smoothIntensity;
+
+      const coronaScale = 0.42 + centerFocus * 0.34;
+      layerCorona.mesh.position.set(sx, sy, 0.05);
+      layerCorona.mesh.scale.set(coronaScale, coronaScale, 1);
+      layerCorona.mat.color.copy(_colWork).lerp(layerCorona.baseColor, 0.3);
+      layerCorona.mat.opacity = layerCorona.baseOpacity * smoothIntensity * onScreenFade * (0.4 + centerFocus * 0.6);
 
       // 2. Very soft subtle aperture micro-rays (only when looking cleanly toward sun disc)
       const starScale = 0.62 + centerFocus * 0.48;
@@ -1596,6 +1901,281 @@ export function createSunFlareSystem(skySharedUniforms) {
       renderer.autoClear = false;
       renderer.render(flareScene, flareCamera);
       renderer.autoClear = prevAutoClear;
+    },
+  };
+}
+
+/**
+ * High-FPS 3D Monsoon Rain + Ground Puddle Splash Ripples + Distant Thunder/Rainfall Audio.
+ * Draws 1,400 GPU-animated raindrop streaks + 110 ground splash ripples in just 2 draw calls.
+ */
+export function createMonsoonRainSystem(scene) {
+  const rainGroup = new THREE.Group();
+  rainGroup.name = 'MonsoonRainSystem';
+  rainGroup.visible = false;
+  scene.add(rainGroup);
+
+  const DROP_COUNT = 1400;
+  const BOX_W = 34;
+  const BOX_H = 20;
+
+  // Crossed dual-quad raindrop streak geometry (visible from 360 degrees with 1 instanced draw call)
+  const dropBaseGeo = new THREE.BufferGeometry();
+  const hw = 0.0085;
+  const hh = 0.34;
+  dropBaseGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+    -hw, -hh, 0,  hw, -hh, 0,  hw, hh, 0, -hw, hh, 0,
+    0, -hh, -hw,  0, -hh, hw,  0, hh, hw,  0, hh, -hw,
+  ], 3));
+  dropBaseGeo.setAttribute('uv', new THREE.Float32BufferAttribute([
+    0, 0, 1, 0, 1, 1, 0, 1,
+    0, 0, 1, 0, 1, 1, 0, 1,
+  ], 2));
+  dropBaseGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+
+  const dropGeo = new THREE.InstancedBufferGeometry();
+  dropGeo.index = dropBaseGeo.index;
+  dropGeo.attributes.position = dropBaseGeo.attributes.position;
+  dropGeo.attributes.uv = dropBaseGeo.attributes.uv;
+  dropGeo.instanceCount = DROP_COUNT;
+
+  const offsets = new Float32Array(DROP_COUNT * 3);
+  const speeds = new Float32Array(DROP_COUNT);
+  for (let i = 0; i < DROP_COUNT; i++) {
+    offsets[i * 3] = (Math.random() - 0.5) * BOX_W;
+    offsets[i * 3 + 1] = Math.random() * BOX_H;
+    offsets[i * 3 + 2] = (Math.random() - 0.5) * BOX_W;
+    speeds[i] = 14.5 + Math.random() * 6.5;
+  }
+  dropGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+  dropGeo.setAttribute('aSpeed', new THREE.InstancedBufferAttribute(speeds, 1));
+
+  const rainUniforms = {
+    uTime: { value: 0 },
+    uPlayerPos: { value: new THREE.Vector3() },
+    uRainAlpha: { value: 0 },
+    uWindX: { value: 1.55 },
+    uWindZ: { value: 0.65 },
+  };
+
+  const dropMat = new THREE.ShaderMaterial({
+    uniforms: rainUniforms,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute vec3 aOffset;
+      attribute float aSpeed;
+      uniform float uTime;
+      uniform vec3 uPlayerPos;
+      uniform float uWindX;
+      uniform float uWindZ;
+      varying vec2 vUv;
+      varying float vFade;
+      void main() {
+        vUv = uv;
+        float fallT = mod(aOffset.y - uTime * aSpeed, 20.0);
+        float wx = mod(aOffset.x + uTime * uWindX + uPlayerPos.x + 17.0, 34.0) - 17.0;
+        float wz = mod(aOffset.z + uTime * uWindZ + uPlayerPos.z + 17.0, 34.0) - 17.0;
+        vec3 worldCenter = vec3(uPlayerPos.x + wx, uPlayerPos.y - 1.5 + fallT, uPlayerPos.z + wz);
+        // Tilt streak along wind direction
+        vec3 localPos = position;
+        localPos.x += localPos.y * (uWindX / max(8.0, aSpeed));
+        localPos.z += localPos.y * (uWindZ / max(8.0, aSpeed));
+        vec3 wp = worldCenter + localPos;
+        float distHoriz = length(vec2(wx, wz));
+        vFade = (1.0 - smoothstep(11.0, 17.0, distHoriz)) * smoothstep(0.0, 2.0, fallT) * (1.0 - smoothstep(17.0, 20.0, fallT));
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uRainAlpha;
+      varying vec2 vUv;
+      varying float vFade;
+      void main() {
+        float edgeX = 1.0 - abs(vUv.x - 0.5) * 2.0;
+        float edgeY = sin(vUv.y * 3.14159265);
+        float a = smoothstep(0.0, 0.7, edgeX) * edgeY * vFade * uRainAlpha * 0.44;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(0.84, 0.90, 0.98, a);
+      }
+    `,
+  });
+  const dropMesh = new THREE.Mesh(dropGeo, dropMat);
+  dropMesh.frustumCulled = false;
+  dropMesh.renderOrder = 15;
+  rainGroup.add(dropMesh);
+
+  // Ground puddle splash ripples (110 instanced rings placed cleanly at real ground height)
+  const SPLASH_COUNT = 110;
+  const splashGeo = new THREE.PlaneGeometry(0.32, 0.32);
+  splashGeo.rotateX(-Math.PI / 2);
+  const splashMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: rainUniforms.uTime,
+      uAlpha: rainUniforms.uRainAlpha,
+    },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying float vPhase;
+      void main() {
+        vUv = uv;
+        #ifdef USE_INSTANCING
+          vec4 wp = instanceMatrix * vec4(position, 1.0);
+          vPhase = fract(instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.61);
+        #else
+          vec4 wp = vec4(position, 1.0);
+          vPhase = 0.0;
+        #endif
+        gl_Position = projectionMatrix * viewMatrix * modelMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uAlpha;
+      varying vec2 vUv;
+      varying float vPhase;
+      void main() {
+        float t = fract(uTime * 2.4 + vPhase);
+        float r = length(vUv - 0.5) * 2.0;
+        float ringR = mix(0.08, 0.92, t);
+        float ring = smoothstep(0.14, 0.0, abs(r - ringR));
+        float a = ring * (1.0 - t) * uAlpha * 0.36;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(0.86, 0.93, 1.0, a);
+      }
+    `,
+  });
+  const splashInst = new THREE.InstancedMesh(splashGeo, splashMat, SPLASH_COUNT);
+  splashInst.frustumCulled = false;
+  splashInst.renderOrder = 14;
+  rainGroup.add(splashInst);
+  const splashSeeds = Array.from({ length: SPLASH_COUNT }, (_, i) => ({
+    ox: (Math.random() - 0.5) * 24,
+    oz: (Math.random() - 0.5) * 24,
+    gy: 0,
+    phase: (i / SPLASH_COUNT),
+  }));
+  const dummy = new THREE.Object3D();
+  let splashCursor = 0;
+
+  // Lightweight procedural WebAudio rainfall & thunder rumble (starts automatically once AudioContext is unlocked)
+  let audioCtx = null;
+  let rainGain = null;
+  let lastLightningVal = 0;
+
+  function ensureRainAudio() {
+    if (audioCtx) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      const bufSize = audioCtx.sampleRate * 2;
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufSize; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + 0.08 * white) / 1.08;
+        lastOut = data[i];
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1150;
+      bp.Q.value = 0.65;
+      rainGain = audioCtx.createGain();
+      rainGain.gain.value = 0;
+      src.connect(bp);
+      bp.connect(rainGain);
+      rainGain.connect(audioCtx.destination);
+      src.start();
+    } catch {}
+  }
+
+  function playThunderRumble() {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    try {
+      const now = audioCtx.currentTime;
+      const dur = 2.4;
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      let lp = 0;
+      for (let i = 0; i < d.length; i++) {
+        lp = lp * 0.96 + (Math.random() * 2 - 1) * 0.04;
+        d[i] = lp * 4.5;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const filt = audioCtx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.value = 135;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.exponentialRampToValueAtTime(0.22, now + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(filt);
+      filt.connect(g);
+      g.connect(audioCtx.destination);
+      src.start(now);
+    } catch {}
+  }
+
+  if (typeof window !== 'undefined') {
+    const unlock = () => {
+      ensureRainAudio();
+      if (audioCtx?.state === 'suspended') audioCtx.resume().catch(() => {});
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true, once: true });
+    window.addEventListener('keydown', unlock, { passive: true, once: true });
+  }
+
+  return {
+    group: rainGroup,
+    update(time, playerPos, { rainFactor = 0, lightning = 0, indoors = false, paused = false, computeGroundHeight = null } = {}) {
+      const visAlpha = indoors ? 0.0 : THREE.MathUtils.clamp(rainFactor, 0, 1);
+      rainGroup.visible = visAlpha > 0.015;
+      rainUniforms.uTime.value = time;
+      rainUniforms.uRainAlpha.value = visAlpha;
+      if (playerPos) rainUniforms.uPlayerPos.value.copy(playerPos);
+
+      if (rainGroup.visible && playerPos) {
+        // Refresh 4 splash ripple ground heights per frame (~0.005ms) so ripples sit flush on roads, sidewalks & bridges
+        for (let k = 0; k < 4; k++) {
+          const idx = splashCursor;
+          splashCursor = (splashCursor + 1) % SPLASH_COUNT;
+          const s = splashSeeds[idx];
+          const sx = playerPos.x + s.ox;
+          const sz = playerPos.z + s.oz;
+          const gy = computeGroundHeight ? (computeGroundHeight({ x: sx, y: playerPos.y, z: sz }) || 0) : 0;
+          dummy.position.set(sx, gy + 0.032, sz);
+          dummy.rotation.set(0, s.phase * Math.PI * 2, 0);
+          dummy.scale.setScalar(0.85 + s.phase * 0.55);
+          dummy.updateMatrix();
+          splashInst.setMatrixAt(idx, dummy.matrix);
+        }
+        splashInst.instanceMatrix.needsUpdate = true;
+      }
+
+      if (rainGain && audioCtx) {
+        const targetGain = paused ? 0 : (visAlpha * 0.16);
+        rainGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.15);
+      }
+      if (lightning > 0.65 && lastLightningVal <= 0.65 && !paused) {
+        playThunderRumble();
+      }
+      lastLightningVal = lightning;
+    },
+    dispose() {
+      dropBaseGeo.dispose();
+      dropGeo.dispose();
+      dropMat.dispose();
+      splashGeo.dispose();
+      splashMat.dispose();
     },
   };
 }

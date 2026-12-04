@@ -1593,8 +1593,20 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     for (const s of slices) {
       const dx = playerPos.x - s.cx;
       const dz = playerPos.z - s.cz;
-      const want = dx * dx + dz * dz <= s.maxDistSq;
+      const dSq = dx * dx + dz * dz;
+      const want = dSq <= s.maxDistSq;
       if (s.root.visible !== want) s.root.visible = want;
+      if (want) {
+        const wantShadow = dSq <= 125 * 125;
+        if (s._lastShadowState !== wantShadow) {
+          s._lastShadowState = wantShadow;
+          s.root.traverse((o) => {
+            if (!o.isMesh) return;
+            if (o.userData._origCastShadow === undefined) o.userData._origCastShadow = o.castShadow;
+            o.castShadow = wantShadow ? o.userData._origCastShadow : false;
+          });
+        }
+      }
     }
     circuitHouse.syncVisibility(playerPos);
     circuitHouseMaidan.syncVisibility(playerPos);

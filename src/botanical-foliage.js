@@ -199,8 +199,8 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
     const isLow = qualityMode === 'low';
     const visDist = isLow ? 195 : (qualityMode === 'medium' ? 245 : (qualityMode === 'high' ? 295 : 365));
     const visDistSq = visDist * visDist;
-    const trunkShadowDistSq = 92 * 92;
-    const foliageShadowDistSq = 66 * 66;
+    const trunkShadowDistSq = 62 * 62;
+    const foliageShadowDistSq = 54 * 54;
     for (const sec of sectorMap.values()) {
       const dx = lastPlayerPos ? (lastPlayerPos.x - sec.cx) : 0;
       const dz = lastPlayerPos ? (lastPlayerPos.z - sec.cz) : 0;

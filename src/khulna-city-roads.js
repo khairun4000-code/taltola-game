@@ -1473,6 +1473,11 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             continue;
           }
 
+          const dirX = dx / segLen;
+          const dirZ = dz / segLen;
+          const perpX = -dirZ;
+          const perpZ = dirX;
+
           if (isExpressway) {
             // 3D Flush Retro-Reflective Google-Maps N709 Highway Lane Markings (Dashed White Lane Dividers + Edge Stripes + Median Yellow + Arrows)
             const hwHalf = (r.w || 26.0) * 0.5;
@@ -1527,10 +1532,6 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             continue;
           }
 
-          const dirX = dx / segLen;
-          const dirZ = dz / segLen;
-          const perpX = -dirZ;
-          const perpZ = dirX;
           const uvSpan = isBrickMedian ? 1.8 : 0.96;
           const cv0 = runDist / uvSpan;
           const cv1 = (runDist + stepLen) / uvSpan;
