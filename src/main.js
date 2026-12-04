@@ -232,23 +232,29 @@ function setupPostProcessing() {
         vec3 col = max(c.rgb, vec3(0.0));
         float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
 
-        // Gentle filmic vibrancy without crushing shadows
+        // 1. Filmic micro-contrast & highlight shoulder roll-off (keeps sunlit buildings & clouds textured!)
+        col = col / (1.0 + max(col - 0.90, 0.0) * 0.16);
+        float pivot = 0.20;
+        col = max(vec3(0.0), (col - pivot) * 1.045 + pivot);
+        lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+
+        // 2. Natural selective vibrance (enriches foliage greens, skies & bricks without clipping brights)
         float maxC = max(col.r, max(col.g, col.b));
         float minC = min(col.r, min(col.g, col.b));
         float sat = (maxC - minC) / (maxC + 0.001);
-        float satBoost = mix(1.07, 1.02, clamp(sat, 0.0, 1.0));
-        col = max(vec3(0.0), mix(vec3(lum), col, satBoost));
+        float vibAmt = mix(1.09, 1.01, smoothstep(0.18, 0.85, sat));
+        col = max(vec3(0.0), mix(vec3(lum), col, vibAmt));
 
-        // Subtle GTA-VI warm sun-kissed highlights vs crisp cool shadows
-        float hiMask = smoothstep(0.38, 1.35, lum);
-        float loMask = 1.0 - smoothstep(0.0, 0.28, lum);
-        vec3 warmHighlight = mix(vec3(1.0), mix(vec3(1.02, 1.00, 0.97), uSunTint * 0.18 + vec3(0.88), 0.30), 0.24 * (1.0 - uNight * 0.65));
-        vec3 coolShadow = mix(vec3(1.0), vec3(0.975, 0.99, 1.02), 0.35);
-        col *= mix(vec3(1.0), warmHighlight, hiMask) * mix(vec3(1.0), coolShadow, loMask * 0.55);
+        // 3. 3-Way Filmic Split-Toning (cool oceanic slate shadows + neutral midtones + natural sunlit warmth)
+        float hiMask = smoothstep(0.45, 1.35, lum);
+        float loMask = 1.0 - smoothstep(0.0, 0.30, lum);
+        vec3 warmHighlight = mix(vec3(1.0), mix(vec3(1.022, 1.002, 0.968), uSunTint * 0.15 + vec3(0.90), 0.26), 0.22 * (1.0 - uNight * 0.70));
+        vec3 coolShadow = mix(vec3(1.0), vec3(0.955, 0.985, 1.032), 0.48);
+        col *= mix(vec3(1.0), warmHighlight, hiMask) * mix(vec3(1.0), coolShadow, loMask * 0.65);
 
-        // Whisper-light optical edge depth vignette (never darkens center)
+        // 4. Featherlight optical corner vignette (zero center darkening)
         vec2 vd = (vUv - 0.5) * 1.414;
-        float vig = 1.0 - smoothstep(0.55, 1.35, dot(vd, vd)) * 0.085;
+        float vig = 1.0 - smoothstep(0.62, 1.38, dot(vd, vd)) * 0.06;
         col *= vig;
 
         gl_FragColor = vec4(col, c.a);
