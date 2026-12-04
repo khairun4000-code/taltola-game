@@ -1415,12 +1415,12 @@ export const CAR_FLEET_CONFIGS = [
     bikeSportLean: true,
     bikeSplitMergedWheels: false,
     bikeRig: {
-      seat: [0, 0.935, -0.285],
-      footL: [0.165, 0.425, 0.015],
-      footR: [-0.165, 0.425, 0.015],
+      seat: [0, 0.912, -0.270],
+      footL: [0.165, 0.398, -0.010],
+      footR: [-0.165, 0.398, -0.010],
       steerPivot: [0, 1.02, 0.38],
-      gripL: [0.250, 0.044, -0.127],
-      gripR: [-0.250, 0.044, -0.127],
+      gripL: [0.265, 0.043, -0.088],
+      gripR: [-0.265, 0.043, -0.088],
       headlight: { pos: [0, 0.914, 0.580], radius: 0.066, tiltX: -0.04, shape: 'round', innerRecessed: true },
       taillight: { pos: [0.004, 0.817, -0.902], width: 0.112, height: 0.038, innerRecessed: true },
       indicators: {
@@ -1464,9 +1464,9 @@ export const CAR_FLEET_CONFIGS = [
     bikeSportLean: false,
     bikeSplitMergedWheels: true,
     bikeRig: {
-      seat: [0, 1.045, -0.26],
-      footL: [0.175, 0.420, 0.00],
-      footR: [-0.175, 0.420, 0.00],
+      seat: [0, 0.992, -0.240],
+      footL: [0.175, 0.392, -0.068],
+      footR: [-0.175, 0.392, -0.068],
       steerPivot: [0, 1.04, 0.38],
       gripL: [0.335, 0.106, -0.160],
       gripR: [-0.335, 0.106, -0.160],
@@ -1544,8 +1544,8 @@ export const CAR_FLEET_CONFIGS = [
     },
     bikeRig: {
       seat: [0, 0.925, -0.285],
-      footL: [0.20, 0.415, -0.195],
-      footR: [-0.20, 0.415, -0.195],
+      footL: [0.20, 0.402, -0.198],
+      footR: [-0.20, 0.402, -0.198],
       steerPivot: [0, 1.00, 0.43],
       gripL: [0.305, 0.038, -0.217],
       gripR: [-0.305, 0.038, -0.217],
@@ -1608,17 +1608,17 @@ export const CAR_FLEET_CONFIGS = [
     bikeSplitMergedWheels: true,
     bikeSplitProfile: 'shadow_rs',
     bikeRig: {
-      seat: [0, 0.765, -0.32],
-      footL: [0.22, 0.37, 0.06],
-      footR: [-0.22, 0.37, 0.06],
+      seat: [0, 0.840, -0.330],
+      footL: [0.215, 0.395, 0.130],
+      footR: [-0.215, 0.395, 0.130],
       steerPivot: [0, 0.92, 0.413],
-      gripL: [0.325, 0.106, -0.215],
-      gripR: [-0.325, 0.106, -0.215],
+      gripL: [0.325, 0.115, -0.210],
+      gripR: [-0.325, 0.115, -0.210],
       headlight: { pos: [0, 0.876, 0.534], radius: 0.065, beamZ: 0.04, nativeExternalLens: true },
       taillight: { pos: [0, 0.644, -1.086], width: 0.106, height: 0.051, nativeExternalLens: true },
       dash: [0, 1.03, 0.41],
-      povEye: [0, 1.28, -0.14],
-      povLook: [0, 0.88, 1.38],
+      povEye: [0, 1.33, -0.11],
+      povLook: [0, 0.91, 1.38],
     },
     gearCount: 5,
     soundProfile: 'bike_dirt',
@@ -1655,16 +1655,16 @@ export const CAR_FLEET_CONFIGS = [
     bikeSplitMergedWheels: true,
     bikeSplitProfile: 'concept_adventure',
     bikeRig: {
-      seat: [0, 0.875, -0.32],
-      footL: [0.18, 0.35, -0.05],
-      footR: [-0.18, 0.35, -0.05],
+      seat: [0, 0.946, -0.320],
+      footL: [0.185, 0.408, -0.098],
+      footR: [-0.185, 0.408, -0.098],
       steerPivot: [0, 1.05, 0.372],
-      gripL: [0.305, 0.108, -0.064],
-      gripR: [-0.305, 0.108, -0.064],
+      gripL: [0.305, 0.105, -0.084],
+      gripR: [-0.305, 0.105, -0.084],
       headlight: { pos: [0, 1.036, 0.659], width: 0.12, height: 0.09, beamZ: 0.06, nativeExternalLens: true },
       taillight: { pos: [0, 0.856, -0.945], width: 0.10, height: 0.04, nativeExternalLens: true },
       dash: [0, 1.14, 0.56],
-      povEye: [0, 1.42, -0.10],
+      povEye: [0, 1.44, -0.08],
       povLook: [0, 1.06, 1.45],
     },
     gearCount: 6,
@@ -1705,20 +1705,21 @@ export const CAR_FLEET_CONFIGS = [
     isBike: true,
     nativeBikeLights: true,
     bikeSportLean: true,
+    bikeSportTuck: true,
     bikeSplitMergedWheels: true,
     bikeSplitProfile: 'gsxr_600',
     bikeRig: {
-      seat: [0, 0.805, -0.25],
-      footL: [0.22, 0.39, -0.14],
-      footR: [-0.22, 0.39, -0.14],
+      seat: [0, 0.931, -0.260],
+      footL: [0.205, 0.458, -0.245],
+      footR: [-0.205, 0.458, -0.245],
       steerPivot: [0, 0.87, 0.39],
-      gripL: [0.281, -0.023, 0.054],
-      gripR: [-0.287, -0.027, 0.070],
+      gripL: [0.285, -0.032, 0.012],
+      gripR: [-0.285, -0.032, 0.012],
       headlight: { pos: [0, 0.79, 0.78], width: 0.16, height: 0.08, beamZ: 0.06, nativeExternalLens: true },
       taillight: { pos: [0, 0.921, -0.78], width: 0.12, height: 0.045, nativeExternalLens: true },
       dash: [0, 0.926, 0.636],
-      povEye: [0, 1.24, -0.10],
-      povLook: [0, 0.86, 1.38],
+      povEye: [0, 1.34, 0.02],
+      povLook: [0, 0.90, 1.48],
     },
     gearCount: 6,
     soundProfile: 'bike_sport',
@@ -1767,7 +1768,7 @@ export const CAR_FLEET_CONFIGS = [
     bikeAttachSteerExtraToAssembly: true,
     bikeFrontSteerBounds: { minHandleY: 99, minHandleZ: 99, maxHandleZ: -99, minForkZ: 99, centerForkZ: 99 },
     bikeRig: {
-      seat: [0, 1.01, -0.18],
+      seat: [0, 1.072, -0.200],
       footL: [0.205, 0.468, -0.172],
       footR: [-0.205, 0.468, -0.172],
       steerPivot: [0, 1.01, 0.34],
@@ -2886,6 +2887,175 @@ function getBikeNodeNormName(ch) {
   return `${par} ${own}`;
 }
 
+/**
+ * Splits a list of triangle indices into topological connected components (islands)
+ * in wrapper coordinates so cables and cowls are never sliced mid-triangle during steering.
+ */
+function computeBikeMeshIslands(posAttr, indexAttr, toWrapper, triList) {
+  if (!triList.length) return [];
+  const nVerts = posAttr.count;
+  const worldPos = new Float32Array(nVerts * 3);
+  const visited = new Uint8Array(nVerts);
+  const vertParent = new Int32Array(nVerts);
+  const posKeyMap = new Map();
+  const v = new THREE.Vector3();
+
+  for (let k = 0; k < triList.length; k++) {
+    const t = triList[k];
+    const i0 = indexAttr ? indexAttr.getX(t * 3) : t * 3;
+    const i1 = indexAttr ? indexAttr.getX(t * 3 + 1) : t * 3 + 1;
+    const i2 = indexAttr ? indexAttr.getX(t * 3 + 2) : t * 3 + 2;
+    for (const idx of [i0, i1, i2]) {
+      if (visited[idx]) continue;
+      visited[idx] = 1;
+      v.fromBufferAttribute(posAttr, idx).applyMatrix4(toWrapper);
+      worldPos[idx * 3] = v.x;
+      worldPos[idx * 3 + 1] = v.y;
+      worldPos[idx * 3 + 2] = v.z;
+      const key = `${Math.round(v.x * 2000)}_${Math.round(v.y * 2000)}_${Math.round(v.z * 2000)}`;
+      const prev = posKeyMap.get(key);
+      if (prev !== undefined) {
+        vertParent[idx] = prev;
+      } else {
+        vertParent[idx] = idx;
+        posKeyMap.set(key, idx);
+      }
+    }
+  }
+  const find = (x) => {
+    while (vertParent[x] !== x) {
+      vertParent[x] = vertParent[vertParent[x]];
+      x = vertParent[x];
+    }
+    return x;
+  };
+  const unite = (a, b) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) vertParent[rb] = ra;
+  };
+  for (let k = 0; k < triList.length; k++) {
+    const t = triList[k];
+    const i0 = indexAttr ? indexAttr.getX(t * 3) : t * 3;
+    const i1 = indexAttr ? indexAttr.getX(t * 3 + 1) : t * 3 + 1;
+    const i2 = indexAttr ? indexAttr.getX(t * 3 + 2) : t * 3 + 2;
+    unite(i0, i1);
+    unite(i1, i2);
+  }
+  const islandMap = new Map();
+  for (let k = 0; k < triList.length; k++) {
+    const t = triList[k];
+    const i0 = indexAttr ? indexAttr.getX(t * 3) : t * 3;
+    const i1 = indexAttr ? indexAttr.getX(t * 3 + 1) : t * 3 + 1;
+    const i2 = indexAttr ? indexAttr.getX(t * 3 + 2) : t * 3 + 2;
+    const root = find(i0);
+    let isl = islandMap.get(root);
+    if (!isl) {
+      isl = { tris: [], box: new THREE.Box3(), center: new THREE.Vector3() };
+      islandMap.set(root, isl);
+    }
+    isl.tris.push(i0, i1, i2);
+    for (const idx of [i0, i1, i2]) {
+      isl.box.expandByPoint(v.set(worldPos[idx * 3], worldPos[idx * 3 + 1], worldPos[idx * 3 + 2]));
+    }
+  }
+  const out = Array.from(islandMap.values());
+  for (const isl of out) isl.box.getCenter(isl.center);
+  return out;
+}
+
+function classifyNonWheelBikeIsland(isl, profile, matName, nodeTag) {
+  const b = isl.box;
+  const bc = isl.center;
+  const dx = b.max.x - b.min.x;
+  const dy = b.max.y - b.min.y;
+  const dz = b.max.z - b.min.z;
+
+  if (profile === 'concept_adventure') {
+    if (/plane002/.test(nodeTag)) {
+      return b.max.z < 0.46 ? 'frontSteer' : 'body';
+    }
+    if (/plane003/.test(nodeTag)) {
+      // Whole fork tubes, risers, fork guards, calipers & lower front hugger; keep rally tower, beak & side fairings fixed
+      const isSideFairing = b.min.y > 0.72 && b.max.y < 1.04 && b.min.z < 0.36 && b.max.z > 0.59;
+      if (b.min.z >= 0.305 && b.min.y < 0.90 && b.max.z <= 0.86 && !isSideFairing) {
+        return 'frontSteer';
+      }
+      return 'body';
+    }
+    if (/plane006/.test(nodeTag)) {
+      // Flexible handlebar throttle/clutch cables bridging frame/radiator neck to handlebar controls
+      if (b.min.y < 0.64 && b.max.y > 1.04 && b.max.z > 0.35 && b.min.z < 0.15) {
+        return { flex: (v) => THREE.MathUtils.smoothstep(v.y, 0.72, 1.08) };
+      }
+      return 'body';
+    }
+    if (/plane007/.test(nodeTag)) {
+      // Handlebars, grips, levers, handguards, mirrors & stem clamps only; keep rally tower & windscreen whole
+      return (b.max.z <= 0.45 && b.min.y >= 0.85) ? 'frontSteer' : 'body';
+    }
+    return 'body';
+  }
+
+  if (profile === 'shadow_rs') {
+    if (/^(headlight|spdglass|mirrors)$/i.test(matName)) return 'frontSteer';
+    if (b.min.z < 0.06) return 'body';
+    if (/^plasticdetails$/i.test(matName) && b.min.y >= 0.72 && b.min.y <= 0.85 && b.max.y >= 0.98 && b.max.z > 0.38) {
+      return {
+        flex: (v) => Math.max(
+          THREE.MathUtils.smoothstep(v.y, 0.84, 0.99),
+          THREE.MathUtils.smoothstep(Math.abs(v.x), 0.12, 0.23),
+        ),
+      };
+    }
+    if (/^black_plastic$/i.test(matName) && dx < 0.08 && b.min.y >= 0.62 && b.max.y <= 0.94 && b.min.z < 0.36 && b.max.z > 0.44) {
+      return { flex: (v) => THREE.MathUtils.smoothstep(v.z, 0.34, 0.46) };
+    }
+    if (/Honda_Shadow_RS/i.test(matName)) {
+      return (b.min.z > 0.38 && b.max.y < 0.74) ? 'frontSteer' : 'body';
+    }
+    const isHandlebarIsland = b.min.y >= 0.90 && b.min.z >= 0.08;
+    const isForkOrLampIsland = b.min.z >= 0.35 && b.min.y >= 0.24 && dz < 0.50;
+    return (isHandlebarIsland || isForkOrLampIsland) ? 'frontSteer' : 'body';
+  }
+
+  if (profile === 'gsxr_600') {
+    if (/^mat_livery_0_516_001$/i.test(matName)) {
+      return (b.min.z >= 0.40 && b.max.y <= 0.66 && Math.abs(bc.x) < 0.145) ? 'frontSteer' : 'body';
+    }
+    if (/^mat_mechanics516_001$/i.test(matName)) {
+      return (b.min.z >= 0.37 && b.max.y <= 0.95 && Math.abs(bc.x) <= 0.16 && dz < 0.28) ? 'frontSteer' : 'body';
+    }
+    if (/^mat_cockpit516_001$/i.test(matName)) {
+      if (b.min.y < 0.72 && b.max.y > 0.84 && b.min.z < 0.32 && b.max.z > 0.46) {
+        return { flex: (v) => THREE.MathUtils.smoothstep(v.y, 0.70, 0.87) };
+      }
+      if (b.max.z > 0.56 && b.min.y > 0.90) return 'body';
+      if (b.min.y >= 0.74 && b.max.y <= 0.92 && b.min.z >= 0.34 && b.max.z <= 0.60 && (Math.abs(bc.x) > 0.13 || b.min.y > 0.82)) {
+        return 'frontSteer';
+      }
+      return 'body';
+    }
+    return 'body';
+  }
+
+  // Default ('bros' / Honda NXR Bros)
+  if (/FrontSuspension|FrontLight|Dashboard/i.test(matName)) return 'frontSteer';
+  if (/ScratchedSteel/i.test(matName) && dx < 0.08 && b.max.y >= 0.92 && b.min.y < 0.86 && b.max.z >= 0.34) {
+    const yLo = Math.max(0.70, b.min.y + 0.08);
+    const yHi = Math.max(yLo + 0.08, b.max.y - 0.04);
+    return { flex: (v) => THREE.MathUtils.smoothstep(v.y, yLo, yHi) };
+  }
+  if (/FairingGasTank/i.test(matName)) {
+    const isHighFender = b.min.z >= 0.26 && b.max.y < 0.90 && Math.abs(bc.x) < 0.12;
+    const isHeadlightCowl = b.min.z >= 0.33 && b.min.y >= 0.85;
+    return (isHighFender || isHeadlightCowl) ? 'frontSteer' : 'body';
+  }
+  const isBrosUpper = b.min.y >= 0.98 && b.min.z >= 0.10;
+  const isBrosFork = b.min.z >= 0.32 && b.min.y >= 0.28 && dz < 0.65;
+  return (isBrosUpper || isBrosFork) ? 'frontSteer' : 'body';
+}
+
 function splitMergedBikeMesh(mesh, invWrapper, frontC, rearC, wheelR, stemPivotPos, opts = {}) {
   const srcGeom = mesh.geometry;
   const posAttr = srcGeom?.attributes?.position;
@@ -2902,21 +3072,17 @@ function splitMergedBikeMesh(mesh, invWrapper, frontC, rearC, wheelR, stemPivotP
 
   const frontWheelTris = [];
   const rearWheelTris = [];
-  const frontSteerTris = [];
-  const bodyTris = [];
+  const remainingTriIds = [];
 
   const profile = opts.splitProfile || 'bros';
   const allowWheel = Boolean(opts.allowWheel);
-  const strictRimOnly = Boolean(opts.strictRimOnly);
   const allowFrontSteer = Boolean(opts.allowFrontSteer);
   const matName = String(opts.matName || '');
   const nodeTag = String(opts.nodeTag || '');
-  const isPureFrontSteerMat = /FrontSuspension|FrontLight|Dashboard/i.test(matName);
-  const isTankFairingMat = /FairingGasTank/i.test(matName);
-  const wheelMaxX = opts.wheelMaxX ?? (strictRimOnly ? 0.082 : 0.135);
-  const rLim = opts.rLim ?? (strictRimOnly ? (wheelR * 0.88) : (wheelR + 0.035));
+  const wheelMaxX = opts.wheelMaxX ?? (opts.strictRimOnly ? 0.082 : 0.135);
+  const rLim = opts.rLim ?? (opts.strictRimOnly ? (wheelR * 0.88) : (wheelR + 0.035));
   const rSq = rLim * rLim;
-  const triCount = indexAttr ? indexAttr.count / 3 : posAttr.count / 3;
+  const triCount = indexAttr ? Math.floor(indexAttr.count / 3) : Math.floor(posAttr.count / 3);
 
   for (let t = 0; t < triCount; t++) {
     const i0 = indexAttr ? indexAttr.getX(t * 3) : t * 3;
@@ -2929,132 +3095,51 @@ function splitMergedBikeMesh(mesh, invWrapper, frontC, rearC, wheelR, stemPivotP
 
     const dFrontSq = (triC.y - frontC.y) ** 2 + (triC.z - frontC.z) ** 2;
     const dRearSq = (triC.y - rearC.y) ** 2 + (triC.z - rearC.z) ** 2;
+    const fMinZ = profile === 'concept_adventure' ? 0.25 : (profile === 'shadow_rs' ? 0.35 : (profile === 'gsxr_600' ? 0.30 : 0.28));
+    const rMaxZ = profile === 'shadow_rs' ? -0.35 : (profile === 'gsxr_600' ? -0.25 : -0.28);
+    const isAdvChainRun = profile === 'concept_adventure'
+      && /plane009/.test(nodeTag)
+      && triC.z > -0.66
+      && triC.x < -0.055
+      && dRearSq > 0.12 * 0.12;
 
-    if (profile === 'concept_adventure') {
-      const isAdvChainRun = /plane009/.test(nodeTag)
-        && triC.z > -0.66
-        && triC.x < -0.055
-        && dRearSq > 0.12 * 0.12;
-      if (allowWheel && Math.abs(triC.x) <= wheelMaxX && dFrontSq <= rSq && triC.z > 0.25) {
-        frontWheelTris.push(i0, i1, i2);
-        continue;
-      }
-      if (allowWheel && !isAdvChainRun && Math.abs(triC.x) <= wheelMaxX && dRearSq <= rSq && triC.z < -0.25) {
-        rearWheelTris.push(i0, i1, i2);
-        continue;
-      }
-      if (allowFrontSteer) {
-        let steers = false;
-        if (/plane002/.test(nodeTag)) {
-          steers = true;
-        } else if (/plane003/.test(nodeTag)) {
-          steers = triC.z > 0.31;
-        } else if (/plane007/.test(nodeTag)) {
-          steers = (triC.y >= 0.89 && triC.z > 0.24) || (triC.z > 0.45 && triC.y > 0.65);
-        } else if (/plane006/.test(nodeTag)) {
-          steers = triC.z > 0.41 && triC.y > 0.66;
-        }
-        if (steers) frontSteerTris.push(i0, i1, i2);
-        else bodyTris.push(i0, i1, i2);
-        continue;
-      }
-      bodyTris.push(i0, i1, i2);
-      continue;
-    }
-
-    if (profile === 'shadow_rs') {
-      if (allowWheel && Math.abs(triC.x) <= wheelMaxX && dFrontSq <= rSq && triC.z > 0.35) {
-        frontWheelTris.push(i0, i1, i2);
-        continue;
-      }
-      if (allowWheel && Math.abs(triC.x) <= wheelMaxX && dRearSq <= rSq && triC.z < -0.35) {
-        rearWheelTris.push(i0, i1, i2);
-        continue;
-      }
-      if (allowFrontSteer) {
-        let steers = false;
-        if (/^(headlight|spdglass|mirrors)$/i.test(matName)) {
-          steers = true;
-        } else if (/Honda_Shadow_RS/i.test(matName)) {
-          steers = triC.z > 0.45 && triC.y < 0.72;
-        } else if (/chromedetails|sidereflectors/i.test(matName)) {
-          steers = triC.z > 0.30 && triC.y > 0.72;
-        } else {
-          const forkFrontLimitZ = 0.790 - 0.623 * (triC.y - 0.315) - 0.085;
-          const isForkOrClamp = triC.y > 0.28 && triC.z > forkFrontLimitZ && (triC.y < 0.94 || triC.z > 0.34);
-          const isHandlebarOrGrip = (triC.y > 0.942 && triC.z > 0.10) || (Math.abs(triC.x) > 0.19 && triC.y > 0.91 && triC.z > 0.10);
-          steers = isForkOrClamp || isHandlebarOrGrip;
-        }
-        if (steers) frontSteerTris.push(i0, i1, i2);
-        else bodyTris.push(i0, i1, i2);
-        continue;
-      }
-      bodyTris.push(i0, i1, i2);
-      continue;
-    }
-
-    if (profile === 'gsxr_600') {
-      if (allowWheel && Math.abs(triC.x) <= wheelMaxX && dFrontSq <= rSq && triC.z > 0.30) {
-        frontWheelTris.push(i0, i1, i2);
-        continue;
-      }
-      if (allowWheel && Math.abs(triC.x) <= wheelMaxX && dRearSq <= rSq && triC.z < -0.25) {
-        rearWheelTris.push(i0, i1, i2);
-        continue;
-      }
-      if (allowFrontSteer) {
-        let steers = false;
-        if (/^mat_livery_0_516_001$/i.test(matName)) {
-          // Front fender only; supersport front/side fairings remain fixed to frame
-          steers = triC.z > 0.45 && triC.y > 0.36 && triC.y < 0.65 && Math.abs(triC.x) < 0.13;
-        } else if (/^mat_mechanics516_001$/i.test(matName)) {
-          // USD fork legs, radial calipers & triple clamps along rake axis
-          const zFork = 0.721 - 0.58 * (triC.y - 0.299);
-          steers = triC.y > 0.25 && triC.y < 0.92 && Math.abs(triC.x) > 0.045 && Math.abs(triC.x) < 0.16 && Math.abs(triC.z - zFork) < 0.085;
-        } else if (/^mat_cockpit516_001$/i.test(matName)) {
-          // Clip-on handlebars & grips only (frame-mounted mirrors & cowl stay stationary)
-          steers = (Math.abs(triC.x) > 0.14 && triC.y > 0.76 && triC.y < 0.91 && triC.z > 0.28 && triC.z < 0.58)
-            || (triC.y > 0.82 && triC.y < 0.91 && triC.z > 0.32 && triC.z < 0.54 && Math.abs(triC.x) <= 0.14);
-        }
-        if (steers) frontSteerTris.push(i0, i1, i2);
-        else bodyTris.push(i0, i1, i2);
-        continue;
-      }
-      bodyTris.push(i0, i1, i2);
-      continue;
-    }
-
-    if (allowWheel && Math.abs(triC.x) <= wheelMaxX && dFrontSq <= rSq && triC.z > 0.28) {
+    if (allowWheel && Math.abs(triC.x) <= wheelMaxX && dFrontSq <= rSq && triC.z > fMinZ) {
       frontWheelTris.push(i0, i1, i2);
-    } else if (allowWheel && Math.abs(triC.x) <= wheelMaxX && dRearSq <= rSq && triC.z < -0.28) {
+    } else if (allowWheel && !isAdvChainRun && Math.abs(triC.x) <= wheelMaxX && dRearSq <= rSq && triC.z < rMaxZ) {
       rearWheelTris.push(i0, i1, i2);
-    } else if (allowFrontSteer) {
-      let steers = false;
-      if (isPureFrontSteerMat) {
-        steers = true;
-      } else if (isTankFairingMat) {
-        // Keep the entire fuel tank & tank shrouds (z <= 0.39) strictly fixed on the frame;
-        // only turn the headlight cowl/mask and high front mudguard!
-        const isHeadlightMask = triC.z > 0.39 && triC.y > 0.84;
-        const isFrontMudguard = triC.z > 0.42 && triC.y > 0.72 && Math.abs(triC.x) < 0.105;
-        steers = isHeadlightMask || isFrontMudguard;
-      } else {
-        // Handlebars, grips, mirrors, front indicators & fork clamps only (never touching tank z<=0.39, y<=1.01, |x|<=0.14)
-        const isHandlebarOrMirror = triC.y > 1.04 && triC.z > 0.14;
-        const isOuterGripOrLever = Math.abs(triC.x) > 0.19 && triC.y > 0.96 && triC.z > 0.12;
-        const isFrontForkOrLamp = triC.z > 0.40 && triC.y > 0.30;
-        steers = isHandlebarOrMirror || isOuterGripOrLever || isFrontForkOrLamp;
-      }
-      if (steers) {
-        frontSteerTris.push(i0, i1, i2);
-      } else {
-        bodyTris.push(i0, i1, i2);
-      }
     } else {
+      remainingTriIds.push(t);
+    }
+  }
+
+  const frontSteerTris = [];
+  const bodyTris = [];
+  const flexEntries = [];
+
+  if (allowFrontSteer && remainingTriIds.length) {
+    const islands = computeBikeMeshIslands(posAttr, indexAttr, toWrapper, remainingTriIds);
+    for (let k = 0; k < islands.length; k++) {
+      const isl = islands[k];
+      const cls = classifyNonWheelBikeIsland(isl, profile, matName, nodeTag);
+      if (cls === 'frontSteer') {
+        for (let m = 0; m < isl.tris.length; m++) frontSteerTris.push(isl.tris[m]);
+      } else if (cls && typeof cls.flex === 'function') {
+        flexEntries.push({ tris: isl.tris, weightFn: cls.flex });
+      } else {
+        for (let m = 0; m < isl.tris.length; m++) bodyTris.push(isl.tris[m]);
+      }
+    }
+  } else {
+    for (let k = 0; k < remainingTriIds.length; k++) {
+      const t = remainingTriIds[k];
+      const i0 = indexAttr ? indexAttr.getX(t * 3) : t * 3;
+      const i1 = indexAttr ? indexAttr.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = indexAttr ? indexAttr.getX(t * 3 + 2) : t * 3 + 2;
       bodyTris.push(i0, i1, i2);
     }
   }
-  if (!frontWheelTris.length && !rearWheelTris.length && !frontSteerTris.length) return null;
+
+  if (!frontWheelTris.length && !rearWheelTris.length && !frontSteerTris.length && !flexEntries.length) return null;
 
   function buildSub(indices, centerOffset, suffix) {
     if (!indices.length) return null;
@@ -3096,10 +3181,17 @@ function splitMergedBikeMesh(mesh, invWrapper, frontC, rearC, wheelR, stemPivotP
     return mOut;
   }
 
+  const flexMeshes = [];
+  for (let i = 0; i < flexEntries.length; i++) {
+    const fm = buildSub(flexEntries[i].tris, null, `flex_${i}`);
+    if (fm) flexMeshes.push({ mesh: fm, weightFn: flexEntries[i].weightFn });
+  }
+
   return {
     frontWheelMesh: buildSub(frontWheelTris, frontC, 'fw'),
     rearWheelMesh: buildSub(rearWheelTris, rearC, 'rw'),
     frontSteerMesh: buildSub(frontSteerTris, stemPivotPos, 'fs'),
+    flexMeshes,
     bodyMesh: buildSub(bodyTris, null, 'body'),
   };
 }
@@ -3368,6 +3460,7 @@ function rigMotorcycleWheels(orientedWrapper, config) {
     orientedWrapper.traverse((ch) => {
       if (ch.isMesh && ch.visible) allMeshes.push(ch);
     });
+    const flexCablesOut = [];
     const splitProfile = config.bikeSplitProfile || 'bros';
     for (const ch of allMeshes) {
       const mName = Array.isArray(ch.material) ? (ch.material[0]?.name || '') : (ch.material?.name || '');
@@ -3419,6 +3512,12 @@ function rigMotorcycleWheels(orientedWrapper, config) {
       if (res.frontWheelMesh) frontSpin.add(res.frontWheelMesh);
       if (res.rearWheelMesh) rearSpin.add(res.rearWheelMesh);
       if (res.frontSteerMesh) frontAssemblyPivot.add(res.frontSteerMesh);
+      if (Array.isArray(res.flexMeshes)) {
+        for (const fm of res.flexMeshes) {
+          orientedWrapper.add(fm.mesh);
+          flexCablesOut.push(fm);
+        }
+      }
       if (res.bodyMesh) orientedWrapper.add(res.bodyMesh);
       ch.visible = false;
     }
@@ -3440,6 +3539,7 @@ function rigMotorcycleWheels(orientedWrapper, config) {
     return {
       wheels: wheelsOut,
       frontAssemblyPivot,
+      flexCables: flexCablesOut,
       wheelRadius: wheelR,
     };
   }
@@ -3568,7 +3668,8 @@ function rigMotorcycleWheels(orientedWrapper, config) {
     }
 
     orientedWrapper.updateMatrixWorld(true);
-    const frontTurnMeshes = [];
+    const flexCablesFallback = [];
+  const frontTurnMeshes = [];
     const th = config.bikeFrontSteerBounds || { minHandleY: 0.905, minHandleZ: 0.25, maxHandleZ: 0.55, minForkZ: 0.34, centerForkZ: 0.42 };
     orientedWrapper.traverse((ch) => {
       if (!ch.isMesh || !ch.visible || usedSet.has(ch)) return;
@@ -3681,6 +3782,7 @@ function rigMotorcycleWheels(orientedWrapper, config) {
   }
 
   orientedWrapper.updateMatrixWorld(true);
+  const flexCablesFallback = [];
   const frontTurnMeshes = [];
   const frontMudguardMeshes = [];
   const rearChainMeshes = [];
@@ -3706,11 +3808,16 @@ function rigMotorcycleWheels(orientedWrapper, config) {
       return;
     }
     // Turn the ENTIRE front steering assembly: handlebars + rubber grips + riser clamp + upper triple-tree + levers + mirrors + gauges + headlight + forks!
-    // Strictly exclude fuel tank (cZ=0.110), tank cap (cZ=0.179), frame, and cables (minY<0.90).
+    // Exclude fuel tank & engine while including the steering stem & flex-bending front cables bridging neck to handlebars.
     const isHandlebarOrMirror = tmpBox.min.y >= 0.905 && tmpC.z >= 0.25 && tmpC.z <= 0.55 && tmpS.z < 0.35;
     const isFrontForkOrLamp = tmpC.z >= 0.42 && tmpBox.min.z >= 0.34 && tmpS.z < 0.65;
-    if (isHandlebarOrMirror || isFrontForkOrLamp) {
+    const isSteerStemClamp = tmpBox.min.y >= 0.74 && tmpBox.max.y <= 0.97 && tmpC.z >= 0.36 && tmpBox.min.z >= 0.315 && Math.abs(tmpC.x) < 0.08 && tmpS.z < 0.22;
+    if (isHandlebarOrMirror || isFrontForkOrLamp || isSteerStemClamp) {
       frontTurnMeshes.push(ch);
+    } else if (tmpBox.max.y >= 0.82 && tmpBox.min.y < 0.88 && tmpBox.max.z >= 0.35 && tmpBox.min.z < 0.33 && Math.max(tmpS.x, tmpS.y, tmpS.z) > 0.18 && Math.min(tmpS.x, tmpS.y) < 0.18) {
+      const yLo = Math.max(0.66, tmpBox.min.y + 0.08);
+      const yHi = Math.max(yLo + 0.08, tmpBox.max.y - 0.04);
+      flexCablesFallback.push({ mesh: ch, weightFn: (v) => THREE.MathUtils.smoothstep(v.y, yLo, yHi) });
     }
   });
   for (const fm of frontTurnMeshes) frontAssemblyPivot.attach(fm);
@@ -3722,7 +3829,7 @@ function rigMotorcycleWheels(orientedWrapper, config) {
   }
 
   attachSteerRakeAxis(builtWheels);
-  return { wheels: builtWheels, frontAssemblyPivot, wheelRadius: rCnt ? rSum / rCnt : 0.32 };
+  return { wheels: builtWheels, frontAssemblyPivot, flexCables: flexCablesFallback, wheelRadius: rCnt ? rSum / rCnt : 0.32 };
 }
 
 let cachedCNGTireTex = null;
@@ -4026,6 +4133,7 @@ export function createDrivableCar(scene, manager, config) {
     policeSirenMode: 'lights',
     policeYelpActive: false,
     bikeSportLean: Boolean(config.bikeSportLean),
+    bikeSportTuck: Boolean(config.bikeSportTuck),
     rideSeat: 'driver',
     passengerSeatIndex: 0,
     halfWidth: (config.width || 1.88) * 0.48,
@@ -4132,8 +4240,9 @@ export function createDrivableCar(scene, manager, config) {
   let bikeHeadlightUnit = null;
   let bikeTaillightUnit = null;
   let bikeSteelDiscMat = null;
-  const pulsarFlexCables = [];
-  let lastPulsarFlexSteer = null;
+  const bikeFlexCables = [];
+  let pendingBikeFlexSpecs = [];
+  let lastBikeFlexSteer = null;
   const _pfZero = new THREE.Vector3(0, 1.0, 0.43);
   const _pfUp = new THREE.Vector3(0, 1, 0);
   const _pfV = new THREE.Vector3();
@@ -7297,11 +7406,15 @@ export function createDrivableCar(scene, manager, config) {
           const res = rigMotorcycleWheels(orientedWrapper, config);
           riggedWheels = res.wheels;
           bikeFrontAssembly = res.frontAssemblyPivot || null;
+          if (Array.isArray(res.flexCables) && res.flexCables.length) {
+            pendingBikeFlexSpecs = res.flexCables;
+          }
           measuredWheelRadius = res.wheelRadius;
 
           // Build real 3D Transparent Headlight Glass + Chrome Reflector + Glowing Inner Bulb + Steering Beam toggled by [L]!
           const hlSpec = config.bikeRig?.headlight;
-          const hlParent = bikeFrontAssembly || orientedWrapper;
+          const isFixedFairingHl = baseCfgId === 'suzuki_gsxr_600' || baseCfgId === 'honda_concept_adventure';
+          const hlParent = isFixedFairingHl ? orientedWrapper : (bikeFrontAssembly || orientedWrapper);
           if (hlSpec && hlParent) {
             const hlLensGlassMat = new THREE.MeshPhysicalMaterial({
               color: 0xf4f8ff,
@@ -7355,7 +7468,7 @@ export function createDrivableCar(scene, manager, config) {
             const stemP = config.bikeRig?.steerPivot || [0, 1.02, 0.38];
             const hlGroup = new THREE.Group();
             hlGroup.name = `BikeHeadlightAssembly_${config.id}`;
-            if (bikeFrontAssembly) {
+            if (!isFixedFairingHl && bikeFrontAssembly) {
               hlGroup.position.set(hlSpec.pos[0] - stemP[0], hlSpec.pos[1] - stemP[1], hlSpec.pos[2] - stemP[2]);
             } else {
               hlGroup.position.set(hlSpec.pos[0], hlSpec.pos[1], hlSpec.pos[2]);
@@ -8556,6 +8669,36 @@ export function createDrivableCar(scene, manager, config) {
           }
         }
       }
+      const registerBikeFlexCable = (ch, invWrap, weightFn) => {
+        if (!ch?.geometry?.attributes?.position) return;
+        ch.geometry = ch.geometry.clone();
+        ch.frustumCulled = false;
+        ch.updateMatrixWorld(true);
+        const chToWrap = new THREE.Matrix4().multiplyMatrices(invWrap, ch.matrixWorld);
+        const wrapToCh = new THREE.Matrix4().copy(chToWrap).invert();
+        const posAttr = ch.geometry.attributes.position;
+        const origPos = new Float32Array(posAttr.array);
+        const wrapCoords = new Float32Array(posAttr.count * 3);
+        const weights = new Float32Array(posAttr.count);
+        const vTmp = new THREE.Vector3();
+        for (let i = 0; i < posAttr.count; i++) {
+          vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(chToWrap);
+          wrapCoords[i * 3] = vTmp.x;
+          wrapCoords[i * 3 + 1] = vTmp.y;
+          wrapCoords[i * 3 + 2] = vTmp.z;
+          weights[i] = weightFn(vTmp);
+        }
+        bikeFlexCables.push({ mesh: ch, posAttr, origPos, wrapCoords, weights, wrapToCh });
+        dynamicNodes.add(ch);
+      };
+      if (config.isBike && pendingBikeFlexSpecs.length) {
+        orientedWrapper.updateMatrixWorld(true);
+        const invWrapFlex = new THREE.Matrix4().copy(orientedWrapper.matrixWorld).invert();
+        for (const fc of pendingBikeFlexSpecs) {
+          registerBikeFlexCable(fc.mesh, invWrapFlex, fc.weightFn);
+        }
+        pendingBikeFlexSpecs = [];
+      }
       // Register modular Garage Removable Parts & Upgrades BEFORE static batching so every part toggles individually!
       if (state.isGarageCustomizable) {
         orientedWrapper.updateMatrixWorld(true);
@@ -8610,42 +8753,23 @@ export function createDrivableCar(scene, manager, config) {
                   curP = curP.parent;
                 }
                 if (!inFront) {
-                  ch.geometry = ch.geometry.clone();
-                  ch.frustumCulled = false;
-                  ch.updateMatrixWorld(true);
-                  const chToWrap = new THREE.Matrix4().multiplyMatrices(invWrapParts, ch.matrixWorld);
-                  const wrapToCh = new THREE.Matrix4().copy(chToWrap).invert();
-                  const posAttr = ch.geometry.attributes.position;
-                  const origPos = new Float32Array(posAttr.array);
-                  const wrapCoords = new Float32Array(posAttr.count * 3);
-                  const weights = new Float32Array(posAttr.count);
-                  const vTmp = new THREE.Vector3();
-                  for (let i = 0; i < posAttr.count; i++) {
-                    vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(chToWrap);
-                    wrapCoords[i * 3] = vTmp.x;
-                    wrapCoords[i * 3 + 1] = vTmp.y;
-                    wrapCoords[i * 3 + 2] = vTmp.z;
-                    if (nm === 'Object_202') {
-                      weights[i] = THREE.MathUtils.smoothstep(vTmp.y, 0.72, 0.96);
-                    } else if (nm === 'Object_504') {
-                      weights[i] = Math.max(
+                  registerBikeFlexCable(ch, invWrapParts, (vTmp) => {
+                    if (nm === 'Object_202') return THREE.MathUtils.smoothstep(vTmp.y, 0.72, 0.96);
+                    if (nm === 'Object_504') {
+                      return Math.max(
                         THREE.MathUtils.smoothstep(vTmp.y, 0.855, 0.945),
                         THREE.MathUtils.smoothstep(vTmp.z, 0.345, 0.425),
                       );
-                    } else if (nm === 'Object_506') {
-                      weights[i] = Math.max(
+                    }
+                    if (nm === 'Object_506') {
+                      return Math.max(
                         THREE.MathUtils.smoothstep(vTmp.y, 0.805, 0.905),
                         THREE.MathUtils.smoothstep(vTmp.z, 0.345, 0.430),
                       );
-                    } else if (nm === 'Object_879') {
-                      weights[i] = THREE.MathUtils.smoothstep(vTmp.z, 0.325, 0.415);
-                    } else {
-                      // Object_1124 front wheel/fork cable: fork/axle forward end turns 1:1, under-tank neck stays anchored
-                      weights[i] = THREE.MathUtils.smoothstep(vTmp.z, 0.395, 0.485);
                     }
-                  }
-                  pulsarFlexCables.push({ mesh: ch, posAttr, origPos, wrapCoords, weights, wrapToCh });
-                  dynamicNodes.add(ch);
+                    if (nm === 'Object_879') return THREE.MathUtils.smoothstep(vTmp.z, 0.325, 0.415);
+                    return THREE.MathUtils.smoothstep(vTmp.z, 0.395, 0.485);
+                  });
                 }
               }
               if (pMirrors.has(nm)) customPartsMap.mirrors.push(ch);
@@ -9947,6 +10071,7 @@ export function createDrivableCar(scene, manager, config) {
     } else {
       carDriverAnchorCache.hasKickstandTip = false;
     }
+    carDriverAnchorCache.sportTuck = Boolean(config.bikeSportTuck);
     return carDriverAnchorCache;
   }
 
@@ -10202,12 +10327,12 @@ export function createDrivableCar(scene, manager, config) {
       if (rakeAxis) bikeFrontAssembly.quaternion.setFromAxisAngle(rakeAxis, bikeSteerRad);
       else bikeFrontAssembly.rotation.y = bikeSteerRad;
     }
-    if (pulsarFlexCables.length && (lastPulsarFlexSteer === null || Math.abs(bikeSteerRad - lastPulsarFlexSteer) > 0.0005)) {
-      lastPulsarFlexSteer = bikeSteerRad;
+    if (bikeFlexCables.length && (lastBikeFlexSteer === null || Math.abs(bikeSteerRad - lastBikeFlexSteer) > 0.0005)) {
+      lastBikeFlexSteer = bikeSteerRad;
       const piv = bikeFrontAssembly?.position || _pfZero;
       const ax = rakeAxis || _pfUp;
-      for (let c = 0; c < pulsarFlexCables.length; c++) {
-        const fc = pulsarFlexCables[c];
+      for (let c = 0; c < bikeFlexCables.length; c++) {
+        const fc = bikeFlexCables[c];
         const { posAttr, origPos, wrapCoords, weights, wrapToCh } = fc;
         if (Math.abs(bikeSteerRad) < 0.001) {
           posAttr.array.set(origPos);
@@ -11936,46 +12061,46 @@ export function createDrivableCar(scene, manager, config) {
 
   const BIKE_BRTA_PLATE_MOUNTS = {
     bike_125cc: {
-      front: { pos: [0, 0.785, 0.545], rotX: -0.14 },
-      fender: { pos: [0, 0.66, -0.96], rotX: -0.32 },
-      tailTidy: { pos: [0, 0.722, -0.885], rotX: -0.52 },
-      swingarm: { pos: [0, 0.36, -1.03], rotX: -0.22 },
+      front: { pos: [0, 0.770, 0.562], rotX: -0.14 },
+      fender: { pos: [0, 0.655, -0.968], rotX: -0.34 },
+      tailTidy: { pos: [0, 0.745, -0.918], rotX: -0.52 },
+      swingarm: { pos: [0, 0.36, -1.040], rotX: -0.22 },
     },
     honda_nxr_bros: {
-      front: { pos: [0, 0.875, 0.495], rotX: -0.18 },
-      fender: { pos: [0, 0.66, -0.98], rotX: -0.32 },
-      tailTidy: { pos: [0, 0.825, -0.900], rotX: -0.54 },
-      swingarm: { pos: [0, 0.36, -1.02], rotX: -0.22 },
+      front: { pos: [0, 0.925, 0.558], rotX: -0.16 },
+      fender: { pos: [0, 0.755, -1.064], rotX: -0.42 },
+      tailTidy: { pos: [0, 0.840, -0.970], rotX: -0.54 },
+      swingarm: { pos: [0, 0.36, -1.045], rotX: -0.22 },
     },
     pulsar_150: {
-      front: { pos: [0, 0.740, 0.575], rotX: -0.14 },
-      fender: { pos: [0, 0.67, -0.91], rotX: -0.34 },
-      tailTidy: { pos: [0, 0.752, -0.855], rotX: -0.54 },
-      swingarm: { pos: [0, 0.36, -1.04], rotX: -0.22 },
+      front: { pos: [0, 0.730, 0.594], rotX: -0.12 },
+      fender: { pos: [0, 0.595, -0.985], rotX: -0.36 },
+      tailTidy: { pos: [0, 0.715, -0.942], rotX: -0.52 },
+      swingarm: { pos: [0, 0.36, -1.040], rotX: -0.22 },
     },
     honda_shadow_rs_2010: {
-      front: { pos: [0, 0.745, 0.515], rotX: -0.14 },
-      fender: { pos: [0, 0.54, -1.08], rotX: -0.30 },
-      tailTidy: { pos: [0, 0.585, -0.90], rotX: -0.48 },
-      swingarm: { pos: [0, 0.35, -1.11], rotX: -0.20 },
+      front: { pos: [0, 0.745, 0.568], rotX: -0.14 },
+      fender: { pos: [0, 0.530, -1.098], rotX: -0.26 },
+      tailTidy: { pos: [0, 0.575, -1.088], rotX: -0.44 },
+      swingarm: { pos: [0, 0.35, -1.120], rotX: -0.20 },
     },
     honda_concept_adventure: {
-      front: { pos: [0, 0.890, 0.575], rotX: -0.18 },
-      fender: { pos: [0, 0.68, -1.02], rotX: -0.32 },
-      tailTidy: { pos: [0, 0.752, -0.920], rotX: -0.54 },
-      swingarm: { pos: [0, 0.36, -1.11], rotX: -0.20 },
+      front: { pos: [0, 0.928, 0.745], rotX: -0.16 },
+      fender: { pos: [0, 0.625, -1.104], rotX: -0.34 },
+      tailTidy: { pos: [0, 0.720, -1.088], rotX: -0.52 },
+      swingarm: { pos: [0, 0.36, -1.110], rotX: -0.20 },
     },
     suzuki_gsxr_600: {
-      front: { pos: [0, 0.675, 0.655], rotX: -0.22 },
-      fender: { pos: [0, 0.68, -0.95], rotX: -0.36 },
-      tailTidy: { pos: [0, 0.805, -0.785], rotX: -0.58 },
-      swingarm: { pos: [0, 0.35, -1.04], rotX: -0.20 },
+      front: { pos: [0, 0.960, 0.776], rotX: -0.60 },
+      fender: { pos: [0, 0.685, -1.032], rotX: -0.34 },
+      tailTidy: { pos: [0, 0.795, -1.002], rotX: -0.52 },
+      swingarm: { pos: [0, 0.35, -1.045], rotX: -0.20 },
     },
     ktm_dirt_bike: {
-      front: { pos: [0, 0.885, 0.490], rotX: -0.16 },
-      fender: { pos: [0, 0.76, -0.96], rotX: -0.34 },
-      tailTidy: { pos: [0, 0.885, -0.885], rotX: -0.56 },
-      swingarm: { pos: [0, 0.36, -1.09], rotX: -0.22 },
+      front: { pos: [0, 1.115, 0.472], rotX: -0.34 },
+      fender: { pos: [0, 0.855, -1.005], rotX: -0.36 },
+      tailTidy: { pos: [0, 0.865, -0.975], rotX: -0.52 },
+      swingarm: { pos: [0, 0.36, -1.100], rotX: -0.22 },
     },
   };
 
@@ -12066,7 +12191,7 @@ export function createDrivableCar(scene, manager, config) {
       brtaPlateFrontMount = new THREE.Group();
       brtaPlateFrontMount.name = `BikeFrontBRTAPlateMount_${config.id}`;
       brtaPlateFrontMount.add(brtaPlateFront.group);
-      const useForkSteer = baseCfgId !== 'suzuki_gsxr_600' && Boolean(bikeFrontAssembly);
+      const useForkSteer = baseCfgId !== 'suzuki_gsxr_600' && baseCfgId !== 'honda_concept_adventure' && Boolean(bikeFrontAssembly);
       const stemP = config.bikeRig?.steerPivot || [0, 1.02, 0.38];
       const fp = bSpec.front.pos;
       if (useForkSteer) {

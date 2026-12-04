@@ -2341,10 +2341,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     _bikeBankUp.copy(ikUp).multiplyScalar(cosR).addScaledVector(ikRight, -sinR);
 
     // Athletic forward tuck into fast corners keeps outer arm comfortably bent and clear of POV eye!
+    const baseFwdLean = (bike.sportTuck || a.sportTuck) ? 0.50 : (bike.sportLean ? 0.34 : 0.25);
     const fwdLean = THREE.MathUtils.clamp(
-      (bike.sportLean ? 0.34 : 0.25) + Math.abs(steerYaw) * 0.06 + Math.abs(leanRoll) * 0.16 - 0.03 * idleFootDownBlend - 0.06 * reverseWalkBlend,
+      baseFwdLean + Math.abs(steerYaw) * 0.06 + Math.abs(leanRoll) * 0.16 - 0.03 * idleFootDownBlend - 0.06 * reverseWalkBlend,
       0.18,
-      0.44,
+      0.56,
     );
     const torsoYaw = steerYaw * 0.36;
     applyWorldBoneDelta(hipsBone, restHipsQ, h, 0, 0, leanRoll * 0.72);
@@ -2355,12 +2356,12 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     root.updateMatrixWorld(true);
 
     // 3. Seat hips squarely inside the motorcycle saddle (hugging tank cleanly behind POV camera!)
-    // On tall dirt/enduro bikes when stopped, shift slightly onto left cheek so left boot reaches ground naturally without hovering.
+    // On tall dirt/enduro bikes when stopped, shift slightly onto left cheek without sinking hips into seat foam.
     const groundY = typeof bike.groundY === 'number' ? bike.groundY : Math.max(0, a.seat.y - 1.00);
-    const tallSeatExcess = Math.max(0, (a.seat.y - groundY) - 0.955);
-    const idleCheekShift = tallSeatExcess > 0 ? Math.min(0.060, tallSeatExcess * 1.05) * idleFootDownBlend : 0;
-    const idleCheekDrop = tallSeatExcess > 0 ? Math.min(0.075, tallSeatExcess * 1.15) * idleFootDownBlend : 0;
-    const revCheekDrop = tallSeatExcess > 0 ? Math.min(0.065, tallSeatExcess * 0.95) * reverseWalkBlend : 0;
+    const tallSeatExcess = Math.max(0, (a.seat.y - groundY) - 0.965);
+    const idleCheekShift = tallSeatExcess > 0 ? Math.min(0.055, tallSeatExcess * 0.85) * idleFootDownBlend : 0;
+    const idleCheekDrop = tallSeatExcess > 0 ? Math.min(0.032, tallSeatExcess * 0.45) * idleFootDownBlend : 0;
+    const revCheekDrop = tallSeatExcess > 0 ? Math.min(0.032, tallSeatExcess * 0.45) * reverseWalkBlend : 0;
     ikTarget.copy(a.seat).addScaledVector(ikFwd, -0.012).addScaledVector(ikRight, idleCheekShift);
     ikTarget.y -= 0.018 + 0.020 * idleFootDownBlend + idleCheekDrop + 0.030 * reverseWalkBlend + revCheekDrop;
     alignHipsToWorldPoint(ikTarget);
