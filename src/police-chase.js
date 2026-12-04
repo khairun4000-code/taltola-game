@@ -3,24 +3,23 @@ import { createPlayerCharacter } from './character.js';
 import { CAR_FLEET_CONFIGS, createDrivableCar } from './car.js';
 
 // Three active KMP Police Checkpoints aligned with Bangladesh Left-Hand Traffic (LHD):
-// 1. Inside City: Khulna New Market Gate 1 (left shoulder facing East along New Market Rd South)
-// 2. Highway (Rupsha Bridge Approach): North carriageway (z <= 759.8), left side facing STRAIGHT toward Rupsha Bridge (+X)
-// 3. Highway (Before Zero Point): South carriageway (z >= 770.0), left side facing STRAIGHT toward Zero Point (-X)
+// Officers & cones stay on the SIDE of the road with the patrol Fortuner parked in the far corner shoulder;
+// as soon as a player drives toward/past the post, the officer walks realistically out to the lane middle waving to stop!
 const CHECKPOINT_SPECS = [
   {
     id: 'new_market',
     labelBn: 'নিউ মার্কেট পুলিশ চেকপোস্ট',
-    checkpointPos: { x: -885.5, z: -1012.2 },
-    carHome: { x: -892.0, z: -1015.4, heading: 1.57 },
-    officerHome: { x: -885.5, z: -1016.0, heading: -1.57 },
-    roadCenterPos: { x: -885.5, z: -1012.2 },
+    checkpointPos: { x: -867.0, z: -1013.2 },
+    carHome: { x: -876.0, z: -1017.4, heading: 1.57 },
+    officerHome: { x: -867.0, z: -1017.4, heading: 0.0 },
+    roadCenterPos: { x: -867.0, z: -1012.6 },
     cones: [
-      [-888.8, -1014.8],
-      [-882.2, -1014.8],
+      [-869.2, -1016.9],
+      [-864.8, -1016.9],
     ],
-    signPos: [-887.0, -1016.4, 1.57],
-    detectRadius: 62,
-    alertRadius: 42,
+    signPos: [-871.2, -1017.8, 1.57],
+    detectRadius: 56,
+    alertRadius: 40,
     stopRadius: 21,
     enterBubbleRadius: 24,
     fleeRadius: 27,
@@ -29,17 +28,17 @@ const CHECKPOINT_SPECS = [
   {
     id: 'rupsha_highway',
     labelBn: 'রূপসা ব্রিজ হাইওয়ে চেকপোস্ট',
-    checkpointPos: { x: 966.5, z: 755.2 },
-    carHome: { x: 960.0, z: 753.2, heading: 1.568 },
-    officerHome: { x: 966.5, z: 752.4, heading: -1.568 },
-    roadCenterPos: { x: 966.5, z: 755.4 },
+    checkpointPos: { x: 966.5, z: 754.8 },
+    carHome: { x: 956.5, z: 751.2, heading: 1.568 },
+    officerHome: { x: 966.5, z: 751.4, heading: 0.0 },
+    roadCenterPos: { x: 966.5, z: 754.9 },
     cones: [
-      [964.0, 752.0],
-      [964.0, 756.8],
+      [964.2, 751.7],
+      [968.8, 751.7],
     ],
-    signPos: [965.5, 751.6, 1.568],
-    detectRadius: 86,
-    alertRadius: 54,
+    signPos: [962.0, 751.0, 1.568],
+    detectRadius: 82,
+    alertRadius: 52,
     stopRadius: 24,
     enterBubbleRadius: 28,
     fleeRadius: 32,
@@ -49,17 +48,17 @@ const CHECKPOINT_SPECS = [
   {
     id: 'zero_point_highway',
     labelBn: 'জিরো পয়েন্ট হাইওয়ে পুলিশ চেকপোস্ট',
-    checkpointPos: { x: -1048.5, z: 774.6 },
-    carHome: { x: -1042.0, z: 776.6, heading: -1.57 },
-    officerHome: { x: -1048.5, z: 777.4, heading: 1.57 },
-    roadCenterPos: { x: -1048.5, z: 774.6 },
+    checkpointPos: { x: -1048.5, z: 774.8 },
+    carHome: { x: -1038.5, z: 778.8, heading: -1.57 },
+    officerHome: { x: -1048.5, z: 778.5, heading: Math.PI },
+    roadCenterPos: { x: -1048.5, z: 774.9 },
     cones: [
-      [-1046.0, 777.8],
-      [-1046.0, 773.0],
+      [-1046.2, 778.2],
+      [-1050.8, 778.2],
     ],
-    signPos: [-1047.5, 778.2, -1.57],
-    detectRadius: 86,
-    alertRadius: 54,
+    signPos: [-1044.0, 779.0, -1.57],
+    detectRadius: 82,
+    alertRadius: 52,
     stopRadius: 24,
     enterBubbleRadius: 28,
     fleeRadius: 32,
@@ -829,12 +828,12 @@ export function createPoliceChaseSystem({
     let tx = targetX;
     let tz = targetZ;
 
-    // On widened 24m Rupsha Expressway, keep target Z cleanly inside the active carriageway away from narrow brick median & outer edge
+    // On widened 26m Rupsha Expressway, keep target Z cleanly inside the active carriageway away from narrow brick median & outer edge
     if (cx > -1120 && cx < 995 && cz >= 746 && cz <= 792) {
       if (cz <= 764.0) {
-        tz = THREE.MathUtils.clamp(tz, 755.5, 766.5);
+        tz = THREE.MathUtils.clamp(tz, 754.2, 767.2);
       } else if (cz >= 770.0) {
-        tz = THREE.MathUtils.clamp(tz, 770.2, 780.5);
+        tz = THREE.MathUtils.clamp(tz, 770.2, 782.0);
       }
     }
 
