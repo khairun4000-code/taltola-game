@@ -734,6 +734,10 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       traffic.setNightFactor(nf);
       m.setNightFactor?.(nf);
     },
+    setWetness(wf) {
+      city.setWetness?.(wf);
+      m.setWetness?.(wf);
+    },
     setQualityMode(qualityMode, softwareFast = false) {
       waterHub.setQualityMode(qualityMode);
       waterSystem.setQualityMode(qualityMode);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   attachDerivedPBRMaps,
   createUnifiedDryAsphaltTexture,
+  applyRainWetSurfaceShader,
 } from './aaa-shaders.js';
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
@@ -430,6 +431,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       envMapIntensity: 0.24,
     });
     attachDerivedPBRMaps(mat, tex, { strength: 1.9, roughBase: 0.86, normalScale: 0.58 });
+    applyRainWetSurfaceShader(mat, { darkScale: 0.52, puddleBias: 0.14, maxSpecularWet: 0.055, cacheTag: 'asphalt' });
     return mat;
   };
 
@@ -457,6 +459,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     envMapIntensity: 0.45,
   });
   attachDerivedPBRMaps(hexPaverMat, hexPaverTex, { strength: 2.1, roughBase: 0.80, normalScale: 0.62 });
+  applyRainWetSurfaceShader(hexPaverMat, { darkScale: 0.62, puddleBias: 0.06, maxSpecularWet: 0.075, cacheTag: 'paver' });
 
   const curbStripedMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -2106,6 +2109,21 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     }
   }
 
+  let curRoadWetness = 0.0;
+  function setWetness(wetness = 0.0) {
+    const w = THREE.MathUtils.clamp(wetness || 0, 0, 1);
+    if (Math.abs(w - curRoadWetness) < 0.008 && ((w > 0 && curRoadWetness > 0) || w === curRoadWetness)) return;
+    curRoadWetness = w;
+    for (const mat of [roadExpressMat, roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat]) {
+      mat.roughness = 0.86 - w * 0.70;
+      mat.envMapIntensity = 0.24 + w * 1.25;
+    }
+    hexPaverMat.roughness = 0.80 - w * 0.50;
+    hexPaverMat.envMapIntensity = 0.45 + w * 0.85;
+    brickMedianMat.roughness = 0.84 - w * 0.42;
+    brickMedianMat.envMapIntensity = 0.38 + w * 0.65;
+  }
+
   return {
     getGroundHeight,
     applyMedianCollisions,
@@ -2113,6 +2131,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     setQualityMode,
     setEnvironmentMap,
     setNightFactor,
+    setWetness,
     syncShadowFocus,
   };
 }

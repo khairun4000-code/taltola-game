@@ -271,6 +271,87 @@ export function createUnifiedDryAsphaltTexture(mode = 'plain', maxAniso = 8) {
   return tex;
 }
 
+export const SHARED_WET_UNIFORMS = {
+  uWetness: { value: 0.0 },
+  uRainFactor: { value: 0.0 },
+  uTime: { value: 0.0 },
+};
+
+/**
+ * Patches ground, soil, grass & asphalt MeshStandardMaterials so rain organically darkens earth/pavers
+ * and forms glossy specular rain puddles with animated raindrop ripples when uWetness > 0.
+ */
+export function applyRainWetSurfaceShader(material, {
+  darkScale = 0.58,
+  puddleBias = 0.06,
+  maxSpecularWet = 0.06,
+  cacheTag = 'soil',
+} = {}) {
+  if (!material || material.userData?._rainWetPatched) return material;
+  material.userData._rainWetPatched = true;
+  const prevCompile = material.onBeforeCompile;
+  const prevKey = material.customProgramCacheKey?.();
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}wet_${cacheTag}_${darkScale.toFixed(2)}_${puddleBias.toFixed(2)}`;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prevCompile) prevCompile(shader, renderer);
+    shader.uniforms.uWetness = SHARED_WET_UNIFORMS.uWetness;
+    shader.uniforms.uRainFactor = SHARED_WET_UNIFORMS.uRainFactor;
+    shader.uniforms.uTime = SHARED_WET_UNIFORMS.uTime;
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWetWPos;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vWetWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uWetness;
+        uniform float uRainFactor;
+        uniform float uTime;
+        varying vec3 vWetWPos;
+        float wetHash2(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float wetNoise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(wetHash2(i), wetHash2(i + vec2(1.0, 0.0)), u.x),
+            mix(wetHash2(i + vec2(0.0, 1.0)), wetHash2(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float _wetMacro = wetNoise2(vWetWPos.xz * 0.075);
+        float _wetDetail = wetNoise2(vWetWPos.xz * 0.26 + 4.1);
+        float _wetPool = _wetMacro * 0.62 + _wetDetail * 0.38;
+        float _wetMask = clamp(uWetness * (0.64 + 0.36 * _wetMacro), 0.0, 1.0);
+        float _puddleMask = smoothstep(0.62 - uWetness * (0.28 + ${puddleBias.toFixed(2)}), 0.78 - uWetness * 0.24, _wetPool) * smoothstep(0.15, 0.85, uWetness);
+        diffuseColor.rgb *= mix(1.0, ${darkScale.toFixed(2)}, clamp(_wetMask + _puddleMask * 0.35, 0.0, 1.0));`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        if (uWetness > 0.005) {
+          float _rRipple = sin(length(fract(vWetWPos.xz * 1.15) - 0.5) * 32.0 - uTime * 11.5) * 0.035 * uRainFactor * _puddleMask;
+          roughnessFactor = mix(roughnessFactor, 0.26, _wetMask * 0.84);
+          roughnessFactor = mix(roughnessFactor, max(0.055, ${maxSpecularWet.toFixed(2)} + _rRipple), _puddleMask);
+        }`
+      );
+  };
+  material.needsUpdate = true;
+  return material;
+}
+
 /**
  * Keeps asphalt dry, natural, and consistent with Circuit House Maidan & Rupsha Bridge (zero wet mirror puddles!).
  */
@@ -530,8 +611,8 @@ export const TIME_OF_DAY_PRESETS = {
     skySunGlow: 0xffe4bd,
     fogColor: 0xc5d8e8,
     exposure: 1.05,
-    bloomStrength: 0.11,
-    bloomThreshold: 1.52,
+    bloomStrength: 0.20,
+    bloomThreshold: 1.00,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
@@ -554,8 +635,8 @@ export const TIME_OF_DAY_PRESETS = {
     skySunGlow: 0xffb368,
     fogColor: 0xdccbb6,
     exposure: 1.05,
-    bloomStrength: 0.14,
-    bloomThreshold: 1.32,
+    bloomStrength: 0.24,
+    bloomThreshold: 0.94,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
@@ -578,8 +659,8 @@ export const TIME_OF_DAY_PRESETS = {
     skySunGlow: 0xff6e38,
     fogColor: 0x946c70,
     exposure: 1.06,
-    bloomStrength: 0.18,
-    bloomThreshold: 1.12,
+    bloomStrength: 0.30,
+    bloomThreshold: 0.88,
     isNight: true,
     nightFactor: 0.65,
     starAlpha: 0.20,
@@ -602,8 +683,8 @@ export const TIME_OF_DAY_PRESETS = {
     skySunGlow: 0x2a3b56,
     fogColor: 0x0b101a,
     exposure: 1.06,
-    bloomStrength: 0.20,
-    bloomThreshold: 0.96,
+    bloomStrength: 0.32,
+    bloomThreshold: 0.85,
     isNight: true,
     nightFactor: 1.0,
     starAlpha: 0.88,
@@ -640,6 +721,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     uCloudDarkness: { value: 0.0 },
     uSkyBlueBoost: { value: 0.85 },
     uRainFactor: { value: 0.0 },
+    uWetness: SHARED_WET_UNIFORMS.uWetness,
     uLightningFlash: { value: 0.0 },
     uStarAlpha: { value: 0.0 },
     uNightFactor: { value: 0.0 },
@@ -1038,10 +1120,12 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
   let lastSyncedNightFactor = -1;
   let lastCycleShadowUpdateAt = 0;
   let weatherMode = 'white_clouds';
+  let rainEnabled = false;
   let curCloudDensity = 0.72;
   let curCloudDarkness = 0.0;
   let curSkyBlueBoost = 0.85;
   let curRainFactor = 0.0;
+  let curWetness = 0.0;
   let curLightning = 0.0;
   let nextLightningAt = 18.0;
   let lastWeatherUpdateTime = null;
@@ -1087,15 +1171,15 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
   const DAY_CYCLE_START_HOUR = 9.5;     // Start Day 1 in bright crisp morning daylight (09:30 AM)
 
   const DAY_KEYFRAMES = [
-    { h: 0.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.06, bloomStrength: 0.20, bloomThreshold: 0.96, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
-    { h: 4.5, sunPos: [62, 24, 18], sunColor: 0x9ab0cf, sunIntensity: 0.84, hemiSky: 0x2a395c, hemiGround: 0x171b24, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x0b1328, skyHorizon: 0x3b3d5c, skySunGlow: 0x5c4f6e, fogColor: 0x1d2334, exposure: 1.06, bloomStrength: 0.18, bloomThreshold: 0.98, nightFactor: 0.82, starAlpha: 0.48, cloudTint: [0.24, 0.28, 0.38] },
-    { h: 6.0, sunPos: [104, 16, -24], sunColor: 0xffab76, sunIntensity: 1.95, hemiSky: 0x7ea2d4, hemiGround: 0x4b3b34, hemiIntensity: 0.84, ambientIntensity: 0.22, skyTop: 0x1d4682, skyHorizon: 0xf0b28c, skySunGlow: 0xff935c, fogColor: 0xc29e8f, exposure: 1.05, bloomStrength: 0.15, bloomThreshold: 1.24, nightFactor: 0.18, starAlpha: 0.04, cloudTint: [0.98, 0.84, 0.76] },
-    { h: 9.5, sunPos: [88, 60, -72], sunColor: 0xfff0d4, sunIntensity: 2.88, hemiSky: 0x8ec0ef, hemiGround: 0x625344, hemiIntensity: 0.72, ambientIntensity: 0.16, skyTop: 0x1a56a2, skyHorizon: 0xd4e6f5, skySunGlow: 0xffe4bd, fogColor: 0xc5d8e8, exposure: 1.05, bloomStrength: 0.11, bloomThreshold: 1.52, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.99, 0.97] },
-    { h: 13.0, sunPos: [18, 114, -34], sunColor: 0xfff7e8, sunIntensity: 3.10, hemiSky: 0x99ccff, hemiGround: 0x6e6050, hemiIntensity: 0.78, ambientIntensity: 0.17, skyTop: 0x1452a6, skyHorizon: 0xdbeaf8, skySunGlow: 0xfff0d6, fogColor: 0xcde0f0, exposure: 1.05, bloomStrength: 0.10, bloomThreshold: 1.56, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 1.00, 1.00] },
-    { h: 16.5, sunPos: [-78, 48, -56], sunColor: 0xffd199, sunIntensity: 2.55, hemiSky: 0x9ec8f2, hemiGround: 0x5c4f3d, hemiIntensity: 1.02, ambientIntensity: 0.26, skyTop: 0x255a96, skyHorizon: 0xf4c898, skySunGlow: 0xffb368, fogColor: 0xdccbb6, exposure: 1.05, bloomStrength: 0.14, bloomThreshold: 1.32, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.93, 0.83] },
-    { h: 18.2, sunPos: [-106, 14, -34], sunColor: 0xff8c5a, sunIntensity: 2.10, hemiSky: 0x7b6ea8, hemiGround: 0x3b2c32, hemiIntensity: 0.88, ambientIntensity: 0.25, skyTop: 0x1a2248, skyHorizon: 0xe67a5c, skySunGlow: 0xff6e38, fogColor: 0x946c70, exposure: 1.06, bloomStrength: 0.18, bloomThreshold: 1.12, nightFactor: 0.65, starAlpha: 0.20, cloudTint: [0.92, 0.60, 0.54] },
-    { h: 19.6, sunPos: [-74, 34, 18], sunColor: 0x9fb5d6, sunIntensity: 0.95, hemiSky: 0x223152, hemiGround: 0x151822, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x070d1e, skyHorizon: 0x1b233a, skySunGlow: 0x3b486e, fogColor: 0x141a2b, exposure: 1.06, bloomStrength: 0.20, bloomThreshold: 0.96, nightFactor: 0.95, starAlpha: 0.72, cloudTint: [0.16, 0.20, 0.28] },
-    { h: 24.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.06, bloomStrength: 0.20, bloomThreshold: 0.96, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
+    { h: 0.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.06, bloomStrength: 0.32, bloomThreshold: 0.85, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
+    { h: 4.5, sunPos: [62, 24, 18], sunColor: 0x9ab0cf, sunIntensity: 0.84, hemiSky: 0x2a395c, hemiGround: 0x171b24, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x0b1328, skyHorizon: 0x3b3d5c, skySunGlow: 0x5c4f6e, fogColor: 0x1d2334, exposure: 1.06, bloomStrength: 0.28, bloomThreshold: 0.88, nightFactor: 0.82, starAlpha: 0.48, cloudTint: [0.24, 0.28, 0.38] },
+    { h: 6.0, sunPos: [104, 16, -24], sunColor: 0xffab76, sunIntensity: 1.95, hemiSky: 0x7ea2d4, hemiGround: 0x4b3b34, hemiIntensity: 0.84, ambientIntensity: 0.22, skyTop: 0x1d4682, skyHorizon: 0xf0b28c, skySunGlow: 0xff935c, fogColor: 0xc29e8f, exposure: 1.05, bloomStrength: 0.24, bloomThreshold: 0.95, nightFactor: 0.18, starAlpha: 0.04, cloudTint: [0.98, 0.84, 0.76] },
+    { h: 9.5, sunPos: [88, 60, -72], sunColor: 0xfff0d4, sunIntensity: 2.88, hemiSky: 0x8ec0ef, hemiGround: 0x625344, hemiIntensity: 0.72, ambientIntensity: 0.16, skyTop: 0x1a56a2, skyHorizon: 0xd4e6f5, skySunGlow: 0xffe4bd, fogColor: 0xc5d8e8, exposure: 1.05, bloomStrength: 0.20, bloomThreshold: 1.00, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.99, 0.97] },
+    { h: 13.0, sunPos: [18, 114, -34], sunColor: 0xfff7e8, sunIntensity: 3.10, hemiSky: 0x99ccff, hemiGround: 0x6e6050, hemiIntensity: 0.78, ambientIntensity: 0.17, skyTop: 0x1452a6, skyHorizon: 0xdbeaf8, skySunGlow: 0xfff0d6, fogColor: 0xcde0f0, exposure: 1.05, bloomStrength: 0.18, bloomThreshold: 1.05, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 1.00, 1.00] },
+    { h: 16.5, sunPos: [-78, 48, -56], sunColor: 0xffd199, sunIntensity: 2.55, hemiSky: 0x9ec8f2, hemiGround: 0x5c4f3d, hemiIntensity: 1.02, ambientIntensity: 0.26, skyTop: 0x255a96, skyHorizon: 0xf4c898, skySunGlow: 0xffb368, fogColor: 0xdccbb6, exposure: 1.05, bloomStrength: 0.24, bloomThreshold: 0.94, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.93, 0.83] },
+    { h: 18.2, sunPos: [-106, 14, -34], sunColor: 0xff8c5a, sunIntensity: 2.10, hemiSky: 0x7b6ea8, hemiGround: 0x3b2c32, hemiIntensity: 0.88, ambientIntensity: 0.25, skyTop: 0x1a2248, skyHorizon: 0xe67a5c, skySunGlow: 0xff6e38, fogColor: 0x946c70, exposure: 1.06, bloomStrength: 0.30, bloomThreshold: 0.88, nightFactor: 0.65, starAlpha: 0.20, cloudTint: [0.92, 0.60, 0.54] },
+    { h: 19.6, sunPos: [-74, 34, 18], sunColor: 0x9fb5d6, sunIntensity: 0.95, hemiSky: 0x223152, hemiGround: 0x151822, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x070d1e, skyHorizon: 0x1b233a, skySunGlow: 0x3b486e, fogColor: 0x141a2b, exposure: 1.06, bloomStrength: 0.32, bloomThreshold: 0.85, nightFactor: 0.95, starAlpha: 0.72, cloudTint: [0.16, 0.20, 0.28] },
+    { h: 24.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.06, bloomStrength: 0.32, bloomThreshold: 0.85, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
   ];
 
   const _cA = new THREE.Color();
@@ -1232,9 +1316,9 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         composerPasses.bloom.radius = targetRadius;
         composerPasses.bloom.threshold = preset.bloomThreshold;
       } else if (quality === 'high') {
-        composerPasses.bloom.strength = preset.bloomStrength * 0.58;
-        composerPasses.bloom.radius = Math.min(0.42, targetRadius * 0.85);
-        composerPasses.bloom.threshold = Math.min(1.06, preset.bloomThreshold + 0.05);
+        composerPasses.bloom.strength = preset.bloomStrength * 0.72;
+        composerPasses.bloom.radius = Math.min(0.44, targetRadius * 0.88);
+        composerPasses.bloom.threshold = Math.min(1.06, preset.bloomThreshold + 0.04);
       } else {
         composerPasses.bloom.strength = 0;
         composerPasses.bloom.threshold = preset.bloomThreshold;
@@ -1301,12 +1385,18 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         weatherMode = nextMode;
       }
     },
+    isRainEnabled: () => rainEnabled,
+    setRainEnabled(enabled = false) {
+      rainEnabled = Boolean(enabled);
+    },
     getWeatherState: () => ({
       mode: weatherMode,
+      rainEnabled,
       cloudDensity: curCloudDensity,
       cloudDarkness: curCloudDarkness,
       skyBlueBoost: curSkyBlueBoost,
       rainFactor: curRainFactor,
+      wetness: curWetness,
       lightning: curLightning,
     }),
     getEnvTexture: () => currentEnvRT?.texture || null,
@@ -1349,14 +1439,23 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
       const target = weatherMode === 'auto'
         ? sampleAutoWeatherTargets(time)
         : (WEATHER_TARGETS[weatherMode] || WEATHER_TARGETS.white_clouds);
+      const targetRain = rainEnabled ? target.rain : 0.0;
       const blend = Math.min(1, dt * 0.72);
+      const rainBlend = rainEnabled ? blend : Math.min(1, dt * 1.45);
       curCloudDensity += (target.density - curCloudDensity) * blend;
       curCloudDarkness += (target.darkness - curCloudDarkness) * blend;
       curSkyBlueBoost += (target.blueBoost - curSkyBlueBoost) * blend;
-      curRainFactor += (target.rain - curRainFactor) * blend;
+      curRainFactor += (targetRain - curRainFactor) * rainBlend;
 
-      // Occasional subtle intra-cloud lightning pulse during dark storm / rain
-      if (curCloudDarkness > 0.65 && time >= nextLightningAt) {
+      const targetWet = (rainEnabled && curRainFactor > 0.05) ? THREE.MathUtils.clamp(curRainFactor * 1.15, 0, 1) : 0.0;
+      const wetBlend = targetWet > curWetness ? Math.min(1, dt * 0.24) : Math.min(1, dt * (rainEnabled ? 0.14 : 0.65));
+      curWetness += (targetWet - curWetness) * wetBlend;
+      SHARED_WET_UNIFORMS.uWetness.value = curWetness;
+      SHARED_WET_UNIFORMS.uRainFactor.value = curRainFactor;
+      SHARED_WET_UNIFORMS.uTime.value = time;
+
+      // Occasional subtle intra-cloud lightning pulse only during active dark storm / rain
+      if (curCloudDarkness > 0.65 && (rainEnabled || curRainFactor > 0.1) && time >= nextLightningAt) {
         curLightning = 0.85 + Math.random() * 0.35;
         nextLightningAt = time + (curRainFactor > 0.4 ? (9.0 + Math.random() * 14.0) : (16.0 + Math.random() * 20.0));
       } else {
@@ -1928,7 +2027,8 @@ export function createSunFlareSystem(skySharedUniforms) {
 
   function rebuildOccludersIfNeeded(nowPerf, camPos, occluderRoots) {
     if (!occluderRoots || !occluderRoots.length) return;
-    if (nowPerf - lastOccluderBuildAt < 280 && camPos.distanceToSquared(lastOccluderCamPos) < 16) {
+    const dtOcc = nowPerf - lastOccluderBuildAt;
+    if (dtOcc < 180 || (dtOcc < 550 && camPos.distanceToSquared(lastOccluderCamPos) < 36)) {
       return;
     }
     const isFirstBuild = lastOccluderBuildAt < 0;

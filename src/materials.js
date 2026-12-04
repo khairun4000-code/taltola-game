@@ -3,6 +3,7 @@ import {
   attachDerivedPBRMaps,
   applyFoliageWindShader,
   applyWireWindShader,
+  applyRainWetSurfaceShader,
   createUnifiedDryAsphaltTexture,
 } from './aaa-shaders.js';
 
@@ -389,9 +390,12 @@ export function createMaterials(renderer, manager) {
 
   materials.road.userData.uvScale = 5.5;
   attachDerivedPBRMaps(materials.road, asphalt, { strength: 1.9, roughBase: 0.86, normalScale: 0.58 });
+  applyRainWetSurfaceShader(materials.road, { darkScale: 0.52, puddleBias: 0.14, maxSpecularWet: 0.055, cacheTag: 'mat_road' });
+  applyRainWetSurfaceShader(materials.grass, { darkScale: 0.60, puddleBias: 0.08, maxSpecularWet: 0.07, cacheTag: 'mat_grass' });
   attachDerivedPBRMaps(materials.pillarTile, pillarTile, { strength: 1.6, roughBase: 0.28, normalScale: 0.55 });
   attachDerivedPBRMaps(materials.bathTile, bathTile, { strength: 1.5, roughBase: 0.22, normalScale: 0.50 });
   attachDerivedPBRMaps(materials.courtyard, courtyard, { strength: 2.0, roughBase: 0.72, normalScale: 0.68 });
+  applyRainWetSurfaceShader(materials.courtyard, { darkScale: 0.65, puddleBias: 0.07, maxSpecularWet: 0.07, cacheTag: 'mat_court' });
   attachDerivedPBRMaps(materials.wood, woodTex, { strength: 1.4, roughBase: 0.56, normalScale: 0.42 });
   attachDerivedPBRMaps(materials.darkWood, darkWoodTex, { strength: 1.4, roughBase: 0.52, normalScale: 0.42 });
   applyFoliageWindShader(materials.leaf, sharedUniforms);
@@ -411,7 +415,29 @@ export function createMaterials(renderer, manager) {
     materials.roomWall.emissiveIntensity = 0.55 + nf * 0.40;
   };
 
+  let lastWetnessVal = 0.0;
+  let cachedIsUltra = false;
+  let cachedSoftFast = false;
+  materials.setWetness = (wetness = 0.0) => {
+    const w = Math.max(0, Math.min(1, wetness || 0));
+    if (Math.abs(w - lastWetnessVal) < 0.008 && ((w > 0 && lastWetnessVal > 0) || w === lastWetnessVal)) return;
+    lastWetnessVal = w;
+    if (cachedSoftFast) return;
+    const baseRoadRough = cachedIsUltra ? 0.78 : 0.86;
+    const baseRoadEnv = cachedIsUltra ? 0.34 : 0.24;
+    materials.road.roughness = baseRoadRough - w * 0.64;
+    materials.road.envMapIntensity = baseRoadEnv + w * 1.15;
+    materials.grass.roughness = 0.90 - w * 0.56;
+    materials.grass.envMapIntensity = 0.20 + w * 0.82;
+    materials.courtyard.roughness = 0.72 - w * 0.46;
+    materials.courtyard.envMapIntensity = 0.85 + w * 0.65;
+    materials.concrete.roughness = 0.88 - w * 0.48;
+    materials.darkConcrete.roughness = 0.90 - w * 0.50;
+  };
+
   materials.setQualityMode = (quality, softwareFast = false) => {
+    cachedIsUltra = quality === 'ultra';
+    cachedSoftFast = Boolean(softwareFast);
     const isLow = quality === 'low';
     const isUltra = quality === 'ultra';
     const nextAniso = softwareFast ? 1 : (isLow ? Math.min(4, anisotropy) : (quality === 'medium' ? Math.min(4, anisotropy) : (quality === 'high' ? Math.min(8, anisotropy) : anisotropy)));
@@ -446,14 +472,18 @@ export function createMaterials(renderer, manager) {
         mat.map.needsUpdate = true;
       }
     }
-    materials.road.roughness = isUltra ? 0.78 : 0.86;
-    materials.road.envMapIntensity = softwareFast ? 0.0 : (isUltra ? 0.34 : 0.24);
+    materials.road.roughness = (isUltra ? 0.78 : 0.86) - lastWetnessVal * 0.64;
+    materials.road.envMapIntensity = softwareFast ? 0.0 : ((isUltra ? 0.34 : 0.24) + lastWetnessVal * 1.15);
     materials.leaf.roughness = isUltra ? 0.62 : 0.68;
     materials.leaf.envMapIntensity = softwareFast ? 0.0 : (isUltra ? 0.75 : 0.65);
   };
 
   const reflectiveMaterials = [
     materials.road,
+    materials.grass,
+    materials.courtyard,
+    materials.concrete,
+    materials.darkConcrete,
     materials.pillarTile,
     materials.bathTile,
     materials.blackTile,

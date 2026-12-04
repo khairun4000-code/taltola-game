@@ -16,6 +16,7 @@ import {
   attachDerivedPBRMaps,
   createRupshaRiverShader,
   upgradeWetAsphaltMaterial,
+  applyRainWetSurfaceShader,
 } from './aaa-shaders.js';
 import { subdivideWaterPolygonGeometry } from './hyper-water.js';
 
@@ -741,6 +742,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
   landMesh.receiveShadow = true;
   group.add(landMesh);
 
+  let basinMat = null;
   // Tessellated lower agricultural terrain (jomi) + grassy highway embankments along Zero Point <-> Rupsha Bridge
   {
     const bw = EXPRESSWAY_BASIN.maxX - EXPRESSWAY_BASIN.minX;
@@ -777,8 +779,10 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     }
     basinGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     basinGeo.computeVertexNormals();
-    const basinMat = landMat.clone();
+    basinMat = landMat.clone();
     basinMat.vertexColors = true;
+    applyRainWetSurfaceShader(landMat, { darkScale: 0.54, puddleBias: 0.10, maxSpecularWet: 0.055, cacheTag: 'soil' });
+    applyRainWetSurfaceShader(basinMat, { darkScale: 0.52, puddleBias: 0.12, maxSpecularWet: 0.055, cacheTag: 'basin' });
     const basinMesh = new THREE.Mesh(basinGeo, basinMat);
     basinMesh.receiveShadow = true;
     group.add(basinMesh);
@@ -833,6 +837,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     polygonOffsetUnits: 2,
   });
   attachDerivedPBRMaps(grassMat, tex.grassTex, { strength: 1.6, roughBase: 0.95, normalScale: 0.38 });
+  applyRainWetSurfaceShader(grassMat, { darkScale: 0.62, puddleBias: 0.06, maxSpecularWet: 0.07, cacheTag: 'grass' });
   const pitchMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: tex.pitchTex,
@@ -841,6 +846,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     envMapIntensity: 0.16,
   });
   attachDerivedPBRMaps(pitchMat, tex.pitchTex, { strength: 1.5, roughBase: 0.93, normalScale: 0.32 });
+  applyRainWetSurfaceShader(pitchMat, { darkScale: 0.62, puddleBias: 0.05, maxSpecularWet: 0.08, cacheTag: 'pitch' });
   const grassGeos = [];
   const pitchGeos = [];
   for (const gr of worldData.greens) {
@@ -1022,7 +1028,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     }
     const maxA = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
     const nextAniso = isLow ? 1 : (qualityMode === 'medium' ? Math.min(4, maxA) : (qualityMode === 'high' ? Math.min(8, maxA) : Math.min(16, maxA)));
-    for (const mat of [landMat, grassMat, pitchMat]) {
+    for (const mat of [landMat, basinMat, grassMat, pitchMat]) {
       if (!mat || !mat.userData?.pbrNormalMap) continue;
       const wantNorm = isLow ? null : mat.userData.pbrNormalMap;
       const wantRough = (isLow || qualityMode === 'medium') ? null : mat.userData.pbrRoughnessMap;
@@ -1038,6 +1044,24 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
         t.needsUpdate = true;
       }
     }
+  }
+
+  let curCityWetness = 0.0;
+  function setWetness(wetness = 0.0) {
+    const w = Math.max(0, Math.min(1, wetness || 0));
+    if (Math.abs(w - curCityWetness) < 0.008 && (w > 0 && curCityWetness > 0 || w === curCityWetness)) return;
+    curCityWetness = w;
+    landMat.roughness = 0.98 - w * 0.72;
+    landMat.envMapIntensity = 0.16 + w * 1.05;
+    if (basinMat) {
+      basinMat.roughness = 0.98 - w * 0.74;
+      basinMat.envMapIntensity = 0.16 + w * 1.08;
+    }
+    grassMat.roughness = 0.96 - w * 0.62;
+    grassMat.envMapIntensity = 0.16 + w * 0.88;
+    pitchMat.roughness = 0.94 - w * 0.60;
+    pitchMat.envMapIntensity = 0.16 + w * 0.88;
+    cityRoads.setWetness?.(w);
   }
 
   for (const child of group.children) {
@@ -1070,7 +1094,14 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     findNearestRoadAndDistrict,
     animateWater,
     setNightFactor,
+    setWetness,
     setEnvironmentMap(envTex) {
+      for (const tm of [landMat, basinMat, grassMat, pitchMat]) {
+        if (tm && tm.envMap !== (envTex || null)) {
+          tm.envMap = envTex || null;
+          tm.needsUpdate = true;
+        }
+      }
       cityBuildings.setEnvironmentMap?.(envTex);
       cityRoads.setEnvironmentMap?.(envTex);
     },
