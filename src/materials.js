@@ -406,7 +406,7 @@ export function createMaterials(renderer, manager) {
 
   materials.setNightFactor = (nightFactor) => {
     const nf = Math.max(0, Math.min(1, nightFactor || 0));
-    materials.lamp.emissiveIntensity = 1.2 + nf * 1.4;
+    materials.lamp.emissiveIntensity = 1.15 + nf * 2.35;
     materials.hallWall.emissiveIntensity = 0.55 + nf * 0.40;
     materials.roomWall.emissiveIntensity = 0.55 + nf * 0.40;
   };

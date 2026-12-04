@@ -1370,7 +1370,7 @@ export function createBangladeshPoliceKit({
         const pulse = active
           ? (Math.sin(tSec * rate + st.phase * Math.PI) > 0.05 ? 1.0 : 0.06)
           : 0.05;
-        st.dome.emissiveIntensity = active ? (pulse > 0.5 ? 5.0 : 0.22) : 0.14;
+        st.dome.emissiveIntensity = active ? (pulse > 0.5 ? 6.2 : 0.28) : 0.16;
         st.core.visible = active && pulse > 0.5;
         if (active && pulse > 0.5) {
           activeColor = st.colorHex;

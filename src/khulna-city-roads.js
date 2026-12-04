@@ -1937,7 +1937,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
   function setNightFactor(nightFactor = 0) {
     const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
-    medianLampHeadMat.emissiveIntensity = 0.42 + nf * 2.15;
+    medianLampHeadMat.emissiveIntensity = 0.50 + nf * 3.10;
   }
 
   function setEnvironmentMap(envTex = null) {

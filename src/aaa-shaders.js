@@ -530,8 +530,8 @@ export const TIME_OF_DAY_PRESETS = {
     skySunGlow: 0xffe4bd,
     fogColor: 0xc5d8e8,
     exposure: 1.07,
-    bloomStrength: 0.21,
-    bloomThreshold: 0.88,
+    bloomStrength: 0.16,
+    bloomThreshold: 1.04,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
@@ -554,8 +554,8 @@ export const TIME_OF_DAY_PRESETS = {
     skySunGlow: 0xffb368,
     fogColor: 0xdccbb6,
     exposure: 1.06,
-    bloomStrength: 0.09,
-    bloomThreshold: 1.12,
+    bloomStrength: 0.25,
+    bloomThreshold: 0.90,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
@@ -578,8 +578,8 @@ export const TIME_OF_DAY_PRESETS = {
     skySunGlow: 0xff6e38,
     fogColor: 0x946c70,
     exposure: 1.08,
-    bloomStrength: 0.37,
-    bloomThreshold: 0.72,
+    bloomStrength: 0.39,
+    bloomThreshold: 0.76,
     isNight: true,
     nightFactor: 0.65,
     starAlpha: 0.20,
@@ -602,8 +602,8 @@ export const TIME_OF_DAY_PRESETS = {
     skySunGlow: 0x2a3b56,
     fogColor: 0x0b101a,
     exposure: 1.08,
-    bloomStrength: 0.45,
-    bloomThreshold: 0.66,
+    bloomStrength: 0.48,
+    bloomThreshold: 0.68,
     isNight: true,
     nightFactor: 1.0,
     starAlpha: 0.88,
@@ -959,15 +959,15 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     renderer.toneMappingExposure = quality === 'ultra' ? preset.exposure : Math.max(1.03, preset.exposure - 0.02);
 
     if (composerPasses?.bloom) {
-      const targetRadius = preset.isNight ? 0.48 : 0.28;
+      const targetRadius = preset.isNight ? 0.52 : (preset.id === 'golden' ? 0.42 : 0.34);
       if (quality === 'ultra') {
         composerPasses.bloom.strength = preset.bloomStrength;
         composerPasses.bloom.radius = targetRadius;
         composerPasses.bloom.threshold = preset.bloomThreshold;
       } else if (quality === 'high') {
-        composerPasses.bloom.strength = preset.bloomStrength * 0.68;
-        composerPasses.bloom.radius = Math.min(0.40, targetRadius);
-        composerPasses.bloom.threshold = Math.min(1.16, preset.bloomThreshold + 0.03);
+        composerPasses.bloom.strength = preset.bloomStrength * 0.82;
+        composerPasses.bloom.radius = Math.min(0.46, targetRadius);
+        composerPasses.bloom.threshold = Math.min(1.06, preset.bloomThreshold + 0.02);
       } else {
         composerPasses.bloom.strength = 0;
         composerPasses.bloom.threshold = preset.bloomThreshold;
@@ -1331,10 +1331,11 @@ export function createSunFlareSystem(skySharedUniforms) {
   }
 
   // GTA-VI calibrated optical scatter layers: restrained warm golden Mie haze + delicate optical glint (never blinding)
-  const layerCore = makeFlareLayer(texGlow, 0xfff0cc, 0.34);
-  const layerStar = makeFlareLayer(texStarburst, 0xffdca8, 0.11);
-  const layerStreak = makeFlareLayer(texAnamorphic, 0xffd79e, 0.14);
-  const layerHalo = makeFlareLayer(texGlow, 0xffbd75, 0.20);
+  const layerCore = makeFlareLayer(texGlow, 0xfff0cc, 0.38);
+  const layerStar = makeFlareLayer(texStarburst, 0xffdca8, 0.12);
+  const layerStreak = makeFlareLayer(texAnamorphic, 0xffd79e, 0.15);
+  const layerHalo = makeFlareLayer(texGlow, 0xffbd75, 0.22);
+  const layerSpectralHalo = makeFlareLayer(texSpectralHalo, 0xffe4bc, 0.085);
 
   const ghosts = [
     { ...makeFlareLayer(texHexGhost, 0xffd9a0, 0.048), axisT: -0.34, size: 0.16 },
@@ -1565,12 +1566,18 @@ export function createSunFlareSystem(skySharedUniforms) {
       layerStreak.mat.color.copy(_colWork).lerp(layerStreak.baseColor, 0.35);
       layerStreak.mat.opacity = layerStreak.baseOpacity * smoothIntensity * onScreenFade * (0.30 + centerFocus * 0.70);
 
-      // 4. Wide soft atmospheric golden scatter haze wrapping gently past building edges!
+      // 4. Wide soft atmospheric golden scatter haze + delicate spectral corona wrapping gently past building edges!
       const haloScale = 1.65 + centerFocus * 0.85;
       layerHalo.mesh.position.set(sx, sy, 0.25);
       layerHalo.mesh.scale.set(haloScale, haloScale, 1);
       layerHalo.mat.color.copy(_colWork).lerp(layerHalo.baseColor, 0.6);
       layerHalo.mat.opacity = layerHalo.baseOpacity * smoothIntensity * (0.45 + centerFocus * 0.55);
+
+      const specScale = 1.88 + centerFocus * 0.92;
+      layerSpectralHalo.mesh.position.set(sx, sy, 0.27);
+      layerSpectralHalo.mesh.scale.set(specScale, specScale, 1);
+      layerSpectralHalo.mat.color.copy(_colWork).lerp(layerSpectralHalo.baseColor, 0.5);
+      layerSpectralHalo.mat.opacity = layerSpectralHalo.baseOpacity * smoothIntensity * onScreenFade * (0.35 + centerFocus * 0.65);
 
       // 5. Two very restrained warm-amber lens ghosts
       for (let i = 0; i < ghosts.length; i++) {

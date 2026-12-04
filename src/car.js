@@ -3,7 +3,7 @@ import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeStaticMeshes } from './scene-utils.js';
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
-import { rigAllCarDoors, createInteriorCockpitRig, createBuiltinCabinUpgrade, applyRichInteriorMaterialUpgrade } from './car-interior.js';
+import { rigAllCarDoors, createInteriorCockpitRig, createBuiltinCabinUpgrade, createBusCoachInterior, applyRichInteriorMaterialUpgrade } from './car-interior.js';
 import { loadHighQualityTata2515 } from './tata-2515-truck.js';
 import { attachBangladeshPoliceHardware } from './police-kit.js';
 import {
@@ -832,8 +832,8 @@ export const CAR_FLEET_CONFIGS = [
     hoodForward: 0.95,
     exhaustTip: [-0.58, 0.215, -2.355],
     exhaustTips: [{ pos: [-0.58, 0.215, -2.355], radius: 0.026, ringR: 0.033, pipe: true, pipeLen: 0.28 }],
-    driverSideX: -0.384,
-    hasBuiltInSteeringWheel: true,
+    driverSideX: 0.36,
+    hasBuiltInSteeringWheel: false,
     isBMW: false,
     shadowOnlyExterior: true,
     doorSplitMode: 'mesh',
@@ -1322,6 +1322,7 @@ export const CAR_FLEET_CONFIGS = [
     tireMats: ['Material.009'],
     plateMats: ['Material.003'],
     khulnaPlateText: ['খুলনা মেট্রো-চ', '১১-৩২৯০'],
+    driverSideX: -0.39,
     hasBuiltInSteeringWheel: false,
     wheelNameRegex: /^Cylinder(\.?\d+)?$/i,
     gearCount: 5,
@@ -4277,13 +4278,13 @@ export function createDrivableCar(scene, manager, config) {
       bd_police_white_suv: { x: -0.39,  y: 0.56, z: -0.04, wy: 0.37,  wz: 0.32 },
       bd_police_prado_vip: { x:  0.421, y: 0.90, z:  0.00, wy: 0.33,  wz: 0.435 },
       bd_police_camry_vip: { x:  0.395, y: 0.54, z: -0.02, wy: 0.365, wz: 0.394 },
-      toyota_alphard:      { x: -0.384, y: 0.90, z:  0.22, wy: 0.268, wz: 0.418 },
+      toyota_alphard:      { x:  0.36,  y: 0.96, z:  0.86, wy: 0.34,  wz: 0.44 },
       toyota_hiace:        { x:  0.36,  y: 0.96, z:  0.86, wy: 0.34,  wz: 0.44 },
-      toyota_townace:      { x:  0.38,  y: 0.94, z:  0.36, wy: 0.32,  wz: 0.40 },
+      toyota_townace:      { x: -0.39,  y: 0.90, z:  0.34, wy: 0.29,  wz: 0.37 },
       bangladeshi_cng:     { x:  0.00,  y: 0.86, z:  0.10, wy: 0.25,  wz: 0.30 },
       dowedo_autorickshaw: { x:  0.00,  y: 0.825, z: 0.11, wy: 0.175, wz: 0.52 },
       tata_2515:           { x: -0.58,  y: 1.58, z:  2.96, wy: 0.36,  wz: 0.44 },
-      hanif_bus:           { x: -0.66,  y: 1.24, z:  4.42, wy: 0.30,  wz: 0.40, addProcSeat: true },
+      hanif_bus:           { x: -0.66,  y: 1.24, z:  4.42, wy: 0.30,  wz: 0.40, addProcSeat: false },
     };
     const sp = seatPresets[baseCarId] || { x: (config.driverSideX ?? 0.34), y: 0.52, z: 0.08, wy: 0.34, wz: 0.42 };
     const seatX = sp.x;
@@ -6113,6 +6114,7 @@ export function createDrivableCar(scene, manager, config) {
           tireMeshObj.visible = false;
           riggedWheels = builtWheels;
         }
+        applyRichInteriorMaterialUpgrade(model, config);
       } else {
         // Generic high-detail Sketchfab car setup (Toyota Alphard 2025, Toyota Corolla 2017, Toyota TownAce GL 2005, etc.)
         const bodySet = new Set(config.bodyPaintMats || []);
@@ -8386,11 +8388,11 @@ export function createDrivableCar(scene, manager, config) {
       } else if (baseCfgId === 'honda_vezel_rs') {
         builtInSteeringWheel = ensureEmptySteeringSpin(-0.38, 0.91, 0.29, 'HondaVezelSteeringPivot', 0.36);
         builtInSteeringSign = -1;
-      } else if (baseCfgId === 'toyota_hiace') {
-        builtInSteeringWheel = ensureEmptySteeringSpin(0.36, 1.30, 1.30, 'ToyotaHiAceSteeringPivot', 0.36);
+      } else if (baseCfgId === 'toyota_hiace' || baseCfgId === 'toyota_alphard') {
+        builtInSteeringWheel = ensureEmptySteeringSpin(0.36, 1.30, 1.30, baseCfgId === 'toyota_alphard' ? 'ToyotaAlphardSteeringPivot' : 'ToyotaHiAceSteeringPivot', 0.36);
         builtInSteeringSign = -1;
       } else if (baseCfgId === 'toyota_townace') {
-        builtInSteeringWheel = ensureEmptySteeringSpin(0.38, 1.26, 0.76, 'ToyotaTownAceSteeringPivot', 0.36);
+        builtInSteeringWheel = ensureEmptySteeringSpin(-0.39, 1.19, 0.71, 'ToyotaTownAceSteeringPivot', 0.36);
         builtInSteeringSign = -1;
       }
 
@@ -9258,7 +9260,14 @@ export function createDrivableCar(scene, manager, config) {
 
       exteriorWrapper = orientedWrapper;
       bodyTiltGroup.add(orientedWrapper);
-      if (hasDetailedBuiltInInterior && !config.isBike && !config.isRickshaw && !config.isCNG && !config.isTata2515 && !config.isGameReadyBus) {
+      if (config.isGameReadyBus) {
+        builtinCabinUpgrade = createBusCoachInterior(config, {
+          orientedWrapper,
+          bodyTiltGroup,
+          steeringWheel: builtInSteeringWheel,
+        });
+        if (builtinCabinUpgrade) bodyTiltGroup.add(builtinCabinUpgrade.group);
+      } else if (hasDetailedBuiltInInterior && !config.isBike && !config.isRickshaw && !config.isCNG && !config.isTata2515) {
         const activeWheelNode = builtInSteeringWheel || corollaParts?.steeringWheel || null;
         const resolvedDriverX = carDriverRig?.seatAnchor?.position?.x ?? config.driverSideX ?? 0.36;
         builtinCabinUpgrade = createBuiltinCabinUpgrade(config, resolvedDriverX, {
@@ -9729,8 +9738,8 @@ export function createDrivableCar(scene, manager, config) {
         bSeat.eye.getWorldPosition(outEye);
         bSeat.look.getWorldPosition(outLook);
       } else {
-        outEye.set(-0.66, 1.80, 4.49);
-        outLook.set(-0.66, 1.24, 7.6);
+        outEye.set(-0.66, 1.82, 4.46);
+        outLook.set(-0.66, 1.54, 9.2);
         bodyTiltGroup.localToWorld(outEye);
         bodyTiltGroup.localToWorld(outLook);
       }
@@ -9819,19 +9828,19 @@ export function createDrivableCar(scene, manager, config) {
     ) {
       root.updateMatrixWorld(true);
       const poses = {
-        bmw_m3: { ex: 0.34, ey: 1.04, ez: -0.02, ly: 0.64, lz: 3.2 },
-        bmw_m5_cs: { ex: 0.391, ey: 1.12, ez: -0.04, ly: 0.70, lz: 3.2 },
-        bmw_m4_csl: { ex: 0.40, ey: 1.06, ez: -0.07, ly: 0.58, lz: 3.2 },
-        bmw_m8_widebody: { ex: 0.39, ey: 0.99, ez: -0.09, ly: 0.62, lz: 3.2 },
-        audi_r8_v10: { ex: 0.348, ey: 0.97, ez: -0.04, ly: 0.62, lz: 3.2 },
-        audi_quattro_s1: { ex: 0.288, ey: 1.01, ez: -0.10, ly: 0.66, lz: 3.0 },
-        audi_r15_tdi: { ex: 0.185, ey: 0.94, ez: 0.12, ly: 0.62, lz: 3.4 },
-        honda_civic_type_r: { ex: -0.361, ey: 1.06, ez: -0.09, ly: 0.66, lz: 3.2 },
-        honda_crv_2026: { ex: -0.39, ey: 1.21, ez: -0.02, ly: 0.68, lz: 3.3 },
-        honda_vezel_rs: { ex: -0.38, ey: 1.21, ez: -0.04, ly: 0.68, lz: 3.2 },
-        toyota_alphard: { ex: -0.384, ey: 1.44, ez: 0.18, ly: 0.98, lz: 3.6 },
+        bmw_m3: { ex: 0.34, ey: 1.06, ez: -0.02, ly: 0.74, lz: 3.4 },
+        bmw_m5_cs: { ex: 0.391, ey: 1.14, ez: -0.04, ly: 0.80, lz: 3.4 },
+        bmw_m4_csl: { ex: 0.40, ey: 1.08, ez: -0.05, ly: 0.74, lz: 3.4 },
+        bmw_m8_widebody: { ex: 0.39, ey: 1.02, ez: -0.07, ly: 0.70, lz: 3.4 },
+        audi_r8_v10: { ex: 0.348, ey: 0.99, ez: -0.04, ly: 0.68, lz: 3.3 },
+        audi_quattro_s1: { ex: 0.288, ey: 1.02, ez: -0.10, ly: 0.70, lz: 3.2 },
+        audi_r15_tdi: { ex: 0.185, ey: 0.94, ez: 0.12, ly: 0.65, lz: 3.5 },
+        honda_civic_type_r: { ex: -0.361, ey: 1.08, ez: -0.07, ly: 0.74, lz: 3.4 },
+        honda_crv_2026: { ex: -0.39, ey: 1.21, ez: -0.02, ly: 0.78, lz: 3.4 },
+        honda_vezel_rs: { ex: -0.38, ey: 1.21, ez: -0.04, ly: 0.78, lz: 3.3 },
+        toyota_alphard: { ex: 0.36, ey: 1.46, ez: 0.84, ly: 1.08, lz: 4.1 },
         toyota_hiace: { ex: 0.36, ey: 1.46, ez: 0.84, ly: 1.08, lz: 4.1 },
-        toyota_townace: { ex: 0.38, ey: 1.42, ez: 0.34, ly: 1.04, lz: 3.8 },
+        toyota_townace: { ex: -0.39, ey: 1.39, ez: 0.30, ly: 1.02, lz: 3.8 },
       };
       const cp = poses[baseCfgId];
       outEye.set(cp.ex, cp.ey, cp.ez);

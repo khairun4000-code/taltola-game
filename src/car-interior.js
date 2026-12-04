@@ -1615,24 +1615,24 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
   const id = String(config?.id || '').replace(/_spawn_.*$/, '');
   const specs = {
     bmw_m4_csl: {
-      clusterPos: [0.406, 0.96, 0.42], clusterW: 0.28, clusterH: 0.095,
+      clusterPos: [0.406, 0.96, 0.43], clusterW: 0.28, clusterH: 0.095,
       infoPos: [0.02, 0.965, 0.46], infoW: 0.25, infoH: 0.112, infoYaw: 0.18,
       trimPos: [0.0, 0.875, 0.45], trimW: 1.22, trimH: 0.026,
-      swZ: 0.34, overlaySeats: true, seatCSL: true, console: true, vents: true, doorTrim: true, floorMats: true,
+      swZ: 0.345, pinZ: true, overlaySeats: true, seatCSL: true, console: true, vents: true, doorTrim: true, floorMats: true,
       wheelDecor: { paddles: true, topRing: '#dc2626', mButtons: true },
     },
     bmw_m5_cs: {
-      clusterPos: [0.391, 0.955, 0.41], clusterW: 0.28, clusterH: 0.096,
+      clusterPos: [0.391, 0.955, 0.43], clusterW: 0.28, clusterH: 0.096,
       infoPos: [0.02, 0.985, 0.50], infoW: 0.26, infoH: 0.118, infoYaw: 0.14,
       trimPos: [0.0, 0.895, 0.49], trimW: 1.24, trimH: 0.026,
-      swZ: 0.37, console: true, vents: false, doorTrim: false, floorMats: false,
+      swZ: 0.378, pinZ: true, console: true, vents: false, doorTrim: false, floorMats: false,
       wheelDecor: { paddles: true, topRing: '#dc2626', mButtons: true },
     },
     bmw_m8_widebody: {
-      clusterPos: [0.388, 0.835, 0.41], clusterW: 0.275, clusterH: 0.092,
+      clusterPos: [0.388, 0.845, 0.41], clusterW: 0.275, clusterH: 0.092,
       infoPos: [0.01, 0.845, 0.40], infoW: 0.25, infoH: 0.115, infoYaw: 0.14,
       trimPos: [0.0, 0.775, 0.40], trimW: 1.20, trimH: 0.024,
-      swZ: 0.26, console: true, vents: false, doorTrim: false, floorMats: false,
+      swZ: 0.26, pinZ: true, console: true, vents: false, doorTrim: false, floorMats: false,
       wheelDecor: { paddles: true, topRing: '#38bdf8', mButtons: true },
     },
     bmw_m3: {
@@ -1655,6 +1655,13 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
       trimPos: [0.02, 0.78, 0.30], trimW: 1.05, trimH: 0.020,
       swZ: 0.11, console: false, vents: false, doorTrim: false, floorMats: false,
       wheelDecor: { paddles: false, topRing: '#f59e0b' },
+    },
+    audi_r15_tdi: {
+      clusterPos: [0.185, 0.685, 0.655], clusterW: 0.165, clusterH: 0.072,
+      infoPos: [0.185, 0.685, 0.655], infoW: 0.14, infoH: 0.06, infoYaw: 0.0, skipInfotainment: true,
+      trimPos: [0.185, 0.59, 0.67], trimW: 0.42, trimH: 0.014,
+      swZ: 0.635, pinZ: true, console: false, vents: false, doorTrim: false, floorMats: false,
+      wheelDecor: { paddles: true, topRing: '#ef4444' },
     },
     honda_civic_type_r: {
       clusterPos: [-0.361, 0.915, 0.49], clusterW: 0.26, clusterH: 0.095,
@@ -1704,11 +1711,40 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
       swZ: 0.42, pinZ: true, console: true, vents: true, floorMats: true,
       wheelDecor: { paddles: false },
     },
+    toyota_fortuner: {
+      clusterPos: [-0.375, 1.24, 0.67], clusterW: 0.265, clusterH: 0.098,
+      infoPos: [0.02, 1.19, 0.62], infoW: 0.22, infoH: 0.118, infoYaw: -0.08,
+      trimPos: [0.0, 1.13, 0.61], trimW: 1.22, trimH: 0.024,
+      swZ: 0.48, pinZ: true, console: false, vents: false, floorMats: true,
+      wheelDecor: { paddles: false },
+    },
+    bd_police_escort_suv: {
+      clusterPos: [-0.375, 1.24, 0.67], clusterW: 0.265, clusterH: 0.098,
+      infoPos: [0.02, 1.19, 0.62], infoW: 0.22, infoH: 0.118, infoYaw: -0.08,
+      trimPos: [0.0, 1.13, 0.61], trimW: 1.22, trimH: 0.024,
+      swZ: 0.48, pinZ: true, console: false, vents: false, floorMats: true,
+      wheelDecor: { paddles: false, topRing: '#38bdf8' },
+    },
+    toyota_land_cruiser: {
+      clusterPos: [0.421, 1.27, 0.59], clusterW: 0.275, clusterH: 0.100,
+      infoPos: [0.0, 1.25, 0.56], infoW: 0.25, infoH: 0.130, infoYaw: 0.10,
+      trimPos: [0.0, 1.17, 0.56], trimW: 1.26, trimH: 0.026,
+      swZ: 0.435, pinZ: true, console: false, vents: false, floorMats: true,
+      wheelDecor: { paddles: false },
+    },
+    bd_police_prado_vip: {
+      clusterPos: [0.421, 1.27, 0.59], clusterW: 0.275, clusterH: 0.100,
+      infoPos: [0.0, 1.25, 0.56], infoW: 0.25, infoH: 0.130, infoYaw: 0.10,
+      trimPos: [0.0, 1.17, 0.56], trimW: 1.26, trimH: 0.026,
+      swZ: 0.435, pinZ: true, console: false, vents: false, floorMats: true,
+      wheelDecor: { paddles: false, topRing: '#38bdf8' },
+    },
     toyota_alphard: {
-      clusterPos: [-0.384, 1.245, 0.78], clusterW: 0.27, clusterH: 0.105,
-      infoPos: [0.0, 1.29, 0.74], infoW: 0.26, infoH: 0.142, infoYaw: -0.10,
-      trimPos: [0.0, 1.19, 0.76], trimW: 1.26, trimH: 0.030,
-      swZ: 0.63, pinZ: true, wheelDecor: { paddles: false },
+      clusterPos: [0.36, 1.36, 1.44], clusterW: 0.28, clusterH: 0.102,
+      infoPos: [0.0, 1.34, 1.42], infoW: 0.24, infoH: 0.130, infoYaw: 0.08,
+      trimPos: [0.0, 1.27, 1.42], trimW: 1.34, trimH: 0.028,
+      swZ: 1.30, pinZ: true, fullCabin: 'hiace', console: false, vents: true, floorMats: true,
+      buildFullWheel: true, wheelDecor: { paddles: true, topRing: '#eab308' },
     },
     toyota_prius: {
       clusterPos: [0.04, 1.018, 0.59], clusterW: 0.36, clusterH: 0.084,
@@ -1721,14 +1757,14 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
       clusterPos: [0.36, 1.36, 1.44], clusterW: 0.28, clusterH: 0.102,
       infoPos: [0.0, 1.34, 1.42], infoW: 0.23, infoH: 0.125, infoYaw: 0.08,
       trimPos: [0.0, 1.27, 1.42], trimW: 1.34, trimH: 0.028,
-      swZ: 1.30, pinZ: true, fullCabin: 'hiace', floorMats: true,
+      swZ: 1.30, pinZ: true, fullCabin: 'hiace', vents: true, floorMats: true,
       buildFullWheel: true, wheelDecor: { paddles: false },
     },
     toyota_townace: {
-      clusterPos: [0.38, 1.32, 0.92], clusterW: 0.27, clusterH: 0.098,
-      infoPos: [0.0, 1.30, 0.90], infoW: 0.22, infoH: 0.120, infoYaw: 0.08,
-      trimPos: [0.0, 1.24, 0.90], trimW: 1.32, trimH: 0.026,
-      swZ: 0.76, pinZ: true, fullCabin: 'townace', floorMats: true,
+      clusterPos: [-0.39, 1.27, 0.90], clusterW: 0.27, clusterH: 0.098,
+      infoPos: [0.0, 1.26, 0.88], infoW: 0.22, infoH: 0.120, infoYaw: -0.08,
+      trimPos: [0.0, 1.19, 0.89], trimW: 1.32, trimH: 0.026,
+      swZ: 0.71, pinZ: true, fullCabin: 'townace', vents: true, floorMats: true,
       buildFullWheel: true, wheelDecor: { paddles: false },
     },
   };
@@ -1911,9 +1947,9 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
   const sideSign = (typeof driverX === 'number' ? driverX : 0.36) >= 0 ? 1 : -1;
   if (sp.fullCabin) {
     const isPrius = sp.fullCabin === 'prius';
-    const refSeatY = isPrius ? 0.60 : (sp.fullCabin === 'hiace' ? 0.96 : 0.94);
-    const refSeatZ = isPrius ? 0.04 : (sp.fullCabin === 'hiace' ? 0.86 : 0.36);
-    const dashZ = isPrius ? 0.62 : (sp.fullCabin === 'hiace' ? 1.50 : 0.98);
+    const refSeatY = isPrius ? 0.60 : (sp.fullCabin === 'hiace' ? 0.96 : 0.90);
+    const refSeatZ = isPrius ? 0.04 : (sp.fullCabin === 'hiace' ? 0.86 : 0.34);
+    const dashZ = isPrius ? 0.62 : (sp.fullCabin === 'hiace' ? 1.50 : 0.96);
     const dashY = sp.trimPos[1];
 
     // Two-tier Soft-Touch Stitched Dashboard + Lower Knee Bolsters
@@ -2132,6 +2168,361 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
       if (now - lastDraw > 85) {
         lastDraw = now;
         cluster.draw(Math.abs(state.speed || 0) * 3.6, state.rpm || 920, state.gear || 'N', state.steerAngle || 0);
+      }
+    },
+  };
+}
+
+/**
+ * Full Bangladeshi AC Luxury Coach Interior (inspired by Hino AK1J / Hyundai Universe / Hanif Enterprise):
+ * Curved multi-switch bus cockpit + live dual-gauge air-brake cluster + 6-speed floor shifter + acrylic
+ * driver partition + glowing route LED & coach TV + 40 quilted 2x2 reclining seats + overhead luggage/AC soffits.
+ */
+export function createBusCoachInterior(config, rayCtx = null) {
+  const group = new THREE.Group();
+  group.name = `HanifCoachInterior_${config?.id || 'bus'}`;
+
+  const dashMat = new THREE.MeshStandardMaterial({ color: 0x161a22, roughness: 0.54, metalness: 0.12 });
+  const trimDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f131a, roughness: 0.42, metalness: 0.24 });
+  const headlinerTex = getCarpetWeaveTexture('#cfd6df');
+  const headlinerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: headlinerTex.map, normalMap: headlinerTex.normalMap, roughness: 0.84 });
+  const sidePanelMat = new THREE.MeshStandardMaterial({ color: 0x2a313d, roughness: 0.62, metalness: 0.10 });
+  const aisleCarpetTex = getCarpetWeaveTexture('#151d2e');
+  const aisleFloorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: aisleCarpetTex.map, normalMap: aisleCarpetTex.normalMap, roughness: 0.86 });
+  const woodDeckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: getCabinWoodTexture(), roughness: 0.46, metalness: 0.08 });
+  const chromeRailMat = new THREE.MeshStandardMaterial({ color: 0xd0d8e4, roughness: 0.18, metalness: 0.88 });
+  const yellowPoleMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.30, metalness: 0.24 });
+  const crimsonFabricSet = getQuiltedLeatherTextureSet('#6d1522', '#e5c185', 2, 2);
+  const crimsonSeatMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: crimsonFabricSet.map, normalMap: crimsonFabricSet.normalMap, roughness: 0.56 });
+  const navyFabricSet = getQuiltedLeatherTextureSet('#162a52', '#60a5fa', 2, 2);
+  const navySeatMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: navyFabricSet.map, normalMap: navyFabricSet.normalMap, roughness: 0.56 });
+  const headCoverMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f9, roughness: 0.72 });
+  const curtainMat = new THREE.MeshStandardMaterial({ color: 0x1d355e, roughness: 0.78 });
+  const acrylicShieldMat = new THREE.MeshPhysicalMaterial({
+    color: 0xdbeafe, transparent: true, opacity: 0.24, depthWrite: false, roughness: 0.06, metalness: 0.12, side: THREE.DoubleSide,
+  });
+
+  // 1. Floors, Entry Steps, Side Walls, Ceiling Headliner & Overhead AC/Luggage Soffits
+  const drvFloor = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.08, 1.38), trimDarkMat);
+  drvFloor.position.set(0, 0.94, 4.62);
+  const drvMat = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.02, 0.95), aisleFloorMat);
+  drvMat.position.set(-0.62, 0.99, 4.65);
+  group.add(drvFloor, drvMat);
+
+  // Two curb-side passenger boarding stairs (X > 0) leading up to passenger deck
+  for (let s = 0; s < 3; s++) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.06, 0.34), trimDarkMat);
+    step.position.set(0.66, 1.15 + s * 0.22, 4.92 - s * 0.34);
+    const nosing = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.02, 0.045), yellowPoleMat);
+    nosing.position.set(0.66, 1.18 + s * 0.22, 5.08 - s * 0.34);
+    group.add(step, nosing);
+  }
+
+  const deckFloor = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.08, 9.48), woodDeckMat);
+  deckFloor.position.set(0, 1.64, -0.72);
+  const aisleRunner = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.014, 9.25), aisleFloorMat);
+  aisleRunner.position.set(0, 1.685, -0.70);
+  const roofLiner = new THREE.Mesh(new THREE.BoxGeometry(2.00, 0.05, 10.6), headlinerMat);
+  roofLiner.position.set(0, 3.04, -0.15);
+  const rearWall = new THREE.Mesh(new THREE.BoxGeometry(2.04, 1.44, 0.08), sidePanelMat);
+  rearWall.position.set(0, 2.34, -5.42);
+  group.add(deckFloor, aisleRunner, roofLiner, rearWall);
+
+  // Subtle glowing warm-amber & ice-blue cabin LED cove strips (floor aisle + overhead AC soffits)
+  const aisleLedMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+  const coveBlueLedMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  for (const sx of [-1, 1]) {
+    const aisleStrip = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.010, 9.0), aisleLedMat);
+    aisleStrip.position.set(sx * 0.215, 1.692, -0.70);
+
+    const wallWaist = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 9.5), sidePanelMat);
+    wallWaist.position.set(sx * 0.99, 1.80, -0.72);
+
+    // Overhead Luggage Rack + AC Duct Soffit & Cove Light
+    const acSoffit = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 9.3), headlinerMat);
+    acSoffit.position.set(sx * 0.72, 2.94, -0.62);
+    const lugShelf = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.03, 8.9), sidePanelMat);
+    lugShelf.position.set(sx * 0.75, 2.66, -0.66);
+    const lugLip = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 8.9, 8), chromeRailMat);
+    lugLip.rotation.x = Math.PI * 0.5;
+    lugLip.position.set(sx * 0.53, 2.70, -0.66);
+    const coveLed = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.014, 9.0), coveBlueLedMat);
+    coveLed.position.set(sx * 0.44, 2.92, -0.65);
+
+    // Overhead longitudinal brushed-chrome grab rail
+    const topRail = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 8.8, 8), chromeRailMat);
+    topRail.rotation.x = Math.PI * 0.5;
+    topRail.position.set(sx * 0.26, 2.78, -0.58);
+
+    group.add(aisleStrip, wallWaist, acSoffit, lugShelf, lugLip, coveLed, topRail);
+  }
+
+  // Window pillars + neatly gathered coach curtains + ceiling AC nozzle pods & hanging straps
+  const pillarZs = [3.95, 2.72, 1.80, 0.90, -0.02, -0.94, -1.86, -2.78, -3.70, -4.62];
+  for (let pi = 0; pi < pillarZs.length; pi++) {
+    const pz = pillarZs[pi];
+    for (const sx of [-1, 1]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.065, 1.02, 0.12), sidePanelMat);
+      pillar.position.set(sx * 0.99, 2.44, pz);
+      const curtain = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.92, 0.18), curtainMat);
+      curtain.position.set(sx * 0.96, 2.40, pz);
+      const acPod = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.052, 0.026, 10), trimDarkMat);
+      acPod.position.set(sx * 0.62, 2.85, pz);
+      group.add(pillar, curtain, acPod);
+
+      // Hanging passenger grab strap loops along ceiling rails every row
+      if (pi >= 1 && pi <= 8) {
+        const drop = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.12, 6), trimDarkMat);
+        drop.position.set(sx * 0.26, 2.71, pz - 0.18);
+        const loop = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.007, 6, 12), yellowPoleMat);
+        loop.rotation.y = Math.PI * 0.5;
+        loop.position.set(sx * 0.26, 2.63, pz - 0.18);
+        group.add(drop, loop);
+      }
+    }
+  }
+
+  // Vertical safety stanchion poles (entry stairwell + behind driver partition)
+  for (const [px, py0, py1, pz] of [[0.34, 0.98, 3.02, 4.02], [0.98, 1.00, 2.95, 5.10], [-0.22, 1.66, 3.02, 3.92]]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, py1 - py0, 10), yellowPoleMat);
+    pole.position.set(px, (py0 + py1) * 0.5, pz);
+    group.add(pole);
+  }
+
+  // 2. Wrap-Around Hino AK1J / Hyundai Universe Driver Cockpit (around x = -0.66)
+  const dashBase = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.42, 0.44), dashMat);
+  dashBase.position.set(-0.34, 1.32, 5.14);
+  const dashTopCowl = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.08, 0.46), trimDarkMat);
+  dashTopCowl.position.set(-0.34, 1.56, 5.14);
+  dashTopCowl.rotation.x = 0.12;
+  const dashWing = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.36), dashMat);
+  dashWing.position.set(-0.18, 1.40, 4.90);
+  dashWing.rotation.y = -0.34;
+  group.add(dashBase, dashTopCowl, dashWing);
+
+  // Backlit rocker switches on right wrap-around wing (Doors, AC Fan, Cabin LEDs, Fog, Hazard)
+  for (const [idx, col] of [[0, 0x22c55e], [1, 0x38bdf8], [2, 0xfacc15], [3, 0xef4444], [4, 0xf97316]]) {
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.032, 0.012), new THREE.MeshBasicMaterial({ color: col }));
+    sw.position.set(-0.24 + idx * 0.034, 1.46, 4.74 + idx * 0.012);
+    sw.rotation.y = -0.34;
+    group.add(sw);
+  }
+
+  // Live Animated Bus Instrument Cluster (Speedo + Tach + Twin Air-Brake PSI Gauges + MID)
+  const clusterC = document.createElement('canvas');
+  clusterC.width = 512;
+  clusterC.height = 192;
+  const cCtx = clusterC.getContext('2d');
+  const clusterTex = new THREE.CanvasTexture(clusterC);
+  clusterTex.colorSpace = THREE.SRGBColorSpace;
+  const drawBusCluster = (kmh, rpm, gear) => {
+    cCtx.fillStyle = '#070b14';
+    cCtx.fillRect(0, 0, 512, 192);
+    cCtx.strokeStyle = '#1e293b';
+    cCtx.lineWidth = 4;
+    cCtx.strokeRect(4, 4, 504, 184);
+    const drawDial = (cx, cy, r, frac, label, valTxt, accent) => {
+      cCtx.beginPath();
+      cCtx.arc(cx, cy, r, Math.PI * 0.78, Math.PI * 2.22);
+      cCtx.strokeStyle = '#1f2937';
+      cCtx.lineWidth = 10;
+      cCtx.stroke();
+      cCtx.beginPath();
+      cCtx.arc(cx, cy, r, Math.PI * 0.78, Math.PI * 0.78 + frac * Math.PI * 1.44);
+      cCtx.strokeStyle = accent;
+      cCtx.lineWidth = 10;
+      cCtx.stroke();
+      const ang = Math.PI * 0.78 + frac * Math.PI * 1.44;
+      cCtx.beginPath();
+      cCtx.moveTo(cx, cy);
+      cCtx.lineTo(cx + Math.cos(ang) * (r - 10), cy + Math.sin(ang) * (r - 10));
+      cCtx.strokeStyle = '#f97316';
+      cCtx.lineWidth = 3;
+      cCtx.stroke();
+      cCtx.fillStyle = '#f8fafc';
+      cCtx.font = 'bold 20px monospace';
+      cCtx.textAlign = 'center';
+      cCtx.fillText(valTxt, cx, cy + 16);
+      cCtx.fillStyle = '#94a3b8';
+      cCtx.font = 'bold 11px sans-serif';
+      cCtx.fillText(label, cx, cy + 32);
+    };
+    drawDial(104, 96, 62, Math.min(1, kmh / 140), 'KM/H', `${Math.round(kmh)}`, '#38bdf8');
+    drawDial(408, 96, 62, Math.min(1, rpm / 3000), 'RPM x100', `${Math.round(rpm / 100)}`, '#22c55e');
+    // Center MID Screen + Air-Brake Bar Gauges
+    cCtx.fillStyle = '#0c1626';
+    cCtx.fillRect(190, 20, 132, 152);
+    cCtx.strokeStyle = '#38bdf8';
+    cCtx.lineWidth = 2;
+    cCtx.strokeRect(190, 20, 132, 152);
+    cCtx.fillStyle = '#facc15';
+    cCtx.font = 'bold 34px monospace';
+    cCtx.textAlign = 'center';
+    cCtx.fillText(String(gear || 'N'), 256, 66);
+    cCtx.fillStyle = '#38bdf8';
+    cCtx.font = 'bold 12px sans-serif';
+    cCtx.fillText('HINO AK1J COACH', 256, 92);
+    cCtx.fillStyle = '#94a3b8';
+    cCtx.font = 'bold 11px monospace';
+    cCtx.fillText('AIR F: 8.4 BAR', 256, 122);
+    cCtx.fillText('AIR R: 8.2 BAR', 256, 140);
+    cCtx.fillStyle = '#22c55e';
+    cCtx.fillText('AC: 21°C  OK', 256, 160);
+    clusterTex.needsUpdate = true;
+  };
+  drawBusCluster(0, 680, 'N');
+
+  const clusterScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.50, 0.19),
+    new THREE.MeshBasicMaterial({ map: clusterTex }),
+  );
+  clusterScreen.position.set(-0.66, 1.54, 4.92);
+  clusterScreen.rotation.y = Math.PI;
+  clusterScreen.rotation.x = -0.18;
+  const clusterHood = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.05, 0.16), trimDarkMat);
+  clusterHood.position.set(-0.66, 1.65, 4.96);
+  group.add(clusterScreen, clusterHood);
+
+  // Heavy-duty Bus Steering Column + 6-Speed Tall Gear Lever + Pneumatic Park Brake + Pedals
+  const busCol = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.068, 0.44, 14), trimDarkMat);
+  busCol.position.set(-0.66, 1.38, 4.92);
+  busCol.rotation.x = 0.62;
+  const gearBoot = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.12, 12), trimDarkMat);
+  gearBoot.position.set(-0.30, 1.04, 4.62);
+  const gearRod = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.42, 8), chromeRailMat);
+  gearRod.position.set(-0.30, 1.24, 4.63);
+  gearRod.rotation.z = 0.06;
+  const gearKnob = new THREE.Mesh(new THREE.SphereGeometry(0.030, 12, 10), trimDarkMat);
+  gearKnob.position.set(-0.31, 1.45, 4.64);
+  const pbValve = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.08, 0.045), yellowPoleMat);
+  pbValve.position.set(-0.38, 1.32, 4.80);
+  const pedalBrk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.016), chromeRailMat);
+  pedalBrk.position.set(-0.62, 1.07, 4.94);
+  pedalBrk.rotation.x = -0.42;
+  const pedalGas = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.15, 0.016), chromeRailMat);
+  pedalGas.position.set(-0.74, 1.08, 4.96);
+  pedalGas.rotation.x = -0.45;
+  group.add(busCol, gearBoot, gearRod, gearKnob, pbValve, pedalBrk, pedalGas);
+
+  // Captain Suspension Driver Seat + Glass Acrylic Driver Safety Partition Behind Seat
+  const drvSeatGroup = new THREE.Group();
+  const dCush = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.46), crimsonSeatMat);
+  dCush.position.set(-0.66, 1.24, 4.48);
+  const dBack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.62, 0.11), crimsonSeatMat);
+  dBack.position.set(-0.66, 1.56, 4.26);
+  dBack.rotation.x = -0.10;
+  const dHead = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.20, 0.09), headCoverMat);
+  dHead.position.set(-0.66, 1.94, 4.22);
+  const dPed = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.24, 12), trimDarkMat);
+  dPed.position.set(-0.66, 1.09, 4.44);
+  drvSeatGroup.add(dCush, dBack, dHead, dPed);
+  group.add(drvSeatGroup);
+
+  const partPanel = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.44, 0.08), sidePanelMat);
+  partPanel.position.set(-0.62, 1.88, 3.92);
+  const partGlass = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.56, 0.022), acrylicShieldMat);
+  partGlass.position.set(-0.62, 2.38, 3.92);
+  const partTopBar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.82, 8), chromeRailMat);
+  partTopBar.rotation.z = Math.PI * 0.5;
+  partTopBar.position.set(-0.62, 2.67, 3.92);
+  group.add(partPanel, partGlass, partTopBar);
+
+  // 3. Illuminated Overhead Destination LED Board + Front Bulkhead Coach TV
+  const ledC = document.createElement('canvas');
+  ledC.width = 512;
+  ledC.height = 96;
+  const lCtx = ledC.getContext('2d');
+  lCtx.fillStyle = '#07090e';
+  lCtx.fillRect(0, 0, 512, 96);
+  lCtx.fillStyle = '#fbbf24';
+  lCtx.font = 'bold 26px "Noto Sans Bengali", sans-serif';
+  lCtx.textAlign = 'center';
+  lCtx.fillText('হানিফ এন্টারপ্রাইজ AC · খুলনা ↔ রপসা এক্সপ্রেস', 256, 42);
+  lCtx.fillStyle = '#38bdf8';
+  lCtx.font = 'bold 18px monospace';
+  lCtx.fillText('NON-STOP EXECUTIVE COACH · WI-FI', 256, 76);
+  const ledTex = new THREE.CanvasTexture(ledC);
+  ledTex.colorSpace = THREE.SRGBColorSpace;
+  const ledBoard = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.20, 0.06), trimDarkMat);
+  ledBoard.position.set(0.0, 2.86, 4.96);
+  const ledFace = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.16), new THREE.MeshBasicMaterial({ map: ledTex }));
+  ledFace.position.set(0, 0, -0.032);
+  ledFace.rotation.y = Math.PI;
+  ledBoard.add(ledFace);
+  group.add(ledBoard);
+
+  const tvC = document.createElement('canvas');
+  tvC.width = 384;
+  tvC.height = 224;
+  const tCtx = tvC.getContext('2d');
+  const tvG = tCtx.createLinearGradient(0, 0, 384, 224);
+  tvG.addColorStop(0, '#0f172a');
+  tvG.addColorStop(1, '#1e3a8a');
+  tCtx.fillStyle = tvG;
+  tCtx.fillRect(0, 0, 384, 224);
+  tCtx.fillStyle = '#f8fafc';
+  tCtx.font = 'bold 24px sans-serif';
+  tCtx.textAlign = 'center';
+  tCtx.fillText('HANIF AC PASSENGER INFO', 192, 54);
+  tCtx.fillStyle = '#facc15';
+  tCtx.font = 'bold 20px sans-serif';
+  tCtx.fillText('ZERO POINT → SHIB BARI → SONADANGA', 192, 108);
+  tCtx.fillStyle = '#4ade80';
+  tCtx.font = 'bold 18px monospace';
+  tCtx.fillText('CABIN TEMP: 21°C  |  WELCOME ABOARD', 192, 166);
+  const tvTex = new THREE.CanvasTexture(tvC);
+  tvTex.colorSpace = THREE.SRGBColorSpace;
+  const tvCase = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.38, 0.045), trimDarkMat);
+  tvCase.position.set(0.04, 2.74, 4.02);
+  tvCase.rotation.x = 0.14;
+  const tvFace = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.34), new THREE.MeshBasicMaterial({ map: tvTex }));
+  tvFace.position.set(0, 0, -0.025);
+  tvFace.rotation.y = Math.PI;
+  tvCase.add(tvFace);
+  group.add(tvCase);
+
+  // 4. Full 2x2 Luxury Reclining Passenger Seating (10 Rows x 4 Seats = 40 Seats matching BUS_PASSENGER_SEAT_SPECS)
+  const seatRowZs = [3.22, 2.26, 1.38, 0.45, -0.40, -1.15, -2.02, -2.90, -3.78, -4.66];
+  const seatXs = [0.76, 0.34, -0.34, -0.76];
+  for (let ri = 0; ri < seatRowZs.length; ri++) {
+    const rz = seatRowZs[ri];
+    const matPick = ri % 2 === 0 ? navySeatMat : crimsonSeatMat;
+    for (let si = 0; si < seatXs.length; si++) {
+      const sx = seatXs[si];
+      // Base frame + Cushion top at y = 2.02 (passenger anchor y = 2.10 sits seamlessly!), floor at 1.66
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.28, 0.22), trimDarkMat);
+      leg.position.set(sx, 1.81, rz + 0.03);
+      const cush = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.09, 0.42), matPick);
+      cush.position.set(sx, 1.97, rz + 0.04);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.56, 0.09), matPick);
+      back.position.set(sx, 2.27, rz - 0.17);
+      back.rotation.x = -0.13;
+      const towel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.10), headCoverMat);
+      towel.position.set(sx, 2.48, rz - 0.19);
+      towel.rotation.x = -0.13;
+      const grab = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.022, 0.024), chromeRailMat);
+      grab.position.set(sx, 2.52, rz - 0.24);
+      group.add(leg, cush, back, towel, grab);
+    }
+  }
+
+  group.traverse((ch) => {
+    if (ch.isMesh) {
+      ch.castShadow = false;
+      ch.receiveShadow = false;
+    }
+  });
+  mergeStaticMeshes(group);
+
+  let lastDraw = 0;
+  return {
+    group,
+    update(state) {
+      if (!state?.driving) return;
+      const now = performance.now();
+      if (now - lastDraw > 95) {
+        lastDraw = now;
+        drawBusCluster(Math.abs(state.speed || 0) * 3.6, state.rpm || 680, state.gear || 'N');
       }
     },
   };
