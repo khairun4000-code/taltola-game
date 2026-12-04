@@ -144,7 +144,7 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
     const r1 = seeded01(seed + x * 0.17 + z * 0.23);
     const r2 = seeded01(seed * 1.9 + x * 0.31 - z * 0.13);
     const rotY = r1 * Math.PI * 2;
-    const clampedScale = THREE.MathUtils.clamp(scale * (0.88 + r2 * 0.24), 0.42, 1.72);
+    const clampedScale = THREE.MathUtils.clamp(scale * (0.88 + r2 * 0.24), 0.42, 3.60);
 
     // Natural Khulna variety: ~52% ShadeTree A, ~44% ShadeTree B, ~4% Ornamental Norfolk Pine
     if (r2 > 0.96) {
@@ -176,7 +176,7 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
   function addPalm(x, y = 0, z = 0, height = 7.8, seed = 0) {
     const r = seeded01(seed + x * 0.13 + z * 0.37);
     // Circuit House GLB Palm is ~13.6m tall at scale 1.0
-    const scale = THREE.MathUtils.clamp((height / 13.6) * (0.92 + r * 0.16), 0.46, 1.15);
+    const scale = THREE.MathUtils.clamp((height / 13.6) * (0.92 + r * 0.16), 0.46, 1.55);
     addPlacement('palm', x, y, z, scale, r * Math.PI * 2);
   }
 

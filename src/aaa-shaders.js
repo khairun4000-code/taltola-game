@@ -517,20 +517,21 @@ export const TIME_OF_DAY_PRESETS = {
     id: 'daylight',
     label: 'BSN KHULNA DAY',
     shortLabel: 'BSN DAY',
-    sunPos: [82, 86, -68],
-    sunColor: 0xfff3de,
-    sunIntensity: 2.68,
-    hemiSky: 0x99c4eb,
-    hemiGround: 0x4c5448,
-    hemiIntensity: 0.78,
-    ambientIntensity: 0.20,
-    skyTop: 0x1d5aa6,
+    // Sculptural 30-degree late-morning tropical sun angle: illuminates building faces richly & keeps solar glare visible over Khulna skyline
+    sunPos: [88, 60, -72],
+    sunColor: 0xfff0d4,
+    sunIntensity: 2.88,
+    hemiSky: 0x8ec0ef,
+    hemiGround: 0x625344,
+    hemiIntensity: 0.72,
+    ambientIntensity: 0.16,
+    skyTop: 0x1a56a2,
     skyHorizon: 0xd4e6f5,
     skySunGlow: 0xffe4bd,
     fogColor: 0xc5d8e8,
-    exposure: 1.05,
-    bloomStrength: 0.19,
-    bloomThreshold: 0.90,
+    exposure: 1.07,
+    bloomStrength: 0.21,
+    bloomThreshold: 0.88,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
@@ -1074,6 +1075,14 @@ export function upgradeReflectiveBuildingFacade(material, skySharedUniforms, opt
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
+        // Street-level architectural ambient grounding + realistic sunlit warm bounce vs cool sky fill on walls
+        if (bldgWallMask > 0.5 && bldgGlassMask <= 0.02) {
+          float bGroundAO = mix(0.76, 1.0, smoothstep(0.0, 3.4, max(0.0, vBldgWorldPos.y)));
+          float sunFacing = clamp(dot(normalize(vBldgWorldNormal), normalize(uBldgSunDir)) * 0.5 + 0.5, 0.0, 1.0);
+          vec3 warmBounce = mix(uBldgSkyTop * 0.045, uBldgSunColor * 0.085, pow(sunFacing, 1.4)) * (1.0 - uBldgNight * 0.85);
+          diffuseColor.rgb *= bGroundAO;
+          totalEmissiveRadiance += warmBounce * bGroundAO;
+        }
         if (bldgGlassMask > 0.02) {
           vec3 wN = normalize(vBldgWorldNormal + vec3(0.0, 1e-6, 0.0));
           vec3 wUp = vec3(0.0, 1.0, 0.0);
@@ -1313,7 +1322,7 @@ export function createSunFlareSystem(skySharedUniforms) {
       blending: THREE.AdditiveBlending,
       depthTest: false,
       depthWrite: false,
-      toneMapped: true,
+      toneMapped: false,
     });
     const mesh = new THREE.Mesh(quadGeo, mat);
     mesh.frustumCulled = false;
@@ -1321,17 +1330,16 @@ export function createSunFlareSystem(skySharedUniforms) {
     return { mesh, mat, baseColor: new THREE.Color(colorHex), baseOpacity };
   }
 
-  const layerCore = makeFlareLayer(texGlow, 0xfff3d4, 0.96);
-  const layerStar = makeFlareLayer(texStarburst, 0xffe4b8, 0.68);
-  const layerStreak = makeFlareLayer(texAnamorphic, 0xffdfb0, 0.52);
-  const layerHalo = makeFlareLayer(texSpectralHalo, 0xfff0d8, 0.26);
+  // GTA-VI calibrated optical flare layers: smooth subtle warm glow + fine aperture rays + soft faint lens ghosts
+  const layerCore = makeFlareLayer(texGlow, 0xfff1d0, 0.56);
+  const layerStar = makeFlareLayer(texStarburst, 0xffe4b8, 0.34);
+  const layerStreak = makeFlareLayer(texAnamorphic, 0xffdfb0, 0.28);
+  const layerHalo = makeFlareLayer(texSpectralHalo, 0xfff0d8, 0.14);
 
   const ghosts = [
-    { ...makeFlareLayer(texHexGhost, 0xffe1a8, 0.20), axisT: 0.34, size: 0.14 },
-    { ...makeFlareLayer(texHexGhost, 0x6ce8d4, 0.24), axisT: -0.30, size: 0.22 },
-    { ...makeFlareLayer(texGlow, 0xffb866, 0.34), axisT: -0.58, size: 0.12 },
-    { ...makeFlareLayer(texHexGhost, 0x7cb8ff, 0.22), axisT: -0.96, size: 0.32 },
-    { ...makeFlareLayer(texSpectralHalo, 0xe8a8ff, 0.18), axisT: -1.36, size: 0.42 },
+    { ...makeFlareLayer(texHexGhost, 0x7cebd8, 0.11), axisT: -0.32, size: 0.20 },
+    { ...makeFlareLayer(texGlow, 0xffc070, 0.16), axisT: -0.64, size: 0.11 },
+    { ...makeFlareLayer(texHexGhost, 0x8cc2ff, 0.09), axisT: -1.04, size: 0.28 },
   ];
 
   const _sunWorldPos = new THREE.Vector3();
@@ -1358,29 +1366,37 @@ export function createSunFlareSystem(skySharedUniforms) {
     lastOccluderBuildAt = nowPerf;
     lastOccluderCamPos.copy(camPos);
     const list = [];
-    const maxRangeSq = 130 * 130;
-    const skipNameRe = /road|asphalt|water|river|grass|curb|marking|wire|sky|foliage|leaf|leaves|shadow/i;
+    const skipNameRe = /road|asphalt|ground|terrain|floor|base|slab|water|river|grass|curb|marking|wire|sky|foliage|leaf|leaves|shadow|pad/i;
     const stack = [];
     for (let r = 0; r < occluderRoots.length; r++) {
       const root = occluderRoots[r];
       if (root && root.visible) stack.push(root);
     }
-    while (stack.length > 0 && list.length < 260) {
+    while (stack.length > 0 && list.length < 180) {
       const obj = stack.pop();
       if (!obj || !obj.visible) continue;
       if (obj.name && skipNameRe.test(obj.name)) continue;
-      if (obj.isMesh && obj.geometry) {
+      if (obj.isMesh && !obj.isInstancedMesh && obj.geometry) {
         const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
         if (mat && mat.transparent && (mat.opacity ?? 1) < 0.72) continue;
-        if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
-        const bs = obj.geometry.boundingSphere;
-        if (bs && bs.radius >= 1.45) {
-          obj.getWorldPosition(_sunWorldPos);
-          const dx = _sunWorldPos.x - camPos.x;
-          const dz = _sunWorldPos.z - camPos.z;
-          const maxR = 130 + bs.radius;
-          if (dx * dx + dz * dz <= maxR * maxR) {
-            list.push(obj);
+        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+        const bb = obj.geometry.boundingBox;
+        if (bb) {
+          const sxB = bb.max.x - bb.min.x;
+          const syB = bb.max.y - bb.min.y;
+          const szB = bb.max.z - bb.min.z;
+          // Only tall solid vertical structural meshes (walls/towers/columns <= 85m span, never flat terrain sheets)
+          if (syB >= 2.2 && sxB < 85 && szB < 85) {
+            obj.getWorldPosition(_sunWorldPos);
+            const worldTopY = _sunWorldPos.y + bb.max.y;
+            if (worldTopY >= camPos.y + 0.8) {
+              const dx = _sunWorldPos.x - camPos.x;
+              const dz = _sunWorldPos.z - camPos.z;
+              const maxR = 115 + Math.max(sxB, szB) * 0.5;
+              if (dx * dx + dz * dz <= maxR * maxR) {
+                list.push(obj);
+              }
+            }
           }
         }
       }
@@ -1419,7 +1435,7 @@ export function createSunFlareSystem(skySharedUniforms) {
 
       camera.getWorldDirection(_camFwd);
       const sunLookCos = _camFwd.dot(_sunDirCopy);
-      if (sunLookCos <= 0.04) {
+      if (sunLookCos <= 0.18) {
         smoothIntensity = Math.max(0, smoothIntensity - dt * 10);
         isVisible = smoothIntensity > 0.005;
         return;
@@ -1436,7 +1452,9 @@ export function createSunFlareSystem(skySharedUniforms) {
       const sx = _sunNDC.x * aspect;
       const sy = _sunNDC.y;
       const edgeDist = Math.max(Math.abs(_sunNDC.x), Math.abs(_sunNDC.y));
-      const edgeFade = 1.0 - THREE.MathUtils.smoothstep(edgeDist, 0.84, 1.24);
+      // Smooth wide falloff up to 1.85 NDC so top-edge golden solar bloom shows subtly while driving toward sun!
+      const edgeFade = 1.0 - THREE.MathUtils.smoothstep(edgeDist, 0.92, 1.85);
+      const onScreenFade = 1.0 - THREE.MathUtils.smoothstep(edgeDist, 0.78, 1.15);
       const horizonFade = THREE.MathUtils.smoothstep(_sunDirCopy.y, -0.01, 0.14);
 
       // Throttled lightweight occlusion raycast (max ~12Hz, zero impact on 60 FPS)
@@ -1446,8 +1464,8 @@ export function createSunFlareSystem(skySharedUniforms) {
         rebuildOccludersIfNeeded(nowPerf, camera.position, occluderRoots);
         if (occlusionList.length > 0) {
           _raycaster.set(camera.position, _sunDirCopy);
-          _raycaster.near = 0.65;
-          _raycaster.far = 140;
+          _raycaster.near = 0.75;
+          _raycaster.far = 120;
           const hits = _raycaster.intersectObjects(occlusionList, false);
           targetOcclusionVis = hits.length > 0 ? 0.0 : 1.0;
         } else {
@@ -1456,57 +1474,57 @@ export function createSunFlareSystem(skySharedUniforms) {
       }
       smoothOcclusionVis += (targetOcclusionVis - smoothOcclusionVis) * Math.min(1, dt * 14.0);
 
-      const centerFocus = Math.pow(Math.max(0, sunLookCos), 2.8);
-      const targetInt = dayVis * edgeFade * horizonFade * smoothOcclusionVis * (0.36 + centerFocus * 0.64);
-      smoothIntensity += (targetInt - smoothIntensity) * Math.min(1, dt * 15.0);
-      isVisible = smoothIntensity > 0.005;
+      const centerFocus = Math.pow(Math.max(0, sunLookCos), 2.4);
+      const targetInt = dayVis * edgeFade * horizonFade * smoothOcclusionVis * (0.28 + centerFocus * 0.72);
+      smoothIntensity += (targetInt - smoothIntensity) * Math.min(1, dt * 14.0);
+      isVisible = smoothIntensity > 0.004;
       if (!isVisible) return;
 
       const sunColor = skySharedUniforms.uSunColor?.value;
       if (sunColor) {
         _colWork.copy(sunColor);
       } else {
-        _colWork.setHex(0xfff2d2);
+        _colWork.setHex(0xfff0d2);
       }
 
-      // 1. Primary soft solar bloom core
-      const coreScale = 0.72 + centerFocus * 0.56;
+      // 1. Subtle GTA-VI silky warm solar bloom core (remains gently visible near top edge while looking toward sun)
+      const coreScale = 1.15 + centerFocus * 0.75;
       layerCore.mesh.position.set(sx, sy, 0);
       layerCore.mesh.scale.set(coreScale, coreScale, 1);
       layerCore.mat.color.copy(_colWork).lerp(layerCore.baseColor, 0.45);
       layerCore.mat.opacity = layerCore.baseOpacity * smoothIntensity;
 
-      // 2. Crisp 6/12-blade rotating camera aperture starburst
-      const starScale = 0.88 + centerFocus * 0.68;
+      // 2. Delicate 6/12-blade rotating camera aperture starburst (only when sun approaches frame)
+      const starScale = 0.85 + centerFocus * 0.65;
       layerStar.mesh.position.set(sx, sy, 0.1);
       layerStar.mesh.scale.set(starScale, starScale, 1);
-      layerStar.mesh.rotation.z = (_camFwd.x - _camFwd.z) * 0.42;
+      layerStar.mesh.rotation.z = (_camFwd.x - _camFwd.z) * 0.35;
       layerStar.mat.color.copy(_colWork).lerp(layerStar.baseColor, 0.4);
-      layerStar.mat.opacity = layerStar.baseOpacity * smoothIntensity * (0.55 + centerFocus * 0.45);
+      layerStar.mat.opacity = layerStar.baseOpacity * smoothIntensity * onScreenFade * (0.45 + centerFocus * 0.55);
 
-      // 3. Cinema Anamorphic Horizontal Streak (peaks when gazing near sun)
-      const streakW = (1.85 + centerFocus * 1.45) * Math.min(aspect, 2.2);
-      const streakH = 0.095 + centerFocus * 0.045;
+      // 3. Sleek cinema Anamorphic Horizontal Streak (very subtle warm light ribbon)
+      const streakW = (1.9 + centerFocus * 1.4) * Math.min(aspect, 2.2);
+      const streakH = 0.068 + centerFocus * 0.032;
       layerStreak.mesh.position.set(sx, sy, 0.2);
       layerStreak.mesh.scale.set(streakW, streakH, 1);
       layerStreak.mat.color.copy(_colWork).lerp(layerStreak.baseColor, 0.35);
-      layerStreak.mat.opacity = layerStreak.baseOpacity * smoothIntensity * (0.35 + centerFocus * 0.65);
+      layerStreak.mat.opacity = layerStreak.baseOpacity * smoothIntensity * onScreenFade * (0.35 + centerFocus * 0.65);
 
-      // 4. Iridescent optical halo around sun
-      const haloScale = 0.96 + centerFocus * 0.42;
+      // 4. Faint iridescent optical halo around sun
+      const haloScale = 0.92 + centerFocus * 0.40;
       layerHalo.mesh.position.set(sx, sy, 0.25);
       layerHalo.mesh.scale.set(haloScale, haloScale, 1);
-      layerHalo.mat.opacity = layerHalo.baseOpacity * smoothIntensity * centerFocus;
+      layerHalo.mat.opacity = layerHalo.baseOpacity * smoothIntensity * onScreenFade * centerFocus;
 
-      // 5. Multi-coated lens ghosts mirrored along sun -> screen center axis
+      // 5. Three very faint multi-coated lens ghosts mirrored along sun -> screen center axis
       for (let i = 0; i < ghosts.length; i++) {
         const g = ghosts[i];
         g.mesh.position.set(sx * g.axisT, sy * g.axisT, 0.3 + i * 0.05);
-        const gs = g.size * (0.88 + centerFocus * 0.36);
+        const gs = g.size * (0.90 + centerFocus * 0.32);
         g.mesh.scale.set(gs, gs, 1);
-        g.mesh.rotation.z = i * 0.45 + (_camFwd.x * 0.25);
-        g.mat.color.copy(g.baseColor).lerp(_colWork, 0.24);
-        g.mat.opacity = g.baseOpacity * smoothIntensity * (0.45 + centerFocus * 0.55);
+        g.mesh.rotation.z = i * 0.45 + (_camFwd.x * 0.22);
+        g.mat.color.copy(g.baseColor).lerp(_colWork, 0.22);
+        g.mat.opacity = g.baseOpacity * smoothIntensity * onScreenFade * (0.35 + centerFocus * 0.65);
       }
     },
     render(renderer) {

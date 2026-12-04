@@ -804,16 +804,16 @@ export const CAR_FLEET_CONFIGS = [
     id: 'toyota_alphard',
     name: 'Toyota Alphard 2025',
     badge: 'TOYOTA ALPHARD 2025',
-    assetUrl: './assets/toyota_alphard.glb',
+    assetUrl: './assets/toyota_hiace.glb',
     targetLength: 4.92,
     width: 1.92,
-    rotateY: -Math.PI / 2, // Raw Alphard faces +X; rotate -90 deg Y so it faces +Z
+    rotateY: -Math.PI / 2, // Raw MPV/Van faces +X; rotate -90 deg Y so it faces +Z
     spawnPos: [TALTOLA_HOUSE_OFFSET.x - 1.15, 0.01, TALTOLA_HOUSE_OFFSET.z - 22.0],
     spawnHeading: 0.0,
     paintPresets: ALPHARD_PAINT_PRESETS,
-    bodyPaintMats: ['C_089'],
-    clearGlassMats: ['C_ClearGlass', 'C_IR_GreenGlass__1'],
-    glassMats: ['C_PV_Glass', 'C_SmokeGlass_GR003', 'C_SuriGlass'],
+    bodyPaintMats: ['C_089', 'paint'],
+    clearGlassMats: ['C_ClearGlass', 'C_IR_GreenGlass__1', 'glass'],
+    glassMats: ['C_PV_Glass', 'C_SmokeGlass_GR003', 'C_SuriGlass', 'glass2'],
     tailMats: ['C_red_glass'],
     headlightMats: ['C_13TR01__headlight_3'],
     wheelMatRegex: /^C_tire$/i,
@@ -9538,10 +9538,28 @@ export function createDrivableCar(scene, manager, config) {
     undefined,
     (err) => {
       clearSpawnPad();
+      // Never leave a spawned vehicle invisible if an asset fails to decode/fetch: mount a solid visible fallback body!
+      if (!exteriorWrapper) {
+        const fbGroup = new THREE.Group();
+        const fbW = config.width || 1.85;
+        const fbL = config.targetLength || 4.35;
+        const bodyMat = new THREE.MeshStandardMaterial({ color: paintPresets[0]?.hex || '#cbd5e1', roughness: 0.28, metalness: 0.45 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x162432, roughness: 0.12, metalness: 0.35 });
+        const lowerMesh = new THREE.Mesh(new THREE.BoxGeometry(fbW, 0.62, fbL), bodyMat);
+        lowerMesh.position.y = 0.56;
+        const cabinMesh = new THREE.Mesh(new THREE.BoxGeometry(fbW * 0.86, 0.52, fbL * 0.54), glassMat);
+        cabinMesh.position.set(0, 1.08, -fbL * 0.05);
+        fbGroup.add(lowerMesh, cabinMesh);
+        exteriorWrapper = fbGroup;
+        bodyTiltGroup.add(fbGroup);
+        state.loaded = true;
+        syncTransform();
+      }
       console.warn(`Could not load car model (${config.name}):`, err);
     },
   );
   }
+  syncTransform();
   if (!config.deferLoad) ensureLoaded();
 
   const steerAxisY = new THREE.Vector3(0, 1, 0);
@@ -11610,6 +11628,7 @@ export function createDrivableCar(scene, manager, config) {
 
   function setVisibilityAndShadow(visible, nearShadow, nearCabin = true) {
     if (root.visible !== visible) root.visible = visible;
+    if (bodyTiltGroup && !bodyTiltGroup.visible) bodyTiltGroup.visible = true;
     cabinVisibleInRange = Boolean(visible && (nearCabin || state.driving));
     if (builtinCabinUpgrade && builtinCabinUpgrade.group.visible !== cabinVisibleInRange) {
       builtinCabinUpgrade.group.visible = cabinVisibleInRange;

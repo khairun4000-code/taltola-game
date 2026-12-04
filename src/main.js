@@ -309,8 +309,8 @@ function renderActiveScene() {
       inStudio,
       occluderRoots: [
         house?.group,
-        environment?.group,
         banglaGarage?.group,
+        environment?.tower?.districtGroup,
       ],
     });
     sunFlareSystem.render(renderer);
@@ -499,7 +499,7 @@ let studioPadRings = {};
 let currentStudioCamPreset = 'full';
 let lastPartnerHudText = '';
 let cars = [];
-const MAX_CHEAT_SPAWNED_VEHICLES = 4;
+const MAX_CHEAT_SPAWNED_VEHICLES = 10;
 const cheatSpawnedCars = [];
 let bmwCar;
 let policeChaseSystem = null;
@@ -4678,6 +4678,7 @@ async function initialize() {
         onLoaded: () => {
           lastVehicleSpawnAt = performance.now();
           lowFpsStreak = 0;
+          spawnedCar._settledFrames = 0;
           syncSceneVisibility(true);
           syncCarHUD();
           updateHUDPrompt();
@@ -5447,7 +5448,7 @@ function syncSceneVisibility(force = false) {
       environment.farGroup.visible = wantFar;
     }
   }
-  const parkedCarVisSq = (quality === 'ultra' ? (isDrivingNow ? 105 : 130) : (isDrivingNow ? 68 : 92)) ** 2;
+  const parkedCarVisSq = (quality === 'ultra' ? 185 : 145) ** 2;
   const realShadowSq = (quality === 'ultra' ? 24 : (quality === 'high' ? 14 : 9)) ** 2;
   const proxyShadowSq = (quality === 'ultra' ? 48 : (quality === 'high' ? 36 : 20)) ** 2;
   for (let i = 0; i < cars.length; i++) {
@@ -5458,7 +5459,7 @@ function syncSceneVisibility(force = false) {
     const dz = cPos.z - playerPos.z;
     const dSq = dx * dx + dz * dz;
     const isCheatSpawn = cheatSpawnedCars.includes(c);
-    const visLimitSq = isCheatSpawn ? ((quality === 'low' ? 115 : 175) ** 2) : parkedCarVisSq;
+    const visLimitSq = isCheatSpawn ? ((quality === 'low' ? 200 : 320) ** 2) : parkedCarVisSq;
     const wantVis = Boolean(c.state.driving) || c === garageShopCar || dSq < visLimitSq;
     const wantCabinVis = Boolean(c.state.driving) || c === garageShopCar || dSq < (38 * 38);
     let shadowMode = false;

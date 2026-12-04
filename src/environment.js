@@ -488,30 +488,30 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
         botanicalFoliage.addBush(mx, 0.36, mz, 0.28 + trnd() * 0.14, 2400 + idx);
       }
       for (const side of [-1, 1]) {
-        // Primary large roadside shade-tree avenue along both sides (dense sequential cadence, mostly grand trees + rare smaller ones)
+        // Primary towering roadside shade-tree avenue along both sides (sequential cadence, huge lush canopies + rare smaller ones)
         const tx = x + (trnd() - 0.5) * 5.2;
-        const offZ = 18.8 + trnd() * 12.0;
+        const offZ = 20.6 + trnd() * 11.5;
         const tz = hz + side * offZ;
         if (isExprClearForTree(tx, tz)) {
           const ty = getExpresswayTerrainY(tx, tz) - 0.14;
           const isRareSmall = trnd() < 0.12;
-          const sc = isRareSmall ? (0.46 + trnd() * 0.18) : (1.28 + trnd() * 0.38);
+          const sc = isRareSmall ? (0.58 + trnd() * 0.24) : (2.55 + trnd() * 0.85);
           botanicalFoliage.addShadeTree(tx, ty, tz, sc, 700 + idx, { withBushes: true });
           idx++;
         }
         // Secondary grove & palm silhouettes deeper down in the agricultural fields
-        if (trnd() < 0.80) {
+        if (trnd() < 0.82) {
           const px = x + 8.5 + (trnd() - 0.5) * 8.0;
-          const pOffZ = 33.0 + trnd() * 19.0;
+          const pOffZ = 35.5 + trnd() * 19.0;
           const pz = hz + side * pOffZ;
           if (isExprClearForTree(px, pz)) {
             const py = getExpresswayTerrainY(px, pz) - 0.14;
-            if (trnd() < 0.66) {
+            if (trnd() < 0.68) {
               const secSmall = trnd() < 0.14;
-              const secScale = secSmall ? (0.50 + trnd() * 0.18) : (1.08 + trnd() * 0.38);
+              const secScale = secSmall ? (0.56 + trnd() * 0.22) : (2.05 + trnd() * 0.78);
               botanicalFoliage.addShadeTree(px, py, pz, secScale, 900 + idx, { withBushes: true });
             } else {
-              botanicalFoliage.addPalm(px, py, pz, 9.6 + trnd() * 2.8, 1100 + idx);
+              botanicalFoliage.addPalm(px, py, pz, 12.4 + trnd() * 4.2, 1100 + idx);
               botanicalFoliage.addBush(px + (trnd() - 0.5) * 4, py, pz + (trnd() - 0.5) * 4, 0.55 + trnd() * 0.25, 1300 + idx);
             }
             idx++;
