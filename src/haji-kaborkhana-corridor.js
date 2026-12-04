@@ -27,7 +27,7 @@ import { buildEasybike } from './khulna-vehicles.js';
  * Performance: 3 spatial distance-culled slices + mergeStaticMeshes() + PBR derived maps (locked 60+ FPS).
  */
 
-const FOOTPATH_H = 0.22;
+const FOOTPATH_H = 0.27;
 
 function seeded(seed = 2026) {
   let s = seed >>> 0;
@@ -538,6 +538,7 @@ function addPitchRoadAlongPolyline(staticG, pts, roadHalfW, mat, yTop = 0.002) {
 function addSidewalkAlongPolyline(staticG, bank, phys, pts, roadHalfW, sideSign, {
   walkWidth = 1.75,
   curbMat = bank.curbYellowBlack,
+  clearanceDiscs = [],
 } = {}) {
   const offset = roadHalfW + walkWidth * 0.5 + 0.08;
   const curbOffset = roadHalfW + 0.10;
@@ -551,24 +552,52 @@ function addSidewalkAlongPolyline(staticG, bank, phys, pts, roadHalfW, sideSign,
     const yaw = Math.atan2(dx, dz);
     const perpX = dz / segLen;
     const perpZ = -dx / segLen;
-    const mx = (x0 + x1) * 0.5;
-    const mz = (z0 + z1) * 0.5;
-    const sx = mx + perpX * sideSign * offset;
-    const sz = mz + perpZ * sideSign * offset;
-    const segH = FOOTPATH_H + (i % 2) * 0.002;
-    addRotBox(staticG, [walkWidth, segH, segLen + 0.35], [sx, segH * 0.5, sz], bank.footpath, yaw, {
-      castShadow: false,
-      uvScale: 1.6,
-    });
-    phys.addWalkableSlab(sx, sz, walkWidth + 0.35, segLen + 0.45, yaw, FOOTPATH_H);
-    addRotBox(
-      staticG,
-      [0.22, segH + 0.02, segLen + 0.38],
-      [mx + perpX * sideSign * curbOffset, (segH + 0.02) * 0.5, mz + perpZ * sideSign * curbOffset],
-      curbMat,
-      yaw,
-      { castShadow: false },
-    );
+
+    const steps = Math.max(1, Math.ceil(segLen / 1.8));
+    const stepLen = segLen / steps;
+    for (let s = 0; s < steps; s++) {
+      const t0 = s / steps;
+      const t1 = (s + 1) / steps;
+      const tm = (s + 0.5) / steps;
+      const mx = x0 + dx * tm;
+      const mz = z0 + dz * tm;
+      const sx = mx + perpX * sideSign * offset;
+      const sz = mz + perpZ * sideSign * offset;
+
+      let blocked = false;
+      for (const tc of [t0, tm, t1]) {
+        const px = x0 + dx * tc;
+        const pz = z0 + dz * tc;
+        for (const testOff of [curbOffset, offset, roadHalfW + 0.08 + walkWidth]) {
+          const tx = px + perpX * sideSign * testOff;
+          const tz = pz + perpZ * sideSign * testOff;
+          for (const [jx, jz, jr] of clearanceDiscs) {
+            if (Math.hypot(tx - jx, tz - jz) < jr) {
+              blocked = true;
+              break;
+            }
+          }
+          if (blocked) break;
+        }
+        if (blocked) break;
+      }
+      if (blocked) continue;
+
+      const segH = FOOTPATH_H + ((i + s) % 2) * 0.002;
+      addRotBox(staticG, [walkWidth, segH, stepLen + 0.16], [sx, segH * 0.5, sz], bank.footpath, yaw, {
+        castShadow: false,
+        uvScale: 1.6,
+      });
+      phys.addWalkableSlab(sx, sz, walkWidth + 0.35, stepLen + 0.24, yaw, FOOTPATH_H);
+      addRotBox(
+        staticG,
+        [0.22, segH + 0.02, stepLen + 0.18],
+        [mx + perpX * sideSign * curbOffset, (segH + 0.02) * 0.5, mz + perpZ * sideSign * curbOffset],
+        curbMat,
+        yaw,
+        { castShadow: false },
+      );
+    }
   }
 }
 
@@ -889,8 +918,9 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, bank, phys) {
     [166.0, 208.0],
   ];
   addPitchRoadAlongPolyline(staticG, kjaToAliaPts, 5.8, bank.pitchHighway, 0.002);
-  addSidewalkAlongPolyline(staticG, bank, phys, kjaToAliaSidewalkPts, 5.6, 1, { walkWidth: 1.85, curbMat: bank.curbYellowBlack });
-  addSidewalkAlongPolyline(staticG, bank, phys, kjaToAliaSidewalkPts, 5.6, -1, { walkWidth: 1.85, curbMat: bank.curbYellowBlack });
+  const kjaClear = [[-9.9, 111.2, 17.5], [4.0, 119.0, 6.2], [-24.2, 106.8, 6.2]];
+  addSidewalkAlongPolyline(staticG, bank, phys, kjaToAliaSidewalkPts, 5.6, 1, { walkWidth: 1.85, curbMat: bank.curbYellowBlack, clearanceDiscs: kjaClear });
+  addSidewalkAlongPolyline(staticG, bank, phys, kjaToAliaSidewalkPts, 5.6, -1, { walkWidth: 1.85, curbMat: bank.curbYellowBlack, clearanceDiscs: kjaClear });
 
   // Internal Alia Madrasah concrete roads & dusty brick walkways are built exclusively in alia-campus-blockout.js
   // (Removed legacy black-asphalt aliaLinkPts & gateRoadPts that were cutting across the Madrasah playground & ponds!)
@@ -1054,8 +1084,9 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
     [-7.5, 95.8],
   ];
   addPitchRoadAlongPolyline(staticG, hajiSouthPts, 4.1, bank.pitchRoad, 0.002);
-  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 3.9, 1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
-  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
+  const hajiSouthClear = [[-9.9, 111.2, 17.5], [-7.5, 96.5, 4.8], [2.0, 66.0, 2.8]];
+  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 3.9, 1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack, clearanceDiscs: hajiSouthClear });
+  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack, clearanceDiscs: hajiSouthClear });
 
   // 2) North Extension of Haji Mohsin Road (z = -26 -> South Central Road Junction 0, -337)
   const hajiNorthPts = [
@@ -1065,9 +1096,14 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
     [0.0, -260.0],
     [0.0, -337.0],
   ];
+  const hajiNorthClear = [
+    [0.0, -337.0, 11.2], [0.0, -326.0, 5.0],
+    [6.2, -80.0, 3.2], [6.2, -136.0, 3.2], [6.2, -194.0, 3.2], [6.2, -252.0, 3.2],
+    [-6.2, -60.0, 3.2], [-6.2, -116.0, 3.2], [-6.2, -212.0, 3.2], [-6.2, -270.0, 3.2],
+  ];
   addPitchRoadAlongPolyline(staticG, hajiNorthPts, 4.1, bank.pitchRoad, 0.002);
-  addSidewalkAlongPolyline(staticG, bank, phys, hajiNorthPts, 3.9, 1, { walkWidth: 1.75, curbMat: bank.curbRedWhite });
-  addSidewalkAlongPolyline(staticG, bank, phys, hajiNorthPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbRedWhite });
+  addSidewalkAlongPolyline(staticG, bank, phys, hajiNorthPts, 3.9, 1, { walkWidth: 1.75, curbMat: bank.curbRedWhite, clearanceDiscs: hajiNorthClear });
+  addSidewalkAlongPolyline(staticG, bank, phys, hajiNorthPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbRedWhite, clearanceDiscs: hajiNorthClear });
 
   // 3) South Segment Buildings & Side Alleys (z = 44..96)
   const southYaw = Math.atan2(-9.9 - 0.0, 111.2 - 40.0);
@@ -1242,8 +1278,9 @@ function buildSouthCentralToAltapole(staticG, dynamicG, bank, phys) {
     [182.0, -290.5],
   ];
   addPitchRoadAlongPolyline(staticG, scPts, 4.4, bank.pitchRoad, 0.002);
-  addSidewalkAlongPolyline(staticG, bank, phys, scPts, 4.2, 1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
-  addSidewalkAlongPolyline(staticG, bank, phys, scPts, 4.2, -1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
+  const scClear = [[0.0, -337.0, 11.2], [0.0, -326.0, 5.0], [157.4, -296.2, 9.2], [158.2, -305.0, 4.8]];
+  addSidewalkAlongPolyline(staticG, bank, phys, scPts, 4.2, 1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack, clearanceDiscs: scClear });
+  addSidewalkAlongPolyline(staticG, bank, phys, scPts, 4.2, -1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack, clearanceDiscs: scClear });
 
   // Clean Junction Apron where South Central Road meets Altapole Lane (157.4, -296.2, flush at y = 0.003)!
   const altDiscGeo = new THREE.CircleGeometry(8.6, 28);

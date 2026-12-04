@@ -1521,7 +1521,7 @@ function addSidewalkAlongPolyline(staticG, bank, phys, pts, roadHalfW, sideSign,
   curbMat = bank.curbBlackYellow,
   addRailing = false,
 } = {}) {
-  const walkH = 0.16;
+  const walkH = 0.25;
   const offset = roadHalfW + walkWidth * 0.5 + 0.10;
   const curbOffset = roadHalfW + 0.12;
 

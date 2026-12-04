@@ -1230,22 +1230,22 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
 
       const curbOff = roadHalfW + 0.12;
       if (concreteCurb) {
-        addRotBox(staticG, [0.24, 0.18, segLen + 0.22], [mx + nx * curbOff, 0.09, mz + nz * curbOff], sidewalkCurbMat, yaw, { castShadow: false, uvScale: 2.0 });
+        addRotBox(staticG, [0.24, 0.27, segLen + 0.22], [mx + nx * curbOff, 0.135, mz + nz * curbOff], sidewalkCurbMat, yaw, { castShadow: false, uvScale: 2.0 });
       } else {
         const steps = Math.max(1, Math.round(segLen / 1.2));
         const sl = segLen / steps;
         for (let s = 0; s < steps; s++) {
           const t = (s + 0.5) / steps;
           const cm = (curbIdx++ % 2 === 0) ? curbStoneBlackMat : curbStoneYellowMat;
-          addRotBox(staticG, [0.24, 0.18, sl - 0.02], [x0 + dx * t + nx * curbOff, 0.09, z0 + dz * t + nz * curbOff], cm, yaw, { castShadow: false });
+          addRotBox(staticG, [0.24, 0.27, sl - 0.02], [x0 + dx * t + nx * curbOff, 0.135, z0 + dz * t + nz * curbOff], cm, yaw, { castShadow: false });
         }
       }
 
       const walkOff = roadHalfW + 0.24 + walkWidth * 0.5;
       const wx = mx + nx * walkOff;
       const wz = mz + nz * walkOff;
-      addRotBox(staticG, [walkWidth, 0.16, segLen + 0.28], [wx, 0.08, wz], footpathMat, yaw, { castShadow: false, uvScale: 2.2 });
-      addWalkableSlab(wx, wz, walkWidth + 0.28, segLen + 0.35, yaw, 0.16);
+      addRotBox(staticG, [walkWidth, 0.25, segLen + 0.28], [wx, 0.125, wz], footpathMat, yaw, { castShadow: false, uvScale: 2.2 });
+      addWalkableSlab(wx, wz, walkWidth + 0.28, segLen + 0.35, yaw, 0.25);
 
       if (addGrates && i % 3 === 1) {
         const grateOff = roadHalfW - 0.28;

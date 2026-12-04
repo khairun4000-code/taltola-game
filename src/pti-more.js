@@ -24,7 +24,7 @@ import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
  */
 
 export const PTI_MORE_CENTER = { x: -304.0, z: -120.0 };
-const FOOTPATH_H = 0.22; // Unified citywide Circuit House interlocking hex-paver footpath height
+const FOOTPATH_H = 0.27; // Unified citywide Circuit House interlocking hex-paver footpath height
 
 function seeded(seed = 2305) {
   let s = seed >>> 0;

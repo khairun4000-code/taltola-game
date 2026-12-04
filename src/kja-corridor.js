@@ -18,7 +18,7 @@ import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
 
 export const KABORKHANA_MORE_CENTER = { x: -20.0, z: 104.5 };
 
-const FOOTPATH_H = 0.22;
+const FOOTPATH_H = 0.27;
 
 const ROYAL_TO_MID_PTS = [
   [-648.0, -250.5],
@@ -642,6 +642,22 @@ function addSignBox(dynamicG, bank, opts, pos, rotY, w, h) {
 /**
  * Adds raised walkable red-brick footpaths + black-yellow curbs + storm-drain gratings along a polyline.
  */
+function pointToSegDist2D(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const l2 = vx * vx + vz * vz;
+  if (l2 < 1e-6) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / l2));
+  return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
+}
+
+const CROSS_STREET_SEGS = [
+  [TUTPARA_LINK_PTS, 4.2],
+  [BABU_KHAN_LINK_PTS, 4.2],
+  [CENTRAL_RD_LINK_PTS, 4.0],
+  [HAJI_MOHSIN_LINK_PTS, 4.8],
+];
+
 function addFootpathsAlongPolyline(staticG, bank, pts, roadHalfW, walkW, clearanceDiscs, footpathZones) {
   const curbW = 0.24;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -657,9 +673,11 @@ function addFootpathsAlongPolyline(staticG, bank, pts, roadHalfW, walkW, clearan
     const nz = ux;
     const yaw = Math.atan2(dx, dz);
 
-    const steps = Math.max(1, Math.ceil(totalLen / 8.0));
+    const steps = Math.max(1, Math.ceil(totalLen / 1.8));
     const chunkLen = totalLen / steps;
     for (let s = 0; s < steps; s++) {
+      const t0 = s / steps;
+      const t1 = (s + 1) / steps;
       const tMid = (s + 0.5) / steps;
       const cx = x0 + dx * tMid;
       const cz = z0 + dz * tMid;
@@ -671,18 +689,38 @@ function addFootpathsAlongPolyline(staticG, bank, pts, roadHalfW, walkW, clearan
         const fz = cz + nz * side * fpOff;
 
         let blocked = false;
-        for (const [jx, jz, jr] of clearanceDiscs) {
-          if (Math.hypot(fx - jx, fz - jz) < jr) {
-            blocked = true;
-            break;
+        for (const tc of [t0, tMid, t1]) {
+          const px = x0 + dx * tc;
+          const pz = z0 + dz * tc;
+          for (const testOff of [curbOff, fpOff, roadHalfW + curbW + walkW]) {
+            const tx = px + nx * side * testOff;
+            const tz = pz + nz * side * testOff;
+            for (const [jx, jz, jr] of clearanceDiscs) {
+              if (Math.hypot(tx - jx, tz - jz) < jr) {
+                blocked = true;
+                break;
+              }
+            }
+            if (blocked) break;
+            for (const [linkPts, halfClear] of CROSS_STREET_SEGS) {
+              for (let k = 0; k < linkPts.length - 1; k++) {
+                if (pointToSegDist2D(tx, tz, linkPts[k][0], linkPts[k][1], linkPts[k + 1][0], linkPts[k + 1][1]) < halfClear) {
+                  blocked = true;
+                  break;
+                }
+              }
+              if (blocked) break;
+            }
+            if (blocked) break;
           }
+          if (blocked) break;
         }
         if (blocked) continue;
 
         const hStagger = FOOTPATH_H + ((i + s) % 2) * 0.002;
         addRotBox(
           staticG,
-          [walkW, hStagger, chunkLen + 0.35],
+          [walkW, hStagger, chunkLen + 0.16],
           [fx, hStagger * 0.5, fz],
           bank.footpath,
           yaw,
@@ -690,7 +728,7 @@ function addFootpathsAlongPolyline(staticG, bank, pts, roadHalfW, walkW, clearan
         );
         addRotBox(
           staticG,
-          [curbW, hStagger + 0.02, chunkLen + 0.38],
+          [curbW, hStagger + 0.02, chunkLen + 0.18],
           [cx + nx * side * curbOff, (hStagger + 0.02) * 0.5, cz + nz * side * curbOff],
           bank.curbHazard,
           yaw,
@@ -698,7 +736,7 @@ function addFootpathsAlongPolyline(staticG, bank, pts, roadHalfW, walkW, clearan
         );
 
         // Concrete storm-drain manhole cover every ~24m on footpath
-        if ((i + s) % 3 === 1) {
+        if ((i + s) % 13 === 4) {
           addRotBox(
             staticG,
             [0.62, 0.03, 0.72],

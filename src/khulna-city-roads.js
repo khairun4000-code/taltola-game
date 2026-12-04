@@ -562,7 +562,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       const c1x = Math.floor((Math.max(ax, bx) + pad) / cellSize);
       const c0z = Math.floor((Math.min(az, bz) - pad) / cellSize);
       const c1z = Math.floor((Math.max(az, bz) + pad) / cellSize);
-      const seg = { rIdx, ax, az, bx, bz, halfW, tier: r.t };
+      const seg = { rIdx, segIdx: i >> 1, ax, az, bx, bz, halfW, tier: r.t };
       for (let gx = c0x; gx <= c1x; gx++) {
         for (let gz = c0z; gz <= c1z; gz++) {
           const gk = `${gx},${gz}`;
@@ -639,7 +639,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if ((x + 855.0) ** 2 + (z + 765.0) ** 2 < 22 * 22) return true; // Shib Bari More Roundabout
     if (x >= -1018 && x <= -746 && z >= -1208 && z <= -966) return true; // Khulna New Market 1:1 District (custom hex sidewalks & curbs!)
     if (x >= -812 && x <= -772 && z >= -504 && z <= -466) return true; // Khulna City Medical College Hospital
-    if ((x + 1077.5) ** 2 + (z - 290.0) ** 2 < 24 * 24) return true; // Gollamari Twin Steel Arch Bridge over Mayur Canal
+    if ((x + 1077.5) ** 2 + (z - 290.0) ** 2 < 26 * 26) return true; // Gollamari Twin Steel Arch Bridge over Mayur Canal
     if ((x + 978) ** 2 + (z + 565) ** 2 < 14 * 14) return true; // BSN Petrol Pump West
     if ((x - 982) ** 2 + (z - 598) ** 2 < 14 * 14) return true; // BSN Petrol Pump East
     if ((x - 360) ** 2 + (z - 732) ** 2 < 16 * 16) return true; // BSN Petrol Pump Expressway
@@ -658,14 +658,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   };
 
   // Returns true if (px, pz) encroaches on ANY OTHER road's asphalt carriageway (used for clean intersection curb cuts!)
-  const isPointInOtherRoadCarriageway = (px, pz, selfRoadIdx, margin = 0.45) => {
+  const isPointInOtherRoadCarriageway = (px, pz, selfRoadIdx, margin = 0.65, selfSegIdx = -999) => {
     const gx = Math.floor(px / cellSize);
     const gz = Math.floor(pz / cellSize);
     const list = roadSegGrid.get(`${gx},${gz}`);
     if (!list) return false;
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
-      if (s.rIdx === selfRoadIdx) continue;
+      if (s.rIdx === selfRoadIdx && (selfSegIdx < 0 || Math.abs(s.segIdx - selfSegIdx) <= 1)) continue;
       const req = s.halfW + margin;
       if (pointToSegDistSq(px, pz, s.ax, s.az, s.bx, s.bz) < req * req) return true;
     }
@@ -770,6 +770,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     const zebraIdx = [];
     let zBase = 0;
 
+    const zebraZones = [];
+    const junctionDiscs = [];
+
     const pushFlatQuad = (pArr, nArr, uArr, iArr, base, cx, cz, y, w, d, yaw) => {
       const c = Math.cos(yaw);
       const s = Math.sin(yaw);
@@ -799,6 +802,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
       // Smooth circular pitch-asphalt junction apron so crossing centerlines blend cleanly like real Khulna more/junctions!
       const rad = node.maxHalfW * 1.12;
+      junctionDiscs.push({ x: node.x, z: node.z, r: rad + 0.85 });
       const ay = 0.0042;
       const segs = 14;
       const centerIdx = aBase;
@@ -846,6 +850,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             zx - dirX * 2.1, zz - dirZ * 2.1, 0.0055,
             roadW * 0.46, 0.34, yaw
           );
+          zebraZones.push({
+            cx: zx,
+            cz: zz,
+            halfW: roadW * 0.5 + 1.0,
+            halfL: 1.95,
+            cos: perpX,
+            sin: -perpZ,
+          });
         }
       }
     }
@@ -863,12 +875,15 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     return {
       apronGeo: buildBuf(apronPos, apronNorm, apronUv, apronIdx),
       zebraGeo: buildBuf(zebraPos, zebraNorm, zebraUv, zebraIdx),
+      zebraZones,
+      junctionDiscs,
     };
   }
 
   // 5. Build 3D Raised Black-and-Yellow Striped Curbs + 3D Interlocking Hex-Paver Footpaths + Driveway Ramps + Storm Drains!
-  const FOOTPATH_TOP_Y = 0.22;
-  const CURB_TOP_Y = 0.235;
+  // Slightly raised realistic Bangladeshi KCC footpath height (0.27m) + crisp 0.29m curb!
+  const FOOTPATH_TOP_Y = 0.27;
+  const CURB_TOP_Y = 0.29;
   const CURB_W = 0.20;
 
   const sidewalkRampZones = [];
@@ -887,7 +902,26 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     arr.push(entry);
   }
 
-  function build3DSidewalksAndCurbs() {
+  function isPointInJunctionOrZebra(px, pz, zebraZones, junctionDiscs) {
+    for (let i = 0; i < junctionDiscs.length; i++) {
+      const jd = junctionDiscs[i];
+      const dx = px - jd.x;
+      const dz = pz - jd.z;
+      if (dx * dx + dz * dz < jd.r * jd.r) return true;
+    }
+    for (let i = 0; i < zebraZones.length; i++) {
+      const zb = zebraZones[i];
+      const dx = px - zb.cx;
+      const dz = pz - zb.cz;
+      if (Math.abs(dx) > zb.halfW + zb.halfL + 1.0 || Math.abs(dz) > zb.halfW + zb.halfL + 1.0) continue;
+      const lx = dx * zb.cos - dz * zb.sin;
+      const lz = dx * zb.sin + dz * zb.cos;
+      if (Math.abs(lx) <= zb.halfW && Math.abs(lz) <= zb.halfL) return true;
+    }
+    return false;
+  }
+
+  function build3DSidewalksAndCurbs(zebraZones, junctionDiscs) {
     const fpPos = [];
     const fpNorm = [];
     const fpUv = [];
@@ -956,8 +990,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
           const outX = (-dirZ) * side;
           const outZ = dirX * side;
 
-          // Subdivide into ~6.0m steps so curbs & footpaths stay smooth with 50% fewer triangles
-          const steps = Math.max(1, Math.ceil(segLen / 6.0));
+          const selfSegIdx = i >> 1;
+          // Fine 1.5m step subdivision so curbs & footpaths cut cleanly right at EVERY road junction & zebra crossing!
+          const steps = Math.max(1, Math.ceil(segLen / 1.5));
           const stepLen = segLen / steps;
 
           for (let s = 0; s < steps; s++) {
@@ -967,19 +1002,25 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
             const mx = x0 + dx * tm;
             const mz = z0 + dz * tm;
-            const curbTestX = mx + outX * (roadHalfW + CURB_W * 0.5);
-            const curbTestZ = mz + outZ * (roadHalfW + CURB_W * 0.5);
-            const outerTestX = mx + outX * (roadHalfW + CURB_W + fpWidth * 0.75);
-            const outerTestZ = mz + outZ * (roadHalfW + CURB_W + fpWidth * 0.75);
-
-            if (isInsideCustomSidewalkZone(curbTestX, curbTestZ) || isInsideCustomSidewalkZone(outerTestX, outerTestZ)) {
-              runDist += stepLen;
-              continue;
+            let stepBlocked = false;
+            for (const tc of [t0, tm, t1]) {
+              const cx = x0 + dx * tc;
+              const cz = z0 + dz * tc;
+              for (const offD of [roadHalfW + CURB_W * 0.5, roadHalfW + CURB_W + fpWidth * 0.45, roadHalfW + CURB_W + fpWidth * 0.88]) {
+                const tx = cx + outX * offD;
+                const tz = cz + outZ * offD;
+                if (
+                  isInsideCustomSidewalkZone(tx, tz)
+                  || isPointInOtherRoadCarriageway(tx, tz, rIdx, 0.72, selfSegIdx)
+                  || isPointInJunctionOrZebra(tx, tz, zebraZones, junctionDiscs)
+                ) {
+                  stepBlocked = true;
+                  break;
+                }
+              }
+              if (stepBlocked) break;
             }
-            if (
-              isPointInOtherRoadCarriageway(curbTestX, curbTestZ, rIdx, 0.55)
-              || isPointInOtherRoadCarriageway(outerTestX, outerTestZ, rIdx, 0.35)
-            ) {
+            if (stepBlocked) {
               runDist += stepLen;
               continue;
             }
@@ -1010,7 +1051,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             const cv1 = (runDist + stepLen) / 0.96;
 
             // Place sloped shop/house entrance driveway ramps periodically along major & secondary avenues (clear of ends)
-            const isDrivewayRamp = r.t <= 2 && stepLen >= 3.2 && s > 0 && s < steps - 1 && (s % 6 === 3);
+            const isDrivewayRamp = r.t <= 2 && stepLen >= 1.1 && (s % 24 >= 10 && s % 24 <= 12);
             if (isDrivewayRamp) {
               const rampDepth = Math.min(fpWidth * 0.72, 1.08);
               const ri0x = sx0 + outX * (roadHalfW + rampDepth);
@@ -1142,7 +1183,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
             // Embedded Cast-Iron Storm-Drain Grate every ~16m on major avenues (r.t <= 2)
             drainCounter++;
-            if (r.t <= 2 && fpWidth >= 1.7 && (drainCounter % 5 === 0)) {
+            if (r.t <= 2 && fpWidth >= 1.7 && (drainCounter % 12 === 0)) {
               const gx = mx + outX * (roadHalfW + CURB_W + 0.52);
               const gz = mz + outZ * (roadHalfW + CURB_W + 0.52);
               const hw = 0.32;
@@ -1714,8 +1755,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   const majorGeo = buildRibbonRoadGeo((r) => r.t <= 1 && !(r.n || '').includes('Express Highway'), 0.001, 12.5);
   const midGeo = buildRibbonRoadGeo((r) => r.t === 2 || r.t === 3, 0.0, 11.0);
   const laneGeo = buildRibbonRoadGeo((r) => r.t >= 4, -0.001, 9.0);
-  const { apronGeo, zebraGeo } = buildIntersectionsAndCrosswalks();
-  const { footpathGeo, curbGeo, drainGeo, rampGeo } = build3DSidewalksAndCurbs();
+  const { apronGeo, zebraGeo, zebraZones, junctionDiscs } = buildIntersectionsAndCrosswalks();
+  const { footpathGeo, curbGeo, drainGeo, rampGeo } = build3DSidewalksAndCurbs(zebraZones, junctionDiscs);
   const rampApronMat = new THREE.MeshStandardMaterial({
     color: 0x9aa0a6,
     roughness: 0.86,
@@ -1965,7 +2006,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
         }
       }
     }
-    if (isInsideCustomSidewalkZone(px, pz)) return 0;
+    if (isInsideCustomSidewalkZone(px, pz) || isPointInJunctionOrZebra(px, pz, zebraZones, junctionDiscs)) return 0;
 
     // Smoothly interpolate sloped driveway/shop entrance ramps so feet & wheels never float or snap
     if (sidewalkRampZones.length > 0) {
