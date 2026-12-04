@@ -7,6 +7,7 @@ import { decorateCorridorPole } from './khulna-street-props.js';
 import { buildHotelRoyalWorld } from './hotel-royal-world.js';
 import { buildHotelCastleSalamWorld } from './hotel-castle-salam.js';
 import { createTripoFoliageBatcher } from './tripo-median-foliage.js';
+import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
 
 /**
  * ROYAL MORE / CHINGRI CHATTAR (খুলনা রয়্যালের মোড় · চিংড়ি চত্বর)
@@ -993,7 +994,8 @@ function createRoyalBank(m) {
     envMapIntensity: 1.1,
   });
 
-  const footpathTex = makeFootpathTileTexture(515);
+  const footpathTex = createHexPaverSidewalkTex(8);
+  footpathTex.repeat.set(2.0, 2.0);
   const footpathMat = new THREE.MeshStandardMaterial({ map: footpathTex, roughness: 0.80, metalness: 0.03 });
   attachDerivedPBRMaps(footpathMat, footpathTex, { strength: 2.4, roughBase: 0.80, normalScale: 0.68 });
 

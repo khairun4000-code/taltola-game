@@ -369,6 +369,7 @@ export const CAR_FLEET_CONFIGS = [
       { pos: [0.555, 0.242, -2.155], radius: 0.024, ringR: 0.031, pipe: true, pipeLen: 0.18 },
     ],
     isBMW: true,
+    isLegacyBMW: true,
     doorSplitRegions: [
       { key: 'FL', side: 1, minAbsX: 0.62, minY: 0.30, maxY: 1.32, minZ: -0.10, maxZ: 0.88 },
       { key: 'FR', side: -1, minAbsX: 0.62, minY: 0.30, maxY: 1.32, minZ: -0.10, maxZ: 0.88 },
@@ -415,7 +416,7 @@ export const CAR_FLEET_CONFIGS = [
       { pos: [0.454, 0.366, -2.419], radius: 0.025, ringR: 0.032, pipe: false },
       { pos: [0.616, 0.366, -2.397], radius: 0.025, ringR: 0.032, pipe: false },
     ],
-    isBMW: false,
+    isBMW: true,
     soundProfile: 'sports_v8',
   },
   {
@@ -572,7 +573,8 @@ export const CAR_FLEET_CONFIGS = [
     rimMats: ['Material_111', 'black222'],
     tireMats: ['Car_plastic_dark'],
     wheelNameRegex: /^(Circle\.068|Circle\.070|Object442|Line005)/i,
-    caliperMatRegex: /(Material_1112|Material_212569601[235])/i,
+    caliperMatRegex: /^(Material_1112|Material_2125696013)$/i,
+    caliperNameRegex: /(1112|2125659012|2125696013|black[._]?002)/i,
     hasBuiltInSteeringWheel: true,
     builtInSteeringTiltX: 0.36,
     driverSideX: 0.40,
@@ -2675,11 +2677,12 @@ function createCarShadowProxy(orientedWrapper) {
  * Automatically groups named wheel meshes (e.g. Toyota Corolla e180_wheel* & e180_brakedisc_*)
  * into 4 steering/spinning pivots (FL, FR, RL, RR) in normalized car space (+Z forward, +Y up).
  */
-function rigGenericCarWheels(orientedWrapper, wheelRegex, wheelMatRegex = null, caliperMatRegex = null) {
+function rigGenericCarWheels(orientedWrapper, wheelRegex, wheelMatRegex = null, caliperMatRegex = null, caliperNameRegex = null) {
   if (!wheelRegex && !wheelMatRegex) return { wheels: [], wheelRadius: 0.34 };
   orientedWrapper.updateMatrixWorld(true);
 
   const hasCaliperMat = (obj) => {
+    if (caliperNameRegex && caliperNameRegex.test(obj?.name || '')) return true;
     if (!caliperMatRegex || !obj?.material) return false;
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     return mats.some((m) => caliperMatRegex.test(m?.name || ''));
@@ -2781,7 +2784,7 @@ function rigGenericCarWheels(orientedWrapper, wheelRegex, wheelMatRegex = null, 
       if (b.meshes.length > 0) centers[k] = b.box.getCenter(new THREE.Vector3());
     }
     for (const mesh of allNonSkinned) {
-      if (matchedSet.has(mesh)) continue;
+      if (!mesh.visible || matchedSet.has(mesh)) continue;
       const mName = Array.isArray(mesh.material) ? (mesh.material[0]?.name || '') : (mesh.material?.name || '');
       if (mName === 'C_089' || /^Shared_000_guril_gure/i.test(mName)) continue;
       tmpBox.setFromObject(mesh);
@@ -5506,6 +5509,28 @@ export function createDrivableCar(scene, manager, config) {
     }
   }
 
+  function playCurbBumpSound(intensity = 0.55) {
+    if (!state.driving) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const vol = THREE.MathUtils.clamp(intensity * 0.22, 0.05, 0.24);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.exponentialRampToValueAtTime(vol, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      g.connect(audioCtx.destination);
+      const thump = audioCtx.createOscillator();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(145 + intensity * 45, now);
+      thump.frequency.exponentialRampToValueAtTime(48, now + 0.12);
+      thump.connect(g);
+      thump.start(now);
+      thump.stop(now + 0.15);
+    } catch {}
+  }
+
   function playCrashSound(intensity) {
     if (!state.driving) return;
     ensureAudio();
@@ -5711,7 +5736,7 @@ export function createDrivableCar(scene, manager, config) {
   function ensureLoaded() {
     if (loadStarted || config.isTata2515) return;
     loadStarted = true;
-    const loader = createConfiguredGLTFLoader(config.isBMW ? manager : undefined);
+    const loader = createConfiguredGLTFLoader(config.isLegacyBMW ? manager : undefined);
     loader.load(
     config.assetUrl,
     (gltf) => {
@@ -5868,7 +5893,7 @@ export function createDrivableCar(scene, manager, config) {
 
       const paintColorHex = paintPresets[state.paintIndex].hex;
 
-      if (config.isBMW) {
+      if (config.isLegacyBMW) {
         let caliperMeshObj = null;
         let rimMeshObj = null;
         let tireMeshObj = null;
@@ -8117,7 +8142,7 @@ export function createDrivableCar(scene, manager, config) {
           measuredWheelRadius = 0.495;
         } else {
           if (config.wheelNameRegex || config.wheelMatRegex) {
-            const res = rigGenericCarWheels(orientedWrapper, config.wheelNameRegex, config.wheelMatRegex, config.caliperMatRegex || null);
+            const res = rigGenericCarWheels(orientedWrapper, config.wheelNameRegex, config.wheelMatRegex, config.caliperMatRegex || null, config.caliperNameRegex || null);
             riggedWheels = res.wheels;
             measuredWheelRadius = res.wheelRadius;
           }
@@ -8381,10 +8406,11 @@ export function createDrivableCar(scene, manager, config) {
           const calSz = new THREE.Vector3();
           const calMeshes = [];
           const calMatRe = config.caliperMatRegex || null;
+          const calNameRe = config.caliperNameRegex || null;
           orientedWrapper.traverse((o) => {
             if (!o.isMesh) return;
-            let isCal = false;
-            if (calMatRe && o.material) {
+            let isCal = Boolean(calNameRe && calNameRe.test(o.name || ''));
+            if (!isCal && calMatRe && o.material) {
               const mats = Array.isArray(o.material) ? o.material : [o.material];
               isCal = mats.some((m) => calMatRe.test(m?.name || ''));
             }
@@ -9502,7 +9528,7 @@ export function createDrivableCar(scene, manager, config) {
           }
         };
         for (const wn of wheelNodes) collectRimsFrom(wn);
-        if (config.isBMW) {
+        if (config.isLegacyBMW) {
           const wRims = model.getObjectByName('WHeelsandrims_2');
           if (wRims) collectRimsFrom(wRims);
         }
@@ -10424,7 +10450,7 @@ export function createDrivableCar(scene, manager, config) {
     const landmarkColRad = (config.isBike || config.isBicycle) ? Math.max(state.halfWidth, 0.44) : Math.max(state.halfWidth, 0.95);
     envRef?.landmarks?.applyCollisions?.(p, landmarkColRad, Math.max(0, p.y), true);
     envRef?.corridors?.applyCollisions?.(p, landmarkColRad, Math.max(0, p.y), true);
-    envRef?.city?.applyCityCollisions?.(p, landmarkColRad, Math.max(0, p.y), true);
+    envRef?.city?.applyCityCollisions?.(p, landmarkColRad, Math.max(0, p.y), true, Boolean(config.isBike || config.isBicycle));
     if (Math.abs(p.x - preX) > 0.005 || Math.abs(p.z - preZ) > 0.005) hitWall = true;
 
     // 3d. Solid Roadside Utility Poles — pole sways & recovers + slight vehicle damage (invisible 100% health system)
@@ -10545,6 +10571,11 @@ export function createDrivableCar(scene, manager, config) {
 
     // 1) Real Vertical Gravity, Climbing & Airborne Launch/Landing Physics
     const stepDelta = targetGroundY - state.lastGroundY;
+    if (isTwoWheeler && Math.abs(stepDelta) >= 0.095 && Math.abs(state.speed) > 0.8 && state.crashCooldown <= 0) {
+      state.crashCooldown = 0.28;
+      state.frontSuspVel += stepDelta > 0 ? 0.34 : -0.22;
+      playCurbBumpSound(THREE.MathUtils.clamp(Math.abs(state.speed) / 14 + 0.32, 0.3, 0.95));
+    }
     if (state.pos.y > targetGroundY + 0.045 || state.velY > 0.25) {
       state.grounded = false;
       state.velY -= 19.6 * dt;

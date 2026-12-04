@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
+import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
 
 /**
  * KHAN JAHAN ALI ROAD (N7) HIGH-DETAIL CORRIDOR & ROADSIDE NEIGHBORHOOD:
@@ -17,7 +18,7 @@ import { attachDerivedPBRMaps } from './aaa-shaders.js';
 
 export const KABORKHANA_MORE_CENTER = { x: -20.0, z: 104.5 };
 
-const FOOTPATH_H = 0.20;
+const FOOTPATH_H = 0.22;
 
 const ROYAL_TO_MID_PTS = [
   [-648.0, -250.5],
@@ -422,9 +423,10 @@ function createCorridorBank(m) {
   const pitchJunction = mkPitch({ seedVal: 4075, centerDash: false, edgeLines: false, dustyShoulder: false }, -3);
   pitchJunction.map.repeat.set(3.2, 3.2);
 
-  const fpTex = makeFootpathPaverTexture(4079);
-  const footpathMat = new THREE.MeshStandardMaterial({ map: fpTex, roughness: 0.84, metalness: 0.02 });
-  attachDerivedPBRMaps(footpathMat, fpTex, { strength: 2.2, roughBase: 0.84, normalScale: 0.66 });
+  const fpTex = createHexPaverSidewalkTex(8);
+  fpTex.repeat.set(1.8, 1.8);
+  const footpathMat = new THREE.MeshStandardMaterial({ map: fpTex, roughness: 0.80, metalness: 0.02, envMapIntensity: 0.45 });
+  attachDerivedPBRMaps(footpathMat, fpTex, { strength: 2.1, roughBase: 0.80, normalScale: 0.62 });
 
   const shutterSteelTex = makeShutterTexture('#586770');
   const shutterBlueTex = makeShutterTexture('#244d6e');
@@ -1419,7 +1421,7 @@ export function buildKjaCorridorDistrict(parent, m, botanicalFoliage = null) {
     populateRoadsideBuildings(s.staticG, s.dynamicG, bank, BABUKHAN_TO_KABORKHANA_PTS, 6.0, clearance, s.obbColliders, { seedStart: 1031, signOffset: 1 });
     addShadeTreesAlongPolyline(s.staticG, bank, BABUKHAN_TO_KABORKHANA_PTS, 8.6, clearance, 50, 5261);
 
-    buildKaborkhanaMoreLandmark(s.staticG, s.dynamicG, bank, s.colliders);
+    // (Kaborkhana More primary gantry & junction dressing are handled cleanly in haji-kaborkhana-corridor.js — no duplicate gantry!)
 
     addSpeedBreaker(s.staticG, bank, -68.0, 101.0, Math.atan2(59.4, 2.8), 11.2);
     addPassengerWaitingShed(s.staticG, bank, -36.0, 96.2, Math.PI * 0.5, s.colliders);

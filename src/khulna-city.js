@@ -932,10 +932,11 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
   // Initialize around Taltola House cleanly on frame 0
   refreshActiveChunks(TALTOLA_HOUSE_OFFSET.x, TALTOLA_HOUSE_OFFSET.z, 'high');
 
-  function applyCityCollisions(pos, radius, footY = 0, isVehicle = false) {
+  function applyCityCollisions(pos, radius, footY = 0, isVehicle = false, isTwoWheeler = false) {
     clampToKhulnaBounds(pos, worldData.meta.bounds);
     cityBuildings.applyBuildingCollisions(pos, radius, footY);
     cityRoads.applyMedianCollisions?.(pos, radius, footY, isVehicle);
+    cityRoads.applyCurbCollisions?.(pos, radius, footY, isVehicle, isTwoWheeler);
   }
 
   let cachedRoadCellKey = '';

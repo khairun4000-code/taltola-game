@@ -4,6 +4,7 @@ import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { decorateCorridorPole, addBigNetaWallPoster } from './khulna-street-props.js';
 import { buildCNGAuto, buildEasybike } from './khulna-vehicles.js';
+import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
 
 /**
  * PTI MORE & AHSAN AHMED ROAD DISTRICT — FULL ENTERABLE EDITION
@@ -23,7 +24,7 @@ import { buildCNGAuto, buildEasybike } from './khulna-vehicles.js';
  */
 
 export const PTI_MORE_CENTER = { x: -304.0, z: -120.0 };
-const FOOTPATH_H = 0.24; // Noticeably raised, walkable red-brick footpath height
+const FOOTPATH_H = 0.22; // Unified citywide Circuit House interlocking hex-paver footpath height
 
 function seeded(seed = 2305) {
   let s = seed >>> 0;
@@ -317,7 +318,8 @@ function createPtiBank(m) {
   const redWhiteCurbTex = makeCurbStripeTexture('#dc2626', '#f8fafc');
   redWhiteCurbTex.repeat.set(6, 1);
 
-  const redBrickTex = makeRedBrickFootpathTexture(819);
+  const redBrickTex = createHexPaverSidewalkTex(8);
+  redBrickTex.repeat.set(2.0, 2.0);
   const redBrickFootpathMat = new THREE.MeshStandardMaterial({ map: redBrickTex, roughness: 0.84, metalness: 0.02 });
   attachDerivedPBRMaps(redBrickFootpathMat, redBrickTex, { strength: 2.3, roughBase: 0.84, normalScale: 0.68 });
 

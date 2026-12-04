@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { decorateCorridorPole, addBigNetaWallPoster } from './khulna-street-props.js';
-import { buildCNGAuto, buildEasybike } from './khulna-vehicles.js';
+import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
 
 /**
  * KHULNA KABORKHANA MORE · HAJI MOHSIN ROAD · SOUTH CENTRAL ROAD · ALTAPOLE LINK
@@ -279,9 +279,10 @@ function createCorridorBank(m) {
   const pitchJunction = mkPitch({ seedVal: 407, centerStripe: null, edgeStripe: null }, -3);
   pitchJunction.map.repeat.set(3.5, 3.5);
 
-  const brickWalkTex = makeRedBrickFootpathTexture(409);
-  const footpathMat = new THREE.MeshStandardMaterial({ map: brickWalkTex, roughness: 0.84, metalness: 0.02 });
-  attachDerivedPBRMaps(footpathMat, brickWalkTex, { strength: 2.2, roughBase: 0.84, normalScale: 0.66 });
+  const brickWalkTex = createHexPaverSidewalkTex(8);
+  brickWalkTex.repeat.set(2.0, 2.0);
+  const footpathMat = new THREE.MeshStandardMaterial({ map: brickWalkTex, roughness: 0.80, metalness: 0.02, envMapIntensity: 0.45 });
+  attachDerivedPBRMaps(footpathMat, brickWalkTex, { strength: 2.1, roughBase: 0.80, normalScale: 0.62 });
 
   const curbYB = makeCurbStripeTexture('#facc15', '#18181b');
   curbYB.repeat.set(6, 1);
@@ -572,7 +573,7 @@ function addSidewalkAlongPolyline(staticG, bank, phys, pts, roadHalfW, sideSign,
 
 function addZebraCrosswalk(parent, bank, cx, cz, yaw, roadWidth = 7.6) {
   const grp = new THREE.Group();
-  grp.position.set(cx, 0.086, cz);
+  grp.position.set(cx, 0.008, cz);
   grp.rotation.y = yaw;
   const count = Math.floor(roadWidth / 0.88);
   const start = -((count - 1) * 0.88) * 0.5;
@@ -930,12 +931,22 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, bank, phys) {
   box(staticG, [24.0, 2.25, 0.42], [cemX, 1.125, cemZ - 6.5], bank.creamWall);
   box(staticG, [24.4, 0.20, 0.54], [cemX, 2.30, cemZ - 6.5], bank.mosqueGreen);
   phys.addOBB(cemX, cemZ - 6.5, 24.0, 0.55, 0, 2.5);
-  // Ornate Cemetery Arch Gate facing Kaborkhana More
+  // Ornate Cemetery Arch Gate facing Kaborkhana More + sloped plaza apron & corner bollards
   for (const ox of [-3.2, 3.2]) {
     box(staticG, [0.95, 4.6, 0.95], [cemX + ox, 2.3, cemZ - 6.5], bank.marbleWhite);
     box(staticG, [1.10, 0.26, 1.10], [cemX + ox, 4.68, cemZ - 6.5], bank.mosqueGreen);
   }
   box(staticG, [7.6, 1.25, 0.85], [cemX, 4.75, cemZ - 6.5], bank.mosqueEmerald);
+  // Paved hex-paver forecourt + gentle sloped concrete ramp connecting Cemetery Gate cleanly to Kaborkhana More road!
+  box(staticG, [24.0, FOOTPATH_H, 4.2], [cemX, FOOTPATH_H * 0.5, cemZ - 8.8], bank.footpath, { castShadow: false, uvScale: 1.8 });
+  phys.addWalkableSlab(cemX, cemZ - 8.8, 24.0, 4.4, 0, FOOTPATH_H);
+  addRotBox(staticG, [4.6, 0.14, 1.25], [cemX, 0.09, cemZ - 11.2], bank.concrete, 0, { castShadow: false });
+  // Decorative corner marble planters & KCC yellow-black bollards along Kaborkhana More corners
+  for (const [pxP, pzP] of [[cemX - 5.2, cemZ - 7.8], [cemX + 5.2, cemZ - 7.8], [13.5, 113.8], [21.0, 117.5]]) {
+    box(staticG, [1.1, 0.52, 1.1], [pxP, FOOTPATH_H + 0.26, pzP], bank.marbleWhite);
+    cylinder(staticG, 0.36, 0.44, 0.65, [pxP, FOOTPATH_H + 0.72, pzP], bank.mosqueEmerald, 8);
+    phys.addCircle(pxP, pzP, 0.62, 1.4);
+  }
   addSignBox(
     dynamicG,
     bank,
@@ -1012,21 +1023,14 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, bank, phys) {
     addDetailedShopBuilding(staticG, dynamicG, bank, phys, b);
   }
 
-  // Streetlamps, Utility Poles with Wires & Parked CNG Auto at Kaborkhana More
+  // Streetlamps along Kaborkhana More -> Alia Madrasah Road (road surface kept 100% clear of fake static CNG props)
   for (const [lx, lz] of [[24, 122], [58, 141], [94, 161], [130, 181], [160, 198]]) {
     addStreetLamp(staticG, dynamicG, bank, phys, lx, lz, kjaYaw);
   }
-  const vBank = {
-    tire: bank.tireBlack, rim: bank.aluminum, darkTrim: bank.steelDark, chrome: bank.aluminum,
-    windshield: bank.glassCurtain, headlight: bank.lampGlow, taillight: bank.flowerRed, amber: bank.flowerGold,
-    cngGreen: bank.mosqueGreen, cngYellow: bank.flowerGold, cngRexine: bank.steelDark,
-    easyTeal: bank.awningBlue, easyCrimson: bank.terracottaWall, easyRoof: bank.whiteWall, plate: bank.flowerGold,
-  };
-  const kabCng = buildCNGAuto(vBank);
-  kabCng.position.set(22.5, 0.05, 121.8);
-  kabCng.rotation.y = kjaYaw;
-  staticG.add(kabCng);
-  phys.addOBB(22.5, 121.8, 1.5, 2.8, kjaYaw, 1.8);
+  // Sloped shop/mosque sidewalk ramps along Khan Jahan Ali Road
+  for (const [rx, rz] of [[15.5, 114.6], [42.0, 133.0], [72.0, 149.8], [104.0, 168.0]]) {
+    addRotBox(staticG, [3.6, 0.14, 1.15], [rx, 0.08, rz], bank.concrete, kjaYaw, { castShadow: false });
+  }
 }
 
 /* ============================================================================
@@ -1049,8 +1053,8 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
     [-7.5, 95.8],
   ];
   addPitchRoadAlongPolyline(staticG, hajiSouthPts, 4.1, bank.pitchRoad, 0.002);
-  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 3.9, 1, { walkWidth: 1.75, curbMat: bank.curbRedWhite });
-  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbRedWhite });
+  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 3.9, 1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
+  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
 
   // 2) North Extension of Haji Mohsin Road (z = -26 -> South Central Road Junction 0, -337)
   const hajiNorthPts = [

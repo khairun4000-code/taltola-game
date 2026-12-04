@@ -4,6 +4,7 @@ import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { decorateCorridorPole } from './khulna-street-props.js';
 import { createTripoFoliageBatcher } from './tripo-median-foliage.js';
+import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
 
 /**
  * SATRASTA MORE (খুলনা সাতরাস্তার মোড় · 7 Rasta More) & FULL 315m KDA AVENUE (N7) — AAA EDITION
@@ -691,8 +692,9 @@ export function buildSatrastaMoreDistrict(parent, m, botanicalFoliage = null) {
   pbrMats.push(asphaltLaneMat);
   const asphaltPlazaMat = asphaltLaneMat;
 
-  // Subtle weathered concrete footpath slabs (ZERO red-white chessboard!)
-  const footpathTex = makeWeatheredConcreteFootpathTex();
+  // Unified Circuit House interlocking hex-paver footpath texture
+  const footpathTex = createHexPaverSidewalkTex(8);
+  footpathTex.repeat.set(2.0, 2.0);
   const footpathMat = new THREE.MeshStandardMaterial({
     map: footpathTex,
     roughness: 0.86,

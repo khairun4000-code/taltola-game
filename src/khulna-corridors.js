@@ -7,6 +7,7 @@ import { decorateCorridorPole, addBigNetaWallPoster } from './khulna-street-prop
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
 import { buildKhanJahanAliBridge, sampleBridgeDeckY } from './khan-jahan-ali-bridge.js';
 import { buildEastRupshaVillage } from './east-rupsha-village.js';
+import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
 
 function seeded(seed = 7731) {
   let s = seed >>> 0;
@@ -713,7 +714,8 @@ function createCorridorBank() {
   const pitchJunctionMat = mkPitchMat('plain', -3);
   pitchJunctionMat.map.repeat.set(3.5, 3.5);
 
-  const redBrickFootpathTex = makeRedBrickFootpathTexture(819);
+  const redBrickFootpathTex = createHexPaverSidewalkTex(8);
+  redBrickFootpathTex.repeat.set(2.0, 2.0);
   const redBrickFootpathMat = new THREE.MeshStandardMaterial({ map: redBrickFootpathTex, roughness: 0.84, metalness: 0.02, envMapIntensity: 0.45 });
   attachDerivedPBRMaps(redBrickFootpathMat, redBrickFootpathTex, { size: 512, strength: 2.6, roughBase: 0.84, normalScale: 0.76 });
 
@@ -1436,10 +1438,10 @@ function buildTaltolaNeighborhoodCorridor(staticG, dynamicG, bank, m, helpers, t
     addBox(staticG, [0.56, 0.09, 1.1], [ox - 2.36, -0.018, oz + zOff], m.concrete);
   }
 
-  // Red-brick footpaths outside the open drains (East leaves gate opening at z=971..979)
-  addBox(staticG, [1.05, 0.10, 35.5], [ox + 3.22, 0.01, oz - 21.25], m.brick, { uvScale: 2.2 });
-  addBox(staticG, [1.05, 0.10, 35.5], [ox + 3.22, 0.01, oz + 21.25], m.brick, { uvScale: 2.2 });
-  addBox(staticG, [1.35, 0.10, 74.0], [ox - 3.35, 0.01, oz], m.brick, { uvScale: 2.2 });
+  // Unified hex-paver footpaths outside the open drains (East leaves gate opening at z=971..979)
+  addBox(staticG, [1.05, 0.10, 35.5], [ox + 3.22, 0.01, oz - 21.25], bank.redBrickFootpath, { uvScale: 2.2 });
+  addBox(staticG, [1.05, 0.10, 35.5], [ox + 3.22, 0.01, oz + 21.25], bank.redBrickFootpath, { uvScale: 2.2 });
+  addBox(staticG, [1.35, 0.10, 74.0], [ox - 3.35, 0.01, oz], bank.redBrickFootpath, { uvScale: 2.2 });
 
   // Green tropical roadside verges, tea-garden lawn & shaded compound plots (stops clear of Bhai Bhai Garage at oz+10.7..21.3)
   addBox(staticG, [9.2, 0.08, 17.25], [ox - 9.0, 0.015, oz + 1.575], m.grass, { castShadow: false, uvScale: 2.6 });
@@ -1798,9 +1800,9 @@ function buildAltapoleLaneCorridor(staticG, dynamicG, bank, m, helpers, treesG =
       }
       const len = Math.hypot(x1 - x0, z1 - z0) + 0.45;
       const yaw = Math.atan2(x1 - x0, z1 - z0);
-      addBox(staticG, [1.75, 0.26, len], [(x0 + x1) * 0.5, 0.13, (z0 + z1) * 0.5], m.brick, { rotY: yaw, uvScale: 2.0 });
+      addBox(staticG, [1.75, 0.22, len], [(x0 + x1) * 0.5, 0.11, (z0 + z1) * 0.5], bank.redBrickFootpath, { rotY: yaw, uvScale: 2.0 });
       const curbOff = -side * 0.86;
-      addBox(staticG, [0.16, 0.28, len], [(x0 + x1) * 0.5 + curbOff, 0.14, (z0 + z1) * 0.5], bank.creamTrim, { rotY: yaw });
+      addBox(staticG, [0.16, 0.235, len], [(x0 + x1) * 0.5 + curbOff, 0.1175, (z0 + z1) * 0.5], bank.creamTrim, { rotY: yaw });
     }
   }
 
@@ -2011,12 +2013,12 @@ function buildAltapoleLaneCorridor(staticG, dynamicG, bank, m, helpers, treesG =
       addBox(staticG, [2.1, 0.004, 1.05], [px, 0.003, alleyZ + ((Math.round(px) % 3) - 1) * 0.55], bank.dampPlinth, { castShadow: false, uvScale: 1.8 });
     }
 
-    // Raised red-brick footpaths & cream curbs along BOTH North (z = -406.3) and South (z = -401.7) edges
+    // Raised hex-paver footpaths & cream curbs along BOTH North (z = -406.3) and South (z = -401.7) edges
     for (const sDir of [-1, 1]) {
       const swZ = alleyZ + sDir * 2.25;
       const curbZ = alleyZ + sDir * 1.64;
-      addBox(staticG, [alleyLen - 1.6, 0.24, 1.28], [alleyCx + 0.9, 0.12, swZ], m.brick, { uvScale: 2.0 });
-      addBox(staticG, [alleyLen - 1.6, 0.26, 0.14], [alleyCx + 0.9, 0.13, curbZ], bank.creamTrim);
+      addBox(staticG, [alleyLen - 1.6, 0.22, 1.28], [alleyCx + 0.9, 0.11, swZ], bank.redBrickFootpath, { uvScale: 2.0 });
+      addBox(staticG, [alleyLen - 1.6, 0.235, 0.14], [alleyCx + 0.9, 0.1175, curbZ], bank.creamTrim);
     }
     // Narrow mossy concrete side drain along North edge
     addBox(staticG, [alleyLen - 1.4, 0.07, 0.34], [alleyCx + 0.8, 0.02, alleyZ - 1.48], drainDarkMat, { castShadow: false });
@@ -2192,10 +2194,10 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
         || (skipSidewalkXRange && mx >= skipSidewalkXRange[0] && mx <= skipSidewalkXRange[1])
       );
       if (!inSkipZone) {
-        // 2) Continuous Red-Brick Footpaths + Cream Concrete Curbs on BOTH sides (micro-staggered so joints never Z-fight)
+        // 2) Continuous Hex-Paver Footpaths + Cream Concrete Curbs on BOTH sides (micro-staggered so joints never Z-fight)
         const swOffset = roadWidth * 0.5 + 0.78;
         const curbOffset = roadWidth * 0.5 + 0.08;
-        const segH = 0.14 + (i % 2) * 0.002;
+        const segH = 0.22 + (i % 2) * 0.002;
         for (const side of [-1, 1]) {
           addBox(
             staticG,

@@ -181,7 +181,7 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
  * Generates 1024x1024 Interlocking Diagonal Red / Cream / Grey Hexagonal Sidewalk Pavers
  * matching Khulna Circuit House & Circuit House Maidan (`gen_hex_pavers` in generate_textures.py)!
  */
-function createHexPaverSidewalkTex(maxAniso = 8) {
+export function createHexPaverSidewalkTex(maxAniso = 8) {
   const W = 512;
   const H = 512;
   const c = document.createElement('canvas');
@@ -602,11 +602,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   const customSidewalkPolylines = [
     [0.0, -337.0, 58.7, -319.5, 16.0],
     [58.7, -319.5, 158.0, -296.0, 16.0],
+    [-716.0, -292.0, -655.0, -254.0, 22.0],
     [-655.0, -254.0, -516.0, -168.0, 22.0],
     [-516.0, -168.0, -384.0, -90.0, 22.0],
+    [-384.0, -90.0, -242.0, 30.0, 22.0],
     [-242.0, 30.0, -182.0, 93.0, 20.0],
     [-182.0, 93.0, -12.0, 107.0, 20.0],
     [-12.0, 107.0, 55.0, 145.0, 20.0],
+    [55.0, 145.0, 172.0, 212.0, 20.0],
   ];
 
   const isInsideCustomSidewalkZone = (x, z) => {
@@ -863,10 +866,26 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     };
   }
 
-  // 5. Build 3D Raised Black-and-Yellow Striped Curbs + 3D Interlocking Hex-Paver Footpaths + Storm Drains!
-  const FOOTPATH_TOP_Y = 0.14;
-  const CURB_TOP_Y = 0.155;
+  // 5. Build 3D Raised Black-and-Yellow Striped Curbs + 3D Interlocking Hex-Paver Footpaths + Driveway Ramps + Storm Drains!
+  const FOOTPATH_TOP_Y = 0.22;
+  const CURB_TOP_Y = 0.235;
   const CURB_W = 0.20;
+
+  const sidewalkRampZones = [];
+  const curbColSegments = [];
+  const curbColGrid = new Map();
+  const curbColCellSize = 24;
+  function registerCurbZone(entry) {
+    if (entry.isRamp) sidewalkRampZones.push(entry);
+    else curbColSegments.push(entry);
+    const gk = `${Math.floor(entry.cx / curbColCellSize)},${Math.floor(entry.cz / curbColCellSize)}`;
+    let arr = curbColGrid.get(gk);
+    if (!arr) {
+      arr = [];
+      curbColGrid.set(gk, arr);
+    }
+    arr.push(entry);
+  }
 
   function build3DSidewalksAndCurbs() {
     const fpPos = [];
@@ -886,6 +905,12 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     const drUv = [];
     const drIdx = [];
     let drBase = 0;
+
+    const rmPos = [];
+    const rmNorm = [];
+    const rmUv = [];
+    const rmIdx = [];
+    let rmBase = 0;
 
     const pushQuad3D = (pArr, nArr, uArr, iArr, base, p0, p1, p2, p3, nx, ny, nz, u0, v0, u1, v1) => {
       pArr.push(
@@ -984,62 +1009,135 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             const cv0 = runDist / 0.96;
             const cv1 = (runDist + stepLen) / 0.96;
 
-            // Ensure outward CCW winding regardless of side = -1 or +1
-            if (side === 1) {
-              // 1) Curb Top Face
-              cbBase = pushQuad3D(
-                cbPos, cbNorm, cbUv, cbIdx, cbBase,
-                [ci0x, CURB_TOP_Y, ci0z], [co0x, CURB_TOP_Y, co0z],
-                [co1x, CURB_TOP_Y, co1z], [ci1x, CURB_TOP_Y, ci1z],
-                0, 1, 0, 0, cv0, 1, cv1
-              );
-              // 2) Curb Road-Facing Vertical Riser
-              cbBase = pushQuad3D(
-                cbPos, cbNorm, cbUv, cbIdx, cbBase,
-                [ci0x, -0.02, ci0z], [ci0x, CURB_TOP_Y, ci0z],
-                [ci1x, CURB_TOP_Y, ci1z], [ci1x, -0.02, ci1z],
-                -outX, 0, -outZ, 0, cv0, 1, cv1
-              );
-              // 3) Hex-Paver Sidewalk Top Face
-              fpBase = pushQuad3D(
-                fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                [co0x, FOOTPATH_TOP_Y, co0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
-                [fo1x, FOOTPATH_TOP_Y, fo1z], [co1x, FOOTPATH_TOP_Y, co1z],
-                0, 1, 0, 0, runDist * 0.42, fpWidth * 0.42, (runDist + stepLen) * 0.42
-              );
-              // 4) Hex-Paver Outer Skirt (prevents floating gap on outer terrain!)
-              fpBase = pushQuad3D(
-                fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                [fo0x, FOOTPATH_TOP_Y, fo0z], [fo0x, -0.08, fo0z],
-                [fo1x, -0.08, fo1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
-                outX, 0, outZ, 0, runDist * 0.42, 0.12, (runDist + stepLen) * 0.42
-              );
+            // Place sloped shop/house entrance driveway ramps periodically along major & secondary avenues (clear of ends)
+            const isDrivewayRamp = r.t <= 2 && stepLen >= 3.2 && s > 0 && s < steps - 1 && (s % 6 === 3);
+            if (isDrivewayRamp) {
+              const rampDepth = Math.min(fpWidth * 0.72, 1.08);
+              const ri0x = sx0 + outX * (roadHalfW + rampDepth);
+              const ri0z = sz0 + outZ * (roadHalfW + rampDepth);
+              const ri1x = sx1 + outX * (roadHalfW + rampDepth);
+              const ri1z = sz1 + outZ * (roadHalfW + rampDepth);
+              if (side === 1) {
+                rmBase = pushQuad3D(
+                  rmPos, rmNorm, rmUv, rmIdx, rmBase,
+                  [ci0x, 0.004, ci0z], [ri0x, FOOTPATH_TOP_Y, ri0z],
+                  [ri1x, FOOTPATH_TOP_Y, ri1z], [ci1x, 0.004, ci1z],
+                  -outX * 0.2, 0.98, -outZ * 0.2, 0, 0, 1, stepLen * 0.5
+                );
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [ri0x, FOOTPATH_TOP_Y, ri0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
+                  [fo1x, FOOTPATH_TOP_Y, fo1z], [ri1x, FOOTPATH_TOP_Y, ri1z],
+                  0, 1, 0, 0, runDist * 0.42, (fpWidth - rampDepth + CURB_W) * 0.42, (runDist + stepLen) * 0.42
+                );
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [fo0x, FOOTPATH_TOP_Y, fo0z], [fo0x, -0.08, fo0z],
+                  [fo1x, -0.08, fo1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
+                  outX, 0, outZ, 0, runDist * 0.42, 0.12, (runDist + stepLen) * 0.42
+                );
+              } else {
+                rmBase = pushQuad3D(
+                  rmPos, rmNorm, rmUv, rmIdx, rmBase,
+                  [ri0x, FOOTPATH_TOP_Y, ri0z], [ci0x, 0.004, ci0z],
+                  [ci1x, 0.004, ci1z], [ri1x, FOOTPATH_TOP_Y, ri1z],
+                  -outX * 0.2, 0.98, -outZ * 0.2, 0, 0, 1, stepLen * 0.5
+                );
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [fo0x, FOOTPATH_TOP_Y, fo0z], [ri0x, FOOTPATH_TOP_Y, ri0z],
+                  [ri1x, FOOTPATH_TOP_Y, ri1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
+                  0, 1, 0, 0, runDist * 0.42, (fpWidth - rampDepth + CURB_W) * 0.42, (runDist + stepLen) * 0.42
+                );
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [fo1x, FOOTPATH_TOP_Y, fo1z], [fo1x, -0.08, fo1z],
+                  [fo0x, -0.08, fo0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
+                  outX, 0, outZ, 0, (runDist + stepLen) * 0.42, 0.12, runDist * 0.42
+                );
+              }
+              registerCurbZone({
+                isRamp: true,
+                cx: mx + outX * (roadHalfW + rampDepth * 0.5),
+                cz: mz + outZ * (roadHalfW + rampDepth * 0.5),
+                roadEdgeX: mx + outX * roadHalfW,
+                roadEdgeZ: mz + outZ * roadHalfW,
+                dirX,
+                dirZ,
+                outX,
+                outZ,
+                halfL: stepLen * 0.5 + 0.08,
+                rampDepth,
+              });
             } else {
-              // Reversed vertex order for side === -1 so face normals stay +Y / outward!
-              cbBase = pushQuad3D(
-                cbPos, cbNorm, cbUv, cbIdx, cbBase,
-                [co0x, CURB_TOP_Y, co0z], [ci0x, CURB_TOP_Y, ci0z],
-                [ci1x, CURB_TOP_Y, ci1z], [co1x, CURB_TOP_Y, co1z],
-                0, 1, 0, 0, cv0, 1, cv1
-              );
-              cbBase = pushQuad3D(
-                cbPos, cbNorm, cbUv, cbIdx, cbBase,
-                [ci1x, -0.02, ci1z], [ci1x, CURB_TOP_Y, ci1z],
-                [ci0x, CURB_TOP_Y, ci0z], [ci0x, -0.02, ci0z],
-                -outX, 0, -outZ, 0, cv1, 1, cv0
-              );
-              fpBase = pushQuad3D(
-                fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                [fo0x, FOOTPATH_TOP_Y, fo0z], [co0x, FOOTPATH_TOP_Y, co0z],
-                [co1x, FOOTPATH_TOP_Y, co1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
-                0, 1, 0, 0, runDist * 0.42, fpWidth * 0.42, (runDist + stepLen) * 0.42
-              );
-              fpBase = pushQuad3D(
-                fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                [fo1x, FOOTPATH_TOP_Y, fo1z], [fo1x, -0.08, fo1z],
-                [fo0x, -0.08, fo0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
-                outX, 0, outZ, 0, (runDist + stepLen) * 0.42, 0.12, runDist * 0.42
-              );
+              // Ensure outward CCW winding regardless of side = -1 or +1
+              if (side === 1) {
+                // 1) Curb Top Face
+                cbBase = pushQuad3D(
+                  cbPos, cbNorm, cbUv, cbIdx, cbBase,
+                  [ci0x, CURB_TOP_Y, ci0z], [co0x, CURB_TOP_Y, co0z],
+                  [co1x, CURB_TOP_Y, co1z], [ci1x, CURB_TOP_Y, ci1z],
+                  0, 1, 0, 0, cv0, 1, cv1
+                );
+                // 2) Curb Road-Facing Vertical Riser
+                cbBase = pushQuad3D(
+                  cbPos, cbNorm, cbUv, cbIdx, cbBase,
+                  [ci0x, -0.02, ci0z], [ci0x, CURB_TOP_Y, ci0z],
+                  [ci1x, CURB_TOP_Y, ci1z], [ci1x, -0.02, ci1z],
+                  -outX, 0, -outZ, 0, cv0, 1, cv1
+                );
+                // 3) Hex-Paver Sidewalk Top Face
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [co0x, FOOTPATH_TOP_Y, co0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
+                  [fo1x, FOOTPATH_TOP_Y, fo1z], [co1x, FOOTPATH_TOP_Y, co1z],
+                  0, 1, 0, 0, runDist * 0.42, fpWidth * 0.42, (runDist + stepLen) * 0.42
+                );
+                // 4) Hex-Paver Outer Skirt (prevents floating gap on outer terrain!)
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [fo0x, FOOTPATH_TOP_Y, fo0z], [fo0x, -0.08, fo0z],
+                  [fo1x, -0.08, fo1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
+                  outX, 0, outZ, 0, runDist * 0.42, 0.12, (runDist + stepLen) * 0.42
+                );
+              } else {
+                // Reversed vertex order for side === -1 so face normals stay +Y / outward!
+                cbBase = pushQuad3D(
+                  cbPos, cbNorm, cbUv, cbIdx, cbBase,
+                  [co0x, CURB_TOP_Y, co0z], [ci0x, CURB_TOP_Y, ci0z],
+                  [ci1x, CURB_TOP_Y, ci1z], [co1x, CURB_TOP_Y, co1z],
+                  0, 1, 0, 0, cv0, 1, cv1
+                );
+                cbBase = pushQuad3D(
+                  cbPos, cbNorm, cbUv, cbIdx, cbBase,
+                  [ci1x, -0.02, ci1z], [ci1x, CURB_TOP_Y, ci1z],
+                  [ci0x, CURB_TOP_Y, ci0z], [ci0x, -0.02, ci0z],
+                  -outX, 0, -outZ, 0, cv1, 1, cv0
+                );
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [fo0x, FOOTPATH_TOP_Y, fo0z], [co0x, FOOTPATH_TOP_Y, co0z],
+                  [co1x, FOOTPATH_TOP_Y, co1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
+                  0, 1, 0, 0, runDist * 0.42, fpWidth * 0.42, (runDist + stepLen) * 0.42
+                );
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [fo1x, FOOTPATH_TOP_Y, fo1z], [fo1x, -0.08, fo1z],
+                  [fo0x, -0.08, fo0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
+                  outX, 0, outZ, 0, (runDist + stepLen) * 0.42, 0.12, runDist * 0.42
+                );
+              }
+              registerCurbZone({
+                isRamp: false,
+                cx: mx + outX * (roadHalfW + CURB_W * 0.5),
+                cz: mz + outZ * (roadHalfW + CURB_W * 0.5),
+                dirX,
+                dirZ,
+                outX,
+                outZ,
+                halfL: stepLen * 0.5 + 0.04,
+                halfW: CURB_W * 0.5 + 0.04,
+              });
             }
 
             // Embedded Cast-Iron Storm-Drain Grate every ~16m on major avenues (r.t <= 2)
@@ -1080,6 +1178,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       footpathGeo: buildBuf(fpPos, fpNorm, fpUv, fpIdx),
       curbGeo: buildBuf(cbPos, cbNorm, cbUv, cbIdx),
       drainGeo: buildBuf(drPos, drNorm, drUv, drIdx),
+      rampGeo: buildBuf(rmPos, rmNorm, rmUv, rmIdx),
     };
   }
 
@@ -1530,7 +1629,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   const midGeo = buildRibbonRoadGeo((r) => r.t === 2 || r.t === 3, 0.0, 11.0);
   const laneGeo = buildRibbonRoadGeo((r) => r.t >= 4, -0.001, 9.0);
   const { apronGeo, zebraGeo } = buildIntersectionsAndCrosswalks();
-  const { footpathGeo, curbGeo, drainGeo } = build3DSidewalksAndCurbs();
+  const { footpathGeo, curbGeo, drainGeo, rampGeo } = build3DSidewalksAndCurbs();
+  const rampApronMat = new THREE.MeshStandardMaterial({
+    color: 0x9aa0a6,
+    roughness: 0.86,
+    metalness: 0.04,
+    envMap: envTex,
+    envMapIntensity: 0.35,
+  });
   const {
     medCurbGeo, brickMedGeo, medGreenGeo, medPoleGeo, medLampGeo, bollardGeo,
     expressMedianTransforms, expressOuterGrassTransforms, expressMedianBoxes, medianColGrid, medianCellSize,
@@ -1630,6 +1736,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     [zebraGeo, zebraMat, false],
     [footpathGeo, hexPaverMat, false],
     [curbGeo, curbStripedMat, false],
+    [rampGeo, rampApronMat, false],
     [drainGeo, drainGrateMat, false],
     [medCurbGeo, curbStripedMat, false],
     [brickMedGeo, brickMedianMat, false],
@@ -1686,6 +1793,39 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     return hit;
   }
 
+  // Solid raised-curb collision for 4-wheelers:
+  // - Cars, SUVs, trucks, buses & CNGs cannot climb 22cm curbs except through sloped driveway ramps!
+  // - Motorcycles, bicycles & walking pedestrians CAN climb onto sidewalks freely.
+  function applyCurbCollisions(pos, radius, footY = 0, isVehicle = false, isTwoWheeler = false) {
+    if (!pos || !isVehicle || isTwoWheeler || footY >= 0.15 || curbColSegments.length === 0) return false;
+    const gx = Math.floor(pos.x / curbColCellSize);
+    const gz = Math.floor(pos.z / curbColCellSize);
+    let hit = false;
+    for (let dxC = -1; dxC <= 1; dxC++) {
+      for (let dzC = -1; dzC <= 1; dzC++) {
+        const list = curbColGrid.get(`${gx + dxC},${gz + dzC}`);
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          const s = list[i];
+          if (s.isRamp) continue;
+          const dx = pos.x - s.cx;
+          const dz = pos.z - s.cz;
+          const along = dx * s.dirX + dz * s.dirZ;
+          if (Math.abs(along) > s.halfL) continue;
+          const across = dx * s.outX + dz * s.outZ;
+          const minAcross = -(s.halfW + radius);
+          if (across > minAcross && across < s.halfW + 0.35) {
+            const pushBack = across - minAcross;
+            pos.x -= s.outX * pushBack;
+            pos.z -= s.outZ * pushBack;
+            hit = true;
+          }
+        }
+      }
+    }
+    return hit;
+  }
+
   // Fast O(1) spatial footpath ground height query so walking & driving onto citywide hex-paver sidewalks feels 100% physical!
   function getGroundHeight(pos) {
     if (!pos) return 0;
@@ -1712,6 +1852,30 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       }
     }
     if (isInsideCustomSidewalkZone(px, pz)) return 0;
+
+    // Smoothly interpolate sloped driveway/shop entrance ramps so feet & wheels never float or snap
+    if (sidewalkRampZones.length > 0) {
+      const gxR = Math.floor(px / curbColCellSize);
+      const gzR = Math.floor(pz / curbColCellSize);
+      for (let dxC = -1; dxC <= 1; dxC++) {
+        for (let dzC = -1; dzC <= 1; dzC++) {
+          const listR = curbColGrid.get(`${gxR + dxC},${gzR + dzC}`);
+          if (!listR) continue;
+          for (let i = 0; i < listR.length; i++) {
+            const r = listR[i];
+            if (!r.isRamp) continue;
+            const dx = px - r.roadEdgeX;
+            const dz = pz - r.roadEdgeZ;
+            const along = dx * r.dirX + dz * r.dirZ;
+            if (Math.abs(along) > r.halfL) continue;
+            const dIn = dx * r.outX + dz * r.outZ;
+            if (dIn >= 0 && dIn <= r.rampDepth) {
+              return (dIn / r.rampDepth) * FOOTPATH_TOP_Y;
+            }
+          }
+        }
+      }
+    }
 
     const gx = Math.floor(px / cellSize);
     const gz = Math.floor(pz / cellSize);
@@ -1755,7 +1919,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     function setQualityMode(qualityMode = 'high', softwareFast = false) {
     const isLow = qualityMode === 'low';
     const nextEnv = isLow ? null : (skySystem?.getEnvTexture?.() || null);
-    for (const m of [roadExpressMat, roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat, ...bypassModularMats]) {
+    for (const m of [roadExpressMat, roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, rampApronMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat, ...bypassModularMats]) {
       if (m.envMap !== nextEnv) {
         m.envMap = nextEnv;
         m.needsUpdate = true;
@@ -1778,7 +1942,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
   function setEnvironmentMap(envTex = null) {
     const nextEnv = envTex || null;
-    for (const m of [roadExpressMat, roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat, ...bypassModularMats]) {
+    for (const m of [roadExpressMat, roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, rampApronMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat, ...bypassModularMats]) {
       if (m.envMap !== nextEnv) {
         m.envMap = nextEnv;
         m.needsUpdate = true;
@@ -1789,6 +1953,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   return {
     getGroundHeight,
     applyMedianCollisions,
+    applyCurbCollisions,
     setQualityMode,
     setEnvironmentMap,
     setNightFactor,
