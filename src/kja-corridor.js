@@ -47,9 +47,8 @@ const BABUKHAN_TO_KABORKHANA_PTS = [
   [-160.0, 95.4],
   [-110.0, 99.0],
   [-50.6, 101.8],
-  [-24.3, 103.5],
-  [-10.6, 107.7],
-  [49.3, 142.0],
+  [-26.0, 106.2],
+  [-9.9, 111.2],
 ];
 
 const HAJI_MOHSIN_LINK_PTS = [
@@ -1217,59 +1216,7 @@ function buildKaborkhanaMoreLandmark(staticG, dynamicG, bank, colliders) {
     8.6,
     1.75,
   );
-
-  // Tootpara Central Graveyard (টুটপাড়া কেন্দ্রীয় কবরখানা) Front Compound Wall & Arched Gate
-  const wallZ = 114.6;
-  const gateX = -24.5;
-  for (const [x0, x1] of [[-40.0, gateX - 2.6], [gateX + 2.6, -11.5]]) {
-    const len = x1 - x0;
-    const midX = (x0 + x1) * 0.5;
-    box(staticG, [len, 1.55, 0.34], [midX, 0.78, wallZ], bank.whitePlaster, { castShadow: false });
-    box(staticG, [len + 0.1, 0.16, 0.44], [midX, 1.62, wallZ], bank.emeraldDark, { castShadow: false });
-    box(staticG, [len, 0.06, 0.08], [midX, 2.25, wallZ], bank.steelDark, { castShadow: false });
-    for (let px = x0 + 0.6; px <= x1 - 0.4; px += 1.6) {
-      box(staticG, [0.05, 0.65, 0.05], [px, 1.94, wallZ], bank.steelDark, { castShadow: false });
-    }
-    colliders.push({ minX: x0, maxX: x1, minZ: wallZ - 0.35, maxZ: wallZ + 0.35 });
-  }
-  for (const dx of [-2.45, 2.45]) {
-    box(staticG, [0.85, 4.4, 0.85], [gateX + dx, 2.2, wallZ], bank.whitePlaster);
-    box(staticG, [0.98, 0.28, 0.98], [gateX + dx, 4.48, wallZ], bank.emeraldDark);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), bank.goldMat);
-    dome.position.set(gateX + dx, 4.82, wallZ);
-    staticG.add(dome);
-    colliders.push({ x: gateX + dx, z: wallZ, r: 0.65 });
-  }
-  box(staticG, [5.8, 1.15, 0.68], [gateX, 4.55, wallZ], bank.emeraldDark);
-  box(staticG, [6.0, 0.18, 0.76], [gateX, 5.18, wallZ], bank.goldMat);
-  addSignBox(
-    dynamicG,
-    bank,
-    {
-      title: 'টুটপাড়া কেন্দ্রীয় কবরখানা',
-      subtitle: 'TOOTPARA CENTRAL GRAVEYARD · KABORKHANA MORE, KHULNA',
-      bg: '#064e3b',
-      fg: '#ffffff',
-      accent: '#fde047',
-      border: '#fde047',
-    },
-    [gateX, 4.55, wallZ - 0.40],
-    Math.PI,
-    5.2,
-    0.96,
-  );
-  box(staticG, [29.0, 0.06, 18.0], [-25.5, 0.02, wallZ + 9.4], bank.emeraldMat, { castShadow: false });
-  for (const [tx, tz] of [[-35.0, wallZ + 5.5], [-16.0, wallZ + 6.0], [-29.0, wallZ + 12.5], [-20.0, wallZ + 13.0]]) {
-    if (kjaBotanicalFoliage) {
-      kjaBotanicalFoliage.addShadeTree(tx, 0, tz, 0.78, Math.abs(tx + tz), { withBushes: true });
-      continue;
-    }
-    cylinder(staticG, 0.24, 0.36, 3.6, [tx, 1.8, tz], bank.trunk, 6);
-    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4, 0), bank.foliage);
-    crown.position.set(tx, 4.4, tz);
-    crown.castShadow = false;
-    staticG.add(crown);
-  }
+  // (Graveyard front wall & arched gate are built cleanly south of the 3-way T-junction footpath in haji-kaborkhana-corridor.js)
 }
 
 function pointToSegmentDistSq(px, pz, x0, z0, x1, z1) {
@@ -1459,16 +1406,13 @@ export function buildKjaCorridorDistrict(parent, m, botanicalFoliage = null) {
     const clearance = [
       [-159.0, 95.5, 8.0],
       [-50.6, 101.8, 14.5], // Tutpara Main Rd fork
-      [-25.0, 118.0, 17.5], // Tootpara Central Graveyard compound (south side)
-      [-13.0, 106.5, 16.0], // Kaborkhana More / Haji Mohsin Rd junction
-      [49.3, 142.0, 14.0],
+      [-25.0, 122.0, 15.0], // Tootpara Central Graveyard compound (south side)
+      [-9.9, 111.2, 17.5],  // Kaborkhana More 3-way T-junction (West KJA + North Haji Mohsin + SE KJA)
     ];
     addPitchRoadAlongPolyline(s.staticG, BABUKHAN_TO_KABORKHANA_PTS, 6.0, bank.pitchHighway, 0.002);
-    addPitchRoadAlongPolyline(s.staticG, HAJI_MOHSIN_LINK_PTS, 3.4, bank.pitchSideRoad, 0.001);
     addPitchRoadAlongPolyline(s.staticG, TUTPARA_LINK_PTS, 3.4, bank.pitchSideRoad, 0.001);
 
     addPitchJunctionDisc(s.staticG, -50.6, 101.8, 10.5, bank.pitchJunction, 0.003);
-    addPitchJunctionDisc(s.staticG, -13.0, 106.5, 13.5, bank.pitchJunction, 0.003);
 
     addFootpathsAlongPolyline(s.staticG, bank, BABUKHAN_TO_KABORKHANA_PTS, 6.0, 1.85, clearance, s.footpathZones);
     addMedianPolesAndLamps(s.staticG, s.dynamicG, bank, BABUKHAN_TO_KABORKHANA_PTS, clearance, s.colliders, { lampSpacing: 36, withMedian: false });
@@ -1477,10 +1421,8 @@ export function buildKjaCorridorDistrict(parent, m, botanicalFoliage = null) {
 
     buildKaborkhanaMoreLandmark(s.staticG, s.dynamicG, bank, s.colliders);
 
-    addZebraCrosswalk(s.staticG, bank, -34.0, 102.8, Math.atan2(26.3, 1.7), 10.4, 2.5);
-    addZebraCrosswalk(s.staticG, bank, -9.2, 93.0, Math.atan2(-2.8, -24.2), 6.2, 2.2);
     addSpeedBreaker(s.staticG, bank, -68.0, 101.0, Math.atan2(59.4, 2.8), 11.2);
-    addPassengerWaitingShed(s.staticG, bank, -34.0, 95.0, Math.PI * 0.5, s.colliders);
+    addPassengerWaitingShed(s.staticG, bank, -36.0, 96.2, Math.PI * 0.5, s.colliders);
   }
 
   // Batch BOTH staticG and dynamicG per slice -> collapses hundreds of meshes into ~16 draw calls per slice!

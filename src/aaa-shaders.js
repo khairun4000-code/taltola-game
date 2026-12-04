@@ -1330,22 +1330,28 @@ export function createSunFlareSystem(skySharedUniforms) {
     return { mesh, mat, baseColor: new THREE.Color(colorHex), baseOpacity };
   }
 
-  // GTA-VI calibrated optical flare layers: smooth subtle warm glow + fine aperture rays + soft faint lens ghosts
-  const layerCore = makeFlareLayer(texGlow, 0xfff1d0, 0.56);
-  const layerStar = makeFlareLayer(texStarburst, 0xffe4b8, 0.34);
-  const layerStreak = makeFlareLayer(texAnamorphic, 0xffdfb0, 0.28);
-  const layerHalo = makeFlareLayer(texSpectralHalo, 0xfff0d8, 0.14);
+  // GTA-VI calibrated optical scatter layers: restrained warm golden Mie haze + delicate optical glint (never blinding)
+  const layerCore = makeFlareLayer(texGlow, 0xfff0cc, 0.34);
+  const layerStar = makeFlareLayer(texStarburst, 0xffdca8, 0.11);
+  const layerStreak = makeFlareLayer(texAnamorphic, 0xffd79e, 0.14);
+  const layerHalo = makeFlareLayer(texGlow, 0xffbd75, 0.20);
 
   const ghosts = [
-    { ...makeFlareLayer(texHexGhost, 0x7cebd8, 0.11), axisT: -0.32, size: 0.20 },
-    { ...makeFlareLayer(texGlow, 0xffc070, 0.16), axisT: -0.64, size: 0.11 },
-    { ...makeFlareLayer(texHexGhost, 0x8cc2ff, 0.09), axisT: -1.04, size: 0.28 },
+    { ...makeFlareLayer(texHexGhost, 0xffd9a0, 0.048), axisT: -0.34, size: 0.16 },
+    { ...makeFlareLayer(texGlow, 0xffb86b, 0.055), axisT: -0.72, size: 0.10 },
   ];
 
   const _sunWorldPos = new THREE.Vector3();
   const _sunNDC = new THREE.Vector3();
   const _camFwd = new THREE.Vector3();
   const _sunDirCopy = new THREE.Vector3();
+  const _rayDir = new THREE.Vector3();
+  const _sunRight = new THREE.Vector3();
+  const _sunUp = new THREE.Vector3();
+  const _worldUp = new THREE.Vector3(0, 1, 0);
+  const _tmpBox = new THREE.Box3();
+  const _tmpCenter = new THREE.Vector3();
+  const _tmpSize = new THREE.Vector3();
   const _raycaster = new THREE.Raycaster();
   const _colWork = new THREE.Color();
 
@@ -1358,44 +1364,63 @@ export function createSunFlareSystem(skySharedUniforms) {
   let smoothIntensity = 0.0;
   let isVisible = false;
 
+  function getCachedWorldBox(obj) {
+    if (!obj.geometry) return null;
+    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+    const bb = obj.geometry.boundingBox;
+    if (!bb) return null;
+    if (obj.matrixAutoUpdate === false && obj.userData._sunOccBox) {
+      return obj.userData._sunOccBox;
+    }
+    const wb = obj.userData._sunOccBox || new THREE.Box3();
+    wb.copy(bb).applyMatrix4(obj.matrixWorld);
+    if (obj.matrixAutoUpdate === false) obj.userData._sunOccBox = wb;
+    return wb;
+  }
+
   function rebuildOccludersIfNeeded(nowPerf, camPos, occluderRoots) {
     if (!occluderRoots || !occluderRoots.length) return;
-    if (nowPerf - lastOccluderBuildAt < 650 && camPos.distanceToSquared(lastOccluderCamPos) < 400) {
+    if (nowPerf - lastOccluderBuildAt < 500 && camPos.distanceToSquared(lastOccluderCamPos) < 225) {
       return;
     }
     lastOccluderBuildAt = nowPerf;
     lastOccluderCamPos.copy(camPos);
     const list = [];
-    const skipNameRe = /road|asphalt|ground|terrain|floor|base|slab|water|river|grass|curb|marking|wire|sky|foliage|leaf|leaves|shadow|pad/i;
+    const skipNameRe = /road|asphalt|ground|terrain|floor|base|slab|water|river|grass|curb|marking|wire|sky|leaf|leaves|shadow|pad|lawn|paver|carpet|tile/i;
     const stack = [];
     for (let r = 0; r < occluderRoots.length; r++) {
       const root = occluderRoots[r];
       if (root && root.visible) stack.push(root);
     }
-    while (stack.length > 0 && list.length < 180) {
+    while (stack.length > 0 && list.length < 220) {
       const obj = stack.pop();
       if (!obj || !obj.visible) continue;
       if (obj.name && skipNameRe.test(obj.name)) continue;
-      if (obj.isMesh && !obj.isInstancedMesh && obj.geometry) {
+      if (obj.isMesh && obj.geometry) {
         const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
         if (mat && mat.transparent && (mat.opacity ?? 1) < 0.72) continue;
-        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
-        const bb = obj.geometry.boundingBox;
-        if (bb) {
-          const sxB = bb.max.x - bb.min.x;
-          const syB = bb.max.y - bb.min.y;
-          const szB = bb.max.z - bb.min.z;
-          // Only tall solid vertical structural meshes (walls/towers/columns <= 85m span, never flat terrain sheets)
-          if (syB >= 2.2 && sxB < 85 && szB < 85) {
-            obj.getWorldPosition(_sunWorldPos);
-            const worldTopY = _sunWorldPos.y + bb.max.y;
-            if (worldTopY >= camPos.y + 0.8) {
-              const dx = _sunWorldPos.x - camPos.x;
-              const dz = _sunWorldPos.z - camPos.z;
-              const maxR = 115 + Math.max(sxB, szB) * 0.5;
-              if (dx * dx + dz * dz <= maxR * maxR) {
-                list.push(obj);
-              }
+        // Skip leaf cards / foliage alphaCutout meshes so solid walls/buildings cleanly handle occlusion at 60fps
+        if (mat && mat.name && /leafcard|foliage/i.test(mat.name)) continue;
+        const wb = obj.isInstancedMesh
+          ? (() => {
+            if (!obj.boundingBox) obj.computeBoundingBox();
+            return obj.boundingBox ? _tmpBox.copy(obj.boundingBox).applyMatrix4(obj.matrixWorld) : null;
+          })()
+          : getCachedWorldBox(obj);
+        if (wb) {
+          wb.getSize(_tmpSize);
+          // Require solid vertical structure (>= 2.1m tall) whose world top can rise above camera horizon
+          if (_tmpSize.y >= 2.1 && wb.max.y >= camPos.y + 0.25 && _tmpSize.x < 500 && _tmpSize.z < 500) {
+            wb.getCenter(_tmpCenter);
+            const dx = _tmpCenter.x - camPos.x;
+            const dy = _tmpCenter.y - camPos.y;
+            const dz = _tmpCenter.z - camPos.z;
+            const halfDiag = 0.5 * Math.hypot(_tmpSize.x, _tmpSize.y, _tmpSize.z);
+            const distSqToCam = wb.distanceToPoint(camPos);
+            const projAlongSun = dx * _sunDirCopy.x + dy * _sunDirCopy.y + dz * _sunDirCopy.z;
+            // Only keep objects within 195m AND ahead/beside in the sunward hemisphere!
+            if (distSqToCam <= 195 && projAlongSun > -halfDiag - 10) {
+              list.push({ obj, box: wb.clone() });
             }
           }
         }
@@ -1408,6 +1433,45 @@ export function createSunFlareSystem(skySharedUniforms) {
       }
     }
     occlusionList = list;
+  }
+
+  function probeSunVisibility(camPos) {
+    if (!occlusionList.length) return 1.0;
+    _sunRight.crossVectors(_sunDirCopy, _worldUp);
+    if (_sunRight.lengthSq() < 1e-4) _sunRight.set(1, 0, 0);
+    _sunRight.normalize();
+    _sunUp.crossVectors(_sunRight, _sunDirCopy).normalize();
+
+    const offsets = [
+      [0, 0, 0.36],
+      [0.016, 0, 0.16],
+      [-0.016, 0, 0.16],
+      [0, 0.016, 0.16],
+      [0, -0.016, 0.16],
+    ];
+    let visWeight = 0.0;
+    const candidates = [];
+    _raycaster.set(camPos, _sunDirCopy);
+    _raycaster.near = 0.65;
+    _raycaster.far = 210;
+    for (let k = 0; k < occlusionList.length; k++) {
+      const entry = occlusionList[k];
+      if (_raycaster.ray.intersectsBox(entry.box)) {
+        candidates.push(entry.obj);
+      }
+    }
+    if (!candidates.length) return 1.0;
+
+    for (let p = 0; p < offsets.length; p++) {
+      const [ox, oy, w] = offsets[p];
+      _rayDir.copy(_sunDirCopy).addScaledVector(_sunRight, ox).addScaledVector(_sunUp, oy).normalize();
+      _raycaster.set(camPos, _rayDir);
+      _raycaster.near = 0.65;
+      _raycaster.far = 210;
+      const hits = _raycaster.intersectObjects(candidates, false);
+      if (hits.length === 0) visWeight += w;
+    }
+    return visWeight;
   }
 
   return {
@@ -1435,7 +1499,7 @@ export function createSunFlareSystem(skySharedUniforms) {
 
       camera.getWorldDirection(_camFwd);
       const sunLookCos = _camFwd.dot(_sunDirCopy);
-      if (sunLookCos <= 0.18) {
+      if (sunLookCos <= 0.14) {
         smoothIntensity = Math.max(0, smoothIntensity - dt * 10);
         isVisible = smoothIntensity > 0.005;
         return;
@@ -1452,30 +1516,21 @@ export function createSunFlareSystem(skySharedUniforms) {
       const sx = _sunNDC.x * aspect;
       const sy = _sunNDC.y;
       const edgeDist = Math.max(Math.abs(_sunNDC.x), Math.abs(_sunNDC.y));
-      // Smooth wide falloff up to 1.85 NDC so top-edge golden solar bloom shows subtly while driving toward sun!
-      const edgeFade = 1.0 - THREE.MathUtils.smoothstep(edgeDist, 0.92, 1.85);
-      const onScreenFade = 1.0 - THREE.MathUtils.smoothstep(edgeDist, 0.78, 1.15);
+      // GTA VI warm solar wrap halo near top edge + full occlusion when stepping into building shadow
+      const edgeFade = 1.0 - THREE.MathUtils.smoothstep(edgeDist, 0.88, 1.75);
+      const onScreenFade = 1.0 - THREE.MathUtils.smoothstep(edgeDist, 0.72, 1.12);
       const horizonFade = THREE.MathUtils.smoothstep(_sunDirCopy.y, -0.01, 0.14);
 
-      // Throttled lightweight occlusion raycast (max ~12Hz, zero impact on 60 FPS)
       const nowPerf = performance.now();
-      if (edgeFade > 0.01 && nowPerf - lastRaycastAt > 85) {
+      if (edgeFade > 0.01 && nowPerf - lastRaycastAt > 65) {
         lastRaycastAt = nowPerf;
         rebuildOccludersIfNeeded(nowPerf, camera.position, occluderRoots);
-        if (occlusionList.length > 0) {
-          _raycaster.set(camera.position, _sunDirCopy);
-          _raycaster.near = 0.75;
-          _raycaster.far = 120;
-          const hits = _raycaster.intersectObjects(occlusionList, false);
-          targetOcclusionVis = hits.length > 0 ? 0.0 : 1.0;
-        } else {
-          targetOcclusionVis = 1.0;
-        }
+        targetOcclusionVis = probeSunVisibility(camera.position);
       }
-      smoothOcclusionVis += (targetOcclusionVis - smoothOcclusionVis) * Math.min(1, dt * 14.0);
+      smoothOcclusionVis += (targetOcclusionVis - smoothOcclusionVis) * Math.min(1, dt * 15.0);
 
-      const centerFocus = Math.pow(Math.max(0, sunLookCos), 2.4);
-      const targetInt = dayVis * edgeFade * horizonFade * smoothOcclusionVis * (0.28 + centerFocus * 0.72);
+      const centerFocus = Math.pow(Math.max(0, sunLookCos), 2.2);
+      const targetInt = dayVis * edgeFade * horizonFade * smoothOcclusionVis * (0.24 + centerFocus * 0.76);
       smoothIntensity += (targetInt - smoothIntensity) * Math.min(1, dt * 14.0);
       isVisible = smoothIntensity > 0.004;
       if (!isVisible) return;
@@ -1487,44 +1542,45 @@ export function createSunFlareSystem(skySharedUniforms) {
         _colWork.setHex(0xfff0d2);
       }
 
-      // 1. Subtle GTA-VI silky warm solar bloom core (remains gently visible near top edge while looking toward sun)
-      const coreScale = 1.15 + centerFocus * 0.75;
+      // 1. Subtle GTA-VI silky warm solar bloom core
+      const coreScale = 0.92 + centerFocus * 0.58;
       layerCore.mesh.position.set(sx, sy, 0);
       layerCore.mesh.scale.set(coreScale, coreScale, 1);
       layerCore.mat.color.copy(_colWork).lerp(layerCore.baseColor, 0.45);
       layerCore.mat.opacity = layerCore.baseOpacity * smoothIntensity;
 
-      // 2. Delicate 6/12-blade rotating camera aperture starburst (only when sun approaches frame)
-      const starScale = 0.85 + centerFocus * 0.65;
+      // 2. Very soft subtle aperture micro-rays (only when looking cleanly toward sun disc)
+      const starScale = 0.62 + centerFocus * 0.48;
       layerStar.mesh.position.set(sx, sy, 0.1);
       layerStar.mesh.scale.set(starScale, starScale, 1);
-      layerStar.mesh.rotation.z = (_camFwd.x - _camFwd.z) * 0.35;
+      layerStar.mesh.rotation.z = (_camFwd.x - _camFwd.z) * 0.25;
       layerStar.mat.color.copy(_colWork).lerp(layerStar.baseColor, 0.4);
-      layerStar.mat.opacity = layerStar.baseOpacity * smoothIntensity * onScreenFade * (0.45 + centerFocus * 0.55);
+      layerStar.mat.opacity = layerStar.baseOpacity * smoothIntensity * onScreenFade * (0.35 + centerFocus * 0.65);
 
-      // 3. Sleek cinema Anamorphic Horizontal Streak (very subtle warm light ribbon)
-      const streakW = (1.9 + centerFocus * 1.4) * Math.min(aspect, 2.2);
-      const streakH = 0.068 + centerFocus * 0.032;
+      // 3. Delicate hairline anamorphic warm sheen
+      const streakW = (1.5 + centerFocus * 1.0) * Math.min(aspect, 2.2);
+      const streakH = 0.042 + centerFocus * 0.020;
       layerStreak.mesh.position.set(sx, sy, 0.2);
       layerStreak.mesh.scale.set(streakW, streakH, 1);
       layerStreak.mat.color.copy(_colWork).lerp(layerStreak.baseColor, 0.35);
-      layerStreak.mat.opacity = layerStreak.baseOpacity * smoothIntensity * onScreenFade * (0.35 + centerFocus * 0.65);
+      layerStreak.mat.opacity = layerStreak.baseOpacity * smoothIntensity * onScreenFade * (0.30 + centerFocus * 0.70);
 
-      // 4. Faint iridescent optical halo around sun
-      const haloScale = 0.92 + centerFocus * 0.40;
+      // 4. Wide soft atmospheric golden scatter haze wrapping gently past building edges!
+      const haloScale = 1.65 + centerFocus * 0.85;
       layerHalo.mesh.position.set(sx, sy, 0.25);
       layerHalo.mesh.scale.set(haloScale, haloScale, 1);
-      layerHalo.mat.opacity = layerHalo.baseOpacity * smoothIntensity * onScreenFade * centerFocus;
+      layerHalo.mat.color.copy(_colWork).lerp(layerHalo.baseColor, 0.6);
+      layerHalo.mat.opacity = layerHalo.baseOpacity * smoothIntensity * (0.45 + centerFocus * 0.55);
 
-      // 5. Three very faint multi-coated lens ghosts mirrored along sun -> screen center axis
+      // 5. Two very restrained warm-amber lens ghosts
       for (let i = 0; i < ghosts.length; i++) {
         const g = ghosts[i];
         g.mesh.position.set(sx * g.axisT, sy * g.axisT, 0.3 + i * 0.05);
-        const gs = g.size * (0.90 + centerFocus * 0.32);
+        const gs = g.size * (0.88 + centerFocus * 0.28);
         g.mesh.scale.set(gs, gs, 1);
-        g.mesh.rotation.z = i * 0.45 + (_camFwd.x * 0.22);
-        g.mat.color.copy(g.baseColor).lerp(_colWork, 0.22);
-        g.mat.opacity = g.baseOpacity * smoothIntensity * onScreenFade * (0.35 + centerFocus * 0.65);
+        g.mesh.rotation.z = i * 0.45 + (_camFwd.x * 0.20);
+        g.mat.color.copy(g.baseColor).lerp(_colWork, 0.35);
+        g.mat.opacity = g.baseOpacity * smoothIntensity * onScreenFade * centerFocus;
       }
     },
     render(renderer) {

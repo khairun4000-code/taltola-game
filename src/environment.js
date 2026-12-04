@@ -408,11 +408,11 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
   botanicalFoliage.addNorfolkPine(-342, 0, -848, 0.72, 401);
   botanicalFoliage.addNorfolkPine(-286, 0, -848, 0.70, 402);
 
-  // PTI More District
+  // PTI More District (strictly outside 16.8m junction circle & all road carriageways!)
   registerBotanicalZone(
-    [[-290, -45, 11.8, 173], [-318, -44, 12.4, 177], [-279, -68, 12.1, 181]],
-    [[-295, -75, 9.4, 281], [-322, -62, 9.0, 295], [-274, -40, 9.0, 299], [-322, -24, 9.2, 303]],
-    [[-288, -56, 0.54, 351], [-316, -54, 0.54, 352], [-298, -36, 0.52, 353]]
+    [[-276, -54, 11.8, 173], [-329, -38, 12.4, 177], [-279, -72, 12.1, 181]],
+    [[-287, -78, 9.4, 281], [-326, -66, 9.0, 295], [-272, -38, 9.0, 299], [-326, -22, 9.2, 303]],
+    [[-283, -64, 0.54, 351], [-324, -58, 0.54, 352], [-282, -26, 0.52, 353]]
   );
 
   // Rupsha Strand Rd & Ferry Terminal District
@@ -429,11 +429,11 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
     [[-862, -765, 0.54, 371], [-848, -765, 0.54, 372], [-896, -1046, 0.58, 373], [-874, -1046, 0.58, 374], [-814, -485, 0.55, 375]]
   );
 
-  // Rupsha Expressway, Zero Point, Khulna University (Varsity), Gollamari & Sonadanga
+  // Rupsha Expressway, Zero Point, Gollamari & Sonadanga (kept strictly clear of road carriageways & compact KU Gate driveways!)
   registerBotanicalZone(
-    [[-1140, 774, 11.8, 201], [-1132, 520, 12.2, 203], [-1132, 470, 12.2, 205], [-1045, 225, 11.6, 207], [-1135, -565, 12.0, 209]],
-    [[-1152, 540, 9.8, 315], [-1152, 450, 9.8, 317], [-1088, 745, 9.4, 319], [-1042, 198, 9.2, 321], [-1142, -590, 9.4, 323], [320, 742, 9.2, 325], [680, 742, 9.4, 327]],
-    [[-1146, 774, 0.55, 376], [-1134, 774, 0.55, 377], [-1136, 508, 0.56, 378], [-1136, 482, 0.56, 379], [-1138, -565, 0.55, 380]]
+    [[-1156, 792, 11.8, 201], [-1096, 526, 12.2, 203], [-1094, 464, 12.2, 205], [-1044, 204, 11.6, 207], [-1142, -565, 12.0, 209]],
+    [[-1096, 548, 9.8, 315], [-1092, 444, 9.8, 317], [-1088, 745, 9.4, 319], [-1042, 194, 9.2, 321], [-1142, -590, 9.4, 323], [320, 742, 9.2, 325], [680, 742, 9.4, 327]],
+    [[-1158, 788, 0.55, 376], [-1122, 790, 0.55, 377], [-1098, 514, 0.56, 378], [-1096, 476, 0.56, 379], [-1144, -565, 0.55, 380]]
   );
 
   // Abundant large Circuit-House-style shade trees, palms & bushes lining Rupsha Bridge <-> Zero Point embankments & lower fields
@@ -480,49 +480,51 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       || (qx > 328 && qx < 392)
     );
     let idx = 0;
-    for (let x = -1042; x <= 972; x += 11.2) {
+    for (let x = -1042; x <= 972; x += 20.5) {
       const hz = getExprCenterZ(x);
-      // Light, sparse realistic shrubs/plants along top of the taller 0.95m brick median soil bed (open at U-turns & junctions)
-      if (!isExprJunctionOpen(x) && x < 955 && trnd() < 0.65) {
-        const mx = x + (trnd() - 0.5) * 3.8;
-        const mz = getExprCenterZ(mx) + (trnd() - 0.5) * 0.24;
-        botanicalFoliage.addBush(mx, 0.63, mz, 0.28 + trnd() * 0.14, 2400 + idx);
+      // Light, sparse realistic shrubs along top of the narrow 0.74m brick median (open at U-turns & junctions)
+      if (!isExprJunctionOpen(x) && x < 955 && trnd() < 0.55) {
+        const mx = x + (trnd() - 0.5) * 4.5;
+        const mz = getExprCenterZ(mx) + (trnd() - 0.5) * 0.18;
+        botanicalFoliage.addBush(mx, 0.48, mz, 0.26 + trnd() * 0.12, 2400 + idx);
       }
       for (const side of [-1, 1]) {
-        // Outer road-edge low bush & grass border where steel rails were removed (leaving U-turns & left-turn exits open!)
-        if (!isExprJunctionOpen(x) && x < 955 && trnd() < 0.78) {
-          const sxB = x + (trnd() - 0.5) * 3.5;
+        // Outer road-edge low bush border cleanly outside widened 24m carriageway (±12.0m)
+        if (!isExprJunctionOpen(x) && x < 955 && trnd() < 0.52) {
+          const sxB = x + (trnd() - 0.5) * 4.2;
           const inPetrolSide = side < 0 && sxB > 328 && sxB < 392;
-          if (!inPetrolSide && isExprClearForTree(sxB, hz + side * 9.8)) {
-            const szB = getExprCenterZ(sxB) + side * (9.75 + trnd() * 0.55);
-            botanicalFoliage.addBush(sxB, 0.0, szB, 0.38 + trnd() * 0.22, 3200 + idx);
+          if (!inPetrolSide && isExprClearForTree(sxB, hz + side * 12.6)) {
+            const szB = getExprCenterZ(sxB) + side * (12.55 + trnd() * 0.55);
+            botanicalFoliage.addBush(sxB, 0.0, szB, 0.34 + trnd() * 0.18, 3200 + idx);
           }
         }
-        // Dense alternating Big & Small roadside avenue trees: dense lush canopies high up on both sides, keeping overhead center sky clear!
-        const isSmallTier = ((idx + (side > 0 ? 1 : 0)) % 3 === 1) || trnd() < 0.14;
-        const tx = x + (trnd() - 0.5) * 4.2;
-        const offZ = isSmallTier ? (16.4 + trnd() * 7.8) : (18.8 + trnd() * 9.5);
-        const tz = hz + side * offZ;
-        if (isExprClearForTree(tx, tz)) {
-          const ty = getExpresswayTerrainY(tx, tz) - 0.14;
-          const sc = isSmallTier ? (0.62 + trnd() * 0.56) : (2.65 + trnd() * 0.90);
-          botanicalFoliage.addShadeTree(tx, ty, tz, sc, 700 + idx, { withBushes: true });
-          idx++;
+        // Natural airy slender tall roadside trees: slim trunk/branches (low scaleXZ), tall graceful reach (high scaleY), sparse spacing
+        if (trnd() < 0.84) {
+          const isSlimYoung = trnd() < 0.22;
+          const tx = x + (trnd() - 0.5) * 6.5;
+          const offZ = isSlimYoung ? (19.6 + trnd() * 8.5) : (21.5 + trnd() * 10.5);
+          const tz = hz + side * offZ;
+          if (isExprClearForTree(tx, tz)) {
+            const ty = getExpresswayTerrainY(tx, tz) - 0.14;
+            const sXZ = isSlimYoung ? (0.48 + trnd() * 0.16) : (0.62 + trnd() * 0.24);
+            const sY = isSlimYoung ? (1.12 + trnd() * 0.32) : (1.48 + trnd() * 0.48);
+            botanicalFoliage.addShadeTree(tx, ty, tz, sXZ, 700 + idx, { withBushes: trnd() < 0.35, scaleXZ: sXZ, scaleY: sY });
+            idx++;
+          }
         }
-        // Secondary grove & palm silhouettes deeper down in the agricultural fields
-        if (trnd() < 0.86) {
-          const px = x + 5.2 + (trnd() - 0.5) * 6.5;
-          const pOffZ = 30.5 + trnd() * 19.0;
+        // Secondary airy slender trees & tall palms deeper in the fields
+        if (trnd() < 0.64) {
+          const px = x + 9.0 + (trnd() - 0.5) * 7.5;
+          const pOffZ = 34.5 + trnd() * 18.0;
           const pz = hz + side * pOffZ;
           if (isExprClearForTree(px, pz)) {
             const py = getExpresswayTerrainY(px, pz) - 0.14;
-            if (trnd() < 0.70) {
-              const secSmall = trnd() < 0.28;
-              const secScale = secSmall ? (0.64 + trnd() * 0.45) : (2.20 + trnd() * 0.92);
-              botanicalFoliage.addShadeTree(px, py, pz, secScale, 900 + idx, { withBushes: true });
+            if (trnd() < 0.62) {
+              const sXZ2 = 0.56 + trnd() * 0.24;
+              const sY2 = 1.32 + trnd() * 0.46;
+              botanicalFoliage.addShadeTree(px, py, pz, sXZ2, 900 + idx, { withBushes: false, scaleXZ: sXZ2, scaleY: sY2 });
             } else {
-              botanicalFoliage.addPalm(px, py, pz, 12.6 + trnd() * 4.6, 1100 + idx);
-              botanicalFoliage.addBush(px + (trnd() - 0.5) * 4, py, pz + (trnd() - 0.5) * 4, 0.55 + trnd() * 0.25, 1300 + idx);
+              botanicalFoliage.addPalm(px, py, pz, 12.8 + trnd() * 4.0, 1100 + idx);
             }
             idx++;
           }

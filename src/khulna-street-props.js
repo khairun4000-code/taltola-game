@@ -465,12 +465,15 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
         const inNewStadium = (((px - 78.0) / 86.0) ** 2 + ((pz + 834.0) / 98.0) ** 2) <= 1.0;
         const nearMajorJunction = (
           ((px + 716.8) ** 2 + (pz + 291.8) ** 2 < 46 * 46) // Royal More
-          || ((px + 1030.0) ** 2 + (pz + 292.0) ** 2 < 52 * 52) // Satrasta More
+          || ((px + 920.0) ** 2 + (pz + 292.0) ** 2 < 52 * 52) // Satrasta More
           || ((px + 304.3) ** 2 + (pz + 56.7) ** 2 < 46 * 46) // PTI More
+          || ((px + 9.9) ** 2 + (pz - 111.2) ** 2 < 26 * 26) // Kaborkhana More
+          || ((px + 1065.0) ** 2 + (pz - 225.0) ** 2 < 30 * 30) // Gollamari More
         );
+        const inKhulnaUniversity = px >= -1366 && px <= -1114 && pz >= 400 && pz <= 588;
         const onRupshaBridgeCorridor = px >= 978 && px <= 1815 && Math.abs(pz - 758.0) <= 26.0;
         const onKdaHeroCorridor = px >= -1152 && px <= -715 && pz >= -316 && pz <= -266;
-        if (!nearHaji && !nearTaltola && !inAliaCampus && !inAltapole && !inJudgeCourt && !inCircuitHouse && !inNewStadium && !nearMajorJunction && !onRupshaBridgeCorridor && !onKdaHeroCorridor && !isInsideAnyRoad(px, pz)) {
+        if (!nearHaji && !nearTaltola && !inAliaCampus && !inAltapole && !inJudgeCourt && !inCircuitHouse && !inNewStadium && !nearMajorJunction && !inKhulnaUniversity && !onRupshaBridgeCorridor && !onKdaHeroCorridor && !isInsideAnyRoad(px, pz)) {
           const cx = Math.floor(px / chunkSize);
           const cz = Math.floor(pz / chunkSize);
           const key = `${cx},${cz}`;

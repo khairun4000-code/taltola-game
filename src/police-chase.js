@@ -829,12 +829,12 @@ export function createPoliceChaseSystem({
     let tx = targetX;
     let tz = targetZ;
 
-    // On Rupsha Expressway, keep target Z cleanly inside the active carriageway away from brick median & guardrails
-    if (cx > -1120 && cx < 995 && cz >= 746 && cz <= 784) {
-      if (cz <= 759.8) {
-        tz = THREE.MathUtils.clamp(tz, 752.4, 758.2);
+    // On widened 24m Rupsha Expressway, keep target Z cleanly inside the active carriageway away from narrow brick median & outer edge
+    if (cx > -1120 && cx < 995 && cz >= 746 && cz <= 792) {
+      if (cz <= 764.0) {
+        tz = THREE.MathUtils.clamp(tz, 755.5, 766.5);
       } else if (cz >= 770.0) {
-        tz = THREE.MathUtils.clamp(tz, 771.6, 777.4);
+        tz = THREE.MathUtils.clamp(tz, 770.2, 780.5);
       }
     }
 

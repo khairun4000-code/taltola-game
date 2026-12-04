@@ -80,9 +80,9 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
       let base = 0.215 + (nMacro - 0.5) * 0.034 + (nMid - 0.5) * 0.030 + (grain - 0.5) * 0.044;
 
       if (mode === 'express4') {
-        // Four darkened rubber tire wear tracks across 4 lanes (2 forward + brick median + 2 backward)
+        // Four darkened rubber tire wear tracks across wider 4 lanes (2 forward + narrow brick median + 2 backward)
         let wear = 0;
-        for (const lu of [0.15, 0.34, 0.66, 0.85]) {
+        for (const lu of [0.145, 0.355, 0.645, 0.855]) {
           const dl = (u - lu) / 0.068;
           wear += Math.exp(-dl * dl);
         }
@@ -102,7 +102,7 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
       if (mode !== 'apron') {
         // Authentic sandy Khulna road-shoulder dust along outer curb gutters
         const edgeD = Math.min(u, 1.0 - u);
-        const dustWidth = mode === 'lane' ? 0.10 : (mode === 'express4' ? 0.065 : 0.115);
+        const dustWidth = mode === 'lane' ? 0.10 : (mode === 'express4' ? 0.052 : 0.115);
         if (edgeD < dustWidth) {
           const dust = Math.pow((dustWidth - edgeD) / dustWidth, 1.45) * (0.48 + nMacro * 0.34);
           r = r * (1.0 - dust) + 0.56 * dust;
@@ -112,7 +112,7 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
 
         // Crisp painted white edge stripes on Major, Express4 & Mid city streets
         if (mode === 'major' || mode === 'mid' || mode === 'express4') {
-          const edgeU = mode === 'express4' ? 0.055 : 0.082;
+          const edgeU = mode === 'express4' ? 0.042 : 0.082;
           const onEdgeLine = Math.abs(u - edgeU) < 0.0075 || Math.abs(u - (1.0 - edgeU)) < 0.0075;
           if (onEdgeLine) {
             const pw = 0.78 + (nMid - 0.5) * 0.16;
@@ -124,16 +124,16 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
 
         // Center & 4-lane dashed markings
         if (mode === 'express4') {
-          // 2 Forward lanes (left of median) + 2 Backward lanes (right of median)
+          // 2 Wide Forward lanes (left of narrow median) + 2 Wide Backward lanes (right of narrow median)
           const inDash = (v % 0.5) > 0.10 && (v % 0.5) < 0.36;
-          if (inDash && (Math.abs(u - 0.244) < 0.0068 || Math.abs(u - 0.756) < 0.0068)) {
+          if (inDash && (Math.abs(u - 0.250) < 0.0062 || Math.abs(u - 0.750) < 0.0062)) {
             const pw = 0.82 + (nMid - 0.5) * 0.14;
             r = r * (1.0 - pw) + 0.91 * pw;
             g = g * (1.0 - pw) + 0.91 * pw;
             b = b * (1.0 - pw) + 0.88 * pw;
           }
-          // Yellow median shoulder lines hugging the center brick wall
-          if (Math.abs(u - 0.432) < 0.0065 || Math.abs(u - 0.568) < 0.0065) {
+          // Yellow median shoulder lines hugging the narrow brick wall
+          if (Math.abs(u - 0.456) < 0.0058 || Math.abs(u - 0.544) < 0.0058) {
             const py = 0.85 + (nMid - 0.5) * 0.14;
             r = r * (1.0 - py) + 0.92 * py;
             g = g * (1.0 - py) + 0.72 * py;
@@ -585,7 +585,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if (x >= -1150 && x <= -710 && z >= -314 && z <= -268) return true; // Full 315m KDA Avenue Royal-to-Satrasta custom spline corridor
     if (x >= -370 && x <= -256 && z >= -228 && z <= 12) return true; // PTI More
     if (roadName === 'Khan Jahan Ali Road' && x >= -652 && x <= 52 && z >= -262 && z <= 150) return true;
-    if (x >= -56 && x <= 4 && z >= 90 && z <= 120) return true;
+    if (x >= -58 && x <= 18 && z >= 82 && z <= 128) return true; // Kaborkhana More 3-way T-junction
     if (x >= -202 && x <= -172 && z >= 76 && z <= 104) return true;
     if (
       x >= TALTOLA_HOUSE_OFFSET.x - 16 && x <= TALTOLA_HOUSE_OFFSET.x + 26
@@ -641,7 +641,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if ((x - 982) ** 2 + (z - 598) ** 2 < 14 * 14) return true; // BSN Petrol Pump East
     if ((x - 360) ** 2 + (z - 732) ** 2 < 16 * 16) return true; // BSN Petrol Pump Expressway
     if ((x + 1140) ** 2 + (z - 774) ** 2 < 24 * 24) return true; // Zero Point Roundabout
-    if ((x + 1162) ** 2 + (z - 495) ** 2 < 26 * 26) return true; // Khulna University Gate Plaza
+    if (x >= -1362 && x <= -1114 && z >= 402 && z <= 586) return true; // Compact Khulna University Campus & Gate Plazas
     if ((x + 1174) ** 2 + (z + 565) ** 2 < 28 * 28) return true; // Sonadanga Bus Terminal
     if (x > 968 && Math.abs(z - 758) < 16) return true; // Rupsha Bridge West Climb Apron
     if (x > 1065) return true;
@@ -1346,8 +1346,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
           const l1 = [bx - perpX * medHalfW, medH, bz - perpZ * medHalfW];
 
           if (isExpressway) {
-            // Taller & wider 3D Red-Brick Divider (~2.0m wide x ~0.95m tall) with light grass on top + solid physics OBB!
-            expressMedianTransforms.push({ x: mx, z: mz, yaw, scaleX: 1.24, scaleY: 1.58, scaleZ: stepLen / 8.0 });
+            // Narrow-width (original width scaleX=0.96), modestly raised (~0.74m) 3D Red-Brick Divider + light grass top
+            expressMedianTransforms.push({ x: mx, z: mz, yaw, scaleX: 0.96, scaleY: 1.24, scaleZ: stepLen / 8.0 });
             const box = {
               cx: mx,
               cz: mz,
@@ -1356,8 +1356,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
               perpX,
               perpZ,
               halfL: stepLen * 0.5 + 0.06,
-              halfW: 1.02,
-              topY: 0.95,
+              halfW: 0.78,
+              topY: 0.74,
             };
             expressMedianBoxes.push(box);
             const gKey = `${Math.floor(mx / medianCellSize)},${Math.floor(mz / medianCellSize)}`;
@@ -1368,8 +1368,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             }
             gArr.push(box);
 
-            // Outer highway shoulder grass/bush mesh (NO steel rails!) — open at every U-turn, petrol pump & left-turn road
-            const edgeOut = (r.w || 18.0) * 0.5 + 0.82;
+            // Outer highway shoulder grass/bush mesh cleanly outside widened 24m carriageway
+            const edgeOut = (r.w || 24.0) * 0.5 + 0.82;
             for (const side of [-1, 1]) {
               const bxS = mx + perpX * (edgeOut * side);
               const bzS = mz + perpZ * (edgeOut * side);
@@ -1652,7 +1652,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   // - Walking humans (footY < 0.70) are blocked, while jumping humans (footY >= 0.70) clear cleanly over it!
   function applyMedianCollisions(pos, radius, footY = 0, isVehicle = false) {
     if (!pos || expressMedianBoxes.length === 0) return false;
-    if (!isVehicle && footY >= 0.70) return false;
+    if (!isVehicle && footY >= 0.56) return false;
     const gx = Math.floor(pos.x / medianCellSize);
     const gz = Math.floor(pos.z / medianCellSize);
     let hit = false;
@@ -1691,9 +1691,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if (!pos) return 0;
     const px = pos.x;
     const pz = pos.z;
-    // Allow jumping players (footY >= 0.58 -> pos.y >= 2.26) to land/vault across top of the 0.95m brick median,
-    // while cars & bikes (probe footY ~ 0.0 -> pos.y ~ 1.68) always treat carriageway as ground level!
-    if ((pos.y - 1.68) >= 0.58 && expressMedianBoxes.length > 0) {
+    // Allow jumping players (footY >= 0.46) to land/vault across top of the 0.74m brick median,
+    // while cars & bikes (probe footY ~ 0.0) always treat carriageway as ground level!
+    if ((pos.y - 1.68) >= 0.46 && expressMedianBoxes.length > 0) {
       const gxM = Math.floor(px / medianCellSize);
       const gzM = Math.floor(pz / medianCellSize);
       for (let dxC = -1; dxC <= 1; dxC++) {

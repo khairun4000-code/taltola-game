@@ -83,6 +83,9 @@ export function createGTAPhoneUI({
   const dialDisplay = document.querySelector('#phone-dial-display');
   const dialStatus = document.querySelector('#phone-dial-status');
   const cheatListEl = document.querySelector('#phone-cheat-list');
+  const phoneTabGarage = document.querySelector('#phone-tab-garage');
+  const phoneTabKeypad = document.querySelector('#phone-tab-keypad');
+  const phoneDialPadWrap = document.querySelector('#phone-dial-pad-wrap');
   const teleportListEl = document.querySelector('#phone-teleport-list');
   const selfiePreviewImg = document.querySelector('#phone-selfie-preview');
   const selfieDownloadLink = document.querySelector('#phone-selfie-download');
@@ -91,6 +94,15 @@ export function createGTAPhoneUI({
   let isOpen = false;
   let activeApp = 'home'; // 'home' | 'dial' | 'teleport' | 'selfie' | 'funny' | 'social'
   let dialValue = '';
+  let activeVehicleFilter = 'all';
+
+  function getVehicleCategory(item) {
+    const id = item.carId || '';
+    if (/police|hanif|tata_2515/.test(id)) return 'special';
+    if (/bike|pulsar|honda_nxr|honda_shadow|honda_concept|suzuki|ktm|bicycle/.test(id)) return 'bike';
+    if (/rickshaw|cng|autorickshaw|cargo_van/.test(id)) return 'local';
+    return 'car';
+  }
 
   const SOCIAL_STORIES = [
     { id: 'sabit', name: 'সাবিদ', emoji: '⚡', bg: 'linear-gradient(135deg,#10b981,#06b6d4)', status: '⚡ সাবিদ স্টোরি: রয়্যাল মোড়ে নতুন BMW নিয়ে ঘুরছি!' },
@@ -397,7 +409,33 @@ export function createGTAPhoneUI({
       }
     }
 
+    // Category filter tabs inside Phone Vehicle Garage
+    const filterBar = document.createElement('div');
+    filterBar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;';
+    for (const [fKey, fLabel] of [
+      ['all', 'সব'],
+      ['car', '🚗 গাড়ি'],
+      ['bike', '🏍️ বাইক'],
+      ['local', '🛺 লোকাল'],
+      ['special', '🚔 পুলিশ/বাস'],
+    ]) {
+      const fBtn = document.createElement('button');
+      fBtn.type = 'button';
+      fBtn.textContent = fLabel;
+      const isAct = activeVehicleFilter === fKey;
+      fBtn.style.cssText = `border:1px solid ${isAct ? '#38bdf8' : 'rgba(255,255,255,0.16)'};background:${isAct ? 'rgba(56,189,248,0.22)' : 'rgba(15,23,42,0.75)'};color:${isAct ? '#e0f2fe' : '#cbd5e1'};border-radius:6px;padding:3px 7px;font-size:10px;font-weight:700;cursor:pointer;`;
+      fBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onPhoneInteract?.();
+        activeVehicleFilter = fKey;
+        populateCheatList();
+      });
+      filterBar.appendChild(fBtn);
+    }
+    cheatListEl.appendChild(filterBar);
+
     for (const item of PHONE_CHEAT_CODES) {
+      if (activeVehicleFilter !== 'all' && getVehicleCategory(item) !== activeVehicleFilter) continue;
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'phone-cheat-row';
@@ -648,6 +686,7 @@ export function createGTAPhoneUI({
     } else if (appName === 'selfie') {
       onEnterSelfieMode?.();
     } else if (appName === 'dial') {
+      setDialTab('garage');
       populateCheatList();
       const info = getSpawnLimitInfo?.() || { count: 0, max: 4 };
       if (dialStatus) {
@@ -669,11 +708,11 @@ export function createGTAPhoneUI({
         playTone(880, 1320, 0.16, 0.10);
         populateCheatList();
         const swapNote = res.replacedName ? ` · Replaced ${res.replacedName}` : '';
-        if (dialStatus) dialStatus.textContent = `✓ ${match.label} spawned! (${res.count}/${res.max})${swapNote}`;
-        showToast(`🚗 SPAWNED: ${match.label} (${res.count}/${res.max})${swapNote}`);
+        if (dialStatus) dialStatus.textContent = `⏳ ${match.label} আসছে... (${res.count}/${res.max})${swapNote}`;
+        showToast(`⏳ ${match.label} রাস্তায় নামছে... (${res.count}/${res.max})${swapNote}`);
         dialValue = '';
         if (dialDisplay) dialDisplay.textContent = '—';
-        setTimeout(() => close(), 420);
+        setTimeout(() => close(), 320);
       } else if (dialStatus) {
         playTone(320, 240, 0.18, 0.09);
         dialStatus.textContent = 'Vehicle not found';
@@ -735,6 +774,24 @@ export function createGTAPhoneUI({
   closeBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     close();
+  });
+
+  function setDialTab(mode = 'garage') {
+    const isKeypad = mode === 'keypad';
+    phoneDialPadWrap?.classList.toggle('hidden', !isKeypad);
+    cheatListEl?.classList.toggle('hidden', isKeypad);
+    phoneTabGarage?.classList.toggle('active', !isKeypad);
+    phoneTabKeypad?.classList.toggle('active', isKeypad);
+  }
+  phoneTabGarage?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onPhoneInteract?.();
+    setDialTab('garage');
+  });
+  phoneTabKeypad?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onPhoneInteract?.();
+    setDialTab('keypad');
   });
 
   // Dial pad buttons

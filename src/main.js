@@ -310,6 +310,7 @@ function renderActiveScene() {
       occluderRoots: [
         house?.group,
         banglaGarage?.group,
+        environment?.group,
         environment?.tower?.districtGroup,
       ],
     });
@@ -2653,10 +2654,10 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
   const moveThresh = isActivelyDriving ? 0.08 : (quality === 'ultra' ? 0.25 : 0.45);
   const anchorMoved = Math.abs(snapX - lastSunAnchorX) > moveThresh || Math.abs(snapZ - lastSunAnchorZ) > moveThresh;
   const shadowCadenceMs = isActivelyDriving
-    ? (quality === 'ultra' ? 24 : (quality === 'high' ? 32 : (quality === 'medium' ? 38 : 48)))
+    ? (quality === 'ultra' ? 32 : (quality === 'high' ? 42 : (quality === 'medium' ? 50 : 65)))
     : (isMovingNow
-      ? (quality === 'ultra' ? 28 : (quality === 'high' ? 32 : (quality === 'medium' ? 44 : 85)))
-      : (quality === 'ultra' ? 380 : (quality === 'high' ? 460 : (quality === 'medium' ? 540 : 99999))));
+      ? (quality === 'ultra' ? 36 : (quality === 'high' ? 46 : (quality === 'medium' ? 58 : 95)))
+      : (quality === 'ultra' ? 440 : (quality === 'high' ? 540 : (quality === 'medium' ? 640 : 99999))));
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
 
   if (lastShadowUpdateAt === 0 || (anchorMoved && elapsedSinceShadow >= shadowCadenceMs) || (isActivelyDriving && elapsedSinceShadow >= shadowCadenceMs)) {
@@ -4043,7 +4044,7 @@ function handleDoorInteraction(allowClimbFallback = false) {
     return true;
   }
   const nearSeat = findNearestSeat(playerPos);
-  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
+  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
   if (nearSeat && (!hasDoorOrLiftPrompt || nearSeat.dist < 1.25)) {
     sitOnSeat(nearSeat);
     return true;
@@ -4101,6 +4102,10 @@ function handleDoorInteraction(allowClimbFallback = false) {
     return true;
   }
   if (environment?.landmarks?.satrastaMore?.interact?.(playerPos)) {
+    syncHUDButtons(false, true);
+    return true;
+  }
+  if (environment?.landmarks?.khulnaUniversity?.interact?.(playerPos)) {
     syncHUDButtons(false, true);
     return true;
   }
@@ -6833,6 +6838,8 @@ function findNearestSeat(pos) {
   if (mosqueSeat) return mosqueSeat;
   const satrastaSeat = environment?.landmarks?.satrastaMore?.findNearestSeat?.(pos);
   if (satrastaSeat) return satrastaSeat;
+  const kuSeat = environment?.landmarks?.khulnaUniversity?.findNearestSeat?.(pos);
+  if (kuSeat) return kuSeat;
   const footY = pos.y - EYE_HEIGHT;
   let building = null;
   let fy = 0;
@@ -7473,7 +7480,7 @@ function updateHUDPrompt(force = true) {
           ? '🔴 ON AIR · কথা বলুন (ইকো চালু) — [M] মাইক বন্ধ করুন'
           : '🎙️ [M] প্রিন্সিপালের মাইক অন করুন (পুরো আলিয়া মাদ্রাসায় ইকো শোনা যাবে)')
         : null;
-      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
+      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
       if (micPrompt) {
         promptText = micPrompt;
       } else if (carPrompt && !doorOrLiftPrompt && !nearSeat) {
@@ -8275,7 +8282,8 @@ function updateMovement(delta) {
     || Boolean(environment?.landmarks?.judgeCourt?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.royalMore?.isInsideHotelRoyal?.(playerPos))
     || Boolean(environment?.landmarks?.aliaMadrasah?.isInsideModelMosque?.(playerPos))
-    || Boolean(environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('KDA AVENUE'));
+    || Boolean(environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('KDA AVENUE'))
+    || Boolean(environment?.landmarks?.khulnaUniversity?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.khulnaUniversity?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('KHULNA UNIVERSITY'));
 
   if (indoorLight) {
     const wantI = (insideHouse && quality !== 'low') ? 1.55 : 0;

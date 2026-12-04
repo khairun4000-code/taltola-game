@@ -651,11 +651,11 @@ dialog img { display: block; width: 100%; max-height: 65vh; object-fit: contain;
   backdrop-filter: blur(10px);
 }
 .city-map-card {
-  width: min(1080px, 100%);
-  max-height: calc(100vh - 36px);
+  width: min(1240px, 100%);
+  max-height: calc(100vh - 28px);
   display: flex;
   flex-direction: column;
-  padding: 20px 22px;
+  padding: 18px 22px;
   border: 1px solid #d9ed9c4d;
   border-radius: 12px;
   background: #131d19f7;
@@ -683,8 +683,8 @@ dialog img { display: block; width: 100%; max-height: 65vh; object-fit: contain;
 }
 #city-map-canvas {
   width: 100%;
-  max-height: 68vh;
-  aspect-ratio: 760 / 720;
+  max-height: 74vh;
+  aspect-ratio: 960 / 606;
   object-fit: contain;
   border: 1px solid #ffffff22;
   border-radius: 8px;

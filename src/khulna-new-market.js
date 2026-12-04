@@ -367,26 +367,7 @@ export function buildKhulnaNewMarketAndHubs(parent, renderer = null) {
     disks: [{ cx: -1140, cz: 774, r: 9.15 }],
   });
 
-  // 8. Khulna University (ভার্সিটি) Shaheed Mir Mugdho Toron + Adamya Bangla + Campus (-1162, 495, faces +X)
-  registerGLBHub({
-    name: 'KhulnaUniversityGate_3D',
-    url: './assets/khulna_university_gate.glb',
-    x: -1162,
-    z: 495,
-    rotY: -Math.PI * 0.5,
-    visDist: 440,
-    colliders: [
-      { lx: -9.2, lz: -16.5, hw: 3.3, hd: 1.2, topY: 7.5 },   // South wing wall
-      { lx: 9.8, lz: -16.5, hw: 3.8, hd: 1.2, topY: 12.0 },   // Tall North slanted wing wall
-      { lx: -4.5, lz: -16.5, hw: 0.48, hd: 0.48, topY: 5.5 }, // Gate inner column left
-      { lx: 4.5, lz: -16.5, hw: 0.48, hd: 0.48, topY: 5.5 },  // Gate inner column right
-      { lx: 0.0, lz: -4.5, hw: 2.9, hd: 2.9, topY: 6.5 },     // Adamya Bangla Pedestal
-      { lx: 0.0, lz: 14.5, hw: 17.2, hd: 7.2, topY: 11.5 },   // 3-Story Academic Building
-    ],
-    groundBoxes: [
-      { minX: -1188, maxX: -1136, minZ: 472, maxZ: 518, y: 0.16 },
-    ],
-  });
+  // 8. (Full-scale Google-Maps-accurate enterable Khulna University Campus is now built in src/khulna-university.js!)
 
   // 8b. Gollamari Twin Parabolic Steel Arch Bridge over Mayur Canal (-1077.5, 290, aligned with Zero Point-Gollamari Hwy!)
   registerGLBHub({

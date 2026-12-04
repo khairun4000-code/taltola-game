@@ -857,8 +857,8 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, bank, phys) {
   const KX = -9.9;
   const KZ = 111.2;
 
-  // 1) Taltola-style wet-asphalt Junction Apron at Kaborkhana More (flush at y = 0.003)
-  const jDiscGeo = new THREE.CircleGeometry(14.6, 40);
+  // 1) Taltola-style wet-asphalt 3-Rasta T-Junction Apron at Kaborkhana More (flush at y = 0.003, completely open center!)
+  const jDiscGeo = new THREE.CircleGeometry(15.6, 44);
   jDiscGeo.rotateX(-Math.PI * 0.5);
   const jPos = jDiscGeo.attributes.position;
   const jUv = jDiscGeo.attributes.uv;
@@ -869,27 +869,9 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, bank, phys) {
   jDisc.receiveShadow = true;
   staticG.add(jDisc);
 
-  // Central Kaborkhana More Traffic Island (radius 2.75m — 100% SOLID!)
-  phys.addCircle(KX, KZ, 2.90, 6.5);
-  cylinder(staticG, 2.75, 2.90, 0.28, [KX, 0.18, KZ], bank.curbYellowBlack, 22);
-  cylinder(staticG, 2.45, 2.55, 0.36, [KX, 0.24, KZ], bank.marbleWhite, 22);
-  cylinder(staticG, 2.05, 2.15, 0.44, [KX, 0.30, KZ], bank.grassTurf, 18);
-  cylinder(staticG, 0.65, 0.85, 1.35, [KX, 1.12, KZ], bank.mosqueGreen, 8);
-  cylinder(staticG, 0.16, 0.22, 3.8, [KX, 3.65, KZ], bank.steelDark, 8);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2;
-    const gx = KX + Math.cos(a) * 0.82;
-    const gz = KZ + Math.sin(a) * 0.82;
-    rodBetween(staticG, [KX, 5.2, KZ], [gx, 5.45, gz], 0.035, bank.steelDark, 6);
-    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), bank.lampGlow);
-    globe.position.set(gx, 5.60, gz);
-    dynamicG.add(globe);
-  }
-  const topOrb = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), bank.goldMat);
-  topOrb.position.set(KX, 5.78, KZ);
-  staticG.add(topOrb);
+  // (No central island or obstacle in the middle of Koborkhanar Mor — 100% clean open 3-way road junction!)
 
-  // 2) Khan Jahan Ali Road from Kaborkhana More (-9.9, 111.2) -> Khulna Alia Kamil Madrasah & Model Mosque (166, 206)!
+  // 2) Khan Jahan Ali Road SE Arm from Kaborkhana More (-9.9, 111.2) -> Khulna Alia Kamil Madrasah & Model Mosque (166, 208)!
   const kjaToAliaPts = [
     [-9.9, 111.2],
     [49.3, 144.2],
@@ -897,9 +879,16 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, bank, phys) {
     [140.0, 194.9],
     [166.0, 208.0],
   ];
+  const kjaToAliaSidewalkPts = [
+    [5.2, 119.6],
+    [49.3, 144.2],
+    [102.8, 174.1],
+    [140.0, 194.9],
+    [166.0, 208.0],
+  ];
   addPitchRoadAlongPolyline(staticG, kjaToAliaPts, 5.8, bank.pitchHighway, 0.002);
-  addSidewalkAlongPolyline(staticG, bank, phys, kjaToAliaPts, 5.6, 1, { walkWidth: 1.85, curbMat: bank.curbYellowBlack });
-  addSidewalkAlongPolyline(staticG, bank, phys, kjaToAliaPts, 5.6, -1, { walkWidth: 1.85, curbMat: bank.curbYellowBlack });
+  addSidewalkAlongPolyline(staticG, bank, phys, kjaToAliaSidewalkPts, 5.6, 1, { walkWidth: 1.85, curbMat: bank.curbYellowBlack });
+  addSidewalkAlongPolyline(staticG, bank, phys, kjaToAliaSidewalkPts, 5.6, -1, { walkWidth: 1.85, curbMat: bank.curbYellowBlack });
 
   // Internal Alia Madrasah concrete roads & dusty brick walkways are built exclusively in alia-campus-blockout.js
   // (Removed legacy black-asphalt aliaLinkPts & gateRoadPts that were cutting across the Madrasah playground & ponds!)
@@ -933,10 +922,11 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, bank, phys) {
   );
   addZebraCrosswalk(staticG, bank, -7.5, 96.5, 0.14, 7.6);
   addZebraCrosswalk(staticG, bank, 4.0, 119.0, kjaYaw, 10.6);
+  addZebraCrosswalk(staticG, bank, -24.2, 106.8, Math.atan2(16.1, 5.0), 10.6);
 
-  // 4) HISTORIC KHULNA KABORKHANA CEMETERY WALL & ARCH GATE (South-West Corner of Kaborkhana More)
+  // 4) HISTORIC KHULNA KABORKHANA CEMETERY WALL & ARCH GATE (South-West Corner of Kaborkhana More, set back cleanly south of footpath!)
   const cemX = -22.0;
-  const cemZ = 126.5;
+  const cemZ = 128.5;
   box(staticG, [24.0, 2.25, 0.42], [cemX, 1.125, cemZ - 6.5], bank.creamWall);
   box(staticG, [24.4, 0.20, 0.54], [cemX, 2.30, cemZ - 6.5], bank.mosqueGreen);
   phys.addOBB(cemX, cemZ - 6.5, 24.0, 0.55, 0, 2.5);
@@ -1033,10 +1023,10 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, bank, phys) {
     easyTeal: bank.awningBlue, easyCrimson: bank.terracottaWall, easyRoof: bank.whiteWall, plate: bank.flowerGold,
   };
   const kabCng = buildCNGAuto(vBank);
-  kabCng.position.set(1.5, 0.05, 102.5);
-  kabCng.rotation.y = 0.25;
+  kabCng.position.set(22.5, 0.05, 121.8);
+  kabCng.rotation.y = kjaYaw;
   staticG.add(kabCng);
-  phys.addOBB(1.5, 102.5, 1.5, 2.8, 0.25, 1.8);
+  phys.addOBB(22.5, 121.8, 1.5, 2.8, kjaYaw, 1.8);
 }
 
 /* ============================================================================
@@ -1045,16 +1035,22 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, bank, phys) {
  * ========================================================================== */
 
 function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
-  // 1) South Extension of Haji Mohsin Road (z = 40 -> Kaborkhana More -9.9, 111.2)
+  // 1) South Extension of Haji Mohsin Road (z = 40 -> Kaborkhana More 3-Rasta -9.9, 111.2)
   const hajiSouthPts = [
     [0.0, 40.0],
     [-2.5, 65.0],
     [-6.2, 88.0],
     [-9.9, 111.2],
   ];
+  const hajiSouthSidewalkPts = [
+    [0.0, 40.0],
+    [-2.5, 65.0],
+    [-6.2, 88.0],
+    [-7.5, 95.8],
+  ];
   addPitchRoadAlongPolyline(staticG, hajiSouthPts, 4.1, bank.pitchRoad, 0.002);
-  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthPts, 3.9, 1, { walkWidth: 1.75, curbMat: bank.curbRedWhite });
-  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbRedWhite });
+  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 3.9, 1, { walkWidth: 1.75, curbMat: bank.curbRedWhite });
+  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbRedWhite });
 
   // 2) North Extension of Haji Mohsin Road (z = -26 -> South Central Road Junction 0, -337)
   const hajiNorthPts = [

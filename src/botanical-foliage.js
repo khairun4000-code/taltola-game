@@ -132,27 +132,29 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
   const builtMaterials = [];
   let lastPlayerPos = null;
 
-  function addPlacement(kind, x, y, z, scale, rotY) {
+  function addPlacement(kind, x, y, z, scale, rotY, scaleY = null) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     // Skip any placements directly inside Circuit House or Judge Court GLB compounds (they already have their own!)
     if (x > 84 && x < 140 && z > -716 && z < -640) return;
     if (x > 149 && x < 204 && z > -726 && z < -634) return;
-    placements[kind].push({ x, y: y || 0, z, scale, rotY });
+    placements[kind].push({ x, y: y || 0, z, scale, scaleXZ: scale, scaleY: scaleY ?? scale, rotY });
   }
 
-  function addShadeTree(x, y = 0, z = 0, scale = 0.82, seed = 0, { withBushes = true } = {}) {
+  function addShadeTree(x, y = 0, z = 0, scale = 0.82, seed = 0, { withBushes = true, scaleXZ = null, scaleY = null } = {}) {
     const r1 = seeded01(seed + x * 0.17 + z * 0.23);
     const r2 = seeded01(seed * 1.9 + x * 0.31 - z * 0.13);
     const rotY = r1 * Math.PI * 2;
     const clampedScale = THREE.MathUtils.clamp(scale * (0.88 + r2 * 0.24), 0.42, 3.60);
+    const useXZ = scaleXZ !== null ? THREE.MathUtils.clamp(scaleXZ * (0.90 + r2 * 0.20), 0.36, 3.60) : clampedScale;
+    const useY = scaleY !== null ? THREE.MathUtils.clamp(scaleY * (0.90 + r1 * 0.20), 0.48, 3.60) : clampedScale;
 
     // Natural Khulna variety: ~52% ShadeTree A, ~44% ShadeTree B, ~4% Ornamental Norfolk Pine
     if (r2 > 0.96) {
-      addPlacement('norfolk', x, y, z, clampedScale * 0.78, rotY);
+      addPlacement('norfolk', x, y, z, useXZ * 0.78, rotY, useY * 0.86);
     } else if (r1 < 0.54) {
-      addPlacement('shadeA', x, y, z, clampedScale, rotY);
+      addPlacement('shadeA', x, y, z, useXZ, rotY, useY);
     } else {
-      addPlacement('shadeB', x, y, z, clampedScale, rotY);
+      addPlacement('shadeB', x, y, z, useXZ, rotY, useY);
     }
 
     // Add 1 realistic swaying ornamental Circuit House bush nestled naturally near ~45% of shade trees
@@ -260,7 +262,7 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
           const { p, i } = items[k];
           dummy.position.set(p.x, p.y, p.z);
           dummy.rotation.set(0, p.rotY, 0);
-          dummy.scale.setScalar(p.scale);
+          dummy.scale.set(p.scaleXZ ?? p.scale, p.scaleY ?? p.scale, p.scaleXZ ?? p.scale);
           dummy.updateMatrix();
           inst.setMatrixAt(k, dummy.matrix);
           if (!isTrunk) {

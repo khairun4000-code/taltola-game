@@ -266,7 +266,7 @@
         <!-- TAB 1: MAP -->
         <div id="pause-tab-map" class="gta-tab-panel city-map-body" data-pause-panel="map">
           <div class="city-map-canvas-wrap">
-            <canvas id="city-map-canvas" width="760" height="720"></canvas>
+            <canvas id="city-map-canvas" width="960" height="606"></canvas>
             <div class="city-map-bottom-bar">
               <p class="city-map-hint">CLICK MAP = SET BLUE GPS ROUTE · FAST TRAVEL = SELECT LANDMARK ON RIGHT</p>
               <button id="map-clear-gps-btn" class="city-map-clear-gps-btn hidden" type="button" title="Clear GPS Destination">✕ CLEAR GPS</button>
@@ -656,9 +656,9 @@
           </div>
           <div class="phone-app-grid">
             <button type="button" class="phone-app-tile tile-dial" data-phone-app="dial">
-              <span class="tile-icon">📞</span>
-              <b>DIAL PAD</b>
-              <small>Vehicle Cheats</small>
+              <span class="tile-icon">🚗</span>
+              <b>VEHICLES</b>
+              <small>Phone Garage &amp; Codes</small>
             </button>
             <button type="button" class="phone-app-tile tile-tp" data-phone-app="teleport">
               <span class="tile-icon">📍</span>
@@ -687,24 +687,30 @@
         </div>
 
         <div id="phone-dial" class="phone-screen hidden">
-          <div id="phone-dial-display" class="phone-dial-display">—</div>
-          <div id="phone-dial-status" class="phone-dial-status">Dial a cheat code and press Call</div>
-          <div class="phone-keypad">
-            <button type="button" class="dial-key" data-dial-key="1">1</button>
-            <button type="button" class="dial-key" data-dial-key="2">2</button>
-            <button type="button" class="dial-key" data-dial-key="3">3</button>
-            <button type="button" class="dial-key" data-dial-key="4">4</button>
-            <button type="button" class="dial-key" data-dial-key="5">5</button>
-            <button type="button" class="dial-key" data-dial-key="6">6</button>
-            <button type="button" class="dial-key" data-dial-key="7">7</button>
-            <button type="button" class="dial-key" data-dial-key="8">8</button>
-            <button type="button" class="dial-key" data-dial-key="9">9</button>
-            <button type="button" class="dial-key" data-dial-key="*">*</button>
-            <button type="button" class="dial-key" data-dial-key="0">0</button>
-            <button type="button" class="dial-key" data-dial-key="BACK">⌫</button>
-            <button type="button" class="dial-key dial-call" data-dial-key="CALL">📞 CALL (SPAWN)</button>
+          <div style="display:flex;gap:5px;margin-bottom:6px;">
+            <button id="phone-tab-garage" type="button" class="selfie-expr-btn active" style="flex:1;padding:5px 4px;font-size:10px;">🚗 সব গাড়ি ও বাইক</button>
+            <button id="phone-tab-keypad" type="button" class="selfie-expr-btn" style="flex:0.75;padding:5px 4px;font-size:10px;">⌨️ কোড ডায়াল</button>
           </div>
-          <div class="phone-cheat-header">VEHICLE CHEAT CODES (TAP TO SPAWN)</div>
+          <div id="phone-dial-pad-wrap" class="hidden">
+            <div id="phone-dial-display" class="phone-dial-display">—</div>
+            <div id="phone-dial-status" class="phone-dial-status">ডায়াল কোড বা নিচের গাড়িতে ট্যাপ করো</div>
+            <div class="phone-keypad">
+              <button type="button" class="dial-key" data-dial-key="1">1</button>
+              <button type="button" class="dial-key" data-dial-key="2">2</button>
+              <button type="button" class="dial-key" data-dial-key="3">3</button>
+              <button type="button" class="dial-key" data-dial-key="4">4</button>
+              <button type="button" class="dial-key" data-dial-key="5">5</button>
+              <button type="button" class="dial-key" data-dial-key="6">6</button>
+              <button type="button" class="dial-key" data-dial-key="7">7</button>
+              <button type="button" class="dial-key" data-dial-key="8">8</button>
+              <button type="button" class="dial-key" data-dial-key="9">9</button>
+              <button type="button" class="dial-key" data-dial-key="*">*</button>
+              <button type="button" class="dial-key" data-dial-key="0">0</button>
+              <button type="button" class="dial-key" data-dial-key="BACK">⌫</button>
+              <button type="button" class="dial-key dial-call" data-dial-key="CALL">📞 CALL (SPAWN)</button>
+            </div>
+          </div>
+          <div class="phone-cheat-header">PHONE VEHICLE GARAGE (TAP TO SPAWN)</div>
           <div id="phone-cheat-list" class="phone-cheat-list"></div>
         </div>
 
