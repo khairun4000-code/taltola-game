@@ -79,7 +79,15 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
       // Rich dark Khulna pitch-asphalt base
       let base = 0.215 + (nMacro - 0.5) * 0.034 + (nMid - 0.5) * 0.030 + (grain - 0.5) * 0.044;
 
-      if (mode !== 'apron') {
+      if (mode === 'express4') {
+        // Four darkened rubber tire wear tracks across 4 lanes (2 forward + brick median + 2 backward)
+        let wear = 0;
+        for (const lu of [0.15, 0.34, 0.66, 0.85]) {
+          const dl = (u - lu) / 0.068;
+          wear += Math.exp(-dl * dl);
+        }
+        base -= wear * 0.036;
+      } else if (mode !== 'apron') {
         // Dual darkened rubber tire wear tracks at u = 0.28 and u = 0.72
         const d1 = (u - 0.28) / 0.105;
         const d2 = (u - 0.72) / 0.105;
@@ -94,7 +102,7 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
       if (mode !== 'apron') {
         // Authentic sandy Khulna road-shoulder dust along outer curb gutters
         const edgeD = Math.min(u, 1.0 - u);
-        const dustWidth = mode === 'lane' ? 0.10 : 0.115;
+        const dustWidth = mode === 'lane' ? 0.10 : (mode === 'express4' ? 0.065 : 0.115);
         if (edgeD < dustWidth) {
           const dust = Math.pow((dustWidth - edgeD) / dustWidth, 1.45) * (0.48 + nMacro * 0.34);
           r = r * (1.0 - dust) + 0.56 * dust;
@@ -102,9 +110,10 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
           b = b * (1.0 - dust) + 0.45 * dust;
         }
 
-        // Crisp painted white edge stripes on Major & Mid city streets
-        if (mode === 'major' || mode === 'mid') {
-          const onEdgeLine = Math.abs(u - 0.082) < 0.0085 || Math.abs(u - 0.918) < 0.0085;
+        // Crisp painted white edge stripes on Major, Express4 & Mid city streets
+        if (mode === 'major' || mode === 'mid' || mode === 'express4') {
+          const edgeU = mode === 'express4' ? 0.055 : 0.082;
+          const onEdgeLine = Math.abs(u - edgeU) < 0.0075 || Math.abs(u - (1.0 - edgeU)) < 0.0075;
           if (onEdgeLine) {
             const pw = 0.78 + (nMid - 0.5) * 0.16;
             r = r * (1.0 - pw) + 0.89 * pw;
@@ -113,8 +122,24 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
           }
         }
 
-        // Center lane markings
-        if (mode === 'major') {
+        // Center & 4-lane dashed markings
+        if (mode === 'express4') {
+          // 2 Forward lanes (left of median) + 2 Backward lanes (right of median)
+          const inDash = (v % 0.5) > 0.10 && (v % 0.5) < 0.36;
+          if (inDash && (Math.abs(u - 0.244) < 0.0068 || Math.abs(u - 0.756) < 0.0068)) {
+            const pw = 0.82 + (nMid - 0.5) * 0.14;
+            r = r * (1.0 - pw) + 0.91 * pw;
+            g = g * (1.0 - pw) + 0.91 * pw;
+            b = b * (1.0 - pw) + 0.88 * pw;
+          }
+          // Yellow median shoulder lines hugging the center brick wall
+          if (Math.abs(u - 0.432) < 0.0065 || Math.abs(u - 0.568) < 0.0065) {
+            const py = 0.85 + (nMid - 0.5) * 0.14;
+            r = r * (1.0 - py) + 0.92 * py;
+            g = g * (1.0 - py) + 0.72 * py;
+            b = b * (1.0 - py) + 0.16 * py;
+          }
+        } else if (mode === 'major') {
           // Continuous Double-Yellow Highway/Avenue Center Lines (exact Maidan match!)
           const onDoubleYellow = Math.abs(u - 0.486) < 0.0078 || Math.abs(u - 0.514) < 0.0078;
           if (onDoubleYellow) {
@@ -386,6 +411,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   const envTex = skySystem?.getEnvTexture?.() || null;
 
   // 1. Create Dry Circuit-House-Maidan & Rupsha Bridge Unified Asphalt, Curb, Hex-Paver & Crosswalk Materials
+  const expressTex = createUnifiedDryAsphaltTexture('express4', maxAniso);
   const majorTex = createUnifiedDryAsphaltTexture('major', maxAniso);
   const midTex = createUnifiedDryAsphaltTexture('mid', maxAniso);
   const laneTex = createUnifiedDryAsphaltTexture('lane', maxAniso);
@@ -407,6 +433,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     return mat;
   };
 
+  const roadExpressMat = makeAsphaltMat(expressTex);
   const roadMajorMat = makeAsphaltMat(majorTex);
   const roadMidMat = makeAsphaltMat(midTex);
   const roadLaneMat = makeAsphaltMat(laneTex);
@@ -1168,6 +1195,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       if ((px + 1065) ** 2 + (pz - 225) ** 2 < 20 * 20) return true; // Gollamari More Roundabout
       if ((px + 1120) ** 2 + (pz + 565) ** 2 < 22 * 22) return true; // Sonadanga Terminal entry
       if ((px - 360) ** 2 + (pz - 766) ** 2 < 18 * 18) return true; // Expressway Petrol Pump opening
+      if (Math.abs(px + 680) < 12 && pz > 745 && pz < 790) return true; // Expressway Mid-West U-Turn opening
       const gx = Math.floor(px / cellSize);
       const gz = Math.floor(pz / cellSize);
       for (let dx = -1; dx <= 1; dx++) {
@@ -1231,7 +1259,10 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     let lampAccum = 0;
     let shrubAccum = 0;
     const expressMedianTransforms = [];
-    const expressGuardTransforms = [];
+    const expressOuterGrassTransforms = [];
+    const expressMedianBoxes = [];
+    const medianColGrid = new Map();
+    const medianCellSize = 32;
 
     for (let rIdx = 0; rIdx < worldData.roads.length; rIdx++) {
       const r = worldData.roads[rIdx];
@@ -1315,20 +1346,46 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
           const l1 = [bx - perpX * medHalfW, medH, bz - perpZ * medHalfW];
 
           if (isExpressway) {
-            // Ultra-realistic modular 3D Blender Brick Median + Wild Grass + W-Beam Guardrail instanced every 8m!
-            expressMedianTransforms.push({ x: mx, z: mz, yaw, scaleZ: stepLen / 8.0 });
-            const edgeOut = (r.w || 18.0) * 0.5 + 0.65;
+            // Taller & wider 3D Red-Brick Divider (~2.0m wide x ~0.95m tall) with light grass on top + solid physics OBB!
+            expressMedianTransforms.push({ x: mx, z: mz, yaw, scaleX: 1.24, scaleY: 1.58, scaleZ: stepLen / 8.0 });
+            const box = {
+              cx: mx,
+              cz: mz,
+              dirX,
+              dirZ,
+              perpX,
+              perpZ,
+              halfL: stepLen * 0.5 + 0.06,
+              halfW: 1.02,
+              topY: 0.95,
+            };
+            expressMedianBoxes.push(box);
+            const gKey = `${Math.floor(mx / medianCellSize)},${Math.floor(mz / medianCellSize)}`;
+            let gArr = medianColGrid.get(gKey);
+            if (!gArr) {
+              gArr = [];
+              medianColGrid.set(gKey, gArr);
+            }
+            gArr.push(box);
+
+            // Outer highway shoulder grass/bush mesh (NO steel rails!) — open at every U-turn, petrol pump & left-turn road
+            const edgeOut = (r.w || 18.0) * 0.5 + 0.82;
             for (const side of [-1, 1]) {
               const bxS = mx + perpX * (edgeOut * side);
               const bzS = mz + perpZ * (edgeOut * side);
-              // Keep Petrol Pump driveway at (360, 732) and major junction aprons completely open
               const inPetrolEntry = bxS > 328 && bxS < 392 && bzS < mz;
-              if (!inPetrolEntry && !isNearCrossStreetOrJunction(bxS, bzS, yaw)) {
-                expressGuardTransforms.push({
+              if (
+                !inPetrolEntry
+                && !isNearCrossStreetOrJunction(bxS, bzS, yaw)
+                && !isPointInOtherRoadCarriageway(bxS, bzS, rIdx, 2.2)
+              ) {
+                expressOuterGrassTransforms.push({
                   x: bxS,
+                  y: -0.44,
                   z: bzS,
                   yaw: side < 0 ? yaw + Math.PI : yaw,
-                  scaleX: 1,
+                  scaleX: 1.42,
+                  scaleY: 1.22,
                   scaleZ: stepLen / 8.0,
                 });
               }
@@ -1461,25 +1518,28 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       medLampGeo: makeGeo(lampPos, lampNorm, null, null, lampIdx),
       bollardGeo: makeGeo(bolPos, bolNorm, bolUv, null, bolIdx),
       expressMedianTransforms,
-      expressGuardTransforms,
+      expressOuterGrassTransforms,
+      expressMedianBoxes,
+      medianColGrid,
+      medianCellSize,
     };
   }
 
-  const majorGeo = buildRibbonRoadGeo((r) => r.t <= 1, 0.001, 12.5);
+  const expressGeo = buildRibbonRoadGeo((r) => (r.n || '').includes('Express Highway'), 0.0014, 14.0);
+  const majorGeo = buildRibbonRoadGeo((r) => r.t <= 1 && !(r.n || '').includes('Express Highway'), 0.001, 12.5);
   const midGeo = buildRibbonRoadGeo((r) => r.t === 2 || r.t === 3, 0.0, 11.0);
   const laneGeo = buildRibbonRoadGeo((r) => r.t >= 4, -0.001, 9.0);
   const { apronGeo, zebraGeo } = buildIntersectionsAndCrosswalks();
   const { footpathGeo, curbGeo, drainGeo } = build3DSidewalksAndCurbs();
   const {
     medCurbGeo, brickMedGeo, medGreenGeo, medPoleGeo, medLampGeo, bollardGeo,
-    expressMedianTransforms, expressGuardTransforms,
+    expressMedianTransforms, expressOuterGrassTransforms, expressMedianBoxes, medianColGrid, medianCellSize,
   } = buildKhulnaMediansAndBollards();
 
-  // Instance ultra-realistic 3D Blender Brick Median + Wild Grass + W-Beam Guardrail across Zero Point <-> Rupsha Bridge,
-  // partitioned into 500m spatial chunks for balanced frustum culling, low draw calls, and single-chunk shadow casting!
+  // Instance ultra-realistic 3D Blender Brick Median (taller/wider, no steel borders) + Outer Shoulder Grass Strips (no steel guardrails!)
   const bypassModularMats = [];
   const bypassBrickShadowChunks = [];
-  if (expressMedianTransforms.length > 0 || expressGuardTransforms.length > 0) {
+  if (expressMedianTransforms.length > 0 || expressOuterGrassTransforms.length > 0) {
     const bypassLoader = createConfiguredGLTFLoader();
     const mountModularInstanced = (url, transforms, namePrefix, allowShadowCast) => {
       if (!transforms.length) return;
@@ -1508,6 +1568,10 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
           ) {
             return;
           }
+          // For outer highway shoulder borders, keep ONLY the lush grass cards mesh (no brick/steel)
+          if (namePrefix === 'KhulnaBypassOuterGrass' && !mName.includes('grass')) {
+            return;
+          }
           const baseGeo = child.geometry.clone();
           baseGeo.applyMatrix4(child.matrixWorld);
           // GLB was exported in Blender Z-up with -Z pointing +Y in glTF: rotate +90deg around X so +Y is UP and +Z runs along the road!
@@ -1533,9 +1597,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             inst.name = `${namePrefix}_${curPart}_c${ck}`;
             for (let i = 0; i < chunkList.length; i++) {
               const tr = chunkList[i];
-              dummy.position.set(tr.x, 0, tr.z);
+              dummy.position.set(tr.x, tr.y || 0, tr.z);
               dummy.rotation.set(0, tr.yaw, 0);
-              dummy.scale.set(tr.scaleX || 1, 1, tr.scaleZ || 1);
+              dummy.scale.set(tr.scaleX || 1, tr.scaleY || 1, tr.scaleZ || 1);
               dummy.updateMatrix();
               inst.setMatrixAt(i, dummy.matrix);
             }
@@ -1554,10 +1618,11 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       });
     };
     mountModularInstanced('./assets/khulna_bypass_median.glb', expressMedianTransforms, 'KhulnaBypass3DMedian', false);
-    mountModularInstanced('./assets/khulna_bypass_guardrail.glb', expressGuardTransforms, 'KhulnaBypass3DGuardrail', false);
+    mountModularInstanced('./assets/khulna_bypass_median.glb', expressOuterGrassTransforms, 'KhulnaBypassOuterGrass', false);
   }
 
   for (const [geo, mat, casts] of [
+    [expressGeo, roadExpressMat, false],
     [majorGeo, roadMajorMat, false],
     [midGeo, roadMidMat, false],
     [laneGeo, roadLaneMat, false],
@@ -1582,11 +1647,70 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     parentGroup.add(mesh);
   }
 
+  // Solid OBB collision against the raised Rupsha Expressway Brick Median:
+  // - Cars & bikes (isVehicle = true) are ALWAYS blocked until an open U-turn gap!
+  // - Walking humans (footY < 0.70) are blocked, while jumping humans (footY >= 0.70) clear cleanly over it!
+  function applyMedianCollisions(pos, radius, footY = 0, isVehicle = false) {
+    if (!pos || expressMedianBoxes.length === 0) return false;
+    if (!isVehicle && footY >= 0.70) return false;
+    const gx = Math.floor(pos.x / medianCellSize);
+    const gz = Math.floor(pos.z / medianCellSize);
+    let hit = false;
+    for (let dxC = -1; dxC <= 1; dxC++) {
+      for (let dzC = -1; dzC <= 1; dzC++) {
+        const list = medianColGrid.get(`${gx + dxC},${gz + dzC}`);
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          const b = list[i];
+          const dx = pos.x - b.cx;
+          const dz = pos.z - b.cz;
+          const localFwd = dx * b.dirX + dz * b.dirZ;
+          const localSide = dx * b.perpX + dz * b.perpZ;
+          const ovL = b.halfL + radius - Math.abs(localFwd);
+          const ovW = b.halfW + radius - Math.abs(localSide);
+          if (ovL > 0 && ovW > 0) {
+            if (ovW <= ovL) {
+              const s = localSide >= 0 ? 1 : -1;
+              pos.x += b.perpX * (s * ovW);
+              pos.z += b.perpZ * (s * ovW);
+            } else {
+              const s = localFwd >= 0 ? 1 : -1;
+              pos.x += b.dirX * (s * ovL);
+              pos.z += b.dirZ * (s * ovL);
+            }
+            hit = true;
+          }
+        }
+      }
+    }
+    return hit;
+  }
+
   // Fast O(1) spatial footpath ground height query so walking & driving onto citywide hex-paver sidewalks feels 100% physical!
   function getGroundHeight(pos) {
     if (!pos) return 0;
     const px = pos.x;
     const pz = pos.z;
+    // Allow jumping players (footY >= 0.58 -> pos.y >= 2.26) to land/vault across top of the 0.95m brick median,
+    // while cars & bikes (probe footY ~ 0.0 -> pos.y ~ 1.68) always treat carriageway as ground level!
+    if ((pos.y - 1.68) >= 0.58 && expressMedianBoxes.length > 0) {
+      const gxM = Math.floor(px / medianCellSize);
+      const gzM = Math.floor(pz / medianCellSize);
+      for (let dxC = -1; dxC <= 1; dxC++) {
+        for (let dzC = -1; dzC <= 1; dzC++) {
+          const listM = medianColGrid.get(`${gxM + dxC},${gzM + dzC}`);
+          if (!listM) continue;
+          for (let i = 0; i < listM.length; i++) {
+            const b = listM[i];
+            const dx = px - b.cx;
+            const dz = pz - b.cz;
+            if (Math.abs(dx * b.dirX + dz * b.dirZ) <= b.halfL && Math.abs(dx * b.perpX + dz * b.perpZ) <= b.halfW) {
+              return b.topY;
+            }
+          }
+        }
+      }
+    }
     if (isInsideCustomSidewalkZone(px, pz)) return 0;
 
     const gx = Math.floor(px / cellSize);
@@ -1631,7 +1755,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     function setQualityMode(qualityMode = 'high', softwareFast = false) {
     const isLow = qualityMode === 'low';
     const nextEnv = isLow ? null : (skySystem?.getEnvTexture?.() || null);
-    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat, ...bypassModularMats]) {
+    for (const m of [roadExpressMat, roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat, ...bypassModularMats]) {
       if (m.envMap !== nextEnv) {
         m.envMap = nextEnv;
         m.needsUpdate = true;
@@ -1639,7 +1763,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     }
     syncShadowFocus(lastShadowX ?? 0, !isLow && !softwareFast);
     const nextAniso = softwareFast ? 1 : (isLow ? 2 : (qualityMode === 'medium' ? Math.min(8, maxAniso) : maxAniso));
-    for (const t of [majorTex, midTex, laneTex, apronTex, hexPaverTex, curbStripedTex, brickMedianTex, bollardTex]) {
+    for (const t of [expressTex, majorTex, midTex, laneTex, apronTex, hexPaverTex, curbStripedTex, brickMedianTex, bollardTex]) {
       if (t.anisotropy !== nextAniso) {
         t.anisotropy = nextAniso;
         t.needsUpdate = true;
@@ -1654,7 +1778,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
   function setEnvironmentMap(envTex = null) {
     const nextEnv = envTex || null;
-    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat, ...bypassModularMats]) {
+    for (const m of [roadExpressMat, roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat, ...bypassModularMats]) {
       if (m.envMap !== nextEnv) {
         m.envMap = nextEnv;
         m.needsUpdate = true;
@@ -1664,6 +1788,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
   return {
     getGroundHeight,
+    applyMedianCollisions,
     setQualityMode,
     setEnvironmentMap,
     setNightFactor,

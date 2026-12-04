@@ -476,42 +476,52 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       || Math.abs(qx - (-310)) < 18
       || Math.abs(qx - 55) < 18
       || Math.abs(qx - 810) < 22
+      || Math.abs(qx - (-680)) < 14
       || (qx > 328 && qx < 392)
     );
     let idx = 0;
-    for (let x = -1042; x <= 972; x += 17.5) {
+    for (let x = -1042; x <= 972; x += 11.2) {
       const hz = getExprCenterZ(x);
-      // Light, sparse realistic shrubs/plants along top of brick median soil bed
-      if (!isExprJunctionOpen(x) && trnd() < 0.72) {
-        const mx = x + (trnd() - 0.5) * 4.5;
-        const mz = getExprCenterZ(mx) + (trnd() - 0.5) * 0.22;
-        botanicalFoliage.addBush(mx, 0.36, mz, 0.28 + trnd() * 0.14, 2400 + idx);
+      // Light, sparse realistic shrubs/plants along top of the taller 0.95m brick median soil bed (open at U-turns & junctions)
+      if (!isExprJunctionOpen(x) && x < 955 && trnd() < 0.65) {
+        const mx = x + (trnd() - 0.5) * 3.8;
+        const mz = getExprCenterZ(mx) + (trnd() - 0.5) * 0.24;
+        botanicalFoliage.addBush(mx, 0.63, mz, 0.28 + trnd() * 0.14, 2400 + idx);
       }
       for (const side of [-1, 1]) {
-        // Primary towering roadside shade-tree avenue along both sides (sequential cadence, huge lush canopies + rare smaller ones)
-        const tx = x + (trnd() - 0.5) * 5.2;
-        const offZ = 20.6 + trnd() * 11.5;
+        // Outer road-edge low bush & grass border where steel rails were removed (leaving U-turns & left-turn exits open!)
+        if (!isExprJunctionOpen(x) && x < 955 && trnd() < 0.78) {
+          const sxB = x + (trnd() - 0.5) * 3.5;
+          const inPetrolSide = side < 0 && sxB > 328 && sxB < 392;
+          if (!inPetrolSide && isExprClearForTree(sxB, hz + side * 9.8)) {
+            const szB = getExprCenterZ(sxB) + side * (9.75 + trnd() * 0.55);
+            botanicalFoliage.addBush(sxB, 0.0, szB, 0.38 + trnd() * 0.22, 3200 + idx);
+          }
+        }
+        // Dense alternating Big & Small roadside avenue trees: dense lush canopies high up on both sides, keeping overhead center sky clear!
+        const isSmallTier = ((idx + (side > 0 ? 1 : 0)) % 3 === 1) || trnd() < 0.14;
+        const tx = x + (trnd() - 0.5) * 4.2;
+        const offZ = isSmallTier ? (16.4 + trnd() * 7.8) : (18.8 + trnd() * 9.5);
         const tz = hz + side * offZ;
         if (isExprClearForTree(tx, tz)) {
           const ty = getExpresswayTerrainY(tx, tz) - 0.14;
-          const isRareSmall = trnd() < 0.12;
-          const sc = isRareSmall ? (0.58 + trnd() * 0.24) : (2.55 + trnd() * 0.85);
+          const sc = isSmallTier ? (0.62 + trnd() * 0.56) : (2.65 + trnd() * 0.90);
           botanicalFoliage.addShadeTree(tx, ty, tz, sc, 700 + idx, { withBushes: true });
           idx++;
         }
         // Secondary grove & palm silhouettes deeper down in the agricultural fields
-        if (trnd() < 0.82) {
-          const px = x + 8.5 + (trnd() - 0.5) * 8.0;
-          const pOffZ = 35.5 + trnd() * 19.0;
+        if (trnd() < 0.86) {
+          const px = x + 5.2 + (trnd() - 0.5) * 6.5;
+          const pOffZ = 30.5 + trnd() * 19.0;
           const pz = hz + side * pOffZ;
           if (isExprClearForTree(px, pz)) {
             const py = getExpresswayTerrainY(px, pz) - 0.14;
-            if (trnd() < 0.68) {
-              const secSmall = trnd() < 0.14;
-              const secScale = secSmall ? (0.56 + trnd() * 0.22) : (2.05 + trnd() * 0.78);
+            if (trnd() < 0.70) {
+              const secSmall = trnd() < 0.28;
+              const secScale = secSmall ? (0.64 + trnd() * 0.45) : (2.20 + trnd() * 0.92);
               botanicalFoliage.addShadeTree(px, py, pz, secScale, 900 + idx, { withBushes: true });
             } else {
-              botanicalFoliage.addPalm(px, py, pz, 12.4 + trnd() * 4.2, 1100 + idx);
+              botanicalFoliage.addPalm(px, py, pz, 12.6 + trnd() * 4.6, 1100 + idx);
               botanicalFoliage.addBush(px + (trnd() - 0.5) * 4, py, pz + (trnd() - 0.5) * 4, 0.55 + trnd() * 0.25, 1300 + idx);
             }
             idx++;

@@ -10424,7 +10424,7 @@ export function createDrivableCar(scene, manager, config) {
     const landmarkColRad = (config.isBike || config.isBicycle) ? Math.max(state.halfWidth, 0.44) : Math.max(state.halfWidth, 0.95);
     envRef?.landmarks?.applyCollisions?.(p, landmarkColRad, Math.max(0, p.y), true);
     envRef?.corridors?.applyCollisions?.(p, landmarkColRad, Math.max(0, p.y), true);
-    envRef?.city?.applyCityCollisions?.(p, landmarkColRad, Math.max(0, p.y));
+    envRef?.city?.applyCityCollisions?.(p, landmarkColRad, Math.max(0, p.y), true);
     if (Math.abs(p.x - preX) > 0.005 || Math.abs(p.z - preZ) > 0.005) hitWall = true;
 
     // 3d. Solid Roadside Utility Poles — pole sways & recovers + slight vehicle damage (invisible 100% health system)
