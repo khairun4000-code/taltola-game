@@ -165,11 +165,15 @@ let ultraGradePass = null;
 let fxaaPass = null;
 
 function updateFxaaResolution() {
-  if (!fxaaPass) return;
   const pr = renderer.getPixelRatio();
   const w = Math.max(1, window.innerWidth * pr);
   const h = Math.max(1, window.innerHeight * pr);
-  fxaaPass.material.uniforms['resolution'].value.set(1 / w, 1 / h);
+  if (fxaaPass) {
+    fxaaPass.material.uniforms['resolution'].value.set(1 / w, 1 / h);
+  }
+  if (ultraGradePass) {
+    ultraGradePass.uniforms['uTexel'].value.set(1 / w, 1 / h);
+  }
 }
 
 function setupPostProcessing() {
@@ -208,12 +212,13 @@ function setupPostProcessing() {
   }
   composer.addPass(bloomPass);
 
-  // Ultra GTA-VI cinematic linear-HDR vibrance + warm sun-kissed highlight grading (strictly zero unoccluded glare)
+  // Ultra GTA-VI master filmic color grading + 4-tap luma clarity sharpening + split-tone harmony
   ultraGradePass = new ShaderPass({
     uniforms: {
       tDiffuse: { value: null },
       uSunTint: { value: new THREE.Color(0xffe6bd) },
       uNight: { value: 0.0 },
+      uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -226,33 +231,45 @@ function setupPostProcessing() {
       uniform sampler2D tDiffuse;
       uniform vec3 uSunTint;
       uniform float uNight;
+      uniform vec2 uTexel;
       varying vec2 vUv;
       void main() {
         vec4 c = texture2D(tDiffuse, vUv);
         vec3 col = max(c.rgb, vec3(0.0));
-        float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        vec3 lumaW = vec3(0.2126, 0.7152, 0.0722);
+        float lum = dot(col, lumaW);
 
-        // 1. Filmic micro-contrast & highlight shoulder roll-off (keeps sunlit buildings & clouds textured!)
-        col = col / (1.0 + max(col - 0.90, 0.0) * 0.16);
-        float pivot = 0.20;
-        col = max(vec3(0.0), (col - pivot) * 1.045 + pivot);
-        lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        // 1. Subtle 4-tap optical luma micro-clarity (crispens brick joints, asphalt aggregate, foliage & badges without ringing)
+        vec3 nU = max(texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb, vec3(0.0));
+        vec3 nD = max(texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb, vec3(0.0));
+        vec3 nR = max(texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb, vec3(0.0));
+        vec3 nL = max(texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb, vec3(0.0));
+        float avgLum = 0.25 * (dot(nU, lumaW) + dot(nD, lumaW) + dot(nR, lumaW) + dot(nL, lumaW));
+        float detail = clamp((lum - avgLum) * 0.20, -0.032, 0.032);
+        col = max(vec3(0.0), col * (1.0 + detail / max(lum, 0.06)));
 
-        // 2. Natural selective vibrance (enriches foliage greens, skies & bricks without clipping brights)
+        // 2. Shadow detail lift + filmic contrast S-curve + smooth highlight shoulder
+        col += vec3(0.0025) * (1.0 - smoothstep(0.0, 0.14, lum));
+        col = col / (1.0 + max(col - 0.92, 0.0) * 0.14);
+        float pivot = 0.19;
+        col = max(vec3(0.0), (col - pivot) * 1.055 + pivot);
+        lum = dot(col, lumaW);
+
+        // 3. Perceptual selective vibrance (enriches tropical greens, sky blues & brickwork while preventing clipping)
         float maxC = max(col.r, max(col.g, col.b));
         float minC = min(col.r, min(col.g, col.b));
         float sat = (maxC - minC) / (maxC + 0.001);
-        float vibAmt = mix(1.09, 1.01, smoothstep(0.18, 0.85, sat));
+        float vibAmt = mix(1.11, 1.01, smoothstep(0.18, 0.85, sat));
         col = max(vec3(0.0), mix(vec3(lum), col, vibAmt));
 
-        // 3. 3-Way Filmic Split-Toning (cool oceanic slate shadows + neutral midtones + natural sunlit warmth)
-        float hiMask = smoothstep(0.45, 1.35, lum);
+        // 4. 3-Way Cinema Split-Toning (cool oceanic-slate shadows + true midtones + warm sunlit highlights)
+        float hiMask = smoothstep(0.42, 1.38, lum);
         float loMask = 1.0 - smoothstep(0.0, 0.30, lum);
-        vec3 warmHighlight = mix(vec3(1.0), mix(vec3(1.022, 1.002, 0.968), uSunTint * 0.15 + vec3(0.90), 0.26), 0.22 * (1.0 - uNight * 0.70));
-        vec3 coolShadow = mix(vec3(1.0), vec3(0.955, 0.985, 1.032), 0.48);
-        col *= mix(vec3(1.0), warmHighlight, hiMask) * mix(vec3(1.0), coolShadow, loMask * 0.65);
+        vec3 warmHighlight = mix(vec3(1.0), mix(vec3(1.028, 1.004, 0.964), uSunTint * 0.16 + vec3(0.90), 0.28), 0.24 * (1.0 - uNight * 0.72));
+        vec3 coolShadow = mix(vec3(1.0), vec3(0.948, 0.984, 1.040), 0.52);
+        col *= mix(vec3(1.0), warmHighlight, hiMask) * mix(vec3(1.0), coolShadow, loMask * 0.72);
 
-        // 4. Featherlight optical corner vignette (zero center darkening)
+        // 5. Featherlight optical corner vignette (keeps scene center luminous)
         vec2 vd = (vUv - 0.5) * 1.414;
         float vig = 1.0 - smoothstep(0.62, 1.38, dot(vd, vd)) * 0.06;
         col *= vig;
@@ -2799,7 +2816,9 @@ function applyQuality(nextQuality) {
 
   renderer.setPixelRatio(activeRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.toneMappingExposure = isUltra ? 1.06 : (isHigh ? 1.04 : 1.03);
+  const wantAgX = isUltra && !softwareRendererDetected;
+  renderer.toneMapping = wantAgX ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = wantAgX ? 1.20 : (isUltra ? 1.05 : (isHigh ? 1.04 : 1.03));
   if (composer) {
     const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2 && activeRatio < 1.45) ? 2 : 0;
     if (composer.renderTarget1 && composer.renderTarget1.samples !== wantSamples) {
@@ -2819,8 +2838,8 @@ function applyQuality(nextQuality) {
     updateFxaaResolution();
   }
   renderer.shadowMap.enabled = useShadows;
-  // Crisp hardware WebGL2 PCFShadowMap keeps GPU locked 60 FPS at full 3072/2048 shadow resolution!
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Soft bilinear hardware PCF shadows on Ultra for silky tree/building penumbra; sharp fast PCF on lower tiers
+  renderer.shadowMap.type = (isUltra && !softwareRendererDetected) ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   if (useShadows) {
     renderer.shadowMap.needsUpdate = true;

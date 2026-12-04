@@ -717,8 +717,8 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         float stormCover = clamp(max(uCloudDarkness * 0.85, uRainFactor), 0.0, 1.0);
 
         // Vivid azure blue zenith/horizon when clear/white-clouds, shifting smoothly to moody storm slate when dark/rainy
-        vec3 clearBlueTop = vec3(0.08, 0.31, 0.72);
-        vec3 clearBlueHorizon = vec3(0.60, 0.78, 0.95);
+        vec3 clearBlueTop = vec3(0.055, 0.25, 0.68);
+        vec3 clearBlueHorizon = vec3(0.58, 0.77, 0.94);
         vec3 activeTop = mix(uSkyTop, clearBlueTop, uSkyBlueBoost * dayVis * 0.58);
         vec3 activeHorizon = mix(uSkyHorizon, clearBlueHorizon, uSkyBlueBoost * dayVis * 0.42);
 
@@ -727,17 +727,19 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         activeTop = mix(activeTop, stormTop, stormCover * 0.86);
         activeHorizon = mix(activeHorizon, stormHorizon, stormCover * 0.82);
 
-        vec3 col = mix(activeHorizon, activeTop, pow(max(h, 0.0), mix(0.56, 0.42, nightW)));
+        vec3 col = mix(activeHorizon, activeTop, pow(max(h, 0.0), mix(0.54, 0.42, nightW)));
 
         if (nightW > 0.01) {
           float cityGlow = exp(-max(h, 0.0) * 14.0) * nightW * (1.0 - stormCover * 0.35);
           col += vec3(0.055, 0.052, 0.068) * cityGlow;
         }
 
-        // Daytime Dual-Lobe Mie sun halo + solar aureole (softly attenuated behind storm overcast)
+        // Daytime Dual-Lobe Mie sun halo + warm horizon forward-scatter band
         vec3 sunNorm = normalize(uSunDir);
         float sunCos = max(dot(d, sunNorm), 0.0);
         float sunClearVis = 1.0 - stormCover * 0.86;
+        float horizonSunWrap = exp(-max(h, 0.0) * 6.8) * pow(sunCos, 1.8) * 0.22 * dayVis * sunClearVis;
+        col += uSunGlow * horizonSunWrap;
         float ultraGlow = 1.0 + uQualityUltra * 0.16;
         col += uSunGlow * pow(sunCos, 3.2) * (0.19 * dayVis + 0.04 * nightW) * sunClearVis * ultraGlow;
         col += uSunGlow * pow(sunCos, 9.2) * (0.28 * dayVis + 0.06 * nightW) * sunClearVis * ultraGlow;
@@ -946,7 +948,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         float sunCos = max(dot(d, normalize(uSunDir)), 0.0);
         float dayW = 1.0 - uNight * 0.82;
         col += uSunGlow * pow(sunCos, 5.0) * 0.48 * dayW;
-        col += uSunColor * pow(sunCos, 42.0) * 1.35 * dayW;
+        col += uSunColor * pow(sunCos, 42.0) * 1.65 * dayW;
         // High-contrast sunlit cloud ribbons so car clearcoat & building glass show crisp sky reflections
         float cloudBand = sin(d.x * 7.0 + d.z * 5.0) * 0.5 + 0.5;
         float cloudBand2 = cos(d.z * 11.0 - d.x * 6.0) * 0.5 + 0.5;
@@ -1221,9 +1223,11 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     }
     if (scene.background?.isColor) scene.background.copy(baseFogColor);
     else scene.background = baseFogColor.clone();
-    renderer.toneMappingExposure = isUltraQuality
-      ? Math.max(1.06, preset.exposure)
-      : (quality === 'high' ? Math.max(1.04, preset.exposure - 0.01) : Math.max(1.02, preset.exposure - 0.03));
+    renderer.toneMappingExposure = renderer.toneMapping === THREE.AgXToneMapping
+      ? Math.max(1.16, preset.exposure + 0.15)
+      : (isUltraQuality
+        ? Math.max(1.05, preset.exposure)
+        : (quality === 'high' ? Math.max(1.04, preset.exposure - 0.01) : Math.max(1.02, preset.exposure - 0.03)));
 
     if (composerPasses?.bloom) {
       const targetRadius = preset.isNight ? 0.50 : (preset.id === 'golden' || preset.id === 'sunset' ? 0.44 : 0.36);

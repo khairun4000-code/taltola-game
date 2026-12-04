@@ -446,8 +446,10 @@ export function createMaterials(renderer, manager) {
         mat.map.needsUpdate = true;
       }
     }
-    materials.road.roughness = 0.86;
-    materials.road.envMapIntensity = 0.24;
+    materials.road.roughness = isUltra ? 0.72 : 0.86;
+    materials.road.envMapIntensity = softwareFast ? 0.0 : (isUltra ? 0.46 : 0.24);
+    materials.leaf.roughness = isUltra ? 0.58 : 0.68;
+    materials.leaf.envMapIntensity = softwareFast ? 0.0 : (isUltra ? 0.85 : 0.65);
   };
 
   const reflectiveMaterials = [
