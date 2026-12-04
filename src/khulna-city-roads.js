@@ -1383,30 +1383,33 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             }
           }
 
-          // Galvanized Dual-Arm Khulna Highway Streetlights along median (~every 26m)
-          lampAccum += stepLen;
-          if (lampAccum >= (isBrickMedian ? 25.0 : 28.0)) {
-            lampAccum = 0;
-            const poleH = isBrickMedian ? 9.2 : 8.4;
-            plBase = pushCylSimple(
-              polePos, poleNorm, null, poleIdx, null, plBase,
-              mx, medH + poleH * 0.5, mz, 0.08, 0.14, poleH, 8
-            );
-            plBase = pushBoxSimple(
-              polePos, poleNorm, poleIdx, null, plBase,
-              mx, medH + poleH - 0.12, mz, 3.40, 0.09, 0.09, yaw
-            );
-            for (const sgn of [-1, 1]) {
-              const lx = mx + perpX * (1.62 * sgn);
-              const lz = mz + perpZ * (1.62 * sgn);
+          // Galvanized Dual-Arm Khulna Highway Streetlights along urban medians (~every 26m);
+          // Rupsha Bridge <-> Zero Point Express Highway keeps a clean brick + plant median with no median lampposts.
+          if (!isExpressway) {
+            lampAccum += stepLen;
+            if (lampAccum >= (isBrickMedian ? 25.0 : 28.0)) {
+              lampAccum = 0;
+              const poleH = isBrickMedian ? 9.2 : 8.4;
+              plBase = pushCylSimple(
+                polePos, poleNorm, null, poleIdx, null, plBase,
+                mx, medH + poleH * 0.5, mz, 0.08, 0.14, poleH, 8
+              );
               plBase = pushBoxSimple(
                 polePos, poleNorm, poleIdx, null, plBase,
-                lx, medH + poleH - 0.08, lz, 0.54, 0.09, 0.28, yaw
+                mx, medH + poleH - 0.12, mz, 3.40, 0.09, 0.09, yaw
               );
-              lmBase = pushBoxSimple(
-                lampPos, lampNorm, lampIdx, null, lmBase,
-                lx, medH + poleH - 0.14, lz, 0.44, 0.04, 0.20, yaw
-              );
+              for (const sgn of [-1, 1]) {
+                const lx = mx + perpX * (1.62 * sgn);
+                const lz = mz + perpZ * (1.62 * sgn);
+                plBase = pushBoxSimple(
+                  polePos, poleNorm, poleIdx, null, plBase,
+                  lx, medH + poleH - 0.08, lz, 0.54, 0.09, 0.28, yaw
+                );
+                lmBase = pushBoxSimple(
+                  lampPos, lampNorm, lampIdx, null, lmBase,
+                  lx, medH + poleH - 0.14, lz, 0.44, 0.04, 0.20, yaw
+                );
+              }
             }
           }
 
@@ -1497,12 +1500,19 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
         let partIdx = 0;
         gltf.scene.traverse((child) => {
           if (!child.isMesh || !child.geometry || !child.material) return;
+          const mName = (child.name || child.material?.name || '').toLowerCase();
+          // Strip steel borders/posts and bollards from the expressway brick median so only brick, soil & light wild grass remain
+          if (
+            namePrefix === 'KhulnaBypass3DMedian'
+            && (mName.includes('wbeam') || mName.includes('steel') || mName.includes('bollard'))
+          ) {
+            return;
+          }
           const baseGeo = child.geometry.clone();
           baseGeo.applyMatrix4(child.matrixWorld);
           // GLB was exported in Blender Z-up with -Z pointing +Y in glTF: rotate +90deg around X so +Y is UP and +Z runs along the road!
           baseGeo.rotateX(Math.PI / 2);
           const mat = child.material;
-          const mName = (child.name || mat.name || '').toLowerCase();
           if (mat.alphaTest > 0 || mName.includes('grass')) {
             mat.alphaTest = 0.42;
             mat.transparent = false;

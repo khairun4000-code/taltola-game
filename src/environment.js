@@ -451,31 +451,67 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       if (Math.abs(tx - (-310)) < 18 || Math.abs(tx - 55) < 18 || Math.abs(tx - 810) < 22) return false;
       return true;
     };
+    const exprPts = [
+      [-1140, 770],
+      [-820, 770],
+      [-420, 770],
+      [0, 768],
+      [420, 766],
+      [760, 764],
+      [986.5, 759.5],
+    ];
+    const getExprCenterZ = (qx) => {
+      for (let i = 0; i < exprPts.length - 1; i++) {
+        const [x0, z0] = exprPts[i];
+        const [x1, z1] = exprPts[i + 1];
+        if (qx >= x0 && qx <= x1) {
+          const t = (qx - x0) / Math.max(1e-4, x1 - x0);
+          return z0 + (z1 - z0) * t;
+        }
+      }
+      return 768.0 - 0.0052 * qx;
+    };
+    const isExprJunctionOpen = (qx) => (
+      Math.abs(qx - 0) < 22
+      || Math.abs(qx - (-310)) < 18
+      || Math.abs(qx - 55) < 18
+      || Math.abs(qx - 810) < 22
+      || (qx > 328 && qx < 392)
+    );
     let idx = 0;
-    for (let x = -1035; x <= 965; x += 26) {
-      const hz = 768.0 - 0.0052 * x;
+    for (let x = -1042; x <= 972; x += 17.5) {
+      const hz = getExprCenterZ(x);
+      // Light, sparse realistic shrubs/plants along top of brick median soil bed
+      if (!isExprJunctionOpen(x) && trnd() < 0.72) {
+        const mx = x + (trnd() - 0.5) * 4.5;
+        const mz = getExprCenterZ(mx) + (trnd() - 0.5) * 0.22;
+        botanicalFoliage.addBush(mx, 0.36, mz, 0.28 + trnd() * 0.14, 2400 + idx);
+      }
       for (const side of [-1, 1]) {
-        // Primary tall Circuit-House-style shade-tree avenue framing both highway embankments
-        const tx = x + (trnd() - 0.5) * 10.0;
-        const offZ = 19.5 + trnd() * 14.0;
+        // Primary large roadside shade-tree avenue along both sides (dense sequential cadence, mostly grand trees + rare smaller ones)
+        const tx = x + (trnd() - 0.5) * 5.2;
+        const offZ = 18.8 + trnd() * 12.0;
         const tz = hz + side * offZ;
         if (isExprClearForTree(tx, tz)) {
           const ty = getExpresswayTerrainY(tx, tz) - 0.14;
-          const sc = 11.4 + trnd() * 3.8;
+          const isRareSmall = trnd() < 0.12;
+          const sc = isRareSmall ? (0.46 + trnd() * 0.18) : (1.28 + trnd() * 0.38);
           botanicalFoliage.addShadeTree(tx, ty, tz, sc, 700 + idx, { withBushes: true });
           idx++;
         }
         // Secondary grove & palm silhouettes deeper down in the agricultural fields
-        if (trnd() < 0.76) {
-          const px = x + 12 + (trnd() - 0.5) * 11.0;
-          const pOffZ = 34.0 + trnd() * 20.0;
+        if (trnd() < 0.80) {
+          const px = x + 8.5 + (trnd() - 0.5) * 8.0;
+          const pOffZ = 33.0 + trnd() * 19.0;
           const pz = hz + side * pOffZ;
           if (isExprClearForTree(px, pz)) {
             const py = getExpresswayTerrainY(px, pz) - 0.14;
-            if (trnd() < 0.62) {
-              botanicalFoliage.addShadeTree(px, py, pz, 10.8 + trnd() * 3.6, 900 + idx, { withBushes: true });
+            if (trnd() < 0.66) {
+              const secSmall = trnd() < 0.14;
+              const secScale = secSmall ? (0.50 + trnd() * 0.18) : (1.08 + trnd() * 0.38);
+              botanicalFoliage.addShadeTree(px, py, pz, secScale, 900 + idx, { withBushes: true });
             } else {
-              botanicalFoliage.addPalm(px, py, pz, 9.2 + trnd() * 2.4, 1100 + idx);
+              botanicalFoliage.addPalm(px, py, pz, 9.6 + trnd() * 2.8, 1100 + idx);
               botanicalFoliage.addBush(px + (trnd() - 0.5) * 4, py, pz + (trnd() - 0.5) * 4, 0.55 + trnd() * 0.25, 1300 + idx);
             }
             idx++;

@@ -144,7 +144,7 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
     const r1 = seeded01(seed + x * 0.17 + z * 0.23);
     const r2 = seeded01(seed * 1.9 + x * 0.31 - z * 0.13);
     const rotY = r1 * Math.PI * 2;
-    const clampedScale = THREE.MathUtils.clamp(scale * (0.88 + r2 * 0.24), 0.52, 1.25);
+    const clampedScale = THREE.MathUtils.clamp(scale * (0.88 + r2 * 0.24), 0.42, 1.72);
 
     // Natural Khulna variety: ~52% ShadeTree A, ~44% ShadeTree B, ~4% Ornamental Norfolk Pine
     if (r2 > 0.96) {
