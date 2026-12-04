@@ -843,7 +843,8 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       // DoubleSide keeps open-hem panjabi & lashes solid; FrontSide shadowSide prevents thin fingers/hands from self-shadowing black!
       srcMat.side = (isTeeth || isTongue || isEyeBall) ? THREE.FrontSide : THREE.DoubleSide;
       srcMat.shadowSide = THREE.FrontSide;
-      const isTripoHero = options.id === 'kurta_blue' || options.id === 'police' || options.id === 'police_partner';
+      const isTripoHero = options.id === 'kurta_blue' || options.id === 'police' || options.id === 'police_partner' || options.id === 'police_inspector';
+      const isPoliceAlt = options.id === 'police_partner' || options.id === 'police_inspector';
       const isHeadMat = matName.includes('head') || matName.includes('face') || matName.includes('skin_head');
       const isKurtaBodyMat = isTripoHero && !isHeadMat && !isAlphaDetail && !isEyelash && !isEyeBall && !isInnerMouth && !isTeeth && !isTongue;
       if (isTripoHero && 'metalness' in srcMat) {
@@ -881,7 +882,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       }
       if ('normalScale' in srcMat && srcMat.normalScale) {
         if (isKurtaBodyMat) {
-          srcMat.normalScale.set(options.id === 'police_partner' ? 0.72 : 0.45, options.id === 'police_partner' ? 0.72 : 0.45);
+          srcMat.normalScale.set(isPoliceAlt ? 0.72 : 0.45, isPoliceAlt ? 0.72 : 0.45);
         } else if (isTripoHero && isHeadMat) {
           srcMat.normalScale.set(0.65, 0.65);
         } else {
@@ -1075,7 +1076,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         if (side === 'Left') {
           leftHandLocalBasisInv.copy(basisM).transpose();
           hasLeftHandBasis = true;
-          if (leftHand && options.id === 'police_partner') {
+          if (leftHand && (options.id === 'police_partner' || options.id === 'police_inspector')) {
             root.updateMatrixWorld(true);
             const lScale = new THREE.Vector3();
             leftHand.getWorldScale(lScale);
@@ -2689,7 +2690,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     }
   }
 
-  // 3D Steel Handcuffs, KMP Wireless Radio & Inspection Clipboard Props
+  // 3D Steel Handcuffs, KMP Wireless Radio, Inspection Clipboard, Speed Radar & ANPR Tablet Props
   let handcuffsGroup = null;
   let cuffLeftRing = null;
   let cuffRightRing = null;
@@ -2698,6 +2699,10 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   let walkieTalkieGroup = null;
   let walkieLedMat = null;
   let clipboardGroup = null;
+  let speedRadarGroup = null;
+  let radarScreenMat = null;
+  let anprTabletGroup = null;
+  let tabletScreenMat = null;
   let customPoseClock = 0;
   const _cuffWristL = new THREE.Vector3();
   const _cuffWristR = new THREE.Vector3();
@@ -2831,6 +2836,70 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     return clipboardGroup;
   }
 
+  function ensureSpeedRadarProp() {
+    if (speedRadarGroup) return speedRadarGroup;
+    const g = new THREE.Group();
+    g.name = 'PoliceSpeedRadarGun';
+    g.visible = false;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.28 });
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.84, metalness: 0.05 });
+    const lensMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.7, roughness: 0.15, metalness: 0.4 });
+    radarScreenMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.35, roughness: 0.2 });
+
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.115, 0.044), gripMat);
+    g.add(handle);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.044, 0.185, 14), bodyMat);
+    barrel.rotation.x = Math.PI * 0.5;
+    barrel.position.set(0, 0.072, 0.045);
+    g.add(barrel);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.012, 14), lensMat);
+    lens.rotation.x = Math.PI * 0.5;
+    lens.position.set(0, 0.072, 0.138);
+    g.add(lens);
+    const readout = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.034, 0.008), radarScreenMat);
+    readout.position.set(0, 0.074, -0.048);
+    g.add(readout);
+
+    g.position.set(0.006, 0.025, -0.028);
+    g.rotation.set(0.08, Math.PI, -0.02);
+    if (phonePalmFrame) {
+      phonePalmFrame.add(g);
+    } else if (rightHand) {
+      rightHand.add(g);
+    }
+    speedRadarGroup = g;
+    return speedRadarGroup;
+  }
+
+  function ensureAnprTabletProp() {
+    if (anprTabletGroup) return anprTabletGroup;
+    const g = new THREE.Group();
+    g.name = 'PoliceAnprTablet';
+    g.visible = false;
+    const bumperMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.68, metalness: 0.15 });
+    tabletScreenMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.25, roughness: 0.18 });
+    const badgeBarMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.45, roughness: 0.35 });
+
+    const caseMesh = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.15, 0.014), bumperMat);
+    g.add(caseMesh);
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.184, 0.122, 0.004), tabletScreenMat);
+    screen.position.set(0, 0, -0.007);
+    g.add(screen);
+    const header = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.014, 0.002), badgeBarMat);
+    header.position.set(0, 0.045, -0.0095);
+    g.add(header);
+
+    g.position.set(-0.045, 0.048, -0.024);
+    g.rotation.set(-0.36, 0.16, 0.08);
+    if (leftPalmFrame) {
+      leftPalmFrame.add(g);
+    } else if (leftHand) {
+      leftHand.add(g);
+    }
+    anprTabletGroup = g;
+    return anprTabletGroup;
+  }
+
   const _cuffRestL = new THREE.Vector3();
   const _cuffRestR = new THREE.Vector3();
   const _cuffBeltPos = new THREE.Vector3();
@@ -2839,10 +2908,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const hcGroup = ensureHandcuffsProp();
     const wtGroup = ensureWalkieTalkieProp();
     const cbGroup = ensureClipboardProp();
+    const srGroup = ensureSpeedRadarProp();
+    const tabGroup = ensureAnprTabletProp();
     if (!customPose || !root.visible || !state.loaded) {
       hcGroup.visible = false;
       wtGroup.visible = false;
       cbGroup.visible = false;
+      srGroup.visible = false;
+      tabGroup.visible = false;
       customPoseClock = 0;
       return;
     }
@@ -2854,12 +2927,97 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     ikRight.set(Math.cos(h), 0, -Math.sin(h)); // +ikRight = character LEFT, -ikRight = character RIGHT
 
     const wantsRadio = customPose === 'radio_watch' || customPose === 'plate_inspect' || customPose === 'perimeter_guard';
+    const wantsRadar = customPose === 'radar_scan';
+    const wantsTablet = customPose === 'radar_scan' || customPose === 'tablet_verify';
     wtGroup.visible = wantsRadio;
     cbGroup.visible = customPose === 'plate_inspect';
+    srGroup.visible = wantsRadar;
+    tabGroup.visible = wantsTablet;
     if (wantsRadio && walkieLedMat) {
       const rxPulse = (Math.sin(customPoseClock * 6.5) > 0.25) ? 2.2 : 0.35;
       walkieLedMat.emissive.setHex(customPose === 'perimeter_guard' ? 0xf59e0b : 0x22c55e);
       walkieLedMat.emissiveIntensity = rxPulse;
+    }
+    if (wantsRadar && radarScreenMat) {
+      radarScreenMat.emissiveIntensity = 1.0 + Math.sin(customPoseClock * 4.5) * 0.45;
+    }
+    if (wantsTablet && tabletScreenMat) {
+      tabletScreenMat.emissiveIntensity = 1.1 + Math.sin(customPoseClock * 3.8) * 0.35;
+    }
+
+    if (customPose === 'radar_scan') {
+      hcGroup.visible = false;
+      if (spine2Bone && hipsBone && rightArm && rightForeArm && rightHand) {
+        const panYaw = Math.sin(customPoseClock * 0.85) * 0.20;
+        applyWorldBoneDelta(neckBone, restNeckQ, h, -0.02, panYaw * 0.45, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, -0.02, panYaw * 0.55, 0);
+        root.updateMatrixWorld(true);
+
+        spine2Bone.getWorldPosition(_cuffChest);
+        // Right hand aims handheld KMP speed radar gun outward along approaching lane
+        ikTarget.copy(_cuffChest)
+          .addScaledVector(ikFwd, 0.44)
+          .addScaledVector(ikRight, -0.18 + Math.sin(customPoseClock * 0.85) * 0.08);
+        ikTarget.y += 0.08;
+        ikPole.copy(_cuffChest)
+          .addScaledVector(ikFwd, 0.04)
+          .addScaledVector(ikRight, -0.44);
+        ikPole.y -= 0.14;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
+
+        if (leftArm && leftForeArm && leftHand && horizSpeed <= 0.18) {
+          hipsBone.getWorldPosition(_cuffHips);
+          ikTarget.copy(_cuffHips)
+            .addScaledVector(ikFwd, 0.24)
+            .addScaledVector(ikRight, 0.15);
+          ikTarget.y += 0.10;
+          ikPole.copy(_cuffChest)
+            .addScaledVector(ikFwd, -0.10)
+            .addScaledVector(ikRight, 0.38);
+          ikPole.y -= 0.18;
+          solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole, true);
+        }
+        applyClenchedFingersOnly();
+      }
+      return;
+    }
+
+    if (customPose === 'tablet_verify') {
+      hcGroup.visible = false;
+      if (spineBone && spine2Bone && hipsBone && rightArm && rightForeArm && rightHand && leftArm && leftForeArm && leftHand) {
+        applyWorldBoneDelta(spineBone, restSpineQ, h, 0.08, -0.04, 0);
+        applyWorldBoneDelta(neckBone, restNeckQ, h, 0.14, 0, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, 0.22, Math.sin(customPoseClock * 1.5) * 0.07, 0);
+        root.updateMatrixWorld(true);
+
+        spine2Bone.getWorldPosition(_cuffChest);
+        hipsBone.getWorldPosition(_cuffHips);
+
+        // Left arm supports glowing ANPR tablet in front of torso
+        ikTarget.copy(_cuffHips)
+          .addScaledVector(ikFwd, 0.29)
+          .addScaledVector(ikRight, 0.10);
+        ikTarget.y += 0.18;
+        ikPole.copy(_cuffChest)
+          .addScaledVector(ikFwd, -0.06)
+          .addScaledVector(ikRight, 0.38);
+        ikPole.y -= 0.16;
+        solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole, true);
+
+        // Right index/hand taps tablet screen verifying plate & registration match
+        const tapBob = Math.sin(customPoseClock * 4.2) * 0.018;
+        ikTarget.copy(_cuffHips)
+          .addScaledVector(ikFwd, 0.32 + tapBob)
+          .addScaledVector(ikRight, -0.04 + Math.cos(customPoseClock * 2.1) * 0.03);
+        ikTarget.y += 0.20;
+        ikPole.copy(_cuffChest)
+          .addScaledVector(ikFwd, 0.02)
+          .addScaledVector(ikRight, -0.38);
+        ikPole.y -= 0.14;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
+        applyClenchedFingersOnly();
+      }
+      return;
     }
 
     if (customPose === 'radio_watch') {
