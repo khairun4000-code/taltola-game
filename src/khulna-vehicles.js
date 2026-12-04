@@ -98,15 +98,20 @@ function createVehicleMaterialBank() {
     darkTrim: new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.52, metalness: 0.28 }),
     chrome: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.08, metalness: 0.98, envMapIntensity: 1.95 }),
     windshield: new THREE.MeshPhysicalMaterial({
-      color: 0x132836,
+      color: 0x203a4f,
       roughness: 0.04,
-      metalness: 0.22,
+      metalness: 0.14,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
+      clearcoatRoughness: 0.03,
       transparent: true,
-      opacity: 0.78,
-      envMapIntensity: 2.15,
+      opacity: 0.30,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      envMapIntensity: 1.85,
     }),
+    cabInterior: new THREE.MeshStandardMaterial({ color: 0x191e27, roughness: 0.68, metalness: 0.08 }),
+    cabLeather: new THREE.MeshStandardMaterial({ color: 0x5c4330, roughness: 0.62, metalness: 0.06 }),
+    cabGlow: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
     headlight: new THREE.MeshStandardMaterial({ color: 0xfff8e6, emissive: 0xffe8b2, emissiveIntensity: 0.8 }),
     taillight: new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.0 }),
     amber: new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.6 }),
@@ -265,12 +270,28 @@ export function buildSedanCar(bank, paintMat) {
   addPart(body, new THREE.BoxGeometry(1.74, 0.48, 4.24), paintMat, [0, 0.58, 0]);
   // Tapered nose hood
   addPart(body, new THREE.BoxGeometry(1.66, 0.22, 1.20), paintMat, [0, 0.78, 1.38], [0.08, 0, 0]);
-  // Cabin silhouette + greenhouse glass + roof
-  addPart(body, new THREE.BoxGeometry(1.48, 0.48, 2.02), bank.windshield, [0, 1.06, -0.14]);
-  addPart(body, new THREE.BoxGeometry(1.46, 0.09, 1.72), paintMat, [0, 1.32, -0.18]);
-  // Slanted A-pillars & front windshield highlight
-  addPart(body, new THREE.BoxGeometry(1.44, 0.50, 0.06), bank.windshield, [0, 1.04, 0.84], [-0.62, 0, 0]);
-  addPart(body, new THREE.BoxGeometry(1.44, 0.46, 0.06), bank.windshield, [0, 1.04, -1.16], [0.64, 0, 0]);
+  // Cabin silhouette + slim A/B/C pillars + visible interior seats/dash + clear translucent glass
+  addPart(body, new THREE.BoxGeometry(1.46, 0.08, 1.72), paintMat, [0, 1.32, -0.18]);
+  // Cabin floor, dashboard, steering wheel & two-row tan leather seats
+  addPart(body, new THREE.BoxGeometry(1.40, 0.16, 0.32), bank.cabInterior, [0, 0.90, 0.56]);
+  addPart(body, new THREE.BoxGeometry(0.30, 0.07, 0.04), bank.cabGlow, [0.36, 0.95, 0.44]);
+  addPart(body, new THREE.TorusGeometry(0.13, 0.018, 6, 14), bank.darkTrim, [0.36, 0.94, 0.32], [0.35, 0, 0]);
+  for (const sx of [-0.36, 0.36]) {
+    addPart(body, new THREE.BoxGeometry(0.42, 0.34, 0.10), bank.cabLeather, [sx, 0.94, -0.10], [-0.14, 0, 0]);
+    addPart(body, new THREE.BoxGeometry(0.20, 0.12, 0.08), bank.cabLeather, [sx, 1.15, -0.14]);
+  }
+  addPart(body, new THREE.BoxGeometry(1.24, 0.32, 0.12), bank.cabLeather, [0, 0.94, -0.82], [-0.12, 0, 0]);
+  // Slim dark window pillars + roof rails
+  for (const sx of [-0.69, 0.69]) {
+    addPart(body, new THREE.BoxGeometry(0.06, 0.52, 0.07), bank.darkTrim, [sx, 1.06, 0.72], [-0.56, 0, 0]);
+    addPart(body, new THREE.BoxGeometry(0.06, 0.50, 0.09), bank.darkTrim, [sx, 1.07, -0.12]);
+    addPart(body, new THREE.BoxGeometry(0.06, 0.50, 0.08), bank.darkTrim, [sx, 1.06, -1.04], [0.58, 0, 0]);
+    // Translucent side window panes
+    addPart(body, new THREE.BoxGeometry(0.025, 0.40, 1.56), bank.windshield, [sx, 1.06, -0.18]);
+  }
+  // Raked front & rear translucent windshields
+  addPart(body, new THREE.BoxGeometry(1.38, 0.50, 0.04), bank.windshield, [0, 1.05, 0.80], [-0.60, 0, 0]);
+  addPart(body, new THREE.BoxGeometry(1.38, 0.46, 0.04), bank.windshield, [0, 1.05, -1.14], [0.62, 0, 0]);
   // Chrome front grille
   addPart(body, new THREE.BoxGeometry(0.84, 0.16, 0.06), bank.chrome, [0, 0.56, 2.13]);
   // Side mirrors
@@ -305,12 +326,42 @@ export function buildBanglaTruck(bank) {
     wheels.push(w);
   }
   addPart(body, new THREE.BoxGeometry(1.92, 0.24, 5.20), bank.darkTrim, [0, 0.50, 0]);
-  // Orange-red metallic cab
-  addPart(body, new THREE.BoxGeometry(1.88, 1.46, 1.56), bank.truckCab, [0, 1.32, 1.74]);
-  addPart(body, new THREE.BoxGeometry(1.74, 0.62, 0.06), bank.windshield, [0, 1.58, 2.53]);
+  // Hollow sculpted highway truck cab with translucent windows, visible seats, dash & West-Coast mirrors
+  addPart(body, new THREE.BoxGeometry(1.88, 0.72, 1.56), bank.truckCab, [0, 0.96, 1.74]); // lower cab tub
+  addPart(body, new THREE.BoxGeometry(1.88, 0.14, 1.58), bank.truckCab, [0, 2.00, 1.74]); // cab roof cap
+  addPart(body, new THREE.BoxGeometry(1.88, 0.14, 0.12), bank.truckCab, [0, 1.40, 1.02]); // rear lower sill
+  // Corner A & B pillars + upper rear bulkhead corners framing rear cab window
+  for (const sx of [-0.88, 0.88]) {
+    addPart(body, new THREE.BoxGeometry(0.11, 0.64, 0.11), bank.truckCab, [sx, 1.62, 2.46], [-0.14, 0, 0]);
+    addPart(body, new THREE.BoxGeometry(0.12, 0.64, 0.18), bank.truckCab, [sx, 1.62, 1.05]);
+    // Translucent side door glass
+    addPart(body, new THREE.BoxGeometry(0.03, 0.54, 1.24), bank.windshield, [sx * 0.99, 1.62, 1.76]);
+    // Chrome West-Coast twin-arm highway mirrors
+    addPart(body, new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6), bank.chrome, [sx * 1.12, 1.76, 2.38], [0, 0, Math.PI / 2]);
+    addPart(body, new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6), bank.chrome, [sx * 1.12, 1.48, 2.38], [0, 0, Math.PI / 2]);
+    addPart(body, new THREE.BoxGeometry(0.04, 0.30, 0.13), bank.darkTrim, [sx * 1.24, 1.62, 2.36]);
+  }
+  // Center windshield mullion & wiper cowl + rear cab observation window glass
+  addPart(body, new THREE.BoxGeometry(0.05, 0.62, 0.06), bank.darkTrim, [0, 1.62, 2.48], [-0.12, 0, 0]);
+  addPart(body, new THREE.BoxGeometry(1.70, 0.60, 0.04), bank.windshield, [0, 1.62, 2.47], [-0.12, 0, 0]);
+  addPart(body, new THREE.BoxGeometry(1.24, 0.44, 0.04), bank.windshield, [0, 1.66, 1.00]);
+  // Visible highway cab interior: dashboard, glowing gauge cluster, steering wheel, shifter, dual bench seats
+  addPart(body, new THREE.BoxGeometry(1.66, 0.26, 0.36), bank.cabInterior, [0, 1.38, 2.26]);
+  addPart(body, new THREE.BoxGeometry(0.38, 0.10, 0.04), bank.cabGlow, [-0.46, 1.46, 2.08]);
+  addPart(body, new THREE.TorusGeometry(0.17, 0.020, 6, 16), bank.darkTrim, [-0.46, 1.46, 1.92], [0.48, 0, 0]);
+  addPart(body, new THREE.CylinderGeometry(0.012, 0.012, 0.34, 6), bank.chrome, [-0.14, 1.32, 1.88], [0.2, 0, 0]);
+  for (const sx of [-0.46, 0.42]) {
+    addPart(body, new THREE.BoxGeometry(0.48, 0.50, 0.12), bank.cabLeather, [sx, 1.50, 1.36], [-0.12, 0, 0]);
+    addPart(body, new THREE.BoxGeometry(0.24, 0.15, 0.09), bank.cabLeather, [sx, 1.80, 1.32]);
+  }
+  // Vertical diesel exhaust stack + chrome bumper + roof marker trio
+  addPart(body, new THREE.CylinderGeometry(0.045, 0.045, 1.65, 8), bank.chrome, [-0.98, 1.65, 0.96]);
+  for (const mx of [-0.45, 0, 0.45]) {
+    addPart(body, new THREE.BoxGeometry(0.10, 0.05, 0.06), bank.amber, [mx, 2.09, 2.48]);
+  }
   // Painted wooden/steel cargo bed with artwork
   addPart(body, new THREE.BoxGeometry(2.02, 1.32, 3.35), bank.truckBed, [0, 1.28, -0.82]);
-  // Roof bamboo luggage rack & bumper
+  // Roof rack & front chrome bumper
   addPart(body, new THREE.BoxGeometry(1.98, 0.16, 0.16), bank.chrome, [0, 0.48, 2.62]);
   for (const sx of [-0.68, 0.68]) {
     addPart(body, new THREE.BoxGeometry(0.26, 0.14, 0.06), bank.headlight, [sx, 0.78, 2.53]);

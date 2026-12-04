@@ -3,7 +3,7 @@ import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeStaticMeshes } from './scene-utils.js';
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
-import { rigAllCarDoors, createInteriorCockpitRig, createBuiltinCabinUpgrade, createBusCoachInterior, applyRichInteriorMaterialUpgrade } from './car-interior.js';
+import { rigAllCarDoors, createInteriorCockpitRig, createBuiltinCabinUpgrade, createBusCoachInterior, applyRichInteriorMaterialUpgrade, createBikeCockpitModule } from './car-interior.js';
 import { loadHighQualityTata2515 } from './tata-2515-truck.js';
 import { attachBangladeshPoliceHardware } from './police-kit.js';
 import {
@@ -657,8 +657,10 @@ export const CAR_FLEET_CONFIGS = [
     paintPresets: CIVIC_TYPE_R_PAINT_PRESETS,
     bodyPaintMats: ['body_white_ext [197212396]', 'body_white_ext [197212396] (UV-limited)', 'body_white_int [197212549]'],
     clearGlassMats: ['Shared_001_emblem_glass [197212541]'],
+    glassMats: ['M_INPA_Glass [197212525]'],
     tailMats: ['taillamp_on_red [197212652]'],
     headlightMats: ['headlight_metal [197212598]', 'headlight_yellow [197212350]'],
+    dashGlowMats: ['m_navi_display [197212588]', 'm_meter_display [197212546]'],
     rimMats: ['Shared_057_tire_boruto [197212446]'],
     tireMats: ['Shared_067_tire_left-SCN_006 [197212862]', 'tire_blake [197212634]'],
     wheelMatRegex: /^Shared_067_tire_left/i,
@@ -4251,6 +4253,7 @@ export function createDrivableCar(scene, manager, config) {
   let driverDoorOverride = null;
   let exteriorWrapper = null;
   let builtinCabinUpgrade = null;
+  let bikeCockpitModule = null;
   let cabinVisibleInRange = true;
   const baseCarCfgIdEarly = String(config.id || '').replace(/_spawn_.*$/, '');
   const hasDetailedBuiltInInterior = Boolean(
@@ -6619,7 +6622,7 @@ export function createDrivableCar(scene, manager, config) {
                   color: new THREE.Color(isPoliceGlass ? '#b8d0e8' : (config.isCNG ? '#142433' : (isPrivacyGlass ? '#4e6782' : '#96b4cf'))),
                   side: THREE.DoubleSide,
                   transparent: true,
-                  opacity: isPoliceGlass ? 0.20 : (config.isCNG ? 0.30 : (isPrivacyGlass ? 0.27 : 0.21)),
+                  opacity: isPoliceGlass ? 0.20 : (config.isGameReadyBus ? 0.19 : (config.isCNG ? 0.30 : (isPrivacyGlass ? 0.27 : 0.21))),
                   depthWrite: false,
                   metalness: isPoliceGlass ? 0.14 : (isPrivacyGlass ? 0.22 : 0.14),
                   roughness: config.isCNG || isPoliceGlass ? 0.04 : 0.05,
@@ -9384,6 +9387,21 @@ export function createDrivableCar(scene, manager, config) {
 
       exteriorWrapper = orientedWrapper;
       bodyTiltGroup.add(orientedWrapper);
+      if (config.isBike && config.bikeRig?.dash && !bikeCockpitModule) {
+        const dashPos = config.bikeRig.dash;
+        const isFairedBike = baseCfgId === 'suzuki_gsxr_600' || baseCfgId === 'honda_concept_adventure';
+        const dashMountParent = (!isFairedBike && bikeFrontAssembly) ? bikeFrontAssembly : bodyTiltGroup;
+        bikeCockpitModule = createBikeCockpitModule(config);
+        dashMountParent.updateMatrixWorld(true);
+        bodyTiltGroup.updateMatrixWorld(true);
+        const worldPos = bodyTiltGroup.localToWorld(new THREE.Vector3(dashPos[0], dashPos[1], dashPos[2]));
+        if (dashMountParent === bikeFrontAssembly) {
+          bikeCockpitModule.group.position.copy(bikeFrontAssembly.worldToLocal(worldPos));
+        } else {
+          bikeCockpitModule.group.position.set(dashPos[0], dashPos[1], dashPos[2]);
+        }
+        dashMountParent.add(bikeCockpitModule.group);
+      }
       if (config.isGameReadyBus) {
         builtinCabinUpgrade = createBusCoachInterior(config, {
           orientedWrapper,
@@ -10367,6 +10385,9 @@ export function createDrivableCar(scene, manager, config) {
     if (builtinCabinUpgrade && builtinCabinUpgrade.group.visible) {
       builtinCabinUpgrade.update(state);
     }
+    if (bikeCockpitModule && state.driving) {
+      bikeCockpitModule.update(Math.abs(state.speed || 0) * 3.6, state.rpm || 1400, state.gear || 'N');
+    }
 
     if (rickshawParts) {
       if (config.isBicycle && rickshawParts.kickstandPivot) {
@@ -10416,6 +10437,9 @@ export function createDrivableCar(scene, manager, config) {
       if (w.flSteer) w.flSteer.rotation.y = state.steerAngle;
       if (w.frSteer) w.frSteer.rotation.y = state.steerAngle;
       if (tataTruckApi.steeringWheel) tataTruckApi.steeringWheel.rotation.z = -state.steerAngle * 2.35;
+      if (state.driving && tataTruckApi.updateCluster) {
+        tataTruckApi.updateCluster(Math.abs(state.speed || 0) * 3.6, state.rpm || 720, state.gear || 'N');
+      }
       if (carDoors.FL?.pivot) carDoors.FL.pivot.rotation.y = carDoors.FL.current * carDoors.FL.openSign;
       if (carDoors.FR?.pivot) carDoors.FR.pivot.rotation.y = carDoors.FR.current * carDoors.FR.openSign;
       tataTruckApi.applyLights({
