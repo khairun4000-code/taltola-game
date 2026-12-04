@@ -12,6 +12,8 @@ const CHECKPOINT_SPECS = [
     checkpointPos: { x: -867.0, z: -1013.2 },
     carHome: { x: -876.0, z: -1017.4, heading: 1.57 },
     officerHome: { x: -867.0, z: -1017.4, heading: 0.0 },
+    partnerHome: { x: -863.3, z: -1017.3, heading: -0.35 },
+    partnerPatrolPos: { x: -864.2, z: -1015.4 },
     roadCenterPos: { x: -867.0, z: -1012.6 },
     cones: [
       [-869.2, -1016.9],
@@ -31,6 +33,8 @@ const CHECKPOINT_SPECS = [
     checkpointPos: { x: 966.5, z: 754.8 },
     carHome: { x: 956.5, z: 751.2, heading: 1.568 },
     officerHome: { x: 966.5, z: 751.4, heading: 0.0 },
+    partnerHome: { x: 970.4, z: 751.5, heading: -0.45 },
+    partnerPatrolPos: { x: 969.2, z: 753.3 },
     roadCenterPos: { x: 966.5, z: 754.9 },
     cones: [
       [964.2, 751.7],
@@ -51,6 +55,8 @@ const CHECKPOINT_SPECS = [
     checkpointPos: { x: -1048.5, z: 774.8 },
     carHome: { x: -1038.5, z: 778.8, heading: -1.57 },
     officerHome: { x: -1048.5, z: 778.5, heading: Math.PI },
+    partnerHome: { x: -1052.4, z: 778.4, heading: Math.PI - 0.45 },
+    partnerPatrolPos: { x: -1051.2, z: 776.6 },
     roadCenterPos: { x: -1048.5, z: 774.9 },
     cones: [
       [-1046.2, 778.2],
@@ -313,11 +319,16 @@ export function createPoliceChaseSystem({
   const baseFortunerCfg = CAR_FLEET_CONFIGS.find((c) => c.id === 'bd_police_escort_suv') || CAR_FLEET_CONFIGS[0];
 
   function createPostUnit(spec) {
-    // Load off the startup LoadingManager so 3x 7.6MB officer GLBs never stall initial game entry
+    // Load off the startup LoadingManager so officer GLBs never stall initial game entry
     const officerActor = createPlayerCharacter(scene, undefined, {
       id: 'police',
       name: `Checkpoint Officer · ${spec.id}`,
       modelUrl: './assets/player-police-officer.glb?v=v1',
+    });
+    const partnerActor = createPlayerCharacter(scene, undefined, {
+      id: 'police_partner',
+      name: `Checkpoint Partner Officer · ${spec.id}`,
+      modelUrl: './assets/player-police-partner.glb?v=v1',
     });
 
     const carGroundY = computeGroundHeight({ x: spec.carHome.x, y: 1.7, z: spec.carHome.z }) || 0;
@@ -356,10 +367,14 @@ export function createPoliceChaseSystem({
 
     const officerStartGy = computeGroundHeight({ x: spec.officerHome.x, y: 1.7, z: spec.officerHome.z }) || 0;
     const officerPos = new THREE.Vector3(spec.officerHome.x, officerStartGy + 1.68, spec.officerHome.z);
+    const partnerHome = spec.partnerHome || { x: spec.officerHome.x + 3.6, z: spec.officerHome.z, heading: spec.officerHome.heading };
+    const partnerStartGy = computeGroundHeight({ x: partnerHome.x, y: 1.7, z: partnerHome.z }) || 0;
+    const partnerPos = new THREE.Vector3(partnerHome.x, partnerStartGy + 1.68, partnerHome.z);
 
     return {
       spec,
       officerActor,
+      partnerActor,
       patrolCar,
       propsGroup,
       officerPos,
@@ -369,6 +384,14 @@ export function createPoliceChaseSystem({
       officerYaw: spec.officerHome.heading,
       officerSpeed: 0,
       officerInCar: false,
+      partnerPos,
+      partnerX: partnerHome.x,
+      partnerZ: partnerHome.z,
+      partnerY: partnerStartGy + 1.68,
+      partnerYaw: partnerHome.heading,
+      partnerSpeed: 0,
+      partnerInCar: false,
+      partnerPatrolClock: Math.random() * 12,
       localPhase: 'patrol', // 'patrol' | 'cleared'
       enteredStopBubble: false,
       stopHoldTimer: 0,
@@ -555,8 +578,30 @@ export function createPoliceChaseSystem({
     }
   }
 
+  function moveCheckpointOfficer(unit, prefix, tx, tz, moveSpd, targetYaw, dt) {
+    const xKey = `${prefix}X`;
+    const zKey = `${prefix}Z`;
+    const spdKey = `${prefix}Speed`;
+    const yawKey = `${prefix}Yaw`;
+    const dx = tx - unit[xKey];
+    const dz = tz - unit[zKey];
+    const d = Math.hypot(dx, dz);
+    if (d > 0.24) {
+      const step = Math.min(d, moveSpd * dt);
+      unit[xKey] += (dx / d) * step;
+      unit[zKey] += (dz / d) * step;
+      unit[spdKey] = moveSpd;
+    } else {
+      unit[xKey] = tx;
+      unit[zKey] = tz;
+      unit[spdKey] = 0;
+    }
+    unit[yawKey] += wrapAngle(targetYaw - unit[yawKey]) * Math.min(1, dt * 6.5);
+  }
+
   function resetUnitHome(unit) {
     unit.officerInCar = false;
+    unit.partnerInCar = false;
     unit.localPhase = 'patrol';
     unit.enteredStopBubble = false;
     unit.stopHoldTimer = 0;
@@ -580,6 +625,14 @@ export function createPoliceChaseSystem({
     unit.officerY = offGy + 1.68;
     unit.officerYaw = unit.spec.officerHome.heading;
     unit.officerSpeed = 0;
+
+    const pHome = unit.spec.partnerHome || unit.spec.officerHome;
+    const partGy = computeGroundHeight({ x: pHome.x, y: 1.7, z: pHome.z }) || 0;
+    unit.partnerX = pHome.x;
+    unit.partnerZ = pHome.z;
+    unit.partnerY = partGy + 1.68;
+    unit.partnerYaw = pHome.heading;
+    unit.partnerSpeed = 0;
   }
 
   function resetCheckpointPatrol() {
@@ -714,9 +767,11 @@ export function createPoliceChaseSystem({
     );
     if (distToCar < 18) {
       activeUnit.officerInCar = false;
+      activeUnit.partnerInCar = true;
       state.boardingTimer = 0.45;
     } else {
       activeUnit.officerInCar = true;
+      activeUnit.partnerInCar = true;
       state.boardingTimer = 0;
       activeUnit.patrolCar.enterAICar?.();
     }
@@ -781,6 +836,12 @@ export function createPoliceChaseSystem({
     } else {
       activeUnit.officerInCar = false;
       state.officerReadyBehind = false;
+    }
+    if (activeUnit.partnerInCar || fromCarBlock) {
+      activeUnit.partnerInCar = false;
+      const carH = activeUnit.patrolCar.state.heading;
+      activeUnit.partnerX = activeUnit.patrolCar.state.pos.x + Math.cos(carH) * 1.45;
+      activeUnit.partnerZ = activeUnit.patrolCar.state.pos.z - Math.sin(carH) * 1.45;
     }
 
     activeUnit.officerY = (computeGroundHeight({ x: activeUnit.officerX, y: 1.7, z: activeUnit.officerZ }) || py) + 1.68;
@@ -907,38 +968,33 @@ export function createPoliceChaseSystem({
     const { spec } = unit;
     const distHome = Math.hypot(px - spec.checkpointPos.x, pz - spec.checkpointPos.z);
     const distOfficer = Math.hypot(px - unit.officerX, pz - unit.officerZ);
+    const distPartner = Math.hypot(px - unit.partnerX, pz - unit.partnerZ);
     const onMySide = spec.sameSide ? spec.sameSide(px, pz) : true;
+    const partnerHome = spec.partnerHome || spec.officerHome;
+    const partnerPatrolPos = spec.partnerPatrolPos || partnerHome;
 
     let officerPose = null;
     let officerEmote = null;
+    let partnerPose = null;
+    let partnerEmote = null;
 
-    const moveOfficerToward = (tx, tz, moveSpd, targetYaw) => {
-      const dx = tx - unit.officerX;
-      const dz = tz - unit.officerZ;
-      const d = Math.hypot(dx, dz);
-      if (d > 0.24) {
-        const step = Math.min(d, moveSpd * dt);
-        unit.officerX += (dx / d) * step;
-        unit.officerZ += (dz / d) * step;
-        unit.officerSpeed = moveSpd;
-      } else {
-        unit.officerX = tx;
-        unit.officerZ = tz;
-        unit.officerSpeed = 0;
-      }
-      unit.officerYaw += wrapAngle(targetYaw - unit.officerYaw) * Math.min(1, dt * 6.5);
-    };
+    unit.partnerPatrolClock += dt;
 
     if (unit.localPhase === 'cleared') {
       unit.clearCooldown -= dt;
       officerEmote = unit.clearCooldown > 14.5 ? 'greet' : null;
+      partnerPose = unit.clearCooldown > 15.2 ? 'radio_watch' : null;
       if (unit.clearCooldown < 14.0) {
         unit.bannerText = '';
-        moveOfficerToward(spec.officerHome.x, spec.officerHome.z, 1.85, spec.officerHome.heading);
+        moveCheckpointOfficer(unit, 'officer', spec.officerHome.x, spec.officerHome.z, 1.85, spec.officerHome.heading, dt);
+        moveCheckpointOfficer(unit, 'partner', partnerHome.x, partnerHome.z, 1.65, partnerHome.heading, dt);
       } else {
         unit.officerSpeed = 0;
         const aimYaw = Math.atan2(px - unit.officerX, pz - unit.officerZ);
         unit.officerYaw += wrapAngle(aimYaw - unit.officerYaw) * Math.min(1, dt * 6);
+        unit.partnerSpeed = 0;
+        const partAim = Math.atan2(px - unit.partnerX, pz - unit.partnerZ);
+        unit.partnerYaw += wrapAngle(partAim - unit.partnerYaw) * Math.min(1, dt * 6);
       }
       if (unit.clearCooldown <= 0 && distHome > spec.detectRadius + 6) {
         unit.localPhase = 'patrol';
@@ -947,9 +1003,13 @@ export function createPoliceChaseSystem({
       startChase(unit, playerPos, 'পুলিশের ফরচুনার গাড়ি নেওয়ার চেষ্টা! ধাওয়া শুরু!');
     } else if (onMySide && distHome <= spec.detectRadius) {
       const aimYaw = Math.atan2(px - unit.officerX, pz - unit.officerZ);
-      // Officer walks realistically (~1.85 m/s) to the middle of this lane holding hand high waving player to pull over!
-      moveOfficerToward(spec.roadCenterPos.x, spec.roadCenterPos.z, 1.85, aimYaw);
+      const partAimYaw = Math.atan2(px - unit.partnerX, pz - unit.partnerZ);
+      // Officer 1 walks out into the lane raising hand to flag down traffic;
+      // Officer 2 takes tactical cone flank and calls in plate status over KMP wireless walkie-talkie!
+      moveCheckpointOfficer(unit, 'officer', spec.roadCenterPos.x, spec.roadCenterPos.z, 1.85, aimYaw, dt);
+      moveCheckpointOfficer(unit, 'partner', partnerPatrolPos.x, partnerPatrolPos.z, 1.75, partAimYaw, dt);
       officerPose = 'stop_signal';
+      partnerPose = 'radio_watch';
 
       if (!unit.whistlePlayedForStop && distHome <= spec.alertRadius) {
         unit.whistlePlayedForStop = true;
@@ -959,7 +1019,7 @@ export function createPoliceChaseSystem({
         unit.enteredStopBubble = true;
       }
 
-      if (distOfficer <= 1.55 && Math.abs(playerSpeed) > 4.8) {
+      if ((distOfficer <= 1.55 || distPartner <= 1.55) && Math.abs(playerSpeed) > 4.8) {
         startChase(unit, playerPos, 'পুলিশ চেকপোস্টে ধাক্কা দিয়ে পালানোর চেষ্টা!');
       } else if (distHome <= spec.stopRadius && Math.abs(playerSpeed) <= 2.35) {
         unit.stopHoldTimer += dt;
@@ -972,7 +1032,7 @@ export function createPoliceChaseSystem({
       } else {
         unit.stopHoldTimer = Math.max(0, unit.stopHoldTimer - dt * 1.4);
         unit.bannerCleared = false;
-        unit.bannerText = `✋ ${spec.labelBn}! এক হাত তুলে পাশে থামার সিগন্যাল দিচ্ছে`;
+        unit.bannerText = `✋ ${spec.labelBn}! অফিসার থামার সিগন্যাল ও পার্টনার ওয়্যারলেস চেক করছেন`;
 
         if (distHome <= spec.stopRadius && Math.abs(playerSpeed) > 4.5) {
           unit.blowPastTimer += dt;
@@ -992,13 +1052,34 @@ export function createPoliceChaseSystem({
       unit.blowPastTimer = 0;
       unit.whistlePlayedForStop = false;
       unit.bannerText = '';
-      moveOfficerToward(spec.officerHome.x, spec.officerHome.z, 1.85, spec.officerHome.heading);
+      moveCheckpointOfficer(unit, 'officer', spec.officerHome.x, spec.officerHome.z, 1.85, spec.officerHome.heading, dt);
+
+      // Partner Officer 2 patrols slowly along perimeter flank and monitors HQ radio (~6s radio watch / ~6s stroll)
+      const cycle = unit.partnerPatrolClock % 14.0;
+      if (cycle < 7.5) {
+        moveCheckpointOfficer(unit, 'partner', partnerPatrolPos.x, partnerPatrolPos.z, 1.25, partnerHome.heading, dt);
+        if (cycle > 2.2) partnerPose = 'radio_watch';
+      } else {
+        moveCheckpointOfficer(unit, 'partner', partnerHome.x, partnerHome.z, 1.25, partnerHome.heading, dt);
+        if (cycle > 10.5) partnerPose = 'radio_watch';
+      }
     }
 
-    return { officerPose, officerEmote, distHome };
+    return { officerPose, officerEmote, partnerPose, partnerEmote, distHome };
   }
 
-  function syncUnitActorMesh(unit, dt, officerPose, officerEmote, officerTargetWorld, poseProgress = 0) {
+  function syncUnitActorMesh(
+    unit,
+    dt,
+    officerPose,
+    officerEmote,
+    officerTargetWorld,
+    poseProgress = 0,
+    partnerPose = null,
+    partnerEmote = null,
+    partnerTargetWorld = null,
+    partnerPoseProgress = 0,
+  ) {
     const isFarIdle = Boolean(
       unit !== activeUnit
       && latestPlayerPos
@@ -1030,6 +1111,28 @@ export function createPoliceChaseSystem({
       customPose: officerPose,
       customTargetWorld: officerTargetWorld,
       customPoseProgress: poseProgress,
+    });
+
+    const partGround = computeGroundHeight({ x: unit.partnerX, y: 1.7, z: unit.partnerZ }) || 0;
+    unit.partnerY = partGround + 1.68;
+    unit.partnerPos.set(unit.partnerX, unit.partnerY, unit.partnerZ);
+
+    unit.partnerActor.state.emote = partnerEmote;
+    unit.partnerActor.state.facingYaw = unit.partnerYaw;
+    unit.partnerActor.update(dt, {
+      position: unit.partnerPos,
+      yaw: unit.partnerYaw + Math.PI,
+      speed: unit.partnerSpeed,
+      maxSpeed: 7.5,
+      grounded: true,
+      isSprinting: unit.partnerSpeed > 4.6,
+      moveDirX: Math.sin(unit.partnerYaw),
+      moveDirZ: Math.cos(unit.partnerYaw),
+      inStudio: false,
+      hideMesh: Boolean(unit.partnerInCar) || isFarIdle,
+      customPose: partnerPose,
+      customTargetWorld: partnerTargetWorld,
+      customPoseProgress: partnerPoseProgress,
     });
   }
 
@@ -1066,6 +1169,13 @@ export function createPoliceChaseSystem({
       for (const unit of units) {
         unit.officerActor.update(dt, {
           position: unit.officerPos,
+          yaw: 0,
+          speed: 0,
+          grounded: true,
+          hideMesh: true,
+        });
+        unit.partnerActor.update(dt, {
+          position: unit.partnerPos,
           yaw: 0,
           speed: 0,
           grounded: true,
@@ -1147,12 +1257,30 @@ export function createPoliceChaseSystem({
         }
       }
 
+      let partnerDocTargetX = px + Math.sin(unit.partnerYaw) * 1.4;
+      let partnerDocTargetZ = pz + Math.cos(unit.partnerYaw) * 1.4;
+      let partnerLookYaw = Math.atan2(px - unit.partnerX, pz - unit.partnerZ);
+      if (playerCar) {
+        const hCar = playerCar.state.heading;
+        const backDist = (playerCar.state.halfLength || 2.2) + 1.05;
+        const rightSide = (playerCar.state.isBike || playerCar.state.isBicycle) ? 0.95 : 1.05;
+        partnerDocTargetX = px - Math.sin(hCar) * backDist + Math.cos(hCar) * rightSide;
+        partnerDocTargetZ = pz - Math.cos(hCar) * backDist - Math.sin(hCar) * rightSide;
+        partnerLookYaw = Math.atan2(px - unit.partnerX, pz - unit.partnerZ);
+      } else {
+        const aimAngle = Math.atan2(unit.officerX - px, unit.officerZ - pz);
+        partnerDocTargetX = px + Math.sin(aimAngle + 1.65) * 2.15;
+        partnerDocTargetZ = pz + Math.cos(aimAngle + 1.65) * 2.15;
+      }
+
+      moveCheckpointOfficer(unit, 'partner', partnerDocTargetX, partnerDocTargetZ, 1.95, partnerLookYaw, dt);
+
       for (const u of units) {
         if (u === unit) {
-          syncUnitActorMesh(u, dt, null, null, null, 0);
+          syncUnitActorMesh(u, dt, null, null, null, 0, 'plate_inspect', null, playerPos, 0);
         } else {
           const res = updateStationaryCheckpointUnit(u, dt, px, pz, playerPos, playerSpeed, playerCar);
-          syncUnitActorMesh(u, dt, res.officerPose, res.officerEmote, null, 0);
+          syncUnitActorMesh(u, dt, res.officerPose, res.officerEmote, null, 0, res.partnerPose, res.partnerEmote, null, 0);
         }
       }
       syncHUD();
@@ -1178,10 +1306,18 @@ export function createPoliceChaseSystem({
         unit.officerX = unit.patrolCar.state.pos.x;
         unit.officerZ = unit.patrolCar.state.pos.z;
         unit.officerYaw = unit.patrolCar.state.heading;
+        unit.partnerX = unit.patrolCar.state.pos.x;
+        unit.partnerZ = unit.patrolCar.state.pos.z;
+        unit.partnerYaw = unit.patrolCar.state.heading;
       }
 
       for (const u of units) {
-        syncUnitActorMesh(u, dt, null, null, null, 0);
+        if (u === unit) {
+          syncUnitActorMesh(u, dt, null, null, null, 0, null, null, null, 0);
+        } else {
+          const idleRes = updateStationaryCheckpointUnit(u, dt, px, pz, playerPos, playerSpeed, playerCar);
+          syncUnitActorMesh(u, dt, idleRes.officerPose, idleRes.officerEmote, null, 0, idleRes.partnerPose, idleRes.partnerEmote, null, 0);
+        }
       }
       syncHUD();
       return;
@@ -1274,12 +1410,29 @@ export function createPoliceChaseSystem({
         camera.lookAt(state.camSmoothLook);
       }
 
+      // Officer 2 moves to tactical front-right guard flank keeping suspect covered & calling dispatch on radio
+      const guardX = playerPos.x + Math.sin(facing + 0.95) * 2.15;
+      const guardZ = playerPos.z + Math.cos(facing + 0.95) * 2.15;
+      const guardYaw = Math.atan2(playerPos.x - unit.partnerX, playerPos.z - unit.partnerZ);
+      moveCheckpointOfficer(unit, 'partner', guardX, guardZ, 6.2, guardYaw, dt);
+
       for (const u of units) {
         if (u === unit) {
           const offPose = state.officerReadyBehind ? 'handcuffing' : null;
-          syncUnitActorMesh(u, dt, offPose, null, state.playerTargetWristWorld, state.cuffProgress);
+          syncUnitActorMesh(
+            u,
+            dt,
+            offPose,
+            null,
+            state.playerTargetWristWorld,
+            state.cuffProgress,
+            u.partnerSpeed < 0.4 ? 'perimeter_guard' : null,
+            null,
+            playerPos,
+            state.cuffProgress,
+          );
         } else {
-          syncUnitActorMesh(u, dt, null, null, null, 0);
+          syncUnitActorMesh(u, dt, null, null, null, 0, null, null, null, 0);
         }
       }
 
@@ -1422,10 +1575,23 @@ export function createPoliceChaseSystem({
 
       for (const u of units) {
         if (u === unit) {
-          syncUnitActorMesh(u, dt, null, null, null, 0);
+          if (u.officerInCar || state.boardingTimer > 0) {
+            u.partnerInCar = true;
+            u.partnerX = u.patrolCar.state.pos.x;
+            u.partnerZ = u.patrolCar.state.pos.z;
+            u.partnerYaw = u.patrolCar.state.heading;
+            u.partnerSpeed = 0;
+          } else {
+            u.partnerInCar = false;
+            const flankX = px + Math.sin((playerCharacter?.state?.facingYaw ?? 0) + 1.05) * 2.25;
+            const flankZ = pz + Math.cos((playerCharacter?.state?.facingYaw ?? 0) + 1.05) * 2.25;
+            const flankYaw = Math.atan2(px - u.partnerX, pz - u.partnerZ);
+            moveCheckpointOfficer(u, 'partner', flankX, flankZ, 7.6, flankYaw, dt);
+          }
+          syncUnitActorMesh(u, dt, null, null, null, 0, (!u.partnerInCar && u.partnerSpeed < 0.4) ? 'perimeter_guard' : null, null, playerPos, 0);
         } else {
           const idleRes = updateStationaryCheckpointUnit(u, dt, px, pz, playerPos, playerSpeed, playerCar);
-          syncUnitActorMesh(u, dt, idleRes.officerPose, idleRes.officerEmote, null, 0);
+          syncUnitActorMesh(u, dt, idleRes.officerPose, idleRes.officerEmote, null, 0, idleRes.partnerPose, idleRes.partnerEmote, null, 0);
         }
       }
       syncHUD();
@@ -1439,7 +1605,7 @@ export function createPoliceChaseSystem({
 
     for (const u of units) {
       const res = updateStationaryCheckpointUnit(u, dt, px, pz, playerPos, playerSpeed, playerCar);
-      syncUnitActorMesh(u, dt, res.officerPose, res.officerEmote, null, 0);
+      syncUnitActorMesh(u, dt, res.officerPose, res.officerEmote, null, 0, res.partnerPose, res.partnerEmote, null, 0);
       if (state.phase !== 'patrol') return;
       if (u.bannerText && res.distHome < bestBannerDist) {
         bestBannerDist = res.distHome;
@@ -1467,6 +1633,7 @@ export function createPoliceChaseSystem({
     units,
     patrolCar: units[0].patrolCar,
     officerActor: units[0].officerActor,
+    partnerActor: units[0].partnerActor,
     checkpointPos: CHECKPOINT_SPECS[0].checkpointPos,
     checkpointPositions: state.checkpointPositions,
     hasKhulnaMetroPlate,

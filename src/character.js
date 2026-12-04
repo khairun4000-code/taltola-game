@@ -843,7 +843,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       // DoubleSide keeps open-hem panjabi & lashes solid; FrontSide shadowSide prevents thin fingers/hands from self-shadowing black!
       srcMat.side = (isTeeth || isTongue || isEyeBall) ? THREE.FrontSide : THREE.DoubleSide;
       srcMat.shadowSide = THREE.FrontSide;
-      const isTripoHero = options.id === 'kurta_blue' || options.id === 'police';
+      const isTripoHero = options.id === 'kurta_blue' || options.id === 'police' || options.id === 'police_partner';
       const isHeadMat = matName.includes('head') || matName.includes('face') || matName.includes('skin_head');
       const isKurtaBodyMat = isTripoHero && !isHeadMat && !isAlphaDetail && !isEyelash && !isEyeBall && !isInnerMouth && !isTeeth && !isTongue;
       if (isTripoHero && 'metalness' in srcMat) {
@@ -881,7 +881,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       }
       if ('normalScale' in srcMat && srcMat.normalScale) {
         if (isKurtaBodyMat) {
-          srcMat.normalScale.set(0.45, 0.45);
+          srcMat.normalScale.set(options.id === 'police_partner' ? 0.72 : 0.45, options.id === 'police_partner' ? 0.72 : 0.45);
         } else if (isTripoHero && isHeadMat) {
           srcMat.normalScale.set(0.65, 0.65);
         } else {
@@ -1075,6 +1075,18 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         if (side === 'Left') {
           leftHandLocalBasisInv.copy(basisM).transpose();
           hasLeftHandBasis = true;
+          if (leftHand && options.id === 'police_partner') {
+            root.updateMatrixWorld(true);
+            const lScale = new THREE.Vector3();
+            leftHand.getWorldScale(lScale);
+            const invLS = 1 / Math.max(0.2, lScale.y || 1);
+            const lpFrame = new THREE.Group();
+            lpFrame.name = 'LeftPalmCalibratedFrame';
+            lpFrame.quaternion.setFromRotationMatrix(basisM);
+            lpFrame.scale.setScalar(invLS);
+            leftHand.add(lpFrame);
+            leftPalmFrame = lpFrame;
+          }
         } else {
           rightHandLocalBasisInv.copy(basisM).transpose();
           hasRightHandBasis = true;
@@ -2677,11 +2689,15 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     }
   }
 
-  // 3D Steel Handcuffs Prop attached to character root and aligned dynamically between wrists
+  // 3D Steel Handcuffs, KMP Wireless Radio & Inspection Clipboard Props
   let handcuffsGroup = null;
   let cuffLeftRing = null;
   let cuffRightRing = null;
   let cuffChainMeshes = [];
+  let leftPalmFrame = null;
+  let walkieTalkieGroup = null;
+  let walkieLedMat = null;
+  let clipboardGroup = null;
   let customPoseClock = 0;
   const _cuffWristL = new THREE.Vector3();
   const _cuffWristR = new THREE.Vector3();
@@ -2732,14 +2748,101 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     return handcuffsGroup;
   }
 
+  function ensureWalkieTalkieProp() {
+    if (walkieTalkieGroup) return walkieTalkieGroup;
+    const g = new THREE.Group();
+    g.name = 'PoliceWalkieTalkie';
+    g.visible = false;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x161b22, roughness: 0.58, metalness: 0.18 });
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.85, metalness: 0.05 });
+    const grillMat = new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.72, metalness: 0.25 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.1 });
+    walkieLedMat = new THREE.MeshStandardMaterial({
+      color: 0x22c55e,
+      emissive: 0x22c55e,
+      emissiveIntensity: 1.4,
+      roughness: 0.25,
+    });
+
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.122, 0.028), bodyMat);
+    g.add(chassis);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.068, 0.030), gripMat);
+    grip.position.set(0, -0.022, 0);
+    g.add(grip);
+    const speaker = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.038, 0.006), grillMat);
+    speaker.position.set(0, 0.026, 0.015);
+    g.add(speaker);
+    const ptt = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.026, 0.014), accentMat);
+    ptt.position.set(-0.024, 0.015, 0);
+    g.add(ptt);
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.016, 10), bodyMat);
+    knob.position.set(0.006, 0.068, 0);
+    g.add(knob);
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0055, 0.115, 8), gripMat);
+    antenna.position.set(-0.012, 0.118, 0);
+    g.add(antenna);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.0038, 8, 8), walkieLedMat);
+    led.position.set(0.012, 0.052, 0.013);
+    g.add(led);
+
+    // Seat upright inside calibrated right palm (+Y toward fingertips, -Z toward officer face)
+    g.position.set(0.004, 0.024, -0.024);
+    g.rotation.set(0.08, Math.PI, -0.04);
+    if (phonePalmFrame) {
+      phonePalmFrame.add(g);
+    } else if (rightHand) {
+      rightHand.add(g);
+    }
+    walkieTalkieGroup = g;
+    return walkieTalkieGroup;
+  }
+
+  function ensureClipboardProp() {
+    if (clipboardGroup) return clipboardGroup;
+    const g = new THREE.Group();
+    g.name = 'PoliceInspectionClipboard';
+    g.visible = false;
+    const boardMat = new THREE.MeshStandardMaterial({ color: 0x0f2547, roughness: 0.62, metalness: 0.12 });
+    const paperMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85, metalness: 0.0 });
+    const clipMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.25, metalness: 0.88 });
+    const inkMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.8 });
+
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.27, 0.007), boardMat);
+    g.add(board);
+    const paper = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.23, 0.003), paperMat);
+    paper.position.set(0, -0.006, -0.0045);
+    g.add(paper);
+    const headerBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.014, 0.002), inkMat);
+    headerBar.position.set(0, 0.075, -0.006);
+    g.add(headerBar);
+    const clip = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.024, 0.014), clipMat);
+    clip.position.set(0, 0.122, -0.006);
+    g.add(clip);
+
+    // Held comfortably in left palm facing chest/officer
+    g.position.set(-0.04, 0.055, -0.024);
+    g.rotation.set(-0.42, 0.18, 0.10);
+    if (leftPalmFrame) {
+      leftPalmFrame.add(g);
+    } else if (leftHand) {
+      leftHand.add(g);
+    }
+    clipboardGroup = g;
+    return clipboardGroup;
+  }
+
   const _cuffRestL = new THREE.Vector3();
   const _cuffRestR = new THREE.Vector3();
   const _cuffBeltPos = new THREE.Vector3();
 
   function updateCustomPoliceAndCuffPose(dt, customPose, customTargetWorld, horizSpeed = 0, customPoseProgress = 0) {
     const hcGroup = ensureHandcuffsProp();
+    const wtGroup = ensureWalkieTalkieProp();
+    const cbGroup = ensureClipboardProp();
     if (!customPose || !root.visible || !state.loaded) {
       hcGroup.visible = false;
+      wtGroup.visible = false;
+      cbGroup.visible = false;
       customPoseClock = 0;
       return;
     }
@@ -2749,6 +2852,126 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const h = state.facingYaw || 0;
     ikFwd.set(Math.sin(h), 0, Math.cos(h));
     ikRight.set(Math.cos(h), 0, -Math.sin(h)); // +ikRight = character LEFT, -ikRight = character RIGHT
+
+    const wantsRadio = customPose === 'radio_watch' || customPose === 'plate_inspect' || customPose === 'perimeter_guard';
+    wtGroup.visible = wantsRadio;
+    cbGroup.visible = customPose === 'plate_inspect';
+    if (wantsRadio && walkieLedMat) {
+      const rxPulse = (Math.sin(customPoseClock * 6.5) > 0.25) ? 2.2 : 0.35;
+      walkieLedMat.emissive.setHex(customPose === 'perimeter_guard' ? 0xf59e0b : 0x22c55e);
+      walkieLedMat.emissiveIntensity = rxPulse;
+    }
+
+    if (customPose === 'radio_watch') {
+      hcGroup.visible = false;
+      if (spine2Bone && hipsBone && rightArm && rightForeArm && rightHand) {
+        const scanYaw = Math.sin(customPoseClock * 0.95) * 0.18;
+        applyWorldBoneDelta(neckBone, restNeckQ, h, -0.02, scanYaw * 0.45, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, -0.02, scanYaw * 0.55, 0);
+        root.updateMatrixWorld(true);
+
+        spine2Bone.getWorldPosition(_cuffChest);
+        // Right hand lifts KMP walkie-talkie close to right collarbone/chin while watching oncoming traffic
+        const talkBob = Math.sin(customPoseClock * 2.2) * 0.015;
+        ikTarget.copy(_cuffChest)
+          .addScaledVector(ikFwd, 0.23)
+          .addScaledVector(ikRight, -0.11);
+        ikTarget.y += 0.14 + talkBob;
+        ikPole.copy(_cuffChest)
+          .addScaledVector(ikFwd, -0.02)
+          .addScaledVector(ikRight, -0.42);
+        ikPole.y -= 0.16;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
+
+        if (leftArm && leftForeArm && leftHand && horizSpeed <= 0.18) {
+          hipsBone.getWorldPosition(_cuffHips);
+          ikTarget.copy(_cuffHips)
+            .addScaledVector(ikFwd, -0.10)
+            .addScaledVector(ikRight, 0.12);
+          ikTarget.y -= 0.02;
+          ikPole.copy(_cuffChest)
+            .addScaledVector(ikFwd, -0.22)
+            .addScaledVector(ikRight, 0.34);
+          ikPole.y -= 0.20;
+          solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole);
+        }
+        applyClenchedFingersOnly();
+      }
+      return;
+    }
+
+    if (customPose === 'plate_inspect') {
+      hcGroup.visible = false;
+      if (spineBone && spine2Bone && hipsBone && rightArm && rightForeArm && rightHand && leftArm && leftForeArm && leftHand) {
+        applyWorldBoneDelta(spineBone, restSpineQ, h, 0.10, 0.05, 0);
+        applyWorldBoneDelta(neckBone, restNeckQ, h, 0.10, 0, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, 0.16, Math.sin(customPoseClock * 1.4) * 0.08, 0);
+        root.updateMatrixWorld(true);
+
+        spine2Bone.getWorldPosition(_cuffChest);
+        hipsBone.getWorldPosition(_cuffHips);
+
+        // Left hand cradles inspection clipboard in front of abdomen/chest
+        ikTarget.copy(_cuffHips)
+          .addScaledVector(ikFwd, 0.28)
+          .addScaledVector(ikRight, 0.13);
+        ikTarget.y += 0.16;
+        ikPole.copy(_cuffChest)
+          .addScaledVector(ikFwd, -0.05)
+          .addScaledVector(ikRight, 0.38);
+        ikPole.y -= 0.18;
+        solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole, true);
+
+        // Right hand keys walkie-talkie / verifies number plate with patrol HQ
+        ikTarget.copy(_cuffChest)
+          .addScaledVector(ikFwd, 0.24)
+          .addScaledVector(ikRight, -0.13);
+        ikTarget.y += 0.11 + Math.sin(customPoseClock * 2.5) * 0.015;
+        ikPole.copy(_cuffChest)
+          .addScaledVector(ikFwd, -0.02)
+          .addScaledVector(ikRight, -0.40);
+        ikPole.y -= 0.16;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
+        applyClenchedFingersOnly();
+      }
+      return;
+    }
+
+    if (customPose === 'perimeter_guard') {
+      hcGroup.visible = false;
+      if (spine2Bone && hipsBone && rightArm && rightForeArm && rightHand && leftArm && leftForeArm && leftHand) {
+        applyWorldBoneDelta(spineBone, restSpineQ, h, 0.05, -0.08, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, 0.04, 0, 0);
+        root.updateMatrixWorld(true);
+
+        spine2Bone.getWorldPosition(_cuffChest);
+        hipsBone.getWorldPosition(_cuffHips);
+
+        // Right hand transmits status on radio at shoulder
+        ikTarget.copy(_cuffChest)
+          .addScaledVector(ikFwd, 0.20)
+          .addScaledVector(ikRight, -0.12);
+        ikTarget.y += 0.15;
+        ikPole.copy(_cuffChest)
+          .addScaledVector(ikFwd, -0.04)
+          .addScaledVector(ikRight, -0.40);
+        ikPole.y -= 0.14;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
+
+        // Left hand poised forward-out at duty belt / caution gesture
+        ikTarget.copy(_cuffChest)
+          .addScaledVector(ikFwd, 0.28)
+          .addScaledVector(ikRight, 0.22);
+        ikTarget.y -= 0.12;
+        ikPole.copy(_cuffChest)
+          .addScaledVector(ikFwd, -0.08)
+          .addScaledVector(ikRight, 0.42);
+        ikPole.y -= 0.18;
+        solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole, true);
+        applyClenchedFingersOnly();
+      }
+      return;
+    }
 
     if (customPose === 'stop_signal') {
       hcGroup.visible = false;
