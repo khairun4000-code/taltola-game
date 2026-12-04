@@ -80,10 +80,10 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
       let base = 0.215 + (nMacro - 0.5) * 0.034 + (nMid - 0.5) * 0.030 + (grain - 0.5) * 0.044;
 
       if (mode === 'express4') {
-        // Four darkened rubber tire wear tracks across wider 4 lanes (2 forward + narrow brick median + 2 backward)
+        // Four darkened rubber tire wear tracks across wider 4 lanes (2 wide forward + narrow brick median + 2 wide backward)
         let wear = 0;
-        for (const lu of [0.145, 0.355, 0.645, 0.855]) {
-          const dl = (u - lu) / 0.068;
+        for (const lu of [0.144, 0.360, 0.640, 0.856]) {
+          const dl = (u - lu) / 0.064;
           wear += Math.exp(-dl * dl);
         }
         base -= wear * 0.036;
@@ -112,8 +112,8 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
 
         // Crisp painted white edge stripes on Major, Express4 & Mid city streets
         if (mode === 'major' || mode === 'mid' || mode === 'express4') {
-          const edgeU = mode === 'express4' ? 0.042 : 0.082;
-          const onEdgeLine = Math.abs(u - edgeU) < 0.0075 || Math.abs(u - (1.0 - edgeU)) < 0.0075;
+          const edgeU = mode === 'express4' ? 0.036 : 0.082;
+          const onEdgeLine = Math.abs(u - edgeU) < 0.0072 || Math.abs(u - (1.0 - edgeU)) < 0.0072;
           if (onEdgeLine) {
             const pw = 0.78 + (nMid - 0.5) * 0.16;
             r = r * (1.0 - pw) + 0.89 * pw;
@@ -126,14 +126,14 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
         if (mode === 'express4') {
           // 2 Wide Forward lanes (left of narrow median) + 2 Wide Backward lanes (right of narrow median)
           const inDash = (v % 0.5) > 0.10 && (v % 0.5) < 0.36;
-          if (inDash && (Math.abs(u - 0.250) < 0.0062 || Math.abs(u - 0.750) < 0.0062)) {
+          if (inDash && (Math.abs(u - 0.252) < 0.0058 || Math.abs(u - 0.748) < 0.0058)) {
             const pw = 0.82 + (nMid - 0.5) * 0.14;
             r = r * (1.0 - pw) + 0.91 * pw;
             g = g * (1.0 - pw) + 0.91 * pw;
             b = b * (1.0 - pw) + 0.88 * pw;
           }
-          // Yellow median shoulder lines hugging the narrow brick wall
-          if (Math.abs(u - 0.456) < 0.0058 || Math.abs(u - 0.544) < 0.0058) {
+          // Yellow median shoulder lines hugging the sleek narrow brick wall
+          if (Math.abs(u - 0.468) < 0.0052 || Math.abs(u - 0.532) < 0.0052) {
             const py = 0.85 + (nMid - 0.5) * 0.14;
             r = r * (1.0 - py) + 0.92 * py;
             g = g * (1.0 - py) + 0.72 * py;
@@ -1346,8 +1346,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
           const l1 = [bx - perpX * medHalfW, medH, bz - perpZ * medHalfW];
 
           if (isExpressway) {
-            // Narrow-width (original width scaleX=0.96), modestly raised (~0.74m) 3D Red-Brick Divider + light grass top
-            expressMedianTransforms.push({ x: mx, z: mz, yaw, scaleX: 0.96, scaleY: 1.24, scaleZ: stepLen / 8.0 });
+            // Sleek narrow brick divider (scaleX=0.72 -> ~1.16m wide) with raised wall height (scaleY=1.32 -> ~0.84m tall)
+            expressMedianTransforms.push({ x: mx, z: mz, yaw, scaleX: 0.72, scaleY: 1.32, scaleZ: stepLen / 8.0 });
             const box = {
               cx: mx,
               cz: mz,
@@ -1356,8 +1356,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
               perpX,
               perpZ,
               halfL: stepLen * 0.5 + 0.06,
-              halfW: 0.78,
-              topY: 0.74,
+              halfW: 0.60,
+              topY: 0.84,
             };
             expressMedianBoxes.push(box);
             const gKey = `${Math.floor(mx / medianCellSize)},${Math.floor(mz / medianCellSize)}`;
@@ -1368,8 +1368,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             }
             gArr.push(box);
 
-            // Outer highway shoulder grass/bush mesh cleanly outside widened 24m carriageway
-            const edgeOut = (r.w || 24.0) * 0.5 + 0.82;
+            // Outer highway shoulder grass/bush mesh cleanly outside widened 26m carriageway
+            const edgeOut = (r.w || 26.0) * 0.5 + 0.82;
             for (const side of [-1, 1]) {
               const bxS = mx + perpX * (edgeOut * side);
               const bzS = mz + perpZ * (edgeOut * side);
@@ -1649,10 +1649,10 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
   // Solid OBB collision against the raised Rupsha Expressway Brick Median:
   // - Cars & bikes (isVehicle = true) are ALWAYS blocked until an open U-turn gap!
-  // - Walking humans (footY < 0.70) are blocked, while jumping humans (footY >= 0.70) clear cleanly over it!
+  // - Walking humans (footY < 0.64) are blocked, while jumping humans (footY >= 0.64) clear cleanly over it!
   function applyMedianCollisions(pos, radius, footY = 0, isVehicle = false) {
     if (!pos || expressMedianBoxes.length === 0) return false;
-    if (!isVehicle && footY >= 0.56) return false;
+    if (!isVehicle && footY >= 0.64) return false;
     const gx = Math.floor(pos.x / medianCellSize);
     const gz = Math.floor(pos.z / medianCellSize);
     let hit = false;
@@ -1691,9 +1691,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if (!pos) return 0;
     const px = pos.x;
     const pz = pos.z;
-    // Allow jumping players (footY >= 0.46) to land/vault across top of the 0.74m brick median,
+    // Allow jumping players (footY >= 0.56) to land/vault across top of the 0.84m brick median,
     // while cars & bikes (probe footY ~ 0.0) always treat carriageway as ground level!
-    if ((pos.y - 1.68) >= 0.46 && expressMedianBoxes.length > 0) {
+    if ((pos.y - 1.68) >= 0.56 && expressMedianBoxes.length > 0) {
       const gxM = Math.floor(px / medianCellSize);
       const gzM = Math.floor(pz / medianCellSize);
       for (let dxC = -1; dxC <= 1; dxC++) {

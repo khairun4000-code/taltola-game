@@ -36,10 +36,10 @@ export function clampToKhulnaBounds(pos, bounds) {
 export const EXPRESSWAY_BASIN = { minX: -1020, maxX: 970, minZ: 540, maxZ: 1060 };
 
 const BASIN_PROTECT_SEGS = [
-  // Express Highway (18m wide + shoulder -> 11.4m flat crest, 22.5m toe)
-  [-1140, 770, -820, 770, 11.4, 22.5],
-  [-820, 770, 0, 768, 11.4, 22.5],
-  [0, 768, 986.5, 759.5, 11.4, 22.5],
+  // Express Highway (26m wide + outer curb/shoulder -> 14.8m flat crest, 26.5m toe)
+  [-1140, 770, -820, 770, 14.8, 26.5],
+  [-820, 770, 0, 768, 14.8, 26.5],
+  [0, 768, 986.5, 759.5, 14.8, 26.5],
   // Taltola – Expressway Connector Rd
   [64, 245, 42, 480, 7.2, 16.0],
   [42, 480, 0, 768, 7.2, 16.0],

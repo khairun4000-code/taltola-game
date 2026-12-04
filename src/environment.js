@@ -480,51 +480,50 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       || (qx > 328 && qx < 392)
     );
     let idx = 0;
-    for (let x = -1042; x <= 972; x += 20.5) {
+    for (let x = -1042; x <= 972; x += 25.0) {
       const hz = getExprCenterZ(x);
-      // Light, sparse realistic shrubs along top of the narrow 0.74m brick median (open at U-turns & junctions)
-      if (!isExprJunctionOpen(x) && x < 955 && trnd() < 0.55) {
-        const mx = x + (trnd() - 0.5) * 4.5;
-        const mz = getExprCenterZ(mx) + (trnd() - 0.5) * 0.18;
-        botanicalFoliage.addBush(mx, 0.48, mz, 0.26 + trnd() * 0.12, 2400 + idx);
+      // Light, sparse realistic shrubs along top of the narrow 0.84m brick median (open at U-turns & junctions)
+      if (!isExprJunctionOpen(x) && x < 955 && trnd() < 0.48) {
+        const mx = x + (trnd() - 0.5) * 5.0;
+        const mz = getExprCenterZ(mx) + (trnd() - 0.5) * 0.14;
+        botanicalFoliage.addBush(mx, 0.56, mz, 0.24 + trnd() * 0.11, 2400 + idx);
       }
       for (const side of [-1, 1]) {
-        // Outer road-edge low bush border cleanly outside widened 24m carriageway (±12.0m)
-        if (!isExprJunctionOpen(x) && x < 955 && trnd() < 0.52) {
-          const sxB = x + (trnd() - 0.5) * 4.2;
+        // Outer road-edge low bush border cleanly outside widened 26m carriageway (±13.0m)
+        if (!isExprJunctionOpen(x) && x < 955 && trnd() < 0.45) {
+          const sxB = x + (trnd() - 0.5) * 5.0;
           const inPetrolSide = side < 0 && sxB > 328 && sxB < 392;
-          if (!inPetrolSide && isExprClearForTree(sxB, hz + side * 12.6)) {
-            const szB = getExprCenterZ(sxB) + side * (12.55 + trnd() * 0.55);
-            botanicalFoliage.addBush(sxB, 0.0, szB, 0.34 + trnd() * 0.18, 3200 + idx);
+          if (!inPetrolSide && isExprClearForTree(sxB, hz + side * 13.7)) {
+            const szB = getExprCenterZ(sxB) + side * (13.65 + trnd() * 0.55);
+            botanicalFoliage.addBush(sxB, 0.0, szB, 0.30 + trnd() * 0.14, 3200 + idx);
           }
         }
-        // Natural airy slender tall roadside trees: slim trunk/branches (low scaleXZ), tall graceful reach (high scaleY), sparse spacing
-        if (trnd() < 0.84) {
-          const isSlimYoung = trnd() < 0.22;
-          const tx = x + (trnd() - 0.5) * 6.5;
-          const offZ = isSlimYoung ? (19.6 + trnd() * 8.5) : (21.5 + trnd() * 10.5);
+        // Tall, slender, airy roadside trees: thin main stem & upper forked branches, sparse open leaves, tall 15–19m graceful reach
+        if (trnd() < 0.70) {
+          const tx = x + (trnd() - 0.5) * 8.0;
+          const offZ = 18.8 + trnd() * 11.0;
           const tz = hz + side * offZ;
           if (isExprClearForTree(tx, tz)) {
-            const ty = getExpresswayTerrainY(tx, tz) - 0.14;
-            const sXZ = isSlimYoung ? (0.48 + trnd() * 0.16) : (0.62 + trnd() * 0.24);
-            const sY = isSlimYoung ? (1.12 + trnd() * 0.32) : (1.48 + trnd() * 0.48);
-            botanicalFoliage.addShadeTree(tx, ty, tz, sXZ, 700 + idx, { withBushes: trnd() < 0.35, scaleXZ: sXZ, scaleY: sY });
+            const ty = getExpresswayTerrainY(tx, tz) - 0.12;
+            const sXZ = 0.78 + trnd() * 0.24;
+            const sY = 1.06 + trnd() * 0.32;
+            botanicalFoliage.addSlenderRoadTree(tx, ty, tz, sXZ, 700 + idx, { scaleXZ: sXZ, scaleY: sY });
             idx++;
           }
         }
-        // Secondary airy slender trees & tall palms deeper in the fields
-        if (trnd() < 0.64) {
-          const px = x + 9.0 + (trnd() - 0.5) * 7.5;
-          const pOffZ = 34.5 + trnd() * 18.0;
+        // Secondary tall slender roadside trees & palms spaced sparsely further back
+        if (trnd() < 0.48) {
+          const px = x + 11.5 + (trnd() - 0.5) * 8.5;
+          const pOffZ = 33.5 + trnd() * 19.0;
           const pz = hz + side * pOffZ;
           if (isExprClearForTree(px, pz)) {
-            const py = getExpresswayTerrainY(px, pz) - 0.14;
-            if (trnd() < 0.62) {
-              const sXZ2 = 0.56 + trnd() * 0.24;
-              const sY2 = 1.32 + trnd() * 0.46;
-              botanicalFoliage.addShadeTree(px, py, pz, sXZ2, 900 + idx, { withBushes: false, scaleXZ: sXZ2, scaleY: sY2 });
+            const py = getExpresswayTerrainY(px, pz) - 0.12;
+            if (trnd() < 0.65) {
+              const sXZ2 = 0.76 + trnd() * 0.24;
+              const sY2 = 1.02 + trnd() * 0.30;
+              botanicalFoliage.addSlenderRoadTree(px, py, pz, sXZ2, 900 + idx, { scaleXZ: sXZ2, scaleY: sY2 });
             } else {
-              botanicalFoliage.addPalm(px, py, pz, 12.8 + trnd() * 4.0, 1100 + idx);
+              botanicalFoliage.addPalm(px, py, pz, 13.8 + trnd() * 4.2, 1100 + idx);
             }
             idx++;
           }

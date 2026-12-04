@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * KHULNA CITYWIDE BOTANICAL FOLIAGE SYSTEM (GPU-INSTANCED + REALISTIC WIND MOTION)
@@ -120,6 +121,7 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
   const placements = {
     shadeA: [],
     shadeB: [],
+    slenderTall: [],
     norfolk: [],
     bush: [],
     palm: [],
@@ -180,6 +182,16 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
     // Circuit House GLB Palm is ~13.6m tall at scale 1.0
     const scale = THREE.MathUtils.clamp((height / 13.6) * (0.92 + r * 0.16), 0.46, 1.55);
     addPlacement('palm', x, y, z, scale, r * Math.PI * 2);
+  }
+
+  function addSlenderRoadTree(x, y = 0, z = 0, scale = 1.0, seed = 0, { scaleXZ = null, scaleY = null } = {}) {
+    const r1 = seeded01(seed + x * 0.19 + z * 0.27);
+    const r2 = seeded01(seed * 1.7 + x * 0.29 - z * 0.17);
+    const rotY = r1 * Math.PI * 2;
+    const clampedScale = THREE.MathUtils.clamp(scale * (0.90 + r2 * 0.20), 0.55, 2.20);
+    const useXZ = scaleXZ !== null ? THREE.MathUtils.clamp(scaleXZ * (0.90 + r2 * 0.20), 0.55, 1.45) : clampedScale;
+    const useY = scaleY !== null ? THREE.MathUtils.clamp(scaleY * (0.90 + r1 * 0.20), 0.85, 1.75) : clampedScale;
+    addPlacement('slenderTall', x, y, z, useXZ, rotY, useY);
   }
 
   function syncVisibility(playerPos = null) {
@@ -379,6 +391,125 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
     const protoNorfolk = extractTreePair(norfolkParent, { swayAmp: 0.18, swaySpeed: 1.18, minHeight: 1.2 });
     const protoPalm = extractTreePair(palmParent, { swayAmp: 0.22, swaySpeed: 1.45, minHeight: 8.5 });
 
+    // Build tall, slender, airy Bangladeshi roadside tree prototype reusing Circuit House bark & leaf-card materials
+    let protoSlenderTall = null;
+    if (protoShadeA && protoShadeA.trunkMat && protoShadeA.foliageMat) {
+      const trunkParts = [];
+      const foliageParts = [];
+      const upVec = new THREE.Vector3(0, 1, 0);
+      const qTmp = new THREE.Quaternion();
+      const vDir = new THREE.Vector3();
+
+      const addLimb = (p0, p1, r0, r1, radialSegs = 6) => {
+        vDir.subVectors(p1, p0);
+        const len = vDir.length();
+        if (len < 0.05) return;
+        const cyl = new THREE.CylinderGeometry(r1, r0, len, radialSegs, 1, false);
+        const uvAttr = cyl.attributes.uv;
+        if (uvAttr) {
+          const vRep = Math.max(0.5, len / 2.2);
+          for (let i = 0; i < uvAttr.count; i++) uvAttr.setY(i, uvAttr.getY(i) * vRep);
+        }
+        qTmp.setFromUnitVectors(upVec, vDir.clone().normalize());
+        cyl.applyQuaternion(qTmp);
+        cyl.translate((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5, (p0.z + p1.z) * 0.5);
+        trunkParts.push(cyl);
+      };
+
+      const addLeafCluster = (cx, cy, cz, size = 1.25, seedVal = 1) => {
+        const s0 = seeded01(seedVal * 3.1 + cx);
+        const s1 = seeded01(seedVal * 5.7 + cz);
+        const yawA = s0 * Math.PI;
+        const pitchA = (s1 - 0.5) * 0.55;
+        for (let k = 0; k < 2; k++) {
+          const card = new THREE.PlaneGeometry(size, size);
+          card.rotateX(pitchA + (k === 1 ? 0.36 : -0.18));
+          card.rotateY(yawA + k * 1.45);
+          card.rotateZ((s1 - 0.5) * 0.42);
+          card.translate(cx, cy, cz);
+          foliageParts.push(card);
+        }
+      };
+
+      // Slender undulating main stem (y = 0 -> 10.8m), narrow base r = 0.165m tapering to r = 0.042m
+      const stemPts = [
+        new THREE.Vector3(0.0, 0.0, 0.0),
+        new THREE.Vector3(0.04, 2.7, -0.03),
+        new THREE.Vector3(0.09, 5.5, 0.02),
+        new THREE.Vector3(0.05, 8.2, 0.06),
+        new THREE.Vector3(0.01, 10.9, 0.02),
+      ];
+      const stemRadii = [0.165, 0.130, 0.098, 0.068, 0.042];
+      for (let i = 0; i < stemPts.length - 1; i++) {
+        addLimb(stemPts[i], stemPts[i + 1], stemRadii[i], stemRadii[i + 1], 7);
+      }
+
+      // Delicate upper ascending branches + sparse twig shoots (no thick waist-height limbs)
+      const branchSpecs = [
+        { y: 6.4, az: 0.4, tilt: 0.62, len: 2.35, r0: 0.044, twigs: 2 },
+        { y: 7.3, az: 2.3, tilt: 0.56, len: 2.45, r0: 0.042, twigs: 2 },
+        { y: 8.1, az: 4.1, tilt: 0.54, len: 2.30, r0: 0.038, twigs: 2 },
+        { y: 8.9, az: 5.5, tilt: 0.50, len: 2.15, r0: 0.034, twigs: 2 },
+        { y: 9.7, az: 1.4, tilt: 0.44, len: 1.95, r0: 0.030, twigs: 2 },
+        { y: 10.5, az: 3.4, tilt: 0.36, len: 2.05, r0: 0.028, twigs: 2 },
+        { y: 10.9, az: 0.1, tilt: 0.14, len: 2.75, r0: 0.034, twigs: 3 },
+      ];
+
+      branchSpecs.forEach((b, bi) => {
+        const tStem = THREE.MathUtils.clamp(b.y / 10.9, 0, 1);
+        const startX = Math.sin(tStem * Math.PI) * 0.07;
+        const startZ = (tStem - 0.3) * 0.04;
+        const pStart = new THREE.Vector3(startX, b.y, startZ);
+        const pEnd = new THREE.Vector3(
+          startX + Math.cos(b.az) * Math.sin(b.tilt) * b.len,
+          b.y + Math.cos(b.tilt) * b.len,
+          startZ + Math.sin(b.az) * Math.sin(b.tilt) * b.len,
+        );
+        addLimb(pStart, pEnd, b.r0, b.r0 * 0.42, 5);
+        addLeafCluster(pEnd.x, pEnd.y + 0.15, pEnd.z, 1.28 + seeded01(bi * 7.1) * 0.28, 100 + bi * 13);
+
+        for (let ti = 0; ti < b.twigs; ti++) {
+          const frac = 0.55 + ti * 0.28;
+          const tOrigin = new THREE.Vector3().lerpVectors(pStart, pEnd, Math.min(0.95, frac));
+          const twAz = b.az + (ti % 2 === 0 ? 0.65 : -0.68);
+          const twTilt = Math.max(0.22, b.tilt + (ti - 0.5) * 0.18);
+          const twLen = 1.05 + seeded01(bi * 19 + ti * 5) * 0.55;
+          const tTip = new THREE.Vector3(
+            tOrigin.x + Math.cos(twAz) * Math.sin(twTilt) * twLen,
+            tOrigin.y + Math.cos(twTilt) * twLen,
+            tOrigin.z + Math.sin(twAz) * Math.sin(twTilt) * twLen,
+          );
+          addLimb(tOrigin, tTip, b.r0 * 0.48, 0.011, 4);
+          addLeafCluster(tTip.x, tTip.y + 0.08, tTip.z, 1.12 + seeded01(bi * 11 + ti) * 0.28, 300 + bi * 23 + ti);
+        }
+      });
+
+      const mergedTrunk = mergeGeometries(trunkParts, false);
+      const mergedFoliage = mergeGeometries(foliageParts, false);
+      for (const g of trunkParts) g.dispose();
+      for (const g of foliageParts) g.dispose();
+
+      let rawShadeFolMat = null;
+      if (shadeParents[0]) {
+        shadeParents[0].traverse((c) => {
+          if (c.isMesh && c.name && c.name.startsWith('FoliageSway_') && !rawShadeFolMat) {
+            rawShadeFolMat = Array.isArray(c.material) ? c.material[0] : c.material;
+          }
+        });
+      }
+      const slenderOpts = { swayAmp: 0.14, swaySpeed: 1.28, minHeight: 5.5 };
+      const slenderFolMat = rawShadeFolMat ? applyBotanicalWindShader(rawShadeFolMat, windUniform, slenderOpts) : protoShadeA.foliageMat;
+      const slenderDepthMat = rawShadeFolMat ? createBotanicalWindDepthMat(rawShadeFolMat, windUniform, slenderOpts) : protoShadeA.foliageDepthMat;
+      if (slenderFolMat && !builtMaterials.includes(slenderFolMat)) builtMaterials.push(slenderFolMat);
+      protoSlenderTall = {
+        trunkGeo: mergedTrunk,
+        trunkMat: protoShadeA.trunkMat,
+        foliageGeo: mergedFoliage,
+        foliageMat: slenderFolMat,
+        foliageDepthMat: slenderDepthMat,
+      };
+    }
+
     // Extract ornamental swaying bush (FoliageSway_Bush + optional inner core)
     let protoBush = null;
     if (bushFoliageNode && bushFoliageNode.isMesh) {
@@ -411,6 +542,7 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
 
     if (protoShadeA) buildInstancedPair('shadeA', protoShadeA.trunkGeo, protoShadeA.trunkMat, protoShadeA.foliageGeo, protoShadeA.foliageMat, protoShadeA.foliageDepthMat);
     if (protoShadeB) buildInstancedPair('shadeB', protoShadeB.trunkGeo, protoShadeB.trunkMat, protoShadeB.foliageGeo, protoShadeB.foliageMat, protoShadeB.foliageDepthMat);
+    if (protoSlenderTall) buildInstancedPair('slenderTall', protoSlenderTall.trunkGeo, protoSlenderTall.trunkMat, protoSlenderTall.foliageGeo, protoSlenderTall.foliageMat, protoSlenderTall.foliageDepthMat);
     if (protoNorfolk) buildInstancedPair('norfolk', protoNorfolk.trunkGeo, protoNorfolk.trunkMat, protoNorfolk.foliageGeo, protoNorfolk.foliageMat, protoNorfolk.foliageDepthMat);
     if (protoBush) buildInstancedPair('bush', protoBush.trunkGeo, protoBush.trunkMat, protoBush.foliageGeo, protoBush.foliageMat, protoBush.foliageDepthMat);
     if (protoPalm) buildInstancedPair('palm', protoPalm.trunkGeo, protoPalm.trunkMat, protoPalm.foliageGeo, protoPalm.foliageMat, protoPalm.foliageDepthMat);
@@ -443,6 +575,7 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
   return {
     root,
     addShadeTree,
+    addSlenderRoadTree,
     addNorfolkPine,
     addBush,
     addPalm,
