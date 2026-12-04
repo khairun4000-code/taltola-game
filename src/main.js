@@ -150,20 +150,14 @@ scene.fog = new THREE.Fog(0xcfe0e6, 160, 480);
 
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.18, 620);
 
-const TIME_ORDER = ['daylight', 'golden', 'sunset', 'night'];
-if (!localStorage.getItem('taltola_bsn_day_v1')) {
-  try {
-    localStorage.setItem('taltola_bsn_day_v1', '1');
-    localStorage.setItem('taltola_time_of_day', 'daylight');
-  } catch {}
-}
-let timeOfDayId = localStorage.getItem('taltola_time_of_day') || 'daylight';
-if (!TIME_OF_DAY_PRESETS[timeOfDayId]) timeOfDayId = 'daylight';
+const TIME_ORDER = ['auto', 'daylight', 'golden', 'sunset', 'night'];
+let timeOfDayId = localStorage.getItem('taltola_time_of_day_v2') || 'auto';
+if (timeOfDayId !== 'auto' && !TIME_OF_DAY_PRESETS[timeOfDayId]) timeOfDayId = 'auto';
 let skySystem = null;
 let sunFlareSystem = null;
 let monsoonRainSystem = null;
-let weatherModeId = localStorage.getItem('taltola_weather') || 'auto';
-if (!WEATHER_MODES.includes(weatherModeId)) weatherModeId = 'auto';
+let weatherModeId = localStorage.getItem('taltola_weather_v2') || 'white_clouds';
+if (!WEATHER_MODES.includes(weatherModeId)) weatherModeId = 'white_clouds';
 let latestFrameDt = 0.016;
 let composer = null;
 let bloomPass = null;
@@ -231,10 +225,10 @@ function updateSunPositionFromAnchor(ax, az) {
 }
 
 function applyTimeOfDay(nextId) {
-  if (!TIME_OF_DAY_PRESETS[nextId]) return;
+  if (nextId !== 'auto' && !TIME_OF_DAY_PRESETS[nextId]) return;
   timeOfDayId = nextId;
   try {
-    localStorage.setItem('taltola_time_of_day', timeOfDayId);
+    localStorage.setItem('taltola_time_of_day_v2', timeOfDayId);
   } catch {}
   const preset = skySystem?.applyPreset?.(timeOfDayId, {
     sun,
@@ -242,7 +236,7 @@ function applyTimeOfDay(nextId) {
     ambientLight,
     composerPasses: { bloom: bloomPass },
     quality,
-  }) || TIME_OF_DAY_PRESETS[timeOfDayId];
+  }) || TIME_OF_DAY_PRESETS[timeOfDayId] || TIME_OF_DAY_PRESETS.daylight;
 
   if (!inStudio) {
     updateSunPositionFromAnchor(lastSunAnchorX, lastSunAnchorZ);
@@ -253,7 +247,13 @@ function applyTimeOfDay(nextId) {
     environment?.setNightFactor?.(preset.nightFactor);
     banglaGarage?.setNightFactor?.(preset.nightFactor);
   }
-  // Full real PBR sky & Khulna skyline environment reflections across Ultra, High & Medium!
+  syncDynamicEnvMaps();
+  if (timeToggleButton) {
+    timeToggleButton.innerHTML = `TIME: ${preset.shortLabel} <span>[N]</span>`;
+  }
+}
+
+function syncDynamicEnvMaps() {
   const selectiveEnv = quality === 'low' ? null : (skySystem?.getEnvTexture?.() || null);
   const heroEnv = skySystem?.getEnvTexture?.() || null;
   const staticEnv = quality === 'low' ? null : selectiveEnv;
@@ -270,9 +270,6 @@ function applyTimeOfDay(nextId) {
   }
   const vehicleEnv = skySystem?.getEnvTexture?.() || null;
   for (const c of cars) c?.setEnvironmentMap?.(vehicleEnv);
-  if (timeToggleButton) {
-    timeToggleButton.innerHTML = `TIME: ${preset.shortLabel} <span>[N]</span>`;
-  }
 }
 
 function cycleTimeOfDay() {
@@ -285,7 +282,7 @@ function applyWeatherMode(nextMode) {
   if (!WEATHER_MODES.includes(nextMode)) return;
   weatherModeId = nextMode;
   try {
-    localStorage.setItem('taltola_weather', weatherModeId);
+    localStorage.setItem('taltola_weather_v2', weatherModeId);
   } catch {}
   skySystem?.setWeatherMode?.(weatherModeId);
 }
@@ -294,14 +291,16 @@ timeToggleButton?.addEventListener('click', cycleTimeOfDay);
 
 function renderActiveScene() {
   // Single-pass native WebGL2 hardware-MSAA rendering in daylight keeps Ultra 1.75x & High locked 60 FPS;
-  // engage HDR UnrealBloomPass for Golden/Sunset/Night glowing streetlamps & headlights!
+  // engage HDR UnrealBloomPass when dusk/sunset/night lights glow!
+  const liveNightFactor = skySystem?.getActivePreset?.()?.nightFactor ?? 0;
+  const wantEveningBloom = (timeOfDayId === 'auto' ? liveNightFactor > 0.18 : timeOfDayId !== 'daylight');
   const useComposer = Boolean(
     !inStudio
     && !softwareRendererDetected
     && !isEarlySoftwareGpu
     && composer
     && bloomPass
-    && (timeOfDayId !== 'daylight' && (quality === 'ultra' || quality === 'high') && bloomPass.strength > 0.02)
+    && (wantEveningBloom && (quality === 'ultra' || quality === 'high') && bloomPass.strength > 0.02)
   );
   if (useComposer) {
     if (bloomPass) {
@@ -5029,7 +5028,7 @@ async function initialize() {
   }
 
   const tParam = params.get('time');
-  if (tParam && TIME_OF_DAY_PRESETS[tParam]) {
+  if (tParam && (tParam === 'auto' || TIME_OF_DAY_PRESETS[tParam])) {
     timeOfDayId = tParam;
   }
 
@@ -8575,7 +8574,32 @@ function animate() {
       if (environment?.altapoleTower) environment.altapoleTower.update(delta, playerPos, isLow);
       if (environment?.altapoleGoli) environment.altapoleGoli.update(delta, playerPos, isLow);
     }
-    if (skySystem) skySystem.update(elapsed, camera.position, { sun, hemisphereLight, ambientLight });
+    if (skySystem) {
+      skySystem.update(elapsed, camera.position, {
+        sun,
+        hemisphereLight,
+        ambientLight,
+        composerPasses: { bloom: bloomPass },
+        quality,
+        onCycleSync: ({ preset: p, nightFactorChanged, shadowStep }) => {
+          if (nightFactorChanged) {
+            environment?.setNightFactor?.(p.nightFactor);
+            banglaGarage?.setNightFactor?.(p.nightFactor);
+            syncDynamicEnvMaps();
+          }
+          if (shadowStep) {
+            updateSunPositionFromAnchor(lastSunAnchorX, lastSunAnchorZ);
+            if (sun?.castShadow) {
+              renderer.shadowMap.needsUpdate = true;
+              lastShadowUpdateAt = performance.now();
+            }
+          }
+          if (timeToggleButton) {
+            timeToggleButton.innerHTML = `TIME: ${p.shortLabel} <span>[N]</span>`;
+          }
+        },
+      });
+    }
     if (monsoonRainSystem && skySystem) {
       const ws = skySystem.getWeatherState?.();
       const insideHouseRoof = Boolean(

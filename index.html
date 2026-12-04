@@ -297,9 +297,10 @@
             <div class="gta-setting-card">
               <div class="gta-setting-head">
                 <strong>Time of Day [N]</strong>
-                <small>Switch live atmospheric sky and city lighting</small>
+                <small>Auto 10m GTA-style day-night cycle or pick a fixed time</small>
               </div>
               <div class="gta-pill-group" id="gta-time-group">
+                <button type="button" class="gta-pill" data-gta-time="auto">🔄 Auto (10m Cycle)</button>
                 <button type="button" class="gta-pill" data-gta-time="daylight">🌤️ BSN Daylight</button>
                 <button type="button" class="gta-pill" data-gta-time="golden">☀️ Golden Hour</button>
                 <button type="button" class="gta-pill" data-gta-time="sunset">🌇 Sunset</button>
@@ -310,14 +311,14 @@
             <div class="gta-setting-card">
               <div class="gta-setting-head">
                 <strong>Sky, Clouds &amp; Rain</strong>
-                <small>Switch dynamic sky cycle, blue sky, white/dark clouds, or monsoon rain</small>
+                <small>Manual weather selection (or enable Auto Weather to change naturally)</small>
               </div>
               <div class="gta-pill-group" id="gta-weather-group">
-                <button type="button" class="gta-pill" data-gta-weather="auto">🌦️ Auto Dynamic</button>
-                <button type="button" class="gta-pill" data-gta-weather="blue">☀️ Blue Sky</button>
                 <button type="button" class="gta-pill" data-gta-weather="white_clouds">⛅ White Clouds</button>
+                <button type="button" class="gta-pill" data-gta-weather="blue">☀️ Blue Sky</button>
                 <button type="button" class="gta-pill" data-gta-weather="dark_clouds">🌩️ Dark Clouds</button>
                 <button type="button" class="gta-pill" data-gta-weather="rain">🌧️ Monsoon Rain</button>
+                <button type="button" class="gta-pill" data-gta-weather="auto">🌦️ Auto Weather</button>
               </div>
             </div>
 
