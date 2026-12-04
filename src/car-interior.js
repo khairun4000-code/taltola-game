@@ -1405,6 +1405,12 @@ function createBrandEmblemTex(profile) {
   return tex;
 }
 
+function updateHierarchyWorld(obj) {
+  let root = obj;
+  while (root && root.parent) root = root.parent;
+  if (root) root.updateMatrixWorld(true);
+}
+
 const _cslHeadrestTexCache = { tex: null };
 function getCslHeadrestEmblemTex() {
   if (_cslHeadrestTexCache.tex) return _cslHeadrestTexCache.tex;
@@ -1489,7 +1495,7 @@ function attachSteeringWheelUpgrade(steeringWheelNode, bodyTiltGroup, profile, c
   // Mount crisp brand medallion, 12-o'clock motorsport marker, paddles & satellite buttons directly on GLB wheel
   const prevZ = steeringWheelNode.rotation.z;
   steeringWheelNode.rotation.z = 0;
-  bodyTiltGroup.updateMatrixWorld(true);
+  updateHierarchyWorld(bodyTiltGroup);
   const wb = new THREE.Box3().setFromObject(steeringWheelNode);
   if (wb.isEmpty()) {
     steeringWheelNode.rotation.z = prevZ;
@@ -1508,7 +1514,7 @@ function attachSteeringWheelUpgrade(steeringWheelNode, bodyTiltGroup, profile, c
   // Locate exact driver-facing hub Z along local -Z via raycast inside decGrp space
   let hubFaceZ = -0.024;
   bodyTiltGroup.add(decGrp);
-  bodyTiltGroup.updateMatrixWorld(true);
+  updateHierarchyWorld(bodyTiltGroup);
   const wheelMeshes = [];
   steeringWheelNode.traverse((o) => { if (o.isMesh && o.visible) wheelMeshes.push(o); });
   if (wheelMeshes.length) {
@@ -1563,7 +1569,7 @@ function attachSteeringWheelUpgrade(steeringWheelNode, bodyTiltGroup, profile, c
     }
   }
 
-  bodyTiltGroup.updateMatrixWorld(true);
+  updateHierarchyWorld(bodyTiltGroup);
   steeringWheelNode.attach(decGrp);
   steeringWheelNode.rotation.z = prevZ;
 }
@@ -2156,7 +2162,7 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
       dGrp.add(armPad, pull, trimLine);
       if (dPivot && rayCtx?.bodyTiltGroup) {
         rayCtx.bodyTiltGroup.add(dGrp);
-        rayCtx.bodyTiltGroup.updateMatrixWorld(true);
+        updateHierarchyWorld(rayCtx.bodyTiltGroup);
         dPivot.attach(dGrp);
       } else {
         group.add(dGrp);

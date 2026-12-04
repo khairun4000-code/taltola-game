@@ -4199,6 +4199,7 @@ export function createDrivableCar(scene, manager, config) {
   let bikeTailTidyAnchor = null;
   let bikeTailTidyBracket = null;
   let bikeRearMountSpec = null;
+  let preBatchStockPlates = null;
 
   // Lightweight local headlight beam anchors backed by ONE shared scene-level SpotLight pool (zero shader bloat!)
   const sharedHeadlightPool = getSharedHeadlightPool(scene);
@@ -9342,6 +9343,7 @@ export function createDrivableCar(scene, manager, config) {
           if (hit) o.material = hit;
           else staticMatDedup.set(sig, m);
         });
+        preBatchStockPlates = prepareVehicleStockPlatesBeforeBatch(orientedWrapper, dynamicNodes);
         if (bikeFrontAssembly) {
           const bikeSteerSkip = new Set();
           if (riggedWheels) {
@@ -12091,26 +12093,26 @@ export function createDrivableCar(scene, manager, config) {
       swingarm: { pos: [0, 0.36, -1.040], rotX: -0.22 },
     },
     honda_nxr_bros: {
-      front: { pos: [0, 0.925, 0.544], rotX: -0.16 },
+      front: { pos: [0, 0.925, 0.538], rotX: -0.16 },
       fender: { pos: [0, 0.765, -1.055], rotX: -0.38 },
       tailTidy: { pos: [0, 0.840, -0.970], rotX: -0.52 },
       swingarm: { pos: [0, 0.36, -1.045], rotX: -0.22 },
     },
     pulsar_150: {
-      front: { pos: [0, 0.710, 0.598], rotX: -0.14 },
-      fender: { pos: [0, 0.702, -0.916], rotX: -0.32 },
-      tailTidy: { pos: [0, 0.748, -0.896], rotX: -0.46 },
+      front: { pos: [0, 0.985, 0.658], rotX: -0.64 },
+      fender: { pos: [0, 0.682, -0.926], rotX: -0.34 },
+      tailTidy: { pos: [0, 0.715, -0.940], rotX: -0.44 },
       swingarm: { pos: [0, 0.36, -1.040], rotX: -0.22 },
     },
     honda_shadow_rs_2010: {
       front: { pos: [0, 0.755, 0.548], rotX: -0.14 },
-      fender: { pos: [0, 0.545, -1.096], rotX: -0.24 },
-      tailTidy: { pos: [0, 0.590, -1.112], rotX: -0.42 },
+      fender: { pos: [0, 0.522, -1.114], rotX: -0.22 },
+      tailTidy: { pos: [0, 0.558, -1.126], rotX: -0.36 },
       swingarm: { pos: [0, 0.35, -1.120], rotX: -0.20 },
     },
     honda_concept_adventure: {
-      front: { pos: [0, 0.915, 0.764], rotX: -0.18 },
-      fender: { pos: [0, 0.655, -1.085], rotX: -0.34 },
+      front: { pos: [0, 0.912, 0.762], rotX: -0.24 },
+      fender: { pos: [0, 0.665, -1.072], rotX: -0.34 },
       tailTidy: { pos: [0, 0.745, -1.038], rotX: -0.50 },
       swingarm: { pos: [0, 0.36, -1.110], rotX: -0.20 },
     },
@@ -12122,37 +12124,176 @@ export function createDrivableCar(scene, manager, config) {
     },
     ktm_dirt_bike: {
       front: { pos: [0, 1.105, 0.462], rotX: -0.26 },
-      fender: { pos: [0, 0.928, -0.960], rotX: -0.46 },
-      tailTidy: { pos: [0, 0.938, -0.956], rotX: -0.52 },
+      fender: { pos: [0, 0.875, -1.036], rotX: -0.44 },
+      tailTidy: { pos: [0, 0.892, -1.042], rotX: -0.48 },
       swingarm: { pos: [0, 0.36, -1.100], rotX: -0.22 },
     },
   };
 
-  const CAR_PLATE_Y_HINTS = {
-    bmw_m3: { fY: 0.43, rY: 0.74 },
-    bmw_m3_e92: { fY: 0.43, rY: 0.74 },
-    bmw_m5_cs: { fY: 0.45, rY: 0.801 },
-    bmw_m8_widebody: { fY: 0.44, rY: 0.502 },
-    bmw_m4_csl: { fY: 0.44, rY: 0.74 },
-    honda_civic_type_r: { fY: 0.424, rY: 0.703 },
-    honda_crv_2026: { fY: 0.507, rY: 0.994 },
-    bd_police_white_suv: { fY: 0.507, rY: 0.994 },
-    toyota_alphard: { fY: 0.46, rY: 0.90 },
-    toyota_corolla: { fY: 0.46, rY: 0.784 },
-    bd_police_camry_vip: { fY: 0.46, rY: 0.784 },
-    toyota_townace: { fY: 0.49, rY: 0.94 },
-    toyota_fortuner: { fY: 0.56, rY: 0.92 },
-    bd_police_escort_suv: { fY: 0.56, rY: 0.92 },
-    toyota_land_cruiser: { fY: 0.52, rY: 0.92 },
-    bd_police_prado_vip: { fY: 0.52, rY: 0.92 },
-    toyota_hiace: { fY: 0.46, rY: 0.88 },
-    toyota_prius: { fY: 0.45, rY: 0.82 },
-    nissan_sunny: { fY: 0.45, rY: 0.78 },
-    honda_vezel_rs: { fY: 0.54, rY: 0.79 },
-    audi_r8_v10: { fY: 0.45, rY: 0.62 },
-    audi_r15_tdi: { fY: 0.42, rY: 0.46 },
-    audi_quattro_s1: { fY: 0.45, rY: 0.66 },
+  const STOCK_PLATE_RE = /license.?plate|lic.?plate|number.?plate|manufacturer.?plate|reg.?plate|bus_plate|m_plate|shared_003_number|^plate$|^lp$/i;
+  const EXTRA_STOCK_PLATE_MATS = {
+    honda_vezel_rs: ['M_PLATE_RS [250131688]'],
+    honda_civic_type_r: ['Shared_003_number1 [197212550]'],
+    honda_crv_2026: ['LICENSE_PLATE_ [267388834]'],
+    bd_police_white_suv: ['LICENSE_PLATE_ [267388834]'],
+    toyota_corolla: ['plate', 'Material.003'],
+    bd_police_camry_vip: ['plate', 'Material.003'],
+    toyota_alphard: ['lp'],
+    toyota_hiace: ['lp'],
+    nissan_sunny: ['LicPlate_White', 'LicPlate_Black', 'LicPlate_Blue', 'LicPlate_Yellow'],
+    pulsar_150: ['NumberPlate'],
+    hanif_bus: ['Bus_Plate'],
   };
+  const STOCK_PLATE_NODE_RES = {
+    bmw_m4_csl: [/^Object_1[12]_(?:black|04)/i],
+    honda_crv_2026: [/^HondaMesh_85\.001$/i],
+    bd_police_white_suv: [/^HondaMesh_85\.001$/i],
+    toyota_land_cruiser: [/^polySurface(?:1496|207)_Textures_A_0$/i],
+    bd_police_prado_vip: [/^polySurface(?:1496|207)_Textures_A_0$/i],
+    toyota_fortuner: [/^TOYOTA_FORTUNER_EX_CARPAINT.*decal_int/i],
+    bd_police_escort_suv: [/^TOYOTA_FORTUNER_EX_CARPAINT.*decal_int/i],
+    pulsar_150: [/^Object_(?:580|582|869|871)$/i],
+    hanif_bus: [/^Bus_Plate_(?:Front|Rear)$/i],
+  };
+
+  const CAR_PLATE_OVERRIDES = {
+    bmw_m3: { fY: 0.435, fPitch: 0.0, rY: 0.740 },
+    bmw_m3_e92: { fY: 0.435, fPitch: 0.0, rY: 0.740 },
+    bmw_m5_cs: { fY: 0.475, fPitch: -0.02, rY: 0.805 },
+    bmw_m8_widebody: { fY: 0.445, rY: 0.505 },
+    bmw_m4_csl: { fY: 0.468, fZ: 2.360, fPitch: 0.0, rY: 0.782 },
+    honda_civic_type_r: { fY: 0.424, rY: 0.703 },
+    honda_crv_2026: { fY: 0.507, fZ: 2.350, rY: 0.994 },
+    bd_police_white_suv: { fY: 0.405, fZ: 2.348, fPitch: 0.0, fW: 0.295, fH: 0.130, rY: 0.994 },
+    toyota_alphard: { fY: 0.406, fPitch: 0.0, rY: 0.875 },
+    toyota_hiace: { fY: 0.400, fPitch: 0.0, rY: 0.865 },
+    toyota_corolla: { fY: 0.465, rY: 0.784 },
+    bd_police_camry_vip: { fY: 0.465, rY: 0.784 },
+    toyota_townace: { fY: 0.490, rY: 0.985 },
+    toyota_fortuner: { fY: 0.593, fPitch: 0.0, rY: 1.032 },
+    bd_police_escort_suv: { fY: 0.595, fPitch: 0.0, fW: 0.220, fH: 0.130, rY: 1.032 },
+    toyota_land_cruiser: { fY: 0.527, fPitch: 0.0, rY: 0.949 },
+    bd_police_prado_vip: { fY: 0.527, fPitch: 0.0, rY: 0.949 },
+    toyota_prius: { fY: 0.455, fPitch: 0.02, rY: 0.820 },
+    nissan_sunny: { fY: 0.422, fPitch: 0.02, rY: 0.787 },
+    honda_vezel_rs: { fY: 0.535, rY: 0.754 },
+    audi_r8_v10: { fY: 0.450, rY: 0.625 },
+    audi_r15_tdi: { fY: 0.425, fZ: 1.968, fPitch: -0.20, fW: 0.215, fH: 0.052, fSingleLine: true, rY: 0.465, rZ: -2.244, rPitch: 0.0, rW: 0.210, rH: 0.115 },
+    audi_quattro_s1: { fY: 0.295, fZ: 2.010, fPitch: -0.34, fW: 0.305, fH: 0.140, rY: 0.660 },
+  };
+
+  function stripFortunerRearPlateSlab(mesh, invSpace) {
+    const geo = mesh?.geometry;
+    const pos = geo?.attributes?.position;
+    if (!geo || !pos || !geo.index) return false;
+    const idx = geo.index;
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    const matToLocal = new THREE.Matrix4().multiplyMatrices(invSpace, mesh.matrixWorld);
+    const kept = [];
+    let strippedCount = 0;
+    for (let i = 0; i < idx.count; i += 3) {
+      const i0 = idx.getX(i);
+      const i1 = idx.getX(i + 1);
+      const i2 = idx.getX(i + 2);
+      a.fromBufferAttribute(pos, i0).applyMatrix4(matToLocal);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(matToLocal);
+      c.fromBufferAttribute(pos, i2).applyMatrix4(matToLocal);
+      const cx = (a.x + b.x + c.x) / 3;
+      const cy = (a.y + b.y + c.y) / 3;
+      const cz = (a.z + b.z + c.z) / 3;
+      if (Math.abs(cx) < 0.26 && cy > 0.93 && cy < 1.13 && cz < -2.28) {
+        strippedCount++;
+      } else {
+        kept.push(i0, i1, i2);
+      }
+    }
+    if (!strippedCount) return false;
+    const nextGeo = geo.clone();
+    nextGeo.setIndex(kept);
+    nextGeo.computeBoundingBox();
+    nextGeo.computeBoundingSphere();
+    mesh.geometry = nextGeo;
+    return true;
+  }
+
+  function scanAndHideStockPlates(scanRoot, refSpaceMatrixWorld, skipMeshesSet = null) {
+    if (!scanRoot) return { front: null, rear: null };
+    let rootUpd = scanRoot;
+    while (rootUpd.parent) rootUpd = rootUpd.parent;
+    rootUpd.updateMatrixWorld(true);
+    const invRef = new THREE.Matrix4().copy(refSpaceMatrixWorld).invert();
+    const cfgPlateMats = new Set([...(config.plateMats || []), ...(EXTRA_STOCK_PLATE_MATS[baseCfgId] || [])]);
+    const cfgPlateNodeRes = STOCK_PLATE_NODE_RES[baseCfgId] || [];
+    const tmpBox = new THREE.Box3();
+    const tmpSize = new THREE.Vector3();
+    const tmpCenter = new THREE.Vector3();
+    const vTmp = new THREE.Vector3();
+    let stockFrontAnchor = null;
+    let stockRearAnchor = null;
+
+    scanRoot.traverse((o) => {
+      if (!o.isMesh || !o.visible || o === shadowProxyMesh) return;
+      if (baseCfgId === 'toyota_fortuner' || baseCfgId === 'bd_police_escort_suv') {
+        if (/^Object175_decal_int/i.test(o.name || '')) {
+          if (stripFortunerRearPlateSlab(o, invRef)) {
+            if (skipMeshesSet) skipMeshesSet.add(o);
+          }
+          return;
+        }
+      }
+      const matList = Array.isArray(o.material) ? o.material : [o.material];
+      const matName = matList.map((m) => m?.name || '').join(' ');
+      const nm = `${o.name || ''} ${matName}`;
+      const isNodeMatch = cfgPlateNodeRes.some((re) => re.test(o.name || ''));
+      const isMatMatch = cfgPlateMats.size > 0 && matList.some((m) => cfgPlateMats.has(m?.name || ''));
+      const isRegexMatch = STOCK_PLATE_RE.test(nm);
+      if (!isNodeMatch && !isMatMatch && !isRegexMatch) return;
+
+      o.geometry?.computeBoundingBox?.();
+      if (!o.geometry?.boundingBox || o.geometry.boundingBox.isEmpty()) return;
+      tmpBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(invRef);
+      tmpBox.getSize(tmpSize);
+      tmpBox.getCenter(tmpCenter);
+
+      // Guard regex-only matches against oversized chassis/body panels, while allowing merged front+rear plate pairs!
+      if (!isNodeMatch && !isMatMatch && (tmpSize.x > 0.78 || Math.abs(tmpCenter.x) > 0.35)) return;
+      if ((isNodeMatch || isMatMatch) && tmpSize.x > 0.85) return;
+
+      o.visible = false;
+      if (skipMeshesSet) skipMeshesSet.add(o);
+
+      // Extract separate front / rear pocket anchors from vertex positions (works for both single & merged front+rear plates)
+      const posAttr = o.geometry?.attributes?.position;
+      if (posAttr && !config.isBike) {
+        const fBox = new THREE.Box3();
+        const rBox = new THREE.Box3();
+        const mToRef = new THREE.Matrix4().multiplyMatrices(invRef, o.matrixWorld);
+        for (let i = 0; i < posAttr.count; i++) {
+          vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(mToRef);
+          if (Math.abs(vTmp.x) > 0.38) continue;
+          if (vTmp.z > 0.45) fBox.expandByPoint(vTmp);
+          else if (vTmp.z < -0.45) rBox.expandByPoint(vTmp);
+        }
+        if (!fBox.isEmpty()) {
+          const fc = fBox.getCenter(new THREE.Vector3());
+          if (!stockFrontAnchor) stockFrontAnchor = { y: fc.y, z: fBox.max.z };
+        }
+        if (!rBox.isEmpty()) {
+          const rc = rBox.getCenter(new THREE.Vector3());
+          if (!stockRearAnchor) stockRearAnchor = { y: rc.y, z: rBox.min.z };
+        }
+      }
+    });
+    return { front: stockFrontAnchor, rear: stockRearAnchor };
+  }
+
+  function prepareVehicleStockPlatesBeforeBatch(orientedWrapper, skipMeshesSet) {
+    if (!state.isGarageCustomizable || !orientedWrapper) return null;
+    orientedWrapper.updateMatrixWorld(true);
+    return scanAndHideStockPlates(orientedWrapper, orientedWrapper.matrixWorld, skipMeshesSet);
+  }
 
   function resolveBikeMountAnchor() {
     if (!bikeRearMountSpec) return { mode: 'fender', anchor: { pos: [0, 0.66, -0.96], rotX: -0.32 } };
@@ -12208,18 +12349,7 @@ export function createDrivableCar(scene, manager, config) {
     const spec = state.garageMods.plateSpec || createDefaultPlateSpec();
 
     if (config.isBike) {
-      // Hide any native factory license plates (e.g. Pulsar 150 Object_582 / Object_871 NumberPlate) before mounting
-      const bikePlateSet = new Set(config.plateMats || []);
-      (exteriorWrapper || bodyTiltGroup).traverse((o) => {
-        if (!o.isMesh || !o.visible) return;
-        const mList = Array.isArray(o.material) ? o.material : [o.material];
-        const mNames = mList.map((m) => m?.name || '').join(' ');
-        if (bikePlateSet.size && mList.some((m) => bikePlateSet.has(m?.name || ''))) {
-          o.visible = false;
-        } else if (/number.?plate|license.?plate/i.test(`${o.name || ''} ${mNames}`)) {
-          o.visible = false;
-        }
-      });
+      scanAndHideStockPlates(exteriorWrapper || bodyTiltGroup, bodyTiltGroup.matrixWorld, null);
 
       const bSpec = BIKE_BRTA_PLATE_MOUNTS[baseCfgId] || BIKE_BRTA_PLATE_MOUNTS.bike_125cc;
       bikeRearMountSpec = bSpec;
@@ -12287,19 +12417,20 @@ export function createDrivableCar(scene, manager, config) {
 
     // Cars / SUVs / Microbuses: raycast strictly against clean car body (excluding aero splitters/spoilers/bullbars)
     // and snap to factory plate pockets + bumper surface pitch!
-    bodyTiltGroup.updateMatrixWorld(true);
+    let worldRootForPlates = bodyTiltGroup;
+    while (worldRootForPlates.parent) worldRootForPlates = worldRootForPlates.parent;
+    worldRootForPlates.updateMatrixWorld(true);
     const bodyInv = new THREE.Matrix4().copy(bodyTiltGroup.matrixWorld).invert();
     const plateRay = new THREE.Raycaster();
     const plateTargets = [];
     const skipRayRe = /shadow|wheel|tire|rim|caliper|disc|glass|window|windshield|headlight|taillight|light|lamp|indicator|lens|rotor|steering|driver|seat|exhaust|mirror|splitter|spoiler|wing|bullbar|siren|strobe|flag/i;
-    const stockPlateRe = /license.?plate|number.?plate|manufacturer.?plate|reg.?plate|bus_plate|m_plate|shared_003_number|^plate$/i;
-    const cfgPlateMats = new Set(config.plateMats || []);
     const bodyBox = new THREE.Box3();
     const tmpBox = new THREE.Box3();
     const tmpSize = new THREE.Vector3();
-    const tmpCenter = new THREE.Vector3();
-    let stockFrontAnchor = null;
-    let stockRearAnchor = null;
+
+    const lateStock = scanAndHideStockPlates(exteriorWrapper || bodyTiltGroup, bodyTiltGroup.matrixWorld, null);
+    const stockFrontAnchor = preBatchStockPlates?.front || lateStock.front;
+    const stockRearAnchor = preBatchStockPlates?.rear || lateStock.rear;
 
     const scanRoot = exteriorWrapper || bodyTiltGroup;
     scanRoot.traverse((o) => {
@@ -12313,19 +12444,6 @@ export function createDrivableCar(scene, manager, config) {
       if (o.geometry?.boundingBox && !o.geometry.boundingBox.isEmpty()) {
         tmpBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(bodyInv);
         tmpBox.getSize(tmpSize);
-        tmpBox.getCenter(tmpCenter);
-
-        // Hide standalone factory license plate meshes and record their exact (y, z) pocket!
-        const isCfgPlateMat = cfgPlateMats.size > 0 && matList.some((m) => cfgPlateMats.has(m?.name || ''));
-        if ((stockPlateRe.test(nm) || isCfgPlateMat) && tmpSize.x < 0.72 && tmpSize.y < 0.36 && tmpSize.z < 0.25 && Math.abs(tmpCenter.x) < 0.35) {
-          o.visible = false;
-          if (tmpCenter.z > 0.4) {
-            stockFrontAnchor = { y: tmpCenter.y, z: tmpBox.max.z };
-          } else if (tmpCenter.z < -0.4) {
-            stockRearAnchor = { y: tmpCenter.y, z: tmpBox.min.z };
-          }
-          return;
-        }
 
         const mat = Array.isArray(o.material) ? o.material[0] : o.material;
         if (mat?.transparent && (mat.opacity ?? 1) < 0.78) return;
@@ -12337,9 +12455,9 @@ export function createDrivableCar(scene, manager, config) {
     const halfLen = (config.targetLength || 4.4) * 0.5;
     const rawFrontZ = !bodyBox.isEmpty() ? bodyBox.max.z : halfLen;
     const rawRearZ = !bodyBox.isEmpty() ? bodyBox.min.z : -halfLen;
-    const hints = CAR_PLATE_Y_HINTS[baseCfgId] || { fY: 0.44, rY: 0.74 };
-    const frontY = stockFrontAnchor ? stockFrontAnchor.y : hints.fY;
-    const rearY = stockRearAnchor ? stockRearAnchor.y : hints.rY;
+    const ov = CAR_PLATE_OVERRIDES[baseCfgId] || {};
+    const frontY = ov.fY ?? stockFrontAnchor?.y ?? 0.44;
+    const rearY = ov.rY ?? stockRearAnchor?.y ?? 0.74;
 
     const toWorldPos = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(bodyTiltGroup.matrixWorld);
     const toWorldDir = (dx, dy, dz) => new THREE.Vector3(dx, dy, dz).transformDirection(bodyTiltGroup.matrixWorld).normalize();
@@ -12368,39 +12486,55 @@ export function createDrivableCar(scene, manager, config) {
         return vals[Math.floor(vals.length * 0.5)];
       };
 
-      const zTop = sampleRow(0.045);
+      const zTop = sampleRow(0.042);
       const zMid = sampleRow(0.0);
-      const zBot = sampleRow(-0.045);
-
-      const valid = [zTop, zMid, zBot].filter((v) => v !== null);
-      const baseZ = valid.length
-        ? (isFront ? Math.max(...valid) : Math.min(...valid))
-        : fallbackZ;
+      const zBot = sampleRow(-0.042);
 
       let pitchX = 0;
+      let isSmoothSlope = false;
       if (zTop !== null && zBot !== null) {
-        // Ignore deep step discontinuities (>5.5cm over 9cm height) caused by bumper shelves;
-        // for continuous angled trunk/bumper slopes, match surface normal upward!
+        // Ignore bumper shelves (>3.5cm over 8.4cm height) so vertical brackets don't pitch toward grille overhangs
         const dz = isFront ? (zBot - zTop) : (zTop - zBot);
-        if (Math.abs(dz) <= 0.055) {
-          pitchX = THREE.MathUtils.clamp(-Math.atan2(dz, 0.09), -0.24, 0.24);
+        if (Math.abs(dz) <= 0.035) {
+          isSmoothSlope = true;
+          const rawPitch = -Math.atan2(dz, 0.084);
+          pitchX = isFront
+            ? THREE.MathUtils.clamp(rawPitch, -0.18, 0.06)
+            : THREE.MathUtils.clamp(rawPitch, -0.22, 0.10);
         }
       }
-      const clearance = 0.008 + Math.abs(Math.sin(pitchX)) * 0.016;
+
+      const valid = [zTop, zMid, zBot].filter((v) => v !== null);
+      const baseZ = isSmoothSlope && zMid !== null
+        ? zMid
+        : (valid.length ? (isFront ? Math.max(...valid) : Math.min(...valid)) : fallbackZ);
+
+      const clearance = 0.007 + Math.abs(Math.sin(pitchX)) * 0.012;
       return {
         z: baseZ + (isFront ? clearance : -clearance),
         pitchX,
       };
     };
 
-    const frontMount = stockFrontAnchor
-      ? { z: stockFrontAnchor.z + 0.008, pitchX: 0 }
-      : probeSurfaceMount(frontY, true, rawFrontZ);
-    const rearMount = stockRearAnchor
-      ? { z: stockRearAnchor.z - 0.008, pitchX: 0 }
-      : probeSurfaceMount(rearY, false, rawRearZ);
+    const frontProbed = probeSurfaceMount(frontY, true, rawFrontZ);
+    const rearProbed = probeSurfaceMount(rearY, false, rawRearZ);
+    const useFrontStockZ = stockFrontAnchor && (ov.fY === undefined || Math.abs(ov.fY - stockFrontAnchor.y) < 0.035);
+    const useRearStockZ = stockRearAnchor && (ov.rY === undefined || Math.abs(ov.rY - stockRearAnchor.y) < 0.035);
+    const frontMount = {
+      z: ov.fZ ?? (useFrontStockZ ? Math.max(stockFrontAnchor.z + 0.007, frontProbed.z) : frontProbed.z),
+      pitchX: ov.fPitch ?? frontProbed.pitchX,
+    };
+    const rearMount = {
+      z: ov.rZ ?? (useRearStockZ ? Math.min(stockRearAnchor.z - 0.007, rearProbed.z) : rearProbed.z),
+      pitchX: ov.rPitch ?? rearProbed.pitchX,
+    };
 
-    brtaPlateFront = createBrta3DPlateAssembly({ width: 0.315, height: 0.155, singleLine: false, initialSpec: spec });
+    brtaPlateFront = createBrta3DPlateAssembly({
+      width: ov.fW || 0.315,
+      height: ov.fH || 0.155,
+      singleLine: Boolean(ov.fSingleLine),
+      initialSpec: spec,
+    });
     brtaPlateFrontMount = new THREE.Group();
     brtaPlateFrontMount.name = `CarFrontBRTAPlateMount_${config.id}`;
     brtaPlateFrontMount.position.set(0, frontY, frontMount.z);
@@ -12409,7 +12543,12 @@ export function createDrivableCar(scene, manager, config) {
     brtaPlateFrontMount.add(brtaPlateFront.group);
     bodyTiltGroup.add(brtaPlateFrontMount);
 
-    brtaPlateRear = createBrta3DPlateAssembly({ width: 0.315, height: 0.155, singleLine: false, initialSpec: spec });
+    brtaPlateRear = createBrta3DPlateAssembly({
+      width: ov.rW || 0.315,
+      height: ov.rH || 0.155,
+      singleLine: false,
+      initialSpec: spec,
+    });
     brtaPlateRearMount = new THREE.Group();
     brtaPlateRearMount.name = `CarRearBRTAPlateMount_${config.id}`;
     brtaPlateRearMount.rotation.order = 'YXZ';

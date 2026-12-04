@@ -1153,6 +1153,7 @@ function buildExteriorSteelAndLights(parent, mats, enableRealLights = true) {
     lights.tailGlow = tailGlow;
   }
 
+  lights.stackSmokeEmitter = stackSmokeEmitter;
   return lights;
 }
 
@@ -1394,7 +1395,7 @@ export function loadHighQualityTata2515(assetUrl = './assets/tata_2515.glb', { e
           steeringWheel: steeringPivot,
           domePoint,
           lights,
-          exhaustEmitters: [stackSmokeEmitter],
+          exhaustEmitters: lights.stackSmokeEmitter ? [lights.stackSmokeEmitter] : [],
           updateCluster: gaugePainter.draw,
           setCabPaint(cabHex, trailerHex) {
             cabPaint.color.set(cabHex);
