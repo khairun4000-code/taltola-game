@@ -1371,6 +1371,35 @@ garagePlateThemeRowEl?.addEventListener('click', (e) => {
 
 garagePlateInstallBtn?.addEventListener('click', runPlateInstall);
 
+document.querySelector('#garage-plate-khulna-btn')?.addEventListener('click', () => {
+  if (!garageShopCar) return;
+  const { draft } = ensurePlateDraft();
+  const isBike = Boolean(garageShopCar.state?.isBike);
+  const sampleL1 = isBike ? 'খুলনা মেট্রো-ল' : 'খুলনা মেট্রো-গ';
+  const sampleL2 = isBike ? '১১-২২৪৫' : '১২-৪৫৬৭';
+  draft.mode = 'custom';
+  draft.lang = 'bn';
+  draft.theme = 'brta_white';
+  draft.line1 = sampleL1;
+  draft.line2 = sampleL2;
+  draft.frontVisible = true;
+  draft.rearVisible = true;
+  if (garagePlateLine1El) garagePlateLine1El.value = sampleL1;
+  if (garagePlateLine2El) garagePlateLine2El.value = sampleL2;
+  garageShopCar.applyCustomPlate?.({
+    mode: 'custom',
+    lang: 'bn',
+    theme: 'brta_white',
+    line1: sampleL1,
+    line2: sampleL2,
+    frontVisible: true,
+    rearVisible: true,
+  });
+  banglaGarage?.playRepairSfx?.();
+  syncGarageShopUI();
+  gtaPhoneUI?.showToast?.(`🪪 খুলনা মেট্রো প্লেট লাগানো হলো: ${sampleL1} ${sampleL2}`);
+});
+
 garagePlateCamFrontBtn?.addEventListener('click', () => {
   if (!garageShopCar) return;
   garageCamUserDragged = false;
@@ -4854,6 +4883,32 @@ async function initialize() {
     environment,
     computeGroundHeight,
     onToast: (msg) => gtaPhoneUI?.showToast?.(msg),
+    onDocCheckOpenChange: (isOpen) => {
+      if (isOpen) {
+        if (controls.isLocked) controls.unlock();
+        freeCursorMode = true;
+      } else {
+        freeCursorMode = false;
+        if (started && !inStudio && !khulnaMapUI?.isOpen && !gtaPhoneUI?.isOpen && !garageShopOpen) {
+          controls.lock();
+        }
+      }
+      syncCursorVisibility();
+    },
+    onSeizeVehicle: (targetCar) => {
+      if (!targetCar) return;
+      if (targetCar.state?.driving) {
+        targetCar.exitCar(playerPos);
+        syncCarHUD();
+      }
+      const cIdx = cars.indexOf(targetCar);
+      if (cIdx !== -1) cars.splice(cIdx, 1);
+      const sIdx = cheatSpawnedCars.indexOf(targetCar);
+      if (sIdx !== -1) cheatSpawnedCars.splice(sIdx, 1);
+      targetCar.destroy?.();
+      syncCarHUD();
+      updateHUDPrompt();
+    },
     onBustedRespawn: (unitId) => {
       const activeCar = getDrivingCar();
       if (activeCar) {
@@ -6140,6 +6195,18 @@ window.addEventListener('keydown', (event) => {
   // Dedicated Driving Controls when inside any drivable car, rickshaw or bicycle
   const activeCar = getDrivingCar();
   if (activeCar) {
+    if (event.code === 'KeyE' && !event.repeat && policeChaseSystem?.isDocCheckOpen?.()) {
+      event.preventDefault();
+      policeChaseSystem.submitDocuments();
+      return;
+    }
+    if (policeChaseSystem?.isPlayerLocked?.() && (event.code === 'KeyF' || event.code === 'KeyW' || event.code === 'KeyS')) {
+      event.preventDefault();
+      if (policeChaseSystem?.isDocCheckOpen?.() && (event.code === 'KeyW' || event.code === 'KeyF')) {
+        gtaPhoneUI?.showToast?.('🚫 পুলিশ চেকিং চলছে — এখন পালাতে পারবে না! [E] কাগজ দেখাও');
+      }
+      return;
+    }
     if (event.code === 'KeyE' && !event.repeat) {
       // [E] opens Bangladeshi Repair & Mod Shop when inside/at bay; otherwise opens/closes gates & doors
       event.preventDefault();
@@ -6408,6 +6475,11 @@ window.addEventListener('keydown', (event) => {
   }
 
   if (event.code === 'KeyE') {
+    if (policeChaseSystem?.isDocCheckOpen?.()) {
+      event.preventDefault();
+      policeChaseSystem.submitDocuments();
+      return;
+    }
     // [E] strictly for doors, gates, lift, TV remote & sitting
     event.preventDefault();
     handleDoorInteraction(false);
@@ -7522,7 +7594,9 @@ function updateMovement(delta) {
       }
       const isActiveVeh = car.state.driving || car.state.aiDriving || Math.abs(car.state.speed) > 0.04;
       if (isActiveVeh || dSq < 16 * 16 || (car._settledFrames || 0) < 48) {
-        car.update(delta, (garageShopOpen && car === garageShopCar) ? EMPTY_DRIVE_KEYS : keys, house, environment, cars, computeGroundHeight);
+        const freezeInputs = (garageShopOpen && car === garageShopCar)
+          || (car.state.driving && policeChaseSystem?.isPlayerLocked?.());
+        car.update(delta, freezeInputs ? EMPTY_DRIVE_KEYS : keys, house, environment, cars, computeGroundHeight);
         car._settledFrames = isActiveVeh ? 0 : ((car._settledFrames || 0) + 1);
       }
     }

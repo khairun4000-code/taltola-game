@@ -48,6 +48,18 @@
       <div class="wanted-badge" id="wanted-badge">POLICE CHASE · কেএমপি টহল</div>
     </div>
     <div id="police-checkpoint-banner" class="police-checkpoint-banner hidden" role="status"></div>
+    <div id="police-doc-check" class="police-doc-check hidden" role="dialog" aria-label="Police Document Check">
+      <div class="pdc-header">
+        <span class="pdc-badge">👮 KMP চেকপোস্ট · কাগজ চেকিং</span>
+        <strong id="pdc-timer" class="pdc-timer">10s</strong>
+      </div>
+      <div class="pdc-timer-track"><div id="pdc-timer-fill" class="pdc-timer-fill"></div></div>
+      <div id="pdc-plate-status" class="pdc-plate-status">খুলনা মেট্রো নাম্বার প্লেট যাচাই করা হচ্ছে...</div>
+      <div class="pdc-actions">
+        <button id="pdc-show-papers-btn" type="button" class="pdc-btn">📄 কাগজ দেখাও [E]</button>
+      </div>
+      <small id="pdc-hint" class="pdc-hint">১০ সেকেন্ডের মধ্যে খুলনা মেট্রো কাগজ না দেখালে মামলা ও গাড়ি/বাইক জব্দ হবে</small>
+    </div>
     <div id="gta-cheat-toast" class="gta-cheat-toast hidden" role="status"></div>
     <div id="corner-fps" class="corner-fps" aria-live="off"><span class="fps-dot"></span><span id="corner-fps-val">-- FPS</span></div>
 
@@ -883,6 +895,7 @@
           </div>
 
           <button type="button" id="garage-plate-open-kb-btn" class="garage-plate-kb-trigger">⌨️ নাম্বার প্লেটে নিজে লিখুন (কিবোর্ড অন করুন)</button>
+          <button type="button" id="garage-plate-khulna-btn" class="garage-plate-kb-trigger" style="margin-top:5px;background:rgba(16,185,129,0.18);border-color:rgba(52,211,153,0.45);color:#a7f3d0;">🪪 খুলনা মেট্রো নাম্বার বসাও (পুলিশ পাস)</button>
 
           <div class="garage-plate-lang-bar" id="garage-plate-lang-row">
             <span class="garage-sub-label" style="margin:0;">ভাষা / ফন্ট:</span>
