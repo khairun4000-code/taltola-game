@@ -3,7 +3,7 @@ import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeStaticMeshes } from './scene-utils.js';
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
-import { rigAllCarDoors, createInteriorCockpitRig, createBuiltinCabinUpgrade, createBusCoachInterior, applyRichInteriorMaterialUpgrade, createBikeCockpitModule } from './car-interior.js';
+import { rigAllCarDoors, createInteriorCockpitRig, createBuiltinCabinUpgrade, createBusCoachInterior, applyRichInteriorMaterialUpgrade } from './car-interior.js';
 import { loadHighQualityTata2515 } from './tata-2515-truck.js';
 import { attachBangladeshPoliceHardware } from './police-kit.js';
 import {
@@ -4166,7 +4166,7 @@ export function createDrivableCar(scene, manager, config) {
       rimHex: '',
       windowTint: 'stock',
       plateStyle: 'blank',
-      plateSpec: createDefaultPlateSpec(),
+      plateSpec: config.isBike ? { ...createDefaultPlateSpec(), frontVisible: false } : createDefaultPlateSpec(),
       engineTier: 0,
       turboTier: 0,
       brakeTier: 0,
@@ -4254,7 +4254,6 @@ export function createDrivableCar(scene, manager, config) {
   let driverDoorOverride = null;
   let exteriorWrapper = null;
   let builtinCabinUpgrade = null;
-  let bikeCockpitModule = null;
   let cabinVisibleInRange = true;
   const baseCarCfgIdEarly = String(config.id || '').replace(/_spawn_.*$/, '');
   const hasDetailedBuiltInInterior = Boolean(
@@ -4287,7 +4286,7 @@ export function createDrivableCar(scene, manager, config) {
   const cockpitRig = hasDetailedBuiltInInterior ? null : createInteriorCockpitRig(config, paintPresets[0].hex);
   if (cockpitRig) bodyTiltGroup.add(cockpitRig.group);
 
-  // Interactive 3D Motorcycle Rider Rig + Live Working Digital/Analog POV Speedometer Dashboard!
+  // Interactive 3D Motorcycle Rider Rig (left kickstand, steerable front forks & pillion mount)
   if (config.isBike) {
     const br = config.bikeRig || {};
     const baseBikeCfgId = String(config.id || '').replace(/_spawn_.*$/, '');
@@ -9389,21 +9388,6 @@ export function createDrivableCar(scene, manager, config) {
 
       exteriorWrapper = orientedWrapper;
       bodyTiltGroup.add(orientedWrapper);
-      if (config.isBike && config.bikeRig?.dash && !bikeCockpitModule) {
-        const dashPos = config.bikeRig.dash;
-        const isFairedBike = baseCfgId === 'suzuki_gsxr_600' || baseCfgId === 'honda_concept_adventure';
-        const dashMountParent = (!isFairedBike && bikeFrontAssembly) ? bikeFrontAssembly : bodyTiltGroup;
-        bikeCockpitModule = createBikeCockpitModule(config);
-        dashMountParent.updateMatrixWorld(true);
-        bodyTiltGroup.updateMatrixWorld(true);
-        const worldPos = bodyTiltGroup.localToWorld(new THREE.Vector3(dashPos[0], dashPos[1], dashPos[2]));
-        if (dashMountParent === bikeFrontAssembly) {
-          bikeCockpitModule.group.position.copy(bikeFrontAssembly.worldToLocal(worldPos));
-        } else {
-          bikeCockpitModule.group.position.set(dashPos[0], dashPos[1], dashPos[2]);
-        }
-        dashMountParent.add(bikeCockpitModule.group);
-      }
       if (config.isGameReadyBus) {
         builtinCabinUpgrade = createBusCoachInterior(config, {
           orientedWrapper,
@@ -10386,9 +10370,6 @@ export function createDrivableCar(scene, manager, config) {
     }
     if (builtinCabinUpgrade && builtinCabinUpgrade.group.visible) {
       builtinCabinUpgrade.update(state);
-    }
-    if (bikeCockpitModule && state.driving) {
-      bikeCockpitModule.update(Math.abs(state.speed || 0) * 3.6, state.rpm || 1400, state.gear || 'N');
     }
 
     if (rickshawParts) {
@@ -12087,43 +12068,36 @@ export function createDrivableCar(scene, manager, config) {
 
   const BIKE_BRTA_PLATE_MOUNTS = {
     bike_125cc: {
-      front: { pos: [0, 0.775, 0.550], rotX: -0.14 },
       fender: { pos: [0, 0.650, -0.980], rotX: -0.34 },
       tailTidy: { pos: [0, 0.735, -0.922], rotX: -0.50 },
       swingarm: { pos: [0, 0.36, -1.040], rotX: -0.22 },
     },
     honda_nxr_bros: {
-      front: { pos: [0, 0.925, 0.538], rotX: -0.16 },
       fender: { pos: [0, 0.765, -1.055], rotX: -0.38 },
       tailTidy: { pos: [0, 0.840, -0.970], rotX: -0.52 },
       swingarm: { pos: [0, 0.36, -1.045], rotX: -0.22 },
     },
     pulsar_150: {
-      front: { pos: [0, 0.985, 0.658], rotX: -0.64 },
       fender: { pos: [0, 0.682, -0.926], rotX: -0.34 },
       tailTidy: { pos: [0, 0.715, -0.940], rotX: -0.44 },
       swingarm: { pos: [0, 0.36, -1.040], rotX: -0.22 },
     },
     honda_shadow_rs_2010: {
-      front: { pos: [0, 0.755, 0.548], rotX: -0.14 },
       fender: { pos: [0, 0.522, -1.114], rotX: -0.22 },
       tailTidy: { pos: [0, 0.558, -1.126], rotX: -0.36 },
       swingarm: { pos: [0, 0.35, -1.120], rotX: -0.20 },
     },
     honda_concept_adventure: {
-      front: { pos: [0, 0.912, 0.762], rotX: -0.24 },
       fender: { pos: [0, 0.665, -1.072], rotX: -0.34 },
       tailTidy: { pos: [0, 0.745, -1.038], rotX: -0.50 },
       swingarm: { pos: [0, 0.36, -1.110], rotX: -0.20 },
     },
     suzuki_gsxr_600: {
-      front: { pos: [0, 0.955, 0.765], rotX: -0.58 },
       fender: { pos: [0, 0.685, -1.032], rotX: -0.34 },
       tailTidy: { pos: [0, 0.785, -0.986], rotX: -0.50 },
       swingarm: { pos: [0, 0.35, -1.045], rotX: -0.20 },
     },
     ktm_dirt_bike: {
-      front: { pos: [0, 1.105, 0.462], rotX: -0.26 },
       fender: { pos: [0, 0.875, -1.036], rotX: -0.44 },
       tailTidy: { pos: [0, 0.892, -1.042], rotX: -0.48 },
       swingarm: { pos: [0, 0.36, -1.100], rotX: -0.22 },
@@ -12334,9 +12308,6 @@ export function createDrivableCar(scene, manager, config) {
     if (brtaPlateRear?.group) {
       brtaPlateRear.group.scale.set(plateScale, plateScale, scaleZ);
     }
-    if (brtaPlateFront?.group) {
-      brtaPlateFront.group.scale.set(plateScale, plateScale, scaleZ);
-    }
     if (bikeTailTidyBracket) {
       const bracketScale = THREE.MathUtils.clamp(plateScale, 0.62, 1.28);
       bikeTailTidyBracket.scale.set(bracketScale, bracketScale, 1);
@@ -12354,22 +12325,10 @@ export function createDrivableCar(scene, manager, config) {
       const bSpec = BIKE_BRTA_PLATE_MOUNTS[baseCfgId] || BIKE_BRTA_PLATE_MOUNTS.bike_125cc;
       bikeRearMountSpec = bSpec;
 
-      brtaPlateFront = createBrta3DPlateAssembly({ width: 0.255, height: 0.052, singleLine: true, initialSpec: spec });
-      brtaPlateFrontMount = new THREE.Group();
-      brtaPlateFrontMount.name = `BikeFrontBRTAPlateMount_${config.id}`;
-      brtaPlateFrontMount.add(brtaPlateFront.group);
-      const useForkSteer = baseCfgId !== 'suzuki_gsxr_600' && baseCfgId !== 'honda_concept_adventure' && Boolean(bikeFrontAssembly);
-      const stemP = config.bikeRig?.steerPivot || [0, 1.02, 0.38];
-      const fp = bSpec.front.pos;
-      if (useForkSteer) {
-        brtaPlateFrontMount.position.set(fp[0] - stemP[0], fp[1] - stemP[1], fp[2] - stemP[2]);
-        bikeFrontAssembly.add(brtaPlateFrontMount);
-      } else {
-        brtaPlateFrontMount.position.set(fp[0], fp[1], fp[2]);
-        bodyTiltGroup.add(brtaPlateFrontMount);
-      }
-      brtaPlateFrontMount.rotation.x = bSpec.front.rotX || -0.15;
-      brtaPlateFrontMount.visible = spec.frontVisible !== false;
+      // Motorcycles only carry rear BRTA plates (no front plate mounted over headlight/fork)
+      spec.frontVisible = false;
+      brtaPlateFront = null;
+      brtaPlateFrontMount = null;
 
       brtaPlateRear = createBrta3DPlateAssembly({ width: 0.215, height: 0.148, singleLine: false, initialSpec: spec });
       brtaPlateRearMount = new THREE.Group();
@@ -12591,6 +12550,9 @@ export function createDrivableCar(scene, manager, config) {
         ? THREE.MathUtils.clamp(Number(next.plateTextScale), 0.55, 1.45)
         : 1.0;
     }
+    if (config.isBike) {
+      next.frontVisible = false;
+    }
     state.garageMods.plateSpec = next;
     state.garageMods.plateStyle = next.mode === 'blank' ? 'blank' : (next.theme || 'brta_white');
 
@@ -12605,7 +12567,7 @@ export function createDrivableCar(scene, manager, config) {
 
     if (brtaPlateFront) brtaPlateFront.applySpec(next);
     if (brtaPlateRear) brtaPlateRear.applySpec(next);
-    if (brtaPlateFrontMount) brtaPlateFrontMount.visible = next.frontVisible !== false;
+    if (brtaPlateFrontMount) brtaPlateFrontMount.visible = !config.isBike && next.frontVisible !== false;
     if (config.isBike) {
       syncBikeRearPlateMount();
     } else if (brtaPlateRearMount) {
@@ -12636,7 +12598,7 @@ export function createDrivableCar(scene, manager, config) {
     state.garageMods.caliperHex = '#dc2626';
     state.garageMods.windowTint = 'stock';
     state.garageMods.plateStyle = 'blank';
-    state.garageMods.plateSpec = createDefaultPlateSpec();
+    state.garageMods.plateSpec = config.isBike ? { ...createDefaultPlateSpec(), frontVisible: false } : createDefaultPlateSpec();
     state.garageMods.parts = {
       mirrors: true,
       backPanel: true,
@@ -12741,14 +12703,15 @@ export function createDrivableCar(scene, manager, config) {
 
   function applyPlateStyle(style) {
     if (!state.isGarageCustomizable) return false;
+    const frontOn = !config.isBike;
     if (style === 'removed') {
       return applyCustomPlate({ frontVisible: false, rearVisible: false });
     }
     if (style === 'stock' || style === 'blank') {
-      return applyCustomPlate({ mode: 'blank', theme: 'brta_white', frontVisible: true, rearVisible: true });
+      return applyCustomPlate({ mode: 'blank', theme: 'brta_white', frontVisible: frontOn, rearVisible: true });
     }
     const mappedTheme = style === 'dhaka_metro' ? 'brta_white' : style;
-    return applyCustomPlate({ mode: 'custom', theme: mappedTheme, frontVisible: true, rearVisible: true });
+    return applyCustomPlate({ mode: 'custom', theme: mappedTheme, frontVisible: frontOn, rearVisible: true });
   }
 
   function revGarageEngine() {

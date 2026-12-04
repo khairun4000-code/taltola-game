@@ -161,6 +161,7 @@ if (!WEATHER_MODES.includes(weatherModeId)) weatherModeId = 'white_clouds';
 let latestFrameDt = 0.016;
 let composer = null;
 let bloomPass = null;
+let ultraGradePass = null;
 let fxaaPass = null;
 
 function updateFxaaResolution() {
@@ -206,6 +207,57 @@ function setupPostProcessing() {
     bloomPass.materialHighPassFilter.needsUpdate = true;
   }
   composer.addPass(bloomPass);
+
+  // Ultra GTA-VI cinematic linear-HDR vibrance + warm sun-kissed highlight grading (strictly zero unoccluded glare)
+  ultraGradePass = new ShaderPass({
+    uniforms: {
+      tDiffuse: { value: null },
+      uSunTint: { value: new THREE.Color(0xffe6bd) },
+      uNight: { value: 0.0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tDiffuse;
+      uniform vec3 uSunTint;
+      uniform float uNight;
+      varying vec2 vUv;
+      void main() {
+        vec4 c = texture2D(tDiffuse, vUv);
+        vec3 col = max(c.rgb, vec3(0.0));
+        float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+
+        // Gentle filmic vibrancy without crushing shadows
+        float maxC = max(col.r, max(col.g, col.b));
+        float minC = min(col.r, min(col.g, col.b));
+        float sat = (maxC - minC) / (maxC + 0.001);
+        float satBoost = mix(1.13, 1.04, clamp(sat, 0.0, 1.0));
+        col = max(vec3(0.0), mix(vec3(lum), col, satBoost));
+
+        // Subtle GTA-VI warm sun-kissed highlights vs crisp cool shadows
+        float hiMask = smoothstep(0.32, 1.35, lum);
+        float loMask = 1.0 - smoothstep(0.0, 0.28, lum);
+        vec3 warmHighlight = mix(vec3(1.0), mix(vec3(1.03, 1.00, 0.96), uSunTint * 0.25 + vec3(0.84), 0.35), 0.42 * (1.0 - uNight * 0.65));
+        vec3 coolShadow = mix(vec3(1.0), vec3(0.965, 0.985, 1.035), 0.45);
+        col *= mix(vec3(1.0), warmHighlight, hiMask) * mix(vec3(1.0), coolShadow, loMask * 0.55);
+
+        // Whisper-light optical edge depth vignette (never darkens center)
+        vec2 vd = (vUv - 0.5) * 1.414;
+        float vig = 1.0 - smoothstep(0.55, 1.35, dot(vd, vd)) * 0.085;
+        col *= vig;
+
+        gl_FragColor = vec4(col, c.a);
+      }
+    `,
+  });
+  ultraGradePass.enabled = false;
+  composer.addPass(ultraGradePass);
+
   composer.addPass(new OutputPass());
   fxaaPass = new ShaderPass(FXAAShader);
   fxaaPass.enabled = Boolean(!renderer.capabilities.isWebGL2);
@@ -290,21 +342,33 @@ function applyWeatherMode(nextMode) {
 timeToggleButton?.addEventListener('click', cycleTimeOfDay);
 
 function renderActiveScene() {
-  // Single-pass native WebGL2 hardware-MSAA rendering in daylight keeps Ultra 1.75x & High locked 60 FPS;
-  // engage HDR UnrealBloomPass when dusk/sunset/night lights glow!
+  skySystem?.syncCorona?.(camera, quality, inStudio);
+
+  // Engage HDR UnrealBloomPass + GTA-VI Cinematic Grading ALWAYS in Ultra preset (all day + golden + sunset + night),
+  // and during golden/sunset/night in High preset!
+  const isUltraQ = quality === 'ultra';
   const liveNightFactor = skySystem?.getActivePreset?.()?.nightFactor ?? 0;
   const wantEveningBloom = (timeOfDayId === 'auto' ? liveNightFactor > 0.18 : timeOfDayId !== 'daylight');
+  const wantComposerQuality = isUltraQ || (wantEveningBloom && quality === 'high');
   const useComposer = Boolean(
     !inStudio
     && !softwareRendererDetected
     && !isEarlySoftwareGpu
     && composer
     && bloomPass
-    && (wantEveningBloom && (quality === 'ultra' || quality === 'high') && bloomPass.strength > 0.02)
+    && wantComposerQuality
+    && bloomPass.strength > 0.02
   );
   if (useComposer) {
     if (bloomPass) {
       bloomPass.enabled = bloomPass.strength > 0.02;
+    }
+    if (ultraGradePass) {
+      ultraGradePass.enabled = isUltraQ;
+      if (isUltraQ && skySystem?.sharedUniforms) {
+        ultraGradePass.uniforms.uSunTint.value.copy(skySystem.sharedUniforms.uSunColor.value);
+        ultraGradePass.uniforms.uNight.value = liveNightFactor;
+      }
     }
     if (fxaaPass) {
       fxaaPass.enabled = Boolean(!renderer.capabilities.isWebGL2);
@@ -318,10 +382,13 @@ function renderActiveScene() {
     sunFlareSystem.update(latestFrameDt, {
       camera,
       inStudio,
+      quality,
       occluderRoots: [
         house?.group,
         banglaGarage?.group,
         environment?.tower?.districtGroup,
+        environment?.altapoleTower?.group,
+        environment?.altapoleGoli?.group,
         environment?.group,
       ],
     });
@@ -934,9 +1001,11 @@ function syncGarageShopUI() {
   garagePlateThemeRowEl?.querySelectorAll('[data-plate-theme]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.plateTheme === activeThemeBtnVal);
   });
+  garagePlateCamFrontBtn?.classList.toggle('hidden', Boolean(st.isBike));
   garagePlateVisRowEl?.querySelectorAll('[data-plate-vis]').forEach((btn) => {
     const k = btn.dataset.plateVis;
-    const isOn = k === 'front' ? livePs.frontVisible !== false : livePs.rearVisible !== false;
+    btn.classList.toggle('hidden', Boolean(st.isBike && k === 'front'));
+    const isOn = k === 'front' ? (!st.isBike && livePs.frontVisible !== false) : livePs.rearVisible !== false;
     btn.classList.toggle('active', isOn);
     btn.textContent = `${k === 'front' ? 'Front Plate' : 'Rear Plate'}: ${isOn ? 'ON' : 'OFF'}`;
   });
@@ -1298,13 +1367,14 @@ const runPlateInstall = () => {
   }
   draft.mode = 'custom';
   if (!draft.theme || draft.theme === 'blank') draft.theme = 'brta_white';
+  const isBike = Boolean(garageShopCar.state?.isBike);
   garageShopCar.applyCustomPlate?.({
     mode: 'custom',
     lang,
     theme: draft.theme,
     line1: draft.line1,
     line2: draft.line2,
-    frontVisible: true,
+    frontVisible: !isBike,
     rearVisible: true,
   });
   closePlateKeyboard();
@@ -1409,7 +1479,7 @@ document.querySelector('#garage-plate-khulna-btn')?.addEventListener('click', ()
   draft.theme = 'brta_white';
   draft.line1 = sampleL1;
   draft.line2 = sampleL2;
-  draft.frontVisible = true;
+  draft.frontVisible = !isBike;
   draft.rearVisible = true;
   if (garagePlateLine1El) garagePlateLine1El.value = sampleL1;
   if (garagePlateLine2El) garagePlateLine2El.value = sampleL2;
@@ -1419,7 +1489,7 @@ document.querySelector('#garage-plate-khulna-btn')?.addEventListener('click', ()
     theme: 'brta_white',
     line1: sampleL1,
     line2: sampleL2,
-    frontVisible: true,
+    frontVisible: !isBike,
     rearVisible: true,
   });
   banglaGarage?.playRepairSfx?.();
@@ -1430,7 +1500,7 @@ document.querySelector('#garage-plate-khulna-btn')?.addEventListener('click', ()
 garagePlateCamFrontBtn?.addEventListener('click', () => {
   if (!garageShopCar) return;
   garageCamUserDragged = false;
-  focusGarageCam('plateFront', true);
+  focusGarageCam(garageShopCar.state?.isBike ? 'plateRear' : 'plateFront', true);
 });
 garagePlateCamRearBtn?.addEventListener('click', () => {
   if (!garageShopCar) return;
@@ -1442,6 +1512,7 @@ garagePlateVisRowEl?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-plate-vis]');
   if (!btn || !garageShopCar) return;
   const side = btn.dataset.plateVis;
+  if (side === 'front' && garageShopCar.state?.isBike) return;
   const st = garageShopCar.getGarageModState?.();
   const cur = side === 'front' ? (st?.plateSpec?.frontVisible !== false) : (st?.plateSpec?.rearVisible !== false);
   garageShopCar.applyCustomPlate?.({ [side === 'front' ? 'frontVisible' : 'rearVisible']: !cur });
@@ -2722,7 +2793,7 @@ function applyQuality(nextQuality) {
 
   renderer.setPixelRatio(activeRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.toneMappingExposure = isUltra ? 1.06 : (isHigh ? 1.04 : 1.03);
+  renderer.toneMappingExposure = isUltra ? 1.12 : (isHigh ? 1.04 : 1.03);
   if (composer) {
     const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2 && activeRatio < 1.45) ? 2 : 0;
     if (composer.renderTarget1 && composer.renderTarget1.samples !== wantSamples) {
@@ -2736,8 +2807,8 @@ function applyQuality(nextQuality) {
     composer.setPixelRatio(activeRatio);
     composer.setSize(window.innerWidth, window.innerHeight);
     bloomPass?.setSize?.(
-      Math.max(240, Math.floor(window.innerWidth * 0.25)),
-      Math.max(135, Math.floor(window.innerHeight * 0.25))
+      Math.max(isUltra ? 480 : 280, Math.floor(window.innerWidth * (isUltra ? 0.50 : 0.30))),
+      Math.max(isUltra ? 270 : 160, Math.floor(window.innerHeight * (isUltra ? 0.50 : 0.30)))
     );
     updateFxaaResolution();
   }
