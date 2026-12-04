@@ -8640,8 +8640,19 @@ export function createDrivableCar(scene, manager, config) {
               if (nm === 'Object_86' && ch.material && !Array.isArray(ch.material)) {
                 const pHlMat = ch.material.clone();
                 pHlMat.name = 'Pulsar_Headlight_Glass';
-                registerBikeTintMat(bikeHeadlightGlossMats, pHlMat);
+                registerBikeTintMat(bikeHeadlightGlossMats, pHlMat, { isHeadlightLens: true });
                 ch.material = pHlMat;
+                dynamicNodes.add(ch);
+              }
+              if (nm === 'Object_88' && ch.material && !Array.isArray(ch.material)) {
+                const pHlBezelMat = ch.material.clone();
+                pHlBezelMat.name = 'Pulsar_Headlight_Bezel';
+                registerBikeTintMat(bikeHeadlightGlossMats, pHlBezelMat);
+                ch.material = pHlBezelMat;
+                dynamicNodes.add(ch);
+              }
+              if ((nm === 'Object_78' || nm === 'Object_80' || nm === 'Object_92') && ch.material && !Array.isArray(ch.material)) {
+                registerBikeTintMat(bikeHeadlightGlossMats, ch.material);
                 dynamicNodes.add(ch);
               }
               if (pIndLens.has(nm) && ch.material && !Array.isArray(ch.material)) {
@@ -10762,11 +10773,25 @@ export function createDrivableCar(scene, manager, config) {
     const isHigh = state.headlightsMode === 2;
     const isBlackHl = config.isBike && state.garageMods?.parts?.headlightFinish === 'black_gloss';
     if (bikeHeadlightUnit) {
+      if (bikeHeadlightUnit.reflectorMat) {
+        bikeHeadlightUnit.reflectorMat.color.set(isBlackHl ? '#020305' : '#eaf2fb');
+        bikeHeadlightUnit.reflectorMat.metalness = isBlackHl ? 0.08 : 0.96;
+        bikeHeadlightUnit.reflectorMat.roughness = isBlackHl ? 0.04 : 0.08;
+      }
+      bikeHeadlightUnit.bulbMat.color.set(isBlackHl && !isOn ? '#020305' : '#fff8e6');
       bikeHeadlightUnit.bulbMat.emissiveIntensity = isHigh ? 9.5 : (isOn ? 5.2 : 0.0);
       if (bikeHeadlightUnit.pilotMat) {
+        bikeHeadlightUnit.pilotMat.color.set(isBlackHl && !isOn ? '#020305' : '#e6f2ff');
         bikeHeadlightUnit.pilotMat.emissiveIntensity = isHigh
           ? 4.8
           : (isOn ? 3.2 : (state.driving && !isBlackHl ? 2.4 : 0.0));
+      }
+    }
+    if (config.isBike) {
+      for (const m of bikeHeadlightGlossMats) {
+        if (m?.userData?.isBlackGlossActive && m.userData?.origLightTransparent) {
+          m.opacity = isHigh ? 0.86 : (isOn ? 0.90 : 0.985);
+        }
       }
     }
     if (config.isGameReadyCorolla) {
@@ -11722,21 +11747,21 @@ export function createDrivableCar(scene, manager, config) {
             mat.opacity = 1;
             mat.depthWrite = true;
           } else {
-            mat.color?.set?.('#05070b');
+            mat.color?.set?.('#010102');
             mat.map = null;
             if (!drlMats.includes(mat)) {
               mat.emissive?.set?.('#000000');
               mat.emissiveIntensity = 0;
             }
-            mat.metalness = 0.28;
-            mat.roughness = 0.025;
+            mat.metalness = 0.04;
+            mat.roughness = 0.018;
             if ('clearcoat' in mat) {
               mat.clearcoat = 1.0;
-              mat.clearcoatRoughness = 0.02;
+              mat.clearcoatRoughness = 0.014;
             }
-            if ('reflectivity' in mat) mat.reflectivity = 1.0;
-            mat.envMapIntensity = 2.15;
-            ud.envMapScale = 0.95;
+            if ('reflectivity' in mat) mat.reflectivity = 0.90;
+            mat.envMapIntensity = 1.15;
+            ud.envMapScale = 0.46;
             ud.clearcoatCap = 1.0;
             if (ud.origLightTransparent) {
               mat.transparent = true;
@@ -11771,8 +11796,8 @@ export function createDrivableCar(scene, manager, config) {
         mat.needsUpdate = true;
       }
     };
-    applyGroup(bikeHeadlightGlossMats, p.headlightFinish === 'black_gloss', 0.91);
-    applyGroup(bikeIndicatorGlossMats, p.indicatorFinish === 'black_gloss', 0.95);
+    applyGroup(bikeHeadlightGlossMats, p.headlightFinish === 'black_gloss', 0.985);
+    applyGroup(bikeIndicatorGlossMats, p.indicatorFinish === 'black_gloss', 0.96);
     syncBikeLightEmissiveState();
     setQualityMode(currentQuality);
   }
@@ -11896,28 +11921,28 @@ export function createDrivableCar(scene, manager, config) {
   };
 
   const CAR_PLATE_Y_HINTS = {
-    bmw_m3: { fY: 0.42, rY: 0.66 },
-    bmw_m3_e92: { fY: 0.42, rY: 0.66 },
-    bmw_m5_cs: { fY: 0.46, rY: 0.80 },
-    bmw_m8_widebody: { fY: 0.44, rY: 0.50 },
-    bmw_m4_csl: { fY: 0.42, rY: 0.64 },
-    honda_civic_type_r: { fY: 0.43, rY: 0.70 },
-    honda_crv_2026: { fY: 0.51, rY: 0.75 },
-    bd_police_white_suv: { fY: 0.51, rY: 0.75 },
-    toyota_alphard: { fY: 0.51, rY: 1.04 },
-    toyota_corolla: { fY: 0.45, rY: 0.78 },
-    bd_police_camry_vip: { fY: 0.45, rY: 0.78 },
-    toyota_townace: { fY: 0.48, rY: 0.97 },
-    toyota_fortuner: { fY: 0.54, rY: 0.78 },
-    bd_police_escort_suv: { fY: 0.54, rY: 0.78 },
-    toyota_land_cruiser: { fY: 0.53, rY: 0.72 },
-    bd_police_prado_vip: { fY: 0.53, rY: 0.72 },
-    toyota_hiace: { fY: 0.46, rY: 0.72 },
-    toyota_prius: { fY: 0.42, rY: 0.70 },
-    nissan_sunny: { fY: 0.44, rY: 0.68 },
-    honda_vezel_rs: { fY: 0.46, rY: 0.72 },
+    bmw_m3: { fY: 0.42, rY: 0.68 },
+    bmw_m3_e92: { fY: 0.42, rY: 0.68 },
+    bmw_m5_cs: { fY: 0.45, rY: 0.78 },
+    bmw_m8_widebody: { fY: 0.43, rY: 0.58 },
+    bmw_m4_csl: { fY: 0.42, rY: 0.66 },
+    honda_civic_type_r: { fY: 0.43, rY: 0.72 },
+    honda_crv_2026: { fY: 0.48, rY: 0.86 },
+    bd_police_white_suv: { fY: 0.48, rY: 0.86 },
+    toyota_alphard: { fY: 0.46, rY: 0.98 },
+    toyota_corolla: { fY: 0.43, rY: 0.78 },
+    bd_police_camry_vip: { fY: 0.43, rY: 0.78 },
+    toyota_townace: { fY: 0.48, rY: 0.94 },
+    toyota_fortuner: { fY: 0.55, rY: 0.92 },
+    bd_police_escort_suv: { fY: 0.55, rY: 0.92 },
+    toyota_land_cruiser: { fY: 0.54, rY: 0.94 },
+    bd_police_prado_vip: { fY: 0.54, rY: 0.94 },
+    toyota_hiace: { fY: 0.46, rY: 0.86 },
+    toyota_prius: { fY: 0.42, rY: 0.72 },
+    nissan_sunny: { fY: 0.44, rY: 0.70 },
+    honda_vezel_rs: { fY: 0.44, rY: 0.82 },
     audi_r8_v10: { fY: 0.40, rY: 0.60 },
-    audi_r15_tdi: { fY: 0.36, rY: 0.50 },
+    audi_r15_tdi: { fY: 0.36, rY: 0.52 },
     audi_quattro_s1: { fY: 0.40, rY: 0.64 },
   };
 
@@ -12032,62 +12057,119 @@ export function createDrivableCar(scene, manager, config) {
       return;
     }
 
-    // Cars / SUVs / Microbuses: multi-point bumper surface raycast across plate footprint
+    // Cars / SUVs / Microbuses: raycast strictly against clean car body (excluding aero splitters/spoilers/bullbars)
+    // and snap to factory plate pockets + bumper surface pitch!
     bodyTiltGroup.updateMatrixWorld(true);
     const bodyInv = new THREE.Matrix4().copy(bodyTiltGroup.matrixWorld).invert();
     const plateRay = new THREE.Raycaster();
     const plateTargets = [];
-    const skipRayRe = /shadow|wheel|tire|rim|caliper|disc|glass|window|windshield|headlight|taillight|light|lamp|indicator|lens|rotor|steering|driver|seat|exhaust|mirror/i;
+    const skipRayRe = /shadow|wheel|tire|rim|caliper|disc|glass|window|windshield|headlight|taillight|light|lamp|indicator|lens|rotor|steering|driver|seat|exhaust|mirror|splitter|spoiler|wing|bullbar|siren|strobe|flag/i;
+    const stockPlateRe = /license.?plate|number.?plate|manufacturer.?plate|reg.?plate/i;
     const bodyBox = new THREE.Box3();
     const tmpBox = new THREE.Box3();
-    bodyTiltGroup.traverse((o) => {
+    const tmpSize = new THREE.Vector3();
+    const tmpCenter = new THREE.Vector3();
+    let stockFrontAnchor = null;
+    let stockRearAnchor = null;
+
+    const scanRoot = exteriorWrapper || bodyTiltGroup;
+    scanRoot.traverse((o) => {
       if (!o.isMesh || !o.visible || o === shadowProxyMesh) return;
-      const nm = `${o.name || ''} ${(!Array.isArray(o.material) ? o.material?.name : '') || ''}`;
+      const matName = !Array.isArray(o.material) ? (o.material?.name || '') : o.material.map((m) => m?.name || '').join(' ');
+      const nm = `${o.name || ''} ${matName}`;
       if (skipRayRe.test(nm)) return;
-      const mat = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (mat?.transparent && (mat.opacity ?? 1) < 0.78) return;
-      plateTargets.push(o);
+
       o.geometry?.computeBoundingBox?.();
       if (o.geometry?.boundingBox && !o.geometry.boundingBox.isEmpty()) {
         tmpBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(bodyInv);
-        if (tmpBox.max.z - tmpBox.min.z < 9.5) bodyBox.union(tmpBox);
+        tmpBox.getSize(tmpSize);
+        tmpBox.getCenter(tmpCenter);
+
+        // Hide standalone factory license plate meshes and record their exact (y, z) pocket!
+        if (stockPlateRe.test(nm) && tmpSize.x < 0.72 && tmpSize.y < 0.36 && tmpSize.z < 0.25 && Math.abs(tmpCenter.x) < 0.35) {
+          o.visible = false;
+          if (tmpCenter.z > 0.4) {
+            stockFrontAnchor = { y: tmpCenter.y, z: tmpBox.max.z };
+          } else if (tmpCenter.z < -0.4) {
+            stockRearAnchor = { y: tmpCenter.y, z: tmpBox.min.z };
+          }
+          return;
+        }
+
+        const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+        if (mat?.transparent && (mat.opacity ?? 1) < 0.78) return;
+        plateTargets.push(o);
+        if (tmpSize.z < 9.5) bodyBox.union(tmpBox);
       }
     });
 
     const halfLen = (config.targetLength || 4.4) * 0.5;
     const rawFrontZ = !bodyBox.isEmpty() ? bodyBox.max.z : halfLen;
     const rawRearZ = !bodyBox.isEmpty() ? bodyBox.min.z : -halfLen;
-    const hints = CAR_PLATE_Y_HINTS[baseCfgId] || { fY: 0.44, rY: 0.68 };
+    const hints = CAR_PLATE_Y_HINTS[baseCfgId] || { fY: 0.44, rY: 0.74 };
+    const frontY = stockFrontAnchor ? stockFrontAnchor.y : hints.fY;
+    const rearY = stockRearAnchor ? stockRearAnchor.y : hints.rY;
+
     const toWorldPos = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(bodyTiltGroup.matrixWorld);
     const toWorldDir = (dx, dy, dz) => new THREE.Vector3(dx, dy, dz).transformDirection(bodyTiltGroup.matrixWorld).normalize();
 
-    const probeSurfaceZ = (probeY, isFront, fallbackZ) => {
-      const startZ = isFront ? fallbackZ + 0.95 : fallbackZ - 0.95;
+    const probeSurfaceMount = (probeY, isFront, fallbackZ) => {
+      const startZ = isFront ? fallbackZ + 0.85 : fallbackZ - 0.85;
       const dirZ = isFront ? -1 : 1;
-      let bestZ = null;
-      for (const dx of [0, -0.09, 0.09]) {
-        for (const dy of [0, 0.032, -0.032]) {
-          plateRay.set(toWorldPos(dx, probeY + dy, startZ), toWorldDir(0, 0, dirZ));
-          plateRay.far = 2.6;
+      const minAcceptableZ = isFront ? fallbackZ - 0.42 : fallbackZ - 0.04;
+      const maxAcceptableZ = isFront ? fallbackZ + 0.04 : fallbackZ + 0.42;
+
+      const sampleRow = (yOff) => {
+        const vals = [];
+        for (const dx of [-0.11, -0.05, 0, 0.05, 0.11]) {
+          plateRay.set(toWorldPos(dx, probeY + yOff, startZ), toWorldDir(0, 0, dirZ));
+          plateRay.far = 2.4;
           const hits = plateRay.intersectObjects(plateTargets, false);
           if (hits.length > 0) {
             const hl = hits[0].point.clone().applyMatrix4(bodyInv);
-            if ((isFront && hl.z > fallbackZ * 0.42) || (!isFront && hl.z < fallbackZ * 0.42)) {
-              if (bestZ === null || (isFront ? hl.z > bestZ : hl.z < bestZ)) bestZ = hl.z;
+            if (hl.z >= minAcceptableZ && hl.z <= maxAcceptableZ) {
+              vals.push(hl.z);
             }
           }
         }
+        if (!vals.length) return null;
+        vals.sort((a, b) => a - b);
+        return vals[Math.floor(vals.length * 0.5)];
+      };
+
+      const zTop = sampleRow(0.045);
+      const zMid = sampleRow(0.0);
+      const zBot = sampleRow(-0.045);
+
+      const valid = [zTop, zMid, zBot].filter((v) => v !== null);
+      const baseZ = valid.length
+        ? (isFront ? Math.max(...valid) : Math.min(...valid))
+        : fallbackZ;
+
+      let pitchX = 0;
+      if (zTop !== null && zBot !== null) {
+        const rawSlope = Math.atan2(zBot - zTop, 0.09);
+        pitchX = THREE.MathUtils.clamp(isFront ? rawSlope : -rawSlope, -0.28, 0.28);
       }
-      return bestZ !== null ? bestZ : fallbackZ;
+      const clearance = 0.008 + Math.abs(Math.sin(pitchX)) * 0.012;
+      return {
+        z: baseZ + (isFront ? clearance : -clearance),
+        pitchX,
+      };
     };
 
-    const frontZ = probeSurfaceZ(hints.fY, true, rawFrontZ) + 0.012;
-    const rearZ = probeSurfaceZ(hints.rY, false, rawRearZ) - 0.012;
+    const frontMount = stockFrontAnchor
+      ? { z: stockFrontAnchor.z + 0.008, pitchX: 0 }
+      : probeSurfaceMount(frontY, true, rawFrontZ);
+    const rearMount = stockRearAnchor
+      ? { z: stockRearAnchor.z - 0.008, pitchX: 0 }
+      : probeSurfaceMount(rearY, false, rawRearZ);
 
     brtaPlateFront = createBrta3DPlateAssembly({ width: 0.315, height: 0.155, singleLine: false, initialSpec: spec });
     brtaPlateFrontMount = new THREE.Group();
     brtaPlateFrontMount.name = `CarFrontBRTAPlateMount_${config.id}`;
-    brtaPlateFrontMount.position.set(0, hints.fY, frontZ);
+    brtaPlateFrontMount.position.set(0, frontY, frontMount.z);
+    brtaPlateFrontMount.rotation.x = frontMount.pitchX;
     brtaPlateFrontMount.visible = spec.frontVisible !== false;
     brtaPlateFrontMount.add(brtaPlateFront.group);
     bodyTiltGroup.add(brtaPlateFrontMount);
@@ -12095,8 +12177,10 @@ export function createDrivableCar(scene, manager, config) {
     brtaPlateRear = createBrta3DPlateAssembly({ width: 0.315, height: 0.155, singleLine: false, initialSpec: spec });
     brtaPlateRearMount = new THREE.Group();
     brtaPlateRearMount.name = `CarRearBRTAPlateMount_${config.id}`;
-    brtaPlateRearMount.position.set(0, hints.rY, rearZ);
+    brtaPlateRearMount.rotation.order = 'YXZ';
+    brtaPlateRearMount.position.set(0, rearY, rearMount.z);
     brtaPlateRearMount.rotation.y = Math.PI;
+    brtaPlateRearMount.rotation.x = rearMount.pitchX;
     brtaPlateRearMount.visible = spec.rearVisible !== false;
     brtaPlateRearMount.add(brtaPlateRear.group);
     bodyTiltGroup.add(brtaPlateRearMount);
