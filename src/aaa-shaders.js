@@ -529,9 +529,9 @@ export const TIME_OF_DAY_PRESETS = {
     skyHorizon: 0xd4e6f5,
     skySunGlow: 0xffe4bd,
     fogColor: 0xc5d8e8,
-    exposure: 1.07,
-    bloomStrength: 0.28,
-    bloomThreshold: 0.90,
+    exposure: 1.06,
+    bloomStrength: 0.17,
+    bloomThreshold: 0.99,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
@@ -553,9 +553,9 @@ export const TIME_OF_DAY_PRESETS = {
     skyHorizon: 0xf4c898,
     skySunGlow: 0xffb368,
     fogColor: 0xdccbb6,
-    exposure: 1.06,
-    bloomStrength: 0.36,
-    bloomThreshold: 0.85,
+    exposure: 1.05,
+    bloomStrength: 0.22,
+    bloomThreshold: 0.94,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
@@ -577,9 +577,9 @@ export const TIME_OF_DAY_PRESETS = {
     skyHorizon: 0xe67a5c,
     skySunGlow: 0xff6e38,
     fogColor: 0x946c70,
-    exposure: 1.08,
-    bloomStrength: 0.44,
-    bloomThreshold: 0.82,
+    exposure: 1.06,
+    bloomStrength: 0.26,
+    bloomThreshold: 0.90,
     isNight: true,
     nightFactor: 0.65,
     starAlpha: 0.20,
@@ -601,9 +601,9 @@ export const TIME_OF_DAY_PRESETS = {
     skyHorizon: 0x111724,
     skySunGlow: 0x2a3b56,
     fogColor: 0x0b101a,
-    exposure: 1.08,
-    bloomStrength: 0.42,
-    bloomThreshold: 0.82,
+    exposure: 1.06,
+    bloomStrength: 0.25,
+    bloomThreshold: 0.90,
     isNight: true,
     nightFactor: 1.0,
     starAlpha: 0.88,
@@ -738,17 +738,17 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         vec3 sunNorm = normalize(uSunDir);
         float sunCos = max(dot(d, sunNorm), 0.0);
         float sunClearVis = 1.0 - stormCover * 0.86;
-        float ultraGlow = 1.0 + uQualityUltra * 0.42;
-        col += uSunGlow * pow(sunCos, 3.0) * (0.20 * dayVis + 0.04 * nightW) * sunClearVis * ultraGlow;
-        col += uSunGlow * pow(sunCos, 8.8) * (0.30 * dayVis + 0.06 * nightW) * sunClearVis * ultraGlow;
-        col += uSunColor * pow(sunCos, 46.0) * (0.52 * dayVis + 0.12 * nightW) * sunClearVis * (1.0 + uQualityUltra * 0.48);
-        col += uSunColor * pow(sunCos, 175.0) * (0.88 * dayVis) * sunClearVis * (1.0 + uQualityUltra * 0.55);
-        float dayDisc = smoothstep(0.9983, 0.99968, sunCos) * (2.65 + uQualityUltra * 1.65) * dayVis * (1.0 - stormCover * 0.92);
-        float moonDisc = smoothstep(0.9990, 0.99945, sunCos) * (0.86 + uQualityUltra * 0.35) * nightW * (1.0 - stormCover * 0.88);
+        float ultraGlow = 1.0 + uQualityUltra * 0.16;
+        col += uSunGlow * pow(sunCos, 3.2) * (0.19 * dayVis + 0.04 * nightW) * sunClearVis * ultraGlow;
+        col += uSunGlow * pow(sunCos, 9.2) * (0.28 * dayVis + 0.06 * nightW) * sunClearVis * ultraGlow;
+        col += uSunColor * pow(sunCos, 50.0) * (0.46 * dayVis + 0.11 * nightW) * sunClearVis * (1.0 + uQualityUltra * 0.20);
+        col += uSunColor * pow(sunCos, 195.0) * (0.74 * dayVis) * sunClearVis * (1.0 + uQualityUltra * 0.24);
+        float dayDisc = smoothstep(0.9984, 0.99968, sunCos) * (2.35 + uQualityUltra * 0.65) * dayVis * (1.0 - stormCover * 0.92);
+        float moonDisc = smoothstep(0.9990, 0.99945, sunCos) * (0.80 + uQualityUltra * 0.18) * nightW * (1.0 - stormCover * 0.88);
         col += uSunColor * dayDisc + vec3(0.86, 0.90, 0.97) * moonDisc;
 
         // Crepuscular sunbeam shafts when sunlit sky is clear or partly cloudy
-        if (dayVis > 0.05 && sunClearVis > 0.20 && sunCos > 0.32 && d.y > -0.01) {
+        if (dayVis > 0.05 && sunClearVis > 0.20 && sunCos > 0.34 && d.y > -0.01) {
           vec3 rayRight = normalize(cross(vec3(0.0, 1.0, 0.0), sunNorm) + vec3(1e-4, 0.0, 0.0));
           vec3 rayUp = normalize(cross(sunNorm, rayRight));
           float rayAng = atan(dot(d, rayUp), dot(d, rayRight));
@@ -756,8 +756,8 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
           float ray2 = cos(rayAng * 17.0 - uTime * 0.08 + 1.2);
           float ray3 = sin(rayAng * 29.0 + uTime * 0.05);
           float shaftMask = clamp(0.42 + 0.34 * ray1 + 0.18 * ray2 + 0.12 * ray3, 0.0, 1.0);
-          float shaftFade = pow(sunCos, 4.6) * (1.0 - pow(sunCos, 96.0));
-          col += uSunGlow * shaftMask * shaftFade * (0.26 + uQualityUltra * 0.18) * dayVis * sunClearVis;
+          float shaftFade = pow(sunCos, 5.0) * (1.0 - pow(sunCos, 96.0));
+          col += uSunGlow * shaftMask * shaftFade * (0.22 + uQualityUltra * 0.08) * dayVis * sunClearVis;
         }
 
         // Crisp natural multi-brightness starfield in clear dark night skies
@@ -878,18 +878,18 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         float r = length(p);
         if (r >= 0.99 || uCoronaStrength <= 0.002) discard;
 
-        float edgeFade = smoothstep(0.98, 0.28, r);
-        float core = exp(-r * r * 36.0) * 1.45;
-        float innerHalo = exp(-r * 6.2) * 0.62;
-        float outerMie = exp(-r * 2.6) * 0.22;
+        float edgeFade = smoothstep(0.98, 0.30, r);
+        float core = exp(-r * r * 42.0) * 0.95;
+        float innerHalo = exp(-r * 6.8) * 0.36;
+        float outerMie = exp(-r * 3.0) * 0.12;
 
         float ang = atan(p.y, p.x);
         float raysA = sin(ang * 10.0 + uTime * 0.14) * 0.5 + 0.5;
         float raysB = cos(ang * 17.0 - uTime * 0.09 + 1.1) * 0.5 + 0.5;
         float raysC = sin(ang * 27.0 + uTime * 0.06) * 0.5 + 0.5;
-        float shafts = (0.35 + 0.35 * raysA + 0.20 * raysB + 0.10 * raysC) * exp(-r * 2.4) * smoothstep(0.02, 0.16, r);
+        float shafts = (0.35 + 0.35 * raysA + 0.20 * raysB + 0.10 * raysC) * exp(-r * 2.8) * smoothstep(0.02, 0.16, r);
 
-        vec3 col = uSunColor * (core + innerHalo * 0.85) + uSunGlow * (outerMie + shafts * 0.55);
+        vec3 col = uSunColor * (core + innerHalo * 0.80) + uSunGlow * (outerMie + shafts * 0.38);
         col *= edgeFade * uCoronaStrength;
         gl_FragColor = vec4(col, 1.0);
       }
@@ -1089,15 +1089,15 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
   const DAY_CYCLE_START_HOUR = 9.5;     // Start Day 1 in bright crisp morning daylight (09:30 AM)
 
   const DAY_KEYFRAMES = [
-    { h: 0.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.08, bloomStrength: 0.42, bloomThreshold: 0.82, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
-    { h: 4.5, sunPos: [62, 24, 18], sunColor: 0x9ab0cf, sunIntensity: 0.84, hemiSky: 0x2a395c, hemiGround: 0x171b24, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x0b1328, skyHorizon: 0x3b3d5c, skySunGlow: 0x5c4f6e, fogColor: 0x1d2334, exposure: 1.08, bloomStrength: 0.38, bloomThreshold: 0.84, nightFactor: 0.82, starAlpha: 0.48, cloudTint: [0.24, 0.28, 0.38] },
-    { h: 6.0, sunPos: [104, 16, -24], sunColor: 0xffab76, sunIntensity: 1.95, hemiSky: 0x7ea2d4, hemiGround: 0x4b3b34, hemiIntensity: 0.84, ambientIntensity: 0.22, skyTop: 0x1d4682, skyHorizon: 0xf0b28c, skySunGlow: 0xff935c, fogColor: 0xc29e8f, exposure: 1.07, bloomStrength: 0.34, bloomThreshold: 0.86, nightFactor: 0.18, starAlpha: 0.04, cloudTint: [0.98, 0.84, 0.76] },
-    { h: 9.5, sunPos: [88, 60, -72], sunColor: 0xfff0d4, sunIntensity: 2.88, hemiSky: 0x8ec0ef, hemiGround: 0x625344, hemiIntensity: 0.72, ambientIntensity: 0.16, skyTop: 0x1a56a2, skyHorizon: 0xd4e6f5, skySunGlow: 0xffe4bd, fogColor: 0xc5d8e8, exposure: 1.07, bloomStrength: 0.28, bloomThreshold: 0.90, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.99, 0.97] },
-    { h: 13.0, sunPos: [18, 114, -34], sunColor: 0xfff7e8, sunIntensity: 3.10, hemiSky: 0x99ccff, hemiGround: 0x6e6050, hemiIntensity: 0.78, ambientIntensity: 0.17, skyTop: 0x1452a6, skyHorizon: 0xdbeaf8, skySunGlow: 0xfff0d6, fogColor: 0xcde0f0, exposure: 1.07, bloomStrength: 0.25, bloomThreshold: 0.92, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 1.00, 1.00] },
-    { h: 16.5, sunPos: [-78, 48, -56], sunColor: 0xffd199, sunIntensity: 2.55, hemiSky: 0x9ec8f2, hemiGround: 0x5c4f3d, hemiIntensity: 1.02, ambientIntensity: 0.26, skyTop: 0x255a96, skyHorizon: 0xf4c898, skySunGlow: 0xffb368, fogColor: 0xdccbb6, exposure: 1.06, bloomStrength: 0.36, bloomThreshold: 0.85, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.93, 0.83] },
-    { h: 18.2, sunPos: [-106, 14, -34], sunColor: 0xff8c5a, sunIntensity: 2.10, hemiSky: 0x7b6ea8, hemiGround: 0x3b2c32, hemiIntensity: 0.88, ambientIntensity: 0.25, skyTop: 0x1a2248, skyHorizon: 0xe67a5c, skySunGlow: 0xff6e38, fogColor: 0x946c70, exposure: 1.08, bloomStrength: 0.44, bloomThreshold: 0.82, nightFactor: 0.65, starAlpha: 0.20, cloudTint: [0.92, 0.60, 0.54] },
-    { h: 19.6, sunPos: [-74, 34, 18], sunColor: 0x9fb5d6, sunIntensity: 0.95, hemiSky: 0x223152, hemiGround: 0x151822, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x070d1e, skyHorizon: 0x1b233a, skySunGlow: 0x3b486e, fogColor: 0x141a2b, exposure: 1.08, bloomStrength: 0.42, bloomThreshold: 0.82, nightFactor: 0.95, starAlpha: 0.72, cloudTint: [0.16, 0.20, 0.28] },
-    { h: 24.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.08, bloomStrength: 0.42, bloomThreshold: 0.82, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
+    { h: 0.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.06, bloomStrength: 0.25, bloomThreshold: 0.90, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
+    { h: 4.5, sunPos: [62, 24, 18], sunColor: 0x9ab0cf, sunIntensity: 0.84, hemiSky: 0x2a395c, hemiGround: 0x171b24, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x0b1328, skyHorizon: 0x3b3d5c, skySunGlow: 0x5c4f6e, fogColor: 0x1d2334, exposure: 1.06, bloomStrength: 0.23, bloomThreshold: 0.91, nightFactor: 0.82, starAlpha: 0.48, cloudTint: [0.24, 0.28, 0.38] },
+    { h: 6.0, sunPos: [104, 16, -24], sunColor: 0xffab76, sunIntensity: 1.95, hemiSky: 0x7ea2d4, hemiGround: 0x4b3b34, hemiIntensity: 0.84, ambientIntensity: 0.22, skyTop: 0x1d4682, skyHorizon: 0xf0b28c, skySunGlow: 0xff935c, fogColor: 0xc29e8f, exposure: 1.05, bloomStrength: 0.21, bloomThreshold: 0.94, nightFactor: 0.18, starAlpha: 0.04, cloudTint: [0.98, 0.84, 0.76] },
+    { h: 9.5, sunPos: [88, 60, -72], sunColor: 0xfff0d4, sunIntensity: 2.88, hemiSky: 0x8ec0ef, hemiGround: 0x625344, hemiIntensity: 0.72, ambientIntensity: 0.16, skyTop: 0x1a56a2, skyHorizon: 0xd4e6f5, skySunGlow: 0xffe4bd, fogColor: 0xc5d8e8, exposure: 1.06, bloomStrength: 0.17, bloomThreshold: 0.99, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.99, 0.97] },
+    { h: 13.0, sunPos: [18, 114, -34], sunColor: 0xfff7e8, sunIntensity: 3.10, hemiSky: 0x99ccff, hemiGround: 0x6e6050, hemiIntensity: 0.78, ambientIntensity: 0.17, skyTop: 0x1452a6, skyHorizon: 0xdbeaf8, skySunGlow: 0xfff0d6, fogColor: 0xcde0f0, exposure: 1.06, bloomStrength: 0.15, bloomThreshold: 1.00, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 1.00, 1.00] },
+    { h: 16.5, sunPos: [-78, 48, -56], sunColor: 0xffd199, sunIntensity: 2.55, hemiSky: 0x9ec8f2, hemiGround: 0x5c4f3d, hemiIntensity: 1.02, ambientIntensity: 0.26, skyTop: 0x255a96, skyHorizon: 0xf4c898, skySunGlow: 0xffb368, fogColor: 0xdccbb6, exposure: 1.05, bloomStrength: 0.22, bloomThreshold: 0.94, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.93, 0.83] },
+    { h: 18.2, sunPos: [-106, 14, -34], sunColor: 0xff8c5a, sunIntensity: 2.10, hemiSky: 0x7b6ea8, hemiGround: 0x3b2c32, hemiIntensity: 0.88, ambientIntensity: 0.25, skyTop: 0x1a2248, skyHorizon: 0xe67a5c, skySunGlow: 0xff6e38, fogColor: 0x946c70, exposure: 1.06, bloomStrength: 0.26, bloomThreshold: 0.90, nightFactor: 0.65, starAlpha: 0.20, cloudTint: [0.92, 0.60, 0.54] },
+    { h: 19.6, sunPos: [-74, 34, 18], sunColor: 0x9fb5d6, sunIntensity: 0.95, hemiSky: 0x223152, hemiGround: 0x151822, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x070d1e, skyHorizon: 0x1b233a, skySunGlow: 0x3b486e, fogColor: 0x141a2b, exposure: 1.06, bloomStrength: 0.25, bloomThreshold: 0.90, nightFactor: 0.95, starAlpha: 0.72, cloudTint: [0.16, 0.20, 0.28] },
+    { h: 24.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.06, bloomStrength: 0.25, bloomThreshold: 0.90, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
   ];
 
   const _cA = new THREE.Color();
@@ -1222,19 +1222,19 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     if (scene.background?.isColor) scene.background.copy(baseFogColor);
     else scene.background = baseFogColor.clone();
     renderer.toneMappingExposure = isUltraQuality
-      ? Math.max(1.10, preset.exposure + 0.04)
+      ? Math.max(1.06, preset.exposure)
       : (quality === 'high' ? Math.max(1.04, preset.exposure - 0.01) : Math.max(1.02, preset.exposure - 0.03));
 
     if (composerPasses?.bloom) {
-      const targetRadius = preset.isNight ? 0.68 : (preset.id === 'golden' || preset.id === 'sunset' ? 0.60 : 0.50);
+      const targetRadius = preset.isNight ? 0.50 : (preset.id === 'golden' || preset.id === 'sunset' ? 0.44 : 0.36);
       if (isUltraQuality) {
-        composerPasses.bloom.strength = preset.bloomStrength * 1.16;
+        composerPasses.bloom.strength = preset.bloomStrength;
         composerPasses.bloom.radius = targetRadius;
-        composerPasses.bloom.threshold = Math.max(0.76, preset.bloomThreshold - 0.04);
+        composerPasses.bloom.threshold = preset.bloomThreshold;
       } else if (quality === 'high') {
-        composerPasses.bloom.strength = preset.bloomStrength * 0.55;
-        composerPasses.bloom.radius = Math.min(0.46, targetRadius * 0.78);
-        composerPasses.bloom.threshold = Math.min(1.06, preset.bloomThreshold + 0.06);
+        composerPasses.bloom.strength = preset.bloomStrength * 0.58;
+        composerPasses.bloom.radius = Math.min(0.42, targetRadius * 0.85);
+        composerPasses.bloom.threshold = Math.min(1.06, preset.bloomThreshold + 0.05);
       } else {
         composerPasses.bloom.strength = 0;
         composerPasses.bloom.threshold = preset.bloomThreshold;
@@ -1280,7 +1280,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
       const horizonFade = THREE.MathUtils.smoothstep(sharedUniforms.uSunDir.value.y, -0.02, 0.14);
       const stormVis = 1.0 - THREE.MathUtils.smoothstep(stormCover, 0.18, 0.84);
       const isUltra = quality === 'ultra';
-      const strength = dayVis * horizonFade * stormVis * (isUltra ? 1.15 : (quality === 'high' ? 0.52 : 0.25));
+      const strength = dayVis * horizonFade * stormVis * (isUltra ? 0.58 : (quality === 'high' ? 0.34 : 0.18));
       if (strength <= 0.01) {
         solarCoronaMesh.visible = false;
         return;
@@ -1289,7 +1289,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
       const sunDist = Math.min((camera.far || 500) * 0.88, 435);
       solarCoronaMesh.position.copy(camera.position).addScaledVector(sharedUniforms.uSunDir.value, sunDist);
       solarCoronaMesh.quaternion.copy(camera.quaternion);
-      solarCoronaMesh.scale.setScalar(sunDist * (isUltra ? 0.54 : 0.38));
+      solarCoronaMesh.scale.setScalar(sunDist * (isUltra ? 0.42 : 0.32));
       solarCoronaMat.uniforms.uCoronaStrength.value = strength;
     },
     getActivePreset: () => (timeAutoCycle ? liveCyclePreset : TIME_OF_DAY_PRESETS[activePresetId]),
@@ -1477,7 +1477,7 @@ export function upgradeReflectiveBuildingFacade(material, skySharedUniforms, opt
         if (bldgWallMask > 0.5 && bldgGlassMask <= 0.02) {
           float bGroundAO = mix(0.76, 1.0, smoothstep(0.0, 3.4, max(0.0, vBldgWorldPos.y)));
           float sunFacing = clamp(dot(normalize(vBldgWorldNormal), normalize(uBldgSunDir)) * 0.5 + 0.5, 0.0, 1.0);
-          vec3 warmBounce = mix(uBldgSkyTop * 0.045, uBldgSunColor * 0.088, pow(sunFacing, 1.4)) * (1.0 - uBldgNight * 0.85) * (1.0 + uBldgUltra * 0.35);
+          vec3 warmBounce = mix(uBldgSkyTop * 0.045, uBldgSunColor * 0.085, pow(sunFacing, 1.4)) * (1.0 - uBldgNight * 0.85) * (1.0 + uBldgUltra * 0.14);
           diffuseColor.rgb *= bGroundAO;
           totalEmissiveRadiance += warmBounce * bGroundAO;
         }
@@ -1544,7 +1544,7 @@ export function upgradeReflectiveBuildingFacade(material, skySharedUniforms, opt
           vec3 reflDir = reflect(viewRay, wN);
           vec3 skyRefl = mix(uBldgSkyHorizon, uBldgSkyTop, clamp(reflDir.y * 0.85 + 0.15, 0.0, 1.0));
           float sunGlint = pow(max(dot(reflDir, normalize(uBldgSunDir)), 1e-4), 48.0) * (1.0 - uBldgNight * 0.85);
-          vec3 glassSheen = skyRefl * (0.16 + fresnel * 0.52) * (1.0 - uBldgNight * 0.65) + uBldgSunColor * sunGlint * (1.35 + uBldgUltra * 0.72);
+          vec3 glassSheen = skyRefl * (0.16 + fresnel * 0.52) * (1.0 - uBldgNight * 0.65) + uBldgSunColor * sunGlint * (1.35 + uBldgUltra * 0.28);
 
           // Grazing angles turn glass into a sky mirror; straight-on view reveals 3D interior rooms
           vec3 interiorVisible = roomCol * roomActivity * (1.0 - fresnel * 0.76);
@@ -1728,18 +1728,18 @@ export function createSunFlareSystem(skySharedUniforms) {
     return { mesh, mat, baseColor: new THREE.Color(colorHex), baseOpacity };
   }
 
-  // Photorealistic GTA-VI optical sun glow & lens scatter (strictly gated by hardware+ray occlusion behind every building)
-  const layerCore = makeFlareLayer(texGlow, 0xfff2cf, 0.34);
-  const layerCorona = makeFlareLayer(texGlow, 0xffdf9e, 0.19);
-  const layerStar = makeFlareLayer(texStarburst, 0xffdca8, 0.125);
-  const layerStreak = makeFlareLayer(texAnamorphic, 0xffd79e, 0.155);
-  const layerHalo = makeFlareLayer(texGlow, 0xffbd75, 0.24);
-  const layerSpectralHalo = makeFlareLayer(texSpectralHalo, 0xffe4bc, 0.105);
+  // Photorealistic GTA-VI optical sun glow & lens scatter (refined, balanced intensity; strictly occluded behind every building)
+  const layerCore = makeFlareLayer(texGlow, 0xfff2cf, 0.22);
+  const layerCorona = makeFlareLayer(texGlow, 0xffdf9e, 0.12);
+  const layerStar = makeFlareLayer(texStarburst, 0xffdca8, 0.08);
+  const layerStreak = makeFlareLayer(texAnamorphic, 0xffd79e, 0.095);
+  const layerHalo = makeFlareLayer(texGlow, 0xffbd75, 0.14);
+  const layerSpectralHalo = makeFlareLayer(texSpectralHalo, 0xffe4bc, 0.06);
 
   const ghosts = [
-    { ...makeFlareLayer(texHexGhost, 0xffd9a0, 0.052), axisT: -0.34, size: 0.17 },
-    { ...makeFlareLayer(texHexGhost, 0xffe5b8, 0.036), axisT: -0.54, size: 0.09 },
-    { ...makeFlareLayer(texGlow, 0xffb86b, 0.055), axisT: -0.76, size: 0.10 },
+    { ...makeFlareLayer(texHexGhost, 0xffd9a0, 0.032), axisT: -0.34, size: 0.16 },
+    { ...makeFlareLayer(texHexGhost, 0xffe5b8, 0.022), axisT: -0.54, size: 0.085 },
+    { ...makeFlareLayer(texGlow, 0xffb86b, 0.034), axisT: -0.76, size: 0.095 },
   ];
 
   const _sunWorldPos = new THREE.Vector3();
@@ -2117,9 +2117,9 @@ export function createSunFlareSystem(skySharedUniforms) {
 
       const stormCover = Math.max((skySharedUniforms.uCloudDarkness?.value || 0) * 0.85, skySharedUniforms.uRainFactor?.value || 0);
       const stormVis = 1.0 - THREE.MathUtils.smoothstep(stormCover, 0.18, 0.82);
-      const centerFocus = Math.pow(Math.max(0, sunLookCos), 1.65);
-      const qualMult = quality === 'ultra' ? 1.18 : (quality === 'high' ? 0.78 : 0.45);
-      const targetInt = dayVis * edgeFade * horizonFade * smoothOcclusionVis * stormVis * qualMult * (0.28 + centerFocus * 0.72);
+      const centerFocus = Math.pow(Math.max(0, sunLookCos), 2.0);
+      const qualMult = quality === 'ultra' ? 0.96 : (quality === 'high' ? 0.68 : 0.42);
+      const targetInt = dayVis * edgeFade * horizonFade * smoothOcclusionVis * stormVis * qualMult * (0.24 + centerFocus * 0.76);
       const intRate = targetInt < smoothIntensity ? 44.0 : 9.5;
       smoothIntensity += (targetInt - smoothIntensity) * Math.min(1, dt * intRate);
       isVisible = smoothIntensity > 0.004;

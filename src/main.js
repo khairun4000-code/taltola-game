@@ -236,14 +236,14 @@ function setupPostProcessing() {
         float maxC = max(col.r, max(col.g, col.b));
         float minC = min(col.r, min(col.g, col.b));
         float sat = (maxC - minC) / (maxC + 0.001);
-        float satBoost = mix(1.13, 1.04, clamp(sat, 0.0, 1.0));
+        float satBoost = mix(1.07, 1.02, clamp(sat, 0.0, 1.0));
         col = max(vec3(0.0), mix(vec3(lum), col, satBoost));
 
         // Subtle GTA-VI warm sun-kissed highlights vs crisp cool shadows
-        float hiMask = smoothstep(0.32, 1.35, lum);
+        float hiMask = smoothstep(0.38, 1.35, lum);
         float loMask = 1.0 - smoothstep(0.0, 0.28, lum);
-        vec3 warmHighlight = mix(vec3(1.0), mix(vec3(1.03, 1.00, 0.96), uSunTint * 0.25 + vec3(0.84), 0.35), 0.42 * (1.0 - uNight * 0.65));
-        vec3 coolShadow = mix(vec3(1.0), vec3(0.965, 0.985, 1.035), 0.45);
+        vec3 warmHighlight = mix(vec3(1.0), mix(vec3(1.02, 1.00, 0.97), uSunTint * 0.18 + vec3(0.88), 0.30), 0.24 * (1.0 - uNight * 0.65));
+        vec3 coolShadow = mix(vec3(1.0), vec3(0.975, 0.99, 1.02), 0.35);
         col *= mix(vec3(1.0), warmHighlight, hiMask) * mix(vec3(1.0), coolShadow, loMask * 0.55);
 
         // Whisper-light optical edge depth vignette (never darkens center)
@@ -2793,7 +2793,7 @@ function applyQuality(nextQuality) {
 
   renderer.setPixelRatio(activeRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.toneMappingExposure = isUltra ? 1.12 : (isHigh ? 1.04 : 1.03);
+  renderer.toneMappingExposure = isUltra ? 1.06 : (isHigh ? 1.04 : 1.03);
   if (composer) {
     const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2 && activeRatio < 1.45) ? 2 : 0;
     if (composer.renderTarget1 && composer.renderTarget1.samples !== wantSamples) {
