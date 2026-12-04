@@ -1479,46 +1479,32 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
           const perpZ = dirX;
 
           if (isExpressway) {
-            // 3D Flush Retro-Reflective Google-Maps N709 Highway Lane Markings (Dashed White Lane Dividers + Edge Stripes + Median Yellow + Arrows)
+            // Authentic Google Street View N709 Khulna City Bypass White Markings:
+            // Center dashed white divider + solid white median-side edge + solid white outer shoulder edge (no yellow/arrows/glowing studs)
             const hwHalf = (r.w || 26.0) * 0.5;
             const dashLaneOff = 6.45;
-            const edgeOff = hwHalf - 1.10;
-            const medYellowOff = 1.02;
+            const edgeOff = hwHalf - 0.95;
+            const medEdgeOff = 1.05;
             const clearAll = !isInsideCustomRoadZone(mx, mz, r.n) && !isInsideCustomSidewalkZone(mx, mz);
             const clearPerp = clearAll && !isPointInOtherRoadCarriageway(mx, mz, rIdx, 3.0);
             if (clearPerp && mx > -1105 && mx < 972) {
               for (const side of [-1, 1]) {
-                // Crisp 3.8m White Dashed Lane Divider ("সাদা ড্যাশ ড্যাশ") down middle of BOTH 2-lane carriageways!
+                // Clean 3.05m white dashed centerline down middle of BOTH 2-lane carriageways
                 const dCx = mx + perpX * (dashLaneOff * side);
                 const dCz = mz + perpZ * (dashLaneOff * side);
-                ewBase = pushFlatStripQuad(expWhitePos, expWhiteNorm, expWhiteIdx, ewBase, dCx, dCz, 0.0085, 0.24, 3.85, yaw);
+                ewBase = pushFlatStripQuad(expWhitePos, expWhiteNorm, expWhiteIdx, ewBase, dCx, dCz, 0.0085, 0.15, 3.05, yaw);
 
-                // Retro-reflective white cat's-eye stud centered cleanly in alternate dash gaps
-                if (s % 2 === 0) {
-                  const stX = dCx + dirX * (stepLen * 0.48);
-                  const stZ = dCz + dirZ * (stepLen * 0.48);
-                  esBase = pushBoxSimple(expStudPos, expStudNorm, expStudIdx, null, esBase, stX, 0.011, stZ, 0.14, 0.016, 0.14, yaw);
-                }
-
-                // Crisp continuous white outer shoulder boundary strip
+                // Continuous solid white outer shoulder edge line
                 const eCx = mx + perpX * (edgeOff * side);
                 const eCz = mz + perpZ * (edgeOff * side);
-                ewBase = pushFlatStripQuad(expWhitePos, expWhiteNorm, expWhiteIdx, ewBase, eCx, eCz, 0.0082, 0.20, stepLen + 0.06, yaw);
+                ewBase = pushFlatStripQuad(expWhitePos, expWhiteNorm, expWhiteIdx, ewBase, eCx, eCz, 0.0082, 0.16, stepLen + 0.06, yaw);
 
-                // Continuous highway yellow shoulder stripe hugging narrow central brick median
+                // Continuous solid white inner edge line hugging the brick median (matches Street View N709)
                 if (!isNearCrossStreetOrJunction(mx, mz, yaw)) {
-                  const yCx = mx + perpX * (medYellowOff * side);
-                  const yCz = mz + perpZ * (medYellowOff * side);
-                  eyBase = pushFlatStripQuad(expYellowPos, expYellowNorm, expYellowIdx, eyBase, yCx, yCz, 0.0082, 0.18, stepLen + 0.06, yaw);
+                  const mCx = mx + perpX * (medEdgeOff * side);
+                  const mCz = mz + perpZ * (medEdgeOff * side);
+                  ewBase = pushFlatStripQuad(expWhitePos, expWhiteNorm, expWhiteIdx, ewBase, mCx, mCz, 0.0082, 0.15, stepLen + 0.06, yaw);
                 }
-              }
-
-              // Highway Forward Directional Arrows inside lanes every ~96m
-              if (s % 12 === 4 && !isNearCrossStreetOrJunction(mx, mz, yaw)) {
-                pushHighwayArrow(mx + perpX * 3.8, mz + perpZ * 3.8, yaw, 1);
-                pushHighwayArrow(mx + perpX * 9.2, mz + perpZ * 9.2, yaw, 1);
-                pushHighwayArrow(mx - perpX * 3.8, mz - perpZ * 3.8, yaw, -1);
-                pushHighwayArrow(mx - perpX * 9.2, mz - perpZ * 9.2, yaw, -1);
               }
             }
           }
@@ -1744,27 +1730,27 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   } = buildKhulnaMediansAndBollards();
 
   const highwayWhiteMat = new THREE.MeshStandardMaterial({
-    color: 0xf4f6f9,
-    roughness: 0.56,
-    metalness: 0.02,
+    color: 0xd9dde3,
+    roughness: 0.78,
+    metalness: 0.0,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
   const highwayYellowMat = new THREE.MeshStandardMaterial({
-    color: 0xfacc15,
-    roughness: 0.54,
-    metalness: 0.02,
+    color: 0xe6be28,
+    roughness: 0.74,
+    metalness: 0.0,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
   const highwayStudMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: 0xffe6b3,
-    emissiveIntensity: 0.72,
-    roughness: 0.24,
-    metalness: 0.45,
+    color: 0xd8dce0,
+    emissive: 0x000000,
+    emissiveIntensity: 0.0,
+    roughness: 0.55,
+    metalness: 0.1,
   });
 
   // Instance ultra-realistic 3D Blender Brick Median (taller/wider, no steel borders) + Outer Shoulder Grass Strips (no steel guardrails!)
@@ -2065,8 +2051,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
   function setNightFactor(nightFactor = 0) {
     const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
-    medianLampHeadMat.emissiveIntensity = 0.50 + nf * 3.10;
-    highwayStudMat.emissiveIntensity = 0.72 + nf * 2.25;
+    medianLampHeadMat.emissiveIntensity = 0.12 + nf * 1.40;
+    highwayStudMat.emissiveIntensity = 0.0;
   }
 
   function setEnvironmentMap(envTex = null) {

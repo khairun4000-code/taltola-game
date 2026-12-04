@@ -958,7 +958,7 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
   }
 
   function setNightFactor(nightFactor = 0) {
-    assets.lampGlowMat.emissiveIntensity = 0.28 + nightFactor * 2.6;
+    assets.lampGlowMat.emissiveIntensity = 0.10 + nightFactor * 1.25;
   }
 
   function setVisible(visible) {
