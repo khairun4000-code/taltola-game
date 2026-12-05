@@ -8867,6 +8867,6 @@ function animate() {
 renderer.setAnimationLoop(animate);
 initialize().catch((error) => {
   initFailed = true;
-  console.error(error);
+  console.error(error?.stack || error);
   loadingStatus.textContent = `The scene could not be initialized: ${error?.message || error}`;
 });

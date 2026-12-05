@@ -781,6 +781,13 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     basinGeo.computeVertexNormals();
     basinMat = landMat.clone();
     basinMat.vertexColors = true;
+    // Material.clone() JSON-serializes userData, turning Texture refs into plain objects; restore real Texture refs
+    if (landMat.userData?.pbrNormalMap?.isTexture) {
+      basinMat.userData.pbrNormalMap = landMat.userData.pbrNormalMap;
+    }
+    if (landMat.userData?.pbrRoughnessMap?.isTexture) {
+      basinMat.userData.pbrRoughnessMap = landMat.userData.pbrRoughnessMap;
+    }
     applyRainWetSurfaceShader(landMat, { darkScale: 0.54, puddleBias: 0.10, maxSpecularWet: 0.055, cacheTag: 'soil' });
     applyRainWetSurfaceShader(basinMat, { darkScale: 0.52, puddleBias: 0.12, maxSpecularWet: 0.055, cacheTag: 'basin' });
     const basinMesh = new THREE.Mesh(basinGeo, basinMat);
@@ -1029,9 +1036,9 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     const maxA = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
     const nextAniso = isLow ? 1 : (qualityMode === 'medium' ? Math.min(4, maxA) : (qualityMode === 'high' ? Math.min(8, maxA) : Math.min(16, maxA)));
     for (const mat of [landMat, basinMat, grassMat, pitchMat]) {
-      if (!mat || !mat.userData?.pbrNormalMap) continue;
+      if (!mat || !mat.userData?.pbrNormalMap?.isTexture) continue;
       const wantNorm = isLow ? null : mat.userData.pbrNormalMap;
-      const wantRough = (isLow || qualityMode === 'medium') ? null : mat.userData.pbrRoughnessMap;
+      const wantRough = (isLow || qualityMode === 'medium' || !mat.userData.pbrRoughnessMap?.isTexture) ? null : mat.userData.pbrRoughnessMap;
       if (mat.normalMap !== wantNorm || mat.roughnessMap !== wantRough) {
         mat.normalMap = wantNorm;
         mat.roughnessMap = wantRough;

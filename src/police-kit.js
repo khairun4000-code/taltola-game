@@ -1214,18 +1214,19 @@ export function createBangladeshPoliceKit({
     strobeTargets.push({ dome: gMat, core: gCore, phase: 0, colorHex: 0xff1e2d });
   }
   if (kitSpec.dashBeacon) {
-    const dashHit = raycastSurfacePoint(allBodyTargets, toWorldPt(0, 1.32, 0.70), toWorldDir(0, -1, 0), toWorldPt(0, 1.01, 0.70)).applyMatrix4(invBody);
+    const beaconZ = isSedan ? 0.76 : 0.70;
+    const dashHit = raycastSurfacePoint(allBodyTargets, toWorldPt(0, 1.32, beaconZ), toWorldDir(0, -1, 0), toWorldPt(0, 1.01, beaconZ)).applyMatrix4(invBody);
     const beaconY = THREE.MathUtils.clamp(dashHit.y, 0.94, 1.06);
     const baseMat = new THREE.MeshStandardMaterial({ color: 0x11151d, metalness: 0.5, roughness: 0.45 });
     const dMat = new THREE.MeshPhysicalMaterial({ color: 0xdc2626, emissive: 0xff1e28, emissiveIntensity: 0.45, roughness: 0.08, clearcoat: 1.0, transparent: true, opacity: 0.88 });
-    const dBase = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.066, 0.024, 18), baseMat);
-    dBase.position.set(0.0, beaconY + 0.012, 0.70);
-    const dPod = new THREE.Mesh(new THREE.SphereGeometry(0.050, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65), dMat);
-    dPod.position.set(0.0, beaconY + 0.024, 0.70);
-    const dCore = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), new THREE.MeshBasicMaterial({ color: 0xff4242 }));
-    dCore.position.set(0.0, beaconY + 0.039, 0.70);
+    const dBase = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 0.018, 18), baseMat);
+    dBase.position.set(0.0, beaconY + 0.009, beaconZ);
+    const dPod = new THREE.Mesh(new THREE.SphereGeometry(0.038, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65), dMat);
+    dPod.position.set(0.0, beaconY + 0.018, beaconZ);
+    const dCore = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), new THREE.MeshBasicMaterial({ color: 0xff4242 }));
+    dCore.position.set(0.0, beaconY + 0.030, beaconZ);
     kitGrp.add(dBase, dPod, dCore);
-    wirePoliceStrobeFlasher(dPod, '#ff1828', 0, 0.09, 0.07, 0.09);
+    wirePoliceStrobeFlasher(dPod, '#ff1828', 0, 0.07, 0.055, 0.07);
     strobeTargets.push({ dome: dMat, core: dCore, phase: 0, colorHex: 0xff1e2d });
   }
 
@@ -1516,36 +1517,44 @@ function buildMdtAndSirenUnit(pos, unitLabel, yaw = 0) {
   grp.position.set(pos[0], pos[1], pos[2]);
   grp.rotation.y = yaw;
 
-  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x161a22, roughness: 0.42, metalness: 0.72 });
-  const chromeBtn = new THREE.MeshStandardMaterial({ color: 0xd1d8e0, roughness: 0.22, metalness: 0.88 });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x151921, roughness: 0.40, metalness: 0.72 });
+  const brushedAlloy = new THREE.MeshStandardMaterial({ color: 0xb8c2cf, roughness: 0.24, metalness: 0.86 });
   const mdtTex = makeMdtScreenTexture(unitLabel);
 
-  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.018, 0.13, 10), darkMetal);
-  stalk.position.set(0, -0.06, 0.03);
-  stalk.rotation.x = 0.22;
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.155, 0.022), darkMetal);
-  frame.rotation.x = 0.20;
+  // Compact passenger-side tactical console pedestal tucked cleanly below screen (never pokes through screen!)
+  const baseFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.030, 0.014, 12), darkMetal);
+  baseFlange.position.set(0, -0.096, 0.012);
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.012, 0.076, 10), brushedAlloy);
+  stalk.position.set(0, -0.056, 0.015);
+  stalk.rotation.x = 0.14;
+
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.158, 0.104, 0.014), darkMetal);
+  frame.position.set(0, 0, 0);
+  frame.rotation.x = 0.18;
   const screen = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.215, 0.134),
+    new THREE.PlaneGeometry(0.144, 0.090),
     new THREE.MeshBasicMaterial({ map: mdtTex }),
   );
-  screen.position.set(0, 0, -0.012);
+  screen.position.set(0, 0, -0.0082);
   screen.rotation.y = Math.PI;
   frame.add(screen);
 
-  const sirenBox = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.044, 0.11), darkMetal);
-  sirenBox.position.set(0, -0.115, -0.02);
-  const redBtn = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.017, 0.012), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-  redBtn.position.set(0.052, -0.113, -0.078);
-  const blueBtn = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.017, 0.012), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
-  blueBtn.position.set(-0.052, -0.113, -0.078);
-  const amberBtn = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.015, 0.012), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
-  amberBtn.position.set(0, -0.113, -0.078);
-  const micKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.016, 8), chromeBtn);
+  // Low-profile siren/lightbar controller bar tucked cleanly under screen bezel
+  const sirenBox = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.026, 0.056), darkMetal);
+  sirenBox.position.set(0, -0.068, -0.008);
+  const keyMatRed = new THREE.MeshStandardMaterial({ color: 0xb91c1c, emissive: 0x991b1b, emissiveIntensity: 0.45, roughness: 0.35 });
+  const keyMatAmber = new THREE.MeshStandardMaterial({ color: 0xb45309, emissive: 0x92400e, emissiveIntensity: 0.40, roughness: 0.35 });
+  const keyMatBlue = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, emissive: 0x1e40af, emissiveIntensity: 0.45, roughness: 0.35 });
+  for (const [bx, mat] of [[-0.032, keyMatBlue], [0, keyMatAmber], [0.032, keyMatRed]]) {
+    const key = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.009, 0.006), mat);
+    key.position.set(bx, -0.067, -0.038);
+    grp.add(key);
+  }
+  const micKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.010, 8), brushedAlloy);
   micKnob.rotation.x = Math.PI * 0.5;
-  micKnob.position.set(-0.024, -0.113, -0.080);
+  micKnob.position.set(-0.050, -0.067, -0.039);
 
-  grp.add(stalk, frame, sirenBox, redBtn, blueBtn, amberBtn, micKnob);
+  grp.add(baseFlange, stalk, frame, sirenBox, micKnob);
   return grp;
 }
 
@@ -1633,7 +1642,7 @@ export function attachBangladeshPoliceHardware(baseCfgId, {
   };
 
   if (baseCfgId === 'bd_police_escort_suv') {
-    policeExtras.add(buildMdtAndSirenUnit([0.04, 1.12, 0.45], 'UNIT-01 ESCORT', -0.18));
+    policeExtras.add(buildMdtAndSirenUnit([0.21, 0.99, 0.45], 'UNIT-01 ESCORT', -0.32));
     addWhip(0.76, 1.88, -1.94);
   } else if (baseCfgId === 'bd_police_white_suv') {
     bodyTiltGroup.updateMatrixWorld(true);
@@ -1646,10 +1655,10 @@ export function attachBangladeshPoliceHardware(baseCfgId, {
       if (m && (m.transparent || /glass|window|mirror/i.test(m.name || ''))) return;
       mdtTargets.push(ch);
     });
-    let mdtZ = 0.28;
+    let mdtZ = 0.36;
     if (mdtTargets.length) {
       const rc = new THREE.Raycaster(
-        new THREE.Vector3(0.22, 1.04, 0.08).applyMatrix4(bodyTiltGroup.matrixWorld),
+        new THREE.Vector3(0.22, 0.96, 0.08).applyMatrix4(bodyTiltGroup.matrixWorld),
         new THREE.Vector3(0, 0, 1).transformDirection(bodyTiltGroup.matrixWorld).normalize(),
         0.05,
         0.85,
@@ -1657,15 +1666,15 @@ export function attachBangladeshPoliceHardware(baseCfgId, {
       const hits = rc.intersectObjects(mdtTargets, false);
       if (hits.length) {
         const hl = hits[0].point.clone().applyMatrix4(invMdtB);
-        mdtZ = THREE.MathUtils.clamp(hl.z - 0.085, 0.20, 0.42);
+        mdtZ = THREE.MathUtils.clamp(hl.z - 0.075, 0.24, 0.42);
       }
     }
-    policeExtras.add(buildMdtAndSirenUnit([0.24, 1.02, Math.max(0.34, mdtZ)], 'UNIT-02 WHITE', -0.26));
+    policeExtras.add(buildMdtAndSirenUnit([0.22, 0.90, mdtZ], 'UNIT-02 WHITE', -0.32));
     addWhip(-0.72, 1.82, -1.84);
   } else if (baseCfgId === 'bd_police_prado_vip') {
-    policeExtras.add(buildMdtAndSirenUnit([0.02, 1.18, 0.42], 'VIP-01 PRADO', 0.12));
+    policeExtras.add(buildMdtAndSirenUnit([-0.22, 1.06, 0.42], 'VIP-01 PRADO', 0.30));
   } else if (baseCfgId === 'bd_police_camry_vip') {
-    policeExtras.add(buildMdtAndSirenUnit([-0.24, 1.00, 0.44], 'VIP-02 SEDAN', 0.22));
+    policeExtras.add(buildMdtAndSirenUnit([-0.21, 0.87, 0.40], 'VIP-02 SEDAN', 0.30));
   }
 
   return { policeExtras, policeKitApi };
