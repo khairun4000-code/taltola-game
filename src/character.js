@@ -822,6 +822,10 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     model.name = 'BangladeshiPlayerRig';
     modelHolder.add(model);
 
+    const isPoliceChar = /^police/i.test(options.id || '');
+    const isTripoHero = options.id === 'kurta_blue' || isPoliceChar;
+    const isPoliceAlt = isPoliceChar && options.id !== 'police';
+
     model.traverse((obj) => {
       if (!obj.isMesh) return;
       obj.frustumCulled = false;
@@ -843,8 +847,6 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       // DoubleSide keeps open-hem panjabi & lashes solid; FrontSide shadowSide prevents thin fingers/hands from self-shadowing black!
       srcMat.side = (isTeeth || isTongue || isEyeBall) ? THREE.FrontSide : THREE.DoubleSide;
       srcMat.shadowSide = THREE.FrontSide;
-      const isTripoHero = options.id === 'kurta_blue' || options.id === 'police' || options.id === 'police_partner' || options.id === 'police_inspector' || options.id === 'police_sergeant';
-      const isPoliceAlt = options.id === 'police_partner' || options.id === 'police_inspector' || options.id === 'police_sergeant';
       const isHeadMat = matName.includes('head') || matName.includes('face') || matName.includes('skin_head');
       const isKurtaBodyMat = isTripoHero && !isHeadMat && !isAlphaDetail && !isEyelash && !isEyeBall && !isInnerMouth && !isTeeth && !isTongue;
       if (isTripoHero && 'metalness' in srcMat) {
@@ -1076,7 +1078,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         if (side === 'Left') {
           leftHandLocalBasisInv.copy(basisM).transpose();
           hasLeftHandBasis = true;
-          if (leftHand && (options.id === 'police_partner' || options.id === 'police_inspector' || options.id === 'police_sergeant')) {
+          if (leftHand && isPoliceAlt) {
             root.updateMatrixWorld(true);
             const lScale = new THREE.Vector3();
             leftHand.getWorldScale(lScale);
@@ -2704,6 +2706,8 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   let tabletScreenMat = null;
   let trafficBatonGroup = null;
   let batonGlowMat = null;
+  let flashlightGroup = null;
+  let flashlightLensMat = null;
   let customPoseClock = 0;
   const _cuffWristL = new THREE.Vector3();
   const _cuffWristR = new THREE.Vector3();
@@ -2945,6 +2949,47 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     return trafficBatonGroup;
   }
 
+  function ensurePoliceFlashlightProp() {
+    if (flashlightGroup) return flashlightGroup;
+    const g = new THREE.Group();
+    g.name = 'PoliceTacticalFlashlight';
+    g.visible = false;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.42, metalness: 0.65 });
+    const ringMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.85 });
+    flashlightLensMat = new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      emissive: 0xbae6fd,
+      emissiveIntensity: 1.65,
+      roughness: 0.12,
+    });
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.014, 0.16, 12), bodyMat);
+    shaft.rotation.x = Math.PI * 0.5;
+    g.add(shaft);
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.017, 0.042, 14), bodyMat);
+    bezel.rotation.x = Math.PI * 0.5;
+    bezel.position.set(0, 0, 0.092);
+    g.add(bezel);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0235, 0.0235, 0.008, 14), ringMat);
+    collar.rotation.x = Math.PI * 0.5;
+    collar.position.set(0, 0, 0.078);
+    g.add(collar);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.006, 14), flashlightLensMat);
+    lens.rotation.x = Math.PI * 0.5;
+    lens.position.set(0, 0, 0.114);
+    g.add(lens);
+
+    g.position.set(0.005, 0.032, -0.026);
+    g.rotation.set(0.08, Math.PI, -0.04);
+    if (phonePalmFrame) {
+      phonePalmFrame.add(g);
+    } else if (rightHand) {
+      rightHand.add(g);
+    }
+    flashlightGroup = g;
+    return flashlightGroup;
+  }
+
   const _cuffRestL = new THREE.Vector3();
   const _cuffRestR = new THREE.Vector3();
   const _cuffBeltPos = new THREE.Vector3();
@@ -2956,6 +3001,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const srGroup = ensureSpeedRadarProp();
     const tabGroup = ensureAnprTabletProp();
     const tbGroup = ensureTrafficBatonProp();
+    const flGroup = ensurePoliceFlashlightProp();
     if (!customPose || !root.visible || !state.loaded) {
       hcGroup.visible = false;
       wtGroup.visible = false;
@@ -2963,6 +3009,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       srGroup.visible = false;
       tabGroup.visible = false;
       tbGroup.visible = false;
+      flGroup.visible = false;
       customPoseClock = 0;
       return;
     }
@@ -2977,11 +3024,13 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const wantsRadar = customPose === 'radar_scan';
     const wantsTablet = customPose === 'radar_scan' || customPose === 'tablet_verify';
     const wantsBaton = customPose === 'baton_direct' || customPose === 'sergeant_command';
+    const wantsFlashlight = customPose === 'flashlight_sweep';
     wtGroup.visible = wantsRadio;
     cbGroup.visible = customPose === 'plate_inspect';
     srGroup.visible = wantsRadar;
     tabGroup.visible = wantsTablet;
     tbGroup.visible = wantsBaton;
+    flGroup.visible = wantsFlashlight;
     if (wantsRadio && walkieLedMat) {
       const rxPulse = (Math.sin(customPoseClock * 6.5) > 0.25) ? 2.2 : 0.35;
       walkieLedMat.emissive.setHex(customPose === 'perimeter_guard' ? 0xf59e0b : 0x22c55e);
@@ -2997,6 +3046,45 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       batonGlowMat.emissiveIntensity = customPose === 'baton_direct'
         ? (1.3 + Math.sin(customPoseClock * 7.5) * 0.65)
         : 0.95;
+    }
+    if (wantsFlashlight && flashlightLensMat) {
+      flashlightLensMat.emissiveIntensity = 1.35 + Math.sin(customPoseClock * 3.0) * 0.45;
+    }
+
+    if (customPose === 'flashlight_sweep') {
+      hcGroup.visible = false;
+      if (spine2Bone && hipsBone && rightArm && rightForeArm && rightHand) {
+        const sweep = Math.sin(customPoseClock * 1.45) * 0.22;
+        applyWorldBoneDelta(neckBone, restNeckQ, h, 0.04, sweep * 0.45, 0);
+        applyWorldBoneDelta(headBone, restHeadQ, h, 0.06, sweep * 0.55, 0);
+        root.updateMatrixWorld(true);
+
+        spine2Bone.getWorldPosition(_cuffChest);
+        ikTarget.copy(_cuffChest)
+          .addScaledVector(ikFwd, 0.42)
+          .addScaledVector(ikRight, -0.14 + sweep * 0.35);
+        ikTarget.y -= 0.04;
+        ikPole.copy(_cuffChest)
+          .addScaledVector(ikFwd, 0.04)
+          .addScaledVector(ikRight, -0.44);
+        ikPole.y -= 0.16;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, ikTarget, ikPole, true);
+
+        if (leftArm && leftForeArm && leftHand && horizSpeed <= 0.18) {
+          hipsBone.getWorldPosition(_cuffHips);
+          ikTarget.copy(_cuffHips)
+            .addScaledVector(ikFwd, 0.04)
+            .addScaledVector(ikRight, 0.24);
+          ikTarget.y -= 0.01;
+          ikPole.copy(_cuffChest)
+            .addScaledVector(ikFwd, -0.12)
+            .addScaledVector(ikRight, 0.38);
+          ikPole.y -= 0.18;
+          solveTwoBoneIK(leftArm, leftForeArm, leftHand, ikTarget, ikPole);
+        }
+        applyClenchedFingersOnly();
+      }
+      return;
     }
 
     if (customPose === 'baton_direct' || customPose === 'sergeant_command') {
