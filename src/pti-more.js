@@ -4,6 +4,7 @@ import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { decorateCorridorPole, addBigNetaWallPoster } from './khulna-street-props.js';
 import { buildCNGAuto, buildEasybike } from './khulna-vehicles.js';
+import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
 
 /**
  * PTI MORE & AHSAN AHMED ROAD DISTRICT — FULL ENTERABLE EDITION
@@ -23,7 +24,7 @@ import { buildCNGAuto, buildEasybike } from './khulna-vehicles.js';
  */
 
 export const PTI_MORE_CENTER = { x: -304.0, z: -120.0 };
-const FOOTPATH_H = 0.24; // Noticeably raised, walkable red-brick footpath height
+const FOOTPATH_H = 0.27; // Unified citywide Circuit House interlocking hex-paver footpath height
 
 function seeded(seed = 2305) {
   let s = seed >>> 0;
@@ -317,7 +318,8 @@ function createPtiBank(m) {
   const redWhiteCurbTex = makeCurbStripeTexture('#dc2626', '#f8fafc');
   redWhiteCurbTex.repeat.set(6, 1);
 
-  const redBrickTex = makeRedBrickFootpathTexture(819);
+  const redBrickTex = createHexPaverSidewalkTex(8);
+  redBrickTex.repeat.set(2.0, 2.0);
   const redBrickFootpathMat = new THREE.MeshStandardMaterial({ map: redBrickTex, roughness: 0.84, metalness: 0.02 });
   attachDerivedPBRMaps(redBrickFootpathMat, redBrickTex, { strength: 2.3, roughBase: 0.84, normalScale: 0.68 });
 
@@ -980,43 +982,7 @@ function buildPtiJunctionAndFootpaths(staticG, dynamicG, bank, phys) {
   jDisc.receiveShadow = true;
   staticG.add(jDisc);
 
-  // Central PTI More Roundabout Island (-307.2, -48.0, radius 3.05m) — 100% SOLID!
-  const IX = -307.2;
-  const IZ = -48.0;
-  phys.addCircle(IX, IZ, 3.15, 7.5);
-
-  cylinder(staticG, 3.05, 3.18, 0.30, [IX, 0.22, IZ], bank.curbYellowBlack, 24);
-  cylinder(staticG, 2.75, 2.86, 0.38, [IX, 0.28, IZ], bank.marbleWhite, 24);
-  cylinder(staticG, 2.35, 2.45, 0.46, [IX, 0.33, IZ], bank.grassTurf, 20);
-
-  cylinder(staticG, 0.85, 1.05, 0.85, [IX, 0.87, IZ], bank.ptiTerracotta, 8);
-  cylinder(staticG, 0.55, 0.72, 1.45, [IX, 1.92, IZ], bank.marbleWhite, 8);
-  cylinder(staticG, 0.18, 0.24, 3.85, [IX, 4.52, IZ], bank.steelDark, 10);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
-    const gx = IX + Math.cos(a) * 0.88;
-    const gz = IZ + Math.sin(a) * 0.88;
-    rodBetween(staticG, [IX, 6.02, IZ], [gx, 6.29, gz], 0.04, bank.steelDark, 6);
-    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), bank.lampGlow);
-    globe.position.set(gx, 6.45, gz);
-    dynamicG.add(globe);
-  }
-  const topFinial = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), bank.goldMetal);
-  topFinial.position.set(IX, 6.62, IZ);
-  staticG.add(topFinial);
-
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    cylinder(staticG, 0.045, 0.055, 0.72, [IX + Math.cos(a) * 2.68, 0.73, IZ + Math.sin(a) * 2.68], bank.steelDark, 6);
-    if (i % 2 === 0) {
-      box(
-        staticG,
-        [0.48, 0.34, 0.48],
-        [IX + Math.cos(a) * 1.65, 0.63, IZ + Math.sin(a) * 1.65],
-        i % 4 === 0 ? bank.flowerRed : bank.flowerGold,
-      );
-    }
-  }
+  // Clean, open PTI More asphalt intersection center — zero central island or obstacles in the middle of the road!
 
   // Clean, Non-Overlapping Bangladeshi Pitch-Asphalt Road Arms (y = 0.052m, cleanly bridging outside city roads to the 16.8m junction circle!)
   const kjaSePts = [[-252.0, 16.0], [-284.0, -22.0], [-298.5, -36.5]];
@@ -1884,9 +1850,7 @@ export function buildPtiMoreDistrict(parent, m) {
   // 5) PTI Jaam E Masjid & Masjid Complex
   buildPtiJameMasjid(staticG, dynamicG, bank, phys);
 
-  // 6) KMP Traffic Police Box + Standing Animated 3D KMP Traffic Police Officer at PTI More corner
-  buildPtiPoliceBox(staticG, dynamicG, bank, phys, -306.8, -59.0);
-  const trafficOfficer = buildStandingTrafficPolice(dynamicG, bank, phys, -304.2, -55.8, 0.58);
+  // (Removed fake static traffic police mannequin & mid-junction police box at PTI More so the intersection is completely clear)
 
   const nwAngle = Math.atan2(-372.0 - -321.0, -82.0 - -52.0);
   const seAngle = Math.atan2(-298.5 - -252.0, -36.5 - 16.0);
@@ -2380,14 +2344,13 @@ export function buildPtiMoreDistrict(parent, m) {
   staticG.add(schoolEasy);
   phys.addOBB(-296.0, -124.0, 1.4, 2.7, Math.PI + 0.04, 1.8);
 
-  // Merge static geometry and static signboards/lit windows (preserving animated gates, lanterns & traffic officer!)
+  // Merge static geometry and static signboards/lit windows (preserving animated gates & lanterns)
   mergeStaticMeshes(staticG);
   const ptiDynSkip = new Set([
     ptiGate.leftLeaf,
     ptiGate.rightLeaf,
     sjGate.leftLeaf,
     sjGate.rightLeaf,
-    trafficOfficer.officer,
     ...chineseLanterns.map((l) => l.mesh),
   ]);
   mergeStaticMeshes(dynamicG, { skipPredicate: (o) => ptiDynSkip.has(o) });
@@ -2454,14 +2417,6 @@ export function buildPtiMoreDistrict(parent, m) {
         sjGate.rightLeaf.rotation.y = -sjGateRatio * (Math.PI * 0.46);
         phys.setGateRatios(ptiGateRatio, sjGateRatio);
       }
-
-      const wave = Math.sin(time * 2.4);
-      trafficOfficer.rightArm.rotation.x = -0.85 + wave * 0.32;
-      trafficOfficer.rightArm.rotation.z = -0.25 + Math.sin(time * 1.2) * 0.16;
-      trafficOfficer.rightForearm.rotation.x = -0.35 + Math.cos(time * 2.4) * 0.28;
-      trafficOfficer.leftArm.rotation.x = -0.38 + Math.sin(time * 0.8) * 0.18;
-      trafficOfficer.head.rotation.y = Math.sin(time * 0.7) * 0.42;
-      trafficOfficer.torso.position.y = 1.02 + Math.sin(time * 2.0) * 0.008;
 
       for (let i = 0; i < chineseLanterns.length; i++) {
         const l = chineseLanterns[i];

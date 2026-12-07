@@ -48,6 +48,18 @@
       <div class="wanted-badge" id="wanted-badge">POLICE CHASE · কেএমপি টহল</div>
     </div>
     <div id="police-checkpoint-banner" class="police-checkpoint-banner hidden" role="status"></div>
+    <div id="police-doc-check" class="police-doc-check hidden" role="dialog" aria-label="Police Document Check">
+      <div class="pdc-header">
+        <span class="pdc-badge">👮 KMP চেকপোস্ট · কাগজ চেকিং</span>
+        <strong id="pdc-timer" class="pdc-timer">10s</strong>
+      </div>
+      <div class="pdc-timer-track"><div id="pdc-timer-fill" class="pdc-timer-fill"></div></div>
+      <div id="pdc-plate-status" class="pdc-plate-status">খুলনা মেট্রো নাম্বার প্লেট যাচাই করা হচ্ছে...</div>
+      <div class="pdc-actions">
+        <button id="pdc-show-papers-btn" type="button" class="pdc-btn">📄 কাগজ দেখাও [E]</button>
+      </div>
+      <small id="pdc-hint" class="pdc-hint">১০ সেকেন্ডের মধ্যে খুলনা মেট্রো কাগজ না দেখালে মামলা ও গাড়ি/বাইক জব্দ হবে</small>
+    </div>
     <div id="gta-cheat-toast" class="gta-cheat-toast hidden" role="status"></div>
     <div id="corner-fps" class="corner-fps" aria-live="off"><span class="fps-dot"></span><span id="corner-fps-val">-- FPS</span></div>
 
@@ -254,7 +266,7 @@
         <!-- TAB 1: MAP -->
         <div id="pause-tab-map" class="gta-tab-panel city-map-body" data-pause-panel="map">
           <div class="city-map-canvas-wrap">
-            <canvas id="city-map-canvas" width="760" height="720"></canvas>
+            <canvas id="city-map-canvas" width="960" height="606"></canvas>
             <div class="city-map-bottom-bar">
               <p class="city-map-hint">CLICK MAP = SET BLUE GPS ROUTE · FAST TRAVEL = SELECT LANDMARK ON RIGHT</p>
               <button id="map-clear-gps-btn" class="city-map-clear-gps-btn hidden" type="button" title="Clear GPS Destination">✕ CLEAR GPS</button>
@@ -285,13 +297,39 @@
             <div class="gta-setting-card">
               <div class="gta-setting-head">
                 <strong>Time of Day [N]</strong>
-                <small>Switch live atmospheric sky and city lighting</small>
+                <small>Auto 10m GTA-style day-night cycle or pick a fixed time</small>
               </div>
               <div class="gta-pill-group" id="gta-time-group">
+                <button type="button" class="gta-pill" data-gta-time="auto">🔄 Auto (10m Cycle)</button>
                 <button type="button" class="gta-pill" data-gta-time="daylight">🌤️ BSN Daylight</button>
                 <button type="button" class="gta-pill" data-gta-time="golden">☀️ Golden Hour</button>
                 <button type="button" class="gta-pill" data-gta-time="sunset">🌇 Sunset</button>
                 <button type="button" class="gta-pill" data-gta-time="night">🌙 Night</button>
+              </div>
+            </div>
+
+            <div class="gta-setting-card">
+              <div class="gta-setting-head">
+                <strong>Sky, Clouds &amp; Rain</strong>
+                <small>Manual weather selection (or enable Auto Weather to change naturally)</small>
+              </div>
+              <div class="gta-pill-group" id="gta-weather-group">
+                <button type="button" class="gta-pill" data-gta-weather="white_clouds">⛅ White Clouds</button>
+                <button type="button" class="gta-pill" data-gta-weather="blue">☀️ Blue Sky</button>
+                <button type="button" class="gta-pill" data-gta-weather="dark_clouds">🌩️ Dark Clouds</button>
+                <button type="button" class="gta-pill" data-gta-weather="rain">🌧️ Monsoon Rain</button>
+                <button type="button" class="gta-pill" data-gta-weather="auto">🌦️ Auto Weather</button>
+              </div>
+            </div>
+
+            <div class="gta-setting-card">
+              <div class="gta-setting-head">
+                <strong>Rainfall Toggle (বৃষ্টি অন / অফ)</strong>
+                <small>Works even in Auto Weather — OFF keeps soil &amp; roads dry</small>
+              </div>
+              <div class="gta-pill-group" id="gta-rain-group">
+                <button type="button" class="gta-pill" data-gta-rain="off">☀️ Rain OFF</button>
+                <button type="button" class="gta-pill" data-gta-rain="on">🌧️ Rain ON</button>
               </div>
             </div>
 
@@ -644,9 +682,9 @@
           </div>
           <div class="phone-app-grid">
             <button type="button" class="phone-app-tile tile-dial" data-phone-app="dial">
-              <span class="tile-icon">📞</span>
-              <b>DIAL PAD</b>
-              <small>Vehicle Cheats</small>
+              <span class="tile-icon">🚗</span>
+              <b>VEHICLES</b>
+              <small>Phone Garage &amp; Codes</small>
             </button>
             <button type="button" class="phone-app-tile tile-tp" data-phone-app="teleport">
               <span class="tile-icon">📍</span>
@@ -675,24 +713,30 @@
         </div>
 
         <div id="phone-dial" class="phone-screen hidden">
-          <div id="phone-dial-display" class="phone-dial-display">—</div>
-          <div id="phone-dial-status" class="phone-dial-status">Dial a cheat code and press Call</div>
-          <div class="phone-keypad">
-            <button type="button" class="dial-key" data-dial-key="1">1</button>
-            <button type="button" class="dial-key" data-dial-key="2">2</button>
-            <button type="button" class="dial-key" data-dial-key="3">3</button>
-            <button type="button" class="dial-key" data-dial-key="4">4</button>
-            <button type="button" class="dial-key" data-dial-key="5">5</button>
-            <button type="button" class="dial-key" data-dial-key="6">6</button>
-            <button type="button" class="dial-key" data-dial-key="7">7</button>
-            <button type="button" class="dial-key" data-dial-key="8">8</button>
-            <button type="button" class="dial-key" data-dial-key="9">9</button>
-            <button type="button" class="dial-key" data-dial-key="*">*</button>
-            <button type="button" class="dial-key" data-dial-key="0">0</button>
-            <button type="button" class="dial-key" data-dial-key="BACK">⌫</button>
-            <button type="button" class="dial-key dial-call" data-dial-key="CALL">📞 CALL (SPAWN)</button>
+          <div style="display:flex;gap:5px;margin-bottom:6px;">
+            <button id="phone-tab-garage" type="button" class="selfie-expr-btn active" style="flex:1;padding:5px 4px;font-size:10px;">🚗 সব গাড়ি ও বাইক</button>
+            <button id="phone-tab-keypad" type="button" class="selfie-expr-btn" style="flex:0.75;padding:5px 4px;font-size:10px;">⌨️ কোড ডায়াল</button>
           </div>
-          <div class="phone-cheat-header">VEHICLE CHEAT CODES (TAP TO SPAWN)</div>
+          <div id="phone-dial-pad-wrap" class="hidden">
+            <div id="phone-dial-display" class="phone-dial-display">—</div>
+            <div id="phone-dial-status" class="phone-dial-status">ডায়াল কোড বা নিচের গাড়িতে ট্যাপ করো</div>
+            <div class="phone-keypad">
+              <button type="button" class="dial-key" data-dial-key="1">1</button>
+              <button type="button" class="dial-key" data-dial-key="2">2</button>
+              <button type="button" class="dial-key" data-dial-key="3">3</button>
+              <button type="button" class="dial-key" data-dial-key="4">4</button>
+              <button type="button" class="dial-key" data-dial-key="5">5</button>
+              <button type="button" class="dial-key" data-dial-key="6">6</button>
+              <button type="button" class="dial-key" data-dial-key="7">7</button>
+              <button type="button" class="dial-key" data-dial-key="8">8</button>
+              <button type="button" class="dial-key" data-dial-key="9">9</button>
+              <button type="button" class="dial-key" data-dial-key="*">*</button>
+              <button type="button" class="dial-key" data-dial-key="0">0</button>
+              <button type="button" class="dial-key" data-dial-key="BACK">⌫</button>
+              <button type="button" class="dial-key dial-call" data-dial-key="CALL">📞 CALL (SPAWN)</button>
+            </div>
+          </div>
+          <div class="phone-cheat-header">PHONE VEHICLE GARAGE (TAP TO SPAWN)</div>
           <div id="phone-cheat-list" class="phone-cheat-list"></div>
         </div>
 
@@ -883,6 +927,7 @@
           </div>
 
           <button type="button" id="garage-plate-open-kb-btn" class="garage-plate-kb-trigger">⌨️ নাম্বার প্লেটে নিজে লিখুন (কিবোর্ড অন করুন)</button>
+          <button type="button" id="garage-plate-khulna-btn" class="garage-plate-kb-trigger" style="margin-top:5px;background:rgba(16,185,129,0.18);border-color:rgba(52,211,153,0.45);color:#a7f3d0;">🪪 খুলনা মেট্রো নাম্বার বসাও (পুলিশ পাস)</button>
 
           <div class="garage-plate-lang-bar" id="garage-plate-lang-row">
             <span class="garage-sub-label" style="margin:0;">ভাষা / ফন্ট:</span>
@@ -923,7 +968,7 @@
 
           <div id="garage-bike-plate-setup" class="garage-bike-plate-setup hidden">
             <div class="garage-sub-label" style="display:flex;justify-content:space-between;align-items:center;">
-              <span>🏍️ PLATE SIZE &amp; TAIL-TIDY (সাইজ ও সেটআপ)</span>
+              <span id="garage-plate-setup-title">🪧 PLATE SIZE, TILT &amp; DEPTH (সাইজ ও পজিশন)</span>
               <button type="button" id="garage-bike-setup-reset" class="garage-mini-link">Reset Auto</button>
             </div>
             <div id="garage-bike-plate-badge" class="garage-bike-mount-note">স্টক মাডগার্ড সেটআপ চালু আছে</div>

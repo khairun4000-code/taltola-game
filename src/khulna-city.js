@@ -16,6 +16,7 @@ import {
   attachDerivedPBRMaps,
   createRupshaRiverShader,
   upgradeWetAsphaltMaterial,
+  applyRainWetSurfaceShader,
 } from './aaa-shaders.js';
 import { subdivideWaterPolygonGeometry } from './hyper-water.js';
 
@@ -481,8 +482,8 @@ function buildMergedRoadGeometry(roadList, tierPredicate, yHeight, extraWidth = 
     if (x >= -370 && x <= -256 && z >= -228 && z <= 12) return true;
     // 2) Connected Royal More <-> PTI More <-> Kaborkhana More Khan Jahan Ali Road corridor (ZERO Z-fighting!)
     if (roadName === 'Khan Jahan Ali Road' && x >= -652 && x <= 52 && z >= -262 && z <= 150) return true;
-    // 3) Kaborkhana More junction & Haji Mohsin / Tutpara / Babu Khan immediate mouths
-    if (x >= -56 && x <= 4 && z >= 90 && z <= 120) return true;
+    // 3) Kaborkhana More 3-way T-junction & Haji Mohsin / Tutpara / Babu Khan immediate mouths
+    if (x >= -58 && x <= 18 && z >= 82 && z <= 128) return true;
     if (x >= -202 && x <= -172 && z >= 76 && z <= 104) return true;
     // 4) Taltola Hospital Cross Rd outside Taltola House (zero Z-fighting with compacted Taltola street)
     if (
@@ -741,6 +742,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
   landMesh.receiveShadow = true;
   group.add(landMesh);
 
+  let basinMat = null;
   // Tessellated lower agricultural terrain (jomi) + grassy highway embankments along Zero Point <-> Rupsha Bridge
   {
     const bw = EXPRESSWAY_BASIN.maxX - EXPRESSWAY_BASIN.minX;
@@ -777,8 +779,17 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     }
     basinGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     basinGeo.computeVertexNormals();
-    const basinMat = landMat.clone();
+    basinMat = landMat.clone();
     basinMat.vertexColors = true;
+    // Material.clone() JSON-serializes userData, turning Texture refs into plain objects; restore real Texture refs
+    if (landMat.userData?.pbrNormalMap?.isTexture) {
+      basinMat.userData.pbrNormalMap = landMat.userData.pbrNormalMap;
+    }
+    if (landMat.userData?.pbrRoughnessMap?.isTexture) {
+      basinMat.userData.pbrRoughnessMap = landMat.userData.pbrRoughnessMap;
+    }
+    applyRainWetSurfaceShader(landMat, { darkScale: 0.54, puddleBias: 0.10, maxSpecularWet: 0.055, cacheTag: 'soil' });
+    applyRainWetSurfaceShader(basinMat, { darkScale: 0.52, puddleBias: 0.12, maxSpecularWet: 0.055, cacheTag: 'basin' });
     const basinMesh = new THREE.Mesh(basinGeo, basinMat);
     basinMesh.receiveShadow = true;
     group.add(basinMesh);
@@ -833,6 +844,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     polygonOffsetUnits: 2,
   });
   attachDerivedPBRMaps(grassMat, tex.grassTex, { strength: 1.6, roughBase: 0.95, normalScale: 0.38 });
+  applyRainWetSurfaceShader(grassMat, { darkScale: 0.62, puddleBias: 0.06, maxSpecularWet: 0.07, cacheTag: 'grass' });
   const pitchMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: tex.pitchTex,
@@ -841,6 +853,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     envMapIntensity: 0.16,
   });
   attachDerivedPBRMaps(pitchMat, tex.pitchTex, { strength: 1.5, roughBase: 0.93, normalScale: 0.32 });
+  applyRainWetSurfaceShader(pitchMat, { darkScale: 0.62, puddleBias: 0.05, maxSpecularWet: 0.08, cacheTag: 'pitch' });
   const grassGeos = [];
   const pitchGeos = [];
   for (const gr of worldData.greens) {
@@ -932,9 +945,11 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
   // Initialize around Taltola House cleanly on frame 0
   refreshActiveChunks(TALTOLA_HOUSE_OFFSET.x, TALTOLA_HOUSE_OFFSET.z, 'high');
 
-  function applyCityCollisions(pos, radius, footY = 0) {
+  function applyCityCollisions(pos, radius, footY = 0, isVehicle = false, isTwoWheeler = false) {
     clampToKhulnaBounds(pos, worldData.meta.bounds);
     cityBuildings.applyBuildingCollisions(pos, radius, footY);
+    cityRoads.applyMedianCollisions?.(pos, radius, footY, isVehicle);
+    cityRoads.applyCurbCollisions?.(pos, radius, footY, isVehicle, isTwoWheeler);
   }
 
   let cachedRoadCellKey = '';
@@ -972,7 +987,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     if (x > 1045 && z > 720 && z < 820) district = 'KHAN JAHAN ALI (RUPSHA) BRIDGE';
     else if (x < -1040 && z > 660) district = 'ZERO POINT · KHULNA BYPASS';
     else if (z > 680 && x >= -1040 && x <= 1045) district = 'RUPSHA BRICK-MEDIAN EXPRESSWAY';
-    else if (x < -1020 && z >= 340 && z <= 660) district = 'KHULNA UNIVERSITY · VARSITY GATE';
+    else if (x < -1020 && z >= 390 && z <= 610) district = 'KHULNA UNIVERSITY · VARSITY GATE';
     else if (x < -940 && z >= 90 && z < 340) district = 'GOLLAMARI MORE · SHER-E-BANGLA RD';
     else if (x < -1000 && z < -420 && z >= -700) district = 'SONADANGA BUS TERMINAL · M.A. BARI RD';
     else if (x > 920) district = 'RUPSHA GHAT & STRAND RD';
@@ -1020,10 +1035,10 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     }
     const maxA = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
     const nextAniso = isLow ? 1 : (qualityMode === 'medium' ? Math.min(4, maxA) : (qualityMode === 'high' ? Math.min(8, maxA) : Math.min(16, maxA)));
-    for (const mat of [landMat, grassMat, pitchMat]) {
-      if (!mat || !mat.userData?.pbrNormalMap) continue;
+    for (const mat of [landMat, basinMat, grassMat, pitchMat]) {
+      if (!mat || !mat.userData?.pbrNormalMap?.isTexture) continue;
       const wantNorm = isLow ? null : mat.userData.pbrNormalMap;
-      const wantRough = (isLow || qualityMode === 'medium') ? null : mat.userData.pbrRoughnessMap;
+      const wantRough = (isLow || qualityMode === 'medium' || !mat.userData.pbrRoughnessMap?.isTexture) ? null : mat.userData.pbrRoughnessMap;
       if (mat.normalMap !== wantNorm || mat.roughnessMap !== wantRough) {
         mat.normalMap = wantNorm;
         mat.roughnessMap = wantRough;
@@ -1036,6 +1051,24 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
         t.needsUpdate = true;
       }
     }
+  }
+
+  let curCityWetness = 0.0;
+  function setWetness(wetness = 0.0) {
+    const w = Math.max(0, Math.min(1, wetness || 0));
+    if (Math.abs(w - curCityWetness) < 0.008 && (w > 0 && curCityWetness > 0 || w === curCityWetness)) return;
+    curCityWetness = w;
+    landMat.roughness = 0.98 - w * 0.72;
+    landMat.envMapIntensity = 0.16 + w * 1.05;
+    if (basinMat) {
+      basinMat.roughness = 0.98 - w * 0.74;
+      basinMat.envMapIntensity = 0.16 + w * 1.08;
+    }
+    grassMat.roughness = 0.96 - w * 0.62;
+    grassMat.envMapIntensity = 0.16 + w * 0.88;
+    pitchMat.roughness = 0.94 - w * 0.60;
+    pitchMat.envMapIntensity = 0.16 + w * 0.88;
+    cityRoads.setWetness?.(w);
   }
 
   for (const child of group.children) {
@@ -1068,7 +1101,14 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     findNearestRoadAndDistrict,
     animateWater,
     setNightFactor,
+    setWetness,
     setEnvironmentMap(envTex) {
+      for (const tm of [landMat, basinMat, grassMat, pitchMat]) {
+        if (tm && tm.envMap !== (envTex || null)) {
+          tm.envMap = envTex || null;
+          tm.needsUpdate = true;
+        }
+      }
       cityBuildings.setEnvironmentMap?.(envTex);
       cityRoads.setEnvironmentMap?.(envTex);
     },

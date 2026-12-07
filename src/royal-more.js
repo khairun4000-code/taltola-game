@@ -6,6 +6,7 @@ import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { buildHotelRoyalWorld } from './hotel-royal-world.js';
 import { buildHotelCastleSalamWorld } from './hotel-castle-salam.js';
 import { createTripoFoliageBatcher } from './tripo-median-foliage.js';
+import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
 
 /**
  * ROYAL MORE / CHINGRI CHATTAR (খুলনা রয়্যালের মোড় · চিংড়ি চত্বর)
@@ -2474,7 +2475,7 @@ function addSidewalkAlongPolyline(staticG, bank, phys, pts, roadHalfW, sideSign,
   curbMat = bank.curbBlackYellow,
   addRailing = false,
 } = {}) {
-  const walkH = 0.16;
+  const walkH = 0.25;
   const offset = roadHalfW + walkWidth * 0.5 + 0.10;
   const curbOffset = roadHalfW + 0.12;
 

@@ -7,6 +7,7 @@ import { decorateCorridorPole, addBigNetaWallPoster } from './khulna-street-prop
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
 import { buildKhanJahanAliBridge, sampleBridgeDeckY } from './khan-jahan-ali-bridge.js';
 import { buildEastRupshaVillage } from './east-rupsha-village.js';
+import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
 
 function seeded(seed = 7731) {
   let s = seed >>> 0;
@@ -713,7 +714,8 @@ function createCorridorBank() {
   const pitchJunctionMat = mkPitchMat('plain', -3);
   pitchJunctionMat.map.repeat.set(3.5, 3.5);
 
-  const redBrickFootpathTex = makeRedBrickFootpathTexture(819);
+  const redBrickFootpathTex = createHexPaverSidewalkTex(8);
+  redBrickFootpathTex.repeat.set(2.0, 2.0);
   const redBrickFootpathMat = new THREE.MeshStandardMaterial({ map: redBrickFootpathTex, roughness: 0.84, metalness: 0.02, envMapIntensity: 0.45 });
   attachDerivedPBRMaps(redBrickFootpathMat, redBrickFootpathTex, { size: 512, strength: 2.6, roughBase: 0.84, normalScale: 0.76 });
 
@@ -1006,16 +1008,17 @@ function buildHajiMohsinCorridor(staticG, dynamicG, bank, m, helpers, treesG = s
     }
   }
 
-  // Seamless continuous Red-Brick Sidewalks North (-38..-140) & South (+38..+140)
+  // Seamless continuous Red-Brick Sidewalks North (-38..-140) & South (+38..+82, ending well clear of Kaborkhana More & Zebra!)
+  const southSwPts = [[0, 37], [-4.5, 52.4], [-7.5, 74.0]];
   for (const side of [-1, 1]) {
     const northSw = northRoadPts.map(([x, z]) => [x + side * 2.88, z]);
-    const southSw = southRoadPts.map(([x, z]) => [x + side * 2.88, z]);
-    buildPavedSegmentRoad(staticG, northSw, 1.45, 0.065, m.brick, 2.2);
-    buildPavedSegmentRoad(staticG, southSw, 1.45, 0.065, m.brick, 2.2);
+    const southSw = southSwPts.map(([x, z]) => [x + side * 2.88, z]);
+    buildPavedSegmentRoad(staticG, northSw, 1.45, 0.145, m.brick, 2.2);
+    buildPavedSegmentRoad(staticG, southSw, 1.45, 0.145, m.brick, 2.2);
   }
 
   // East sidewalk connecting z = -38.5 .. +7.35 seamlessly into existing hero East sidewalk (z = 7.35+)
-  addBox(staticG, [1.45, 0.14, 46.2], [2.75, 0.02, -15.6], m.brick, { uvScale: 2.2 });
+  addBox(staticG, [1.45, 0.25, 46.2], [2.75, 0.125, -15.6], m.brick, { uvScale: 2.2 });
 
   // 4) Continuous Electric Poles, Transformers, Streetlamps & Overhead Wire Bundles (z = -128..+128)
   const eastWires = [];
@@ -1436,10 +1439,10 @@ function buildTaltolaNeighborhoodCorridor(staticG, dynamicG, bank, m, helpers, t
     addBox(staticG, [0.56, 0.09, 1.1], [ox - 2.36, -0.018, oz + zOff], m.concrete);
   }
 
-  // Red-brick footpaths outside the open drains (East leaves gate opening at z=971..979)
-  addBox(staticG, [1.05, 0.10, 35.5], [ox + 3.22, 0.01, oz - 21.25], m.brick, { uvScale: 2.2 });
-  addBox(staticG, [1.05, 0.10, 35.5], [ox + 3.22, 0.01, oz + 21.25], m.brick, { uvScale: 2.2 });
-  addBox(staticG, [1.35, 0.10, 74.0], [ox - 3.35, 0.01, oz], m.brick, { uvScale: 2.2 });
+  // Unified hex-paver footpaths outside the open drains (East leaves gate opening at z=971..979)
+  addBox(staticG, [1.05, 0.10, 35.5], [ox + 3.22, 0.01, oz - 21.25], bank.redBrickFootpath, { uvScale: 2.2 });
+  addBox(staticG, [1.05, 0.10, 35.5], [ox + 3.22, 0.01, oz + 21.25], bank.redBrickFootpath, { uvScale: 2.2 });
+  addBox(staticG, [1.35, 0.10, 74.0], [ox - 3.35, 0.01, oz], bank.redBrickFootpath, { uvScale: 2.2 });
 
   // Green tropical roadside verges, tea-garden lawn & shaded compound plots (stops clear of Bhai Bhai Garage at oz+10.7..21.3)
   addBox(staticG, [9.2, 0.08, 17.25], [ox - 9.0, 0.015, oz + 1.575], m.grass, { castShadow: false, uvScale: 2.6 });
@@ -1798,9 +1801,9 @@ function buildAltapoleLaneCorridor(staticG, dynamicG, bank, m, helpers, treesG =
       }
       const len = Math.hypot(x1 - x0, z1 - z0) + 0.45;
       const yaw = Math.atan2(x1 - x0, z1 - z0);
-      addBox(staticG, [1.75, 0.26, len], [(x0 + x1) * 0.5, 0.13, (z0 + z1) * 0.5], m.brick, { rotY: yaw, uvScale: 2.0 });
+      addBox(staticG, [1.75, 0.22, len], [(x0 + x1) * 0.5, 0.11, (z0 + z1) * 0.5], bank.redBrickFootpath, { rotY: yaw, uvScale: 2.0 });
       const curbOff = -side * 0.86;
-      addBox(staticG, [0.16, 0.28, len], [(x0 + x1) * 0.5 + curbOff, 0.14, (z0 + z1) * 0.5], bank.creamTrim, { rotY: yaw });
+      addBox(staticG, [0.16, 0.235, len], [(x0 + x1) * 0.5 + curbOff, 0.1175, (z0 + z1) * 0.5], bank.creamTrim, { rotY: yaw });
     }
   }
 
@@ -2011,12 +2014,12 @@ function buildAltapoleLaneCorridor(staticG, dynamicG, bank, m, helpers, treesG =
       addBox(staticG, [2.1, 0.004, 1.05], [px, 0.003, alleyZ + ((Math.round(px) % 3) - 1) * 0.55], bank.dampPlinth, { castShadow: false, uvScale: 1.8 });
     }
 
-    // Raised red-brick footpaths & cream curbs along BOTH North (z = -406.3) and South (z = -401.7) edges
+    // Raised hex-paver footpaths & cream curbs along BOTH North (z = -406.3) and South (z = -401.7) edges
     for (const sDir of [-1, 1]) {
       const swZ = alleyZ + sDir * 2.25;
       const curbZ = alleyZ + sDir * 1.64;
-      addBox(staticG, [alleyLen - 1.6, 0.24, 1.28], [alleyCx + 0.9, 0.12, swZ], m.brick, { uvScale: 2.0 });
-      addBox(staticG, [alleyLen - 1.6, 0.26, 0.14], [alleyCx + 0.9, 0.13, curbZ], bank.creamTrim);
+      addBox(staticG, [alleyLen - 1.6, 0.22, 1.28], [alleyCx + 0.9, 0.11, swZ], bank.redBrickFootpath, { uvScale: 2.0 });
+      addBox(staticG, [alleyLen - 1.6, 0.235, 0.14], [alleyCx + 0.9, 0.1175, curbZ], bank.creamTrim);
     }
     // Narrow mossy concrete side drain along North edge
     addBox(staticG, [alleyLen - 1.4, 0.07, 0.34], [alleyCx + 0.8, 0.02, alleyZ - 1.48], drainDarkMat, { castShadow: false });
@@ -2164,7 +2167,58 @@ function buildAltapoleLaneCorridor(staticG, dynamicG, bank, m, helpers, treesG =
  * zero Z-fighting), smooth circular pitch junction pads, red-brick footpaths & cream curbs.
  */
 function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, treesG = staticG) {
-  function buildPitchStyledRoad(pts, roadWidth = 6.2, { withPoles = true, poleSide = 1, poleStep = 38, skipSidewalkZRange = null, skipSidewalkXRange = null } = {}) {
+  const junctionPads = [
+    [-165, -515, 5.4], [-38, -516, 5.2], [109, -521, 5.6], [166, -519, 5.2],
+    [156, -727, 5.4], [105.5, -733.5, 4.4], [-14, -733.5, 4.8], [-14, -938, 5.0],
+    [204, -862, 5.2], [-188, -935, 5.2], [-166, -635, 4.8], [-37, -610, 4.6],
+    [-176, -825, 5.2], [-261, -831, 5.4], [-261, -935, 5.4], [-261, -967, 5.0],
+    [-384, -831, 5.0], [-384, -967, 5.0],
+  ];
+  const stadiumApproachSeg = [[105.5, -733.5], [105.5, -754.0]];
+  const circuitRoadSpecs = [
+    { pts: [[-165, -515], [-110, -518], [-38, -516], [40, -522], [109, -521], [166, -519]], w: 6.8, opts: { withPoles: true, poleSide: -1, poleStep: 36, skipSidewalkXRange: [-96, 138] } },
+    { pts: [[109, -521], [118, -567], [138, -651], [143, -684], [156, -727], [166, -760], [184, -814], [204, -862]], w: 7.4, opts: { withPoles: true, poleSide: 1, poleStep: 36, skipSidewalkZRange: [-730, -520] } },
+    { pts: [[156, -727], [142, -733.5], [105.5, -733.5], [60, -733.5], [16, -733.5], [-14, -733.5]], w: 5.2, opts: { withPoles: true, poleSide: -1, poleStep: 36 } },
+    { pts: [[-38, -516], [-27, -551], [-37, -610], [-24, -652], [-14, -695], [-14, -733.5], [-14, -834], [-14, -938]], w: 6.0, opts: { withPoles: true, poleSide: -1, poleStep: 38, skipSidewalkZRange: [-732, -516] } },
+    { pts: [[204, -862], [196, -915], [155, -940], [78, -942], [-14, -938], [-110, -936], [-188, -935], [-261, -935]], w: 6.2, opts: { withPoles: true, poleSide: -1, poleStep: 38 } },
+    { pts: [[-188, -935], [-188, -895], [-176, -825], [-166, -750], [-165, -675], [-166, -600], [-165, -515]], w: 6.2, opts: { withPoles: true, poleSide: 1, poleStep: 38 } },
+    { pts: [[-166, -635], [-118, -616], [-70, -595], [-37, -610]], w: 5.8, opts: { withPoles: true, poleSide: 1, poleStep: 38 } },
+    { pts: [[-384, -831], [-332, -831], [-295, -831], [-261, -831], [-176, -825]], w: 6.6, opts: { withPoles: true, poleSide: 1, poleStep: 38 } },
+    { pts: [[-261, -831], [-261, -885], [-261, -935], [-261, -967]], w: 6.4, opts: { withPoles: true, poleSide: 1, poleStep: 40 } },
+    { pts: [[-384, -967], [-332, -967], [-295, -967], [-261, -967]], w: 6.0, opts: { withPoles: true, poleSide: -1, poleStep: 40 } },
+    { pts: [[-384, -967], [-384, -900], [-384, -831]], w: 6.0, opts: { withPoles: true, poleSide: -1, poleStep: 40 } },
+  ];
+
+  const ptSegDist = (px, pz, ax, az, bx, bz) => {
+    const vx = bx - ax;
+    const vz = bz - az;
+    const l2 = vx * vx + vz * vz;
+    if (l2 < 1e-6) return Math.hypot(px - ax, pz - az);
+    const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / l2));
+    return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
+  };
+
+  const isSidewalkBlocked = (px, pz, selfIdx) => {
+    for (const [jx, jz, jr] of junctionPads) {
+      if (Math.hypot(px - jx, pz - jz) < jr + 0.8) return true;
+    }
+    if (ptSegDist(px, pz, stadiumApproachSeg[0][0], stadiumApproachSeg[0][1], stadiumApproachSeg[1][0], stadiumApproachSeg[1][1]) < 4.5) {
+      return true;
+    }
+    for (let rIdx = 0; rIdx < circuitRoadSpecs.length; rIdx++) {
+      if (rIdx === selfIdx) continue;
+      const other = circuitRoadSpecs[rIdx];
+      const req = other.w * 0.5 + 0.55;
+      for (let k = 0; k < other.pts.length - 1; k++) {
+        if (ptSegDist(px, pz, other.pts[k][0], other.pts[k][1], other.pts[k + 1][0], other.pts[k + 1][1]) < req) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  function buildPitchStyledRoad(selfIdx, pts, roadWidth = 6.2, { withPoles = true, poleSide = 1, poleStep = 38, skipSidewalkZRange = null, skipSidewalkXRange = null } = {}) {
     // 1) Continuous mitered Circuit-Maidan & Bridge-matched dry asphalt carriageway with matched edge & center lane markings!
     const roadRibbonMat = roadWidth >= 6.4 ? bank.pitchMajorRibbon : bank.pitchMidRibbon;
     addPitchRoadAlongPolyline(staticG, pts, roadWidth * 0.5, roadRibbonMat, 0.002, true);
@@ -2183,30 +2237,52 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
       // Right-hand unit normal perpendicular to travel direction
       const nx = dz / segLen;
       const nz = -dx / segLen;
-      const mx = (x0 + x1) * 0.5;
-      const mz = (z0 + z1) * 0.5;
 
-      // Skip procedural 16cm raised brick footpaths where real 3D GLB landmarks (Circuit House, Maidan & Judge Court) provide their own footpaths!
-      const inSkipZone = (
-        (skipSidewalkZRange && mz >= skipSidewalkZRange[0] && mz <= skipSidewalkZRange[1])
-        || (skipSidewalkXRange && mx >= skipSidewalkXRange[0] && mx <= skipSidewalkXRange[1])
-      );
-      if (!inSkipZone) {
-        // 2) Continuous Red-Brick Footpaths + Cream Concrete Curbs on BOTH sides (micro-staggered so joints never Z-fight)
-        const swOffset = roadWidth * 0.5 + 0.78;
-        const curbOffset = roadWidth * 0.5 + 0.08;
-        const segH = 0.14 + (i % 2) * 0.002;
+      const swOffset = roadWidth * 0.5 + 0.78;
+      const curbOffset = roadWidth * 0.5 + 0.08;
+      const subSteps = Math.max(1, Math.ceil(segLen / 1.8));
+      const subLen = segLen / subSteps;
+
+      for (let s = 0; s < subSteps; s++) {
+        const t0 = s / subSteps;
+        const t1 = (s + 1) / subSteps;
+        const tm = (s + 0.5) / subSteps;
+        const mx = x0 + dx * tm;
+        const mz = z0 + dz * tm;
+
+        // Skip procedural raised brick footpaths where GLB landmarks or intersecting roads/junctions sit!
+        const inSkipZone = (
+          (skipSidewalkZRange && mz >= skipSidewalkZRange[0] && mz <= skipSidewalkZRange[1])
+          || (skipSidewalkXRange && mx >= skipSidewalkXRange[0] && mx <= skipSidewalkXRange[1])
+        );
+        if (inSkipZone) continue;
+
+        const segH = 0.27 + ((i + s) % 2) * 0.002;
         for (const side of [-1, 1]) {
+          let blocked = false;
+          for (const tc of [t0, tm, t1]) {
+            const px = x0 + dx * tc;
+            const pz = z0 + dz * tc;
+            for (const testOff of [curbOffset, swOffset, roadWidth * 0.5 + 1.48]) {
+              if (isSidewalkBlocked(px + nx * side * testOff, pz + nz * side * testOff, selfIdx)) {
+                blocked = true;
+                break;
+              }
+            }
+            if (blocked) break;
+          }
+          if (blocked) continue;
+
           addBox(
             staticG,
-            [1.42, segH, segLen + 0.45],
+            [1.42, segH, subLen + 0.16],
             [mx + nx * side * swOffset, segH * 0.5, mz + nz * side * swOffset],
             bank.redBrickFootpath,
             { rotY: yaw, castShadow: false, uvScale: 1.8 }
           );
           addBox(
             staticG,
-            [0.16, segH + 0.02, segLen + 0.48],
+            [0.16, segH + 0.02, subLen + 0.18],
             [mx + nx * side * curbOffset, (segH + 0.02) * 0.5, mz + nz * side * curbOffset],
             bank.creamTrim,
             { rotY: yaw, castShadow: false }
@@ -2214,7 +2290,7 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
         }
       }
 
-      // 3) Utility Poles with LED Cobra Streetlamps along one footpath edge (skipping gate frontages!)
+      // 3) Utility Poles with LED Cobra Streetlamps along one footpath edge (skipping gate frontages & junctions!)
       if (withPoles) {
         let d = accumPole;
         while (d < segLen) {
@@ -2224,6 +2300,7 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
           const poleSkipped = (
             (skipSidewalkZRange && pz >= skipSidewalkZRange[0] && pz <= skipSidewalkZRange[1])
             || (skipSidewalkXRange && px >= skipSidewalkXRange[0] && px <= skipSidewalkXRange[1])
+            || isSidewalkBlocked(px, pz, selfIdx)
           );
           if (!poleSkipped) {
             const armDir = -Math.sign(nx * poleSide || 1);
@@ -2246,139 +2323,16 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
     }
   }
 
-  // 1) South Main Road in front of Circuit House Maidan (Upper Jessore Rd: Shamsur Rahman Rd -> Maidan Main Gate -> Circuit House Rd -> Altapole Ln)
-  buildPitchStyledRoad([
-    [-165, -515],
-    [-110, -518],
-    [-38, -516],
-    [40, -522],
-    [109, -521],
-    [166, -519],
-  ], 6.8, { withPoles: true, poleSide: -1, poleStep: 36, skipSidewalkXRange: [-96, 138] });
-
-  // 2) East Road between Khulna Circuit House / Maidan (West) & Khulna Judge Court (East) (সার্কিট হাউজ রোড)
-  // Skip procedural 16cm double-sidewalks along z = [-730, -520] so characters NEVER sink/pop between road & real 3D GLB footpaths!
-  buildPitchStyledRoad([
-    [109, -521],
-    [118, -567],
-    [138, -651],
-    [143, -684],
-    [156, -727],
-    [166, -760],
-    [184, -814],
-    [204, -862],
-  ], 7.4, { withPoles: true, poleSide: 1, poleStep: 36, skipSidewalkZRange: [-730, -520] });
-
-  // 3) Small Connecting Road right between Circuit House (z=-726) & Khulna District Stadium (z=-741)
-  //    Runs from Circuit House Rd past Stadium Gate No. 1 all the way West to the Stadium West Side Road
-  buildPitchStyledRoad([
-    [156, -727],
-    [142, -733.5],
-    [105.5, -733.5],
-    [60, -733.5],
-    [16, -733.5],
-    [-14, -733.5],
-  ], 5.2, { withPoles: true, poleSide: -1, poleStep: 36 });
+  for (let i = 0; i < circuitRoadSpecs.length; i++) {
+    const spec = circuitRoadSpecs[i];
+    buildPitchStyledRoad(i, spec.pts, spec.w, spec.opts);
+  }
 
   // Short paved approach apron from the small road straight into Stadium Grand Portal Gate No. 1 (105.5, -752)
-  addPitchRoadAlongPolyline(staticG, [[105.5, -733.5], [105.5, -754.0]], 4.2, m.road, 0.002);
-
-  // 4) West Road alongside Circuit House Maidan & wrapping cleanly along the West side of Khulna District Stadium
-  buildPitchStyledRoad([
-    [-38, -516],
-    [-27, -551],
-    [-37, -610],
-    [-24, -652],
-    [-14, -695],
-    [-14, -733.5],
-    [-14, -834],
-    [-14, -938],
-  ], 6.0, { withPoles: true, poleSide: -1, poleStep: 38, skipSidewalkZRange: [-732, -516] });
-
-  // 5) North Stadium Perimeter Road (wrapping North of relocated Stadium from Circuit House Rd -> Shaheed Hadis Park East Rd!)
-  buildPitchStyledRoad([
-    [204, -862],
-    [196, -915],
-    [155, -940],
-    [78, -942],
-    [-14, -938],
-    [-110, -936],
-    [-188, -935],
-    [-261, -935],
-  ], 6.2, { withPoles: true, poleSide: -1, poleStep: 38 });
-
-  // 6) West Link Road connecting North Stadium/Hadis corridor down to Shamsur Rahman Rd
-  buildPitchStyledRoad([
-    [-188, -935],
-    [-188, -895],
-    [-176, -825],
-    [-166, -750],
-    [-165, -675],
-    [-166, -600],
-    [-165, -515],
-  ], 6.2, { withPoles: true, poleSide: 1, poleStep: 38 });
-
-  // 7) South-West Link connecting West Link Road directly to Boro Maath West Road
-  buildPitchStyledRoad([
-    [-166, -635],
-    [-118, -616],
-    [-70, -595],
-    [-37, -610],
-  ], 5.8, { withPoles: true, poleSide: 1, poleStep: 38 });
-
-  // 8) Shaheed Hadis Park South Front Road (Main Gate Road -> links straight into West Link Road!)
-  buildPitchStyledRoad([
-    [-384, -831],
-    [-332, -831],
-    [-295, -831],
-    [-261, -831],
-    [-176, -825],
-  ], 6.6, { withPoles: true, poleSide: 1, poleStep: 38 });
-
-  // 9) Shaheed Hadis Park East Front Road (P C Rai Rd running along Hadis Park East fence)
-  buildPitchStyledRoad([
-    [-261, -831],
-    [-261, -885],
-    [-261, -935],
-    [-261, -967],
-  ], 6.4, { withPoles: true, poleSide: 1, poleStep: 40 });
-
-  // 10) Shaheed Hadis Park North Back-Gate Road (running right in front of Hadis Park Back Gate)
-  buildPitchStyledRoad([
-    [-384, -967],
-    [-332, -967],
-    [-295, -967],
-    [-261, -967],
-  ], 6.0, { withPoles: true, poleSide: -1, poleStep: 40 });
-
-  // 11) Shaheed Hadis Park West Perimeter Road (wrapping West side of Hadis Park)
-  buildPitchStyledRoad([
-    [-384, -967],
-    [-384, -900],
-    [-384, -831],
-  ], 6.0, { withPoles: true, poleSide: -1, poleStep: 40 });
+  addPitchRoadAlongPolyline(staticG, stadiumApproachSeg, 4.2, m.road, 0.002);
 
   // Smooth Circular Bangladeshi Pitch Junction Pads at all road mouths & intersections (zero jagged corners / zero Z-fighting!)
-  for (const [jx, jz, jr] of [
-    [-165, -515, 5.4],
-    [-38, -516, 5.2],
-    [109, -521, 5.6],
-    [166, -519, 5.2],
-    [156, -727, 5.4],
-    [105.5, -733.5, 4.4],
-    [-14, -733.5, 4.8],
-    [-14, -938, 5.0],
-    [204, -862, 5.2],
-    [-188, -935, 5.2],
-    [-166, -635, 4.8],
-    [-37, -610, 4.6],
-    [-176, -825, 5.2],
-    [-261, -831, 5.4],
-    [-261, -935, 5.4],
-    [-261, -967, 5.0],
-    [-384, -831, 5.0],
-    [-384, -967, 5.0],
-  ]) {
+  for (const [jx, jz, jr] of junctionPads) {
     addPitchJunctionDisc(staticG, jx, jz, jr, m.road, 0.003);
   }
 

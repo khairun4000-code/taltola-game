@@ -223,6 +223,140 @@ function makeTruckTireTextures() {
   return { map, bumpMap };
 }
 
+function createLiveTruckClusterPainter() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 192;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  let lastSig = '';
+  const draw = (kmh = 0, rpm = 720, gear = 'N') => {
+    const sig = `${Math.round(kmh)}|${Math.round(rpm / 60)}|${gear}`;
+    if (sig === lastSig) return;
+    lastSig = sig;
+    ctx.fillStyle = '#070b13';
+    ctx.fillRect(0, 0, 512, 192);
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(4, 4, 504, 184);
+
+    const drawDial = (cx, cy, r, frac, label, valTxt, color) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 2.25);
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 0.75 + Math.min(1, Math.max(0, frac)) * Math.PI * 1.5);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      const ang = Math.PI * 0.75 + Math.min(1, Math.max(0, frac)) * Math.PI * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(ang) * (r - 10), cy + Math.sin(ang) * (r - 10));
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 22px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(valTxt, cx, cy + 16);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(label, cx, cy + 34);
+    };
+
+    drawDial(98, 98, 60, kmh / 120, 'KM/H', `${Math.round(kmh)}`, '#38bdf8');
+    drawDial(414, 98, 60, rpm / 3000, 'RPM x100', `${Math.round(rpm / 100)}`, '#f97316');
+
+    ctx.fillStyle = '#0c1626';
+    ctx.fillRect(184, 18, 144, 156);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(184, 18, 144, 156);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 34px monospace';
+    ctx.fillText(String(gear || 'N'), 256, 60);
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('TATA LPT 2515 BS', 256, 86);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('AIR F:8.3  R:8.1', 256, 114);
+    ctx.fillText('OIL:4.2B  TMP:84C', 256, 134);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillText('6X4 DIFF LOCK RDY', 256, 156);
+    tex.needsUpdate = true;
+  };
+  draw(0, 720, 'N');
+  return { tex, draw };
+}
+
+function makeTruckInfotainmentTexture() {
+  const c = document.createElement('canvas');
+  c.width = 384;
+  c.height = 224;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 384, 224);
+  g.addColorStop(0, '#09111e');
+  g.addColorStop(1, '#172554');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 384, 224);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(4, 4, 376, 216);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillText('TATA FLEETCONNECT', 20, 36);
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('KHULNA ↔ MONGLA HIGHWAY', 20, 62);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(20, 82, 200, 118);
+  ctx.strokeStyle = '#22c55e';
+  ctx.strokeRect(20, 82, 200, 118);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(36, 180);
+  ctx.quadraticCurveTo(100, 135, 195, 100);
+  ctx.stroke();
+  ctx.fillStyle = '#4ade80';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('CAM / NAV OK', 238, 108);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillText('FUEL: 78%', 238, 138);
+  ctx.fillText('LOAD: 18.4T', 238, 168);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeTruckQuiltSeatTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#3a261a';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = 'rgba(218, 174, 114, 0.35)';
+  ctx.lineWidth = 2;
+  for (let i = -256; i < 512; i += 32) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 256, 256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(i + 256, 0); ctx.lineTo(i, 256); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function makeGaugeClusterTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
@@ -539,10 +673,43 @@ function buildTruckInterior(parent, mats, enableRealLights = true) {
   centerPanel.position.set(0.0, 1.88, 3.61);
   g.add(centerPanel);
 
+  // Illuminated 9-inch Highway Infotainment & Fleet Nav Touchscreen + Mahogany Accent Trim + Slatted Vents
+  const infoMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.16), mats.infoMat);
+  infoMesh.position.set(0.0, 1.94, 3.575);
+  infoMesh.rotation.y = Math.PI;
+  g.add(infoMesh);
+  const dashTrimStrip = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.036, 0.025), mats.brushedSteel);
+  dashTrimStrip.position.set(0, 1.79, 3.59);
+  g.add(dashTrimStrip);
+  for (const vx of [-0.94, -0.34, 0.34, 0.94]) {
+    const vFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.062, 0.024), mats.chrome);
+    vFrame.position.set(vx, 1.94, 3.60);
+    const vCore = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.044, 0.028), mats.floorMat);
+    vCore.position.set(vx, 1.94, 3.595);
+    g.add(vFrame, vCore);
+  }
+  // Windshield & Rear Window Molded Rubber Gasket Trim (cleanly frames Blender-carved openings!)
+  const gasketBottom = new THREE.Mesh(new THREE.BoxGeometry(2.20, 0.045, 0.055), mats.floorMat);
+  gasketBottom.position.set(0, 2.02, 4.13);
+  const gasketTop = new THREE.Mesh(new THREE.BoxGeometry(2.20, 0.045, 0.055), mats.floorMat);
+  gasketTop.position.set(0, 2.64, 4.04);
+  const gasketCenter = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.64, 0.050), mats.floorMat);
+  gasketCenter.position.set(0, 2.33, 4.10);
+  gasketCenter.rotation.x = 0.14;
+  const rearGasket = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.040, 0.050), mats.floorMat);
+  rearGasket.position.set(0, 2.23, 2.22);
+  g.add(gasketBottom, gasketTop, gasketCenter, rearGasket);
+
   const col = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.62, 12), mats.darkMetal);
   col.position.set(-0.58, 1.72, 3.62);
   col.rotation.x = 0.55;
   g.add(col);
+  for (const sx of [-1, 1]) {
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.010, 0.18, 8), mats.darkMetal);
+    stalk.rotation.z = Math.PI / 2 + sx * 0.14;
+    stalk.position.set(-0.58 + sx * 0.12, 1.85, 3.48);
+    g.add(stalk);
+  }
 
   const steeringPivot = new THREE.Group();
   steeringPivot.name = 'Steering_Wheel';
@@ -555,6 +722,9 @@ function buildTruckInterior(parent, mats, enableRealLights = true) {
   const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.04, 16), mats.dashMat);
   wheelHub.rotation.x = Math.PI / 2;
   steeringPivot.add(wheelHub);
+  const hubBadge = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.046, 16), mats.chrome);
+  hubBadge.rotation.x = Math.PI / 2;
+  steeringPivot.add(hubBadge);
   for (const ang of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) {
     const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.20, 0.02), mats.darkMetal);
     spoke.position.set(Math.cos(ang) * 0.10, Math.sin(ang) * 0.10, 0);
@@ -579,10 +749,19 @@ function buildTruckInterior(parent, mats, enableRealLights = true) {
   }
 
   const addSeat = (sx, w) => {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, 0.54), mats.seatLeather);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.54), mats.quiltSeat);
     base.position.set(sx, 1.56, 2.98);
     g.add(base);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(w, 0.68, 0.14), mats.seatLeather);
+    for (const bs of [-1, 1]) {
+      const bol = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.19, 0.54), mats.seatLeather);
+      bol.position.set(sx + bs * (w * 0.5 - 0.02), 1.58, 2.98);
+      g.add(bol);
+      const backBol = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.66, 0.15), mats.seatLeather);
+      backBol.position.set(sx + bs * (w * 0.5 - 0.02), 1.96, 2.75);
+      backBol.rotation.x = -0.12;
+      g.add(backBol);
+    }
+    const back = new THREE.Mesh(new THREE.BoxGeometry(w, 0.68, 0.14), mats.quiltSeat);
     back.position.set(sx, 1.96, 2.74);
     back.rotation.x = -0.12;
     g.add(back);
@@ -974,6 +1153,7 @@ function buildExteriorSteelAndLights(parent, mats, enableRealLights = true) {
     lights.tailGlow = tailGlow;
   }
 
+  lights.stackSmokeEmitter = stackSmokeEmitter;
   return lights;
 }
 
@@ -1063,13 +1243,14 @@ export function loadHighQualityTata2515(assetUrl = './assets/tata_2515.glb', { e
         const seatAccent = new THREE.MeshStandardMaterial({ color: 0x3d2a1e, roughness: 0.68, metalness: 0.04 });
         const roofLiner = new THREE.MeshStandardMaterial({ color: 0x9e9a92, roughness: 0.90, metalness: 0.02 });
         const domeLight = new THREE.MeshStandardMaterial({ color: 0xfff8dc, emissive: 0xffe08a, emissiveIntensity: 1.6 });
-        const gaugeTex = makeGaugeClusterTexture();
-        const gaugeMat = new THREE.MeshStandardMaterial({
-          map: gaugeTex,
-          emissive: 0xffffff,
-          emissiveMap: gaugeTex,
-          emissiveIntensity: 0.95,
-          roughness: 0.18,
+        const gaugePainter = createLiveTruckClusterPainter();
+        const gaugeTex = gaugePainter.tex;
+        const gaugeMat = new THREE.MeshBasicMaterial({ map: gaugeTex });
+        const infoMat = new THREE.MeshBasicMaterial({ map: makeTruckInfotainmentTexture() });
+        const quiltSeat = new THREE.MeshStandardMaterial({
+          map: makeTruckQuiltSeatTexture(),
+          roughness: 0.52,
+          metalness: 0.05,
         });
         const reflectiveTape = new THREE.MeshStandardMaterial({
           map: makeReflectiveTapeTexture(),
@@ -1100,7 +1281,7 @@ export function loadHighQualityTata2515(assetUrl = './assets/tata_2515.glb', { e
         const mats = {
           cabPaint, trailerPaint, chrome, brushedSteel, darkMetal, glass, mirror,
           dashMat, interiorTrim, floorMat, seatLeather, seatAccent, roofLiner,
-          domeLight, gaugeMat, reflectiveTape, tataBadge, tireMat, hubMat,
+          domeLight, gaugeMat, infoMat, quiltSeat, reflectiveTape, tataBadge, tireMat, hubMat,
         };
 
         const rawHolder = new THREE.Group();
@@ -1120,7 +1301,7 @@ export function loadHighQualityTata2515(assetUrl = './assets/tata_2515.glb', { e
             continue;
           }
           const clonedGeo = m.geometry.clone();
-          if (matName === 'material_3' || matName === 'Mat_1') {
+          if (matName === 'material_3') {
             cutDoorOpeningsFromGeometry(clonedGeo);
           }
 
@@ -1214,7 +1395,8 @@ export function loadHighQualityTata2515(assetUrl = './assets/tata_2515.glb', { e
           steeringWheel: steeringPivot,
           domePoint,
           lights,
-          exhaustEmitters: [stackSmokeEmitter],
+          exhaustEmitters: lights.stackSmokeEmitter ? [lights.stackSmokeEmitter] : [],
+          updateCluster: gaugePainter.draw,
           setCabPaint(cabHex, trailerHex) {
             cabPaint.color.set(cabHex);
             if (trailerHex) trailerPaint.color.set(trailerHex);

@@ -14,6 +14,8 @@ import { buildKhulnaJudgeCourt } from './khulna-judge-court.js';
 import { buildKhulnaCircuitHouse } from './khulna-circuit-house.js';
 import { buildKhulnaCircuitHouseMaidan } from './khulna-circuit-house-maidan.js';
 import { buildKhulnaNewMarketAndHubs } from './khulna-new-market.js';
+import { buildKhulnaUniversityDistrict } from './khulna-university.js';
+import { buildGollamariBazarDistrict } from './gollamari-bazar.js';
 
 function makeSignTexture({
   title,
@@ -1583,6 +1585,8 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   const hajiKaborkhana = buildHajiKaborkhanaCorridor(group, m);
   const commerceDistrict = buildCommerceCollegeDistrict(group, m, renderer);
   const newMarketHubs = buildKhulnaNewMarketAndHubs(group, renderer);
+  const khulnaUniversity = buildKhulnaUniversityDistrict(group, m, botanicalFoliage, waterHub, renderer);
+  const gollamariBazar = buildGollamariBazarDistrict(group);
 
   for (const s of slices) {
     mergeStaticMeshes(s.staticG);
@@ -1593,8 +1597,20 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     for (const s of slices) {
       const dx = playerPos.x - s.cx;
       const dz = playerPos.z - s.cz;
-      const want = dx * dx + dz * dz <= s.maxDistSq;
+      const dSq = dx * dx + dz * dz;
+      const want = dSq <= s.maxDistSq;
       if (s.root.visible !== want) s.root.visible = want;
+      if (want) {
+        const wantShadow = dSq <= 125 * 125;
+        if (s._lastShadowState !== wantShadow) {
+          s._lastShadowState = wantShadow;
+          s.root.traverse((o) => {
+            if (!o.isMesh) return;
+            if (o.userData._origCastShadow === undefined) o.userData._origCastShadow = o.castShadow;
+            o.castShadow = wantShadow ? o.userData._origCastShadow : false;
+          });
+        }
+      }
     }
     circuitHouse.syncVisibility(playerPos);
     circuitHouseMaidan.syncVisibility(playerPos);
@@ -1607,6 +1623,8 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     hajiKaborkhana.syncVisibility(playerPos);
     commerceDistrict.syncVisibility(playerPos);
     newMarketHubs.syncVisibility(playerPos);
+    khulnaUniversity.syncVisibility(playerPos);
+    gollamariBazar.syncVisibility(playerPos);
   }
 
   function setQualityMode(q = 'medium', softwareFast = false) {
@@ -1639,6 +1657,8 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     hajiKaborkhana,
     commerceDistrict,
     newMarketHubs,
+    khulnaUniversity,
+    gollamariBazar,
     setQualityMode,
     setEnvironmentMap,
     syncVisibility,
@@ -1681,6 +1701,8 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
         hajiKaborkhana.getGroundHeight?.(pos) ?? 0,
         commerceDistrict.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         newMarketHubs.getGroundHeight?.(pos) ?? 0,
+        khulnaUniversity.getGroundHeight?.(pos) ?? 0,
+        gollamariBazar.getGroundHeight?.(pos) ?? 0,
       );
     },
     applyCollisions(pos, radius, footY = 0, isVehicle = false) {
@@ -1712,6 +1734,8 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       hajiKaborkhana.applyCollisions?.(pos, radius, footY);
       commerceDistrict.applyCollisions?.(pos, radius, footY);
       newMarketHubs.applyCollisions?.(pos, radius, footY);
+      khulnaUniversity.applyCollisions?.(pos, radius, footY);
+      gollamariBazar.applyCollisions?.(pos, radius, footY);
     },
     setNightFactor(nf) {
       circuitHouse.setNightFactor(nf);
@@ -1725,6 +1749,8 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       hajiKaborkhana.setNightFactor(nf);
       commerceDistrict.setNightFactor(nf);
       newMarketHubs.setNightFactor(nf);
+      khulnaUniversity.setNightFactor(nf);
+      gollamariBazar.setNightFactor(nf);
     },
     update(time, playerPos = null, skipSyncVisibility = false) {
       if (playerPos && !skipSyncVisibility) syncVisibility(playerPos);
@@ -1739,6 +1765,8 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       hajiKaborkhana.update(time, playerPos);
       commerceDistrict.update(time, playerPos);
       newMarketHubs.update(time, playerPos);
+      khulnaUniversity.update(time, playerPos);
+      gollamariBazar.update(time, playerPos);
     },
     setVisible(visible) {
       group.visible = visible;

@@ -113,12 +113,21 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
             c: 'hero',
             n: '🌳 Satrasta More (7 Rasta More) · সাতরাস্তা মোড়',
             bn: 'সাতরাস্তা মোড় · কালো বটগাছ ভাস্কর্য ও কেডিএ এভিনিউ',
-            x: -1030.0,
+            x: -920.0,
             z: -292.0,
-            spawnX: -1021.5,
-            spawnZ: -284.8,
-            lookX: -1030.5,
-            lookZ: -292.5,
+            spawnX: -898.0,
+            spawnZ: -292.0,
+            lookX: -920.0,
+            lookZ: -292.0,
+          };
+        }
+        if (lm.id === 'khulna_university') {
+          return {
+            ...lm,
+            c: 'hero',
+            isKu: true,
+            n: '🎓 Khulna University · খুলনা বিশ্ববিদ্যালয়',
+            bn: 'খুলনা বিশ্ববিদ্যালয় · শহীদ মীর মুগ্ধ তোরণ, অদম্য বাংলা ও একাডেমিক ভবন',
           };
         }
         if (lm.id === 'circuit_house') {
@@ -383,8 +392,8 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
   }
 
   // Pre-render static vector base layer of full Khulna map offscreen for instant 120 FPS blitting!
-  const baseW = 760;
-  const baseH = 720;
+  const baseW = 960;
+  const baseH = 606;
   const baseLayer = document.createElement('canvas');
   baseLayer.width = baseW;
   baseLayer.height = baseH;
@@ -475,6 +484,9 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       { col: '#4ade80', w: 2.8, pts: [[0, -337], [-1.2, -396], [-2.8, -458], [-4, -517.5]] },
       { col: '#4ade80', w: 2.8, pts: [[0, -337], [-61.7, -355.4], [-123.7, -375.9], [-180.3, -388.5], [-244, -387.5]] },
       { col: '#4ade80', w: 2.8, pts: [[-188, -286], [-180.3, -388.5], [-174.8, -441.8], [-165, -515]] },
+      // Compact Khulna University Internal Campus Boulevard & Quad Loops
+      { col: '#f87171', w: 2.2, pts: [[-1115, 495], [-1185, 495], [-1315, 495]] },
+      { col: '#fca5a5', w: 1.4, pts: [[-1108, 424], [-1185, 424], [-1328, 424], [-1328, 566], [-1185, 566], [-1185, 424]] },
     ];
     for (const er of extraRoads) {
       bCtx.strokeStyle = er.col;
@@ -488,6 +500,25 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       bCtx.stroke();
     }
 
+    // Visual campus & market compound footprints so New Market & Khulna University read clearly inside the Map!
+    {
+      const [kuX0, kuZ0] = worldToBasePx(-1356, 406);
+      const [kuX1, kuZ1] = worldToBasePx(-1120, 582);
+      bCtx.fillStyle = 'rgba(185, 28, 28, 0.22)';
+      bCtx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
+      bCtx.lineWidth = 1.6;
+      bCtx.fillRect(kuX0, kuZ0, kuX1 - kuX0, kuZ1 - kuZ0);
+      bCtx.strokeRect(kuX0, kuZ0, kuX1 - kuX0, kuZ1 - kuZ0);
+
+      const [nmX0, nmZ0] = worldToBasePx(-942, -1140);
+      const [nmX1, nmZ1] = worldToBasePx(-828, -1024);
+      bCtx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+      bCtx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+      bCtx.lineWidth = 1.6;
+      bCtx.fillRect(nmX0, nmZ0, nmX1 - nmX0, nmZ1 - nmZ0);
+      bCtx.strokeRect(nmX0, nmZ0, nmX1 - nmX0, nmZ1 - nmZ0);
+    }
+
     bCtx.font = 'bold 11px "Manrope", sans-serif';
     bCtx.fillStyle = 'rgba(125, 211, 252, 0.72)';
     const [rx, rz] = worldToBasePx(1235, 320);
@@ -495,16 +526,16 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
 
     bCtx.font = 'bold 10px "Manrope", sans-serif';
     bCtx.fillStyle = 'rgba(253, 224, 71, 0.90)';
-    const [nmx, nmz] = worldToBasePx(-885, -1090);
-    bCtx.fillText('NEW MARKET', nmx - 34, nmz);
+    const [nmx, nmz] = worldToBasePx(-885, -1082);
+    bCtx.fillText('NEW MARKET', nmx - 34, nmz - 18);
     const [sbx, sbz] = worldToBasePx(-855, -745);
     bCtx.fillText('SHIB BARI', sbx - 24, sbz);
     const [sdx, sdz] = worldToBasePx(-1160, -565);
     bCtx.fillText('SONADANGA', sdx - 12, sdz - 10);
     const [glx, glz] = worldToBasePx(-1065, 225);
     bCtx.fillText('GOLLAMARI', glx - 10, glz - 8);
-    const [kux, kuz] = worldToBasePx(-1155, 495);
-    bCtx.fillText('KHULNA UNIV.', kux - 10, kuz - 8);
+    const [kux, kuz] = worldToBasePx(-1238, 495);
+    bCtx.fillText('KHULNA UNIV.', kux - 34, kuz - 24);
     const [zpx, zpz] = worldToBasePx(-1140, 774);
     bCtx.fillText('ZERO POINT', zpx - 10, zpz + 18);
     bCtx.fillStyle = 'rgba(251, 146, 60, 0.92)';
@@ -530,8 +561,12 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
         btn.style.borderColor = '#4ade80';
         btn.style.background = 'rgba(34, 197, 94, 0.24)';
         btn.style.boxShadow = '0 0 12px rgba(74, 222, 128, 0.30)';
+      } else if (lm.isKu) {
+        btn.style.borderColor = '#f87171';
+        btn.style.background = 'rgba(185, 28, 28, 0.26)';
+        btn.style.boxShadow = '0 0 12px rgba(248, 113, 113, 0.32)';
       }
-      const nameColor = lm.isJudgeCourt ? ' style="color:#fde68a"' : (lm.isPti ? ' style="color:#86efac"' : '');
+      const nameColor = lm.isJudgeCourt ? ' style="color:#fde68a"' : (lm.isPti ? ' style="color:#86efac"' : (lm.isKu ? ' style="color:#fecaca"' : ''));
       btn.innerHTML = `
         <span class="lm-name"${nameColor}>${lm.n}</span>
         <small class="lm-meta">${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E · ${distM}m away</small>

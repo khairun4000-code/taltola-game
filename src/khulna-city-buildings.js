@@ -970,12 +970,21 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     if ((x + 978.0) ** 2 + (z + 565.0) ** 2 < (28 + pad) ** 2) return true;
     if ((x - 982.0) ** 2 + (z - 598.0) ** 2 < (28 + pad) ** 2) return true;
     if ((x - 360.0) ** 2 + (z - 732.0) ** 2 < (34 + pad) ** 2) return true;
-    // 9c. Zero Point, Khulna University (Varsity), Gollamari Twin Arch Bridge & Sonadanga Bus Terminal
+    // 9c. Zero Point, Full Khulna University Campus (Varsity), Gollamari Twin Arch Bridge & Sonadanga Bus Terminal
     if ((x + 1140.0) ** 2 + (z - 774.0) ** 2 < (58 + pad) ** 2) return true;
-    if ((x + 1162.0) ** 2 + (z - 495.0) ** 2 < (76 + pad) ** 2) return true;
+    if (x > -1370 - pad && x < -1108 + pad && z > 396 - pad && z < 592 + pad) return true;
     if ((x + 1077.5) ** 2 + (z - 290.0) ** 2 < (48 + pad) ** 2) return true;
     if ((x + 1065.0) ** 2 + (z - 225.0) ** 2 < (52 + pad) ** 2) return true;
     if ((x + 1174.0) ** 2 + (z + 565.0) ** 2 < (76 + pad) ** 2) return true;
+    // 9d. Strict road-corridor protection along 7 Rasta <-> Moylapota <-> Nirala <-> Gollamari (Sher-e-Bangla Rd)
+    const sherSegs = [
+      [-920, -292, -952, -252], [-952, -252, -985, -214], [-1020, -292, -1008, -250], [-1008, -250, -985, -214],
+      [-985, -214, -1006, -142], [-1006, -142, -1025, -52], [-1025, -52, -1042, 52], [-1042, 52, -1054, 142], [-1054, 142, -1065, 225],
+    ];
+    for (let s = 0; s < sherSegs.length; s++) {
+      const [sx0, sz0, sx1, sz1] = sherSegs[s];
+      if (pointToSegDistSq(x, z, sx0, sz0, sx1, sz1) < (11.5 + pad) ** 2) return true;
+    }
     // 10. Rupsha Waterfront, Ferry Ghat & Khan Jahan Ali Bridge (wide clearance across full bridge & climb ramps!)
     if (x > 1038 - pad && z > 520 - pad) return true;
     if (pointToSegDistSq(x, z, 930.0, 758.0, 1810.0, 758.0) < (46.0 + pad) ** 2) return true;
@@ -1294,7 +1303,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     const rad = (qualityMode === 'low' || qualityMode === 'medium') ? 1 : 2;
     const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 235 : (qualityMode === 'high' ? 295 : 355));
     const maxDistSq = maxDist * maxDist;
-    const shadowCullDistSq = (qualityMode === 'low' || activeSoftwareFast) ? 0 : (qualityMode === 'medium' ? 75 * 75 : 105 * 105);
+    const shadowCullDistSq = (qualityMode === 'low' || activeSoftwareFast) ? 0 : (qualityMode === 'medium' ? 62 * 62 : 76 * 76);
 
     const streamKey = `${cx},${cz},${rad},${maxDist}`;
     const shadowBucket = `${Math.floor(playerX / 48)},${Math.floor(playerZ / 48)}`;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   attachDerivedPBRMaps,
   createUnifiedDryAsphaltTexture,
+  applyRainWetSurfaceShader,
 } from './aaa-shaders.js';
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
@@ -79,7 +80,15 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
       // Rich dark Khulna pitch-asphalt base
       let base = 0.215 + (nMacro - 0.5) * 0.034 + (nMid - 0.5) * 0.030 + (grain - 0.5) * 0.044;
 
-      if (mode !== 'apron') {
+      if (mode === 'express4') {
+        // Four darkened rubber tire wear tracks across wider 4 lanes (2 wide forward + narrow brick median + 2 wide backward)
+        let wear = 0;
+        for (const lu of [0.144, 0.360, 0.640, 0.856]) {
+          const dl = (u - lu) / 0.064;
+          wear += Math.exp(-dl * dl);
+        }
+        base -= wear * 0.036;
+      } else if (mode !== 'apron') {
         // Dual darkened rubber tire wear tracks at u = 0.28 and u = 0.72
         const d1 = (u - 0.28) / 0.105;
         const d2 = (u - 0.72) / 0.105;
@@ -94,7 +103,7 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
       if (mode !== 'apron') {
         // Authentic sandy Khulna road-shoulder dust along outer curb gutters
         const edgeD = Math.min(u, 1.0 - u);
-        const dustWidth = mode === 'lane' ? 0.10 : 0.115;
+        const dustWidth = mode === 'lane' ? 0.10 : (mode === 'express4' ? 0.052 : 0.115);
         if (edgeD < dustWidth) {
           const dust = Math.pow((dustWidth - edgeD) / dustWidth, 1.45) * (0.48 + nMacro * 0.34);
           r = r * (1.0 - dust) + 0.56 * dust;
@@ -102,19 +111,36 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
           b = b * (1.0 - dust) + 0.45 * dust;
         }
 
-        // Crisp painted white edge stripes on Major & Mid city streets
-        if (mode === 'major' || mode === 'mid') {
-          const onEdgeLine = Math.abs(u - 0.082) < 0.0085 || Math.abs(u - 0.918) < 0.0085;
+        // Crisp painted white edge stripes on Major, Express4 & Mid city streets
+        if (mode === 'major' || mode === 'mid' || mode === 'express4') {
+          const edgeU = mode === 'express4' ? 0.042 : 0.082;
+          const onEdgeLine = Math.abs(u - edgeU) < 0.0085 || Math.abs(u - (1.0 - edgeU)) < 0.0085;
           if (onEdgeLine) {
-            const pw = 0.78 + (nMid - 0.5) * 0.16;
-            r = r * (1.0 - pw) + 0.89 * pw;
-            g = g * (1.0 - pw) + 0.89 * pw;
-            b = b * (1.0 - pw) + 0.86 * pw;
+            const pw = mode === 'express4' ? 0.92 : (0.78 + (nMid - 0.5) * 0.16);
+            r = r * (1.0 - pw) + 0.94 * pw;
+            g = g * (1.0 - pw) + 0.94 * pw;
+            b = b * (1.0 - pw) + 0.92 * pw;
           }
         }
 
-        // Center lane markings
-        if (mode === 'major') {
+        // Center & 4-lane dashed markings
+        if (mode === 'express4') {
+          // Bold Google-Maps N709 Khulna Bypass 2+2 White Dashed Lane Dividers + Yellow Median Lines
+          const inDash = (v % 0.5) > 0.09 && (v % 0.5) < 0.37;
+          if (inDash && (Math.abs(u - 0.252) < 0.0082 || Math.abs(u - 0.748) < 0.0082)) {
+            const pw = 0.92 + (nMid - 0.5) * 0.10;
+            r = r * (1.0 - pw) + 0.96 * pw;
+            g = g * (1.0 - pw) + 0.96 * pw;
+            b = b * (1.0 - pw) + 0.94 * pw;
+          }
+          // Yellow median shoulder lines hugging the sleek narrow brick wall
+          if (Math.abs(u - 0.464) < 0.0068 || Math.abs(u - 0.536) < 0.0068) {
+            const py = 0.90 + (nMid - 0.5) * 0.10;
+            r = r * (1.0 - py) + 0.95 * py;
+            g = g * (1.0 - py) + 0.76 * py;
+            b = b * (1.0 - py) + 0.14 * py;
+          }
+        } else if (mode === 'major') {
           // Continuous Double-Yellow Highway/Avenue Center Lines (exact Maidan match!)
           const onDoubleYellow = Math.abs(u - 0.486) < 0.0078 || Math.abs(u - 0.514) < 0.0078;
           if (onDoubleYellow) {
@@ -156,7 +182,7 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
  * Generates 1024x1024 Interlocking Diagonal Red / Cream / Grey Hexagonal Sidewalk Pavers
  * matching Khulna Circuit House & Circuit House Maidan (`gen_hex_pavers` in generate_textures.py)!
  */
-function createHexPaverSidewalkTex(maxAniso = 8) {
+export function createHexPaverSidewalkTex(maxAniso = 8) {
   const W = 512;
   const H = 512;
   const c = document.createElement('canvas');
@@ -386,6 +412,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   const envTex = skySystem?.getEnvTexture?.() || null;
 
   // 1. Create Dry Circuit-House-Maidan & Rupsha Bridge Unified Asphalt, Curb, Hex-Paver & Crosswalk Materials
+  const expressTex = createUnifiedDryAsphaltTexture('express4', maxAniso);
   const majorTex = createUnifiedDryAsphaltTexture('major', maxAniso);
   const midTex = createUnifiedDryAsphaltTexture('mid', maxAniso);
   const laneTex = createUnifiedDryAsphaltTexture('lane', maxAniso);
@@ -404,9 +431,11 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       envMapIntensity: 0.24,
     });
     attachDerivedPBRMaps(mat, tex, { strength: 1.9, roughBase: 0.86, normalScale: 0.58 });
+    applyRainWetSurfaceShader(mat, { darkScale: 0.52, puddleBias: 0.14, maxSpecularWet: 0.055, cacheTag: 'asphalt' });
     return mat;
   };
 
+  const roadExpressMat = makeAsphaltMat(expressTex);
   const roadMajorMat = makeAsphaltMat(majorTex);
   const roadMidMat = makeAsphaltMat(midTex);
   const roadLaneMat = makeAsphaltMat(laneTex);
@@ -430,6 +459,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     envMapIntensity: 0.45,
   });
   attachDerivedPBRMaps(hexPaverMat, hexPaverTex, { strength: 2.1, roughBase: 0.80, normalScale: 0.62 });
+  applyRainWetSurfaceShader(hexPaverMat, { darkScale: 0.62, puddleBias: 0.06, maxSpecularWet: 0.075, cacheTag: 'paver' });
 
   const curbStripedMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -535,7 +565,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       const c1x = Math.floor((Math.max(ax, bx) + pad) / cellSize);
       const c0z = Math.floor((Math.min(az, bz) - pad) / cellSize);
       const c1z = Math.floor((Math.max(az, bz) + pad) / cellSize);
-      const seg = { rIdx, ax, az, bx, bz, halfW, tier: r.t };
+      const seg = { rIdx, segIdx: i >> 1, ax, az, bx, bz, halfW, tier: r.t };
       for (let gx = c0x; gx <= c1x; gx++) {
         for (let gz = c0z; gz <= c1z; gz++) {
           const gk = `${gx},${gz}`;
@@ -566,7 +596,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     )) return true; // Commerce College, Pioneer College, Char Rasta More & Babu Khan / South Central Rd custom roads
     if (x >= -370 && x <= -256 && z >= -228 && z <= 12) return true; // PTI More
     if (roadName === 'Khan Jahan Ali Road' && x >= -652 && x <= 52 && z >= -262 && z <= 150) return true;
-    if (x >= -56 && x <= 4 && z >= 90 && z <= 120) return true;
+    if (x >= -58 && x <= 18 && z >= 82 && z <= 128) return true; // Kaborkhana More 3-way T-junction
     if (x >= -202 && x <= -172 && z >= 76 && z <= 104) return true;
     if (
       x >= TALTOLA_HOUSE_OFFSET.x - 16 && x <= TALTOLA_HOUSE_OFFSET.x + 26
@@ -587,11 +617,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     [-180.3, -388.5, -246.0, -387.5, 16.0],
     [-187.0, -286.0, -165.0, -515.0, 18.0],
     [0.0, -337.0, -4.0, -517.5, 16.0],
+    [-716.0, -292.0, -655.0, -254.0, 22.0],
     [-655.0, -254.0, -516.0, -168.0, 22.0],
     [-516.0, -168.0, -384.0, -90.0, 22.0],
+    [-384.0, -90.0, -242.0, 30.0, 22.0],
     [-242.0, 30.0, -182.0, 93.0, 20.0],
     [-182.0, 93.0, -12.0, 107.0, 20.0],
     [-12.0, 107.0, 55.0, 145.0, 20.0],
+    [55.0, 145.0, 172.0, 212.0, 20.0],
   ];
 
   const isInsideCustomSidewalkZone = (x, z) => {
@@ -625,12 +658,12 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if ((x + 855.0) ** 2 + (z + 765.0) ** 2 < 22 * 22) return true; // Shib Bari More Roundabout
     if (x >= -1018 && x <= -746 && z >= -1208 && z <= -966) return true; // Khulna New Market 1:1 District (custom hex sidewalks & curbs!)
     if (x >= -812 && x <= -772 && z >= -504 && z <= -466) return true; // Khulna City Medical College Hospital
-    if ((x + 1077.5) ** 2 + (z - 290.0) ** 2 < 24 * 24) return true; // Gollamari Twin Steel Arch Bridge over Mayur Canal
+    if ((x + 1077.5) ** 2 + (z - 290.0) ** 2 < 26 * 26) return true; // Gollamari Twin Steel Arch Bridge over Mayur Canal
     if ((x + 978) ** 2 + (z + 565) ** 2 < 14 * 14) return true; // BSN Petrol Pump West
     if ((x - 982) ** 2 + (z - 598) ** 2 < 14 * 14) return true; // BSN Petrol Pump East
     if ((x - 360) ** 2 + (z - 732) ** 2 < 16 * 16) return true; // BSN Petrol Pump Expressway
     if ((x + 1140) ** 2 + (z - 774) ** 2 < 24 * 24) return true; // Zero Point Roundabout
-    if ((x + 1162) ** 2 + (z - 495) ** 2 < 26 * 26) return true; // Khulna University Gate Plaza
+    if (x >= -1362 && x <= -1114 && z >= 402 && z <= 586) return true; // Compact Khulna University Campus & Gate Plazas
     if ((x + 1174) ** 2 + (z + 565) ** 2 < 28 * 28) return true; // Sonadanga Bus Terminal
     if (x > 968 && Math.abs(z - 758) < 16) return true; // Rupsha Bridge West Climb Apron
     if (x > 1065) return true;
@@ -644,14 +677,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   };
 
   // Returns true if (px, pz) encroaches on ANY OTHER road's asphalt carriageway (used for clean intersection curb cuts!)
-  const isPointInOtherRoadCarriageway = (px, pz, selfRoadIdx, margin = 0.45) => {
+  const isPointInOtherRoadCarriageway = (px, pz, selfRoadIdx, margin = 0.65, selfSegIdx = -999) => {
     const gx = Math.floor(px / cellSize);
     const gz = Math.floor(pz / cellSize);
     const list = roadSegGrid.get(`${gx},${gz}`);
     if (!list) return false;
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
-      if (s.rIdx === selfRoadIdx) continue;
+      if (s.rIdx === selfRoadIdx && (selfSegIdx < 0 || Math.abs(s.segIdx - selfSegIdx) <= 1)) continue;
       const req = s.halfW + margin;
       if (pointToSegDistSq(px, pz, s.ax, s.az, s.bx, s.bz) < req * req) return true;
     }
@@ -756,6 +789,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     const zebraIdx = [];
     let zBase = 0;
 
+    const zebraZones = [];
+    const junctionDiscs = [];
+
     const pushFlatQuad = (pArr, nArr, uArr, iArr, base, cx, cz, y, w, d, yaw) => {
       const c = Math.cos(yaw);
       const s = Math.sin(yaw);
@@ -785,6 +821,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
       // Smooth circular pitch-asphalt junction apron so crossing centerlines blend cleanly like real Khulna more/junctions!
       const rad = node.maxHalfW * 1.12;
+      junctionDiscs.push({ x: node.x, z: node.z, r: rad + 0.85 });
       const ay = 0.0042;
       const segs = 14;
       const centerIdx = aBase;
@@ -832,6 +869,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             zx - dirX * 2.1, zz - dirZ * 2.1, 0.0055,
             roadW * 0.46, 0.34, yaw
           );
+          zebraZones.push({
+            cx: zx,
+            cz: zz,
+            halfW: roadW * 0.5 + 1.0,
+            halfL: 1.95,
+            cos: perpX,
+            sin: -perpZ,
+          });
         }
       }
     }
@@ -849,15 +894,53 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     return {
       apronGeo: buildBuf(apronPos, apronNorm, apronUv, apronIdx),
       zebraGeo: buildBuf(zebraPos, zebraNorm, zebraUv, zebraIdx),
+      zebraZones,
+      junctionDiscs,
     };
   }
 
-  // 5. Build 3D Raised Black-and-Yellow Striped Curbs + 3D Interlocking Hex-Paver Footpaths + Storm Drains!
-  const FOOTPATH_TOP_Y = 0.14;
-  const CURB_TOP_Y = 0.155;
+  // 5. Build 3D Raised Black-and-Yellow Striped Curbs + 3D Interlocking Hex-Paver Footpaths + Driveway Ramps + Storm Drains!
+  // Slightly raised realistic Bangladeshi KCC footpath height (0.27m) + crisp 0.29m curb!
+  const FOOTPATH_TOP_Y = 0.27;
+  const CURB_TOP_Y = 0.29;
   const CURB_W = 0.20;
 
-  function build3DSidewalksAndCurbs() {
+  const sidewalkRampZones = [];
+  const curbColSegments = [];
+  const curbColGrid = new Map();
+  const curbColCellSize = 24;
+  function registerCurbZone(entry) {
+    if (entry.isRamp) sidewalkRampZones.push(entry);
+    else curbColSegments.push(entry);
+    const gk = `${Math.floor(entry.cx / curbColCellSize)},${Math.floor(entry.cz / curbColCellSize)}`;
+    let arr = curbColGrid.get(gk);
+    if (!arr) {
+      arr = [];
+      curbColGrid.set(gk, arr);
+    }
+    arr.push(entry);
+  }
+
+  function isPointInJunctionOrZebra(px, pz, zebraZones, junctionDiscs) {
+    for (let i = 0; i < junctionDiscs.length; i++) {
+      const jd = junctionDiscs[i];
+      const dx = px - jd.x;
+      const dz = pz - jd.z;
+      if (dx * dx + dz * dz < jd.r * jd.r) return true;
+    }
+    for (let i = 0; i < zebraZones.length; i++) {
+      const zb = zebraZones[i];
+      const dx = px - zb.cx;
+      const dz = pz - zb.cz;
+      if (Math.abs(dx) > zb.halfW + zb.halfL + 1.0 || Math.abs(dz) > zb.halfW + zb.halfL + 1.0) continue;
+      const lx = dx * zb.cos - dz * zb.sin;
+      const lz = dx * zb.sin + dz * zb.cos;
+      if (Math.abs(lx) <= zb.halfW && Math.abs(lz) <= zb.halfL) return true;
+    }
+    return false;
+  }
+
+  function build3DSidewalksAndCurbs(zebraZones, junctionDiscs) {
     const fpPos = [];
     const fpNorm = [];
     const fpUv = [];
@@ -875,6 +958,12 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     const drUv = [];
     const drIdx = [];
     let drBase = 0;
+
+    const rmPos = [];
+    const rmNorm = [];
+    const rmUv = [];
+    const rmIdx = [];
+    let rmBase = 0;
 
     const pushQuad3D = (pArr, nArr, uArr, iArr, base, p0, p1, p2, p3, nx, ny, nz, u0, v0, u1, v1) => {
       pArr.push(
@@ -920,8 +1009,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
           const outX = (-dirZ) * side;
           const outZ = dirX * side;
 
-          // Subdivide into ~6.0m steps so curbs & footpaths stay smooth with 50% fewer triangles
-          const steps = Math.max(1, Math.ceil(segLen / 6.0));
+          const selfSegIdx = i >> 1;
+          // Fine 1.5m step subdivision so curbs & footpaths cut cleanly right at EVERY road junction & zebra crossing!
+          const steps = Math.max(1, Math.ceil(segLen / 1.5));
           const stepLen = segLen / steps;
 
           for (let s = 0; s < steps; s++) {
@@ -931,19 +1021,25 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
             const mx = x0 + dx * tm;
             const mz = z0 + dz * tm;
-            const curbTestX = mx + outX * (roadHalfW + CURB_W * 0.5);
-            const curbTestZ = mz + outZ * (roadHalfW + CURB_W * 0.5);
-            const outerTestX = mx + outX * (roadHalfW + CURB_W + fpWidth * 0.75);
-            const outerTestZ = mz + outZ * (roadHalfW + CURB_W + fpWidth * 0.75);
-
-            if (isInsideCustomSidewalkZone(curbTestX, curbTestZ) || isInsideCustomSidewalkZone(outerTestX, outerTestZ)) {
-              runDist += stepLen;
-              continue;
+            let stepBlocked = false;
+            for (const tc of [t0, tm, t1]) {
+              const cx = x0 + dx * tc;
+              const cz = z0 + dz * tc;
+              for (const offD of [roadHalfW + CURB_W * 0.5, roadHalfW + CURB_W + fpWidth * 0.45, roadHalfW + CURB_W + fpWidth * 0.88]) {
+                const tx = cx + outX * offD;
+                const tz = cz + outZ * offD;
+                if (
+                  isInsideCustomSidewalkZone(tx, tz)
+                  || isPointInOtherRoadCarriageway(tx, tz, rIdx, 0.72, selfSegIdx)
+                  || isPointInJunctionOrZebra(tx, tz, zebraZones, junctionDiscs)
+                ) {
+                  stepBlocked = true;
+                  break;
+                }
+              }
+              if (stepBlocked) break;
             }
-            if (
-              isPointInOtherRoadCarriageway(curbTestX, curbTestZ, rIdx, 0.55)
-              || isPointInOtherRoadCarriageway(outerTestX, outerTestZ, rIdx, 0.35)
-            ) {
+            if (stepBlocked) {
               runDist += stepLen;
               continue;
             }
@@ -973,67 +1069,140 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             const cv0 = runDist / 0.96;
             const cv1 = (runDist + stepLen) / 0.96;
 
-            // Ensure outward CCW winding regardless of side = -1 or +1
-            if (side === 1) {
-              // 1) Curb Top Face
-              cbBase = pushQuad3D(
-                cbPos, cbNorm, cbUv, cbIdx, cbBase,
-                [ci0x, CURB_TOP_Y, ci0z], [co0x, CURB_TOP_Y, co0z],
-                [co1x, CURB_TOP_Y, co1z], [ci1x, CURB_TOP_Y, ci1z],
-                0, 1, 0, 0, cv0, 1, cv1
-              );
-              // 2) Curb Road-Facing Vertical Riser
-              cbBase = pushQuad3D(
-                cbPos, cbNorm, cbUv, cbIdx, cbBase,
-                [ci0x, -0.02, ci0z], [ci0x, CURB_TOP_Y, ci0z],
-                [ci1x, CURB_TOP_Y, ci1z], [ci1x, -0.02, ci1z],
-                -outX, 0, -outZ, 0, cv0, 1, cv1
-              );
-              // 3) Hex-Paver Sidewalk Top Face
-              fpBase = pushQuad3D(
-                fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                [co0x, FOOTPATH_TOP_Y, co0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
-                [fo1x, FOOTPATH_TOP_Y, fo1z], [co1x, FOOTPATH_TOP_Y, co1z],
-                0, 1, 0, 0, runDist * 0.42, fpWidth * 0.42, (runDist + stepLen) * 0.42
-              );
-              // 4) Hex-Paver Outer Skirt (prevents floating gap on outer terrain!)
-              fpBase = pushQuad3D(
-                fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                [fo0x, FOOTPATH_TOP_Y, fo0z], [fo0x, -0.08, fo0z],
-                [fo1x, -0.08, fo1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
-                outX, 0, outZ, 0, runDist * 0.42, 0.12, (runDist + stepLen) * 0.42
-              );
+            // Place sloped shop/house entrance driveway ramps periodically along major & secondary avenues (clear of ends)
+            const isDrivewayRamp = r.t <= 2 && stepLen >= 1.1 && (s % 24 >= 10 && s % 24 <= 12);
+            if (isDrivewayRamp) {
+              const rampDepth = Math.min(fpWidth * 0.72, 1.08);
+              const ri0x = sx0 + outX * (roadHalfW + rampDepth);
+              const ri0z = sz0 + outZ * (roadHalfW + rampDepth);
+              const ri1x = sx1 + outX * (roadHalfW + rampDepth);
+              const ri1z = sz1 + outZ * (roadHalfW + rampDepth);
+              if (side === 1) {
+                rmBase = pushQuad3D(
+                  rmPos, rmNorm, rmUv, rmIdx, rmBase,
+                  [ci0x, 0.004, ci0z], [ri0x, FOOTPATH_TOP_Y, ri0z],
+                  [ri1x, FOOTPATH_TOP_Y, ri1z], [ci1x, 0.004, ci1z],
+                  -outX * 0.2, 0.98, -outZ * 0.2, 0, 0, 1, stepLen * 0.5
+                );
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [ri0x, FOOTPATH_TOP_Y, ri0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
+                  [fo1x, FOOTPATH_TOP_Y, fo1z], [ri1x, FOOTPATH_TOP_Y, ri1z],
+                  0, 1, 0, 0, runDist * 0.42, (fpWidth - rampDepth + CURB_W) * 0.42, (runDist + stepLen) * 0.42
+                );
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [fo0x, FOOTPATH_TOP_Y, fo0z], [fo0x, -0.08, fo0z],
+                  [fo1x, -0.08, fo1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
+                  outX, 0, outZ, 0, runDist * 0.42, 0.12, (runDist + stepLen) * 0.42
+                );
+              } else {
+                rmBase = pushQuad3D(
+                  rmPos, rmNorm, rmUv, rmIdx, rmBase,
+                  [ri0x, FOOTPATH_TOP_Y, ri0z], [ci0x, 0.004, ci0z],
+                  [ci1x, 0.004, ci1z], [ri1x, FOOTPATH_TOP_Y, ri1z],
+                  -outX * 0.2, 0.98, -outZ * 0.2, 0, 0, 1, stepLen * 0.5
+                );
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [fo0x, FOOTPATH_TOP_Y, fo0z], [ri0x, FOOTPATH_TOP_Y, ri0z],
+                  [ri1x, FOOTPATH_TOP_Y, ri1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
+                  0, 1, 0, 0, runDist * 0.42, (fpWidth - rampDepth + CURB_W) * 0.42, (runDist + stepLen) * 0.42
+                );
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [fo1x, FOOTPATH_TOP_Y, fo1z], [fo1x, -0.08, fo1z],
+                  [fo0x, -0.08, fo0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
+                  outX, 0, outZ, 0, (runDist + stepLen) * 0.42, 0.12, runDist * 0.42
+                );
+              }
+              registerCurbZone({
+                isRamp: true,
+                cx: mx + outX * (roadHalfW + rampDepth * 0.5),
+                cz: mz + outZ * (roadHalfW + rampDepth * 0.5),
+                roadEdgeX: mx + outX * roadHalfW,
+                roadEdgeZ: mz + outZ * roadHalfW,
+                dirX,
+                dirZ,
+                outX,
+                outZ,
+                halfL: stepLen * 0.5 + 0.08,
+                rampDepth,
+              });
             } else {
-              // Reversed vertex order for side === -1 so face normals stay +Y / outward!
-              cbBase = pushQuad3D(
-                cbPos, cbNorm, cbUv, cbIdx, cbBase,
-                [co0x, CURB_TOP_Y, co0z], [ci0x, CURB_TOP_Y, ci0z],
-                [ci1x, CURB_TOP_Y, ci1z], [co1x, CURB_TOP_Y, co1z],
-                0, 1, 0, 0, cv0, 1, cv1
-              );
-              cbBase = pushQuad3D(
-                cbPos, cbNorm, cbUv, cbIdx, cbBase,
-                [ci1x, -0.02, ci1z], [ci1x, CURB_TOP_Y, ci1z],
-                [ci0x, CURB_TOP_Y, ci0z], [ci0x, -0.02, ci0z],
-                -outX, 0, -outZ, 0, cv1, 1, cv0
-              );
-              fpBase = pushQuad3D(
-                fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                [fo0x, FOOTPATH_TOP_Y, fo0z], [co0x, FOOTPATH_TOP_Y, co0z],
-                [co1x, FOOTPATH_TOP_Y, co1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
-                0, 1, 0, 0, runDist * 0.42, fpWidth * 0.42, (runDist + stepLen) * 0.42
-              );
-              fpBase = pushQuad3D(
-                fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                [fo1x, FOOTPATH_TOP_Y, fo1z], [fo1x, -0.08, fo1z],
-                [fo0x, -0.08, fo0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
-                outX, 0, outZ, 0, (runDist + stepLen) * 0.42, 0.12, runDist * 0.42
-              );
+              // Ensure outward CCW winding regardless of side = -1 or +1
+              if (side === 1) {
+                // 1) Curb Top Face
+                cbBase = pushQuad3D(
+                  cbPos, cbNorm, cbUv, cbIdx, cbBase,
+                  [ci0x, CURB_TOP_Y, ci0z], [co0x, CURB_TOP_Y, co0z],
+                  [co1x, CURB_TOP_Y, co1z], [ci1x, CURB_TOP_Y, ci1z],
+                  0, 1, 0, 0, cv0, 1, cv1
+                );
+                // 2) Curb Road-Facing Vertical Riser
+                cbBase = pushQuad3D(
+                  cbPos, cbNorm, cbUv, cbIdx, cbBase,
+                  [ci0x, -0.02, ci0z], [ci0x, CURB_TOP_Y, ci0z],
+                  [ci1x, CURB_TOP_Y, ci1z], [ci1x, -0.02, ci1z],
+                  -outX, 0, -outZ, 0, cv0, 1, cv1
+                );
+                // 3) Hex-Paver Sidewalk Top Face
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [co0x, FOOTPATH_TOP_Y, co0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
+                  [fo1x, FOOTPATH_TOP_Y, fo1z], [co1x, FOOTPATH_TOP_Y, co1z],
+                  0, 1, 0, 0, runDist * 0.42, fpWidth * 0.42, (runDist + stepLen) * 0.42
+                );
+                // 4) Hex-Paver Outer Skirt (prevents floating gap on outer terrain!)
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [fo0x, FOOTPATH_TOP_Y, fo0z], [fo0x, -0.08, fo0z],
+                  [fo1x, -0.08, fo1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
+                  outX, 0, outZ, 0, runDist * 0.42, 0.12, (runDist + stepLen) * 0.42
+                );
+              } else {
+                // Reversed vertex order for side === -1 so face normals stay +Y / outward!
+                cbBase = pushQuad3D(
+                  cbPos, cbNorm, cbUv, cbIdx, cbBase,
+                  [co0x, CURB_TOP_Y, co0z], [ci0x, CURB_TOP_Y, ci0z],
+                  [ci1x, CURB_TOP_Y, ci1z], [co1x, CURB_TOP_Y, co1z],
+                  0, 1, 0, 0, cv0, 1, cv1
+                );
+                cbBase = pushQuad3D(
+                  cbPos, cbNorm, cbUv, cbIdx, cbBase,
+                  [ci1x, -0.02, ci1z], [ci1x, CURB_TOP_Y, ci1z],
+                  [ci0x, CURB_TOP_Y, ci0z], [ci0x, -0.02, ci0z],
+                  -outX, 0, -outZ, 0, cv1, 1, cv0
+                );
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [fo0x, FOOTPATH_TOP_Y, fo0z], [co0x, FOOTPATH_TOP_Y, co0z],
+                  [co1x, FOOTPATH_TOP_Y, co1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
+                  0, 1, 0, 0, runDist * 0.42, fpWidth * 0.42, (runDist + stepLen) * 0.42
+                );
+                fpBase = pushQuad3D(
+                  fpPos, fpNorm, fpUv, fpIdx, fpBase,
+                  [fo1x, FOOTPATH_TOP_Y, fo1z], [fo1x, -0.08, fo1z],
+                  [fo0x, -0.08, fo0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
+                  outX, 0, outZ, 0, (runDist + stepLen) * 0.42, 0.12, runDist * 0.42
+                );
+              }
+              registerCurbZone({
+                isRamp: false,
+                cx: mx + outX * (roadHalfW + CURB_W * 0.5),
+                cz: mz + outZ * (roadHalfW + CURB_W * 0.5),
+                dirX,
+                dirZ,
+                outX,
+                outZ,
+                halfL: stepLen * 0.5 + 0.04,
+                halfW: CURB_W * 0.5 + 0.04,
+              });
             }
 
             // Embedded Cast-Iron Storm-Drain Grate every ~16m on major avenues (r.t <= 2)
             drainCounter++;
-            if (r.t <= 2 && fpWidth >= 1.7 && (drainCounter % 5 === 0)) {
+            if (r.t <= 2 && fpWidth >= 1.7 && (drainCounter % 12 === 0)) {
               const gx = mx + outX * (roadHalfW + CURB_W + 0.52);
               const gz = mz + outZ * (roadHalfW + CURB_W + 0.52);
               const hw = 0.32;
@@ -1069,6 +1238,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       footpathGeo: buildBuf(fpPos, fpNorm, fpUv, fpIdx),
       curbGeo: buildBuf(cbPos, cbNorm, cbUv, cbIdx),
       drainGeo: buildBuf(drPos, drNorm, drUv, drIdx),
+      rampGeo: buildBuf(rmPos, rmNorm, rmUv, rmIdx),
     };
   }
 
@@ -1184,6 +1354,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       if ((px + 1065) ** 2 + (pz - 225) ** 2 < 20 * 20) return true; // Gollamari More Roundabout
       if ((px + 1120) ** 2 + (pz + 565) ** 2 < 22 * 22) return true; // Sonadanga Terminal entry
       if ((px - 360) ** 2 + (pz - 766) ** 2 < 18 * 18) return true; // Expressway Petrol Pump opening
+      if (Math.abs(px + 680) < 12 && pz > 745 && pz < 790) return true; // Expressway Mid-West U-Turn opening
       const gx = Math.floor(px / cellSize);
       const gz = Math.floor(pz / cellSize);
       for (let dx = -1; dx <= 1; dx++) {
@@ -1247,7 +1418,61 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     let lampAccum = 0;
     let shrubAccum = 0;
     const expressMedianTransforms = [];
-    const expressGuardTransforms = [];
+    const expressOuterGrassTransforms = [];
+    const expressMedianBoxes = [];
+    const medianColGrid = new Map();
+    const medianCellSize = 32;
+
+    const expWhitePos = [];
+    const expWhiteNorm = [];
+    const expWhiteIdx = [];
+    let ewBase = 0;
+
+    const expYellowPos = [];
+    const expYellowNorm = [];
+    const expYellowIdx = [];
+    let eyBase = 0;
+
+    const expStudPos = [];
+    const expStudNorm = [];
+    const expStudIdx = [];
+    let esBase = 0;
+
+    const pushFlatStripQuad = (pArr, nArr, iArr, base, cx, cz, y, wX, lenZ, yaw) => {
+      const c = Math.cos(yaw);
+      const s = Math.sin(yaw);
+      const hw = wX * 0.5;
+      const hl = lenZ * 0.5;
+      for (const [lx, lz] of [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]]) {
+        pArr.push(cx + lx * c + lz * s, y, cz - lx * s + lz * c);
+        nArr.push(0, 1, 0);
+      }
+      iArr.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      return base + 4;
+    };
+
+    const pushHighwayArrow = (cx, cz, yaw, dirSign = 1) => {
+      const dX = Math.sin(yaw) * dirSign;
+      const dZ = Math.cos(yaw) * dirSign;
+      const pX = Math.cos(yaw) * dirSign;
+      const pZ = -Math.sin(yaw) * dirSign;
+      const y = 0.009;
+      // Arrow shaft
+      ewBase = pushFlatStripQuad(expWhitePos, expWhiteNorm, expWhiteIdx, ewBase, cx - dX * 0.45, cz - dZ * 0.45, y, 0.24, 2.2, yaw);
+      // Arrow head triangle pointing along travel direction
+      const tipX = cx + dX * 1.45;
+      const tipZ = cz + dZ * 1.45;
+      const bX = cx + dX * 0.45;
+      const bZ = cz + dZ * 0.45;
+      expWhitePos.push(
+        bX - pX * 0.44, y, bZ - pZ * 0.44,
+        bX + pX * 0.44, y, bZ + pZ * 0.44,
+        tipX, y, tipZ,
+      );
+      for (let k = 0; k < 3; k++) expWhiteNorm.push(0, 1, 0);
+      expWhiteIdx.push(ewBase, ewBase + 1, ewBase + 2);
+      ewBase += 3;
+    };
 
     for (let rIdx = 0; rIdx < worldData.roads.length; rIdx++) {
       const r = worldData.roads[rIdx];
@@ -1308,6 +1533,42 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             continue;
           }
 
+          const dirX = dx / segLen;
+          const dirZ = dz / segLen;
+          const perpX = -dirZ;
+          const perpZ = dirX;
+
+          if (isExpressway) {
+            // Authentic Google Street View N709 Khulna City Bypass White Markings:
+            // Center dashed white divider + solid white median-side edge + solid white outer shoulder edge (no yellow/arrows/glowing studs)
+            const hwHalf = (r.w || 26.0) * 0.5;
+            const dashLaneOff = 6.45;
+            const edgeOff = hwHalf - 0.95;
+            const medEdgeOff = 1.05;
+            const clearAll = !isInsideCustomRoadZone(mx, mz, r.n) && !isInsideCustomSidewalkZone(mx, mz);
+            const clearPerp = clearAll && !isPointInOtherRoadCarriageway(mx, mz, rIdx, 3.0);
+            if (clearPerp && mx > -1105 && mx < 972) {
+              for (const side of [-1, 1]) {
+                // Clean 3.05m white dashed centerline down middle of BOTH 2-lane carriageways
+                const dCx = mx + perpX * (dashLaneOff * side);
+                const dCz = mz + perpZ * (dashLaneOff * side);
+                ewBase = pushFlatStripQuad(expWhitePos, expWhiteNorm, expWhiteIdx, ewBase, dCx, dCz, 0.0085, 0.15, 3.05, yaw);
+
+                // Continuous solid white outer shoulder edge line
+                const eCx = mx + perpX * (edgeOff * side);
+                const eCz = mz + perpZ * (edgeOff * side);
+                ewBase = pushFlatStripQuad(expWhitePos, expWhiteNorm, expWhiteIdx, ewBase, eCx, eCz, 0.0082, 0.16, stepLen + 0.06, yaw);
+
+                // Continuous solid white inner edge line hugging the brick median (matches Street View N709)
+                if (!isNearCrossStreetOrJunction(mx, mz, yaw)) {
+                  const mCx = mx + perpX * (medEdgeOff * side);
+                  const mCz = mz + perpZ * (medEdgeOff * side);
+                  ewBase = pushFlatStripQuad(expWhitePos, expWhiteNorm, expWhiteIdx, ewBase, mCx, mCz, 0.0082, 0.15, stepLen + 0.06, yaw);
+                }
+              }
+            }
+          }
+
           if (
             isInsideCustomRoadZone(mx, mz, r.n)
             || isInsideCustomSidewalkZone(mx, mz)
@@ -1317,10 +1578,6 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             continue;
           }
 
-          const dirX = dx / segLen;
-          const dirZ = dz / segLen;
-          const perpX = -dirZ;
-          const perpZ = dirX;
           const uvSpan = isBrickMedian ? 1.8 : 0.96;
           const cv0 = runDist / uvSpan;
           const cv1 = (runDist + stepLen) / uvSpan;
@@ -1331,20 +1588,46 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
           const l1 = [bx - perpX * medHalfW, medH, bz - perpZ * medHalfW];
 
           if (isExpressway) {
-            // Ultra-realistic modular 3D Blender Brick Median + Wild Grass + W-Beam Guardrail instanced every 8m!
-            expressMedianTransforms.push({ x: mx, z: mz, yaw, scaleZ: stepLen / 8.0 });
-            const edgeOut = (r.w || 18.0) * 0.5 + 0.65;
+            // Sleek narrow brick divider (scaleX=0.72 -> ~1.16m wide) with raised wall height (scaleY=1.32 -> ~0.84m tall)
+            expressMedianTransforms.push({ x: mx, z: mz, yaw, scaleX: 0.72, scaleY: 1.32, scaleZ: stepLen / 8.0 });
+            const box = {
+              cx: mx,
+              cz: mz,
+              dirX,
+              dirZ,
+              perpX,
+              perpZ,
+              halfL: stepLen * 0.5 + 0.06,
+              halfW: 0.60,
+              topY: 0.84,
+            };
+            expressMedianBoxes.push(box);
+            const gKey = `${Math.floor(mx / medianCellSize)},${Math.floor(mz / medianCellSize)}`;
+            let gArr = medianColGrid.get(gKey);
+            if (!gArr) {
+              gArr = [];
+              medianColGrid.set(gKey, gArr);
+            }
+            gArr.push(box);
+
+            // Outer highway shoulder grass/bush mesh cleanly outside widened 26m carriageway
+            const edgeOut = (r.w || 26.0) * 0.5 + 0.82;
             for (const side of [-1, 1]) {
               const bxS = mx + perpX * (edgeOut * side);
               const bzS = mz + perpZ * (edgeOut * side);
-              // Keep Petrol Pump driveway at (360, 732) and major junction aprons completely open
               const inPetrolEntry = bxS > 328 && bxS < 392 && bzS < mz;
-              if (!inPetrolEntry && !isNearCrossStreetOrJunction(bxS, bzS, yaw)) {
-                expressGuardTransforms.push({
+              if (
+                !inPetrolEntry
+                && !isNearCrossStreetOrJunction(bxS, bzS, yaw)
+                && !isPointInOtherRoadCarriageway(bxS, bzS, rIdx, 2.2)
+              ) {
+                expressOuterGrassTransforms.push({
                   x: bxS,
+                  y: -0.44,
                   z: bzS,
                   yaw: side < 0 ? yaw + Math.PI : yaw,
-                  scaleX: 1,
+                  scaleX: 1.42,
+                  scaleY: 1.22,
                   scaleZ: stepLen / 8.0,
                 });
               }
@@ -1399,30 +1682,33 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             }
           }
 
-          // Galvanized Dual-Arm Khulna Highway Streetlights along median (~every 26m)
-          lampAccum += stepLen;
-          if (lampAccum >= (isBrickMedian ? 25.0 : 28.0)) {
-            lampAccum = 0;
-            const poleH = isBrickMedian ? 9.2 : 8.4;
-            plBase = pushCylSimple(
-              polePos, poleNorm, null, poleIdx, null, plBase,
-              mx, medH + poleH * 0.5, mz, 0.08, 0.14, poleH, 8
-            );
-            plBase = pushBoxSimple(
-              polePos, poleNorm, poleIdx, null, plBase,
-              mx, medH + poleH - 0.12, mz, 3.40, 0.09, 0.09, yaw
-            );
-            for (const sgn of [-1, 1]) {
-              const lx = mx + perpX * (1.62 * sgn);
-              const lz = mz + perpZ * (1.62 * sgn);
+          // Galvanized Dual-Arm Khulna Highway Streetlights along urban medians (~every 26m);
+          // Rupsha Bridge <-> Zero Point Express Highway keeps a clean brick + plant median with no median lampposts.
+          if (!isExpressway) {
+            lampAccum += stepLen;
+            if (lampAccum >= (isBrickMedian ? 25.0 : 28.0)) {
+              lampAccum = 0;
+              const poleH = isBrickMedian ? 9.2 : 8.4;
+              plBase = pushCylSimple(
+                polePos, poleNorm, null, poleIdx, null, plBase,
+                mx, medH + poleH * 0.5, mz, 0.08, 0.14, poleH, 8
+              );
               plBase = pushBoxSimple(
                 polePos, poleNorm, poleIdx, null, plBase,
-                lx, medH + poleH - 0.08, lz, 0.54, 0.09, 0.28, yaw
+                mx, medH + poleH - 0.12, mz, 3.40, 0.09, 0.09, yaw
               );
-              lmBase = pushBoxSimple(
-                lampPos, lampNorm, lampIdx, null, lmBase,
-                lx, medH + poleH - 0.14, lz, 0.44, 0.04, 0.20, yaw
-              );
+              for (const sgn of [-1, 1]) {
+                const lx = mx + perpX * (1.62 * sgn);
+                const lz = mz + perpZ * (1.62 * sgn);
+                plBase = pushBoxSimple(
+                  polePos, poleNorm, poleIdx, null, plBase,
+                  lx, medH + poleH - 0.08, lz, 0.54, 0.09, 0.28, yaw
+                );
+                lmBase = pushBoxSimple(
+                  lampPos, lampNorm, lampIdx, null, lmBase,
+                  lx, medH + poleH - 0.14, lz, 0.44, 0.04, 0.20, yaw
+                );
+              }
             }
           }
 
@@ -1473,26 +1759,64 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       medPoleGeo: makeGeo(polePos, poleNorm, null, null, poleIdx),
       medLampGeo: makeGeo(lampPos, lampNorm, null, null, lampIdx),
       bollardGeo: makeGeo(bolPos, bolNorm, bolUv, null, bolIdx),
+      expWhiteGeo: makeGeo(expWhitePos, expWhiteNorm, null, null, expWhiteIdx),
+      expYellowGeo: makeGeo(expYellowPos, expYellowNorm, null, null, expYellowIdx),
+      expStudGeo: makeGeo(expStudPos, expStudNorm, null, null, expStudIdx),
       expressMedianTransforms,
-      expressGuardTransforms,
+      expressOuterGrassTransforms,
+      expressMedianBoxes,
+      medianColGrid,
+      medianCellSize,
     };
   }
 
-  const majorGeo = buildRibbonRoadGeo((r) => r.t <= 1, 0.001, 12.5);
+  const expressGeo = buildRibbonRoadGeo((r) => (r.n || '').includes('Express Highway'), 0.0014, 14.0);
+  const majorGeo = buildRibbonRoadGeo((r) => r.t <= 1 && !(r.n || '').includes('Express Highway'), 0.001, 12.5);
   const midGeo = buildRibbonRoadGeo((r) => r.t === 2 || r.t === 3, 0.0, 11.0);
   const laneGeo = buildRibbonRoadGeo((r) => r.t >= 4, -0.001, 9.0);
-  const { apronGeo, zebraGeo } = buildIntersectionsAndCrosswalks();
-  const { footpathGeo, curbGeo, drainGeo } = build3DSidewalksAndCurbs();
+  const { apronGeo, zebraGeo, zebraZones, junctionDiscs } = buildIntersectionsAndCrosswalks();
+  const { footpathGeo, curbGeo, drainGeo, rampGeo } = build3DSidewalksAndCurbs(zebraZones, junctionDiscs);
+  const rampApronMat = new THREE.MeshStandardMaterial({
+    color: 0x9aa0a6,
+    roughness: 0.86,
+    metalness: 0.04,
+    envMap: envTex,
+    envMapIntensity: 0.35,
+  });
   const {
     medCurbGeo, brickMedGeo, medGreenGeo, medPoleGeo, medLampGeo, bollardGeo,
-    expressMedianTransforms, expressGuardTransforms,
+    expWhiteGeo, expYellowGeo, expStudGeo,
+    expressMedianTransforms, expressOuterGrassTransforms, expressMedianBoxes, medianColGrid, medianCellSize,
   } = buildKhulnaMediansAndBollards();
 
-  // Instance ultra-realistic 3D Blender Brick Median + Wild Grass + W-Beam Guardrail across Zero Point <-> Rupsha Bridge,
-  // partitioned into 500m spatial chunks for balanced frustum culling, low draw calls, and single-chunk shadow casting!
+  const highwayWhiteMat = new THREE.MeshStandardMaterial({
+    color: 0xd9dde3,
+    roughness: 0.78,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const highwayYellowMat = new THREE.MeshStandardMaterial({
+    color: 0xe6be28,
+    roughness: 0.74,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const highwayStudMat = new THREE.MeshStandardMaterial({
+    color: 0xd8dce0,
+    emissive: 0x000000,
+    emissiveIntensity: 0.0,
+    roughness: 0.55,
+    metalness: 0.1,
+  });
+
+  // Instance ultra-realistic 3D Blender Brick Median (taller/wider, no steel borders) + Outer Shoulder Grass Strips (no steel guardrails!)
   const bypassModularMats = [];
   const bypassBrickShadowChunks = [];
-  if (expressMedianTransforms.length > 0 || expressGuardTransforms.length > 0) {
+  if (expressMedianTransforms.length > 0 || expressOuterGrassTransforms.length > 0) {
     const bypassLoader = createConfiguredGLTFLoader();
     const mountModularInstanced = (url, transforms, namePrefix, allowShadowCast) => {
       if (!transforms.length) return;
@@ -1513,12 +1837,23 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
         let partIdx = 0;
         gltf.scene.traverse((child) => {
           if (!child.isMesh || !child.geometry || !child.material) return;
+          const mName = (child.name || child.material?.name || '').toLowerCase();
+          // Strip steel borders/posts and bollards from the expressway brick median so only brick, soil & light wild grass remain
+          if (
+            namePrefix === 'KhulnaBypass3DMedian'
+            && (mName.includes('wbeam') || mName.includes('steel') || mName.includes('bollard'))
+          ) {
+            return;
+          }
+          // For outer highway shoulder borders, keep ONLY the lush grass cards mesh (no brick/steel)
+          if (namePrefix === 'KhulnaBypassOuterGrass' && !mName.includes('grass')) {
+            return;
+          }
           const baseGeo = child.geometry.clone();
           baseGeo.applyMatrix4(child.matrixWorld);
           // GLB was exported in Blender Z-up with -Z pointing +Y in glTF: rotate +90deg around X so +Y is UP and +Z runs along the road!
           baseGeo.rotateX(Math.PI / 2);
           const mat = child.material;
-          const mName = (child.name || mat.name || '').toLowerCase();
           if (mat.alphaTest > 0 || mName.includes('grass')) {
             mat.alphaTest = 0.42;
             mat.transparent = false;
@@ -1539,9 +1874,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             inst.name = `${namePrefix}_${curPart}_c${ck}`;
             for (let i = 0; i < chunkList.length; i++) {
               const tr = chunkList[i];
-              dummy.position.set(tr.x, 0, tr.z);
+              dummy.position.set(tr.x, tr.y || 0, tr.z);
               dummy.rotation.set(0, tr.yaw, 0);
-              dummy.scale.set(tr.scaleX || 1, 1, tr.scaleZ || 1);
+              dummy.scale.set(tr.scaleX || 1, tr.scaleY || 1, tr.scaleZ || 1);
               dummy.updateMatrix();
               inst.setMatrixAt(i, dummy.matrix);
             }
@@ -1560,10 +1895,11 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       });
     };
     mountModularInstanced('./assets/khulna_bypass_median.glb', expressMedianTransforms, 'KhulnaBypass3DMedian', false);
-    mountModularInstanced('./assets/khulna_bypass_guardrail.glb', expressGuardTransforms, 'KhulnaBypass3DGuardrail', false);
+    mountModularInstanced('./assets/khulna_bypass_median.glb', expressOuterGrassTransforms, 'KhulnaBypassOuterGrass', false);
   }
 
   for (const [geo, mat, casts] of [
+    [expressGeo, roadExpressMat, false],
     [majorGeo, roadMajorMat, false],
     [midGeo, roadMidMat, false],
     [laneGeo, roadLaneMat, false],
@@ -1571,6 +1907,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     [zebraGeo, zebraMat, false],
     [footpathGeo, hexPaverMat, false],
     [curbGeo, curbStripedMat, false],
+    [rampGeo, rampApronMat, false],
     [drainGeo, drainGrateMat, false],
     [medCurbGeo, curbStripedMat, false],
     [brickMedGeo, brickMedianMat, false],
@@ -1578,6 +1915,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     [medPoleGeo, medianSteelPoleMat, false],
     [medLampGeo, medianLampHeadMat, false],
     [bollardGeo, bollardMat, false],
+    [expWhiteGeo, highwayWhiteMat, false],
+    [expYellowGeo, highwayYellowMat, false],
+    [expStudGeo, highwayStudMat, false],
   ]) {
     if (!geo) continue;
     const mesh = new THREE.Mesh(geo, mat);
@@ -1588,12 +1928,128 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     parentGroup.add(mesh);
   }
 
+  // Solid OBB collision against the raised Rupsha Expressway Brick Median:
+  // - Cars & bikes (isVehicle = true) are ALWAYS blocked until an open U-turn gap!
+  // - Walking humans (footY < 0.64) are blocked, while jumping humans (footY >= 0.64) clear cleanly over it!
+  function applyMedianCollisions(pos, radius, footY = 0, isVehicle = false) {
+    if (!pos || expressMedianBoxes.length === 0) return false;
+    if (!isVehicle && footY >= 0.64) return false;
+    const gx = Math.floor(pos.x / medianCellSize);
+    const gz = Math.floor(pos.z / medianCellSize);
+    let hit = false;
+    for (let dxC = -1; dxC <= 1; dxC++) {
+      for (let dzC = -1; dzC <= 1; dzC++) {
+        const list = medianColGrid.get(`${gx + dxC},${gz + dzC}`);
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          const b = list[i];
+          const dx = pos.x - b.cx;
+          const dz = pos.z - b.cz;
+          const localFwd = dx * b.dirX + dz * b.dirZ;
+          const localSide = dx * b.perpX + dz * b.perpZ;
+          const ovL = b.halfL + radius - Math.abs(localFwd);
+          const ovW = b.halfW + radius - Math.abs(localSide);
+          if (ovL > 0 && ovW > 0) {
+            if (ovW <= ovL) {
+              const s = localSide >= 0 ? 1 : -1;
+              pos.x += b.perpX * (s * ovW);
+              pos.z += b.perpZ * (s * ovW);
+            } else {
+              const s = localFwd >= 0 ? 1 : -1;
+              pos.x += b.dirX * (s * ovL);
+              pos.z += b.dirZ * (s * ovL);
+            }
+            hit = true;
+          }
+        }
+      }
+    }
+    return hit;
+  }
+
+  // Solid raised-curb collision for 4-wheelers:
+  // - Cars, SUVs, trucks, buses & CNGs cannot climb 22cm curbs except through sloped driveway ramps!
+  // - Motorcycles, bicycles & walking pedestrians CAN climb onto sidewalks freely.
+  function applyCurbCollisions(pos, radius, footY = 0, isVehicle = false, isTwoWheeler = false) {
+    if (!pos || !isVehicle || isTwoWheeler || footY >= 0.15 || curbColSegments.length === 0) return false;
+    const gx = Math.floor(pos.x / curbColCellSize);
+    const gz = Math.floor(pos.z / curbColCellSize);
+    let hit = false;
+    for (let dxC = -1; dxC <= 1; dxC++) {
+      for (let dzC = -1; dzC <= 1; dzC++) {
+        const list = curbColGrid.get(`${gx + dxC},${gz + dzC}`);
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          const s = list[i];
+          if (s.isRamp) continue;
+          const dx = pos.x - s.cx;
+          const dz = pos.z - s.cz;
+          const along = dx * s.dirX + dz * s.dirZ;
+          if (Math.abs(along) > s.halfL) continue;
+          const across = dx * s.outX + dz * s.outZ;
+          const minAcross = -(s.halfW + radius);
+          if (across > minAcross && across < s.halfW + 0.35) {
+            const pushBack = across - minAcross;
+            pos.x -= s.outX * pushBack;
+            pos.z -= s.outZ * pushBack;
+            hit = true;
+          }
+        }
+      }
+    }
+    return hit;
+  }
+
   // Fast O(1) spatial footpath ground height query so walking & driving onto citywide hex-paver sidewalks feels 100% physical!
   function getGroundHeight(pos) {
     if (!pos) return 0;
     const px = pos.x;
     const pz = pos.z;
-    if (isInsideCustomSidewalkZone(px, pz)) return 0;
+    // Allow jumping players (footY >= 0.56) to land/vault across top of the 0.84m brick median,
+    // while cars & bikes (probe footY ~ 0.0) always treat carriageway as ground level!
+    if ((pos.y - 1.68) >= 0.56 && expressMedianBoxes.length > 0) {
+      const gxM = Math.floor(px / medianCellSize);
+      const gzM = Math.floor(pz / medianCellSize);
+      for (let dxC = -1; dxC <= 1; dxC++) {
+        for (let dzC = -1; dzC <= 1; dzC++) {
+          const listM = medianColGrid.get(`${gxM + dxC},${gzM + dzC}`);
+          if (!listM) continue;
+          for (let i = 0; i < listM.length; i++) {
+            const b = listM[i];
+            const dx = px - b.cx;
+            const dz = pz - b.cz;
+            if (Math.abs(dx * b.dirX + dz * b.dirZ) <= b.halfL && Math.abs(dx * b.perpX + dz * b.perpZ) <= b.halfW) {
+              return b.topY;
+            }
+          }
+        }
+      }
+    }
+    if (isInsideCustomSidewalkZone(px, pz) || isPointInJunctionOrZebra(px, pz, zebraZones, junctionDiscs)) return 0;
+
+    // Smoothly interpolate sloped driveway/shop entrance ramps so feet & wheels never float or snap
+    if (sidewalkRampZones.length > 0) {
+      const gxR = Math.floor(px / curbColCellSize);
+      const gzR = Math.floor(pz / curbColCellSize);
+      for (let dxC = -1; dxC <= 1; dxC++) {
+        for (let dzC = -1; dzC <= 1; dzC++) {
+          const listR = curbColGrid.get(`${gxR + dxC},${gzR + dzC}`);
+          if (!listR) continue;
+          for (let i = 0; i < listR.length; i++) {
+            const r = listR[i];
+            if (!r.isRamp) continue;
+            const dx = px - r.roadEdgeX;
+            const dz = pz - r.roadEdgeZ;
+            const along = dx * r.dirX + dz * r.dirZ;
+            if (Math.abs(along) > r.halfL) continue;
+            const dIn = dx * r.outX + dz * r.outZ;
+            if (dIn >= 0 && dIn <= r.rampDepth) {
+              return (dIn / r.rampDepth) * FOOTPATH_TOP_Y;
+            }
+          }
+        }
+      }
+    }
 
     const gx = Math.floor(px / cellSize);
     const gz = Math.floor(pz / cellSize);
@@ -1637,7 +2093,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     function setQualityMode(qualityMode = 'high', softwareFast = false) {
     const isLow = qualityMode === 'low';
     const nextEnv = isLow ? null : (skySystem?.getEnvTexture?.() || null);
-    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat, ...bypassModularMats]) {
+    for (const m of [roadExpressMat, roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, rampApronMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat, ...bypassModularMats]) {
       if (m.envMap !== nextEnv) {
         m.envMap = nextEnv;
         m.needsUpdate = true;
@@ -1645,7 +2101,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     }
     syncShadowFocus(lastShadowX ?? 0, !isLow && !softwareFast);
     const nextAniso = softwareFast ? 1 : (isLow ? 2 : (qualityMode === 'medium' ? Math.min(8, maxAniso) : maxAniso));
-    for (const t of [majorTex, midTex, laneTex, apronTex, hexPaverTex, curbStripedTex, brickMedianTex, bollardTex]) {
+    for (const t of [expressTex, majorTex, midTex, laneTex, apronTex, hexPaverTex, curbStripedTex, brickMedianTex, bollardTex]) {
       if (t.anisotropy !== nextAniso) {
         t.anisotropy = nextAniso;
         t.needsUpdate = true;
@@ -1655,12 +2111,13 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
   function setNightFactor(nightFactor = 0) {
     const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
-    medianLampHeadMat.emissiveIntensity = 0.42 + nf * 2.15;
+    medianLampHeadMat.emissiveIntensity = 0.12 + nf * 1.40;
+    highwayStudMat.emissiveIntensity = 0.0;
   }
 
   function setEnvironmentMap(envTex = null) {
     const nextEnv = envTex || null;
-    for (const m of [roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat, ...bypassModularMats]) {
+    for (const m of [roadExpressMat, roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat, hexPaverMat, curbStripedMat, rampApronMat, brickMedianMat, drainGrateMat, bollardMat, medianSteelPoleMat, ...bypassModularMats]) {
       if (m.envMap !== nextEnv) {
         m.envMap = nextEnv;
         m.needsUpdate = true;
@@ -1668,11 +2125,29 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     }
   }
 
+  let curRoadWetness = 0.0;
+  function setWetness(wetness = 0.0) {
+    const w = THREE.MathUtils.clamp(wetness || 0, 0, 1);
+    if (Math.abs(w - curRoadWetness) < 0.008 && ((w > 0 && curRoadWetness > 0) || w === curRoadWetness)) return;
+    curRoadWetness = w;
+    for (const mat of [roadExpressMat, roadMajorMat, roadMidMat, roadLaneMat, junctionApronMat]) {
+      mat.roughness = 0.86 - w * 0.70;
+      mat.envMapIntensity = 0.24 + w * 1.25;
+    }
+    hexPaverMat.roughness = 0.80 - w * 0.50;
+    hexPaverMat.envMapIntensity = 0.45 + w * 0.85;
+    brickMedianMat.roughness = 0.84 - w * 0.42;
+    brickMedianMat.envMapIntensity = 0.38 + w * 0.65;
+  }
+
   return {
     getGroundHeight,
+    applyMedianCollisions,
+    applyCurbCollisions,
     setQualityMode,
     setEnvironmentMap,
     setNightFactor,
+    setWetness,
     syncShadowFocus,
   };
 }

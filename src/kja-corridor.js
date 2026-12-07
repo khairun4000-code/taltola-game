@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
+import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
 
 /**
  * KHAN JAHAN ALI ROAD (N7) HIGH-DETAIL CORRIDOR & ROADSIDE NEIGHBORHOOD:
@@ -17,7 +18,7 @@ import { attachDerivedPBRMaps } from './aaa-shaders.js';
 
 export const KABORKHANA_MORE_CENTER = { x: -20.0, z: 104.5 };
 
-const FOOTPATH_H = 0.20;
+const FOOTPATH_H = 0.27;
 
 const ROYAL_TO_MID_PTS = [
   [-648.0, -250.5],
@@ -47,9 +48,8 @@ const BABUKHAN_TO_KABORKHANA_PTS = [
   [-160.0, 95.4],
   [-110.0, 99.0],
   [-50.6, 101.8],
-  [-24.3, 103.5],
-  [-10.6, 107.7],
-  [49.3, 142.0],
+  [-26.0, 106.2],
+  [-9.9, 111.2],
 ];
 
 const HAJI_MOHSIN_LINK_PTS = [
@@ -423,9 +423,10 @@ function createCorridorBank(m) {
   const pitchJunction = mkPitch({ seedVal: 4075, centerDash: false, edgeLines: false, dustyShoulder: false }, -3);
   pitchJunction.map.repeat.set(3.2, 3.2);
 
-  const fpTex = makeFootpathPaverTexture(4079);
-  const footpathMat = new THREE.MeshStandardMaterial({ map: fpTex, roughness: 0.84, metalness: 0.02 });
-  attachDerivedPBRMaps(footpathMat, fpTex, { strength: 2.2, roughBase: 0.84, normalScale: 0.66 });
+  const fpTex = createHexPaverSidewalkTex(8);
+  fpTex.repeat.set(1.8, 1.8);
+  const footpathMat = new THREE.MeshStandardMaterial({ map: fpTex, roughness: 0.80, metalness: 0.02, envMapIntensity: 0.45 });
+  attachDerivedPBRMaps(footpathMat, fpTex, { strength: 2.1, roughBase: 0.80, normalScale: 0.62 });
 
   const shutterSteelTex = makeShutterTexture('#586770');
   const shutterBlueTex = makeShutterTexture('#244d6e');
@@ -641,6 +642,22 @@ function addSignBox(dynamicG, bank, opts, pos, rotY, w, h) {
 /**
  * Adds raised walkable red-brick footpaths + black-yellow curbs + storm-drain gratings along a polyline.
  */
+function pointToSegDist2D(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const l2 = vx * vx + vz * vz;
+  if (l2 < 1e-6) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / l2));
+  return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
+}
+
+const CROSS_STREET_SEGS = [
+  [TUTPARA_LINK_PTS, 4.2],
+  [BABU_KHAN_LINK_PTS, 4.2],
+  [CENTRAL_RD_LINK_PTS, 4.0],
+  [HAJI_MOHSIN_LINK_PTS, 4.8],
+];
+
 function addFootpathsAlongPolyline(staticG, bank, pts, roadHalfW, walkW, clearanceDiscs, footpathZones) {
   const curbW = 0.24;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -656,9 +673,11 @@ function addFootpathsAlongPolyline(staticG, bank, pts, roadHalfW, walkW, clearan
     const nz = ux;
     const yaw = Math.atan2(dx, dz);
 
-    const steps = Math.max(1, Math.ceil(totalLen / 8.0));
+    const steps = Math.max(1, Math.ceil(totalLen / 1.8));
     const chunkLen = totalLen / steps;
     for (let s = 0; s < steps; s++) {
+      const t0 = s / steps;
+      const t1 = (s + 1) / steps;
       const tMid = (s + 0.5) / steps;
       const cx = x0 + dx * tMid;
       const cz = z0 + dz * tMid;
@@ -670,18 +689,38 @@ function addFootpathsAlongPolyline(staticG, bank, pts, roadHalfW, walkW, clearan
         const fz = cz + nz * side * fpOff;
 
         let blocked = false;
-        for (const [jx, jz, jr] of clearanceDiscs) {
-          if (Math.hypot(fx - jx, fz - jz) < jr) {
-            blocked = true;
-            break;
+        for (const tc of [t0, tMid, t1]) {
+          const px = x0 + dx * tc;
+          const pz = z0 + dz * tc;
+          for (const testOff of [curbOff, fpOff, roadHalfW + curbW + walkW]) {
+            const tx = px + nx * side * testOff;
+            const tz = pz + nz * side * testOff;
+            for (const [jx, jz, jr] of clearanceDiscs) {
+              if (Math.hypot(tx - jx, tz - jz) < jr) {
+                blocked = true;
+                break;
+              }
+            }
+            if (blocked) break;
+            for (const [linkPts, halfClear] of CROSS_STREET_SEGS) {
+              for (let k = 0; k < linkPts.length - 1; k++) {
+                if (pointToSegDist2D(tx, tz, linkPts[k][0], linkPts[k][1], linkPts[k + 1][0], linkPts[k + 1][1]) < halfClear) {
+                  blocked = true;
+                  break;
+                }
+              }
+              if (blocked) break;
+            }
+            if (blocked) break;
           }
+          if (blocked) break;
         }
         if (blocked) continue;
 
         const hStagger = FOOTPATH_H + ((i + s) % 2) * 0.002;
         addRotBox(
           staticG,
-          [walkW, hStagger, chunkLen + 0.35],
+          [walkW, hStagger, chunkLen + 0.16],
           [fx, hStagger * 0.5, fz],
           bank.footpath,
           yaw,
@@ -689,7 +728,7 @@ function addFootpathsAlongPolyline(staticG, bank, pts, roadHalfW, walkW, clearan
         );
         addRotBox(
           staticG,
-          [curbW, hStagger + 0.02, chunkLen + 0.38],
+          [curbW, hStagger + 0.02, chunkLen + 0.18],
           [cx + nx * side * curbOff, (hStagger + 0.02) * 0.5, cz + nz * side * curbOff],
           bank.curbHazard,
           yaw,
@@ -697,7 +736,7 @@ function addFootpathsAlongPolyline(staticG, bank, pts, roadHalfW, walkW, clearan
         );
 
         // Concrete storm-drain manhole cover every ~24m on footpath
-        if ((i + s) % 3 === 1) {
+        if ((i + s) % 13 === 4) {
           addRotBox(
             staticG,
             [0.62, 0.03, 0.72],
@@ -1217,59 +1256,7 @@ function buildKaborkhanaMoreLandmark(staticG, dynamicG, bank, colliders) {
     8.6,
     1.75,
   );
-
-  // Tootpara Central Graveyard (টুটপাড়া কেন্দ্রীয় কবরখানা) Front Compound Wall & Arched Gate
-  const wallZ = 114.6;
-  const gateX = -24.5;
-  for (const [x0, x1] of [[-40.0, gateX - 2.6], [gateX + 2.6, -11.5]]) {
-    const len = x1 - x0;
-    const midX = (x0 + x1) * 0.5;
-    box(staticG, [len, 1.55, 0.34], [midX, 0.78, wallZ], bank.whitePlaster, { castShadow: false });
-    box(staticG, [len + 0.1, 0.16, 0.44], [midX, 1.62, wallZ], bank.emeraldDark, { castShadow: false });
-    box(staticG, [len, 0.06, 0.08], [midX, 2.25, wallZ], bank.steelDark, { castShadow: false });
-    for (let px = x0 + 0.6; px <= x1 - 0.4; px += 1.6) {
-      box(staticG, [0.05, 0.65, 0.05], [px, 1.94, wallZ], bank.steelDark, { castShadow: false });
-    }
-    colliders.push({ minX: x0, maxX: x1, minZ: wallZ - 0.35, maxZ: wallZ + 0.35 });
-  }
-  for (const dx of [-2.45, 2.45]) {
-    box(staticG, [0.85, 4.4, 0.85], [gateX + dx, 2.2, wallZ], bank.whitePlaster);
-    box(staticG, [0.98, 0.28, 0.98], [gateX + dx, 4.48, wallZ], bank.emeraldDark);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), bank.goldMat);
-    dome.position.set(gateX + dx, 4.82, wallZ);
-    staticG.add(dome);
-    colliders.push({ x: gateX + dx, z: wallZ, r: 0.65 });
-  }
-  box(staticG, [5.8, 1.15, 0.68], [gateX, 4.55, wallZ], bank.emeraldDark);
-  box(staticG, [6.0, 0.18, 0.76], [gateX, 5.18, wallZ], bank.goldMat);
-  addSignBox(
-    dynamicG,
-    bank,
-    {
-      title: 'টুটপাড়া কেন্দ্রীয় কবরখানা',
-      subtitle: 'TOOTPARA CENTRAL GRAVEYARD · KABORKHANA MORE, KHULNA',
-      bg: '#064e3b',
-      fg: '#ffffff',
-      accent: '#fde047',
-      border: '#fde047',
-    },
-    [gateX, 4.55, wallZ - 0.40],
-    Math.PI,
-    5.2,
-    0.96,
-  );
-  box(staticG, [29.0, 0.06, 18.0], [-25.5, 0.02, wallZ + 9.4], bank.emeraldMat, { castShadow: false });
-  for (const [tx, tz] of [[-35.0, wallZ + 5.5], [-16.0, wallZ + 6.0], [-29.0, wallZ + 12.5], [-20.0, wallZ + 13.0]]) {
-    if (kjaBotanicalFoliage) {
-      kjaBotanicalFoliage.addShadeTree(tx, 0, tz, 0.78, Math.abs(tx + tz), { withBushes: true });
-      continue;
-    }
-    cylinder(staticG, 0.24, 0.36, 3.6, [tx, 1.8, tz], bank.trunk, 6);
-    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4, 0), bank.foliage);
-    crown.position.set(tx, 4.4, tz);
-    crown.castShadow = false;
-    staticG.add(crown);
-  }
+  // (Graveyard front wall & arched gate are built cleanly south of the 3-way T-junction footpath in haji-kaborkhana-corridor.js)
 }
 
 function pointToSegmentDistSq(px, pz, x0, z0, x1, z1) {
@@ -1459,28 +1446,23 @@ export function buildKjaCorridorDistrict(parent, m, botanicalFoliage = null) {
     const clearance = [
       [-159.0, 95.5, 8.0],
       [-50.6, 101.8, 14.5], // Tutpara Main Rd fork
-      [-25.0, 118.0, 17.5], // Tootpara Central Graveyard compound (south side)
-      [-13.0, 106.5, 16.0], // Kaborkhana More / Haji Mohsin Rd junction
-      [49.3, 142.0, 14.0],
+      [-25.0, 122.0, 15.0], // Tootpara Central Graveyard compound (south side)
+      [-9.9, 111.2, 17.5],  // Kaborkhana More 3-way T-junction (West KJA + North Haji Mohsin + SE KJA)
     ];
     addPitchRoadAlongPolyline(s.staticG, BABUKHAN_TO_KABORKHANA_PTS, 6.0, bank.pitchHighway, 0.002);
-    addPitchRoadAlongPolyline(s.staticG, HAJI_MOHSIN_LINK_PTS, 3.4, bank.pitchSideRoad, 0.001);
     addPitchRoadAlongPolyline(s.staticG, TUTPARA_LINK_PTS, 3.4, bank.pitchSideRoad, 0.001);
 
     addPitchJunctionDisc(s.staticG, -50.6, 101.8, 10.5, bank.pitchJunction, 0.003);
-    addPitchJunctionDisc(s.staticG, -13.0, 106.5, 13.5, bank.pitchJunction, 0.003);
 
     addFootpathsAlongPolyline(s.staticG, bank, BABUKHAN_TO_KABORKHANA_PTS, 6.0, 1.85, clearance, s.footpathZones);
     addMedianPolesAndLamps(s.staticG, s.dynamicG, bank, BABUKHAN_TO_KABORKHANA_PTS, clearance, s.colliders, { lampSpacing: 36, withMedian: false });
     populateRoadsideBuildings(s.staticG, s.dynamicG, bank, BABUKHAN_TO_KABORKHANA_PTS, 6.0, clearance, s.obbColliders, { seedStart: 1031, signOffset: 1 });
     addShadeTreesAlongPolyline(s.staticG, bank, BABUKHAN_TO_KABORKHANA_PTS, 8.6, clearance, 50, 5261);
 
-    buildKaborkhanaMoreLandmark(s.staticG, s.dynamicG, bank, s.colliders);
+    // (Kaborkhana More primary gantry & junction dressing are handled cleanly in haji-kaborkhana-corridor.js — no duplicate gantry!)
 
-    addZebraCrosswalk(s.staticG, bank, -34.0, 102.8, Math.atan2(26.3, 1.7), 10.4, 2.5);
-    addZebraCrosswalk(s.staticG, bank, -9.2, 93.0, Math.atan2(-2.8, -24.2), 6.2, 2.2);
     addSpeedBreaker(s.staticG, bank, -68.0, 101.0, Math.atan2(59.4, 2.8), 11.2);
-    addPassengerWaitingShed(s.staticG, bank, -34.0, 95.0, Math.PI * 0.5, s.colliders);
+    addPassengerWaitingShed(s.staticG, bank, -36.0, 96.2, Math.PI * 0.5, s.colliders);
   }
 
   // Batch BOTH staticG and dynamicG per slice -> collapses hundreds of meshes into ~16 draw calls per slice!

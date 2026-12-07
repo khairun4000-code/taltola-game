@@ -11,6 +11,7 @@ import { buildAltapoleOppositeGoli } from './altapole-goli.js';
 import { createKhulnaTraffic } from './khulna-vehicles.js';
 import { buildKhulnaWildlife } from './khulna-wildlife.js';
 import { createCityBotanicalFoliage } from './botanical-foliage.js';
+import { createTripoFoliageBatcher } from './tripo-median-foliage.js';
 import { TALTOLA_HOUSE_OFFSET, getExpresswayTerrainY } from './khulna-geo.js';
 import { createHyperWaterHub, createWaterReactionSystem } from './hyper-water.js';
 
@@ -351,6 +352,7 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
   const waterHub = createHyperWaterHub(skySystem?.sharedUniforms);
   const city = buildKhulnaCity(group, renderer, skySystem, m.shaderUniforms, m.road, waterHub);
   const botanicalFoliage = createCityBotanicalFoliage(group, renderer);
+  const tripoExpressFoliage = createTripoFoliageBatcher(group, m.shaderUniforms);
   const landmarks = buildKhulnaLandmarks(group, m, renderer, botanicalFoliage, waterHub);
   const tower = buildHajiMohsinRoad(group, m);
   const wildlife = buildKhulnaWildlife(group, waterHub);
@@ -408,11 +410,11 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
   botanicalFoliage.addNorfolkPine(-342, 0, -848, 0.72, 401);
   botanicalFoliage.addNorfolkPine(-286, 0, -848, 0.70, 402);
 
-  // PTI More District
+  // PTI More District (strictly outside 16.8m junction circle & all road carriageways!)
   registerBotanicalZone(
-    [[-290, -45, 11.8, 173], [-318, -44, 12.4, 177], [-279, -68, 12.1, 181]],
-    [[-295, -75, 9.4, 281], [-322, -62, 9.0, 295], [-274, -40, 9.0, 299], [-322, -24, 9.2, 303]],
-    [[-288, -56, 0.54, 351], [-316, -54, 0.54, 352], [-298, -36, 0.52, 353]]
+    [[-276, -54, 11.8, 173], [-329, -38, 12.4, 177], [-279, -72, 12.1, 181]],
+    [[-287, -78, 9.4, 281], [-326, -66, 9.0, 295], [-272, -38, 9.0, 299], [-326, -22, 9.2, 303]],
+    [[-283, -64, 0.54, 351], [-324, -58, 0.54, 352], [-282, -26, 0.52, 353]]
   );
 
   // Rupsha Strand Rd & Ferry Terminal District
@@ -429,15 +431,22 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
     [[-862, -765, 0.54, 371], [-848, -765, 0.54, 372], [-896, -1046, 0.58, 373], [-874, -1046, 0.58, 374], [-814, -485, 0.55, 375]]
   );
 
-  // Rupsha Expressway, Zero Point, Khulna University (Varsity), Gollamari & Sonadanga
+  // Rupsha Expressway, Zero Point, Gollamari & Sonadanga (kept strictly clear of road carriageways & compact KU Gate driveways!)
   registerBotanicalZone(
-    [[-1140, 774, 11.8, 201], [-1132, 520, 12.2, 203], [-1132, 470, 12.2, 205], [-1045, 225, 11.6, 207], [-1135, -565, 12.0, 209]],
-    [[-1152, 540, 9.8, 315], [-1152, 450, 9.8, 317], [-1088, 745, 9.4, 319], [-1042, 198, 9.2, 321], [-1142, -590, 9.4, 323], [320, 742, 9.2, 325], [680, 742, 9.4, 327]],
-    [[-1146, 774, 0.55, 376], [-1134, 774, 0.55, 377], [-1136, 508, 0.56, 378], [-1136, 482, 0.56, 379], [-1138, -565, 0.55, 380]]
+    [[-1156, 792, 11.8, 201], [-1096, 526, 12.2, 203], [-1094, 464, 12.2, 205], [-1044, 204, 11.6, 207], [-1142, -565, 12.0, 209]],
+    [[-1096, 548, 9.8, 315], [-1092, 444, 9.8, 317], [-1088, 745, 9.4, 319], [-1042, 194, 9.2, 321], [-1142, -590, 9.4, 323], [320, 742, 9.2, 325], [680, 742, 9.4, 327]],
+    [[-1158, 788, 0.55, 376], [-1122, 790, 0.55, 377], [-1098, 514, 0.56, 378], [-1096, 476, 0.56, 379], [-1144, -565, 0.55, 380]]
   );
 
-  // Abundant large Circuit-House-style shade trees, palms & bushes lining Rupsha Bridge <-> Zero Point embankments & lower fields
+  // Dense, tall, alternating slender-tipped Ashok & fuller colorful Bakul/Krishnachura/Palm rows along Rupsha Bridge <-> Zero Point
   {
+    const TRIPO_ASHOK_URL = './assets/kda_median_ashok_tree.glb';
+    const TRIPO_BAKUL_URL = './assets/satrasta_bakul_tree.glb';
+    const TRIPO_KRISHNA_URL = './assets/krishnachura_tree.glb';
+    const ashokTints = [0xe8ffd8, 0xf8ffbe, 0xc6f5cc, 0xffecae, 0xd8ffe6];
+    const bakulTints = [0xe6ffd6, 0xf6ffba, 0xffdf9e, 0xc8f4c8, 0xffe4cc];
+    const krishnaTints = [0xffffff, 0xffe8dc, 0xfff2bd];
+
     let tSeed = 90517;
     const trnd = () => {
       tSeed = (tSeed * 1664525 + 1013904223) >>> 0;
@@ -451,38 +460,159 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       if (Math.abs(tx - (-310)) < 18 || Math.abs(tx - 55) < 18 || Math.abs(tx - 810) < 22) return false;
       return true;
     };
+    const exprPts = [
+      [-1140, 770],
+      [-820, 770],
+      [-420, 770],
+      [0, 768],
+      [420, 766],
+      [760, 764],
+      [986.5, 759.5],
+    ];
+    const getExprCenterZ = (qx) => {
+      for (let i = 0; i < exprPts.length - 1; i++) {
+        const [x0, z0] = exprPts[i];
+        const [x1, z1] = exprPts[i + 1];
+        if (qx >= x0 && qx <= x1) {
+          const t = (qx - x0) / Math.max(1e-4, x1 - x0);
+          return z0 + (z1 - z0) * t;
+        }
+      }
+      return 768.0 - 0.0052 * qx;
+    };
+    const isExprJunctionOpen = (qx) => (
+      Math.abs(qx - 0) < 22
+      || Math.abs(qx - (-310)) < 18
+      || Math.abs(qx - 55) < 18
+      || Math.abs(qx - 810) < 22
+      || Math.abs(qx - (-680)) < 14
+      || (qx > 328 && qx < 392)
+    );
     let idx = 0;
-    for (let x = -1035; x <= 965; x += 26) {
-      const hz = 768.0 - 0.0052 * x;
+    let slot = 0;
+    for (let x = -1044; x <= 968; x += 9.5) {
+      const hz = getExprCenterZ(x);
+      // Light, sparse realistic shrubs along top of the narrow 0.84m brick median (open at U-turns & junctions)
+      if (!isExprJunctionOpen(x) && x < 955 && (slot % 2 === 0) && trnd() < 0.72) {
+        const mx = x + (trnd() - 0.5) * 3.8;
+        const mz = getExprCenterZ(mx) + (trnd() - 0.5) * 0.14;
+        botanicalFoliage.addBush(mx, 0.56, mz, 0.25 + trnd() * 0.11, 2400 + idx);
+      }
       for (const side of [-1, 1]) {
-        // Primary tall Circuit-House-style shade-tree avenue framing both highway embankments
-        const tx = x + (trnd() - 0.5) * 10.0;
-        const offZ = 19.5 + trnd() * 14.0;
-        const tz = hz + side * offZ;
+        // Dense outer road-edge lush bush border cleanly outside widened 26m carriageway (±13.0m)
+        if (!isExprJunctionOpen(x) && x < 955 && trnd() < 0.78) {
+          const sxB = x + (trnd() - 0.5) * 3.8;
+          const inPetrolSide = side < 0 && sxB > 328 && sxB < 392;
+          if (!inPetrolSide && isExprClearForTree(sxB, hz + side * 13.8)) {
+            const szB = getExprCenterZ(sxB) + side * (13.65 + trnd() * 0.75);
+            botanicalFoliage.addBush(sxB, 0.0, szB, 0.34 + trnd() * 0.18, 3200 + idx);
+          }
+        }
+
+        // Row 1 (Primary Dense Avenue Line): Alternating tall slender-tipped Ashok (চিকন ডগা, হালকা মোটা) & fuller colorful Bakul / Krishnachura ("মোটা-চিকন, বিভিন্ন কালার, ঘন সারি")
+        const isThickSlot = (slot + (side > 0 ? 1 : 0)) % 2 === 1;
+        const tx = x + (trnd() - 0.5) * 3.6;
+        const offZ1 = 15.8 + trnd() * 3.2;
+        const tz = hz + side * offZ1;
         if (isExprClearForTree(tx, tz)) {
           const ty = getExpresswayTerrainY(tx, tz) - 0.14;
-          const sc = 11.4 + trnd() * 3.8;
-          botanicalFoliage.addShadeTree(tx, ty, tz, sc, 700 + idx, { withBushes: true });
+          const rotY = trnd() * Math.PI * 2;
+          if (!isThickSlot) {
+            // Tall slender spire-topped Debdaru / Ashok (14.5m..19.5m tall, fuller mid-lower skirt tapering cleanly to slender tip!)
+            const hA = 14.5 + trnd() * 5.0;
+            const sxzA = 1.02 + trnd() * 0.36;
+            const tintA = ashokTints[idx % ashokTints.length];
+            tripoExpressFoliage.add(TRIPO_ASHOK_URL, tx, ty, tz, hA, rotY, {
+              scaleXZ: sxzA,
+              tintHex: tintA,
+              swayAmp: 0.024,
+              castShadow: false,
+              maxDist: 210,
+            });
+          } else {
+            const pick = trnd();
+            if (pick < 0.58) {
+              // Slightly thicker lush multi-tone Bangladeshi Bakul avenue tree (12.8m..17.2m tall)
+              const hB = 12.8 + trnd() * 4.4;
+              const sxzB = 0.68 + trnd() * 0.24;
+              const tintB = bakulTints[idx % bakulTints.length];
+              tripoExpressFoliage.add(TRIPO_BAKUL_URL, tx, ty, tz, hB, rotY, {
+                scaleXZ: sxzB,
+                tintHex: tintB,
+                swayAmp: 0.022,
+                castShadow: false,
+                maxDist: 210,
+              });
+            } else if (pick < 0.84) {
+              // Flowering vibrant Krishnachura / Sonalu accent tree in the avenue row!
+              const hK = 12.2 + trnd() * 3.6;
+              const sxzK = 0.80 + trnd() * 0.24;
+              const tintK = krishnaTints[idx % krishnaTints.length];
+              tripoExpressFoliage.add(TRIPO_KRISHNA_URL, tx, ty, tz, hK, rotY, {
+                scaleXZ: sxzK,
+                tintHex: tintK,
+                swayAmp: 0.022,
+                castShadow: false,
+                maxDist: 210,
+              });
+            } else {
+              // Deep evergreen slender Norfolk / Tall Palm accent
+              if (trnd() < 0.55) {
+                botanicalFoliage.addNorfolkPine(tx, ty, tz, 0.78 + trnd() * 0.24, 700 + idx);
+              } else {
+                botanicalFoliage.addPalm(tx, ty, tz, 14.0 + trnd() * 4.2, 700 + idx);
+              }
+            }
+          }
           idx++;
         }
-        // Secondary grove & palm silhouettes deeper down in the agricultural fields
-        if (trnd() < 0.76) {
-          const px = x + 12 + (trnd() - 0.5) * 11.0;
-          const pOffZ = 34.0 + trnd() * 20.0;
+
+        // Row 2 (Dense Second Depth Row at 21.5m..33m, alternating thick-thin colorful treeline!)
+        if (trnd() < 0.88) {
+          const px = x + 4.8 + (trnd() - 0.5) * 4.2;
+          const pOffZ = 21.8 + trnd() * 11.5;
           const pz = hz + side * pOffZ;
           if (isExprClearForTree(px, pz)) {
             const py = getExpresswayTerrainY(px, pz) - 0.14;
-            if (trnd() < 0.62) {
-              botanicalFoliage.addShadeTree(px, py, pz, 10.8 + trnd() * 3.6, 900 + idx, { withBushes: true });
+            const rot2 = trnd() * Math.PI * 2;
+            const rPick = trnd();
+            if (rPick < 0.44) {
+              const hA2 = 15.2 + trnd() * 5.2;
+              tripoExpressFoliage.add(TRIPO_ASHOK_URL, px, py, pz, hA2, rot2, {
+                scaleXZ: 0.96 + trnd() * 0.38,
+                tintHex: ashokTints[(idx + 2) % ashokTints.length],
+                swayAmp: 0.025,
+                castShadow: false,
+                maxDist: 205,
+              });
+            } else if (rPick < 0.74) {
+              const hB2 = 13.0 + trnd() * 4.5;
+              tripoExpressFoliage.add(TRIPO_BAKUL_URL, px, py, pz, hB2, rot2, {
+                scaleXZ: 0.66 + trnd() * 0.24,
+                tintHex: bakulTints[(idx + 1) % bakulTints.length],
+                swayAmp: 0.022,
+                castShadow: false,
+                maxDist: 205,
+              });
+            } else if (rPick < 0.88) {
+              const hK2 = 12.6 + trnd() * 3.8;
+              tripoExpressFoliage.add(TRIPO_KRISHNA_URL, px, py, pz, hK2, rot2, {
+                scaleXZ: 0.82 + trnd() * 0.22,
+                tintHex: krishnaTints[(idx + 1) % krishnaTints.length],
+                swayAmp: 0.022,
+                castShadow: false,
+                maxDist: 205,
+              });
             } else {
-              botanicalFoliage.addPalm(px, py, pz, 9.2 + trnd() * 2.4, 1100 + idx);
-              botanicalFoliage.addBush(px + (trnd() - 0.5) * 4, py, pz + (trnd() - 0.5) * 4, 0.55 + trnd() * 0.25, 1300 + idx);
+              botanicalFoliage.addPalm(px, py, pz, 13.8 + trnd() * 4.5, 1100 + idx);
             }
             idx++;
           }
         }
       }
+      slot++;
     }
+    tripoExpressFoliage.build();
   }
 
   const corridorHelpers = {
@@ -517,12 +647,14 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
   const altapoleGoli = buildAltapoleOppositeGoli(group, m, corridorHelpers);
   const traffic = createKhulnaTraffic(group);
   let lastEnvUpdateTime = null;
+  let lastHajiShadowState = null;
 
   function syncVisibility(playerPos = null) {
     if (!playerPos) return;
     landmarks.syncVisibility?.(playerPos);
     corridors.syncVisibility?.(playerPos);
     botanicalFoliage.syncVisibility?.(playerPos);
+    tripoExpressFoliage.syncVisibility?.(playerPos);
 
     // Stream/cull Altapole enterable houses, 6-story head tower & 8-house opposite goli when out of range
     if (altapole?.group) {
@@ -544,13 +676,26 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       if (altapoleGoli.group.visible !== wantAG) altapoleGoli.group.visible = wantAG;
     }
 
-    // Stream/cull Haji Mohsin Road & 10-Story Sk Arshan Tower exterior (around 0,0) when > 290m away
+    // Stream/cull Haji Mohsin Road & 10-Story Sk Arshan Tower exterior (around 0,0) when > 290m away,
+    // and skip off-frustum shadow casting beyond 110m (outside the 34m sun shadow camera).
     const hajiDistSq = playerPos.x * playerPos.x + playerPos.z * playerPos.z;
     const showHaji = hajiDistSq <= 290 * 290;
+    const wantHajiShadow = showHaji && hajiDistSq <= 110 * 110;
     if (tower?.districtGroup && tower.districtGroup.visible !== showHaji) tower.districtGroup.visible = showHaji;
     if (roadBaseGroup.visible !== showHaji) roadBaseGroup.visible = showHaji;
     if (farGroup.visible !== showHaji) farGroup.visible = showHaji;
     if (detailsGroup.visible !== showHaji) detailsGroup.visible = showHaji;
+    if (lastHajiShadowState !== wantHajiShadow) {
+      lastHajiShadowState = wantHajiShadow;
+      for (const grp of [tower?.districtGroup, roadBaseGroup, farGroup, detailsGroup]) {
+        if (!grp) continue;
+        grp.traverse((o) => {
+          if (!o.isMesh) return;
+          if (o.userData._origCastShadow === undefined) o.userData._origCastShadow = o.castShadow;
+          o.castShadow = wantHajiShadow ? o.userData._origCastShadow : false;
+        });
+      }
+    }
 
     // Stream/cull Taltola House street wires & foliage when > 290m away
     const dxT = playerPos.x - tx;
@@ -589,6 +734,10 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       traffic.setNightFactor(nf);
       m.setNightFactor?.(nf);
     },
+    setWetness(wf) {
+      city.setWetness?.(wf);
+      m.setWetness?.(wf);
+    },
     setQualityMode(qualityMode, softwareFast = false) {
       waterHub.setQualityMode(qualityMode);
       waterSystem.setQualityMode(qualityMode);
@@ -596,6 +745,7 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       landmarks.setQualityMode?.(qualityMode, softwareFast);
       corridors.setQualityMode?.(qualityMode, softwareFast);
       botanicalFoliage.setQualityMode?.(qualityMode);
+      tripoExpressFoliage.setQualityMode?.(qualityMode, softwareFast);
       wildlife.setQualityMode?.(qualityMode);
       traffic.setVisible?.(true);
     },
@@ -603,6 +753,7 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       city.setEnvironmentMap?.(envTex);
       landmarks.setEnvironmentMap?.(envTex);
       traffic.setEnvironmentMap?.(envTex);
+      tripoExpressFoliage.setEnvironmentMap?.(envTex);
     },
     setFogBounds(near, far) {
       waterHub.setFogBounds(near, far);

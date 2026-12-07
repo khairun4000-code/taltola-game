@@ -271,6 +271,87 @@ export function createUnifiedDryAsphaltTexture(mode = 'plain', maxAniso = 8) {
   return tex;
 }
 
+export const SHARED_WET_UNIFORMS = {
+  uWetness: { value: 0.0 },
+  uRainFactor: { value: 0.0 },
+  uTime: { value: 0.0 },
+};
+
+/**
+ * Patches ground, soil, grass & asphalt MeshStandardMaterials so rain organically darkens earth/pavers
+ * and forms glossy specular rain puddles with animated raindrop ripples when uWetness > 0.
+ */
+export function applyRainWetSurfaceShader(material, {
+  darkScale = 0.58,
+  puddleBias = 0.06,
+  maxSpecularWet = 0.06,
+  cacheTag = 'soil',
+} = {}) {
+  if (!material || material.userData?._rainWetPatched) return material;
+  material.userData._rainWetPatched = true;
+  const prevCompile = material.onBeforeCompile;
+  const prevKey = material.customProgramCacheKey?.();
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}wet_${cacheTag}_${darkScale.toFixed(2)}_${puddleBias.toFixed(2)}`;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prevCompile) prevCompile(shader, renderer);
+    shader.uniforms.uWetness = SHARED_WET_UNIFORMS.uWetness;
+    shader.uniforms.uRainFactor = SHARED_WET_UNIFORMS.uRainFactor;
+    shader.uniforms.uTime = SHARED_WET_UNIFORMS.uTime;
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWetWPos;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vWetWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uWetness;
+        uniform float uRainFactor;
+        uniform float uTime;
+        varying vec3 vWetWPos;
+        float wetHash2(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float wetNoise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(wetHash2(i), wetHash2(i + vec2(1.0, 0.0)), u.x),
+            mix(wetHash2(i + vec2(0.0, 1.0)), wetHash2(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float _wetMacro = wetNoise2(vWetWPos.xz * 0.075);
+        float _wetDetail = wetNoise2(vWetWPos.xz * 0.26 + 4.1);
+        float _wetPool = _wetMacro * 0.62 + _wetDetail * 0.38;
+        float _wetMask = clamp(uWetness * (0.64 + 0.36 * _wetMacro), 0.0, 1.0);
+        float _puddleMask = smoothstep(0.62 - uWetness * (0.28 + ${puddleBias.toFixed(2)}), 0.78 - uWetness * 0.24, _wetPool) * smoothstep(0.15, 0.85, uWetness);
+        diffuseColor.rgb *= mix(1.0, ${darkScale.toFixed(2)}, clamp(_wetMask + _puddleMask * 0.35, 0.0, 1.0));`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        if (uWetness > 0.005) {
+          float _rRipple = sin(length(fract(vWetWPos.xz * 1.15) - 0.5) * 32.0 - uTime * 11.5) * 0.035 * uRainFactor * _puddleMask;
+          roughnessFactor = mix(roughnessFactor, 0.26, _wetMask * 0.84);
+          roughnessFactor = mix(roughnessFactor, max(0.055, ${maxSpecularWet.toFixed(2)} + _rRipple), _puddleMask);
+        }`
+      );
+  };
+  material.needsUpdate = true;
+  return material;
+}
+
 /**
  * Keeps asphalt dry, natural, and consistent with Circuit House Maidan & Rupsha Bridge (zero wet mirror puddles!).
  */
@@ -517,20 +598,21 @@ export const TIME_OF_DAY_PRESETS = {
     id: 'daylight',
     label: 'BSN KHULNA DAY',
     shortLabel: 'BSN DAY',
-    sunPos: [82, 86, -68],
-    sunColor: 0xfff3de,
-    sunIntensity: 2.68,
-    hemiSky: 0x99c4eb,
-    hemiGround: 0x4c5448,
-    hemiIntensity: 0.78,
-    ambientIntensity: 0.20,
-    skyTop: 0x1d5aa6,
+    // Sculptural 30-degree late-morning tropical sun angle: illuminates building faces richly & keeps solar glare visible over Khulna skyline
+    sunPos: [88, 60, -72],
+    sunColor: 0xfff0d4,
+    sunIntensity: 2.88,
+    hemiSky: 0x8ec0ef,
+    hemiGround: 0x625344,
+    hemiIntensity: 0.72,
+    ambientIntensity: 0.16,
+    skyTop: 0x1a56a2,
     skyHorizon: 0xd4e6f5,
     skySunGlow: 0xffe4bd,
     fogColor: 0xc5d8e8,
     exposure: 1.05,
-    bloomStrength: 0.19,
-    bloomThreshold: 0.90,
+    bloomStrength: 0.20,
+    bloomThreshold: 1.00,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
@@ -552,9 +634,9 @@ export const TIME_OF_DAY_PRESETS = {
     skyHorizon: 0xf4c898,
     skySunGlow: 0xffb368,
     fogColor: 0xdccbb6,
-    exposure: 1.06,
-    bloomStrength: 0.09,
-    bloomThreshold: 1.12,
+    exposure: 1.05,
+    bloomStrength: 0.24,
+    bloomThreshold: 0.94,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
@@ -576,9 +658,9 @@ export const TIME_OF_DAY_PRESETS = {
     skyHorizon: 0xe67a5c,
     skySunGlow: 0xff6e38,
     fogColor: 0x946c70,
-    exposure: 1.08,
-    bloomStrength: 0.37,
-    bloomThreshold: 0.72,
+    exposure: 1.06,
+    bloomStrength: 0.30,
+    bloomThreshold: 0.88,
     isNight: true,
     nightFactor: 0.65,
     starAlpha: 0.20,
@@ -600,9 +682,9 @@ export const TIME_OF_DAY_PRESETS = {
     skyHorizon: 0x111724,
     skySunGlow: 0x2a3b56,
     fogColor: 0x0b101a,
-    exposure: 1.08,
-    bloomStrength: 0.45,
-    bloomThreshold: 0.66,
+    exposure: 1.06,
+    bloomStrength: 0.32,
+    bloomThreshold: 0.85,
     isNight: true,
     nightFactor: 1.0,
     starAlpha: 0.88,
@@ -611,9 +693,19 @@ export const TIME_OF_DAY_PRESETS = {
   },
 };
 
+export const WEATHER_MODES = ['auto', 'blue', 'white_clouds', 'dark_clouds', 'rain'];
+
+export const WEATHER_MODE_META = {
+  auto: { id: 'auto', label: 'Dynamic Cycle (Auto)', shortLabel: 'AUTO SKY' },
+  blue: { id: 'blue', label: 'Clear Blue Sky', shortLabel: 'BLUE SKY' },
+  white_clouds: { id: 'white_clouds', label: 'White Clouds', shortLabel: 'WHITE CLOUDS' },
+  dark_clouds: { id: 'dark_clouds', label: 'Dark Storm Clouds', shortLabel: 'DARK CLOUDS' },
+  rain: { id: 'rain', label: 'Monsoon Rain', shortLabel: 'RAIN' },
+};
+
 /**
- * Creates the shared atmospheric shader sky dome with BSN V7.2-style 3D shaded cumulus cloud banks,
- * solar Mie scattering halo, and fast baked PMREM scene.environment IBL.
+ * Creates the shared atmospheric shader sky dome with slow 3D-shaded white cumulus & dark monsoon storm clouds,
+ * dynamic blue/overcast/rain transitions, solar Mie scattering halo, and fast baked PMREM scene.environment IBL.
  */
 export function createAtmosphericSkyAndPMREM(scene, renderer) {
   const sharedUniforms = {
@@ -625,9 +717,15 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     uSunGlow: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.skySunGlow) },
     uFogColor: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.fogColor) },
     uCloudTint: { value: new THREE.Vector3(0.99, 1.00, 1.01) },
-    uCloudDensity: { value: 0.74 },
+    uCloudDensity: { value: 0.72 },
+    uCloudDarkness: { value: 0.0 },
+    uSkyBlueBoost: { value: 0.85 },
+    uRainFactor: { value: 0.0 },
+    uWetness: SHARED_WET_UNIFORMS.uWetness,
+    uLightningFlash: { value: 0.0 },
     uStarAlpha: { value: 0.0 },
     uNightFactor: { value: 0.0 },
+    uQualityUltra: { value: 0.0 },
   };
 
   const skyGeo = new THREE.SphereGeometry(220, 40, 24);
@@ -656,8 +754,13 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
       uniform vec3 uFogColor;
       uniform vec3 uCloudTint;
       uniform float uCloudDensity;
+      uniform float uCloudDarkness;
+      uniform float uSkyBlueBoost;
+      uniform float uRainFactor;
+      uniform float uLightningFlash;
       uniform float uStarAlpha;
       uniform float uNightFactor;
+      uniform float uQualityUltra;
       varying vec3 vDir;
 
       float hash2s(vec2 p) {
@@ -680,9 +783,9 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
       float fbmClouds(vec2 p) {
         float v = 0.0;
         float a = 0.54;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
           v += a * noise2s(p);
-          p = p * 2.12 + vec2(7.3, 13.1);
+          p = p * 2.08 + vec2(7.3, 13.1);
           a *= 0.48;
         }
         return v;
@@ -692,28 +795,58 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         vec3 d = normalize(vDir);
         float h = clamp(d.y, -0.05, 1.0);
         float nightW = smoothstep(0.45, 0.95, uNightFactor);
-        // Natural vertical sky gradient (BSN V7.2 humid Bangladeshi sky -> soft hazy horizon)
-        vec3 col = mix(uSkyHorizon, uSkyTop, pow(max(h, 0.0), mix(0.56, 0.42, nightW)));
+        float dayVis = 1.0 - nightW;
+        float stormCover = clamp(max(uCloudDarkness * 0.85, uRainFactor), 0.0, 1.0);
 
-        // Subtle realistic city light-pollution haze band right above the horizon at night
+        // Vivid azure blue zenith/horizon when clear/white-clouds, shifting smoothly to moody storm slate when dark/rainy
+        vec3 clearBlueTop = vec3(0.055, 0.25, 0.68);
+        vec3 clearBlueHorizon = vec3(0.58, 0.77, 0.94);
+        vec3 activeTop = mix(uSkyTop, clearBlueTop, uSkyBlueBoost * dayVis * 0.58);
+        vec3 activeHorizon = mix(uSkyHorizon, clearBlueHorizon, uSkyBlueBoost * dayVis * 0.42);
+
+        vec3 stormTop = mix(vec3(0.11, 0.14, 0.20), vec3(0.025, 0.032, 0.050), nightW);
+        vec3 stormHorizon = mix(vec3(0.28, 0.33, 0.39), vec3(0.06, 0.075, 0.11), nightW);
+        activeTop = mix(activeTop, stormTop, stormCover * 0.86);
+        activeHorizon = mix(activeHorizon, stormHorizon, stormCover * 0.82);
+
+        vec3 col = mix(activeHorizon, activeTop, pow(max(h, 0.0), mix(0.54, 0.42, nightW)));
+
         if (nightW > 0.01) {
-          float cityGlow = exp(-max(h, 0.0) * 14.0) * nightW;
+          float cityGlow = exp(-max(h, 0.0) * 14.0) * nightW * (1.0 - stormCover * 0.35);
           col += vec3(0.055, 0.052, 0.068) * cityGlow;
         }
 
-        // Daytime Mie sun halo vs. subtle realistic pale-silver Moon at night
+        // Daytime Dual-Lobe Mie sun halo + warm horizon forward-scatter band
         vec3 sunNorm = normalize(uSunDir);
         float sunCos = max(dot(d, sunNorm), 0.0);
-        float dayVis = 1.0 - nightW;
-        col += uSunGlow * pow(sunCos, 6.5) * (0.24 * dayVis + 0.06 * nightW);
-        col += uSunColor * pow(sunCos, 56.0) * (0.38 * dayVis + 0.10 * nightW);
-        // Sun disc by day, soft realistic Moon disc by night
-        float dayDisc = smoothstep(0.9986, 0.99968, sunCos) * 1.85 * dayVis;
-        float moonDisc = smoothstep(0.9990, 0.99945, sunCos) * 0.72 * nightW;
+        float sunClearVis = 1.0 - stormCover * 0.86;
+        float horizonSunWrap = exp(-max(h, 0.0) * 6.8) * pow(sunCos, 1.8) * 0.22 * dayVis * sunClearVis;
+        col += uSunGlow * horizonSunWrap;
+        float ultraGlow = 1.0 + uQualityUltra * 0.16;
+        col += uSunGlow * pow(sunCos, 3.2) * (0.19 * dayVis + 0.04 * nightW) * sunClearVis * ultraGlow;
+        col += uSunGlow * pow(sunCos, 9.2) * (0.28 * dayVis + 0.06 * nightW) * sunClearVis * ultraGlow;
+        col += uSunColor * pow(sunCos, 50.0) * (0.46 * dayVis + 0.11 * nightW) * sunClearVis * (1.0 + uQualityUltra * 0.20);
+        col += uSunColor * pow(sunCos, 195.0) * (0.74 * dayVis) * sunClearVis * (1.0 + uQualityUltra * 0.24);
+        float dayDisc = smoothstep(0.9984, 0.99968, sunCos) * (2.35 + uQualityUltra * 0.65) * dayVis * (1.0 - stormCover * 0.92);
+        float moonDisc = smoothstep(0.9990, 0.99945, sunCos) * (0.80 + uQualityUltra * 0.18) * nightW * (1.0 - stormCover * 0.88);
         col += uSunColor * dayDisc + vec3(0.86, 0.90, 0.97) * moonDisc;
 
-        // Crisp natural multi-brightness starfield in the dark upper sky (rendered behind clouds)
-        if (uStarAlpha > 0.01 && d.y > 0.07) {
+        // Crepuscular sunbeam shafts when sunlit sky is clear or partly cloudy
+        if (dayVis > 0.05 && sunClearVis > 0.20 && sunCos > 0.34 && d.y > -0.01) {
+          vec3 rayRight = normalize(cross(vec3(0.0, 1.0, 0.0), sunNorm) + vec3(1e-4, 0.0, 0.0));
+          vec3 rayUp = normalize(cross(sunNorm, rayRight));
+          float rayAng = atan(dot(d, rayUp), dot(d, rayRight));
+          float ray1 = sin(rayAng * 9.0 + uTime * 0.10);
+          float ray2 = cos(rayAng * 17.0 - uTime * 0.08 + 1.2);
+          float ray3 = sin(rayAng * 29.0 + uTime * 0.05);
+          float shaftMask = clamp(0.42 + 0.34 * ray1 + 0.18 * ray2 + 0.12 * ray3, 0.0, 1.0);
+          float shaftFade = pow(sunCos, 5.0) * (1.0 - pow(sunCos, 96.0));
+          col += uSunGlow * shaftMask * shaftFade * (0.22 + uQualityUltra * 0.08) * dayVis * sunClearVis;
+        }
+
+        // Crisp natural multi-brightness starfield in clear dark night skies
+        float starVis = uStarAlpha * (1.0 - clamp(uCloudDensity * 0.45 + stormCover * 0.85, 0.0, 0.98));
+        if (starVis > 0.01 && d.y > 0.07) {
           vec2 sp = d.xz / (d.y + 0.30) * 165.0;
           vec2 starCell = floor(sp);
           vec2 starLocal = fract(sp) - 0.5;
@@ -725,41 +858,62 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
             float tw = 0.70 + 0.30 * sin(uTime * 2.1 + starRnd * 50.0);
             float mag = 0.38 + 0.55 * hash2s(starCell + 7.1);
             vec3 starCol = mix(vec3(0.84, 0.90, 1.0), vec3(1.0, 0.94, 0.86), hash2s(starCell + 29.3));
-            col += starCol * pin * tw * mag * uStarAlpha * smoothstep(0.07, 0.30, d.y);
+            col += starCol * pin * tw * mag * starVis * smoothstep(0.07, 0.30, d.y);
           }
         }
 
-        // BSN V7.2 3D-Shaded Bangladeshi Cumulus / Monsoon-Edge Cloud Deck (fast 60FPS FBM)
+        // Very Slow Drifting Multi-Layer Realistic Clouds (White Cumulus & Dark Monsoon Storm Clouds)
         if (d.y > 0.015) {
-          vec2 drift = vec2(uTime * 0.0068, uTime * 0.0024);
-          vec2 cloudUv = d.xz / (d.y + 0.21) * 1.32 + drift;
-          float cMacro = fbmClouds(cloudUv * 0.72);
-          float cDetail = noise2s(cloudUv * 2.35 + vec2(4.2, -2.7));
-          float cDense = cMacro * 0.78 + cDetail * 0.22;
+          // Ultra-calm natural sky drift speed ("অনেক ধীরে ধীরে যাবে")
+          vec2 slowDrift = vec2(uTime * 0.00135, uTime * 0.00052);
+          vec2 cloudUv = d.xz / (d.y + 0.21) * 1.32 + slowDrift;
 
-          // Directional sun-step sample for realistic 3D dark grey-slate cloud bellies & bright silver-white crowns
+          // Subtle high-altitude wispy cirrus over blue sky
+          vec2 cirrusUv = d.xz / (d.y + 0.34) * 1.95 + slowDrift * 0.65;
+          float cCirrus = fbmClouds(cirrusUv * 0.85 + vec2(3.1, -5.4));
+          float cirrusMask = smoothstep(0.56, 0.84, cCirrus) * smoothstep(0.05, 0.32, d.y) * (0.28 + uCloudDensity * 0.22) * (1.0 - stormCover * 0.6);
+          vec3 cirrusCol = mix(vec3(0.95, 0.97, 1.0), vec3(0.14, 0.18, 0.26), nightW);
+          col = mix(col, cirrusCol, cirrusMask * 0.38);
+
+          // Main 3D volumetric-style cumulus / nimbus bank with ultra-slow internal morph
+          float cMacro = fbmClouds(cloudUv * 0.72);
+          float cDetail = noise2s(cloudUv * 2.45 + vec2(4.2 + uTime * 0.00032, -2.7 - uTime * 0.00020));
+          float cDense = cMacro * 0.76 + cDetail * 0.24;
+
           vec2 sunStep = sunNorm.xz * 0.14;
           float cTowardSun = fbmClouds((cloudUv + sunStep) * 0.72);
-          float crownLight = clamp((cDense - cTowardSun) * 2.45 + 0.54 + d.y * 0.15, 0.0, 1.0);
+          float crownLight = clamp((cDense - cTowardSun) * 2.55 + 0.54 + d.y * 0.15, 0.0, 1.0);
 
-          float threshLow = mix(0.56, 0.38, uCloudDensity);
-          float threshHigh = mix(0.84, 0.69, uCloudDensity);
+          float threshLow = mix(0.66, 0.24, uCloudDensity);
+          float threshHigh = mix(0.88, 0.58, uCloudDensity);
           float cloudMask = smoothstep(threshLow, threshHigh, cDense) * smoothstep(0.015, 0.16, d.y);
 
-          // Grounded BSN V7.2 slate-grey cloud base -> crisp sunlit silver-white cloud tops + silver lining
-          vec3 dayBelly = mix(vec3(0.47, 0.53, 0.60), uFogColor * 0.82, 0.35);
-          vec3 dayCrown = uCloudTint * (1.03 + pow(sunCos, 4.0) * 0.28);
-          float silverRim = pow(sunCos, 8.0) * (1.0 - smoothstep(threshLow, threshHigh, cDense * 0.92)) * 0.36;
-          vec3 dayCloud = mix(dayBelly, dayCrown, smoothstep(0.18, 0.86, crownLight)) + uSunColor * silverRim;
+          // Sunlit crisp white cumulus vs deep charcoal-indigo dark storm clouds
+          vec3 whiteBelly = mix(vec3(0.54, 0.61, 0.69), uFogColor * 0.85, 0.28);
+          vec3 whiteCrown = uCloudTint * (1.06 + pow(sunCos, 4.0) * 0.26);
+          float silverRim = pow(sunCos, 8.0) * (1.0 - smoothstep(threshLow, threshHigh, cDense * 0.92)) * 0.38 * (1.0 - uCloudDarkness * 0.78);
+          vec3 whiteCloud = mix(whiteBelly, whiteCrown, smoothstep(0.18, 0.86, crownLight)) + uSunColor * silverRim;
 
-          vec3 nightCloud = mix(vec3(0.032, 0.042, 0.068), uCloudTint * (0.76 + pow(sunCos, 6.0) * 0.32), 0.52);
+          vec3 darkBelly = vec3(0.065, 0.080, 0.110);
+          vec3 darkCrown = vec3(0.24, 0.28, 0.35);
+          vec3 darkCloud = mix(darkBelly, darkCrown, smoothstep(0.14, 0.88, crownLight));
+          // Subtle internal sheet-lightning glow inside storm cloud cores
+          darkCloud += vec3(0.74, 0.85, 1.0) * uLightningFlash * smoothstep(0.40, 0.82, cDense) * 1.45;
+
+          vec3 dayCloud = mix(whiteCloud, darkCloud, uCloudDarkness);
+          vec3 nightWhite = mix(vec3(0.032, 0.042, 0.068), uCloudTint * (0.76 + pow(sunCos, 6.0) * 0.32), 0.52);
+          vec3 nightDark = mix(vec3(0.014, 0.018, 0.028), vec3(0.055, 0.068, 0.095), crownLight) + vec3(0.70, 0.82, 1.0) * uLightningFlash * smoothstep(0.42, 0.82, cDense) * 1.65;
+          vec3 nightCloud = mix(nightWhite, nightDark, uCloudDarkness);
+
           vec3 cloudLit = mix(dayCloud, nightCloud, nightW);
-          col = mix(col, cloudLit, cloudMask * mix(0.88, 0.50, nightW));
+          float cloudAlpha = cloudMask * mix(mix(0.90, 0.97, uCloudDarkness), mix(0.52, 0.84, uCloudDarkness), nightW);
+          col = mix(col, cloudLit, cloudAlpha);
         }
 
-        // Blend horizon cleanly into BSN aerial-perspective haze so far tree lines & skyline fade naturally
-        float horBlend = 1.0 - smoothstep(-0.04, 0.14, d.y);
-        col = mix(col, uFogColor, horBlend * 0.95);
+        // Aerial-perspective horizon haze blended smoothly with storm/rain atmosphere
+        float horBlend = 1.0 - smoothstep(-0.04, 0.14 + uRainFactor * 0.08, d.y);
+        vec3 activeFog = mix(uFogColor, mix(vec3(0.24, 0.29, 0.35), vec3(0.05, 0.065, 0.095), nightW), stormCover * 0.82);
+        col = mix(col, activeFog, horBlend * (0.95 + uRainFactor * 0.04));
 
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -773,6 +927,59 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
   skyDome.frustumCulled = false;
   skyDome.renderOrder = -999;
   scene.add(skyDome);
+
+  // Real 3D Hardware Depth-Tested Volumetric Solar Corona & Crepuscular Rays
+  // Sits far beyond world landmarks (depthTest: true, depthWrite: false) so every building, wall,
+  // roof parapet, and tree trunk naturally occludes the corona pixel-for-pixel via hardware Z-buffer!
+  const solarCoronaMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: sharedUniforms.uTime,
+      uSunColor: sharedUniforms.uSunColor,
+      uSunGlow: sharedUniforms.uSunGlow,
+      uCoronaStrength: { value: 1.0 },
+    },
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthTest: true,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uSunColor;
+      uniform vec3 uSunGlow;
+      uniform float uCoronaStrength;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float r = length(p);
+        if (r >= 0.99 || uCoronaStrength <= 0.002) discard;
+
+        float edgeFade = smoothstep(0.98, 0.36, r);
+        float core = exp(-r * r * 52.0) * 0.50;
+        float innerHalo = exp(-r * 8.0) * 0.18;
+        float outerMie = exp(-r * 3.6) * 0.05;
+
+        vec3 col = uSunColor * (core + innerHalo * 0.78) + uSunGlow * outerMie;
+        col *= edgeFade * uCoronaStrength;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const solarCoronaMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), solarCoronaMat);
+  solarCoronaMesh.name = 'SolarDepthCorona';
+  solarCoronaMesh.frustumCulled = false;
+  // Normal transparent renderOrder (0): draws after all opaque buildings (depthTest:true blocks 100% of walls!)
+  // and sorts naturally BEHIND all closer car/building glass & foliage cards!
+  solarCoronaMesh.renderOrder = 0;
+  scene.add(solarCoronaMesh);
 
   // Detailed 360° Khulna Skyline + Sunlit Cloud Band + Specular Street Scene baked into HDR PMREM cubemap
   const pmremGen = new THREE.PMREMGenerator(renderer);
@@ -819,7 +1026,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         float sunCos = max(dot(d, normalize(uSunDir)), 0.0);
         float dayW = 1.0 - uNight * 0.82;
         col += uSunGlow * pow(sunCos, 5.0) * 0.48 * dayW;
-        col += uSunColor * pow(sunCos, 42.0) * 1.35 * dayW;
+        col += uSunColor * pow(sunCos, 42.0) * 1.65 * dayW;
         // High-contrast sunlit cloud ribbons so car clearcoat & building glass show crisp sky reflections
         float cloudBand = sin(d.x * 7.0 + d.z * 5.0) * 0.5 + 0.5;
         float cloudBand2 = cos(d.z * 11.0 - d.x * 6.0) * 0.5 + 0.5;
@@ -892,7 +1099,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     }
     skylineWinMat.color.setHex(preset.isNight ? 0xffcf86 : 0xbad9f5).multiplyScalar(preset.isNight ? 1.35 : 0.85);
 
-    envSunPanel.material.color.setHex(preset.sunColor).multiplyScalar(preset.isNight ? 0.65 : 2.35);
+    envSunPanel.material.color.setHex(preset.sunColor).multiplyScalar(preset.isNight ? 0.70 : 2.85);
     const sx = preset.sunPos[0];
     const sy = preset.sunPos[1];
     const sz = preset.sunPos[2];
@@ -907,10 +1114,159 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
 
   rebakePMREM(TIME_OF_DAY_PRESETS.daylight);
 
-  function applyPreset(presetId, { sun, hemisphereLight, ambientLight, composerPasses, quality }) {
-    const preset = TIME_OF_DAY_PRESETS[presetId] || TIME_OF_DAY_PRESETS.daylight;
-    activePresetId = preset.id;
+  let timeAutoCycle = false;
+  let cycleElapsedSec = 0;
+  let lastCyclePmremBucket = -1;
+  let lastSyncedNightFactor = -1;
+  let lastCycleShadowUpdateAt = 0;
+  let weatherMode = 'white_clouds';
+  let rainEnabled = false;
+  let curCloudDensity = 0.72;
+  let curCloudDarkness = 0.0;
+  let curSkyBlueBoost = 0.85;
+  let curRainFactor = 0.0;
+  let curWetness = 0.0;
+  let curLightning = 0.0;
+  let nextLightningAt = 18.0;
+  let lastWeatherUpdateTime = null;
+  let baseSunIntensity = TIME_OF_DAY_PRESETS.daylight.sunIntensity;
+  let baseHemiIntensity = TIME_OF_DAY_PRESETS.daylight.hemiIntensity;
+  let baseAmbientIntensity = TIME_OF_DAY_PRESETS.daylight.ambientIntensity;
+  const baseHemiColor = new THREE.Color(TIME_OF_DAY_PRESETS.daylight.hemiSky);
+  const baseFogColor = new THREE.Color(TIME_OF_DAY_PRESETS.daylight.fogColor);
+  const _stormHemiColor = new THREE.Color(0x526072);
+  const _stormFogColorDay = new THREE.Color(0x3e4957);
+  const _stormFogColorNight = new THREE.Color(0x0c1018);
 
+  const WEATHER_TARGETS = {
+    blue: { density: 0.16, darkness: 0.0, blueBoost: 1.0, rain: 0.0 },
+    white_clouds: { density: 0.72, darkness: 0.0, blueBoost: 0.86, rain: 0.0 },
+    dark_clouds: { density: 0.89, darkness: 0.94, blueBoost: 0.0, rain: 0.0 },
+    rain: { density: 0.95, darkness: 1.0, blueBoost: 0.0, rain: 1.0 },
+  };
+
+  function sampleAutoWeatherTargets(elapsedSec) {
+    // 240s calm serene sky cycle: White Clouds -> Clear Blue Sky -> Dark Monsoon Clouds -> Realistic Rain -> White Clouds
+    const cycle = ((elapsedSec % 240) + 240) % 240;
+    const lerpTargets = (a, b, t) => {
+      const s = t * t * (3 - 2 * t);
+      return {
+        density: THREE.MathUtils.lerp(a.density, b.density, s),
+        darkness: THREE.MathUtils.lerp(a.darkness, b.darkness, s),
+        blueBoost: THREE.MathUtils.lerp(a.blueBoost, b.blueBoost, s),
+        rain: THREE.MathUtils.lerp(a.rain, b.rain, s),
+      };
+    };
+    if (cycle < 50) return WEATHER_TARGETS.white_clouds;
+    if (cycle < 64) return lerpTargets(WEATHER_TARGETS.white_clouds, WEATHER_TARGETS.blue, (cycle - 50) / 14);
+    if (cycle < 110) return WEATHER_TARGETS.blue;
+    if (cycle < 126) return lerpTargets(WEATHER_TARGETS.blue, WEATHER_TARGETS.dark_clouds, (cycle - 110) / 16);
+    if (cycle < 168) return WEATHER_TARGETS.dark_clouds;
+    if (cycle < 180) return lerpTargets(WEATHER_TARGETS.dark_clouds, WEATHER_TARGETS.rain, (cycle - 168) / 12);
+    if (cycle < 224) return WEATHER_TARGETS.rain;
+    return lerpTargets(WEATHER_TARGETS.rain, WEATHER_TARGETS.white_clouds, (cycle - 224) / 16);
+  }
+
+  const DAY_CYCLE_DURATION_SEC = 600.0; // Full 24h GTA V-style day-night cycle every 10 real minutes
+  const DAY_CYCLE_START_HOUR = 9.5;     // Start Day 1 in bright crisp morning daylight (09:30 AM)
+
+  const DAY_KEYFRAMES = [
+    { h: 0.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.06, bloomStrength: 0.32, bloomThreshold: 0.85, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
+    { h: 4.5, sunPos: [62, 24, 18], sunColor: 0x9ab0cf, sunIntensity: 0.84, hemiSky: 0x2a395c, hemiGround: 0x171b24, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x0b1328, skyHorizon: 0x3b3d5c, skySunGlow: 0x5c4f6e, fogColor: 0x1d2334, exposure: 1.06, bloomStrength: 0.28, bloomThreshold: 0.88, nightFactor: 0.82, starAlpha: 0.48, cloudTint: [0.24, 0.28, 0.38] },
+    { h: 6.0, sunPos: [104, 16, -24], sunColor: 0xffab76, sunIntensity: 1.95, hemiSky: 0x7ea2d4, hemiGround: 0x4b3b34, hemiIntensity: 0.84, ambientIntensity: 0.22, skyTop: 0x1d4682, skyHorizon: 0xf0b28c, skySunGlow: 0xff935c, fogColor: 0xc29e8f, exposure: 1.05, bloomStrength: 0.24, bloomThreshold: 0.95, nightFactor: 0.18, starAlpha: 0.04, cloudTint: [0.98, 0.84, 0.76] },
+    { h: 9.5, sunPos: [88, 60, -72], sunColor: 0xfff0d4, sunIntensity: 2.88, hemiSky: 0x8ec0ef, hemiGround: 0x625344, hemiIntensity: 0.72, ambientIntensity: 0.16, skyTop: 0x1a56a2, skyHorizon: 0xd4e6f5, skySunGlow: 0xffe4bd, fogColor: 0xc5d8e8, exposure: 1.05, bloomStrength: 0.20, bloomThreshold: 1.00, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.99, 0.97] },
+    { h: 13.0, sunPos: [18, 114, -34], sunColor: 0xfff7e8, sunIntensity: 3.10, hemiSky: 0x99ccff, hemiGround: 0x6e6050, hemiIntensity: 0.78, ambientIntensity: 0.17, skyTop: 0x1452a6, skyHorizon: 0xdbeaf8, skySunGlow: 0xfff0d6, fogColor: 0xcde0f0, exposure: 1.05, bloomStrength: 0.18, bloomThreshold: 1.05, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 1.00, 1.00] },
+    { h: 16.5, sunPos: [-78, 48, -56], sunColor: 0xffd199, sunIntensity: 2.55, hemiSky: 0x9ec8f2, hemiGround: 0x5c4f3d, hemiIntensity: 1.02, ambientIntensity: 0.26, skyTop: 0x255a96, skyHorizon: 0xf4c898, skySunGlow: 0xffb368, fogColor: 0xdccbb6, exposure: 1.05, bloomStrength: 0.24, bloomThreshold: 0.94, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.93, 0.83] },
+    { h: 18.2, sunPos: [-106, 14, -34], sunColor: 0xff8c5a, sunIntensity: 2.10, hemiSky: 0x7b6ea8, hemiGround: 0x3b2c32, hemiIntensity: 0.88, ambientIntensity: 0.25, skyTop: 0x1a2248, skyHorizon: 0xe67a5c, skySunGlow: 0xff6e38, fogColor: 0x946c70, exposure: 1.06, bloomStrength: 0.30, bloomThreshold: 0.88, nightFactor: 0.65, starAlpha: 0.20, cloudTint: [0.92, 0.60, 0.54] },
+    { h: 19.6, sunPos: [-74, 34, 18], sunColor: 0x9fb5d6, sunIntensity: 0.95, hemiSky: 0x223152, hemiGround: 0x151822, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x070d1e, skyHorizon: 0x1b233a, skySunGlow: 0x3b486e, fogColor: 0x141a2b, exposure: 1.06, bloomStrength: 0.32, bloomThreshold: 0.85, nightFactor: 0.95, starAlpha: 0.72, cloudTint: [0.16, 0.20, 0.28] },
+    { h: 24.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.06, bloomStrength: 0.32, bloomThreshold: 0.85, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
+  ];
+
+  const _cA = new THREE.Color();
+  const _cB = new THREE.Color();
+  const _cOut = new THREE.Color();
+  const lerpHex = (ha, hb, t) => {
+    _cA.setHex(ha);
+    _cB.setHex(hb);
+    return _cOut.copy(_cA).lerp(_cB, t).getHex();
+  };
+
+  const liveCyclePreset = {
+    id: 'auto',
+    label: 'AUTO 10M DAY-NIGHT',
+    shortLabel: 'AUTO 09:30',
+    clockLabel: '09:30 AM',
+    sunPos: [88, 60, -72],
+    sunColor: 0xfff0d4,
+    sunIntensity: 2.88,
+    hemiSky: 0x8ec0ef,
+    hemiGround: 0x625344,
+    hemiIntensity: 0.72,
+    ambientIntensity: 0.16,
+    skyTop: 0x1a56a2,
+    skyHorizon: 0xd4e6f5,
+    skySunGlow: 0xffe4bd,
+    fogColor: 0xc5d8e8,
+    exposure: 1.07,
+    bloomStrength: 0.16,
+    bloomThreshold: 1.04,
+    isNight: false,
+    nightFactor: 0.0,
+    starAlpha: 0.0,
+    cloudTint: [1.0, 0.99, 0.97],
+  };
+
+  function sampleDayNightCyclePreset(secElapsed) {
+    const dayProg = (((secElapsed / DAY_CYCLE_DURATION_SEC) + (DAY_CYCLE_START_HOUR / 24.0)) % 1.0 + 1.0) % 1.0;
+    const hour = dayProg * 24.0;
+    let a = DAY_KEYFRAMES[0];
+    let b = DAY_KEYFRAMES[DAY_KEYFRAMES.length - 1];
+    for (let i = 0; i < DAY_KEYFRAMES.length - 1; i++) {
+      if (hour >= DAY_KEYFRAMES[i].h && hour <= DAY_KEYFRAMES[i + 1].h) {
+        a = DAY_KEYFRAMES[i];
+        b = DAY_KEYFRAMES[i + 1];
+        break;
+      }
+    }
+    const span = Math.max(0.001, b.h - a.h);
+    const rawT = THREE.MathUtils.clamp((hour - a.h) / span, 0, 1);
+    const t = rawT * rawT * (3 - 2 * rawT);
+
+    liveCyclePreset.sunPos[0] = THREE.MathUtils.lerp(a.sunPos[0], b.sunPos[0], t);
+    liveCyclePreset.sunPos[1] = THREE.MathUtils.lerp(a.sunPos[1], b.sunPos[1], t);
+    liveCyclePreset.sunPos[2] = THREE.MathUtils.lerp(a.sunPos[2], b.sunPos[2], t);
+    liveCyclePreset.sunColor = lerpHex(a.sunColor, b.sunColor, t);
+    liveCyclePreset.sunIntensity = THREE.MathUtils.lerp(a.sunIntensity, b.sunIntensity, t);
+    liveCyclePreset.hemiSky = lerpHex(a.hemiSky, b.hemiSky, t);
+    liveCyclePreset.hemiGround = lerpHex(a.hemiGround, b.hemiGround, t);
+    liveCyclePreset.hemiIntensity = THREE.MathUtils.lerp(a.hemiIntensity, b.hemiIntensity, t);
+    liveCyclePreset.ambientIntensity = THREE.MathUtils.lerp(a.ambientIntensity, b.ambientIntensity, t);
+    liveCyclePreset.skyTop = lerpHex(a.skyTop, b.skyTop, t);
+    liveCyclePreset.skyHorizon = lerpHex(a.skyHorizon, b.skyHorizon, t);
+    liveCyclePreset.skySunGlow = lerpHex(a.skySunGlow, b.skySunGlow, t);
+    liveCyclePreset.fogColor = lerpHex(a.fogColor, b.fogColor, t);
+    liveCyclePreset.exposure = THREE.MathUtils.lerp(a.exposure, b.exposure, t);
+    liveCyclePreset.bloomStrength = THREE.MathUtils.lerp(a.bloomStrength, b.bloomStrength, t);
+    liveCyclePreset.bloomThreshold = THREE.MathUtils.lerp(a.bloomThreshold, b.bloomThreshold, t);
+    liveCyclePreset.nightFactor = THREE.MathUtils.lerp(a.nightFactor, b.nightFactor, t);
+    liveCyclePreset.isNight = liveCyclePreset.nightFactor > 0.5;
+    liveCyclePreset.starAlpha = THREE.MathUtils.lerp(a.starAlpha, b.starAlpha, t);
+    liveCyclePreset.cloudTint[0] = THREE.MathUtils.lerp(a.cloudTint[0], b.cloudTint[0], t);
+    liveCyclePreset.cloudTint[1] = THREE.MathUtils.lerp(a.cloudTint[1], b.cloudTint[1], t);
+    liveCyclePreset.cloudTint[2] = THREE.MathUtils.lerp(a.cloudTint[2], b.cloudTint[2], t);
+
+    const hh24 = Math.floor(hour) % 24;
+    const mm = Math.floor((hour - Math.floor(hour)) * 60) % 60;
+    const ampm = hh24 >= 12 ? 'PM' : 'AM';
+    const hh12 = ((hh24 + 11) % 12) + 1;
+    const clockStr = `${String(hh12).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${ampm}`;
+    liveCyclePreset.clockLabel = clockStr;
+    liveCyclePreset.shortLabel = `AUTO ${clockStr}`;
+    liveCyclePreset.dayProgress = dayProg;
+    return liveCyclePreset;
+  }
+
+  function applyPresetValues(preset, { sun, hemisphereLight, ambientLight, composerPasses, quality }, shouldRebake = true) {
     sharedUniforms.uSunDir.value.set(...preset.sunPos).normalize();
     sharedUniforms.uSunColor.value.setHex(preset.sunColor);
     sharedUniforms.uSkyTop.value.setHex(preset.skyTop);
@@ -918,39 +1274,51 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     sharedUniforms.uSunGlow.value.setHex(preset.skySunGlow);
     sharedUniforms.uFogColor.value.setHex(preset.fogColor);
     sharedUniforms.uCloudTint.value.set(...preset.cloudTint);
-    sharedUniforms.uCloudDensity.value = preset.cloudDensity ?? 0.62;
     sharedUniforms.uStarAlpha.value = preset.starAlpha;
     sharedUniforms.uNightFactor.value = preset.nightFactor;
+    const isUltraQuality = quality === 'ultra';
+    sharedUniforms.uQualityUltra.value = isUltraQuality ? 1.0 : 0.0;
 
     const lowFillMult = quality === 'low' ? 1.12 : (quality === 'medium' ? 1.06 : 1.0);
+    baseSunIntensity = preset.sunIntensity * (isUltraQuality ? 1.18 : (quality === 'high' ? 1.06 : 1.0));
+    baseHemiIntensity = preset.hemiIntensity * lowFillMult;
+    baseAmbientIntensity = preset.ambientIntensity * (quality === 'low' ? 1.18 : 1.0);
+    baseHemiColor.setHex(preset.hemiSky);
+    baseFogColor.setHex(preset.fogColor);
+
     if (sun) {
       sun.color.setHex(preset.sunColor);
-      sun.intensity = preset.sunIntensity * (quality === 'ultra' ? 1.14 : (quality === 'high' ? 1.06 : 1.0));
+      sun.intensity = baseSunIntensity;
     }
     if (hemisphereLight) {
-      hemisphereLight.color.setHex(preset.hemiSky);
+      hemisphereLight.color.copy(baseHemiColor);
       hemisphereLight.groundColor.setHex(preset.hemiGround);
-      hemisphereLight.intensity = preset.hemiIntensity * lowFillMult;
+      hemisphereLight.intensity = baseHemiIntensity;
     }
     if (ambientLight) {
-      ambientLight.intensity = preset.ambientIntensity * (quality === 'low' ? 1.18 : 1.0);
+      ambientLight.intensity = baseAmbientIntensity;
     }
     if (scene.fog) {
-      scene.fog.color.setHex(preset.fogColor);
+      scene.fog.color.copy(baseFogColor);
     }
-    scene.background = new THREE.Color(preset.fogColor);
-    renderer.toneMappingExposure = quality === 'ultra' ? preset.exposure : Math.max(1.03, preset.exposure - 0.02);
+    if (scene.background?.isColor) scene.background.copy(baseFogColor);
+    else scene.background = baseFogColor.clone();
+    renderer.toneMappingExposure = renderer.toneMapping === THREE.AgXToneMapping
+      ? Math.max(1.16, preset.exposure + 0.15)
+      : (isUltraQuality
+        ? Math.max(1.05, preset.exposure)
+        : (quality === 'high' ? Math.max(1.04, preset.exposure - 0.01) : Math.max(1.02, preset.exposure - 0.03)));
 
     if (composerPasses?.bloom) {
-      const targetRadius = preset.isNight ? 0.48 : 0.28;
-      if (quality === 'ultra') {
+      const targetRadius = preset.isNight ? 0.50 : (preset.id === 'golden' || preset.id === 'sunset' ? 0.44 : 0.36);
+      if (isUltraQuality) {
         composerPasses.bloom.strength = preset.bloomStrength;
         composerPasses.bloom.radius = targetRadius;
         composerPasses.bloom.threshold = preset.bloomThreshold;
       } else if (quality === 'high') {
-        composerPasses.bloom.strength = preset.bloomStrength * 0.68;
-        composerPasses.bloom.radius = Math.min(0.40, targetRadius);
-        composerPasses.bloom.threshold = Math.min(1.16, preset.bloomThreshold + 0.03);
+        composerPasses.bloom.strength = preset.bloomStrength * 0.72;
+        composerPasses.bloom.radius = Math.min(0.44, targetRadius * 0.88);
+        composerPasses.bloom.threshold = Math.min(1.06, preset.bloomThreshold + 0.04);
       } else {
         composerPasses.bloom.strength = 0;
         composerPasses.bloom.threshold = preset.bloomThreshold;
@@ -958,23 +1326,166 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     }
 
     skyDome.visible = true;
-    rebakePMREM(preset);
-    // Keep selective envMap on reflective glass/chrome/buildings/roads/cars/characters instead of forcing heavy global PMREM IBL on every matte world pixel (+35-45% FPS!)
+    if (shouldRebake) {
+      rebakePMREM(preset);
+    }
     scene.environment = null;
     scene.environmentIntensity = 0.0;
     return preset;
   }
 
+  function applyPreset(presetId, ctx) {
+    timeAutoCycle = presetId === 'auto';
+    if (timeAutoCycle) {
+      activePresetId = 'auto';
+      const p = sampleDayNightCyclePreset(cycleElapsedSec);
+      lastCyclePmremBucket = Math.floor((p.dayProgress || 0) * 16);
+      lastSyncedNightFactor = p.nightFactor;
+      return applyPresetValues(p, ctx, true);
+    }
+    const preset = TIME_OF_DAY_PRESETS[presetId] || TIME_OF_DAY_PRESETS.daylight;
+    activePresetId = preset.id;
+    lastSyncedNightFactor = preset.nightFactor;
+    return applyPresetValues(preset, ctx, true);
+  }
+
   return {
     sharedUniforms,
     skyDome,
-    getActivePreset: () => TIME_OF_DAY_PRESETS[activePresetId],
+    solarCoronaMesh,
+    syncCorona(camera, quality = 'high', inStudio = false) {
+      if (!camera || inStudio || !skyDome.visible) {
+        solarCoronaMesh.visible = false;
+        return;
+      }
+      const nightW = THREE.MathUtils.smoothstep(sharedUniforms.uNightFactor.value || 0, 0.45, 0.92);
+      const stormCover = THREE.MathUtils.clamp(Math.max((sharedUniforms.uCloudDarkness.value || 0) * 0.85, sharedUniforms.uRainFactor.value || 0), 0, 1);
+      const dayVis = 1.0 - nightW;
+      const horizonFade = THREE.MathUtils.smoothstep(sharedUniforms.uSunDir.value.y, -0.02, 0.14);
+      const stormVis = 1.0 - THREE.MathUtils.smoothstep(stormCover, 0.18, 0.84);
+      const isUltra = quality === 'ultra';
+      const strength = dayVis * horizonFade * stormVis * (isUltra ? 0.24 : (quality === 'high' ? 0.14 : 0.08));
+      if (strength <= 0.01) {
+        solarCoronaMesh.visible = false;
+        return;
+      }
+      solarCoronaMesh.visible = true;
+      const sunDist = Math.min((camera.far || 500) * 0.88, 435);
+      solarCoronaMesh.position.copy(camera.position).addScaledVector(sharedUniforms.uSunDir.value, sunDist);
+      solarCoronaMesh.quaternion.copy(camera.quaternion);
+      solarCoronaMesh.scale.setScalar(sunDist * (isUltra ? 0.30 : 0.24));
+      solarCoronaMat.uniforms.uCoronaStrength.value = strength;
+    },
+    getActivePreset: () => (timeAutoCycle ? liveCyclePreset : TIME_OF_DAY_PRESETS[activePresetId]),
     getActiveId: () => activePresetId,
+    isAutoTimeCycle: () => timeAutoCycle,
+    getWeatherMode: () => weatherMode,
+    setWeatherMode(nextMode = 'white_clouds') {
+      if (WEATHER_MODES.includes(nextMode)) {
+        weatherMode = nextMode;
+      }
+    },
+    isRainEnabled: () => rainEnabled,
+    setRainEnabled(enabled = false) {
+      rainEnabled = Boolean(enabled);
+    },
+    getWeatherState: () => ({
+      mode: weatherMode,
+      rainEnabled,
+      cloudDensity: curCloudDensity,
+      cloudDarkness: curCloudDarkness,
+      skyBlueBoost: curSkyBlueBoost,
+      rainFactor: curRainFactor,
+      wetness: curWetness,
+      lightning: curLightning,
+    }),
     getEnvTexture: () => currentEnvRT?.texture || null,
     applyPreset,
-    update(time, cameraPos) {
+    update(time, cameraPos, lightsCtx = null) {
       sharedUniforms.uTime.value = time;
       if (cameraPos) skyDome.position.copy(cameraPos);
+
+      const dt = lastWeatherUpdateTime === null ? 0.016 : Math.min(0.1, Math.max(0.001, time - lastWeatherUpdateTime));
+      lastWeatherUpdateTime = time;
+
+      if (timeAutoCycle) {
+        cycleElapsedSec += dt;
+        const p = sampleDayNightCyclePreset(cycleElapsedSec);
+        const bucket = Math.floor((p.dayProgress || 0) * 16);
+        const shouldRebake = bucket !== lastCyclePmremBucket;
+        if (shouldRebake) lastCyclePmremBucket = bucket;
+        applyPresetValues(p, {
+          sun: lightsCtx?.sun,
+          hemisphereLight: lightsCtx?.hemisphereLight,
+          ambientLight: lightsCtx?.ambientLight,
+          composerPasses: lightsCtx?.composerPasses,
+          quality: lightsCtx?.quality || 'high',
+        }, shouldRebake);
+        if (lightsCtx?.onCycleSync) {
+          const nfChanged = Math.abs(p.nightFactor - lastSyncedNightFactor) >= 0.015;
+          if (nfChanged) lastSyncedNightFactor = p.nightFactor;
+          const nowPerf = performance.now();
+          const shadowStep = (nowPerf - lastCycleShadowUpdateAt) >= 4500;
+          if (shadowStep) lastCycleShadowUpdateAt = nowPerf;
+          lightsCtx.onCycleSync({
+            preset: p,
+            nightFactorChanged: nfChanged || shouldRebake,
+            shadowStep,
+            clockLabel: p.clockLabel,
+          });
+        }
+      }
+
+      const target = weatherMode === 'auto'
+        ? sampleAutoWeatherTargets(time)
+        : (WEATHER_TARGETS[weatherMode] || WEATHER_TARGETS.white_clouds);
+      const targetRain = rainEnabled ? target.rain : 0.0;
+      const blend = Math.min(1, dt * 0.72);
+      const rainBlend = rainEnabled ? blend : Math.min(1, dt * 1.45);
+      curCloudDensity += (target.density - curCloudDensity) * blend;
+      curCloudDarkness += (target.darkness - curCloudDarkness) * blend;
+      curSkyBlueBoost += (target.blueBoost - curSkyBlueBoost) * blend;
+      curRainFactor += (targetRain - curRainFactor) * rainBlend;
+
+      const targetWet = (rainEnabled && curRainFactor > 0.05) ? THREE.MathUtils.clamp(curRainFactor * 1.15, 0, 1) : 0.0;
+      const wetBlend = targetWet > curWetness ? Math.min(1, dt * 0.24) : Math.min(1, dt * (rainEnabled ? 0.14 : 0.65));
+      curWetness += (targetWet - curWetness) * wetBlend;
+      SHARED_WET_UNIFORMS.uWetness.value = curWetness;
+      SHARED_WET_UNIFORMS.uRainFactor.value = curRainFactor;
+      SHARED_WET_UNIFORMS.uTime.value = time;
+
+      // Occasional subtle intra-cloud lightning pulse only during active dark storm / rain
+      if (curCloudDarkness > 0.65 && (rainEnabled || curRainFactor > 0.1) && time >= nextLightningAt) {
+        curLightning = 0.85 + Math.random() * 0.35;
+        nextLightningAt = time + (curRainFactor > 0.4 ? (9.0 + Math.random() * 14.0) : (16.0 + Math.random() * 20.0));
+      } else {
+        curLightning = Math.max(0, curLightning - dt * 5.2);
+      }
+
+      const preset = timeAutoCycle ? liveCyclePreset : (TIME_OF_DAY_PRESETS[activePresetId] || TIME_OF_DAY_PRESETS.daylight);
+      const presetCloudFactor = preset.isNight ? 0.55 : 1.0;
+      sharedUniforms.uCloudDensity.value = THREE.MathUtils.clamp(curCloudDensity * presetCloudFactor + (curRainFactor * 0.35), 0.08, 0.98);
+      sharedUniforms.uCloudDarkness.value = curCloudDarkness;
+      sharedUniforms.uSkyBlueBoost.value = curSkyBlueBoost;
+      sharedUniforms.uRainFactor.value = curRainFactor;
+      sharedUniforms.uLightningFlash.value = curLightning;
+
+      const stormCover = THREE.MathUtils.clamp(Math.max(curCloudDarkness * 0.85, curRainFactor), 0, 1);
+      if (lightsCtx?.sun) {
+        lightsCtx.sun.intensity = baseSunIntensity * (1.0 - stormCover * 0.68) + curLightning * 1.45;
+      }
+      if (lightsCtx?.hemisphereLight) {
+        lightsCtx.hemisphereLight.color.copy(baseHemiColor).lerp(_stormHemiColor, stormCover * 0.65);
+        lightsCtx.hemisphereLight.intensity = baseHemiIntensity * (1.0 - stormCover * 0.22) + curLightning * 0.55;
+      }
+      if (lightsCtx?.ambientLight) {
+        lightsCtx.ambientLight.intensity = baseAmbientIntensity * (1.0 + stormCover * 0.35);
+      }
+      if (scene.fog) {
+        const targetStormFog = preset.isNight ? _stormFogColorNight : _stormFogColorDay;
+        scene.fog.color.copy(baseFogColor).lerp(targetStormFog, stormCover * 0.80);
+        if (scene.background?.isColor) scene.background.copy(scene.fog.color);
+      }
     },
     dispose() {
       if (currentEnvRT) currentEnvRT.dispose();
@@ -1002,6 +1513,7 @@ export function upgradeReflectiveBuildingFacade(material, skySharedUniforms, opt
   const uSkyTop = skySharedUniforms?.uSkyTop || { value: new THREE.Color(0x4b87c8) };
   const uSkyHorizon = skySharedUniforms?.uSkyHorizon || { value: new THREE.Color(0xe8c9a8) };
   const uNightFactor = skySharedUniforms?.uNightFactor || { value: 0.0 };
+  const uQualityUltra = skySharedUniforms?.uQualityUltra || { value: 0.0 };
 
   material.customProgramCacheKey = () => cacheTag;
   material.onBeforeCompile = (shader) => {
@@ -1010,6 +1522,7 @@ export function upgradeReflectiveBuildingFacade(material, skySharedUniforms, opt
     shader.uniforms.uBldgSkyTop = uSkyTop;
     shader.uniforms.uBldgSkyHorizon = uSkyHorizon;
     shader.uniforms.uBldgNight = uNightFactor;
+    shader.uniforms.uBldgUltra = uQualityUltra;
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -1036,6 +1549,7 @@ export function upgradeReflectiveBuildingFacade(material, skySharedUniforms, opt
         uniform vec3 uBldgSkyTop;
         uniform vec3 uBldgSkyHorizon;
         uniform float uBldgNight;
+        uniform float uBldgUltra;
 
         float hashBldg3(vec3 p) {
           p = fract(p * vec3(443.897, 441.423, 437.195));
@@ -1058,6 +1572,14 @@ export function upgradeReflectiveBuildingFacade(material, skySharedUniforms, opt
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
+        // Street-level architectural ambient grounding + realistic sunlit warm bounce vs cool sky fill on walls
+        if (bldgWallMask > 0.5 && bldgGlassMask <= 0.02) {
+          float bGroundAO = mix(0.76, 1.0, smoothstep(0.0, 3.4, max(0.0, vBldgWorldPos.y)));
+          float sunFacing = clamp(dot(normalize(vBldgWorldNormal), normalize(uBldgSunDir)) * 0.5 + 0.5, 0.0, 1.0);
+          vec3 warmBounce = mix(uBldgSkyTop * 0.045, uBldgSunColor * 0.085, pow(sunFacing, 1.4)) * (1.0 - uBldgNight * 0.85) * (1.0 + uBldgUltra * 0.14);
+          diffuseColor.rgb *= bGroundAO;
+          totalEmissiveRadiance += warmBounce * bGroundAO;
+        }
         if (bldgGlassMask > 0.02) {
           vec3 wN = normalize(vBldgWorldNormal + vec3(0.0, 1e-6, 0.0));
           vec3 wUp = vec3(0.0, 1.0, 0.0);
@@ -1121,7 +1643,7 @@ export function upgradeReflectiveBuildingFacade(material, skySharedUniforms, opt
           vec3 reflDir = reflect(viewRay, wN);
           vec3 skyRefl = mix(uBldgSkyHorizon, uBldgSkyTop, clamp(reflDir.y * 0.85 + 0.15, 0.0, 1.0));
           float sunGlint = pow(max(dot(reflDir, normalize(uBldgSunDir)), 1e-4), 48.0) * (1.0 - uBldgNight * 0.85);
-          vec3 glassSheen = skyRefl * (0.16 + fresnel * 0.52) * (1.0 - uBldgNight * 0.65) + uBldgSunColor * sunGlint * 1.35;
+          vec3 glassSheen = skyRefl * (0.16 + fresnel * 0.52) * (1.0 - uBldgNight * 0.65) + uBldgSunColor * sunGlint * (1.35 + uBldgUltra * 0.28);
 
           // Grazing angles turn glass into a sky mirror; straight-on view reveals 3D interior rooms
           vec3 interiorVisible = roomCol * roomActivity * (1.0 - fresnel * 0.76);
@@ -1131,4 +1653,919 @@ export function upgradeReflectiveBuildingFacade(material, skySharedUniforms, opt
   };
   material.needsUpdate = true;
   return material;
+}
+
+function makeOpticalCanvasTex(sizeW, sizeH, drawFn) {
+  const canvas = document.createElement('canvas');
+  canvas.width = sizeW;
+  canvas.height = sizeH;
+  const ctx = canvas.getContext('2d');
+  drawFn(ctx, sizeW, sizeH);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * 60-FPS Photorealistic Optical Sun Flare Rig (Dual-stage Anamorphic + 6-Blade Diffraction + Multi-Coated Lens Ghosts).
+ * Renders via lightweight additive Orthographic overlay after main scene render with throttled O(1) structural occlusion,
+ * guaranteeing 60 FPS with zero reduction to vehicles, buildings, shadows, or textures.
+ */
+export function createSunFlareSystem(skySharedUniforms) {
+  const flareScene = new THREE.Scene();
+  let aspect = (typeof window !== 'undefined' && window.innerHeight > 0)
+    ? (window.innerWidth / window.innerHeight)
+    : (16 / 9);
+  const flareCamera = new THREE.OrthographicCamera(-aspect, aspect, 1, -1, 0, 10);
+  flareCamera.position.z = 5;
+
+  const texGlow = makeOpticalCanvasTex(256, 256, (ctx, w, h) => {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cx);
+    g.addColorStop(0.0, 'rgba(255, 254, 245, 1.0)');
+    g.addColorStop(0.11, 'rgba(255, 244, 212, 0.88)');
+    g.addColorStop(0.28, 'rgba(255, 216, 152, 0.42)');
+    g.addColorStop(0.55, 'rgba(255, 178, 105, 0.12)');
+    g.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+
+  const texStarburst = makeOpticalCanvasTex(256, 256, (ctx, w, h) => {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    ctx.clearRect(0, 0, w, h);
+
+    // Soft central hub
+    const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, cx * 0.35);
+    core.addColorStop(0.0, 'rgba(255, 255, 248, 0.92)');
+    core.addColorStop(0.35, 'rgba(255, 232, 185, 0.38)');
+    core.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    ctx.fillStyle = core;
+    ctx.fillRect(0, 0, w, h);
+
+    // 6 strong primary aperture diffraction spikes + 6 subtle secondary rays
+    const drawSpike = (angle, len, width, alpha, tint) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      const grad = ctx.createLinearGradient(0, 0, len, 0);
+      grad.addColorStop(0.0, `rgba(255, 252, 235, ${alpha})`);
+      grad.addColorStop(0.32, `rgba(${tint}, ${alpha * 0.52})`);
+      grad.addColorStop(0.75, `rgba(180, 220, 255, ${alpha * 0.16})`);
+      grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, -width);
+      ctx.lineTo(len, 0);
+      ctx.lineTo(0, width);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.18;
+      drawSpike(a, cx * 0.98, 5.2, 0.85, '255, 224, 170');
+      drawSpike(a + Math.PI / 6, cx * 0.72, 2.8, 0.42, '255, 238, 200');
+    }
+    // Fine radial micro-rays for photoreal lens scatter
+    for (let j = 0; j < 24; j++) {
+      const a = (j / 24) * Math.PI * 2 + 0.07;
+      drawSpike(a, cx * (0.42 + (j % 3) * 0.14), 1.5, 0.22, '255, 236, 196');
+    }
+  });
+
+  const texAnamorphic = makeOpticalCanvasTex(512, 64, (ctx, w, h) => {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const hg = ctx.createLinearGradient(0, cy, w, cy);
+    hg.addColorStop(0.0, 'rgba(110, 175, 255, 0.0)');
+    hg.addColorStop(0.18, 'rgba(135, 195, 255, 0.16)');
+    hg.addColorStop(0.38, 'rgba(255, 212, 152, 0.42)');
+    hg.addColorStop(0.5, 'rgba(255, 250, 235, 0.95)');
+    hg.addColorStop(0.62, 'rgba(255, 212, 152, 0.42)');
+    hg.addColorStop(0.82, 'rgba(135, 195, 255, 0.16)');
+    hg.addColorStop(1.0, 'rgba(110, 175, 255, 0.0)');
+    ctx.fillStyle = hg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Mask vertically with smooth Gaussian falloff so top/bottom edges fade cleanly to zero
+    ctx.globalCompositeOperation = 'destination-in';
+    const vg = ctx.createLinearGradient(0, 0, 0, h);
+    vg.addColorStop(0.0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.28, 'rgba(0,0,0,0.32)');
+    vg.addColorStop(0.5, 'rgba(0,0,0,1)');
+    vg.addColorStop(0.72, 'rgba(0,0,0,0.32)');
+    vg.addColorStop(1.0, 'rgba(0,0,0,0)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-over';
+  });
+
+  const texHexGhost = makeOpticalCanvasTex(128, 128, (ctx, w, h) => {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const r = cx * 0.86;
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    const fillG = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r);
+    fillG.addColorStop(0.0, 'rgba(255, 255, 255, 0.12)');
+    fillG.addColorStop(0.72, 'rgba(255, 255, 255, 0.24)');
+    fillG.addColorStop(0.92, 'rgba(255, 255, 255, 0.72)');
+    fillG.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = fillG;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  const texSpectralHalo = makeOpticalCanvasTex(256, 256, (ctx, w, h) => {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const g = ctx.createRadialGradient(cx, cy, cx * 0.42, cx, cy, cx * 0.98);
+    g.addColorStop(0.0, 'rgba(0, 0, 0, 0.0)');
+    g.addColorStop(0.18, 'rgba(95, 185, 255, 0.10)');
+    g.addColorStop(0.38, 'rgba(130, 240, 200, 0.22)');
+    g.addColorStop(0.58, 'rgba(255, 210, 120, 0.26)');
+    g.addColorStop(0.76, 'rgba(255, 130, 175, 0.14)');
+    g.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+
+  const quadGeo = new THREE.PlaneGeometry(1, 1);
+  function makeFlareLayer(tex, colorHex, baseOpacity) {
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      color: new THREE.Color(colorHex),
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const mesh = new THREE.Mesh(quadGeo, mat);
+    mesh.frustumCulled = false;
+    flareScene.add(mesh);
+    return { mesh, mat, baseColor: new THREE.Color(colorHex), baseOpacity };
+  }
+
+  // Flare streaks/starburst/ghosts disabled per request; only ultra-low-opacity occluded warm solar glow remains!
+  const layerCore = makeFlareLayer(texGlow, 0xfff2cf, 0.048);
+  const layerCorona = makeFlareLayer(texGlow, 0xffdf9e, 0.032);
+  const layerStar = makeFlareLayer(texStarburst, 0xffdca8, 0.0);
+  const layerStreak = makeFlareLayer(texAnamorphic, 0xffd79e, 0.0);
+  const layerHalo = makeFlareLayer(texGlow, 0xffbd75, 0.038);
+  const layerSpectralHalo = makeFlareLayer(texSpectralHalo, 0xffe4bc, 0.0);
+
+  const ghosts = [
+    { ...makeFlareLayer(texHexGhost, 0xffd9a0, 0.0), axisT: -0.34, size: 0.15 },
+    { ...makeFlareLayer(texHexGhost, 0xffe5b8, 0.0), axisT: -0.54, size: 0.08 },
+    { ...makeFlareLayer(texGlow, 0xffb86b, 0.0), axisT: -0.76, size: 0.09 },
+  ];
+
+  const _sunWorldPos = new THREE.Vector3();
+  const _sunNDC = new THREE.Vector3();
+  const _camFwd = new THREE.Vector3();
+  const _sunDirCopy = new THREE.Vector3();
+  const _rayDir = new THREE.Vector3();
+  const _sunRight = new THREE.Vector3();
+  const _sunUp = new THREE.Vector3();
+  const _worldUp = new THREE.Vector3(0, 1, 0);
+  const _tmpBox = new THREE.Box3();
+  const _tmpCenter = new THREE.Vector3();
+  const _tmpSize = new THREE.Vector3();
+  const _raycaster = new THREE.Raycaster();
+  const _colWork = new THREE.Color();
+
+  let occlusionEntries = [];
+  let lastOccluderBuildAt = -99999;
+  const lastOccluderCamPos = new THREE.Vector3(99999, 0, 99999);
+  let lastRaycastAt = -99999;
+  let targetOcclusionVis = 1.0;
+  let smoothOcclusionVis = 1.0;
+  let smoothIntensity = 0.0;
+  let isVisible = false;
+  const _instMat = new THREE.Matrix4();
+  const _hitPt = new THREE.Vector3();
+
+  function addVoxelPoint(buckets, cell, x, y, z, padX, padY, padZ) {
+    const ix = Math.floor(x / cell) + 1024;
+    const iy = Math.floor(y / cell) + 256;
+    const iz = Math.floor(z / cell) + 1024;
+    const key = (ix * 2048 + iz) * 512 + iy;
+    let b = buckets.get(key);
+    const minX = x - padX; const maxX = x + padX;
+    const minY = y - padY; const maxY = y + padY;
+    const minZ = z - padZ; const maxZ = z + padZ;
+    if (!b) {
+      buckets.set(key, [minX, minY, minZ, maxX, maxY, maxZ]);
+    } else {
+      if (minX < b[0]) b[0] = minX;
+      if (minY < b[1]) b[1] = minY;
+      if (minZ < b[2]) b[2] = minZ;
+      if (maxX > b[3]) b[3] = maxX;
+      if (maxY > b[4]) b[4] = maxY;
+      if (maxZ > b[5]) b[5] = maxZ;
+    }
+  }
+
+  function buildGeometrySubBoxes(geo) {
+    if (!geo) return null;
+    if (geo.userData._sunSubBoxes !== undefined) return geo.userData._sunSubBoxes;
+    const posAttr = geo.attributes?.position;
+    if (!posAttr) {
+      geo.userData._sunSubBoxes = null;
+      return null;
+    }
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const idx = geo.index;
+    const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(posAttr.count / 3);
+    if (triCount <= 24 || !bb) {
+      geo.userData._sunSubBoxes = bb ? [bb.clone()] : [];
+      return geo.userData._sunSubBoxes;
+    }
+
+    const cell = 1.9;
+    const buckets = new Map();
+    const idxArr = idx ? idx.array : null;
+    // Never skip triangles on merged buildings <= 95k tris so every wall & ceiling slab is airtight!
+    const triStep = triCount <= 95000 ? 1 : Math.max(1, Math.floor(triCount / 45000));
+
+    for (let t = 0; t < triCount; t += triStep) {
+      const aIdx = idxArr ? idxArr[t * 3] : t * 3;
+      const bIdx = idxArr ? idxArr[t * 3 + 1] : t * 3 + 1;
+      const cIdx = idxArr ? idxArr[t * 3 + 2] : t * 3 + 2;
+
+      const ax = posAttr.getX(aIdx); const ay = posAttr.getY(aIdx); const az = posAttr.getZ(aIdx);
+      const bx = posAttr.getX(bIdx); const by = posAttr.getY(bIdx); const bz = posAttr.getZ(bIdx);
+      const cx = posAttr.getX(cIdx); const cy = posAttr.getY(cIdx); const cz = posAttr.getZ(cIdx);
+
+      const maxY = Math.max(ay, by, cy);
+      const minY = Math.min(ay, by, cy);
+      // Skip only ground-level horizontal slabs
+      if (maxY - minY < 0.08 && maxY < 0.45) continue;
+
+      const minX = Math.min(ax, bx, cx);
+      const maxX = Math.max(ax, bx, cx);
+      const minZ = Math.min(az, bz, cz);
+      const maxZ = Math.max(az, bz, cz);
+      const span = Math.max(maxX - minX, maxY - minY, maxZ - minZ);
+
+      if (span <= cell) {
+        const mx = (ax + bx + cx) / 3;
+        const my = (ay + by + cy) / 3;
+        const mz = (az + bz + cz) / 3;
+        addVoxelPoint(buckets, cell, mx, my, mz, (maxX - minX) * 0.5, (maxY - minY) * 0.5, (maxZ - minZ) * 0.5);
+      } else {
+        // Subdivide large wall/roof triangles into dense samples so wide building walls have ZERO gaps!
+        const steps = Math.min(8, Math.ceil(span / (cell * 0.85)));
+        const pad = Math.min(0.45, span * 0.08);
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          for (let j = 0; j <= steps - i; j++) {
+            const v = j / steps;
+            const w = 1 - u - v;
+            const sx = ax * w + bx * u + cx * v;
+            const sy = ay * w + by * u + cy * v;
+            const sz = az * w + bz * u + cz * v;
+            addVoxelPoint(buckets, cell, sx, sy, sz, pad, pad, pad);
+          }
+        }
+      }
+    }
+
+    const boxes = [];
+    for (const b of buckets.values()) {
+      boxes.push(new THREE.Box3(
+        new THREE.Vector3(b[0], b[1], b[2]),
+        new THREE.Vector3(b[3], b[4], b[5]),
+      ));
+    }
+    geo.userData._sunSubBoxes = boxes;
+    return boxes;
+  }
+
+  function getCachedWorldBox(obj) {
+    if (!obj.geometry) return null;
+    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+    const bb = obj.geometry.boundingBox;
+    if (!bb) return null;
+    if (obj.matrixAutoUpdate === false && obj.userData._sunOccBox) {
+      return obj.userData._sunOccBox;
+    }
+    const wb = obj.userData._sunOccBox || new THREE.Box3();
+    wb.copy(bb).applyMatrix4(obj.matrixWorld);
+    if (obj.matrixAutoUpdate === false) obj.userData._sunOccBox = wb;
+    return wb;
+  }
+
+  function getObjectOccluderSubBoxes(obj, wb, budgetState) {
+    if (obj.isInstancedMesh) {
+      if (obj.count > 800) return null;
+      if (obj.matrixAutoUpdate === false && obj.userData._sunInstBoxes && obj.userData._sunInstCount === obj.count) {
+        return obj.userData._sunInstBoxes;
+      }
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+      const lbb = obj.geometry.boundingBox;
+      if (!lbb) return null;
+      const res = [];
+      for (let i = 0; i < obj.count; i++) {
+        obj.getMatrixAt(i, _instMat);
+        _instMat.premultiply(obj.matrixWorld);
+        const ib = new THREE.Box3().copy(lbb).applyMatrix4(_instMat);
+        if (ib.max.y - ib.min.y >= 1.8) res.push(ib);
+      }
+      if (obj.matrixAutoUpdate === false) {
+        obj.userData._sunInstBoxes = res;
+        obj.userData._sunInstCount = obj.count;
+      }
+      return res;
+    }
+    if (wb) {
+      wb.getSize(_tmpSize);
+      if (_tmpSize.x <= 6.5 && _tmpSize.z <= 6.5 && _tmpSize.y <= 14.0) {
+        return [wb.clone()];
+      }
+    }
+    if (obj.matrixAutoUpdate === false && obj.userData._sunWorldSubBoxes) {
+      return obj.userData._sunWorldSubBoxes;
+    }
+    if (obj.geometry.userData._sunSubBoxes === undefined) {
+      if (budgetState.built >= budgetState.maxBuild) return wb ? [wb.clone()] : null;
+      budgetState.built++;
+    }
+    const localSubs = buildGeometrySubBoxes(obj.geometry);
+    if (!localSubs || !localSubs.length) return null;
+    const worldSubs = [];
+    for (let i = 0; i < localSubs.length; i++) {
+      worldSubs.push(localSubs[i].clone().applyMatrix4(obj.matrixWorld));
+    }
+    if (obj.matrixAutoUpdate === false) {
+      obj.userData._sunWorldSubBoxes = worldSubs;
+    }
+    return worldSubs;
+  }
+
+  function rebuildOccludersIfNeeded(nowPerf, camPos, occluderRoots) {
+    if (!occluderRoots || !occluderRoots.length) return;
+    const dtOcc = nowPerf - lastOccluderBuildAt;
+    if (dtOcc < 180 || (dtOcc < 550 && camPos.distanceToSquared(lastOccluderCamPos) < 36)) {
+      return;
+    }
+    const isFirstBuild = lastOccluderBuildAt < 0;
+    lastOccluderBuildAt = nowPerf;
+    lastOccluderCamPos.copy(camPos);
+    const entries = [];
+    const skipMeshNameRe = /road|asphalt|ground|terrain|water|river|grass|curb|marking|wire|sky|leaf|leaves|shadow|pad|lawn|paver|carpet|corona/i;
+    const budgetState = { built: 0, maxBuild: isFirstBuild ? 32 : 10 };
+    const maxEntries = 1800;
+
+    for (let r = 0; r < occluderRoots.length && entries.length < maxEntries; r++) {
+      const root = occluderRoots[r];
+      if (!root || !root.visible) continue;
+      const stack = [root];
+      let popped = 0;
+      while (stack.length > 0 && entries.length < maxEntries && popped < 18000) {
+        const obj = stack.pop();
+        popped++;
+        if (!obj || !obj.visible) continue;
+        // Never skip entire Group subtrees by name (containers with lawn/road prefixes can hold buildings!)
+        if (obj.isMesh && obj.geometry && !(obj.name && skipMeshNameRe.test(obj.name))) {
+          const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          if (mat && mat.transparent && (mat.opacity ?? 1) < 0.45) continue;
+          if (mat && mat.name && /leafcard|foliage/i.test(mat.name)) continue;
+          const wb = obj.isInstancedMesh
+            ? (() => {
+              if (!obj.boundingBox) obj.computeBoundingBox();
+              return obj.boundingBox ? _tmpBox.copy(obj.boundingBox).applyMatrix4(obj.matrixWorld) : null;
+            })()
+            : getCachedWorldBox(obj);
+          if (wb) {
+            wb.getSize(_tmpSize);
+            const isInst = Boolean(obj.isInstancedMesh);
+            const isSolidWall = _tmpSize.y >= 1.5 && wb.max.y >= camPos.y + 0.05;
+            const isOverheadRoof = wb.min.y >= camPos.y + 0.05 && _tmpSize.y >= 0.08 && _tmpSize.x >= 1.2 && _tmpSize.z >= 1.2;
+            const sizeOk = isInst ? (_tmpSize.y >= 1.5) : ((isSolidWall || isOverheadRoof) && _tmpSize.x < 900 && _tmpSize.z < 900);
+            if (sizeOk) {
+              wb.getCenter(_tmpCenter);
+              const dx = _tmpCenter.x - camPos.x;
+              const dy = _tmpCenter.y - camPos.y;
+              const dz = _tmpCenter.z - camPos.z;
+              const halfDiag = 0.5 * Math.hypot(_tmpSize.x, _tmpSize.y, _tmpSize.z);
+              const distToCam = wb.distanceToPoint(camPos);
+              const projAlongSun = dx * _sunDirCopy.x + dy * _sunDirCopy.y + dz * _sunDirCopy.z;
+              if (distToCam <= 265 && (isInst || projAlongSun > -halfDiag - 12)) {
+                const subBoxes = getObjectOccluderSubBoxes(obj, wb, budgetState);
+                if (subBoxes && subBoxes.length) {
+                  const localSubs = [];
+                  for (let sb = 0; sb < subBoxes.length; sb++) {
+                    const sub = subBoxes[sb];
+                    if (sub.max.y >= camPos.y + 0.05 && sub.distanceToPoint(camPos) <= 265) {
+                      localSubs.push(sub);
+                    }
+                  }
+                  if (localSubs.length) {
+                    entries.push({ wb: wb.clone(), subBoxes: localSubs });
+                  }
+                }
+              }
+            }
+          }
+        }
+        const children = obj.children;
+        if (children && children.length) {
+          for (let c = 0; c < children.length; c++) {
+            stack.push(children[c]);
+          }
+        }
+      }
+    }
+    occlusionEntries = entries;
+  }
+
+  function probeSunVisibility(camPos) {
+    if (!occlusionEntries.length) return 1.0;
+    _sunRight.crossVectors(_sunDirCopy, _worldUp);
+    if (_sunRight.lengthSq() < 1e-4) _sunRight.set(1, 0, 0);
+    _sunRight.normalize();
+    _sunUp.crossVectors(_sunRight, _sunDirCopy).normalize();
+
+    const offsets = [
+      [0, 0, 0.44],
+      [0.008, 0, 0.14],
+      [-0.008, 0, 0.14],
+      [0, 0.008, 0.14],
+      [0, -0.008, 0.14],
+    ];
+
+    // Broadphase against outer mesh boxes with slight 1.5m pad so offset rays never miss border boxes
+    _raycaster.set(camPos, _sunDirCopy);
+    const activeSubs = [];
+    for (let e = 0; e < occlusionEntries.length; e++) {
+      const ent = occlusionEntries[e];
+      _tmpBox.copy(ent.wb).expandByScalar(1.8);
+      if (_raycaster.ray.intersectsBox(_tmpBox)) {
+        const sbs = ent.subBoxes;
+        for (let s = 0; s < sbs.length; s++) {
+          const sb = sbs[s];
+          if (sb.max.y >= camPos.y - 0.1 && _raycaster.ray.intersectsBox(_tmpBox.copy(sb).expandByScalar(0.8))) {
+            activeSubs.push(sb);
+          }
+        }
+      }
+    }
+    if (!activeSubs.length) return 1.0;
+
+    let visWeight = 0.0;
+    let centerBlocked = false;
+    for (let p = 0; p < offsets.length; p++) {
+      const [ox, oy, w] = offsets[p];
+      _rayDir.copy(_sunDirCopy).addScaledVector(_sunRight, ox).addScaledVector(_sunUp, oy).normalize();
+      _raycaster.set(camPos, _rayDir);
+      let hit = false;
+      for (let c = 0; c < activeSubs.length; c++) {
+        if (_raycaster.ray.intersectBox(activeSubs[c], _hitPt)) {
+          if (camPos.distanceToSquared(_hitPt) <= 44100) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (!hit) visWeight += w;
+      else if (p === 0) centerBlocked = true;
+    }
+    if (centerBlocked) return 0.0;
+    return visWeight;
+  }
+
+  return {
+    setAspect(nextAspect) {
+      aspect = Math.max(0.4, nextAspect || 1.77);
+      flareCamera.left = -aspect;
+      flareCamera.right = aspect;
+      flareCamera.updateProjectionMatrix();
+    },
+    update(dt, { camera, inStudio = false, quality = 'high', occluderRoots = [] }) {
+      if (!camera || inStudio || !skySharedUniforms) {
+        smoothIntensity = 0;
+        isVisible = false;
+        return;
+      }
+
+      const nightW = THREE.MathUtils.smoothstep(skySharedUniforms.uNightFactor?.value || 0, 0.45, 0.95);
+      const dayVis = 1.0 - nightW;
+      _sunDirCopy.copy(skySharedUniforms.uSunDir?.value || _sunDirCopy).normalize();
+      if (dayVis <= 0.02 || _sunDirCopy.y < -0.02) {
+        smoothIntensity = Math.max(0, smoothIntensity - dt * 8);
+        isVisible = smoothIntensity > 0.005;
+        return;
+      }
+
+      camera.getWorldDirection(_camFwd);
+      const sunLookCos = _camFwd.dot(_sunDirCopy);
+      if (sunLookCos <= 0.10) {
+        smoothIntensity = Math.max(0, smoothIntensity - dt * 14);
+        isVisible = smoothIntensity > 0.005;
+        return;
+      }
+
+      _sunWorldPos.copy(camera.position).addScaledVector(_sunDirCopy, 200);
+      _sunNDC.copy(_sunWorldPos).project(camera);
+      if (_sunNDC.z > 1.0) {
+        smoothIntensity = Math.max(0, smoothIntensity - dt * 14);
+        isVisible = smoothIntensity > 0.005;
+        return;
+      }
+
+      const sx = _sunNDC.x * aspect;
+      const sy = _sunNDC.y;
+      const edgeDist = Math.max(Math.abs(_sunNDC.x), Math.abs(_sunNDC.y));
+      // GTA VI warm solar wrap halo near top edge + instant zero-bleed occlusion behind every building
+      const edgeFade = 1.0 - THREE.MathUtils.smoothstep(edgeDist, 0.88, 1.75);
+      const onScreenFade = 1.0 - THREE.MathUtils.smoothstep(edgeDist, 0.72, 1.12);
+      const horizonFade = THREE.MathUtils.smoothstep(_sunDirCopy.y, -0.01, 0.14);
+
+      const nowPerf = performance.now();
+      if (edgeFade > 0.01) {
+        rebuildOccludersIfNeeded(nowPerf, camera.position, occluderRoots);
+        targetOcclusionVis = probeSunVisibility(camera.position);
+      }
+      if (targetOcclusionVis <= 0.05 && smoothOcclusionVis > 0.12) {
+        smoothOcclusionVis = 0.12;
+      }
+      const occRate = targetOcclusionVis < smoothOcclusionVis ? 52.0 : 9.5;
+      smoothOcclusionVis += (targetOcclusionVis - smoothOcclusionVis) * Math.min(1, dt * occRate);
+
+      const stormCover = Math.max((skySharedUniforms.uCloudDarkness?.value || 0) * 0.85, skySharedUniforms.uRainFactor?.value || 0);
+      const stormVis = 1.0 - THREE.MathUtils.smoothstep(stormCover, 0.18, 0.82);
+      const centerFocus = Math.pow(Math.max(0, sunLookCos), 2.0);
+      const qualMult = quality === 'ultra' ? 0.96 : (quality === 'high' ? 0.68 : 0.42);
+      const targetInt = dayVis * edgeFade * horizonFade * smoothOcclusionVis * stormVis * qualMult * (0.24 + centerFocus * 0.76);
+      const intRate = targetInt < smoothIntensity ? 44.0 : 9.5;
+      smoothIntensity += (targetInt - smoothIntensity) * Math.min(1, dt * intRate);
+      isVisible = smoothIntensity > 0.004;
+      if (!isVisible) return;
+
+      const sunColor = skySharedUniforms.uSunColor?.value;
+      if (sunColor) {
+        _colWork.copy(sunColor);
+      } else {
+        _colWork.setHex(0xfff0d2);
+      }
+
+      // 1. Subtle GTA-VI silky warm solar bloom core + layered inner optical corona glow
+      const coreScale = 0.94 + centerFocus * 0.58;
+      layerCore.mesh.position.set(sx, sy, 0);
+      layerCore.mesh.scale.set(coreScale, coreScale, 1);
+      layerCore.mat.color.copy(_colWork).lerp(layerCore.baseColor, 0.45);
+      layerCore.mat.opacity = layerCore.baseOpacity * smoothIntensity;
+
+      const coronaScale = 0.42 + centerFocus * 0.34;
+      layerCorona.mesh.position.set(sx, sy, 0.05);
+      layerCorona.mesh.scale.set(coronaScale, coronaScale, 1);
+      layerCorona.mat.color.copy(_colWork).lerp(layerCorona.baseColor, 0.3);
+      layerCorona.mat.opacity = layerCorona.baseOpacity * smoothIntensity * onScreenFade * (0.4 + centerFocus * 0.6);
+
+      // 2. Very soft subtle aperture micro-rays (only when looking cleanly toward sun disc)
+      const starScale = 0.62 + centerFocus * 0.48;
+      layerStar.mesh.position.set(sx, sy, 0.1);
+      layerStar.mesh.scale.set(starScale, starScale, 1);
+      layerStar.mesh.rotation.z = (_camFwd.x - _camFwd.z) * 0.25;
+      layerStar.mat.color.copy(_colWork).lerp(layerStar.baseColor, 0.4);
+      layerStar.mat.opacity = layerStar.baseOpacity * smoothIntensity * onScreenFade * (0.35 + centerFocus * 0.65);
+
+      // 3. Delicate hairline anamorphic warm sheen
+      const streakW = (1.5 + centerFocus * 1.0) * Math.min(aspect, 2.2);
+      const streakH = 0.042 + centerFocus * 0.020;
+      layerStreak.mesh.position.set(sx, sy, 0.2);
+      layerStreak.mesh.scale.set(streakW, streakH, 1);
+      layerStreak.mat.color.copy(_colWork).lerp(layerStreak.baseColor, 0.35);
+      layerStreak.mat.opacity = layerStreak.baseOpacity * smoothIntensity * onScreenFade * (0.30 + centerFocus * 0.70);
+
+      // 4. Wide soft atmospheric golden scatter haze + delicate spectral corona wrapping gently past building edges!
+      const haloScale = 1.65 + centerFocus * 0.85;
+      layerHalo.mesh.position.set(sx, sy, 0.25);
+      layerHalo.mesh.scale.set(haloScale, haloScale, 1);
+      layerHalo.mat.color.copy(_colWork).lerp(layerHalo.baseColor, 0.6);
+      layerHalo.mat.opacity = layerHalo.baseOpacity * smoothIntensity * (0.45 + centerFocus * 0.55);
+
+      const specScale = 1.88 + centerFocus * 0.92;
+      layerSpectralHalo.mesh.position.set(sx, sy, 0.27);
+      layerSpectralHalo.mesh.scale.set(specScale, specScale, 1);
+      layerSpectralHalo.mat.color.copy(_colWork).lerp(layerSpectralHalo.baseColor, 0.5);
+      layerSpectralHalo.mat.opacity = layerSpectralHalo.baseOpacity * smoothIntensity * onScreenFade * (0.35 + centerFocus * 0.65);
+
+      // 5. Two very restrained warm-amber lens ghosts
+      for (let i = 0; i < ghosts.length; i++) {
+        const g = ghosts[i];
+        g.mesh.position.set(sx * g.axisT, sy * g.axisT, 0.3 + i * 0.05);
+        const gs = g.size * (0.88 + centerFocus * 0.28);
+        g.mesh.scale.set(gs, gs, 1);
+        g.mesh.rotation.z = i * 0.45 + (_camFwd.x * 0.20);
+        g.mat.color.copy(g.baseColor).lerp(_colWork, 0.35);
+        g.mat.opacity = g.baseOpacity * smoothIntensity * onScreenFade * centerFocus;
+      }
+    },
+    render(renderer) {
+      if (!isVisible || !renderer) return;
+      const prevAutoClear = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.render(flareScene, flareCamera);
+      renderer.autoClear = prevAutoClear;
+    },
+  };
+}
+
+/**
+ * High-FPS 3D Monsoon Rain + Ground Puddle Splash Ripples + Distant Thunder/Rainfall Audio.
+ * Draws 1,400 GPU-animated raindrop streaks + 110 ground splash ripples in just 2 draw calls.
+ */
+export function createMonsoonRainSystem(scene) {
+  const rainGroup = new THREE.Group();
+  rainGroup.name = 'MonsoonRainSystem';
+  rainGroup.visible = false;
+  scene.add(rainGroup);
+
+  const DROP_COUNT = 1400;
+  const BOX_W = 34;
+  const BOX_H = 20;
+
+  // Crossed dual-quad raindrop streak geometry (visible from 360 degrees with 1 instanced draw call)
+  const dropBaseGeo = new THREE.BufferGeometry();
+  const hw = 0.0085;
+  const hh = 0.34;
+  dropBaseGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+    -hw, -hh, 0,  hw, -hh, 0,  hw, hh, 0, -hw, hh, 0,
+    0, -hh, -hw,  0, -hh, hw,  0, hh, hw,  0, hh, -hw,
+  ], 3));
+  dropBaseGeo.setAttribute('uv', new THREE.Float32BufferAttribute([
+    0, 0, 1, 0, 1, 1, 0, 1,
+    0, 0, 1, 0, 1, 1, 0, 1,
+  ], 2));
+  dropBaseGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+
+  const dropGeo = new THREE.InstancedBufferGeometry();
+  dropGeo.index = dropBaseGeo.index;
+  dropGeo.attributes.position = dropBaseGeo.attributes.position;
+  dropGeo.attributes.uv = dropBaseGeo.attributes.uv;
+  dropGeo.instanceCount = DROP_COUNT;
+
+  const offsets = new Float32Array(DROP_COUNT * 3);
+  const speeds = new Float32Array(DROP_COUNT);
+  for (let i = 0; i < DROP_COUNT; i++) {
+    offsets[i * 3] = (Math.random() - 0.5) * BOX_W;
+    offsets[i * 3 + 1] = Math.random() * BOX_H;
+    offsets[i * 3 + 2] = (Math.random() - 0.5) * BOX_W;
+    speeds[i] = 14.5 + Math.random() * 6.5;
+  }
+  dropGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+  dropGeo.setAttribute('aSpeed', new THREE.InstancedBufferAttribute(speeds, 1));
+
+  const rainUniforms = {
+    uTime: { value: 0 },
+    uPlayerPos: { value: new THREE.Vector3() },
+    uRainAlpha: { value: 0 },
+    uWindX: { value: 1.55 },
+    uWindZ: { value: 0.65 },
+  };
+
+  const dropMat = new THREE.ShaderMaterial({
+    uniforms: rainUniforms,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute vec3 aOffset;
+      attribute float aSpeed;
+      uniform float uTime;
+      uniform vec3 uPlayerPos;
+      uniform float uWindX;
+      uniform float uWindZ;
+      varying vec2 vUv;
+      varying float vFade;
+      void main() {
+        vUv = uv;
+        float fallT = mod(aOffset.y - uTime * aSpeed, 20.0);
+        float wx = mod(aOffset.x + uTime * uWindX + uPlayerPos.x + 17.0, 34.0) - 17.0;
+        float wz = mod(aOffset.z + uTime * uWindZ + uPlayerPos.z + 17.0, 34.0) - 17.0;
+        vec3 worldCenter = vec3(uPlayerPos.x + wx, uPlayerPos.y - 1.5 + fallT, uPlayerPos.z + wz);
+        // Tilt streak along wind direction
+        vec3 localPos = position;
+        localPos.x += localPos.y * (uWindX / max(8.0, aSpeed));
+        localPos.z += localPos.y * (uWindZ / max(8.0, aSpeed));
+        vec3 wp = worldCenter + localPos;
+        float distHoriz = length(vec2(wx, wz));
+        vFade = (1.0 - smoothstep(11.0, 17.0, distHoriz)) * smoothstep(0.0, 2.0, fallT) * (1.0 - smoothstep(17.0, 20.0, fallT));
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uRainAlpha;
+      varying vec2 vUv;
+      varying float vFade;
+      void main() {
+        float edgeX = 1.0 - abs(vUv.x - 0.5) * 2.0;
+        float edgeY = sin(vUv.y * 3.14159265);
+        float a = smoothstep(0.0, 0.7, edgeX) * edgeY * vFade * uRainAlpha * 0.44;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(0.84, 0.90, 0.98, a);
+      }
+    `,
+  });
+  const dropMesh = new THREE.Mesh(dropGeo, dropMat);
+  dropMesh.frustumCulled = false;
+  dropMesh.renderOrder = 15;
+  rainGroup.add(dropMesh);
+
+  // Ground puddle splash ripples (110 instanced rings placed cleanly at real ground height)
+  const SPLASH_COUNT = 110;
+  const splashGeo = new THREE.PlaneGeometry(0.32, 0.32);
+  splashGeo.rotateX(-Math.PI / 2);
+  const splashMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: rainUniforms.uTime,
+      uAlpha: rainUniforms.uRainAlpha,
+    },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying float vPhase;
+      void main() {
+        vUv = uv;
+        #ifdef USE_INSTANCING
+          vec4 wp = instanceMatrix * vec4(position, 1.0);
+          vPhase = fract(instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.61);
+        #else
+          vec4 wp = vec4(position, 1.0);
+          vPhase = 0.0;
+        #endif
+        gl_Position = projectionMatrix * viewMatrix * modelMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uAlpha;
+      varying vec2 vUv;
+      varying float vPhase;
+      void main() {
+        float t = fract(uTime * 2.4 + vPhase);
+        float r = length(vUv - 0.5) * 2.0;
+        float ringR = mix(0.08, 0.92, t);
+        float ring = smoothstep(0.14, 0.0, abs(r - ringR));
+        float a = ring * (1.0 - t) * uAlpha * 0.36;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(0.86, 0.93, 1.0, a);
+      }
+    `,
+  });
+  const splashInst = new THREE.InstancedMesh(splashGeo, splashMat, SPLASH_COUNT);
+  splashInst.frustumCulled = false;
+  splashInst.renderOrder = 14;
+  rainGroup.add(splashInst);
+  const splashSeeds = Array.from({ length: SPLASH_COUNT }, (_, i) => ({
+    ox: (Math.random() - 0.5) * 24,
+    oz: (Math.random() - 0.5) * 24,
+    gy: 0,
+    phase: (i / SPLASH_COUNT),
+  }));
+  const dummy = new THREE.Object3D();
+  let splashCursor = 0;
+
+  // Lightweight procedural WebAudio rainfall & thunder rumble (starts automatically once AudioContext is unlocked)
+  let audioCtx = null;
+  let rainGain = null;
+  let lastLightningVal = 0;
+
+  function ensureRainAudio() {
+    if (audioCtx) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      const bufSize = audioCtx.sampleRate * 2;
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufSize; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + 0.08 * white) / 1.08;
+        lastOut = data[i];
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1150;
+      bp.Q.value = 0.65;
+      rainGain = audioCtx.createGain();
+      rainGain.gain.value = 0;
+      src.connect(bp);
+      bp.connect(rainGain);
+      rainGain.connect(audioCtx.destination);
+      src.start();
+    } catch {}
+  }
+
+  function playThunderRumble() {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    try {
+      const now = audioCtx.currentTime;
+      const dur = 2.4;
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      let lp = 0;
+      for (let i = 0; i < d.length; i++) {
+        lp = lp * 0.96 + (Math.random() * 2 - 1) * 0.04;
+        d[i] = lp * 4.5;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const filt = audioCtx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.value = 135;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.exponentialRampToValueAtTime(0.22, now + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(filt);
+      filt.connect(g);
+      g.connect(audioCtx.destination);
+      src.start(now);
+    } catch {}
+  }
+
+  if (typeof window !== 'undefined') {
+    const unlock = () => {
+      ensureRainAudio();
+      if (audioCtx?.state === 'suspended') audioCtx.resume().catch(() => {});
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true, once: true });
+    window.addEventListener('keydown', unlock, { passive: true, once: true });
+  }
+
+  return {
+    group: rainGroup,
+    update(time, playerPos, { rainFactor = 0, lightning = 0, indoors = false, paused = false, computeGroundHeight = null } = {}) {
+      const visAlpha = indoors ? 0.0 : THREE.MathUtils.clamp(rainFactor, 0, 1);
+      rainGroup.visible = visAlpha > 0.015;
+      rainUniforms.uTime.value = time;
+      rainUniforms.uRainAlpha.value = visAlpha;
+      if (playerPos) rainUniforms.uPlayerPos.value.copy(playerPos);
+
+      if (rainGroup.visible && playerPos) {
+        // Refresh 4 splash ripple ground heights per frame (~0.005ms) so ripples sit flush on roads, sidewalks & bridges
+        for (let k = 0; k < 4; k++) {
+          const idx = splashCursor;
+          splashCursor = (splashCursor + 1) % SPLASH_COUNT;
+          const s = splashSeeds[idx];
+          const sx = playerPos.x + s.ox;
+          const sz = playerPos.z + s.oz;
+          const gy = computeGroundHeight ? (computeGroundHeight({ x: sx, y: playerPos.y, z: sz }) || 0) : 0;
+          dummy.position.set(sx, gy + 0.032, sz);
+          dummy.rotation.set(0, s.phase * Math.PI * 2, 0);
+          dummy.scale.setScalar(0.85 + s.phase * 0.55);
+          dummy.updateMatrix();
+          splashInst.setMatrixAt(idx, dummy.matrix);
+        }
+        splashInst.instanceMatrix.needsUpdate = true;
+      }
+
+      if (rainGain && audioCtx) {
+        const targetGain = paused ? 0 : (visAlpha * 0.16);
+        rainGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.15);
+      }
+      if (lightning > 0.65 && lastLightningVal <= 0.65 && !paused) {
+        playThunderRumble();
+      }
+      lastLightningVal = lightning;
+    },
+    dispose() {
+      dropBaseGeo.dispose();
+      dropGeo.dispose();
+      dropMat.dispose();
+      splashGeo.dispose();
+      splashMat.dispose();
+    },
+  };
 }
