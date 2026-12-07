@@ -226,11 +226,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   cCtx.fillRect(0, 0, 64, 64);
   const cTex = new THREE.CanvasTexture(cCanvas);
   const contactShadowMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.82, 0.82),
-    new THREE.MeshBasicMaterial({ map: cTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    new THREE.PlaneGeometry(0.68, 0.68),
+    new THREE.MeshBasicMaterial({ map: cTex, transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
   );
   contactShadowMesh.rotation.x = -Math.PI / 2;
-  contactShadowMesh.position.y = 0.0055;
+  contactShadowMesh.position.y = 0.003;
+  contactShadowMesh.renderOrder = 2;
+  contactShadowMesh.castShadow = false;
+  contactShadowMesh.receiveShadow = false;
   contactShadowMesh.visible = false;
   root.add(contactShadowMesh);
 
@@ -755,7 +758,9 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   function applyMeshQuality(quality) {
     currentQuality = quality || 'high';
     // Keep hero & partner characters 100% crisp with full PBR maps, shadows, and clean filtering on EVERY quality tier!
-    contactShadowMesh.visible = false;
+    if (contactShadowMesh.material) {
+      contactShadowMesh.material.opacity = currentQuality === 'low' ? 0.56 : 0.25;
+    }
     for (const entry of meshEntries) {
       entry.mesh.castShadow = !entry.skipShadowCast;
       entry.mesh.receiveShadow = true;
@@ -891,6 +896,9 @@ export function createPlayerCharacter(scene, manager, options = {}) {
           srcMat.normalScale.set(0.85, 0.85);
         }
       }
+      if (options.faceStyle?.hairTint && (isHair || isFacialHair) && srcMat.color) {
+        srcMat.color.lerp(new THREE.Color(options.faceStyle.hairTint), 0.75);
+      }
       srcMat.needsUpdate = true;
 
       if (obj.morphTargetDictionary && obj.morphTargetInfluences) {
@@ -1001,6 +1009,84 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (spine2Bone) restSpine2Q.copy(spine2Bone.quaternion);
     if (neckBone) restNeckQ.copy(neckBone.quaternion);
     if (headBone) restHeadQ.copy(headBone.quaternion);
+    if (headBone && options.faceStyle && (options.faceStyle.glasses || options.faceStyle.mustache)) {
+      root.updateMatrixWorld(true);
+      const facePropGroup = new THREE.Group();
+      facePropGroup.name = 'PoliceFaceAccessoryProps';
+      const headWorldPos = new THREE.Vector3();
+      headBone.getWorldPosition(headWorldPos);
+      // Compute headBone local basis matching character-facing (+Z in root) and lateral (+X right/left)
+      const rootFwdWorld = new THREE.Vector3(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+      const rootRightWorld = new THREE.Vector3(1, 0, 0).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+      const rootUpWorld = new THREE.Vector3(0, 1, 0).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+
+      let eyeCenterWorld = headWorldPos.clone().addScaledVector(rootUpWorld, 0.055).addScaledVector(rootFwdWorld, 0.095);
+      let eyeSpan = 0.068;
+      if (lLidTop && rLidTop) {
+        const wL = new THREE.Vector3();
+        const wR = new THREE.Vector3();
+        lLidTop.getWorldPosition(wL);
+        rLidTop.getWorldPosition(wR);
+        eyeSpan = THREE.MathUtils.clamp(wL.distanceTo(wR), 0.052, 0.095);
+        eyeCenterWorld.lerpVectors(wL, wR, 0.5).addScaledVector(rootUpWorld, -0.004).addScaledVector(rootFwdWorld, 0.012);
+      }
+      const pOrigin = headBone.worldToLocal(eyeCenterWorld.clone());
+      const pRight = headBone.worldToLocal(eyeCenterWorld.clone().addScaledVector(rootRightWorld, 1.0)).sub(pOrigin);
+      const pUp = headBone.worldToLocal(eyeCenterWorld.clone().addScaledVector(rootUpWorld, 1.0)).sub(pOrigin);
+      const pFwd = headBone.worldToLocal(eyeCenterWorld.clone().addScaledVector(rootFwdWorld, 1.0)).sub(pOrigin);
+      const localUnitPerMeter = pRight.length() || 1.0;
+      const basisMat = new THREE.Matrix4().makeBasis(pRight.clone().normalize(), pUp.clone().normalize(), pFwd.clone().normalize());
+      facePropGroup.position.copy(pOrigin);
+      facePropGroup.quaternion.setFromRotationMatrix(basisMat);
+      facePropGroup.scale.setScalar(localUnitPerMeter);
+
+      if (options.faceStyle.glasses) {
+        const isAviator = options.faceStyle.glasses === 'aviator';
+        const frameMat = new THREE.MeshStandardMaterial({
+          color: isAviator ? 0xd4af37 : 0x16181c,
+          metalness: isAviator ? 0.85 : 0.35,
+          roughness: isAviator ? 0.28 : 0.48,
+        });
+        const lensMat = new THREE.MeshStandardMaterial({
+          color: isAviator ? 0x101820 : 0x090b0f,
+          metalness: 0.72,
+          roughness: 0.14,
+        });
+        const halfEye = eyeSpan * 0.5;
+        const lensW = isAviator ? 0.046 : 0.044;
+        const lensH = isAviator ? 0.036 : 0.026;
+        for (const side of [-1, 1]) {
+          const lens = new THREE.Mesh(new THREE.BoxGeometry(lensW, lensH, 0.008), lensMat);
+          lens.position.set(side * halfEye, -0.002, 0.014);
+          facePropGroup.add(lens);
+          const rim = new THREE.Mesh(new THREE.BoxGeometry(lensW + 0.005, lensH + 0.005, 0.005), frameMat);
+          rim.position.set(side * halfEye, -0.002, 0.012);
+          facePropGroup.add(rim);
+          const temple = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.095), frameMat);
+          temple.position.set(side * (halfEye + lensW * 0.48), 0.004, -0.034);
+          facePropGroup.add(temple);
+        }
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(eyeSpan - lensW * 0.55, 0.004, 0.005), frameMat);
+        bridge.position.set(0, 0.005, 0.014);
+        facePropGroup.add(bridge);
+      }
+
+      if (options.faceStyle.mustache) {
+        const mStyle = options.faceStyle.mustache;
+        const hairColor = mStyle === 'salt_pepper' ? 0x56524e : 0x171311;
+        const stacheMat = new THREE.MeshStandardMaterial({
+          color: hairColor,
+          roughness: 0.86,
+          metalness: 0.0,
+        });
+        const width = mStyle === 'chevron' ? 0.056 : 0.048;
+        const height = mStyle === 'chevron' ? 0.014 : 0.010;
+        const stache = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.016), stacheMat);
+        stache.position.set(0, -0.050, 0.014);
+        facePropGroup.add(stache);
+      }
+      headBone.add(facePropGroup);
+    }
     if (leftUpLeg) restLeftUpLegQ.copy(leftUpLeg.quaternion);
     if (leftLeg) restLeftLegQ.copy(leftLeg.quaternion);
     if (leftFoot) restLeftFootQ.copy(leftFoot.quaternion);
@@ -1204,7 +1290,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         }
       }
     });
-    const ROAD_FLUSH_CLEARANCE = 0.007; // Keeps shoe soles flush ON TOP of +0.002..+0.004m road asphalt & junction pads (zero sinking, zero floating!)
+    const ROAD_FLUSH_CLEARANCE = 0.0025; // Keeps shoe soles flush ON TOP of road asphalt without floating gap above shadow!
     if (Number.isFinite(trueMinY) && Math.abs(trueMinY) < 0.55) {
       baseGroundY = -trueMinY + ROAD_FLUSH_CLEARANCE;
       modelHolder.position.y = baseGroundY;
@@ -3556,10 +3642,9 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const isVehicleAnim = Boolean(vehicleAnim && vehicleAnim.type);
     const shouldShow = !hideMesh && (inStudio || isRidingRickshaw || isRidingBike || isDrivingCar || isLedgeHanging || isVehicleAnim || state.cameraMode !== 'first');
     root.visible = shouldShow;
-    // Only show Low-quality ground contact shadow when standing/walking on solid ground (flush beneath shoe soles, NEVER cutting through shoes!)
+    // Grounded soft underfoot contact AO so feet stay locked to asphalt across day, dusk, night & indoor shade
     contactShadowMesh.visible = Boolean(
       shouldShow
-      && currentQuality === 'low'
       && grounded
       && !isSwimming
       && !inStudio
@@ -3568,7 +3653,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       && !isDrivingCar
       && !isLedgeHanging
       && !isVehicleAnim
+      && state.emote !== 'sit'
     );
+    if (contactShadowMesh.visible && contactShadowMesh.material) {
+      contactShadowMesh.material.opacity = currentQuality === 'low' ? 0.56 : 0.25;
+    }
 
     if (!inStudio && position && Number.isFinite(position.x) && Number.isFinite(position.y) && Number.isFinite(position.z)) {
       root.position.set(position.x, position.y - PLAYER_EYE_HEIGHT, position.z);
@@ -3820,9 +3909,9 @@ export function createPlayerCharacter(scene, manager, options = {}) {
             minSoleY = minToeSoleY;
           }
         }
-        const roadFloorY = root.position.y + 0.0068;
+        const roadFloorY = root.position.y + 0.0025;
         if (Number.isFinite(minSoleY) && minSoleY < roadFloorY) {
-          const neededLift = THREE.MathUtils.clamp(roadFloorY - minSoleY, 0, 0.14);
+          const neededLift = THREE.MathUtils.clamp(roadFloorY - minSoleY, 0, 0.048);
           // Instant upward protection (never sinks a single frame), smooth downward release (zero bobbing/jitter!)
           soleLiftOffset = neededLift >= soleLiftOffset
             ? neededLift

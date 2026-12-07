@@ -1614,10 +1614,18 @@ function buildTaltolaNeighborhoodCorridor(staticG, dynamicG, bank, m, helpers, t
   helpers.addPalm?.(dynamicG, ox - 3.6, 0, oz - 6.0, 6.8, 0.4, 0.35);
   helpers.addPalm?.(dynamicG, ox + 3.8, 0, oz - 12.2, 7.2, -0.3, 0.4);
   helpers.addPalm?.(dynamicG, ox - 4.4, 0, oz + 35.2, 7.0, 0.35, 0.25);
-  helpers.addBroadleafTree?.(treesG, ox - 5.1, 0, oz + 26.8, 1.0, 771);
-  helpers.addBroadleafTree?.(treesG, ox - 7.6, 0, oz + 1.8, 0.92, 783);
-  helpers.addBroadleafTree?.(treesG, ox - 6.6, 0, oz - 27.5, 0.95, 797);
-  helpers.addBroadleafTree?.(treesG, ox + 4.1, 0, oz + 35.8, 0.96, 809);
+  const shadeTreeSpots = [
+    [ox - 5.1, oz + 26.8, 1.0, 771],
+    [ox - 7.6, oz + 1.8, 0.92, 783],
+    [ox - 6.6, oz - 27.5, 0.95, 797],
+    [ox + 4.1, oz + 35.8, 0.96, 809],
+  ];
+  for (const [tx, tz, tScale, tSeed] of shadeTreeSpots) {
+    helpers.addBroadleafTree?.(treesG, tx, 0, tz, tScale, tSeed);
+    // Molded Khulna City brick-and-concrete tree planter ring around each street tree trunk
+    addCyl(staticG, 0.62, 0.68, 0.18, [tx, 0.08, tz], bank.brickRed, 10);
+    addCyl(staticG, 0.64, 0.64, 0.04, [tx, 0.18, tz], bank.concreteLight, 10);
+  }
 }
 
 /**

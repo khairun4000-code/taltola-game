@@ -141,7 +141,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 
 const scene = new THREE.Scene();
@@ -239,7 +239,16 @@ function setupPostProcessing() {
         vec4 c = texture2D(tDiffuse, vUv);
         vec3 col = max(c.rgb, vec3(0.0));
         vec3 lumaW = vec3(0.2126, 0.7152, 0.0722);
+
+        // 0. Zero-halo 4-tap micro-contrast clarity boost (sharpens brickwork, hex-pavers, signs & foliage!)
+        float nL = dot(texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb, lumaW);
+        float sL = dot(texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb, lumaW);
+        float eL = dot(texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb, lumaW);
+        float wL = dot(texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb, lumaW);
         float lum = dot(col, lumaW);
+        float microDetail = clamp((lum - 0.25 * (nL + sL + eL + wL)) * 0.22, -0.028, 0.028);
+        col = max(vec3(0.0), col + vec3(microDetail));
+        lum = dot(col, lumaW);
 
         // 1. Gentle shadow recovery + smooth highlight roll-off (no sharpening halo artifacts)
         col += vec3(0.002) * (1.0 - smoothstep(0.0, 0.12, lum));
@@ -447,7 +456,7 @@ function renderActiveScene() {
   const isUltraQ = quality === 'ultra';
   const liveNightFactor = skySystem?.getActivePreset?.()?.nightFactor ?? 0;
   const wantEveningBloom = (timeOfDayId === 'auto' ? liveNightFactor > 0.18 : timeOfDayId !== 'daylight');
-  const wantComposerQuality = isUltraQ || ((wantEveningBloom || castleSalamIndoorActive) && quality === 'high');
+  const wantComposerQuality = isUltraQ || quality === 'high' || (castleSalamIndoorActive && quality !== 'low');
   const useComposer = Boolean(
     !inStudio
     && !softwareRendererDetected
@@ -455,15 +464,15 @@ function renderActiveScene() {
     && composer
     && bloomPass
     && wantComposerQuality
-    && bloomPass.strength > 0.02
+    && (isUltraQ || quality === 'high' || wantEveningBloom)
   );
   if (useComposer) {
     if (bloomPass) {
-      bloomPass.enabled = bloomPass.strength > 0.02;
+      bloomPass.enabled = bloomPass.strength > 0.02 && (bloomPass.threshold || 1.0) < 1.38;
     }
     if (ultraGradePass) {
-      ultraGradePass.enabled = isUltraQ;
-      if (isUltraQ && skySystem?.sharedUniforms) {
+      ultraGradePass.enabled = isUltraQ || quality === 'high';
+      if (ultraGradePass.enabled && skySystem?.sharedUniforms) {
         ultraGradePass.uniforms.uSunTint.value.copy(skySystem.sharedUniforms.uSunColor.value);
         ultraGradePass.uniforms.uNight.value = liveNightFactor;
       }
@@ -2898,57 +2907,59 @@ function setUltraFastPerf(enabled) {
 
 function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynamic = false) {
   if (!sun || inStudio) return;
-  const radius = quality === 'ultra' ? 34 : (quality === 'high' ? 32 : (quality === 'medium' ? 28 : 22));
+  const radius = quality === 'ultra' ? 28 : (quality === 'high' ? 26 : (quality === 'medium' ? 24 : 20));
   const mapSize = sun.shadow.mapSize.x || 2048;
-  const worldUnitsPerTexel = (radius * 2) / mapSize;
+  const texel = (radius * 2) / mapSize;
 
-  // Bias frustum center slightly ahead of camera look direction (keep centered in garage showroom) for ~2x higher shadow texel density!
+  // Bias frustum center slightly ahead of camera look direction (keep centered in garage showroom) for higher shadow texel density
   let targetX = focusPos.x;
   let targetZ = focusPos.z;
   if (!garageShopOpen) {
     camera.getWorldDirection(_shadowCamDir);
     const hLen = Math.hypot(_shadowCamDir.x, _shadowCamDir.z);
     if (hLen > 0.05) {
-      const fwdLead = radius * 0.30;
+      const fwdLead = radius * 0.28;
       targetX += (_shadowCamDir.x / hLen) * fwdLead;
       targetZ += (_shadowCamDir.z / hLen) * fwdLead;
     }
   }
 
-  // Exact light-space orthogonal texel snapping so moving shadows NEVER shimmer or lag behind fast cars/bikes!
+  // Exact light-space orthogonal texel snapping using clamped sun offset so shadows NEVER shimmer, crawl, or drift!
   const preset = skySystem?.getActivePreset?.() || TIME_OF_DAY_PRESETS.golden;
   const [sx, sy, sz] = preset.sunPos;
-  const sunLen = Math.max(1, Math.hypot(sx, sy, sz));
-  const hSun = Math.max(0.001, Math.hypot(sx, sz));
-  const rx = -sz / hSun;
-  const rz = sx / hSun;
-  const fx = sx / hSun;
-  const fz = sz / hSun;
-  const texU = worldUnitsPerTexel;
-  const texV = worldUnitsPerTexel * (sunLen / Math.max(12, Math.abs(sy)));
+  const scale = 88 / Math.max(1, Math.hypot(sx, sy, sz));
+  const ox = sx * scale;
+  const oy = Math.max(18, sy * scale) - 1;
+  const oz = sz * scale;
+  const sunLen = Math.max(1, Math.hypot(ox, oy, oz));
+  const hSun = Math.max(0.001, Math.hypot(ox, oz));
+  const rx = -oz / hSun;
+  const rz = ox / hSun;
+  const fx = ox / hSun;
+  const fz = oz / hSun;
+  const cosElev = Math.max(0.22, oy / sunLen);
+  const texV = texel / cosElev;
   const projU = targetX * rx + targetZ * rz;
   const projV = targetX * fx + targetZ * fz;
-  const snapU = Math.round(projU / texU) * texU;
+  const snapU = Math.round(projU / texel) * texel;
   const snapV = Math.round(projV / texV) * texV;
   const snapX = snapU * rx + snapV * fx;
   const snapZ = snapU * rz + snapV * fz;
 
   const activeCarNow = getDrivingCar();
   const activeDrivingSpeed = Math.abs(activeCarNow?.state?.speed || 0);
-  const isActivelyDriving = Boolean(activeCarNow && (activeDrivingSpeed > 0.08 || Math.abs(activeCarNow?.state?.steerAngle || 0) > 0.02));
-  const isWalkingMove = horizontalVelocity.lengthSq() > 0.01 || Math.abs(verticalVelocity) > 0.05;
+  const isActivelyDriving = Boolean(activeCarNow && (activeDrivingSpeed > 0.05 || Math.abs(activeCarNow?.state?.steerAngle || 0) > 0.015));
+  const isWalkingMove = horizontalVelocity.lengthSq() > 0.005 || Math.abs(verticalVelocity) > 0.04;
   const isMovingNow = isActivelyDriving || isWalkingMove || forceDynamic;
 
-  const moveThresh = isActivelyDriving ? 0.08 : (quality === 'ultra' ? 0.25 : 0.45);
-  const anchorMoved = Math.abs(snapX - lastSunAnchorX) > moveThresh || Math.abs(snapZ - lastSunAnchorZ) > moveThresh;
-  const shadowCadenceMs = isActivelyDriving
-    ? (quality === 'ultra' ? 78 : (quality === 'high' ? 88 : (quality === 'medium' ? 105 : 130)))
-    : (isMovingNow
-      ? (quality === 'ultra' ? 85 : (quality === 'high' ? 95 : (quality === 'medium' ? 115 : 140)))
-      : (quality === 'ultra' ? 1250 : (quality === 'high' ? 1350 : (quality === 'medium' ? 1500 : 99999))));
+  const anchorMoved = Math.abs(snapX - lastSunAnchorX) > 1e-4 || Math.abs(snapZ - lastSunAnchorZ) > 1e-4;
+  // Update shadow map every frame (0ms) while any player/car/character is moving on GPU so shadows stay 100% glued with ZERO lag!
+  const shadowCadenceMs = isMovingNow
+    ? (softwareRendererDetected ? 20 : 0)
+    : (quality === 'low' ? 99999 : 360);
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
 
-  if (lastShadowUpdateAt === 0 || (anchorMoved && elapsedSinceShadow >= shadowCadenceMs) || (isActivelyDriving && elapsedSinceShadow >= shadowCadenceMs)) {
+  if (lastShadowUpdateAt === 0 || (isMovingNow && elapsedSinceShadow >= shadowCadenceMs) || (anchorMoved && elapsedSinceShadow >= shadowCadenceMs)) {
     lastSunAnchorX = snapX;
     lastSunAnchorZ = snapZ;
     updateSunPositionFromAnchor(snapX, snapZ);
@@ -2959,8 +2970,7 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
     return;
   }
 
-  const idleFoliageCadence = quality === 'low' ? 99999 : 1100;
-  if ((forceDynamic && elapsedSinceShadow >= shadowCadenceMs) || elapsedSinceShadow >= idleFoliageCadence) {
+  if (elapsedSinceShadow >= shadowCadenceMs) {
     renderer.shadowMap.needsUpdate = true;
     lastShadowUpdateAt = nowPerf;
   }
@@ -2988,10 +2998,10 @@ function applyQuality(nextQuality) {
     low: Math.min(dpr, 1.0),
     medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.15)),
     high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.25)),
-    ultra: softwareRendererDetected ? Math.max(1.0, Math.min(dpr, 1.25)) : Math.max(1.25, Math.min(dpr, 1.75)),
+    ultra: softwareRendererDetected ? Math.max(1.0, Math.min(dpr, 1.25)) : Math.max(1.25, Math.min(dpr, 1.5)),
   };
   const ultraShadowRes = (!softwareRendererDetected && (renderer.capabilities.maxTextureSize || 2048) >= 4096) ? 3072 : 2048;
-  const shadowSizes = { low: 1024, medium: 1024, high: 2048, ultra: ultraShadowRes };
+  const shadowSizes = { low: 1024, medium: 1536, high: 2048, ultra: ultraShadowRes };
   const useShadows = shadowsOverride === 'on'
     ? true
     : (shadowsOverride === 'off' ? false : !isLow);
@@ -3020,8 +3030,8 @@ function applyQuality(nextQuality) {
     updateFxaaResolution();
   }
   renderer.shadowMap.enabled = useShadows;
-  // Crisp hardware WebGL2 PCFShadowMap keeps GPU locked 60 FPS without shadow-edge artifacts
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Hardware-filtered PCFSoftShadowMap eliminates blocky shadow stair-steps AND halves fragment shadow lookups (9 taps vs 17)
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   if (useShadows) {
     renderer.shadowMap.needsUpdate = true;
@@ -3065,13 +3075,13 @@ function applyQuality(nextQuality) {
     sun.castShadow = useShadows;
     if (useShadows) {
       const size = shadowSizes[quality] || 2048;
-      const radius = isUltra ? 34 : (isHigh ? 32 : (quality === 'medium' ? 28 : 22));
+      const radius = isUltra ? 28 : (isHigh ? 26 : (quality === 'medium' ? 24 : 20));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
       sun.shadow.camera.bottom = -radius;
-      sun.shadow.camera.near = 10;
-      sun.shadow.camera.far = isUltra ? 155 : 140;
+      sun.shadow.camera.near = 8;
+      sun.shadow.camera.far = isUltra ? 142 : 128;
       sun.shadow.camera.updateProjectionMatrix();
 
       if (sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size) {
@@ -3081,9 +3091,9 @@ function applyQuality(nextQuality) {
           sun.shadow.map = null;
         }
       }
-      sun.shadow.radius = isUltra ? 1.5 : 1.35;
-      sun.shadow.bias = -0.00042;
-      sun.shadow.normalBias = 0.014;
+      sun.shadow.radius = isUltra ? 1.65 : (quality === 'high' ? 1.45 : 1.25);
+      sun.shadow.bias = -0.00026;
+      sun.shadow.normalBias = isUltra ? 0.022 : (quality === 'high' ? 0.025 : 0.030);
       renderer.shadowMap.needsUpdate = true;
       lastShadowUpdateAt = 0;
     }
@@ -5357,14 +5367,8 @@ async function initialize() {
     autonomousPartner.relocateNearPlayer(playerPos, cars, environment, true);
   }
   syncHUDButtons(false, true);
-  if (typeof renderer.compileAsync === 'function' && !softwareRendererDetected) {
-    // Warm up visible spawn shaders quickly without stalling on far offscreen landmarks
-    await Promise.race([
-      renderer.compileAsync(scene, camera).catch(() => {}),
-      new Promise((resolve) => setTimeout(resolve, 1400)),
-    ]);
-    syncSceneVisibility(true);
-  }
+  // Cull distant landmarks BEFORE first render so only visible spawn shaders compile (avoids Three.js compileAsync whole-world GPU stall & isReady undefined crash)
+  syncSceneVisibility(true);
 
   loadingShowcase.markAssetsReady();
   renderActiveScene();
@@ -5429,11 +5433,11 @@ async function initialize() {
   header?.classList.toggle('hidden', !inStudio);
   setTimeout(() => loading.classList.add('hidden'), 880);
 
-  // Non-blocking background GPU upload of all landmark/building textures (prevents teleport & approach hitches!)
+  // Pre-warm only currently visible spawn textures cleanly (avoid force-uploading 500MB+ of hidden city/4K textures that trigger WebGL context loss)
   if (typeof renderer.initTexture === 'function' && !softwareRendererDetected) {
     const prewarmQueue = [];
     const prewarmSeen = new Set();
-    scene.traverse((obj) => {
+    scene.traverseVisible((obj) => {
       if (!obj.isMesh || !obj.material) return;
       const mList = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const mat of mList) {
@@ -5448,7 +5452,7 @@ async function initialize() {
     });
     let pwIdx = 0;
     const warmNextBatch = () => {
-      if (document.hidden) {
+      if (document.hidden || renderer.getContext()?.isContextLost?.()) {
         setTimeout(warmNextBatch, 250);
         return;
       }
@@ -5460,7 +5464,9 @@ async function initialize() {
         setTimeout(() => requestAnimationFrame(warmNextBatch), 24);
       }
     };
-    setTimeout(() => requestAnimationFrame(warmNextBatch), 1200);
+    if (prewarmQueue.length) {
+      setTimeout(() => requestAnimationFrame(warmNextBatch), 1200);
+    }
   }
 }
 
@@ -5798,8 +5804,8 @@ function syncSceneVisibility(force = false) {
     }
   }
   const parkedCarVisSq = (quality === 'ultra' ? 185 : 145) ** 2;
-  const realShadowSq = (quality === 'ultra' ? 24 : (quality === 'high' ? 14 : 9)) ** 2;
-  const proxyShadowSq = (quality === 'ultra' ? 48 : (quality === 'high' ? 36 : 20)) ** 2;
+  const realShadowSq = (quality === 'ultra' ? 29 : (quality === 'high' ? 26 : (quality === 'medium' ? 20 : 12))) ** 2;
+  const proxyShadowSq = (quality === 'ultra' ? 46 : (quality === 'high' ? 40 : 28)) ** 2;
   for (let i = 0; i < cars.length; i++) {
     const c = cars[i];
     if (!c) continue;
@@ -5814,7 +5820,7 @@ function syncSceneVisibility(force = false) {
     let shadowMode = false;
     if (c.state.driving || c === garageShopCar || dSq < realShadowSq) {
       shadowMode = 'real';
-    } else if ((quality === 'ultra' || !isDrivingNow) && dSq < proxyShadowSq) {
+    } else if (quality !== 'low' && dSq < proxyShadowSq) {
       shadowMode = 'proxy';
     }
     c.setVisibilityAndShadow?.(wantVis, shadowMode, wantCabinVis);
@@ -8908,10 +8914,31 @@ function animate() {
     khulnaMapUI?.setPartnerInfo?.(
       partnerLive ? { name: partnerLive.name, x: partnerLive.x, z: partnerLive.z, inCar: partnerLive.inCar } : null,
     );
+    const anyNearbyCarMoving = cars.some((c) => {
+      if (!c?.state?.pos || Math.abs(c.state.speed || 0) <= 0.12) return false;
+      const dx = c.state.pos.x - playerPos.x;
+      const dz = c.state.pos.z - playerPos.z;
+      return (dx * dx + dz * dz) < 34 * 34;
+    });
+    const policeActiveNear = Boolean(policeChaseSystem && (
+      policeChaseSystem.state?.phase !== 'patrol'
+      || policeChaseSystem.units?.some((u) => {
+        if (!u?.officerPos) return false;
+        const dx = u.officerX - playerPos.x;
+        const dz = u.officerZ - playerPos.z;
+        return (dx * dx + dz * dz) < 36 * 36 && ((u.officerSpeed || 0) > 0.1 || (u.partnerSpeed || 0) > 0.1 || (u.sergeantSpeed || 0) > 0.1);
+      })
+    ));
+    const partnerActorMoving = Object.values(characterActors || {}).some(
+      (a) => a && a !== playerCharacter && Math.abs(a.state?.speed || 0) > 0.08,
+    );
     const isShadowSceneDynamic = (
-      horizontalVelocity.lengthSq() > 0.01
-      || Math.abs(verticalVelocity) > 0.05
-      || Boolean(activeCar && Math.abs(activeCar.state.speed) > 0.08)
+      horizontalVelocity.lengthSq() > 0.005
+      || Math.abs(verticalVelocity) > 0.04
+      || Boolean(activeCar && (Math.abs(activeCar.state.speed) > 0.05 || Math.abs(activeCar.state.steerAngle || 0) > 0.015))
+      || anyNearbyCarMoving
+      || policeActiveNear
+      || partnerActorMoving
       || Boolean(playerCharacter?.state?.emote || playerCharacter?.state?.attackTimer > 0)
     );
     if (sun?.castShadow) {

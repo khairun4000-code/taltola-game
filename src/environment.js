@@ -677,10 +677,10 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
     }
 
     // Stream/cull Haji Mohsin Road & 10-Story Sk Arshan Tower exterior (around 0,0) when > 290m away,
-    // and skip off-frustum shadow casting beyond 110m (outside the 34m sun shadow camera).
+    // and skip off-frustum shadow casting beyond 74m (outside the 28m sun shadow camera).
     const hajiDistSq = playerPos.x * playerPos.x + playerPos.z * playerPos.z;
     const showHaji = hajiDistSq <= 290 * 290;
-    const wantHajiShadow = showHaji && hajiDistSq <= 110 * 110;
+    const wantHajiShadow = showHaji && hajiDistSq <= 74 * 74;
     if (tower?.districtGroup && tower.districtGroup.visible !== showHaji) tower.districtGroup.visible = showHaji;
     if (roadBaseGroup.visible !== showHaji) roadBaseGroup.visible = showHaji;
     if (farGroup.visible !== showHaji) farGroup.visible = showHaji;

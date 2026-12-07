@@ -108,16 +108,27 @@ function createCityTextures(renderer) {
 
         const lit = rnd() > 0.34;
         const warmLight = rnd() > 0.30;
-        const grad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+        const grad = ctx.createLinearGradient(wx, wy, wx + ww * 0.45, wy + wh);
         if (lit) {
-          grad.addColorStop(0, warmLight ? '#5a503a' : '#3d5668');
-          grad.addColorStop(1, '#1d2730');
+          grad.addColorStop(0, warmLight ? '#9e8e74' : '#6c92ad');
+          grad.addColorStop(0.45, warmLight ? '#645c4c' : '#4a6b84');
+          grad.addColorStop(1, '#2b3b49');
         } else {
-          grad.addColorStop(0, '#1e2c38');
-          grad.addColorStop(1, '#111920');
+          grad.addColorStop(0, '#5a809c');
+          grad.addColorStop(0.5, '#3b576e');
+          grad.addColorStop(1, '#243544');
         }
         ctx.fillStyle = grad;
         ctx.fillRect(wx, wy, ww, wh);
+        // Subtle sky reflection streak across pane
+        ctx.fillStyle = 'rgba(220, 238, 252, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(wx + 2, wy + 2);
+        ctx.lineTo(wx + ww * 0.56, wy + 2);
+        ctx.lineTo(wx + ww * 0.22, wy + wh - 2);
+        ctx.lineTo(wx + 2, wy + wh - 2);
+        ctx.closePath();
+        ctx.fill();
 
         ctx.fillStyle = warmLight ? 'rgba(196, 152, 112, 0.32)' : 'rgba(120, 158, 182, 0.28)';
         ctx.fillRect(wx + 2, wy + 2, ww * 0.16, wh - 4);

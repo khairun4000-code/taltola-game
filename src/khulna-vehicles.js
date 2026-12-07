@@ -87,11 +87,11 @@ function createVehicleMaterialBank() {
     aoShadow: new THREE.MeshBasicMaterial({
       map: aoTex,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.62,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
     }),
     tire: new THREE.MeshStandardMaterial({ color: 0x16181a, roughness: 0.88, metalness: 0.04 }),
     rim: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.16, metalness: 0.94, envMapIntensity: 1.75 }),
@@ -137,7 +137,8 @@ function createVehicleMaterialBank() {
 function addUnderbodyAO(parent, bank, width, length) {
   const ao = new THREE.Mesh(new THREE.PlaneGeometry(width, length), bank.aoShadow);
   ao.rotation.x = -Math.PI / 2;
-  ao.position.y = -0.014;
+  ao.position.y = -0.018;
+  ao.renderOrder = 2;
   ao.castShadow = false;
   ao.receiveShadow = false;
   parent.add(ao);

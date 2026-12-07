@@ -1989,17 +1989,19 @@ function createUnderbodyContactShadow(width, length) {
 
   const tex = new THREE.CanvasTexture(canvas);
   const plane = new THREE.Mesh(
-    new THREE.PlaneGeometry(width * 1.24, length * 1.12),
+    new THREE.PlaneGeometry(width * 1.05, length * 0.99),
     new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
     }),
   );
   plane.rotation.x = -Math.PI * 0.5;
-  plane.position.y = 0.025;
+  plane.position.y = 0.006;
+  plane.renderOrder = 2;
   return plane;
 }
 
@@ -2659,7 +2661,7 @@ function createCarShadowProxy(orientedWrapper) {
     colorWrite: false,
     depthWrite: false,
     side: THREE.FrontSide,
-    shadowSide: THREE.DoubleSide,
+    shadowSide: THREE.FrontSide,
   });
   const proxyMesh = new THREE.Mesh(proxyGeo, proxyMat);
   proxyMesh.name = 'CarShadowProxy';
@@ -4051,11 +4053,14 @@ export function createDrivableCar(scene, manager, config) {
   const bodyTiltGroup = new THREE.Group();
   root.add(bodyTiltGroup);
 
+  const contactShadowPivot = new THREE.Group();
+  root.add(contactShadowPivot);
   const contactShadow = createUnderbodyContactShadow(
-    (config.isBike || config.isBicycle) ? 0.36 : (config.width || 1.88),
+    (config.isBike || config.isBicycle) ? 0.34 : (config.width || 1.88),
     config.targetLength || 4.4,
   );
-  root.add(contactShadow);
+  contactShadowPivot.add(contactShadow);
+  let contactShadowBaseOpacity = 0.40;
 
   // Instant glowing holographic vehicle spawn pad while GLB downloads/decodes so a spawned vehicle is NEVER invisible!
   let spawnPadGroup = null;
@@ -6947,6 +6952,9 @@ export function createDrivableCar(scene, manager, config) {
                   glossyMaterials.push(out);
                 }
               }
+            }
+            if (out.side === THREE.DoubleSide && out.shadowSide == null && !out.transparent) {
+              out.shadowSide = THREE.FrontSide;
             }
             if (out.map && out.map.anisotropy < 8) {
               out.map.anisotropy = 8;
@@ -10341,12 +10349,21 @@ export function createDrivableCar(scene, manager, config) {
     const rawHeave = config.isBike
       ? THREE.MathUtils.clamp(state.frontSuspOffset * 0.45 + state.rearSuspOffset * 0.55 + state.suspHeave * 0.35 + (state.riderSag || 0), -0.018, 0.014)
       : ((config.isRickshaw || config.isBicycle) ? 0 : state.suspHeave);
+    const isCarTilt = !config.isBike && !config.isBicycle && !config.isRickshaw && !config.isCNG && !config.isEasybike;
     const tiltBodyY = stanceDrop > 0
       ? (minSafeBodyY + Math.max(0, rawHeave) - stanceDrop)
-      : Math.max(minSafeBodyY * 0.55, minSafeBodyY + Math.max(0, rawHeave));
+      : (isCarTilt
+        ? Math.max(minSafeBodyY * 0.45, minSafeBodyY + Math.max(-0.012, rawHeave))
+        : Math.max(minSafeBodyY * 0.55, minSafeBodyY + Math.max(0, rawHeave)));
     bodyTiltGroup.position.y = tiltBodyY;
     bodyTiltGroup.rotation.x = state.pitch;
     bodyTiltGroup.rotation.z = totalRoll;
+    contactShadowPivot.rotation.set(state.terrainPitch || 0, 0, state.terrainRoll || 0);
+    contactShadowPivot.position.y = Math.min(0, state.suspHeave * 0.35);
+    if (contactShadow.material) {
+      const airGap = Math.max(0, state.pos.y - (state.lastGroundY ?? state.pos.y) - 0.05);
+      contactShadow.material.opacity = contactShadowBaseOpacity * Math.max(0, 1 - airGap * 1.8);
+    }
     if (bikeKickstandPivot) {
       if (bikeNativeKickstandNode && bikeKickstandPivot === bikeNativeKickstandNode) {
         const parkRz = 0.08 * stanceLeanScale;
@@ -10814,8 +10831,25 @@ export function createDrivableCar(scene, manager, config) {
     }
     state.lastGroundY = targetGroundY;
 
-    // Unconditionally stable critically-damped analytical spring (zero jitter/glitching at ANY FPS!)
-    const dampSpring = (cur, tgt, vel, smoothTime, lim) => {
+    // Unconditionally stable spring-damper: critically damped (dampingRatio >= 1) or GTA-IV underdamped rebound (< 1)
+    const dampSpring = (cur, tgt, vel, smoothTime, lim, dampingRatio = 1.0) => {
+      if (dampingRatio < 0.999) {
+        const subSteps = dt > 0.016 ? 2 : 1;
+        const h = Math.min(0.018, dt / subSteps);
+        const omega = Math.min(2.0 / Math.max(0.025, smoothTime), 0.55 / Math.max(0.002, h));
+        let v = cur;
+        let curVel = vel;
+        for (let s = 0; s < subSteps; s++) {
+          const acc = omega * omega * (tgt - v) - 2.0 * dampingRatio * omega * curVel;
+          curVel += acc * h;
+          v += curVel * h;
+        }
+        if (Math.abs(v) > lim) {
+          v = Math.sign(v) * lim;
+          return { val: v, vel: curVel * -0.15 };
+        }
+        return { val: v, vel: curVel };
+      }
       const omega = 2.0 / Math.max(0.02, smoothTime);
       const x = omega * dt;
       const exp = 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x);
@@ -10870,11 +10904,19 @@ export function createDrivableCar(scene, manager, config) {
       return;
     }
 
-    // Vehicle-class critically-damped suspension profile (zero bounce-glitching at any framerate)
-    const isHeavyTall = /alphard|fortuner|hiace|townace|tata|hanif/i.test(config.id || '');
-    const heaveTime = config.isCNG ? 0.14 : (config.isBMW ? 0.15 : (isHeavyTall ? 0.22 : (config.isBike ? 0.16 : 0.18)));
-    const pitchTime = config.isCNG ? 0.14 : (config.isBMW ? 0.16 : (isHeavyTall ? 0.23 : (config.isBike ? 0.17 : 0.19)));
-    const rollTime = config.isCNG ? 0.14 : (config.isBMW ? 0.16 : (isHeavyTall ? 0.22 : (config.isBike ? 0.18 : 0.19)));
+    // Vehicle-class suspension profile: GTA-IV soft underdamped travel for 4-wheelers, rock-steady bikes/rickshaws
+    const isCarFourWheel = !config.isBike && !config.isBicycle && !config.isRickshaw && !config.isCNG && !config.isEasybike;
+    const isSportCar = isCarFourWheel && Boolean(config.isBMW || /audi_|civic_type_r/i.test(config.id || ''));
+    const isHeavyTall = Boolean(
+      config.isBus || config.isTata2515
+      || /alphard|fortuner|land_cruiser|prado|crv|vezel|escort_suv|white_suv|hiace|townace|tata|hanif/i.test(config.id || ''),
+    );
+    const heaveTime = config.isCNG ? 0.14 : (config.isBike ? 0.16 : (isSportCar ? 0.20 : (isHeavyTall ? 0.27 : (isCarFourWheel ? 0.24 : 0.18))));
+    const pitchTime = config.isCNG ? 0.14 : (config.isBike ? 0.17 : (isSportCar ? 0.21 : (isHeavyTall ? 0.28 : (isCarFourWheel ? 0.24 : 0.19))));
+    const rollTime = config.isCNG ? 0.14 : (config.isBike ? 0.18 : (isSportCar ? 0.20 : (isHeavyTall ? 0.30 : (isCarFourWheel ? 0.26 : 0.19))));
+    const zetaHeave = isCarFourWheel ? (isSportCar ? 0.64 : (isHeavyTall ? 0.52 : 0.55)) : 1.0;
+    const zetaPitch = isCarFourWheel ? (isSportCar ? 0.63 : (isHeavyTall ? 0.48 : 0.53)) : 1.0;
+    const zetaRoll = isCarFourWheel ? (isSportCar ? 0.60 : (isHeavyTall ? 0.46 : 0.50)) : 1.0;
     const cngScale = config.isCNG ? 0.35 : 1.0;
 
     // 3) Chassis Vertical Suspension (ZERO high-frequency road-sine shaking on motorcycles so rider & bike stay 100% rock-steady at 120 km/h!)
@@ -10885,28 +10927,38 @@ export function createDrivableCar(scene, manager, config) {
       state.suspHeaveVel = 0;
     } else {
       const heaveRoadBump = state.grounded && speedMag > 1.2
-        ? (Math.sin(state.roadTravelDist * 2.05) * 0.0038 + Math.sin(state.roadTravelDist * 4.9) * 0.0018) * speedRatio * cngScale
+        ? (isCarFourWheel
+          ? (Math.sin(state.roadTravelDist * 1.45) * 0.0052 + Math.sin(state.roadTravelDist * 3.7) * 0.0024) * speedRatio
+          : (Math.sin(state.roadTravelDist * 2.05) * 0.0038 + Math.sin(state.roadTravelDist * 4.9) * 0.0018) * speedRatio * cngScale)
         : 0;
-      const maxHeave = config.isCNG ? 0.014 : 0.042;
-      const hv = dampSpring(state.suspHeave, heaveRoadBump, state.suspHeaveVel, heaveTime, maxHeave);
+      const brakeCompression = (isCarFourWheel && (brake > 0 || handbrake) && state.speed > 1.2) ? -0.0065 : 0;
+      const maxHeave = config.isCNG ? 0.014 : (isCarFourWheel ? (isHeavyTall ? 0.056 : 0.048) : 0.042);
+      const hv = dampSpring(state.suspHeave, heaveRoadBump + brakeCompression, state.suspHeaveVel, heaveTime, maxHeave, zetaHeave);
       state.suspHeave = hv.val;
       state.suspHeaveVel = hv.vel;
     }
 
-    // 4) Smooth Critically-Damped Weight-Transfer Pitch on Speed-Up/Braking & Body Roll / Bike Lean
+    // 4) Smooth GTA-IV Weight-Transfer Pitch on Speed-Up/Braking & Body Roll / Bike Lean
     const pitchRoadBump = (!config.isBike && state.grounded && speedMag > 1.2)
-      ? (Math.sin(state.roadTravelDist * 2.15) * 0.0020 + Math.sin(state.roadTravelDist * 5.4) * 0.0010) * speedRatio * cngScale
+      ? (isCarFourWheel
+        ? (Math.sin(state.roadTravelDist * 1.65) * 0.0032 + Math.sin(state.roadTravelDist * 4.4) * 0.0015) * speedRatio
+        : (Math.sin(state.roadTravelDist * 2.15) * 0.0020 + Math.sin(state.roadTravelDist * 5.4) * 0.0010) * speedRatio * cngScale)
       : 0;
-    const diveScale = config.isCNG ? 0.50 : (config.isBMW ? 0.70 : (isHeavyTall ? 1.05 : 0.85));
-    const brakeDive = (brake > 0 || handbrake) && state.speed > 0.6 ? (config.isBike ? 0.018 : 0.015 * diveScale) : 0;
-    const accelLift = throttle > 0 ? (config.isBike ? -0.015 : -0.011 * diveScale) : 0;
-    const maxPitchLim = config.isCNG ? 0.024 : (config.isBike ? 0.030 : 0.036);
+    const diveScale = config.isCNG ? 0.50 : (isSportCar ? 0.96 : (isHeavyTall ? 1.48 : (isCarFourWheel ? 1.24 : 0.85)));
+    const brakeDive = (brake > 0 || handbrake) && state.speed > 0.6
+      ? (config.isBike ? 0.018 : (isCarFourWheel ? 0.023 * diveScale : 0.015 * diveScale))
+      : 0;
+    const accelLift = throttle > 0
+      ? (config.isBike ? -0.015 : (isCarFourWheel ? -(0.016 + Math.max(0, 1.0 - speedMag / 14.0) * 0.006) * diveScale : -0.011 * diveScale))
+      : 0;
+    const shiftNod = (isCarFourWheel && throttle > 0 && state.shiftDipTimer > 0) ? (0.011 * diveScale) : 0;
+    const maxPitchLim = config.isCNG ? 0.024 : (config.isBike ? 0.030 : (isCarFourWheel ? (isHeavyTall ? 0.060 : (isSportCar ? 0.048 : 0.056)) : 0.036));
     const targetDynPitch = THREE.MathUtils.clamp(
-      -accel * (config.isCNG ? 0.00045 : (config.isBike ? 0.00055 : 0.00075 * diveScale)) + brakeDive + accelLift + pitchRoadBump,
+      -accel * (config.isCNG ? 0.00045 : (config.isBike ? 0.00055 : (isCarFourWheel ? 0.00105 * diveScale : 0.00075 * diveScale))) + brakeDive + accelLift + shiftNod + pitchRoadBump,
       -maxPitchLim,
       maxPitchLim,
     );
-    const pt = dampSpring(state.dynPitch, targetDynPitch, state.dynPitchVel, pitchTime, maxPitchLim);
+    const pt = dampSpring(state.dynPitch, targetDynPitch, state.dynPitchVel, pitchTime, maxPitchLim, zetaPitch);
     state.dynPitch = pt.val;
     state.dynPitchVel = pt.vel;
 
@@ -10927,11 +10979,14 @@ export function createDrivableCar(scene, manager, config) {
     // Real-world centrifugal body roll:
     // - Motorcycles (isBike) lean INTO the turn (right turn -> lean right, left turn -> lean left).
     // - All cars/SUVs/vans/trucks/CNG roll OUTWARD from centrifugal force (right turn -> roll left, left turn -> roll right).
-    const rollGain = config.isCNG ? 0.0022 : (config.isBMW ? 0.0030 : (isHeavyTall ? 0.0052 : 0.0040));
-    const maxRollLim = config.isBike ? 0.42 : (config.isCNG ? 0.038 : (isHeavyTall ? 0.085 : 0.068));
+    const rollGain = config.isCNG ? 0.0022 : (isSportCar ? 0.0046 : (isHeavyTall ? 0.0076 : (isCarFourWheel ? 0.0062 : 0.0040)));
+    const maxRollLim = config.isBike ? 0.42 : (config.isCNG ? 0.038 : (isSportCar ? 0.086 : (isHeavyTall ? 0.122 : (isCarFourWheel ? 0.104 : 0.068))));
+    const latRollForce = (isCarFourWheel && !state.aiDriving)
+      ? (turnRate * state.speed - state.lateralVel * 1.25)
+      : (turnRate * state.speed);
     const targetDynRoll = config.isBike
       ? THREE.MathUtils.clamp(-turnRate * Math.min(speedMag, 26) * (config.bikeSportLean ? 0.022 : 0.019), -0.42, 0.42)
-      : THREE.MathUtils.clamp(turnRate * state.speed * rollGain, -maxRollLim, maxRollLim);
+      : THREE.MathUtils.clamp(latRollForce * rollGain, -maxRollLim, maxRollLim);
     if (config.isBike) {
       // Smooth critically-damped lean ONLY when moving forward (upright while reversing or turning slowly!)
       const isBikeMovingForward = state.speed > 0.85 && !state.isReversing;
@@ -10943,7 +10998,7 @@ export function createDrivableCar(scene, manager, config) {
       state.dynRoll = THREE.MathUtils.lerp(state.dynRoll, targetBikeRoll, Math.min(1, dt * rollResp));
       state.dynRollVel = 0;
     } else {
-      const rl = dampSpring(state.dynRoll, targetDynRoll, state.dynRollVel || 0, rollTime, maxRollLim);
+      const rl = dampSpring(state.dynRoll, targetDynRoll, state.dynRollVel || 0, rollTime, maxRollLim, zetaRoll);
       state.dynRoll = rl.val;
       state.dynRollVel = rl.vel;
     }
@@ -11577,8 +11632,19 @@ export function createDrivableCar(scene, manager, config) {
     const shiftMult = pursuitBoost ? 1.0 : (state.shiftDipTimer > 0 ? 0.28 : 1.0);
     const baseEngineF = (config.engineForce || 14.5) * accelScale * modPowerMult * (boost > 1 ? 1.12 : 1.0) * (pursuitBoost ? 1.85 : 1.0);
     const engineForce = baseEngineF * torqueCurve * shiftMult;
+    const isCarFourWheel = !config.isBike && !config.isBicycle && !config.isRickshaw && !config.isCNG && !config.isEasybike;
+    const isSportCar = isCarFourWheel && Boolean(config.isBMW || /audi_|civic_type_r/i.test(config.id || ''));
+    const isHeavyTallCar = isCarFourWheel && Boolean(
+      config.isBus || config.isTata2515
+      || /alphard|fortuner|land_cruiser|prado|crv|vezel|escort_suv|white_suv|hiace|townace|tata|hanif/i.test(config.id || ''),
+    );
     const modBrakeMult = 1 + (state.garageMods.brakeTier || 0) * 0.16;
-    const brakeForce = (config.isBike ? 26.5 : ((config.isTata2515 || config.isBus) ? 20.5 : 25.5)) * modBrakeMult;
+    const baseBrakeForce = config.isBike
+      ? 26.5
+      : ((config.isTata2515 || config.isBus)
+        ? (isCarFourWheel && !isAIDriven ? 16.5 : 20.5)
+        : (isCarFourWheel && !isAIDriven ? (isHeavyTallCar ? 18.0 : (isSportCar ? 22.8 : 20.2)) : 25.5));
+    const brakeForce = baseBrakeForce * modBrakeMult;
     // Realistic tire-asphalt rolling resistance + Coulomb low-speed stiction + lateral tire-scrub friction + aero drag
     const rollingCoeff = config.isBicycle ? 0.26 : (config.isRickshaw ? 0.34 : ((config.isTata2515 || config.isBus) ? 0.36 : 0.30));
     const rollingDrag = rollingCoeff * state.speed;
@@ -11623,39 +11689,79 @@ export function createDrivableCar(scene, manager, config) {
     if (state.poleHitCooldown > 0) state.poleHitCooldown = Math.max(0, state.poleHitCooldown - dt);
     if (state.lastImpactIntensity > 0) state.lastImpactIntensity = Math.max(0, state.lastImpactIntensity - dt * 3.4);
 
-    // GTA VI Speed-Sensitive Progressive Steering + Self-Centering Return Torque
+    // GTA IV Weighty Speed-Sensitive Progressive Steering + Self-Centering Caster Return Torque
     const absSpd = Math.abs(state.speed);
-    const maxSteer = THREE.MathUtils.lerp(0.56, 0.19, Math.min(1, absSpd / 32));
-    const steerResp = (steerInput !== 0 ? (config.isBMW ? 11.5 : 8.8) : (6.5 + Math.min(8.0, absSpd * 0.45))) * (pursuitBoost ? 1.55 : 1.0);
+    const maxSteer = (isCarFourWheel && !isAIDriven)
+      ? THREE.MathUtils.lerp(0.60, 0.21, Math.min(1, absSpd / 32))
+      : THREE.MathUtils.lerp(0.56, 0.19, Math.min(1, absSpd / 32));
+    // Counter-steering against an active drift swings the front rack quickly; normal turn-in feels weighted by chassis mass
+    const isCounterSteer = isCarFourWheel && !isAIDriven && steerInput !== 0 && Math.abs(state.lateralVel) > 1.1 && Math.sign(steerInput) !== Math.sign(state.lateralVel) * -1;
+    const carTurnResp = isSportCar ? 7.8 : (isHeavyTallCar ? 5.2 : 6.2);
+    const carReturnResp = 5.4 + Math.min(7.0, absSpd * 0.36);
+    const steerResp = (isCarFourWheel && !isAIDriven)
+      ? (steerInput !== 0 ? carTurnResp * (isCounterSteer ? 1.42 : 1.0) : carReturnResp)
+      : ((steerInput !== 0 ? (config.isBMW ? 11.5 : 8.8) : (6.5 + Math.min(8.0, absSpd * 0.45))) * (pursuitBoost ? 1.55 : 1.0));
+    // Caster self-aligning bias when releasing steering mid-drift on 4-wheel cars
+    const casterTargetSteer = (isCarFourWheel && !isAIDriven && steerInput === 0 && Math.abs(state.lateralVel) > 1.4 && state.speed > 4.0)
+      ? THREE.MathUtils.clamp(state.lateralVel * 0.045, -maxSteer * 0.55, maxSteer * 0.55)
+      : (steerInput * maxSteer);
     // Keep turned handlebar & front wheel in place when stopped on two-wheelers; self-center only when rolling
     if (!(state.hasKickstand && steerInput === 0 && absSpd <= 0.45)) {
-      state.steerAngle = THREE.MathUtils.lerp(state.steerAngle, steerInput * maxSteer, Math.min(1, dt * steerResp));
+      state.steerAngle = THREE.MathUtils.lerp(state.steerAngle, casterTargetSteer, Math.min(1, dt * steerResp));
     }
 
-    // Progressive Pacejka-Style Tire Grip, Weight-Transfer Bite & BMW Power-Oversteer Drift
-    const isDrifting = handbrake && absSpd > 4.8;
-    const powerSlide = config.isBMW && throttle > 0 && boost > 1.0 && Math.abs(state.steerAngle) > 0.18 && absSpd > 8.0;
+    // GTA IV Weight-Transfer Tire Grip, Trail-Braking Tail-Out & Power-Oversteer Drift (4-wheel player cars)
+    const isDrifting = handbrake && absSpd > (isCarFourWheel && !isAIDriven ? 4.2 : 4.8);
+    const trailBraking = isCarFourWheel && !isAIDriven && brake > 0 && absSpd > 6.5 && Math.abs(state.steerAngle) > 0.14;
+    const powerSlide = isCarFourWheel && !isAIDriven
+      ? (throttle > 0 && Math.abs(state.steerAngle) > 0.16 && absSpd > 7.5 && (boost > 1.0 || (isSportCar && speedFrac > 0.32) || Math.abs(state.lateralVel) > 2.2))
+      : (config.isBMW && throttle > 0 && boost > 1.0 && Math.abs(state.steerAngle) > 0.18 && absSpd > 8.0);
     const modAeroGrip = state.isGarageCustomizable && !config.isBike
       ? ((state.garageMods.parts?.spoilerMode === 'gt_wing' ? 0.08 : (state.garageMods.parts?.spoilerMode === 'lip' ? 0.035 : 0))
         + (state.garageMods.parts?.frontSplitter ? 0.045 : 0))
       : 0;
     const modStanceGrip = (state.garageMods.stanceTier || 0) * 0.055;
-    const baseGrip = (config.isBMW ? 9.6 : (config.isBike ? 10.4 : (config.isCNG ? 7.0 : 8.0))) * (1 + modAeroGrip + modStanceGrip) * (pursuitBoost ? 1.45 : 1.0);
-    const brakeWeightBite = (brake > 0 && absSpd > 3.0) ? 1.14 : 1.0;
-    const grip = isDrifting ? 2.15 : (powerSlide ? 4.2 : baseGrip * brakeWeightBite);
+    const baseGrip = (isCarFourWheel && !isAIDriven)
+      ? ((isSportCar ? 6.2 : (isHeavyTallCar ? 4.6 : 5.3)) * (1 + modAeroGrip + modStanceGrip))
+      : ((config.isBMW ? 9.6 : (config.isBike ? 10.4 : (config.isCNG ? 7.0 : 8.0))) * (1 + modAeroGrip + modStanceGrip) * (pursuitBoost ? 1.45 : 1.0));
+    const brakeWeightBite = (isCarFourWheel && !isAIDriven)
+      ? (trailBraking ? 0.84 : (brake > 0 && absSpd > 3.0 ? 1.05 : 1.0))
+      : ((brake > 0 && absSpd > 3.0) ? 1.14 : 1.0);
+    const lowSpdGripFloor = (isCarFourWheel && !isAIDriven && absSpd < 2.2) ? 11.5 : 0;
+    const grip = isDrifting
+      ? (isCarFourWheel && !isAIDriven ? 1.55 : 2.15)
+      : (powerSlide
+        ? (isCarFourWheel && !isAIDriven ? (isSportCar ? 3.2 : 2.75) : 4.2)
+        : Math.max(lowSpdGripFloor, baseGrip * brakeWeightBite));
 
+    const yawMult = isDrifting
+      ? (isCarFourWheel && !isAIDriven ? 1.44 : 1.48)
+      : (powerSlide
+        ? (isCarFourWheel && !isAIDriven ? 1.24 : 1.18)
+        : (trailBraking ? 1.15 : 1.0));
     const turnRate = state.steerAngle
       * (state.speed / (config.isBike ? 2.35 : 2.60))
-      * (isDrifting ? 1.48 : (powerSlide ? 1.18 : 1.0))
-      * (1.0 / (1.0 + absSpd * 0.024));
+      * yawMult
+      * (1.0 / (1.0 + absSpd * (isCarFourWheel && !isAIDriven ? 0.021 : 0.024)));
 
     state.heading += turnRate * dt;
 
-    const slipFactor = isDrifting ? 0.42 : (powerSlide ? 0.24 : (absSpd > 14 ? 0.13 : 0.08));
-    const centrifugal = absSpd > 0.35 ? (turnRate * state.speed * slipFactor) : 0;
+    // For player 4-wheel cars, centrifugal momentum pushes OUTWARD (-rgt on left turn where turnRate > 0) capped at realistic tire slip angles!
+    const slipFactor = (isCarFourWheel && !isAIDriven)
+      ? (isDrifting ? 0.28 : (powerSlide ? 0.19 : (trailBraking ? 0.17 : (absSpd > 14 ? 0.12 : 0.08))))
+      : (isDrifting ? 0.42 : (powerSlide ? 0.24 : (absSpd > 14 ? 0.13 : 0.08)));
+    const centrifugalSign = (isCarFourWheel && !isAIDriven) ? -1.0 : 1.0;
+    let centrifugal = absSpd > 0.35 ? (centrifugalSign * turnRate * state.speed * slipFactor) : 0;
+    if (isCarFourWheel && !isAIDriven) {
+      const maxLatRatio = isDrifting ? 0.56 : ((powerSlide || trailBraking) ? 0.38 : 0.26);
+      const maxLatSpd = absSpd * maxLatRatio;
+      centrifugal = THREE.MathUtils.clamp(centrifugal, -maxLatSpd, maxLatSpd);
+    }
     state.lateralVel = THREE.MathUtils.lerp(state.lateralVel, centrifugal, Math.min(1, dt * (absSpd <= 0.35 ? 16.0 : grip)));
     if (absSpd <= 0.20 && Math.abs(state.lateralVel) < 0.03) state.lateralVel = 0;
-    state.slipIntensity = THREE.MathUtils.clamp((Math.abs(state.lateralVel) - 0.80) / 5.2 + (isDrifting ? 0.45 : 0), 0, 1);
+    state.slipIntensity = (isCarFourWheel && !isAIDriven)
+      ? THREE.MathUtils.clamp((Math.abs(state.lateralVel) - 0.55) / 4.2 + (isDrifting ? 0.42 : (powerSlide ? 0.18 : 0)), 0, 1)
+      : THREE.MathUtils.clamp((Math.abs(state.lateralVel) - 0.80) / 5.2 + (isDrifting ? 0.45 : 0), 0, 1);
 
     fwd.set(Math.sin(state.heading), 0, Math.cos(state.heading));
     rgt.set(Math.cos(state.heading), 0, -Math.sin(state.heading));
@@ -11848,8 +11954,9 @@ export function createDrivableCar(scene, manager, config) {
       bikeSteelDiscMat.needsUpdate = true;
     }
     contactShadow.visible = true;
+    contactShadowBaseOpacity = (nextQuality === 'ultra' || nextQuality === 'high') ? 0.38 : 0.66;
     if (contactShadow.material) {
-      contactShadow.material.opacity = (nextQuality === 'ultra' || nextQuality === 'high') ? 0.58 : 0.78;
+      contactShadow.material.opacity = contactShadowBaseOpacity;
     }
   }
 
