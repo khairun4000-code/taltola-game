@@ -162,6 +162,42 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       lookZ: 166.0,
     },
     {
+      id: 'commerce_college',
+      n: '🏛️ Azam Khan Govt. Commerce College · কমার্স কলেজ',
+      bn: 'আযম খান সরকারি কমার্স কলেজ (স্থাপিত ১৯৫৩ · ৩ বাবু খান রোড)',
+      c: 'hero',
+      x: -120.0,
+      z: -456.5,
+      spawnX: -169.5,
+      spawnZ: -456.5,
+      lookX: -96.0,
+      lookZ: -456.5,
+    },
+    {
+      id: 'char_rasta_more',
+      n: '🚦 Char Rasta More · চার রাস্তার মোড়',
+      bn: 'চার রাস্তার মোড় (সাউথ সেন্ট্রাল রোড × বাবু খান রোড)',
+      c: 'hero',
+      x: -180.3,
+      z: -388.5,
+      spawnX: -165.0,
+      spawnZ: -384.5,
+      lookX: -180.3,
+      lookZ: -388.5,
+    },
+    {
+      id: 'pioneer_college',
+      n: '🏫 Govt. Pioneer Women\'s College · পাইওনিয়ার কলেজ',
+      bn: 'সরকারী পাইওনিয়ার মহিলা কলেজ, খুলনা (সাউথ সেন্ট্রাল রোড)',
+      c: 'hero',
+      x: -140.0,
+      z: -362.0,
+      spawnX: -136.8,
+      spawnZ: -379.8,
+      lookX: -139.0,
+      lookZ: -368.0,
+    },
+    {
       id: 'bangla_garage',
       n: '🔧 Bhai Bhai Auto & Bike Garage · গ্যারেজ',
       bn: 'ভাই ভাই অটোমোবাইলস অ্যান্ড বাইক কেয়ার (মেরামত ও মডিফাই — শুধু কার/বাইক)',
@@ -219,7 +255,11 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
     return id;
   }
 
-  for (const r of worldData.roads) {
+  for (const r of [
+    ...worldData.roads,
+    { n: 'Haji Mohsin Road North', t: 1, p: [0, -337, -1.2, -396, -2.8, -458, -4, -517.5] },
+    { n: 'Commerce College Campus Drive', t: 2, p: [-171, -456.5, -118, -456.5, -118, -515] },
+  ]) {
     const pts = r.p;
     if (!pts || pts.length < 4) continue;
     let prev = getOrAddNode(pts[0], pts[1]);
@@ -392,7 +432,11 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       bCtx.fill();
     }
 
-    for (const r of worldData.roads) {
+    for (const r of [
+    ...worldData.roads,
+    { n: 'Haji Mohsin Road North', t: 1, p: [0, -337, -1.2, -396, -2.8, -458, -4, -517.5] },
+    { n: 'Commerce College Campus Drive', t: 2, p: [-171, -456.5, -118, -456.5, -118, -515] },
+  ]) {
       const isGreenRoad = r.n === 'Altapole Lane' || r.n === 'Ahsan Ahmed Rd' || r.n === 'Mia Para Road';
       const isBrickExpress = Boolean(r.brickMedian);
       bCtx.strokeStyle = isGreenRoad
@@ -428,6 +472,9 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       { col: '#d97706', w: 1.8, pts: [[1890, 758], [1892, 875], [1985, 955], [2130, 965]] },
       { col: '#b49263', w: 1.3, pts: [[2055, 758], [2055, 640], [2155, 625]] },
       { col: '#b49263', w: 1.3, pts: [[2055, 758], [2065, 880], [2165, 895]] },
+      { col: '#4ade80', w: 2.8, pts: [[0, -337], [-1.2, -396], [-2.8, -458], [-4, -517.5]] },
+      { col: '#4ade80', w: 2.8, pts: [[0, -337], [-61.7, -355.4], [-123.7, -375.9], [-180.3, -388.5], [-244, -387.5]] },
+      { col: '#4ade80', w: 2.8, pts: [[-188, -286], [-180.3, -388.5], [-174.8, -441.8], [-165, -515]] },
     ];
     for (const er of extraRoads) {
       bCtx.strokeStyle = er.col;

@@ -1,0 +1,10585 @@
+import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { createConfiguredGLTFLoader } from './gltf-loader.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
+import { attachDerivedPBRMaps } from './aaa-shaders.js';
+import { decorateCorridorPole } from './khulna-street-props.js';
+import { createTripoFoliageBatcher } from './tripo-median-foliage.js';
+import {
+  seeded,
+  addRotBox,
+  applyWorldPlanarUV,
+  makeTileFloorTexture,
+  makeMenuBoardTexture,
+  createSatrastaKit,
+  addSignBox,
+  addSplitAcUnit,
+  addPottedLeafyPalm,
+  addSidewalkBench,
+  addSidewalkStandee,
+  buildSatrastaMultiBayBuilding,
+  buildSatrastaKmpBox,
+  addSolarMedianStreetlamp,
+  addTeaTableProps,
+  buildSatrastaShopkeeperNPC,
+  buildSatrastaHandheldConsumable,
+} from './satrasta-more-kit.js';
+
+/**
+ * AZAM KHAN GOVT. COMMERCE COLLEGE (স্থাপিত ১৯৫৩ · ৩ বাবু খান রোড),
+ * GOVT. PIONEER WOMEN'S COLLEGE (স্থাপিত ১৯৬৯ · ৬ সাউথ সেন্ট্রাল রোড),
+ * CHAR RASTA MORE (চার রাস্তার মোড় · -180.3, -388.5), SOUTH CENTRAL ROAD & BABU KHAN ROAD
+ * — CARBON 1:1 REALISTIC KHULNA EDITION (Royal-More & Alia-Madrasah Parity)
+ */
+
+export const CHAR_RASTA_MORE_CENTER = { x: -180.3, z: -388.5 };
+export const COMMERCE_COLLEGE_CENTER = { x: -120.0, z: -456.5 };
+
+function sampleSpline2D(ctrlPts, subdivisions = 28) {
+  if (ctrlPts.length <= 2) return ctrlPts;
+  const v3 = ctrlPts.map(([x, z]) => new THREE.Vector3(x, 0, z));
+  const curve = new THREE.CatmullRomCurve3(v3, false, 'centripetal', 0.35);
+  return curve.getPoints(subdivisions).map((p) => [p.x, p.z]);
+}
+
+function loadDistrictWebpTexture(url, srgb = true) {
+  const tex = new THREE.TextureLoader().load(url);
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/* ============================================================================
+ * PROCEDURAL AAA PBR TEXTURES (MASONRY BRICK, DURBA TURF, WOOD, JAALI, BOARD)
+ * ========================================================================== */
+
+function makeCollegiateBrickTex(seedVal = 1953) {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(seedVal);
+  ctx.fillStyle = '#c2aa9b';
+  ctx.fillRect(0, 0, S, S);
+  const rows = 20;
+  const cols = 10;
+  const bh = S / rows;
+  const bw = S / cols;
+  for (let r = 0; r < rows; r++) {
+    const xOff = (r % 2) * (bw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      const bx = col * bw + xOff;
+      const by = r * bh;
+      const R = 178 + Math.floor(rnd() * 32 - 14);
+      const G = 78 + Math.floor(rnd() * 22 - 10);
+      const B = 60 + Math.floor(rnd() * 18 - 8);
+      ctx.fillStyle = `rgb(${R},${G},${B})`;
+      ctx.fillRect(bx + 2, by + 2, bw - 4, bh - 4);
+      ctx.fillStyle = 'rgba(255,235,220,0.14)';
+      ctx.fillRect(bx + 2.5, by + 2.5, bw - 5, 3);
+      ctx.fillStyle = 'rgba(45,16,10,0.16)';
+      ctx.fillRect(bx + 2.5, by + bh - 5, bw - 5, 2.5);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeDurbaGrassTurfTex(seedVal = 19539) {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(seedVal);
+  ctx.fillStyle = '#3b7322';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 65; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(84,138,44,0.18)' : 'rgba(36,74,20,0.18)';
+    ctx.beginPath();
+    ctx.arc(rnd() * S, rnd() * S, 16 + rnd() * 44, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const cols = ['#4d8a2c', '#35681d', '#5c9c36', '#468028', '#68ab3f', '#2d5918'];
+  for (let i = 0; i < 16000; i++) {
+    ctx.strokeStyle = cols[Math.floor(rnd() * cols.length)];
+    ctx.lineWidth = 1.0 + rnd() * 1.3;
+    const bx = rnd() * S;
+    const by = rnd() * S;
+    const ang = (rnd() - 0.5) * 2.1 - Math.PI * 0.5;
+    const len = 4 + rnd() * 8;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + Math.cos(ang) * len, by + Math.sin(ang) * len);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeCampusConcreteRoadTex(seedVal = 9153) {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+
+  const paint = (plasterImg) => {
+    const rnd = seeded(seedVal);
+    ctx.fillStyle = '#9e998c';
+    ctx.fillRect(0, 0, S, S);
+    // Large organic monsoon damp & sun-bleached blotches
+    for (let b = 0; b < 32; b++) {
+      const bx = rnd() * S, by = rnd() * S, br = 24 + rnd() * 72;
+      const g = ctx.createRadialGradient(bx, by, 2, bx, by, br);
+      const tone = rnd() > 0.45 ? 'rgba(68,66,56,0.14)' : 'rgba(208,200,182,0.13)';
+      g.addColorStop(0, tone);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+    }
+    // Fine broom-finish sand & stone aggregate
+    for (let i = 0; i < 11000; i++) {
+      const v = 114 + Math.floor(rnd() * 68);
+      ctx.fillStyle = `rgba(${v},${v - 3},${v - 9},${0.16 + rnd() * 0.22})`;
+      ctx.fillRect(rnd() * S, rnd() * S, 1.3 + rnd() * 2.6, 1.3 + rnd() * 2.6);
+    }
+    // Multiply real photographic Khulna masonry micro-grain when loaded
+    if (plasterImg) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = 0.28;
+      ctx.drawImage(plasterImg, 0, 0, S, S);
+      ctx.restore();
+    }
+    // Longitudinal subtle tire/footstep tracking lanes
+    for (const tx of [S * 0.30, S * 0.70]) {
+      const tg = ctx.createLinearGradient(tx - 44, 0, tx + 44, 0);
+      tg.addColorStop(0, 'rgba(58,54,46,0)');
+      tg.addColorStop(0.5, 'rgba(58,54,46,0.15)');
+      tg.addColorStop(1, 'rgba(58,54,46,0)');
+      ctx.fillStyle = tg;
+      ctx.fillRect(tx - 44, 0, 88, S);
+    }
+    // Poured RCC slab expansion joints with recessed dark gap + bright chipped edge
+    for (const py of [128, 256, 384]) {
+      ctx.fillStyle = 'rgba(48,45,39,0.46)';
+      ctx.fillRect(0, py, S, 3);
+      ctx.fillStyle = 'rgba(218,212,196,0.22)';
+      ctx.fillRect(0, py + 3, S, 1.5);
+    }
+    ctx.fillStyle = 'rgba(48,45,39,0.34)';
+    ctx.fillRect(S * 0.5, 0, 2.5, S);
+    // Olive-moss & sandy soil feathering along both outer edges (where concrete meets Durba grass!)
+    for (const [x0, x1, left] of [[0, 34, true], [S - 34, S, false]]) {
+      const eg = ctx.createLinearGradient(x0, 0, x1, 0);
+      eg.addColorStop(left ? 0 : 1, 'rgba(52,58,36,0.42)');
+      eg.addColorStop(left ? 1 : 0, 'rgba(52,58,36,0)');
+      ctx.fillStyle = eg;
+      ctx.fillRect(x0, 0, 34, S);
+    }
+    // Organic hairline concrete cracks
+    ctx.strokeStyle = 'rgba(44,42,36,0.36)';
+    ctx.lineWidth = 1.1;
+    for (let cr = 0; cr < 7; cr++) {
+      let cx = rnd() * S, cy = rnd() * S;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      for (let s = 0; s < 5; s++) {
+        cx += (rnd() - 0.5) * 44; cy += (rnd() - 0.5) * 44;
+        ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+    }
+    tex.needsUpdate = true;
+  };
+  paint(null);
+  withKhulnaPlasterImage((img) => paint(img));
+  return tex;
+}
+
+function makeTerrazzoMosaicTex(seedVal = 1979) {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(seedVal);
+  ctx.fillStyle = '#ebe5d8';
+  ctx.fillRect(0, 0, S, S);
+  const chips = ['rgba(120,112,98,0.24)', 'rgba(88,84,76,0.20)', 'rgba(255,255,255,0.30)', 'rgba(158,92,74,0.18)'];
+  for (let i = 0; i < 2600; i++) {
+    ctx.fillStyle = chips[Math.floor(rnd() * chips.length)];
+    ctx.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 3.5, 2 + rnd() * 3.5);
+  }
+  ctx.strokeStyle = '#b4ab9b';
+  ctx.lineWidth = 2.4;
+  for (let p = 0; p < S; p += 128) {
+    ctx.beginPath();
+    ctx.moveTo(p, 0); ctx.lineTo(p, S);
+    ctx.moveTo(0, p); ctx.lineTo(S, p);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeWoodGrainTex(baseHex = '#7c431f', grainHex = '#46220c', seedVal = 1953) {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(seedVal);
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, S, S);
+  for (let y = 0; y < S; y += 2) {
+    ctx.fillStyle = rnd() > 0.45 ? 'rgba(255,220,175,0.06)' : 'rgba(35,14,5,0.12)';
+    ctx.fillRect(0, y, S, 1.5);
+  }
+  ctx.strokeStyle = grainHex;
+  ctx.globalAlpha = 0.24;
+  for (let i = 0; i < 28; i++) {
+    const y0 = rnd() * S;
+    ctx.lineWidth = 1 + rnd() * 2;
+    ctx.beginPath();
+    ctx.moveTo(0, y0);
+    ctx.bezierCurveTo(S * 0.35, y0 + (rnd() - 0.5) * 14, S * 0.68, y0 + (rnd() - 0.5) * 14, S, y0 + (rnd() - 0.5) * 8);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1.0;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function makeGraniteSpeckleTex(seedVal = 1966) {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(seedVal);
+  ctx.fillStyle = '#6f757e';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 4200; i++) {
+    const v = 42 + Math.floor(rnd() * 175);
+    ctx.fillStyle = `rgba(${v},${v + 2},${v + 5},${0.26 + rnd() * 0.45})`;
+    ctx.fillRect(rnd() * S, rnd() * S, 1.4 + rnd() * 2.4, 1.4 + rnd() * 2.4);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function makeIslamicJaaliTex() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f5f4ef';
+  ctx.fillRect(0, 0, S, S);
+  const step = 64;
+  ctx.lineWidth = 3;
+  for (let y = 0; y < S; y += step) {
+    for (let x = 0; x < S; x += step) {
+      const cx = x + 32;
+      const cy = y + 32;
+      ctx.strokeStyle = '#0f766e';
+      ctx.strokeRect(x + 4, y + 4, 56, 56);
+      ctx.beginPath();
+      ctx.moveTo(cx, y + 6); ctx.lineTo(x + 58, cy); ctx.lineTo(cx, y + 58); ctx.lineTo(x + 6, cy);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(13,148,136,0.22)';
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function makePrayerCarpetTex() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0b5c3e';
+  ctx.fillRect(0, 0, S, S);
+  ctx.fillStyle = '#d4af37';
+  ctx.fillRect(0, 0, S, 10);
+  ctx.fillRect(0, S - 10, S, 10);
+  for (let x = 0; x < S; x += 64) {
+    ctx.strokeStyle = '#e5c158';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 6, 18, 52, S - 36);
+    ctx.beginPath();
+    ctx.arc(x + 32, 66, 18, Math.PI, 0);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function makeAccountingChalkboardTex() {
+  const W = 1024;
+  const H = 448;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(19537);
+  ctx.fillStyle = '#123e2e';
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 320; i++) {
+    ctx.fillStyle = `rgba(240,250,245,${0.015 + rnd() * 0.03})`;
+    ctx.fillRect(rnd() * W, rnd() * H, 14 + rnd() * 44, 6 + rnd() * 20);
+  }
+  ctx.strokeStyle = '#6f4222';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, W - 14, H - 14);
+  ctx.fillStyle = '#fef08a';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 32px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('আযম খান সরকারি কমার্স কলেজ, খুলনা · হিসাববিজ্ঞান বিভাগ (অনার্স)', W * 0.5, 58);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 26px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('আজকের পাঠ : রেওয়ামিল ও আর্থিক বিবরণী প্রস্তুতকরণ', W * 0.5, 106);
+  ctx.strokeStyle = 'rgba(248,250,252,0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(56, 130); ctx.lineTo(W - 56, 130); ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '25px "Noto Sans Bengali", "Manrope", sans-serif';
+  ctx.fillText('১। হিসাব সমীকরণ : Assets (সম্পদ) = Liabilities (দায়) + Owner\'s Equity (মালিকানা স্বত্ব)', 64, 182);
+  ctx.fillText('২। দুতরফা দাখিলা পদ্ধতি : প্রতিটি ডেবিট দাখিলার সমপরিমাণ ক্রেডিট দাখিলা থাকে।', 64, 232);
+  ctx.fillText('৩। নিট মুনাফা নির্ণয় : মোট বিক্রয় − বিক্রীত পণ্যের ব্যয় − পরিচালন ব্যয়।', 64, 282);
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillText('ক্লাস টেস্ট : আগামী রবিবারে অধ্যায় ৪ (আর্থিক অবস্থার বিবরণী)।', 64, 344);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Raised 3D Metallic Gold Cutout Bangla Lettering (`সরকারী পাইওনিয়ার মহিলা কলেজ, খুলনা`)
+ * Transparent alpha-cutout canvas stacked in 3D depth slices directly over the dark-teal veined granite beam!
+ */
+function makePioneerGoldLettersCutoutTex() {
+  const W = 1536;
+  const H = 224;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  const title = 'সরকারী পাইওনিয়ার মহিলা কলেজ, খুলনা';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 74px "Noto Sans Bengali", "Hind Siliguri", sans-serif';
+
+  const goldGrad = ctx.createLinearGradient(0, H * 0.18, 0, H * 0.82);
+  goldGrad.addColorStop(0.0, '#fef9c3');
+  goldGrad.addColorStop(0.32, '#fde047');
+  goldGrad.addColorStop(0.68, '#ca8a04');
+  goldGrad.addColorStop(1.0, '#fef08a');
+  ctx.fillStyle = goldGrad;
+  ctx.fillText(title, W * 0.5, H * 0.52);
+
+  ctx.strokeStyle = '#fffbeb';
+  ctx.lineWidth = 1.6;
+  ctx.strokeText(title, W * 0.5, H * 0.52);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Dusty Sun-Bleached Khulna Urban Asphalt with Sandy Curb Gutter & Utility Trench Patches (`step_28.png`, `step_32.png`)
+ */
+function makeDustyKhulnaAsphaltTex() {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(22819);
+
+  // Warm sun-bleached dusty Khulna asphalt base
+  ctx.fillStyle = '#7b7870';
+  ctx.fillRect(0, 0, S, S);
+
+  // Coarse aggregate bitumen grain
+  for (let i = 0; i < 9500; i++) {
+    const v = 94 + Math.floor(rnd() * 58);
+    ctx.fillStyle = `rgba(${v},${v - 2},${v - 6},${0.20 + rnd() * 0.22})`;
+    ctx.fillRect(rnd() * S, rnd() * S, 1.5 + rnd() * 3.0, 1.5 + rnd() * 3.0);
+  }
+
+  // Longitudinal darker tire-polished wheel tracks along traffic lanes
+  for (const ty of [S * 0.28, S * 0.44, S * 0.58, S * 0.74]) {
+    const g = ctx.createLinearGradient(0, ty - 34, 0, ty + 34);
+    g.addColorStop(0, 'rgba(42,43,45,0)');
+    g.addColorStop(0.5, 'rgba(42,43,45,0.22)');
+    g.addColorStop(1, 'rgba(42,43,45,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, ty - 34, S, 68);
+  }
+
+  // Sandy Khulna roadside dust accumulation near north & south curbs
+  for (const [y0, y1, top] of [[0, 68, true], [S - 68, S, false]]) {
+    const dg = ctx.createLinearGradient(0, y0, 0, y1);
+    dg.addColorStop(top ? 0 : 1, 'rgba(176,164,140,0.68)');
+    dg.addColorStop(top ? 1 : 0, 'rgba(176,164,140,0)');
+    ctx.fillStyle = dg;
+    ctx.fillRect(0, y0, S, 68);
+  }
+
+  // Repaired utility trench tar seam & hairline road cracks
+  ctx.fillStyle = 'rgba(54,55,56,0.28)';
+  ctx.fillRect(0, 186, S, 24);
+  ctx.strokeStyle = 'rgba(34,35,36,0.45)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(0, 186, S, 24);
+  ctx.lineWidth = 1.2;
+  for (let cr = 0; cr < 8; cr++) {
+    let cx = rnd() * S, cy = rnd() * S;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let s = 0; s < 5; s++) {
+      cx += 18 + rnd() * 36;
+      cy += (rnd() - 0.5) * 24;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Cast-Iron KWASA / KCC Manhole Cover Texture (`step_34.png`)
+ */
+function makeKwasaManholeTex() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const cx = S * 0.5, cy = S * 0.5;
+
+  ctx.fillStyle = '#484540';
+  ctx.fillRect(0, 0, S, S);
+  ctx.beginPath();
+  ctx.arc(cx, cy, 120, 0, Math.PI * 2);
+  ctx.fillStyle = '#383532';
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#5c564e';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 98, 0, Math.PI * 2);
+  ctx.strokeStyle = '#262422';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 34, cy + Math.sin(a) * 34);
+    ctx.lineTo(cx + Math.cos(a) * 96, cy + Math.sin(a) * 96);
+    ctx.strokeStyle = '#575149';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
+  for (const r of [34, 64]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = '#5c564e';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#8b8377';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 16px "Manrope", sans-serif';
+  ctx.fillText('KWASA', cx, cy - 8);
+  ctx.font = 'bold 13px "Manrope", sans-serif';
+  ctx.fillText('KHULNA', cx, cy + 10);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Monsoon Dampness, Moss Stain & Ground-Seam Ambient Occlusion Gradient Strip Texture
+ * (Removes sterile CG seams wherever building walls / boundary walls meet footpaths or ground!)
+ */
+function makeWallBaseAOTex() {
+  const W = 256;
+  const H = 128;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(7719);
+  ctx.clearRect(0, 0, W, H);
+  // Smooth vertical AO gradient (dark charcoal-olive at bottom -> transparent at top)
+  const g = ctx.createLinearGradient(0, H, 0, 0);
+  g.addColorStop(0.0, 'rgba(18, 22, 16, 0.56)');
+  g.addColorStop(0.28, 'rgba(28, 34, 22, 0.30)');
+  g.addColorStop(0.65, 'rgba(36, 40, 28, 0.10)');
+  g.addColorStop(1.0, 'rgba(36, 40, 28, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  // Irregular rising damp / Khulna monsoon algae splash streaks
+  for (let i = 0; i < 48; i++) {
+    const x = rnd() * W;
+    const h = 24 + rnd() * 82;
+    const w = 4 + rnd() * 16;
+    const dg = ctx.createLinearGradient(0, H, 0, H - h);
+    dg.addColorStop(0, `rgba(24, 32, 18, ${0.18 + rnd() * 0.24})`);
+    dg.addColorStop(1, 'rgba(24, 32, 18, 0)');
+    ctx.fillStyle = dg;
+    ctx.fillRect(x, H - h, w, h);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+/**
+ * Soft Radial Ground Contact Ambient Occlusion Shadow Disc (grounded under every dynamic prop!)
+ */
+function makeContactShadowDiscTex() {
+  const S = 128;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(S * 0.5, S * 0.5, 4, S * 0.5, S * 0.5, S * 0.48);
+  g.addColorStop(0.0, 'rgba(10, 12, 10, 0.52)');
+  g.addColorStop(0.48, 'rgba(10, 12, 10, 0.26)');
+  g.addColorStop(0.82, 'rgba(10, 12, 10, 0.06)');
+  g.addColorStop(1.0, 'rgba(10, 12, 10, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Framed Map of Bangladesh Wall Chart for Pioneer Classroom 102 (`খুলনা` highlighted!)
+ */
+function makeBangladeshMapPosterTex() {
+  const W = 320;
+  const H = 420;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#e0f2fe';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#5c3317';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, W - 14, H - 14);
+  ctx.fillStyle = '#064e3b';
+  ctx.fillRect(14, 14, W - 28, 46);
+  ctx.fillStyle = '#fef08a';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 20px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('বাংলাদেশের মানচিত্র', W * 0.5, 44);
+  // Stylized iconic silhouette of Bangladesh with Padma-Meghna-Jamuna rivers
+  ctx.fillStyle = '#4ade80';
+  ctx.strokeStyle = '#14532d';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(96, 86); ctx.lineTo(132, 92); ctx.lineTo(154, 132);
+  ctx.lineTo(222, 142); ctx.lineTo(242, 168); ctx.lineTo(212, 208);
+  ctx.lineTo(226, 258); ctx.lineTo(256, 336); ctx.lineTo(234, 356);
+  ctx.lineTo(206, 294); ctx.lineTo(174, 298); ctx.lineTo(148, 316);
+  ctx.lineTo(96, 314); ctx.lineTo(88, 260); ctx.lineTo(66, 212);
+  ctx.lineTo(78, 168); ctx.lineTo(68, 126); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  // Rivers in azure blue
+  ctx.strokeStyle = '#0284c7';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(126, 102); ctx.quadraticCurveTo(136, 186, 152, 224);
+  ctx.moveTo(76, 188); ctx.quadraticCurveTo(126, 208, 166, 242);
+  ctx.moveTo(214, 162); ctx.quadraticCurveTo(182, 212, 174, 292);
+  ctx.stroke();
+  // Khulna red star marker & Dhaka dot
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath(); ctx.arc(114, 272, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 14px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('খুলনা ★', 114, 294);
+  ctx.fillStyle = '#b91c1c';
+  ctx.beginPath(); ctx.arc(160, 212, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  ctx.fillText('ঢাকা', 178, 214);
+  ctx.font = 'bold 13px "Noto Sans Bengali", sans-serif';
+  ctx.fillStyle = '#0369a1';
+  ctx.fillText('বঙ্গোপসাগর', 142, 376);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Authentic Blue/White Khulna City Corporation College-Zone Road Sign (`ধীরে চলুন — হর্ন বাজানো নিষেধ`)
+ */
+function makeCollegeZoneSignTex() {
+  const W = 256;
+  const H = 320;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1e40af';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(10, 10, W - 20, H - 20);
+  // Red prohibition circle for "No Horn"
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(W * 0.5, 106, 56, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 12;
+  ctx.stroke();
+  // Simple trumpet/horn silhouette
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(W * 0.5 - 26, 99, 32, 14);
+  ctx.beginPath();
+  ctx.moveTo(W * 0.5 + 4, 99); ctx.lineTo(W * 0.5 + 28, 84);
+  ctx.lineTo(W * 0.5 + 28, 128); ctx.lineTo(W * 0.5 + 4, 113); ctx.fill();
+  // Red slash
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.moveTo(W * 0.5 - 38, 68); ctx.lineTo(W * 0.5 + 38, 144); ctx.stroke();
+  ctx.fillStyle = '#fef08a';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 28px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('কলেজ এলাকা', W * 0.5, 206);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 21px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('হর্ন বাজানো নিষেধ', W * 0.5, 242);
+  ctx.font = 'bold 18px "Noto Sans Bengali", sans-serif';
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillText('সর্বোচ্চ গতি ২০ কি.মি.', W * 0.5, 280);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Real Pioneer College Monsoon-Moss Weathered Veranda Slab Fascia Texture (`CIHM0ogKEICAgIDSxua1hQE`):
+ * Pastel pistachio-green spandrel edge heavily streaked with dark Khulna tropical rain-moss & charcoal patina!
+ */
+function makePioneerMossFasciaTex() {
+  const W = 512, H = 128;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(202012);
+  ctx.fillStyle = '#a4b88a';
+  ctx.fillRect(0, 0, W, H);
+  // Heavy dark charcoal-olive moss weathering along exposed outer concrete slab edge
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0.0, 'rgba(26, 29, 23, 0.88)');
+  g.addColorStop(0.38, 'rgba(34, 38, 28, 0.72)');
+  g.addColorStop(0.72, 'rgba(48, 52, 38, 0.36)');
+  g.addColorStop(1.0, 'rgba(80, 86, 66, 0.14)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 160; i++) {
+    const x = rnd() * W, y = rnd() * H * 0.65;
+    const rx = 4 + rnd() * 18, ry = 8 + rnd() * 34;
+    ctx.fillStyle = rnd() > 0.32 ? `rgba(22,25,20,${0.26 + rnd() * 0.42})` : `rgba(148,162,126,${0.18 + rnd() * 0.25})`;
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Real Pioneer College Continuous Closely-Spaced Dark Iron Veranda Grille Texture (`CIHM0ogKEICAgIDSxua1hQE`):
+ * Crisp vertical dark charcoal bars + 2 thin horizontal cross rails over transparent openings (ultra-fast draw calls!).
+ */
+function makePioneerGrillBandTex() {
+  const W = 512, H = 256;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#1f252b';
+  // Top & bottom frame bars + 2 mid tie-bars
+  ctx.fillRect(0, 0, W, 10);
+  ctx.fillRect(0, H - 10, W, 10);
+  ctx.fillRect(0, Math.floor(H * 0.34), W, 5);
+  ctx.fillRect(0, Math.floor(H * 0.68), W, 5);
+  // Dense vertical iron rods (~24 bars per bay, matching real Pioneer veranda security grilles!)
+  for (let x = 0; x < W; x += 20) {
+    ctx.fillStyle = '#1d2329';
+    ctx.fillRect(x, 0, 4.5, H);
+    ctx.fillStyle = '#39424b';
+    ctx.fillRect(x + 1, 0, 1.2, H);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Real Pioneer College Iconic Teal-Blue Overlapping Arched-Loop & Spiked Iron Garden Fence Texture (`CIHM0ogKEICAgIDSxua1hQE`)
+ */
+function makeTealArchedFenceTex() {
+  const W = 512, H = 256;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = '#1f708d';
+  ctx.fillStyle = '#1f708d';
+  // Horizontal rails
+  ctx.fillRect(0, 42, W, 8);
+  ctx.fillRect(0, 148, W, 6);
+  ctx.fillRect(0, H - 10, W, 8);
+  // Vertical teal rods + top overlapping rounded hoops (`∩∩∩`)!
+  const step = 32;
+  for (let x = 16; x < W; x += step) {
+    ctx.fillRect(x - 2.5, 40, 5, H - 40);
+    // Overlapping decorative arch hoop
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(x + step * 0.5, 44, step * 0.68, Math.PI, 0, false);
+    ctx.stroke();
+    // Small sharp finial diamond peak
+    ctx.beginPath();
+    ctx.moveTo(x, 12); ctx.lineTo(x - 4, 24); ctx.lineTo(x + 4, 24); ctx.closePath();
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Real Pioneer Foreground Dark-Green Freestanding Notice Board Texture (`CIHM0ogKEICAgIDSxua1hQE`):
+ * Slightly weathered bottle-green board covered with 9 slightly askew white A4 printed college notices!
+ */
+function makePioneerFreestandingNoticeTex() {
+  const W = 640, H = 384;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(196904);
+  ctx.fillStyle = '#0e422b';
+  ctx.fillRect(0, 0, W, H);
+  // Subtle paint scuff & old tape wear on green wood board
+  for (let i = 0; i < 45; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(220,232,224,0.09)' : 'rgba(5,22,14,0.16)';
+    ctx.fillRect(rnd() * W, rnd() * H, 8 + rnd() * 28, 6 + rnd() * 22);
+  }
+  // 9 slightly tilted white/off-white A4 printed Bangla notice sheets pinned in 2 rows (exact layout of `step_16`!)
+  const sheets = [
+    [54, 44, 92, 134, -0.02], [178, 56, 86, 122, 0.015], [272, 48, 86, 126, -0.01],
+    [364, 52, 82, 118, 0.02], [452, 34, 82, 128, -0.015], [536, 62, 78, 118, 0.01],
+    [22, 198, 92, 132, 0.01], [116, 194, 92, 134, -0.018], [218, 198, 88, 126, 0.02],
+    [396, 190, 92, 128, -0.01], [492, 186, 92, 126, 0.015],
+  ];
+  for (const [sx, sy, sw, sh, ang] of sheets) {
+    ctx.save();
+    ctx.translate(sx + sw * 0.5, sy + sh * 0.5);
+    ctx.rotate(ang);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(-sw * 0.5 + 3, -sh * 0.5 + 3, sw, sh);
+    ctx.fillStyle = rnd() > 0.35 ? '#f5f2e9' : '#eae6da';
+    ctx.fillRect(-sw * 0.5, -sh * 0.5, sw, sh);
+    // Printed header + Bangla notice text lines + round principal stamp
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-sw * 0.34, -sh * 0.40, sw * 0.68, 4);
+    ctx.fillStyle = '#64748b';
+    for (let ly = -sh * 0.28; ly < sh * 0.34; ly += 8) {
+      ctx.fillRect(-sw * 0.40, ly, sw * (0.58 + rnd() * 0.22), 2.2);
+    }
+    ctx.fillStyle = '#991b1b';
+    ctx.beginPath(); ctx.arc(sw * 0.22, sh * 0.30, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Real Pioneer Scalloped Fence "NO MASK / NO ENTRY" & Campus Info Banner Texture (`CIHM0ogKEICAgIDSxua1hQE`)
+ */
+function makeNoMaskBannerTex(variant = 0) {
+  const W = 256, H = 384;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#1e3a8a';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(6, 6, W - 12, H - 12);
+  ctx.textAlign = 'center';
+  if (variant === 0) {
+    ctx.fillStyle = '#dc2626';
+    ctx.font = 'bold 42px "Manrope", sans-serif';
+    ctx.fillText('NO MASK', W * 0.5, 68);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.font = 'bold 38px "Manrope", sans-serif';
+    ctx.fillText('NO ENTRY', W * 0.5, 118);
+    // Red protective mask graphic inside circle
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath(); ctx.ellipse(W * 0.5, 206, 56, 40, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(W * 0.5 - 56, 206, 18, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.arc(W * 0.5 + 56, 206, 18, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.stroke();
+    ctx.fillStyle = '#991b1b';
+    ctx.font = 'bold 26px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('মাস্ক ছাড়া প্রবেশ নিষেধ', W * 0.5, 294);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 19px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('সরকারি পাইওনিয়ার মহিলা কলেজ', W * 0.5, 336);
+  } else {
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(12, 12, W - 24, 68);
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 26px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('ক্যাম্পাস নির্দেশনা', W * 0.5, 56);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 22px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('• পরিচয়পত্র সঙ্গে রাখুন', W * 0.5, 146);
+    ctx.fillText('• ক্যাম্পাস পরিচ্ছন্ন রাখুন', W * 0.5, 198);
+    ctx.fillText('• ফুল ছেঁড়া সম্পূর্ণ নিষেধ', W * 0.5, 250);
+    ctx.fillStyle = '#065f46';
+    ctx.font = 'bold 19px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('আদেশক্রমে : অধ্যক্ষ', W * 0.5, 326);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Framed Bengali Literary & Heritage Wall Poster for Pioneer Classroom 102
+ */
+function makeBanglaLiteraryPosterTex(variant = 0) {
+  const W = 320;
+  const H = 420;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#f8f4e8';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#5c3317';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, W - 14, H - 14);
+  ctx.strokeStyle = '#bfa36f';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(20, 20, W - 40, H - 40);
+
+  ctx.textAlign = 'center';
+  if (variant === 0) {
+    ctx.fillStyle = '#7c2d12';
+    ctx.font = 'bold 22px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('বাংলা সাহিত্যের দুই নক্ষত্র', W * 0.5, 58);
+    // Stylized sepia literary medallions
+    for (const [mx, lbl] of [[98, 'রবীন্দ্রনাথ ঠাকুর'], [222, 'কাজী নজরুল ইসলাম']]) {
+      ctx.fillStyle = '#dfd3be';
+      ctx.beginPath(); ctx.arc(mx, 148, 46, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#451a03';
+      ctx.beginPath(); ctx.arc(mx, 134, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(mx, 174, 26, Math.PI, 0); ctx.fill();
+      ctx.font = 'bold 15px "Noto Sans Bengali", sans-serif';
+      ctx.fillText(lbl, mx, 218);
+    }
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '16px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('“চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির,', W * 0.5, 278);
+    ctx.fillText('জ্ঞান যেথা মুক্ত...” — গীতাঞ্জলি', W * 0.5, 306);
+    ctx.fillStyle = '#991b1b';
+    ctx.fillText('“বল বীর — চির উন্নত মম শির!”', W * 0.5, 352);
+  } else {
+    ctx.fillStyle = '#065f46';
+    ctx.font = 'bold 22px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('নারী জাগরণ ও একুশের চেতনা', W * 0.5, 58);
+    // Stylized Shaheed Minar silhouette + Crimson Sun
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath(); ctx.arc(W * 0.5, 152, 42, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 5;
+    for (const [sx, sh] of [[-38, 62], [-18, 76], [0, 92], [18, 76], [38, 62]]) {
+      ctx.strokeRect(W * 0.5 + sx - 6, 206 - sh, 12, sh);
+    }
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(72, 206, W - 144, 8);
+    ctx.font = 'bold 18px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('অমর একুশে ফেব্রুয়ারি · ১৯৫২', W * 0.5, 254);
+    ctx.fillStyle = '#334155';
+    ctx.font = '16px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('“জাগো গো ভগিনী! শিক্ষাই মুক্তির পথ।”', W * 0.5, 308);
+    ctx.fillText('— বেগম রোকেয়া সাখাওয়াত হোসেন', W * 0.5, 338);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Street View 1:1 U-Shaped Pointed College Shield Crest on Gate Leaves (`step_44_shot_1.png`):
+ * Green shield border, cream vertically-ribbed center, bronze Shapla at top, 2 red + 1 green discs at bottom!
+ */
+function makePioneerShieldCrestTex() {
+  const W = 256;
+  const H = 320;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+
+  // Background matches gate green sheet so rectangular quad blends cleanly inside 3D shield frame
+  ctx.fillStyle = '#1d4d34';
+  ctx.fillRect(0, 0, W, H);
+
+  const shieldPath = (inset = 0) => {
+    ctx.beginPath();
+    ctx.moveTo(22 + inset, 20 + inset);
+    ctx.lineTo(W - 22 - inset, 20 + inset);
+    ctx.lineTo(W - 30 - inset, 168);
+    ctx.quadraticCurveTo(W - 34 - inset, 266 - inset * 0.6, W * 0.5, H - 20 - inset);
+    ctx.quadraticCurveTo(34 + inset, 266 - inset * 0.6, 30 + inset, 168);
+    ctx.closePath();
+  };
+
+  // Outer forest-green raised shield border
+  shieldPath(0);
+  ctx.fillStyle = '#215e3d';
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#133a24';
+  ctx.stroke();
+
+  // Inner cream/off-white vertically ribbed field
+  ctx.save();
+  shieldPath(24);
+  ctx.fillStyle = '#ded7c5';
+  ctx.fill();
+  ctx.clip();
+  for (let rx = 46; rx < W - 44; rx += 22) {
+    ctx.strokeStyle = 'rgba(92, 82, 66, 0.34)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(rx, 36);
+    ctx.lineTo(rx, H - 36);
+    ctx.stroke();
+  }
+
+  // Stylized National Shapla (Water Lily) in antique bronze/gold at upper center
+  const cx = W * 0.5, cy = 122;
+  ctx.fillStyle = '#8b6f3d';
+  ctx.strokeStyle = '#5c4622';
+  ctx.lineWidth = 2.2;
+  for (const ang of [-0.62, -0.32, 0, 0.32, 0.62]) {
+    ctx.save();
+    ctx.translate(cx, cy + 16);
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.ellipse(0, -26, 8, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  // Water waves under Shapla
+  for (let wy = 144; wy <= 156; wy += 6) {
+    ctx.beginPath();
+    ctx.moveTo(cx - 26, wy);
+    ctx.lineTo(cx + 26, wy);
+    ctx.stroke();
+  }
+
+  // Three raised circular discs in inverted triangle: 2 crimson-red (left/right) + 1 forest-green (bottom center)
+  for (const [dx, dy, col] of [[-28, 198, '#9e2627'], [28, 198, '#9e2627'], [0, 232, '#1f5c3a']]) {
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.arc(cx + dx + 2, dy + 3, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(cx + dx, dy, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Street View 1:1 1971 Genocide Memorial Plaque (`step_48_shot_1.png`):
+ * `একাত্তরে সাউথ সেন্ট্রাল রোডের গণহত্যা` · `১৯৭১: গণহত্যা-নির্যাতন আর্কাইভ ও জাদুঘর`
+ */
+function make1971GenocidePlaqueTex() {
+  const W = 512;
+  const H = 640;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#e7e5df';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#9ca3af';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(10, 10, W - 20, H - 20);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#1f2937';
+  ctx.font = 'bold 18px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('খুলনা পাইওনিয়ার কলেজের প্রথম শিক্ষক আবদুস সাত্তার স্মরণে', W * 0.5, 48);
+
+  ctx.fillStyle = '#991b1b';
+  ctx.font = 'bold 28px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('একাত্তরে সাউথ সেন্ট্রাল রোডের গণহত্যা', W * 0.5, 88);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '16px "Noto Sans Bengali", sans-serif';
+  const lines = [
+    'একাত্তরের মুক্তিযুদ্ধ চলাকালে খুলনা শহরের সাউথ সেন্ট্রাল রোড',
+    'অঞ্চলে পাকিস্তানি হানাদার বাহিনী ও তাদের সহযোগীরা নিরীহ',
+    'বাঙালি শিক্ষাবিদ, বুদ্ধিজীবী ও সাধারণ মানুষের ওপর নির্মম',
+    'গণহত্যা ও নির্যাতন চালায়। তাঁদের অমর স্মৃতির প্রতি শ্রদ্ধা:',
+    '  ০১. আবদুস সাত্তার (প্রথম শিক্ষক, পাইওনিয়ার মহিলা কলেজ)',
+    '  ০২. সাউথ সেন্ট্রাল রোডের শহীদ এলাকাবাসী ও ছাত্র-জনতা',
+    '  ০৩. মহান মুক্তিযুদ্ধে আত্মদানকারী সকল ভাষা ও মুক্তিসেনা',
+    '',
+    'এই স্মৃতিফলকটি সরকারি পাইওনিয়ার মহিলা কলেজ সংলগ্ন স্থানে',
+    'স্থাপন করা হয়েছে যাতে নতুন প্রজন্ম মুক্তিযুদ্ধের ইতিহাস জানে।',
+  ];
+  lines.forEach((ln, idx) => ctx.fillText(ln, 32, 134 + idx * 32));
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#334155';
+  ctx.font = 'bold 17px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('স্মৃতিফলক উন্মোচন : প্রফেসর ড. মুনতাসীর মামুন · ২০১৬', W * 0.5, 512);
+  ctx.fillStyle = '#991b1b';
+  ctx.font = 'bold 21px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('১৯৭১: গণহত্যা-নির্যাতন আর্কাইভ ও জাদুঘর', W * 0.5, 586);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Street View 1:1 East Boundary Wall Coaching Murals (`step_28.png`, `step_48_shot_1.png`, `step_52_shot_2.png`):
+ * Composites authentic Khulna HSC coaching hand-painted murals (`কমার্স গ্যালারী`, Royal-Blue Arch `গোল্ডেন টাচ কোচিং`,
+ * `শুভ স্যারের স্পেশাল ICT ল্যাব`, `প্যারাগন DMC মিশন`, `NAZMUL'S`) onto our photorealistic 1K monsoon-streaked
+ * Bangladeshi lime-plaster & charcoal-black dado wall texture (`khulna_wall_plaster.webp`)!
+ */
+let _cachedPlasterImg = null;
+let _plasterCallbacks = [];
+function withKhulnaPlasterImage(cb) {
+  if (_cachedPlasterImg) {
+    cb(_cachedPlasterImg);
+    return;
+  }
+  _plasterCallbacks.push(cb);
+  if (_plasterCallbacks.length === 1 && typeof Image !== 'undefined') {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      _cachedPlasterImg = img;
+      for (const fn of _plasterCallbacks) fn(img);
+      _plasterCallbacks = [];
+    };
+    img.src = './assets/commerce_college/textures/khulna_wall_plaster.webp';
+  }
+}
+
+function makeCoachingWallBayTex(variant = 0) {
+  const W = 1024;
+  const H = 640;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+
+  const paintBay = (plasterImg = null) => {
+    const rnd = seeded(8800 + variant * 37);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1.0;
+
+    if (plasterImg) {
+      ctx.drawImage(plasterImg, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = '#ddd6c5';
+      ctx.fillRect(0, 0, W, 468);
+      ctx.fillStyle = '#181a1d';
+      ctx.fillRect(0, 468, W, H - 468);
+    }
+
+    ctx.save();
+    ctx.globalAlpha = 0.88;
+    ctx.textAlign = 'center';
+
+    if (variant === 0) {
+      // Bay 1 next to 1971 plaque: `কমার্স গ্যালারী · একাদশ-দ্বাদশ · 01685-665838` (`step_48_shot_1.png`!)
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(88, 28, W - 176, 434);
+      ctx.fillStyle = '#141619';
+      ctx.fillRect(88, 394, W - 176, 192);
+      ctx.fillStyle = '#b91c1c';
+      ctx.font = 'bold 114px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('কমার্স', W * 0.5, 152);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 102px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('গ্যালারী', W * 0.5, 266);
+      ctx.fillStyle = '#991b1b';
+      ctx.font = 'bold 68px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('একাদশ-দ্বাদশ', W * 0.5, 362);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 40px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('করোনেশন স্কুলের বিপরীতে · সাউথ সেন্ট্রাল রোড', W * 0.5, 448);
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 68px "Manrope", sans-serif';
+      ctx.fillText('01685-665838', W * 0.5, 536);
+      // Weathered pasted white paper coaching handbills on margins
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(22, 92, 56, 98);
+      ctx.fillRect(26, 246, 52, 92);
+      ctx.fillRect(W - 80, 84, 58, 104);
+      ctx.fillRect(W - 76, 232, 54, 96);
+    } else if (variant === 1) {
+      // Bay 2: Weathered bare lime-plaster + torn corner flyer (`step_30.png`!)
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(72, 168, 96, 128);
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(72, 168, 96, 28);
+    } else if (variant === 2) {
+      // Bay 3 (`step_52_shot_2.png`): Signature Royal-Blue Rounded Arch `গোল্ডেন টাচ কোচিং`!
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(36, 26, W - 72, 438);
+      ctx.fillStyle = '#1d4ed8';
+      ctx.beginPath();
+      ctx.moveTo(74, 464);
+      ctx.lineTo(74, 184);
+      ctx.quadraticCurveTo(W * 0.5, 36, W - 74, 184);
+      ctx.lineTo(W - 74, 464);
+      ctx.closePath();
+      ctx.fill();
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = '#dc2626';
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 84px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('গোল্ডেন টাচ', W * 0.5, 224);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 74px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('কোচিং সেন্টার', W * 0.5, 316);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 42px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('একাদশ-দ্বাদশ · বিজ্ঞান ও ব্যবসায় শিক্ষা', W * 0.5, 392);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 54px "Manrope", sans-serif';
+      ctx.fillText('01711-179317', W * 0.5, 452);
+    } else if (variant === 3) {
+      // Bay 4 (`step_52_shot_2.png`): `শুভ স্যারের স্পেশাল ICT ল্যাব`!
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(32, 24, W - 64, 440);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(32, 24, W - 64, 96);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 56px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('শুভ স্যারের প্রাইভেট প্রোগ্রাম', W * 0.5, 88);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 92px "Noto Sans Bengali", "Manrope", sans-serif';
+      ctx.fillText('স্পেশাল ICT ল্যাব', W * 0.5, 218);
+      ctx.fillStyle = '#1d4ed8';
+      ctx.font = 'bold 48px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('HSC একাদশ-দ্বাদশ · হাতে-কলমে প্রোগ্রামিং ও HTML', W * 0.5, 306);
+      ctx.fillStyle = '#991b1b';
+      ctx.font = 'bold 64px "Manrope", sans-serif';
+      ctx.fillText('01914-508192', W * 0.5, 404);
+    } else if (variant === 4) {
+      // Bay 5: Split Dual Coaching Mural (`প্যারাগন DMC মিশন` + `জাবের স্যার ব্যাচ`)!
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(28, 28, W * 0.46, 430);
+      ctx.strokeStyle = '#1d4ed8';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(28, 28, W * 0.46, 430);
+      ctx.fillStyle = '#1d4ed8';
+      ctx.font = 'bold 68px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('প্যারাগন', 28 + W * 0.23, 136);
+      ctx.fillStyle = '#dc2626';
+      ctx.font = 'bold 74px "Manrope", "Noto Sans Bengali", sans-serif';
+      ctx.fillText('DMC মিশন', 28 + W * 0.23, 244);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 36px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('মেডিকেল ও ভার্সিটি ভর্তি', 28 + W * 0.23, 336);
+
+      const rx0 = W * 0.51;
+      ctx.fillStyle = '#dbeafe';
+      ctx.fillRect(rx0, 28, W * 0.46, 430);
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(rx0, 28, W * 0.46, 92);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 52px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('জাবের স্যার ব্যাচ', rx0 + W * 0.23, 90);
+      ctx.fillStyle = '#991b1b';
+      ctx.font = 'bold 56px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('পদার্থ ও গণিত', rx0 + W * 0.23, 214);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 46px "Manrope", sans-serif';
+      ctx.fillText('01712-884310', rx0 + W * 0.23, 326);
+    } else if (variant === 5) {
+      // Bay 6: `NAZMUL'S` & `Solution Point`!
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(36, 28, W - 72, 430);
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(42, 34, W - 84, 418);
+      ctx.fillStyle = '#451a03';
+      ctx.font = 'bold 96px "Manrope", sans-serif';
+      ctx.fillText("NAZMUL'S", W * 0.5, 162);
+      ctx.fillStyle = '#991b1b';
+      ctx.font = 'bold 52px "Manrope", sans-serif';
+      ctx.fillText('HSC & ADMISSION ENGLISH', W * 0.5, 256);
+      ctx.fillStyle = '#1e3a8a';
+      ctx.font = 'bold 48px "Noto Sans Bengali", sans-serif';
+      ctx.fillText('সলিউশন পয়েন্ট · 01953-359099', W * 0.5, 358);
+    }
+    ctx.restore();
+
+    // Multiply real plaster pores & cracks + paint monsoon rainwater algae drip streaks over the murals!
+    if (plasterImg) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = 0.34;
+      ctx.drawImage(plasterImg, 0, 0, W, H);
+      ctx.restore();
+    }
+    for (let d = 0; d < 28; d++) {
+      const dx = rnd() * W;
+      const dh = 48 + rnd() * 210;
+      const dw = 4 + rnd() * 14;
+      const g = ctx.createLinearGradient(0, 0, 0, dh);
+      g.addColorStop(0, 'rgba(28, 36, 24, 0.42)');
+      g.addColorStop(1, 'rgba(28, 36, 24, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(dx, 0, dw, dh);
+    }
+    // Lower dado mud/rain splash band
+    const mud = ctx.createLinearGradient(0, H - 110, 0, H);
+    mud.addColorStop(0, 'rgba(58, 52, 44, 0.0)');
+    mud.addColorStop(1, 'rgba(68, 62, 52, 0.46)');
+    ctx.fillStyle = mud;
+    ctx.fillRect(0, H - 110, W, 110);
+
+    tex.needsUpdate = true;
+  };
+
+  paintBay(null);
+  withKhulnaPlasterImage((img) => paintBay(img));
+  return tex;
+}
+
+/**
+ * Street View 1:1 Royal-Blue College Notice Cabinet Texture (`step_30.png` right of gate)
+ */
+function makeBlueNoticeCabinetTex() {
+  const W = 256;
+  const H = 384;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#93c5fd';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(8, 8, W - 16, H - 16);
+  // Pinned white notice sheets inside blue glass cabinet
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(92, 136, 74, 108);
+  ctx.fillRect(42, 62, 54, 68);
+  ctx.fillStyle = '#334155';
+  for (let y = 150; y < 232; y += 12) ctx.fillRect(102, y, 54, 3);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Street View 1:1 Govt. Shishu Paribar (Girls) Boundary Wall Mural (`step_86`, `step_94_shot_3`, `step_103_shot_2`):
+ * Cream-white recessed plaster panels framed in orange-terracotta borders with green "সমাজকল্যাণ মন্ত্রণালয় /
+ * সমাজসেবা অধিদপ্তর" footer band and red/blue Bangla social-welfare slogans & decorative motifs!
+ */
+function makeShishuParibarMuralTex(variant = 0) {
+  const W = 768;
+  const H = 448;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(9400 + variant * 53);
+
+  ctx.fillStyle = '#f2ede1';
+  ctx.fillRect(0, 0, W, H);
+  const topGrad = ctx.createLinearGradient(0, 0, W, 110);
+  topGrad.addColorStop(0, variant % 2 === 0 ? '#e0f2fe' : '#fef3c7');
+  topGrad.addColorStop(0.5, '#f8fafc');
+  topGrad.addColorStop(1, variant % 2 === 0 ? '#dcfce7' : '#ffedd5');
+  ctx.fillStyle = topGrad;
+  ctx.fillRect(14, 14, W - 28, H - 122);
+
+  ctx.strokeStyle = '#d95f2b';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(12, 12, W - 24, H - 24);
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(24, 24, W - 48, H - 126);
+
+  ctx.fillStyle = '#14532d';
+  ctx.fillRect(16, H - 104, W - 32, 88);
+  ctx.fillStyle = '#86efac';
+  ctx.fillRect(16, H - 108, W - 32, 5);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 28px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('সমাজকল্যাণ মন্ত্রণালয়', W * 0.5, H - 64);
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 26px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('সমাজসেবা অধিদপ্তর · খুলনা', W * 0.5, H - 28);
+
+  ctx.fillStyle = variant % 2 === 0 ? '#0284c7' : '#dc2626';
+  ctx.beginPath();
+  ctx.arc(W * 0.5, 62, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(W * 0.5 - 110, 62);
+  ctx.lineTo(W * 0.5 - 30, 62);
+  ctx.moveTo(W * 0.5 + 30, 62);
+  ctx.lineTo(W * 0.5 + 110, 62);
+  ctx.stroke();
+
+  const slogans = [
+    ['ক্ষুধা ও দারিদ্র্যমুক্ত সমাজ বিনির্মাণে', 'সেবা ও সুযোগ প্রান্তজনে'],
+    ['শিশুর নিরাপদ আশ্রয় ও সুশিক্ষা', 'আমাদের সবার সামাজিক দায়িত্ব'],
+    ['সেবায় ও কল্যাণে অগ্রগতির পথে', 'সরকারি শিশু পরিবার, খুলনা'],
+    ['মানবতার সেবায় সমাজকল্যাণ', 'অসহায় শিশুর পাশে আমরা আছি'],
+  ];
+  const [l1, l2] = slogans[variant % slogans.length];
+  ctx.fillStyle = variant % 2 === 0 ? '#b91c1c' : '#1e3a8a';
+  ctx.font = 'bold 42px "Noto Sans Bengali", sans-serif';
+  ctx.fillText(l1, W * 0.5, 168);
+  ctx.fillStyle = variant % 2 === 0 ? '#0f172a' : '#9a3412';
+  ctx.font = 'bold 40px "Noto Sans Bengali", sans-serif';
+  ctx.fillText(l2, W * 0.5, 236);
+  ctx.fillStyle = '#15803d';
+  ctx.font = 'bold 26px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('সরকারি শিশু পরিবার বালিকা (উত্তর), খুলনা', W * 0.5, 296);
+
+  for (let d = 0; d < 18; d++) {
+    const dx = rnd() * W;
+    const dh = 26 + rnd() * 95;
+    const g = ctx.createLinearGradient(0, 0, 0, dh);
+    g.addColorStop(0, 'rgba(38, 44, 34, 0.24)');
+    g.addColorStop(1, 'rgba(38, 44, 34, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(dx, 0, 4 + rnd() * 9, dh);
+  }
+  const grime = ctx.createLinearGradient(0, H - 72, 0, H);
+  grime.addColorStop(0, 'rgba(42, 38, 32, 0)');
+  grime.addColorStop(1, 'rgba(42, 38, 32, 0.34)');
+  ctx.fillStyle = grime;
+  ctx.fillRect(0, H - 72, W, 72);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Realistic Bangladeshi Corrugated Rolling Steel Shop Shutter Texture (Horizontal Slats + Rust + Handle)
+ */
+function makeCorrugatedShutterTex(baseHex = '#cfc9bc', darkHex = '#9e9788', seedOffset = 1) {
+  const W = 512;
+  const H = 512;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(7700 + seedOffset * 41);
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 16) {
+    const g = ctx.createLinearGradient(0, y, 0, y + 16);
+    g.addColorStop(0, darkHex);
+    g.addColorStop(0.28, baseHex);
+    g.addColorStop(0.65, 'rgba(255,255,255,0.22)');
+    g.addColorStop(0.85, baseHex);
+    g.addColorStop(1, darkHex);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y, W, 16);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(0, y + 14, W, 2);
+  }
+  ctx.fillStyle = 'rgba(20, 24, 28, 0.35)';
+  ctx.fillRect(0, 0, 14, H);
+  ctx.fillRect(W - 14, 0, 14, H);
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(W * 0.5 - 32, H - 46, 64, 14);
+  const dust = ctx.createLinearGradient(0, H - 150, 0, H);
+  dust.addColorStop(0, 'rgba(56, 48, 38, 0)');
+  dust.addColorStop(1, 'rgba(56, 48, 38, 0.36)');
+  ctx.fillStyle = dust;
+  ctx.fillRect(0, H - 150, W, 150);
+  for (let i = 0; i < 45; i++) {
+    ctx.fillStyle = `rgba(92, 54, 32, ${(0.05 + rnd() * 0.12).toFixed(2)})`;
+    ctx.fillRect(rnd() * W, rnd() * H, 10 + rnd() * 28, 4 + rnd() * 10);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Street View 1:1 SE Corner Wall Mural: `শ্রীশ্রী রাধামাধব মন্দির · সাউথ সেন্ট্রাল রোড, খুলনা` (`step_51_shot_1_sv_south.png`)
+ */
+function makeRadhamadhabWallTex() {
+  const W = 1024;
+  const H = 384;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(9915);
+
+  ctx.fillStyle = '#dcd7cc';
+  ctx.fillRect(0, 0, W, H);
+  // Subtle Khulna monsoon weathering & lower splash grime
+  for (let i = 0; i < 45; i++) {
+    const dx = rnd() * W;
+    const dh = 40 + rnd() * 140;
+    const g = ctx.createLinearGradient(0, 0, 0, dh);
+    g.addColorStop(0, 'rgba(34, 42, 30, 0.28)');
+    g.addColorStop(1, 'rgba(34, 42, 30, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(dx, 0, 5 + rnd() * 14, dh);
+  }
+  // Upper dark rectangular masonry ventilation slots (`step_51_shot_1_sv_south.png`)
+  ctx.fillStyle = '#26292d';
+  for (let vx = 68; vx < W - 60; vx += 170) {
+    ctx.fillRect(vx, 32, 68, 34);
+  }
+  // Bold red hand-painted temple wall typography (`শ্রীশ্রী রাধামাধব মন্দির · সাউথ সেন্ট্রাল রোড, খুলনা`)
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#991b1b';
+  ctx.font = 'bold 88px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('শ্রীশ্রী রাধামাধব মন্দির', W * 0.5, 198);
+  ctx.fillStyle = '#334155';
+  ctx.font = 'bold 42px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('১৫, সাউথ সেন্ট্রাল রোড · খুলনা', W * 0.5, 274);
+  // Lower weathered blue-and-white decorative tile band (`step_45_shot_1`)
+  ctx.fillStyle = '#1e40af';
+  ctx.fillRect(0, H - 56, W, 56);
+  ctx.fillStyle = '#e0f2fe';
+  for (let tx = 8; tx < W; tx += 36) {
+    ctx.fillRect(tx, H - 46, 22, 34);
+  }
+  const grime = ctx.createLinearGradient(0, H - 80, 0, H);
+  grime.addColorStop(0, 'rgba(52,44,36,0)');
+  grime.addColorStop(1, 'rgba(52,44,36,0.42)');
+  ctx.fillStyle = grime;
+  ctx.fillRect(0, H - 80, W, 80);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Procedural Khulna Weathered Architectural Plaster & Raw Concrete Formwork Texture
+ * Adds subtle stucco grain, monsoon rain-drip streaks, and optional concrete pour seams + tie-rod dimples.
+ */
+function makeWeatheredFacadePlasterTex(baseHex = '#dcd7cc', seedVal = 7711, { streak = 0.22, formwork = false } = {}) {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(seedVal);
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, S, S);
+
+  // Subtle uneven Khulna plaster trowel clouds & damp patches
+  for (let i = 0; i < 42; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const r = 24 + rnd() * 78;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    const dark = rnd() > 0.45;
+    g.addColorStop(0, dark ? 'rgba(32, 28, 24, 0.11)' : 'rgba(255, 250, 242, 0.10)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  // Fine mineral stucco & aggregate grain
+  for (let i = 0; i < 6200; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const a = 0.03 + rnd() * 0.075;
+    ctx.fillStyle = rnd() > 0.46 ? `rgba(28, 24, 20, ${a.toFixed(3)})` : `rgba(255, 252, 246, ${(a * 0.85).toFixed(3)})`;
+    ctx.fillRect(x, y, 1.3 + rnd() * 2.2, 1.3 + rnd() * 2.2);
+  }
+
+  // Monsoon vertical rain-drip & algae weathering streaks near top coping / window sills
+  const nStreaks = Math.floor(28 + streak * 70);
+  for (let i = 0; i < nStreaks; i++) {
+    const dx = rnd() * S;
+    const sy = rnd() > 0.55 ? 0 : rnd() * S * 0.55;
+    const dh = 48 + rnd() * 190;
+    const g = ctx.createLinearGradient(0, sy, 0, sy + dh);
+    g.addColorStop(0, `rgba(26, 32, 24, ${(streak * (0.45 + rnd() * 0.55)).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(26, 32, 24, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(dx, sy, 2.5 + rnd() * 9.5, dh);
+  }
+
+  if (formwork) {
+    // Raw shuttered Bangladeshi concrete slab pour lines & tie-rod dimples
+    ctx.strokeStyle = 'rgba(36, 38, 40, 0.28)';
+    ctx.lineWidth = 2;
+    for (let y = 64; y < S; y += 64) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(S, y); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+    ctx.lineWidth = 1.5;
+    for (let x = 128; x < S; x += 128) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, S); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(28, 30, 32, 0.42)';
+    for (let y = 32; y < S; y += 64) {
+      for (let x = 64; x < S; x += 128) {
+        ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Street View 1:1 `বিসমিল্লাহ স্টোর` Iconic Green 7UP Painted Rolling Steel Shutter (`step_51.png`)
+ */
+function makeSevenUpShutterTex() {
+  const W = 512;
+  const H = 512;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(7077);
+
+  ctx.fillStyle = '#145a34';
+  ctx.fillRect(0, 0, W, H);
+  // Subtle sunlit lime-green radial burst behind 7UP logo
+  const glow = ctx.createRadialGradient(W * 0.52, H * 0.44, 18, W * 0.52, H * 0.44, 210);
+  glow.addColorStop(0, 'rgba(132, 204, 22, 0.36)');
+  glow.addColorStop(0.55, 'rgba(22, 163, 74, 0.16)');
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  // Fizz bubble accents
+  for (let i = 0; i < 24; i++) {
+    ctx.strokeStyle = 'rgba(220, 252, 231, 0.32)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(65 + rnd() * (W - 130), 65 + rnd() * 290, 6 + rnd() * 18, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Bold hand-painted white `7`, iconic red dot, and `UP` badge (`step_51.png`)
+  ctx.save();
+  ctx.font = '900 185px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#064e3b';
+  ctx.strokeText('7', W * 0.36, H * 0.45);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText('7', W * 0.36, H * 0.45);
+
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(W * 0.54, H * 0.41, 27, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.font = '900 94px Arial, sans-serif';
+  ctx.fillStyle = '#fef08a';
+  ctx.strokeStyle = '#064e3b';
+  ctx.lineWidth = 7;
+  ctx.strokeText('UP', W * 0.72, H * 0.44);
+  ctx.fillText('UP', W * 0.72, H * 0.44);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
+  ctx.font = 'bold 28px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('ঠাণ্ডা পানীয় · গ্রোসারি ও জেনারেল স্টোর', W * 0.5, H * 0.67);
+  ctx.restore();
+
+  // Horizontal steel rolling-shutter corrugation slats overlaid across painted metal
+  for (let y = 0; y < H; y += 16) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.11)';
+    ctx.fillRect(0, y + 3, W, 4);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.fillRect(0, y + 13, W, 3);
+  }
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+  ctx.fillRect(0, 0, 14, H);
+  ctx.fillRect(W - 14, 0, 14, H);
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(W * 0.5 - 36, H - 46, 72, 14);
+  // Lower Khulna street dust splash
+  const dust = ctx.createLinearGradient(0, H - 150, 0, H);
+  dust.addColorStop(0, 'rgba(64, 52, 40, 0)');
+  dust.addColorStop(1, 'rgba(64, 52, 40, 0.44)');
+  ctx.fillStyle = dust;
+  ctx.fillRect(0, H - 150, W, 150);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Street View 1:1 Corrugated Galvanized Construction Tin Fence Plastered with Khulna Tuition & Exam Posters (`step_55.png`)
+ */
+function makePosterTinFenceTex() {
+  const W = 1024;
+  const H = 512;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(8842);
+
+  // Corrugated galvanized steel vertical ridges
+  for (let x = 0; x < W; x += 18) {
+    const g = ctx.createLinearGradient(x, 0, x + 18, 0);
+    g.addColorStop(0, '#7c8288');
+    g.addColorStop(0.35, '#b6bcc2');
+    g.addColorStop(0.70, '#8d949b');
+    g.addColorStop(1, '#686e75');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, 18, H);
+  }
+  // Subtle rust streaks & upper weathering
+  for (let i = 0; i < 46; i++) {
+    ctx.fillStyle = `rgba(124, 62, 30, ${(0.08 + rnd() * 0.16).toFixed(2)})`;
+    ctx.fillRect(rnd() * W, rnd() * H, 8 + rnd() * 26, 22 + rnd() * 90);
+  }
+  // Horizontal rail bars behind/across tin
+  ctx.fillStyle = 'rgba(42, 48, 56, 0.35)';
+  ctx.fillRect(0, 68, W, 10);
+  ctx.fillRect(0, H - 84, W, 10);
+
+  // Hand-glued overlapping colorful Khulna posters (`HSC`, `MEDICAL`, `DMC SCHOLAR`, `বিসিএস কোচিং`)
+  const posters = [
+    { x: 46, y: 112, w: 152, h: 196, bg: '#fce7f3', hd: '#be185d', t1: 'DMC SCHOLAR', t2: 'মেডিকেল ভর্তি', t3: 'খুলনা শাখা', rot: -0.03 },
+    { x: 214, y: 96, w: 162, h: 204, bg: '#fef9c3', hd: '#b91c1c', t1: 'HSC · 2026', t2: 'বিজ্ঞান ও বাণিজ্য', t3: 'ব্যাচ ভর্তি চলছে', rot: 0.025 },
+    { x: 392, y: 126, w: 148, h: 184, bg: '#e0f2fe', hd: '#0369a1', t1: 'উদ্ভাস · উন্মেষ', t2: 'ইঞ্জিনিয়ারিং ও', t3: 'ভার্সিটি ক ব্যাচ', rot: -0.02 },
+    { x: 562, y: 102, w: 158, h: 198, bg: '#dcfce7', hd: '#15803d', t1: 'BCS কনফিডেন্স', t2: '৪৭তম বিসিএস', t3: 'নতুন ব্যাচ শুরু', rot: 0.035 },
+    { x: 742, y: 118, w: 156, h: 190, bg: '#fff7ed', hd: '#c2410c', t1: 'স্বপ্ন বাজার', t2: 'সাপ্তাহিক ছাড়!', t3: 'সাউথ সেন্ট্রাল', rot: -0.028 },
+    { x: 896, y: 138, w: 112, h: 156, bg: '#f3e8ff', hd: '#7e22ce', t1: 'IELTS · ইংলিশ', t2: 'স্পোকেন কোর্স', t3: 'হাজী মহসিন মোড়', rot: 0.04 },
+  ];
+  for (const p of posters) {
+    ctx.save();
+    ctx.translate(p.x + p.w * 0.5, p.y + p.h * 0.5);
+    ctx.rotate(p.rot);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+    ctx.fillRect(-p.w * 0.5 + 4, -p.h * 0.5 + 5, p.w, p.h);
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+    ctx.fillStyle = p.hd;
+    ctx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, 46);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 19px "Noto Sans Bengali", Arial, sans-serif';
+    ctx.fillText(p.t1, 0, -p.h * 0.5 + 30);
+    ctx.fillStyle = '#1e293b';
+    ctx.font = 'bold 20px "Noto Sans Bengali", sans-serif';
+    ctx.fillText(p.t2, 0, -8);
+    ctx.fillStyle = p.hd;
+    ctx.font = 'bold 16px "Noto Sans Bengali", sans-serif';
+    ctx.fillText(p.t3, 0, 28);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(-p.w * 0.36, 52, p.w * 0.72, 6);
+    ctx.fillRect(-p.w * 0.28, 66, p.w * 0.56, 5);
+    // Subtle corrugation shadowing stamped over glued paper
+    for (let rx = -p.w * 0.5; rx < p.w * 0.5; rx += 18) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.09)';
+      ctx.fillRect(rx, -p.h * 0.5, 5, p.h);
+    }
+    ctx.restore();
+  }
+
+  // Bottom street splash mud gradient
+  const splash = ctx.createLinearGradient(0, H - 120, 0, H);
+  splash.addColorStop(0, 'rgba(56, 46, 36, 0)');
+  splash.addColorStop(1, 'rgba(46, 38, 30, 0.52)');
+  ctx.fillStyle = splash;
+  ctx.fillRect(0, H - 120, W, 120);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Street View 1:1 `তানহা ডিপার্টমেন্টাল স্টোর` Red-White-Blue Beverage Sponsored Wrap-Around Signboard (`01_west_view.jpg`)
+ */
+function makeTanhaSodaBillboardTex() {
+  const W = 1024;
+  const H = 256;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+
+  // Rich crimson-red Coca-Cola / Pran beverage backdrop with sweeping white ribbon
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#991b1b');
+  bg.addColorStop(0.5, '#dc2626');
+  bg.addColorStop(1, '#7f1d1d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.beginPath();
+  ctx.moveTo(0, 175);
+  ctx.bezierCurveTo(280, 90, 740, 230, W, 125);
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+
+  // Left chilled beverage bottle cluster silhouette (`01_west_view.jpg`)
+  for (const [bx, col] of [[34, '#1e3a8a'], [80, '#0284c7'], [126, '#166534']]) {
+    ctx.fillStyle = col;
+    ctx.fillRect(bx, 68, 32, 148);
+    ctx.fillRect(bx + 8, 42, 16, 28);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(bx + 2, 110, 28, 34);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(bx + 7, 34, 18, 10);
+  }
+  // Right chilled soda icon circle
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.arc(W - 92, 124, 58, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#fde047'; ctx.lineWidth = 5; ctx.stroke();
+  ctx.fillStyle = '#fde047';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 24px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('সাথে আছে', W - 92, 114);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 23px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('প্রাণের টানে', W - 92, 148);
+
+  // Crisp White Rounded Center Plaque for `তানহা ডিপার্টমেন্টাল স্টোর` (`01_west_view.jpg` — generous margin, zero overflow!)
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(192, 26, 640, 152);
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(192, 26, 640, 152);
+
+  ctx.fillStyle = '#7f1d1d';
+  ctx.font = 'bold 44px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('তানহা ডিপার্টমেন্টাল স্টোর', 512, 98);
+  ctx.fillStyle = '#1e3a8a';
+  ctx.font = 'bold 22px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('গ্রোসারি, বেভারেজ ও ডেইরি · ১৫ সাউথ সেন্ট্রাল রোড', 512, 148);
+
+  // Bottom golden slogan strip
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 24px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('হাজী মহসিন রোড ও সাউথ সেন্ট্রাল রোড মোড় · খুলনা', 512, 224);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Street View 1:1 Layered Pink/Yellow/White Khulna Tuition Poster Wrap for Concrete Utility Poles (`04_ne_under_const.jpg`)
+ */
+function makePolePosterWrapTex(seedVal = 4091) {
+  const W = 256;
+  const H = 512;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(seedVal);
+
+  ctx.fillStyle = '#5c6168';
+  ctx.fillRect(0, 0, W, H);
+  const cols = [
+    ['#fce7f3', '#be185d', 'DMC'],
+    ['#fef08a', '#b91c1c', 'HSC'],
+    ['#e0f2fe', '#0369a1', 'BCS'],
+    ['#dcfce7', '#15803d', 'ভর্তি'],
+    ['#ffffff', '#7e22ce', 'কোচিং'],
+  ];
+  for (let i = 0; i < 18; i++) {
+    const [bg, hd, lbl] = cols[Math.floor(rnd() * cols.length)];
+    const px = rnd() * (W - 70);
+    const py = 24 + rnd() * (H - 130);
+    const pw = 68 + rnd() * 58;
+    const ph = 72 + rnd() * 68;
+    ctx.fillStyle = bg;
+    ctx.fillRect(px, py, pw, ph);
+    ctx.fillStyle = hd;
+    ctx.fillRect(px, py, pw, 22);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 14px "Noto Sans Bengali", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(lbl, px + pw * 0.5, py + 16);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(px + 8, py + 32, pw - 16, 4);
+    ctx.fillRect(px + 12, py + 44, pw - 24, 4);
+  }
+  const grime = ctx.createLinearGradient(0, H - 110, 0, H);
+  grime.addColorStop(0, 'rgba(42,36,30,0)');
+  grime.addColorStop(1, 'rgba(42,36,30,0.62)');
+  ctx.fillStyle = grime;
+  ctx.fillRect(0, H - 110, W, 110);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Street View 1:1 Custom Shop Fascia Boards (`Choco Park`, `Star World`, `Sofol Mishtanna`, `Ayesha Gallery` — `06`–`08`)
+ */
+function makeCustomShopFasciaTex(kind = 'choco') {
+  const W = 1024;
+  const H = 256;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.textAlign = 'center';
+
+  if (kind === 'choco') {
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#d4d4d8';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(12, 12, W - 24, H - 24);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'italic bold 114px Georgia, serif';
+    ctx.fillText('Choco Park', W * 0.5, 146);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 34px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('চকো পার্ক · ৮৫ সাউথ সেন্ট্রাল রোড · চকোলেট, গিফট ও কসমেটিকস', W * 0.5, 214);
+  } else if (kind === 'starworld') {
+    const bg = ctx.createLinearGradient(0, 0, W, 0);
+    bg.addColorStop(0, '#991b1b');
+    bg.addColorStop(0.5, '#dc2626');
+    bg.addColorStop(1, '#991b1b');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 64px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('স্টার ওয়ার্ল্ড দ্যা ব্র্যান্ড শপ', W * 0.42, 110);
+    // Right white STAR WORLD emblem badge (`07_choice_cosmetics_t_jnc.jpg`!)
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(W - 220, 26, 192, 136);
+    ctx.fillStyle = '#111827';
+    ctx.font = '900 34px Arial, sans-serif';
+    ctx.fillText('★ STAR', W - 124, 84);
+    ctx.font = '900 32px Arial, sans-serif';
+    ctx.fillText('WORLD', W - 124, 134);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(0, 178, W, 78);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px "Noto Sans Bengali", Arial, sans-serif';
+    ctx.fillText('১৩, সাউথ সেন্ট্রাল রোড, খুলনা · মোবাইল: 01976-684474, 01308-52', W * 0.5, 228);
+  } else if (kind === 'sofol') {
+    // Left Yellow-Blue `সফল মিষ্টান্ন ঘর` + Right Purple-Gold `আয়েশা গ্যালারী` (`08_approach_pioneer.jpg`!)
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(0, 0, W * 0.54, H);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(0, 0, W * 0.54, 42);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 26px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('১০৯ সাউথ সেন্ট্রাল রোড · খুলনা', W * 0.27, 30);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'bold 66px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('সফল মিষ্টান্ন ঘর', W * 0.27, 146);
+    ctx.fillStyle = '#991b1b';
+    ctx.font = 'bold 30px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('খাঁটি দুধের মিষ্টি · দই · বিরিয়ানি', W * 0.27, 212);
+
+    ctx.fillStyle = '#581c87';
+    ctx.fillRect(W * 0.54, 0, W * 0.46, H);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(W * 0.54 + 6, 8, W * 0.46 - 14, H - 16);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 54px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('আয়েশা গ্যালারী', W * 0.77, 118);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'italic bold 32px Georgia, serif';
+    ctx.fillText('Ayesha Gallery', W * 0.77, 174);
+    ctx.fillStyle = '#f9a8d4';
+    ctx.font = 'bold 24px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('কসমেটিক্স ও লেডিস কর্নার', W * 0.77, 220);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Photorealistic Reflective Architectural Blue-Glass Window Texture
+ * Replaces flat cobalt-blue rectangles with diagonal sunlit tropical sky/cloud specular gradients,
+ * interior ceiling depth, subtle Venetian blinds & aluminum sash inner bevel shadows!
+ */
+function makeReflectiveBlueWindowTex() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+
+  // Deep architectural blue-slate base with sunlit sky gradient top-to-bottom
+  const bg = ctx.createLinearGradient(0, 0, S * 0.4, S);
+  bg.addColorStop(0, '#4f86c6');
+  bg.addColorStop(0.32, '#2d5c94');
+  bg.addColorStop(0.68, '#1b3b66');
+  bg.addColorStop(1, '#102340');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, S, S);
+
+  // Subtle interior room ceiling shadow & faint Venetian blind slats behind tinted glass
+  ctx.fillStyle = 'rgba(8, 16, 30, 0.34)';
+  ctx.fillRect(0, 0, S, 58);
+  ctx.fillStyle = 'rgba(215, 232, 250, 0.07)';
+  for (let y = 14; y < S * 0.62; y += 11) {
+    ctx.fillRect(8, y, S - 16, 4);
+  }
+  // Subtle warm interior room glow hint near lower third
+  const warm = ctx.createRadialGradient(S * 0.55, S * 0.78, 8, S * 0.55, S * 0.78, 95);
+  warm.addColorStop(0, 'rgba(253, 224, 155, 0.14)');
+  warm.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = warm;
+  ctx.fillRect(0, 0, S, S);
+
+  // Soft diagonal sunlit sky-cloud reflection streaks across outer glass surface
+  ctx.save();
+  ctx.rotate(-0.42);
+  const gl1 = ctx.createLinearGradient(0, 40, 0, 115);
+  gl1.addColorStop(0, 'rgba(235, 246, 255, 0)');
+  gl1.addColorStop(0.45, 'rgba(235, 246, 255, 0.36)');
+  gl1.addColorStop(0.58, 'rgba(255, 255, 255, 0.44)');
+  gl1.addColorStop(1, 'rgba(235, 246, 255, 0)');
+  ctx.fillStyle = gl1;
+  ctx.fillRect(-120, 40, S * 2.2, 75);
+
+  const gl2 = ctx.createLinearGradient(0, 165, 0, 210);
+  gl2.addColorStop(0, 'rgba(220, 238, 255, 0)');
+  gl2.addColorStop(0.5, 'rgba(220, 238, 255, 0.22)');
+  gl2.addColorStop(1, 'rgba(220, 238, 255, 0)');
+  ctx.fillStyle = gl2;
+  ctx.fillRect(-120, 165, S * 2.2, 45);
+  ctx.restore();
+
+  // Inner aluminum sash shadow border for crisp recessed depth
+  ctx.strokeStyle = 'rgba(10, 18, 32, 0.48)';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, S - 10, S - 10);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Nighttime Bangladeshi Apartment Window Emissive Map (warm tungsten or cool fluorescent room glow + curtain depth)
+ * EmissiveIntensity stays 0.0 during day so day glass stays 100% sunlit sky-reflective, ramping smoothly at dusk/night!
+ */
+function makeNightApartmentGlowTex(warm = true) {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+
+  const g = ctx.createLinearGradient(0, 0, 0, S);
+  if (warm) {
+    g.addColorStop(0, '#fff3c4');
+    g.addColorStop(0.45, '#f6b95c');
+    g.addColorStop(1, '#b45309');
+  } else {
+    g.addColorStop(0, '#eef6ff');
+    g.addColorStop(0.50, '#bfdbfe');
+    g.addColorStop(1, '#60a5fa');
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+
+  // Subtle ceiling tube-light band near upper quarter & soft draped side curtain silhouettes
+  ctx.fillStyle = warm ? 'rgba(255, 250, 224, 0.85)' : 'rgba(255, 255, 255, 0.88)';
+  ctx.fillRect(28, 22, S - 56, 20);
+  ctx.fillStyle = 'rgba(24, 24, 34, 0.42)';
+  ctx.fillRect(0, 0, 32, S);
+  ctx.fillRect(S - 32, 0, 32, S);
+  // Subtle Venetian blind ribs & dark sash inner margin
+  ctx.fillStyle = 'rgba(20, 22, 30, 0.16)';
+  for (let y = 18; y < S * 0.48; y += 14) ctx.fillRect(32, y, S - 64, 4);
+  ctx.strokeStyle = 'rgba(12, 16, 26, 0.72)';
+  ctx.lineWidth = 12;
+  ctx.strokeRect(6, 6, S - 12, S - 12);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Photorealistic Backlit Cosmetics, Perfume & Footwear Brand-Shop Display Mural (`Star World` & `Choice Cosmetics`)
+ * Rich 3D shelf-recess perspective, warm spotlight cones, glass reflections, silhouetted perfume flacons, handbags & boxed sneakers!
+ */
+function makeCosmeticsBrandDisplayTex() {
+  const W = 1024;
+  const H = 384;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(6139);
+
+  // Deep warm luxury boutique interior walls with vignette depth & recessed lighting bays
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#3a2b22');
+  bg.addColorStop(0.14, '#7d624c');
+  bg.addColorStop(0.28, '#e8dac8');
+  bg.addColorStop(0.85, '#c7b299');
+  bg.addColorStop(1, '#4a3a2f');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // 4 Recessed luxury dark-walnut mirrored showcase bays with warm halogen ceiling downlight cones!
+  for (let bay = 0; bay < 4; bay++) {
+    const bx = bay * 256;
+    const bayBg = ctx.createLinearGradient(bx, 22, bx, H - 52);
+    bayBg.addColorStop(0, '#463327');
+    bayBg.addColorStop(0.28, '#6e523f');
+    bayBg.addColorStop(0.65, '#4f3a2c');
+    bayBg.addColorStop(1, '#261b14');
+    ctx.fillStyle = bayBg;
+    ctx.fillRect(bx + 12, 22, 232, H - 78);
+
+    // Rich warm halogen spotlight cone cascading from top soffit onto glass shelves
+    const sp = ctx.createRadialGradient(bx + 128, 22, 8, bx + 128, 128, 175);
+    sp.addColorStop(0, 'rgba(255, 246, 214, 0.90)');
+    sp.addColorStop(0.45, 'rgba(255, 222, 162, 0.34)');
+    sp.addColorStop(1, 'rgba(255, 200, 120, 0)');
+    ctx.fillStyle = sp;
+    ctx.fillRect(bx + 12, 22, 232, 265);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(bx + 88, 22, 80, 8);
+  }
+
+  // 3-tier Illuminated Glass Shelving with subtle drop-shadows, perfume flacons, cosmetic gift boxes, handbags & branded footwear
+  const shelfYs = [112, 202, 294];
+  const palette = ['#9d174d', '#be123c', '#b45309', '#0f766e', '#1e3a8a', '#6b21a8', '#1c1917', '#db2777', '#d97706', '#047857'];
+  for (let row = 0; row < shelfYs.length; row++) {
+    const sy = shelfYs[row];
+    for (let bay = 0; bay < 4; bay++) {
+      const bx0 = bay * 256 + 22;
+      const bx1 = bay * 256 + 234;
+      // Soft under-shelf cast shadow
+      ctx.fillStyle = 'rgba(42, 28, 18, 0.22)';
+      ctx.fillRect(bx0 - 6, sy + 8, bx1 - bx0 + 12, 12);
+      // Warm LED strip illuminating products from above
+      ctx.fillStyle = 'rgba(255, 252, 230, 0.85)';
+      ctx.fillRect(bx0 - 4, sy - 68, bx1 - bx0 + 8, 4);
+
+      const step = row === 2 ? 56 : 30;
+      for (let x = bx0; x < bx1 - 24; x += step) {
+        const col = palette[Math.floor(rnd() * palette.length)];
+        if (row === 0) {
+          // Tapered glass perfume flacons with metallic gold caps & subtle specular highlight
+          const bw = 13 + rnd() * 9, bh = 28 + rnd() * 18;
+          ctx.fillStyle = 'rgba(28, 20, 14, 0.22)';
+          ctx.fillRect(x + 3, sy - bh + 2, bw, bh);
+          ctx.fillStyle = col;
+          ctx.fillRect(x, sy - bh, bw, bh);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+          ctx.fillRect(x + 2, sy - bh + 2, 3, bh - 4);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(x + bw * 0.28, sy - bh - 8, bw * 0.44, 8);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(x + 2, sy - bh * 0.58, bw - 4, 8);
+        } else if (row === 1) {
+          // Branded cosmetics gift boxes & skincare bottles
+          const bw = 18 + rnd() * 10, bh = 26 + rnd() * 20;
+          ctx.fillStyle = 'rgba(28, 20, 14, 0.22)';
+          ctx.fillRect(x + 3, sy - bh + 2, bw, bh);
+          ctx.fillStyle = col;
+          ctx.fillRect(x, sy - bh, bw, bh);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(x + 2, sy - bh + 5, bw - 4, 4);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+          ctx.fillRect(x + 3, sy - bh * 0.45, bw - 6, 7);
+        } else {
+          // Luxury handbags & display sneaker silhouettes on lower shelf
+          ctx.fillStyle = 'rgba(28, 20, 14, 0.24)';
+          ctx.fillRect(x + 4, sy - 38, 42, 38);
+          ctx.fillStyle = col;
+          ctx.fillRect(x, sy - 42, 42, 40);
+          ctx.strokeStyle = '#d4af37';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.arc(x + 21, sy - 42, 11, Math.PI, 0); ctx.stroke();
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillRect(x + 16, sy - 27, 10, 6);
+        }
+      }
+      // Walnut-wood & brass-trimmed boutique shelf edge
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(bx0 - 8, sy, bx1 - bx0 + 16, 8);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(bx0 - 8, sy, bx1 - bx0 + 16, 2);
+    }
+  }
+
+  // Dark walnut vertical showcase mullions & glass front counter base
+  ctx.fillStyle = '#292524';
+  for (let dx = 0; dx <= W; dx += 256) ctx.fillRect(dx - 8, 0, 16, H);
+  ctx.fillStyle = '#1c1917';
+  ctx.fillRect(0, H - 56, W, 56);
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(0, H - 58, W, 4);
+
+  // Crisp multi-band outdoor sky/street glass reflection + thin aluminum frame borders across boutique window!
+  ctx.save();
+  ctx.rotate(-0.34);
+  const refl = ctx.createLinearGradient(0, 48, 0, 175);
+  refl.addColorStop(0, 'rgba(224, 242, 254, 0)');
+  refl.addColorStop(0.42, 'rgba(224, 242, 254, 0.28)');
+  refl.addColorStop(0.56, 'rgba(255, 255, 255, 0.36)');
+  refl.addColorStop(1, 'rgba(224, 242, 254, 0)');
+  ctx.fillStyle = refl;
+  ctx.fillRect(-150, 48, W * 1.6, 125);
+  const refl2 = ctx.createLinearGradient(0, 260, 0, 325);
+  refl2.addColorStop(0, 'rgba(186, 230, 253, 0)');
+  refl2.addColorStop(0.5, 'rgba(186, 230, 253, 0.19)');
+  refl2.addColorStop(1, 'rgba(186, 230, 253, 0)');
+  ctx.fillStyle = refl2;
+  ctx.fillRect(-150, 260, W * 1.6, 65);
+  ctx.restore();
+  ctx.strokeStyle = '#9ca3af';
+  ctx.lineWidth = 4;
+  for (let bay = 0; bay < 4; bay++) ctx.strokeRect(bay * 256 + 10, 14, 236, H - 72);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Soft Radial Warm Golden Sidewalk Light-Spill Texture for Storefronts & Streetlamps (UE5 bounce glow!)
+ */
+function makeWarmGlowDiscTex() {
+  const S = 128;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(S * 0.5, S * 0.5, 4, S * 0.5, S * 0.5, S * 0.5);
+  g.addColorStop(0, 'rgba(255, 232, 176, 0.95)');
+  g.addColorStop(0.45, 'rgba(255, 214, 138, 0.42)');
+  g.addColorStop(1, 'rgba(255, 200, 110, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Street View 1:1 Photorealistic Pink & White SMC / Joya ("এসএমসি · জয়া") Passenger Waiting Shed Billboard
+ * Composites our photorealistic 1K `./assets/commerce_college/textures/smc_joya_bg.webp` studio portrait & packs
+ * with crisp HarfBuzz-shaped Bangla typography (`step_30.png` & `step_32.png`)!
+ */
+function makeSmcJoyaBillboardTex(isBackWall = false, isArchedTopper = false) {
+  const W = 1024;
+  const H = isArchedTopper ? 640 : 512;
+  // Exact match to smcShape archR / (rectTop + archR) = 0.62 / (1.36 + 0.62) = 0.3131 -> 200px!
+  const yTopOff = isArchedTopper ? 200 : 0;
+  const rectH = H - yTopOff;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+
+  const paintBillboard = (img = null) => {
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#f9eef3');
+    bg.addColorStop(0.55, '#f2d6e2');
+    bg.addColorStop(1, '#e6bed0');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    if (img) {
+      if (isArchedTopper) {
+        // Stretch portrait side slightly higher into the die-cut arch (`x ≈ 160..440`) so mother/daughter hair & halo fill the arch!
+        ctx.drawImage(img, 0, yTopOff * 0.32, W, H - yTopOff * 0.32);
+      } else {
+        ctx.drawImage(img, 0, 0, W, H);
+      }
+    }
+
+    const textGlow = ctx.createRadialGradient(W * 0.68, yTopOff + rectH * 0.34, 20, W * 0.68, yTopOff + rectH * 0.34, 340);
+    textGlow.addColorStop(0, 'rgba(252, 236, 243, 0.80)');
+    textGlow.addColorStop(1, 'rgba(252, 236, 243, 0.0)');
+    ctx.fillStyle = textGlow;
+    ctx.fillRect(W * 0.36, yTopOff, W * 0.64, rectH * 0.68);
+
+    // Top-left Blue SMC Crest Badge (`SMC · এসএমসি · সুস্থ জীবন`)
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.fillRect(26, yTopOff + 24, 150, 128);
+    ctx.strokeStyle = '#bfdbfe';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(26, yTopOff + 24, 150, 128);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 34px "Manrope", sans-serif';
+    ctx.fillText('SMC', 101, yTopOff + 66);
+    ctx.font = 'bold 31px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('এসএমসি', 101, yTopOff + 104);
+    ctx.fillStyle = '#475569';
+    ctx.font = 'bold 18px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('সুস্থ জীবন', 101, yTopOff + 134);
+
+    // Campaign Bangla Slogan (`পিরিয়ডে কাপড় ফেলে জয়া আনুন · মেয়েকে এগিয়ে রাখুন`)
+    const sx = isBackWall ? 660 : 650;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#831843';
+    ctx.font = 'bold 38px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('পিরিয়ডে কাপড় ফেলে', sx, yTopOff + 124);
+    ctx.fillStyle = '#be185d';
+    ctx.font = 'bold 42px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('জয়া আনুন', sx, yTopOff + 176);
+    ctx.fillStyle = '#500724';
+    ctx.font = 'bold 33px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('মেয়েকে এগিয়ে রাখুন', sx, yTopOff + 224);
+
+    // Iconic Blue & White `জয়া` Brand Logo on upper-right
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 72px "Noto Sans Bengali", sans-serif';
+    ctx.fillText('জয়া', W - 34, yTopOff + 98);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillText('জয়া', W - 38, yTopOff + 95);
+
+    if (!isArchedTopper) {
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, W - 10, H - 10);
+    }
+    tex.needsUpdate = true;
+  };
+
+  paintBillboard(null);
+  if (typeof Image !== 'undefined') {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => paintBillboard(img);
+    img.src = './assets/commerce_college/textures/smc_joya_bg.webp';
+  }
+  return tex;
+}
+
+/**
+ * Weathered Flush Khulna Concrete Gate Apron Texture (tire wear, hairline cracks, monsoon dampness & fallen leaves)
+ */
+function makeWeatheredApronTex() {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+
+  const paint = (plasterImg) => {
+    const rnd = seeded(22811);
+    ctx.fillStyle = '#979489';
+    ctx.fillRect(0, 0, S, S);
+    // Warm sun-baked & damp Khulna cement patches
+    for (let b = 0; b < 36; b++) {
+      const bx = rnd() * S, by = rnd() * S, br = 20 + rnd() * 68;
+      const g = ctx.createRadialGradient(bx, by, 2, bx, by, br);
+      g.addColorStop(0, rnd() > 0.45 ? 'rgba(66,62,52,0.18)' : 'rgba(196,188,168,0.16)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+    }
+    // Coarse sandy grit & stone aggregate speckle
+    for (let i = 0; i < 8500; i++) {
+      const v = 104 + Math.floor(rnd() * 68);
+      ctx.fillStyle = `rgba(${v},${v - 3},${v - 9},${0.16 + rnd() * 0.24})`;
+      ctx.fillRect(rnd() * S, rnd() * S, 1.4 + rnd() * 4.2, 1.4 + rnd() * 4.2);
+    }
+    if (plasterImg) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = 0.34;
+      ctx.drawImage(plasterImg, 0, 0, S, S);
+      ctx.restore();
+    }
+    // Sandy dust accumulation near street edge & damp shadow right at gate threshold
+    const wear = ctx.createLinearGradient(0, 0, 0, S);
+    wear.addColorStop(0.0, 'rgba(42,44,38,0.42)');
+    wear.addColorStop(0.25, 'rgba(72,70,62,0.12)');
+    wear.addColorStop(0.75, 'rgba(138,124,102,0.16)');
+    wear.addColorStop(1.0, 'rgba(92,82,66,0.34)');
+    ctx.fillStyle = wear;
+    ctx.fillRect(0, 0, S, S);
+
+    // Subtle dark rubber wheel/foot tracks aiming toward the right wicket gate & center gate
+    for (const tx of [S * 0.28, S * 0.52, S * 0.78]) {
+      const tg = ctx.createLinearGradient(tx - 32, 0, tx + 32, 0);
+      tg.addColorStop(0, 'rgba(48,46,40,0)');
+      tg.addColorStop(0.5, 'rgba(48,46,40,0.19)');
+      tg.addColorStop(1, 'rgba(48,46,40,0)');
+      ctx.fillStyle = tg;
+      ctx.fillRect(tx - 32, 0, 64, S);
+    }
+
+    // Recessed expansion joints with subtle highlight bevel
+    for (const x of [170, 342]) {
+      ctx.fillStyle = 'rgba(44,44,38,0.48)';
+      ctx.fillRect(x, 0, 2.5, S);
+      ctx.fillStyle = 'rgba(210,204,188,0.22)';
+      ctx.fillRect(x + 2.5, 0, 1.5, S);
+    }
+    ctx.fillStyle = 'rgba(44,44,38,0.42)';
+    ctx.fillRect(0, 256, S, 2.5);
+    // Organic branching hairline cracks
+    ctx.strokeStyle = 'rgba(38,38,34,0.42)';
+    ctx.lineWidth = 1.2;
+    for (let cr = 0; cr < 9; cr++) {
+      let cx = rnd() * S, cy = rnd() * S;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      for (let s = 0; s < 6; s++) {
+        cx += (rnd() - 0.5) * 44; cy += (rnd() - 0.5) * 44;
+        ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+    }
+    // Natural tiny grit pebbles & weathered leaf flecks
+    for (let lf = 0; lf < 40; lf++) {
+      ctx.fillStyle = rnd() > 0.38 ? 'rgba(112,78,42,0.42)' : 'rgba(176,68,36,0.34)';
+      ctx.beginPath();
+      ctx.ellipse(rnd() * S, rnd() * S, 2 + rnd() * 3.5, 1 + rnd() * 1.8, rnd() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    tex.needsUpdate = true;
+  };
+  paint(null);
+  withKhulnaPlasterImage((img) => paint(img));
+  return tex;
+}
+
+/**
+ * Vertical Corrugated Forest-Green Painted Sheet-Metal Texture for Pioneer Gate Leaves (`step_44_shot_1.png`)
+ */
+function makeCorrugatedGateSheetTex() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(4401);
+  for (let x = 0; x < S; x += 8) {
+    ctx.fillStyle = '#1d4f35';
+    ctx.fillRect(x, 0, 4, S);
+    ctx.fillStyle = '#153c28';
+    ctx.fillRect(x + 4, 0, 2, S);
+    ctx.fillStyle = '#276344';
+    ctx.fillRect(x + 6, 0, 2, S);
+  }
+  // Subtle lower gate dust/weathering
+  const dust = ctx.createLinearGradient(0, S * 0.72, 0, S);
+  dust.addColorStop(0, 'rgba(90,86,76,0)');
+  dust.addColorStop(1, 'rgba(98,92,80,0.28)');
+  ctx.fillStyle = dust;
+  ctx.fillRect(0, S * 0.72, S, S * 0.28);
+  for (let i = 0; i < 180; i++) {
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
+    ctx.fillRect(rnd() * S, rnd() * S, 3 + rnd() * 8, 2 + rnd() * 12);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Pioneer Women's College Honours Bangla & Humanities Chalkboard Texture
+ */
+function makePioneerBanglaChalkboardTex() {
+  const W = 1024;
+  const H = 448;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#133c2d';
+  ctx.fillRect(0, 0, W, H);
+  // Subtle realistic erased chalk-dust haze & vertical duster streaks!
+  const rndCh = seeded(10277);
+  for (let i = 0; i < 28; i++) {
+    const cx = 40 + rndCh() * (W - 80), cy = 40 + rndCh() * (H - 80), cr = 45 + rndCh() * 110;
+    const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, cr);
+    cg.addColorStop(0, 'rgba(220,235,228,0.065)');
+    cg.addColorStop(1, 'rgba(220,235,228,0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = '#784421';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, W - 14, H - 14);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 28px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('সরকারী পাইওনিয়ার মহিলা কলেজ, খুলনা · বাংলা ও মানবিক বিভাগ (অনার্স)', W * 0.5, 58);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 26px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('আজকের পাঠ : বাংলা সাহিত্যের ইতিহাস ও রবীন্দ্র কাব্য বিশ্লেষণ', W * 0.5, 106);
+  ctx.strokeStyle = 'rgba(248,250,252,0.42)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(56, 130); ctx.lineTo(W - 56, 130); ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '25px "Noto Sans Bengali", sans-serif';
+  ctx.fillText('১। চর্যাপদ : বাংলা ভাষা ও সাহিত্যের প্রাচীনতম নিদর্শন (আবিষ্কার : ১৯০৭ খ্রিঃ)।', 64, 184);
+  ctx.fillText('২। মাইকেল মধুসূদন দত্ত : বাংলা সাহিত্যে অমিত্রাক্ষর ছন্দ ও সনেটের প্রবর্তক।', 64, 236);
+  ctx.fillText('৩। বেগম রোকেয়া : নারী শিক্ষা ও বাংলার নারী জাগরণের অগ্রদূত।', 64, 288);
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillText('সেমিনার ক্লাস : আগামীকাল সকাল ১০:৩০ ঘটিকায় কক্ষ নং ১০২।', 64, 348);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Perforated Concrete Jali (Lattice) Screen Texture for Opposite North-Side Compound (`step_34.png`)
+ */
+function makeConcreteJaliWallTex() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#dfd9cc';
+  ctx.fillRect(0, 0, S, S);
+  ctx.strokeStyle = '#bfb7a6';
+  ctx.lineWidth = 4;
+  for (let y = 32; y < S; y += 64) {
+    for (let x = 32; x < S; x += 64) {
+      ctx.fillStyle = '#1f2428';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 20);
+      ctx.lineTo(x + 22, y);
+      ctx.lineTo(x, y + 20);
+      ctx.lineTo(x - 22, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function makeAnalogClockTex() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath(); ctx.arc(128, 128, 120, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 10;
+  ctx.stroke();
+  for (let h = 0; h < 12; h++) {
+    const a = (h / 12) * Math.PI * 2 - Math.PI * 0.5;
+    ctx.lineWidth = h % 3 === 0 ? 5 : 2.5;
+    ctx.beginPath();
+    ctx.moveTo(128 + Math.cos(a) * 92, 128 + Math.sin(a) * 92);
+    ctx.lineTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(128, 128); ctx.lineTo(128, 66); ctx.stroke();
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(128, 128); ctx.lineTo(176, 128); ctx.stroke();
+  ctx.fillStyle = '#b91c1c';
+  ctx.beginPath(); ctx.arc(128, 128, 7, 0, Math.PI * 2); ctx.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * True smooth ExtrudeGeometry Arch Spandrel (zero blocky rectangular arches!)
+ */
+function addTrueArchSpandrel(parent, { span, height, depth, archRise, pos, rotY = 0, mat }) {
+  const hw = span * 0.5;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw, 0);
+  shape.lineTo(-hw, height);
+  shape.lineTo(hw, height);
+  shape.lineTo(hw, 0);
+  const segs = 14;
+  for (let i = 0; i <= segs; i++) {
+    const ang = (i / segs) * Math.PI;
+    shape.lineTo(Math.cos(ang) * hw, Math.sin(ang) * archRise);
+  }
+  shape.closePath();
+  const geom = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 10 });
+  geom.translate(0, 0, -depth * 0.5);
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.position.set(pos[0], pos[1], pos[2]);
+  mesh.rotation.y = rotY;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+/**
+ * Framed 3-Pane Bangladeshi Commercial Thai-Aluminum & Sunlit Sky-Blue Glass Window Texture
+ * Upgrades all 22+ `buildSatrastaMultiBayBuilding` commercial facades from dark flat rectangles
+ * to crisp white-aluminum sash frames, vertical mullions, horizontal transoms & sky reflections!
+ */
+function makeFramedMultiPaneWindowTex() {
+  const W = 256;
+  const H = 192;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+
+  // Deep sunlit architectural sky-blue glass base
+  const bg = ctx.createLinearGradient(0, 0, W * 0.35, H);
+  bg.addColorStop(0, '#5a92cf');
+  bg.addColorStop(0.34, '#2d5c94');
+  bg.addColorStop(0.72, '#183760');
+  bg.addColorStop(1, '#0e203a');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle Venetian blind slats & upper ceiling soffit shadow inside window
+  ctx.fillStyle = 'rgba(8, 16, 28, 0.38)';
+  ctx.fillRect(0, 0, W, 38);
+  ctx.fillStyle = 'rgba(218, 234, 252, 0.08)';
+  for (let y = 14; y < H * 0.62; y += 10) ctx.fillRect(10, y, W - 20, 3);
+
+  // Diagonal sunlit sky/cloud specular streaks across glass panes
+  ctx.save();
+  ctx.rotate(-0.38);
+  const gl = ctx.createLinearGradient(0, 25, 0, 95);
+  gl.addColorStop(0, 'rgba(235, 246, 255, 0)');
+  gl.addColorStop(0.45, 'rgba(235, 246, 255, 0.36)');
+  gl.addColorStop(0.58, 'rgba(255, 255, 255, 0.45)');
+  gl.addColorStop(1, 'rgba(235, 246, 255, 0)');
+  ctx.fillStyle = gl;
+  ctx.fillRect(-100, 25, W * 2.1, 70);
+  const gl2 = ctx.createLinearGradient(0, 128, 0, 168);
+  gl2.addColorStop(0, 'rgba(215, 236, 255, 0)');
+  gl2.addColorStop(0.5, 'rgba(215, 236, 255, 0.22)');
+  gl2.addColorStop(1, 'rgba(215, 236, 255, 0)');
+  ctx.fillStyle = gl2;
+  ctx.fillRect(-100, 128, W * 2.1, 40);
+  ctx.restore();
+
+  // Outer silver-white Thai-aluminum sash frame + 3-pane vertical mullions + top transom bar
+  ctx.strokeStyle = '#dce3ec';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(5, 5, W - 10, H - 10);
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(12, 12, W - 24, H - 24);
+  ctx.fillStyle = '#d4dde7';
+  ctx.fillRect(Math.round(W / 3) - 4, 6, 8, H - 12);
+  ctx.fillRect(Math.round((W * 2) / 3) - 4, 6, 8, H - 12);
+  ctx.fillRect(6, 44, W - 12, 6);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+  ctx.fillRect(Math.round(W / 3) + 4, 10, 2, H - 20);
+  ctx.fillRect(Math.round((W * 2) / 3) + 4, 10, 2, H - 20);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
+  const root = new THREE.Group();
+  root.name = 'KhulnaLandmark_CommerceCollegeCharRasta';
+  const staticG = new THREE.Group();
+  const dynamicG = new THREE.Group();
+  const liveG = new THREE.Group();
+  liveG.name = 'CommerceCollege_LiveActors';
+  root.add(staticG, dynamicG, liveG);
+  parent.add(root);
+
+  const bank = createSatrastaKit(m);
+  // Upgrade local `bank.mezWindow` & `bank.mezWindowLit` so all 22+ multi-bay commercial buildings feature
+  // crisp aluminum-framed reflective sky-blue daytime glass + warm inhabited apartment glow at night!
+  {
+    const multiPaneGlassTex = makeFramedMultiPaneWindowTex();
+    bank.mezWindow = new THREE.MeshPhysicalMaterial({
+      map: multiPaneGlassTex, color: 0xffffff, roughness: 0.12, metalness: 0.45, clearcoat: 0.92, envMapIntensity: 1.28,
+    });
+    bank.mezWindowLit = new THREE.MeshPhysicalMaterial({
+      map: multiPaneGlassTex, color: 0xffffff, roughness: 0.13, metalness: 0.40, clearcoat: 0.88, envMapIntensity: 1.20,
+      emissive: 0xffd28a, emissiveMap: makeNightApartmentGlowTex(true), emissiveIntensity: 0.0,
+    });
+    bank.emissiveList.push({ mat: bank.mezWindowLit, day: 0.0, night: 0.94 });
+  }
+  const tripoFoliage = createTripoFoliageBatcher(root, m.shaderUniforms);
+  const TRIPO_IXORA_URL = './assets/kda_median_ixora_bush.glb';
+  const TRIPO_HEDGE_URL = './assets/kda_median_green_hedge.glb';
+  const TRIPO_ASHOK_URL = './assets/kda_median_ashok_tree.glb';
+  const TRIPO_BAKUL_URL = './assets/satrasta_bakul_tree.glb';
+  const PIONEER_ARAUCARIA_URL = './assets/commerce_college/pioneer_araucaria_pine.glb';
+  const KHULNA_COCONUT_PALM_URL = './assets/commerce_college/khulna_coconut_palm.glb';
+  const KHULNA_LEANING_RAINTREE_URL = './assets/commerce_college/khulna_leaning_raintree.glb';
+  const KHULNA_BOUGAINVILLEA_URL = './assets/commerce_college/khulna_bougainvillea_shrub.glb';
+  const PIONEER_FOXTAIL_PALM_URL = './assets/commerce_college/pioneer_foxtail_palm.glb';
+  const KHULNA_TERRACOTTA_POT_URL = './assets/commerce_college/khulna_terracotta_pot_plant.glb';
+  const KHULNA_PLASTIC_STOOL_URL = './assets/commerce_college/khulna_plastic_stool.glb';
+  const KHULNA_KCC_DUSTBIN_URL = './assets/commerce_college/khulna_kcc_dustbin.glb';
+  const KHULNA_WATER_BUCKET_URL = './assets/commerce_college/khulna_water_bucket.glb';
+  const KHULNA_TRAFFIC_CONE_URL = './assets/commerce_college/khulna_traffic_cone.glb';
+  const KHULNA_CAMPUS_BENCH_URL = './assets/commerce_college/khulna_campus_bench.glb';
+  const KHULNA_CLASSROOM_CHAIR_URL = './assets/commerce_college/khulna_classroom_chair.glb';
+
+  // Custom District PBR Material Extensions
+  const brickTex = makeCollegiateBrickTex(1953);
+  const porticoBrickMat = new THREE.MeshPhysicalMaterial({
+    map: brickTex, roughness: 0.46, metalness: 0.04, clearcoat: 0.28, envMapIntensity: 0.72,
+  });
+  attachDerivedPBRMaps(porticoBrickMat, brickTex, { strength: 2.2, roughBase: 0.46, normalScale: 0.72 });
+  porticoBrickMat.userData._origNormalMap = porticoBrickMat.normalMap;
+  porticoBrickMat.userData._origRoughnessMap = porticoBrickMat.roughnessMap;
+  bank.pbrMats.push(porticoBrickMat);
+
+  const durbaTex = makeDurbaGrassTurfTex(19539);
+  const durbaTurfMat = new THREE.MeshStandardMaterial({ map: durbaTex, roughness: 0.88, metalness: 0.0 });
+  attachDerivedPBRMaps(durbaTurfMat, durbaTex, { strength: 1.5, roughBase: 0.88, normalScale: 0.55 });
+  durbaTurfMat.userData._origNormalMap = durbaTurfMat.normalMap;
+  durbaTurfMat.userData._origRoughnessMap = durbaTurfMat.roughnessMap;
+  bank.pbrMats.push(durbaTurfMat);
+
+  const campusRoadTex = makeCampusConcreteRoadTex(9153);
+  const campusRoadMat = new THREE.MeshStandardMaterial({ map: campusRoadTex, roughness: 0.80, metalness: 0.03 });
+  attachDerivedPBRMaps(campusRoadMat, campusRoadTex, { strength: 1.6, roughBase: 0.80, normalScale: 0.55 });
+  campusRoadMat.userData._origNormalMap = campusRoadMat.normalMap;
+  campusRoadMat.userData._origRoughnessMap = campusRoadMat.roughnessMap;
+  bank.pbrMats.push(campusRoadMat);
+
+  const mosaicTex = makeTerrazzoMosaicTex(1979);
+  const mosaicFloorMat = new THREE.MeshPhysicalMaterial({
+    map: mosaicTex, roughness: 0.28, metalness: 0.04, clearcoat: 0.48,
+  });
+
+  const teakTex = makeWoodGrainTex('#7c431f', '#3d1c08', 1953);
+  const teakWoodMat = new THREE.MeshPhysicalMaterial({
+    map: teakTex, roughness: 0.44, metalness: 0.04, clearcoat: 0.34,
+  });
+  const lightWoodTex = makeWoodGrainTex('#c49058', '#855628', 1954);
+  const lightWoodMat = new THREE.MeshPhysicalMaterial({
+    map: lightWoodTex, roughness: 0.42, metalness: 0.04, clearcoat: 0.36,
+  });
+
+  const graniteMat = new THREE.MeshPhysicalMaterial({
+    map: makeGraniteSpeckleTex(1966), roughness: 0.24, metalness: 0.14, clearcoat: 0.72,
+  });
+  const mosqueJaaliMat = new THREE.MeshStandardMaterial({ map: makeIslamicJaaliTex(), roughness: 0.46 });
+  const prayerCarpetMat = new THREE.MeshStandardMaterial({ map: makePrayerCarpetTex(), roughness: 0.90 });
+  prayerCarpetMat.map.repeat.set(4, 5);
+  const mosqueDomeMat = new THREE.MeshPhysicalMaterial({ color: 0x0d7377, roughness: 0.22, metalness: 0.18, clearcoat: 0.75 });
+  const chalkboardMat = new THREE.MeshStandardMaterial({ map: makeAccountingChalkboardTex(), roughness: 0.84 });
+  const clockFaceMat = new THREE.MeshStandardMaterial({ map: makeAnalogClockTex(), roughness: 0.36 });
+  const benchSteelMat = new THREE.MeshStandardMaterial({ color: 0x1b3b2b, roughness: 0.42, metalness: 0.68 });
+  const ironFenceMat = new THREE.MeshStandardMaterial({ color: 0x18221e, roughness: 0.38, metalness: 0.76 });
+  const classDadoMat = new THREE.MeshStandardMaterial({ color: 0x3b6978, roughness: 0.76 });
+  const warmInteriorMat = new THREE.MeshStandardMaterial({ color: 0xf5f0e4, roughness: 0.80 });
+  const colonialCreamMat = bank.creamWall;
+
+  // 4 Photorealistic 1K Storefront / Interior WebP Murals
+  const makeBacklitMuralMat = (url, dayEm = 0.22, nightEm = 0.78) => {
+    const tex = loadDistrictWebpTexture(url, true);
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex, emissive: 0xfff8e8, emissiveMap: tex, emissiveIntensity: dayEm, roughness: 0.44,
+    });
+    bank.emissiveList.push({ mat, day: dayEm, night: nightEm });
+    return mat;
+  };
+  const bookDepotWallMat = makeBacklitMuralMat('./assets/commerce_college/textures/book_depot_interior.webp', 0.22, 0.76);
+  const canteenCounterMat = makeBacklitMuralMat('./assets/commerce_college/textures/canteen_counter.webp', 0.26, 0.85);
+  const pastryCafeMat = makeBacklitMuralMat('./assets/commerce_college/textures/pastry_cafe_interior.webp', 0.28, 0.88);
+  const shwapnoStoreMat = makeBacklitMuralMat('./assets/commerce_college/textures/shwapno_superstore_interior.webp', 0.28, 0.88);
+
+  const tileFloorMat = new THREE.MeshStandardMaterial({
+    map: makeTileFloorTexture('#ede9df', '#ded7c7', '#b5ad9c'), roughness: 0.32, metalness: 0.05,
+  });
+
+  let currentQuality = 'high';
+  let currentSoftwareFast = false;
+
+  // Physics, Walkable Slabs, Stairs, Doors, Seats, Service & Culling Registries
+  const circles = [];
+  const obbs = [];
+  const walkableSlabs = [];
+  const stairRamps = [];
+  const interactiveDoors = [];
+  const animatedFans = [];
+  const classroom102Fans = [];
+  const classroom102LampMats = [];
+  let classroom102PowerOn = true;
+  const animatedShopkeepers = [];
+  const strollingPedestrians = [];
+  const riggedHumanMixers = [];
+  const cruisingVehicles = [];
+  const lightSpillMats = [];
+  const _warmGlowTex = makeWarmGlowDiscTex();
+  function addWarmLightSpill(parentG, x, y, z, sx = 5.2, sz = 3.2, rotY = 0, dayOp = 0.14, nightOp = 0.58) {
+    const mat = new THREE.MeshBasicMaterial({
+      map: _warmGlowTex, transparent: true, opacity: dayOp, depthWrite: false,
+      blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    });
+    const msh = new THREE.Mesh(_contactShadowGeo, mat);
+    msh.scale.set(sx, 1, sz);
+    msh.rotation.y = rotY;
+    msh.position.set(x, y + 0.018, z);
+    parentG.add(msh);
+    lightSpillMats.push({ mat, day: dayOp, night: nightOp });
+    return msh;
+  }
+  /** Hanging festive colorful Bangladeshi shop bunting / pennant string (`রঙিন পতাকা`) */
+  function addShopBunting(parentG, p0, p1, sag = 0.24, count = 11) {
+    const bCols = [0xef4444, 0xfacc15, 0x22c55e, 0x3b82f6, 0xec4899, 0xf97316];
+    const triGeo = new THREE.ConeGeometry(0.085, 0.20, 3);
+    triGeo.rotateX(Math.PI);
+    const bunGrp = new THREE.Group();
+    parentG.add(bunGrp);
+    let prev = p0;
+    for (let i = 1; i <= count; i++) {
+      const t = i / count;
+      const drop = 4.0 * sag * t * (1.0 - t);
+      const cur = [
+        p0[0] + (p1[0] - p0[0]) * t,
+        p0[1] + (p1[1] - p0[1]) * t - drop,
+        p0[2] + (p1[2] - p0[2]) * t,
+      ];
+      rodBetween(bunGrp, prev, cur, 0.005, bank.steelDark || ironFenceMat, 3);
+      if (i < count) {
+        const fl = new THREE.Mesh(triGeo, new THREE.MeshStandardMaterial({ color: bCols[i % bCols.length], roughness: 0.55, side: THREE.DoubleSide }));
+        fl.position.set(cur[0], cur[1] - 0.10, cur[2]);
+        bunGrp.add(fl);
+      }
+      prev = cur;
+    }
+    return bunGrp;
+  }
+  const _riggedHumanCache = new Map();
+  const glbLoader = createConfiguredGLTFLoader();
+
+  function loadRiggedHumanTemplate(url) {
+    if (!_riggedHumanCache.has(url)) {
+      _riggedHumanCache.set(url, new Promise((resolve, reject) => {
+        glbLoader.load(url, (gltf) => resolve(gltf), undefined, (err) => reject(err));
+      }));
+    }
+    return _riggedHumanCache.get(url);
+  }
+
+  /**
+   * Spawns a REAL photorealistic 3D rigged Bangladeshi human (`player-bangladeshi.glb`, `player-kurta-blue.glb`, or MPFB2 `pioneer_student_girl.glb`)
+   * with SkeletonUtils.clone + live AnimationMixer (`Idle` / `Walk`) + ground AO contact shadow — ZERO blocky primitive NPCs!
+   */
+  function spawnRealisticHumanGLB({
+    url = './assets/player-kurta-blue.glb?v=v2hd',
+    x = 0, y = 0.16, z = 0, rotY = 0, targetH = 1.72,
+    clipName = 'Idle', timeOffset = 0, kurtaTint = null, parentG = null,
+  }) {
+    const holder = new THREE.Group();
+    holder.position.set(x, y, z);
+    holder.rotation.y = rotY;
+    (parentG || liveG).add(holder);
+
+    // Subtle ground AO contact shadow beneath human shoes
+    const sh = new THREE.Mesh(_contactShadowGeo, _contactShadowMat);
+    sh.scale.set(0.68, 1, 0.68);
+    sh.position.set(0, 0.015, 0);
+    holder.add(sh);
+
+    loadRiggedHumanTemplate(url).then((gltf) => {
+      const inst = SkeletonUtils.clone(gltf.scene);
+      inst.traverse((ch) => {
+        if (!ch.isMesh) return;
+        ch.castShadow = true;
+        ch.receiveShadow = true;
+        ch.frustumCulled = false;
+        const m = ch.material;
+        if (m && kurtaTint) {
+          const mn = ((m.name || '') + ' ' + (ch.name || '')).toLowerCase();
+          const skip = /head|face|skin|hair|brow|lash|eye|mouth|teeth|tongue|shoe|sandal|foot/.test(mn);
+          if (!skip && m.color) {
+            const cm = m.clone();
+            cm.color.multiply(new THREE.Color(kurtaTint));
+            if ('metalness' in cm) cm.metalness = 0.0;
+            if ('roughness' in cm) cm.roughness = Math.max(0.68, cm.roughness ?? 0.74);
+            ch.material = cm;
+          }
+        }
+      });
+
+      let mixer = null;
+      let hipsBone = null;
+      let restHipsX = 0;
+      let restHipsZ = 0;
+      if (gltf.animations && gltf.animations.length > 0) {
+        mixer = new THREE.AnimationMixer(inst);
+        const clip = gltf.animations.find((c) => c.name === clipName)
+          || gltf.animations.find((c) => /walk/i.test(c.name) && clipName === 'Walk')
+          || gltf.animations.find((c) => /idle/i.test(c.name))
+          || gltf.animations[0];
+        if (clip) {
+          const act = mixer.clipAction(clip);
+          act.play();
+          mixer.update(timeOffset);
+        }
+        inst.traverse((o) => {
+          if (o.isBone && !hipsBone && /hips$/i.test(o.name)) hipsBone = o;
+        });
+        if (hipsBone) {
+          restHipsX = hipsBone.position.x;
+          restHipsZ = hipsBone.position.z;
+        }
+        riggedHumanMixers.push({ mixer, hipsBone, restHipsX, restHipsZ });
+      }
+
+      inst.updateMatrixWorld(true);
+      const b3 = new THREE.Box3().setFromObject(inst);
+      const sz = new THREE.Vector3();
+      b3.getSize(sz);
+      const s = targetH / Math.max(sz.y, 0.25);
+      inst.scale.setScalar(s);
+      inst.position.y = -b3.min.y * s;
+      holder.add(inst);
+    }).catch((err) => console.warn('[RealisticHumanGLB] load failed:', url, err));
+
+    return holder;
+  }
+  const animatedSteamPuffs = [];
+  const serviceStations = [];
+  const seats = [];
+  const interiorGroups = [];
+  const shopZones = [];
+  const dynamicProps = [];
+  const interactiveFoliage = [];
+  const debrisPuffs = [];
+  const driftingPetals = [];
+  const flagStrips = [];
+  const skyBirds = [];
+  const swayingBanners = [];
+
+  // Shared Ground Contact AO Disc & Monsoon Wall-Base Dampness/AO Strip Materials
+  const _contactShadowTex = makeContactShadowDiscTex();
+  const _contactShadowGeo = new THREE.PlaneGeometry(1, 1);
+  _contactShadowGeo.rotateX(-Math.PI * 0.5);
+  const _contactShadowMat = new THREE.MeshBasicMaterial({
+    map: _contactShadowTex, transparent: true, depthWrite: false, opacity: 0.72,
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+  });
+  const _wallBaseAOTex = makeWallBaseAOTex();
+  const _wallBaseAOMat = new THREE.MeshBasicMaterial({
+    map: _wallBaseAOTex, transparent: true, depthWrite: false, opacity: 0.78, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+
+  function addWallBaseAOStrip(parentG, width, height, pos, rotY = 0) {
+    const geo = new THREE.PlaneGeometry(width, height);
+    const uv = geo.attributes.uv;
+    const rep = Math.max(1, width / 4.5);
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * rep);
+    const msh = new THREE.Mesh(geo, _wallBaseAOMat);
+    msh.position.set(pos[0], pos[1] + height * 0.5, pos[2]);
+    msh.rotation.y = rotY;
+    parentG.add(msh);
+    return msh;
+  }
+
+  /** Realistic gracefully sagging parabolic catenary overhead electric cable! */
+  function addCatenaryWire(parentG, p0, p1, sag = 0.42, radius = 0.012, mat = ironFenceMat, segs = 7) {
+    let prev = p0;
+    for (let i = 1; i <= segs; i++) {
+      const t = i / segs;
+      const drop = 4.0 * sag * t * (1.0 - t);
+      const cur = [
+        p0[0] + (p1[0] - p0[0]) * t,
+        p0[1] + (p1[1] - p0[1]) * t - drop,
+        p0[2] + (p1[2] - p0[2]) * t,
+      ];
+      rodBetween(parentG, prev, cur, radius, mat, 4);
+      prev = cur;
+    }
+  }
+
+  // Subtle procedural Web Audio Foley feedback when bumping, sliding, or toppling pots/stools/bins/bushes!
+  let _propAudioCtx = null;
+  let _lastFoleyAt = 0;
+  function playPropFoley(kind = 'pot', hard = false) {
+    if (typeof window === 'undefined') return;
+    const now = performance.now();
+    if (now - _lastFoleyAt < (hard ? 85 : 150)) return;
+    _lastFoleyAt = now;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!_propAudioCtx) _propAudioCtx = new AC();
+      if (_propAudioCtx.state === 'suspended') return;
+      const t0 = _propAudioCtx.currentTime;
+      const osc = _propAudioCtx.createOscillator();
+      const gain = _propAudioCtx.createGain();
+      const dur = hard ? 0.22 : 0.10;
+      const baseHz = kind === 'bin' ? (hard ? 260 : 410)
+        : kind === 'pot' ? (hard ? 165 : 240)
+        : kind === 'bush' ? 120
+        : (hard ? 210 : 320);
+      osc.type = kind === 'bin' ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(baseHz, t0);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(45, baseHz * 0.42), t0 + dur);
+      gain.gain.setValueAtTime(hard ? 0.14 : 0.055, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      osc.connect(gain);
+      gain.connect(_propAudioCtx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur);
+    } catch {}
+  }
+
+  const _debrisSoilGeo = new THREE.DodecahedronGeometry(0.036, 0);
+  const _debrisLeafGeo = new THREE.BoxGeometry(0.055, 0.008, 0.032);
+  const _debrisDropGeo = new THREE.SphereGeometry(0.028, 6, 5);
+  const _debrisSoilMat = new THREE.MeshStandardMaterial({ color: 0x3b291a, roughness: 0.96 });
+  const _debrisLeafMat = new THREE.MeshStandardMaterial({ color: 0x2c6b2d, roughness: 0.78 });
+  const _debrisPetalMat = new THREE.MeshStandardMaterial({ color: 0xc82333, roughness: 0.72 });
+  const _debrisWaterMat = new THREE.MeshPhysicalMaterial({ color: 0x67b8de, roughness: 0.08, clearcoat: 0.9, transparent: true, opacity: 0.78 });
+
+  function spawnPropDebris(wx, wy, wz, dirX, dirZ, count = 6, kind = 'pot') {
+    const isWater = kind === 'bucket';
+    const isPlant = kind === 'pot' || kind === true;
+    for (let i = 0; i < count; i++) {
+      let geo = _debrisSoilGeo;
+      let mat = _debrisSoilMat;
+      if (isWater) {
+        geo = _debrisDropGeo;
+        mat = _debrisWaterMat;
+      } else if (isPlant && i % 3 === 1) {
+        geo = _debrisLeafGeo;
+        mat = _debrisLeafMat;
+      } else if (isPlant && i % 4 === 2) {
+        geo = _debrisLeafGeo;
+        mat = _debrisPetalMat;
+      }
+      const msh = new THREE.Mesh(geo, mat);
+      const spread = (i / Math.max(1, count) - 0.5) * 1.5;
+      const spd = (isWater ? 1.15 : 0.72) + (i % 3) * 0.45;
+      msh.position.set(wx + dirX * 0.12, wy + 0.18 + (i % 3) * 0.06, wz + dirZ * 0.12);
+      msh.rotation.set(i * 0.7, i * 1.1, i * 0.4);
+      liveG.add(msh);
+      debrisPuffs.push({
+        mesh: msh,
+        vx: (dirX + (-dirZ) * spread) * spd,
+        vy: (isWater ? 1.45 : 1.15) + (i % 3) * 0.45,
+        vz: (dirZ + dirX * spread) * spd,
+        floorY: wy + (isWater ? 0.012 : 0.024),
+        isWater,
+        age: 0,
+        maxAge: isWater ? 10.0 : 16.0,
+      });
+    }
+    while (debrisPuffs.length > 64) {
+      const old = debrisPuffs.shift();
+      old.mesh.parent?.remove(old.mesh);
+    }
+  }
+
+  /**
+   * Register a Real-World Interactive Rigid-Body Prop (`গাছের টব`, `প্লাস্টিক টুল`, `ডাস্টবিন`, `স্ট্যান্ডি`, `চেয়ার`, `বালতি`):
+   * - Slow walk contact: gently slides aside & rocks/wobbles smoothly back upright (`হালকা লাগলে হালকা সরে যাবে`).
+   * - Hard sprint/run hit (or cumulative heavy shove): topples 87° onto its side, skids, scatters soil/leaves, & can be stood upright with `[E]` (`জোরে লাগলে পড়ে যাবে`)!
+   */
+  function registerDynamicProp({
+    id, group, x, y, z, radius = 0.24, height = 0.75, mass = 1.0,
+    toppleSpeed = 4.25, kind = 'pot', label = 'ফুলের টব', uprightRotY = 0, restSideY = 0.18,
+  }) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, z);
+    liveG.add(pivot);
+
+    const tiltNode = new THREE.Group();
+    pivot.add(tiltNode);
+
+    group.position.set(0, 0, 0);
+    group.rotation.y = uprightRotY;
+    tiltNode.add(group);
+
+    const shadowDisc = new THREE.Mesh(_contactShadowGeo, _contactShadowMat);
+    const shScale = Math.max(0.46, radius * 2.75);
+    shadowDisc.scale.set(shScale, 1, shScale);
+    shadowDisc.position.set(x, y + 0.014, z);
+    liveG.add(shadowDisc);
+
+    const entry = {
+      id: id || `prop_${dynamicProps.length}`,
+      pivot,
+      tiltNode,
+      innerGroup: group,
+      shadowDisc,
+      shScale,
+      x, y, z,
+      origX: x, origY: y, origZ: z,
+      vx: 0, vz: 0,
+      yaw: 0, yawVel: 0,
+      tilt: 0, tiltVel: 0,
+      tiltDirX: 0, tiltDirZ: 1,
+      radius, height, mass,
+      toppleSpeed,
+      kind,
+      label,
+      restSideY,
+      fallen: false,
+      debried: false,
+      lastHitAt: -10,
+      pushAccum: 0,
+    };
+    dynamicProps.push(entry);
+    return entry;
+  }
+
+  function registerInteractiveFoliage(group, x, y, z, radius = 0.78) {
+    interactiveFoliage.push({
+      group, x, y, z, radius,
+      swayX: 0, swayZ: 0, velX: 0, velZ: 0,
+      baseRotX: group.rotation.x, baseRotZ: group.rotation.z,
+    });
+  }
+
+  const handheldConsumable = buildSatrastaHandheldConsumable(bank);
+  root.add(handheldConsumable.holder);
+  const consumeState = {
+    active: false,
+    timer: 0,
+    duration: 6.2,
+    variant: 'singara_tea',
+    label: '',
+  };
+
+  const addCircle = (x, z, r, maxH = 12, minH = -1) => circles.push({ x, z, r, minH, maxH });
+  const addOBB = (cx, cz, width, depth, rotY = 0, maxH = 18, minH = -1) => obbs.push({
+    cx, cz, hx: width * 0.5, hz: depth * 0.5, cos: Math.cos(rotY), sin: Math.sin(rotY), minH, maxH,
+  });
+  const addWalkableSlab = (cx, cz, width, depth, rotY = 0, topY = 0.16) => walkableSlabs.push({
+    cx, cz, hx: width * 0.5, hz: depth * 0.5, cos: Math.cos(rotY), sin: Math.sin(rotY), topY,
+  });
+
+  function registerServiceStation({ id, x, z, y = 0.18, radius = 3.0, items }) {
+    serviceStations.push({ id, x, z, y, radius, selectedIndex: 0, items });
+  }
+
+  function spawnAnimatedSteam(worldX, worldY, worldZ, count = 3, spread = 0.09) {
+    const smMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false });
+    for (let i = 0; i < count; i++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.052 + i * 0.014, 7, 5), smMat);
+      const ox = worldX + (i - (count - 1) * 0.5) * spread;
+      puff.position.set(ox, worldY + i * 0.13, worldZ);
+      liveG.add(puff);
+      animatedSteamPuffs.push({ mesh: puff, baseX: ox, baseY: worldY, baseZ: worldZ, phase: i * 2.1 + (worldX * 0.3) });
+    }
+  }
+
+  function addSpinningFan(lx, ly, lz, parentG) {
+    const fg = new THREE.Group();
+    fg.position.set(lx, ly, lz);
+    parentG.add(fg);
+    cylinder(fg, 0.05, 0.07, 0.05, [0, -0.025, 0], bank.modernWhite, 8);
+    cylinder(fg, 0.02, 0.02, 0.32, [0, -0.18, 0], bank.stainlessChrome, 6);
+    const rotor = new THREE.Group();
+    rotor.position.set(0, -0.34, 0);
+    fg.add(rotor);
+    cylinder(rotor, 0.14, 0.15, 0.07, [0, 0, 0], bank.modernWhite, 10);
+    cylinder(rotor, 0.155, 0.155, 0.02, [0, 0, 0], bank.brass, 10);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.014, 0.11), bank.modernWhite);
+      blade.position.set(Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34);
+      blade.rotation.y = -a;
+      rotor.add(blade);
+    }
+    animatedFans.push(rotor);
+    return rotor;
+  }
+
+  function addSimpleMenuBoard(parentG, title, lines, pos, rotY = 0, w = 2.0, h = 1.05, bg = '#0f3d2e') {
+    const tex = makeMenuBoardTexture(title, lines, bg, '#f8fafc', '#fde047');
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex, emissive: 0xfff8e1, emissiveMap: tex, emissiveIntensity: 0.16, roughness: 0.40,
+    });
+    bank.emissiveList.push({ mat, day: 0.14, night: 0.82 });
+    const grp = new THREE.Group();
+    grp.position.set(pos[0], pos[1], pos[2]);
+    grp.rotation.y = rotY;
+    box(grp, [w + 0.08, h + 0.08, 0.05], [0, 0, -0.01], teakWoodMat);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    face.position.set(0, 0, 0.022);
+    grp.add(face);
+    parentG.add(grp);
+  }
+
+  /**
+   * Recessed Bangladeshi Institutional Window with Teak Frame, Iron Security Grille & Concrete Chhajja Sunshade.
+   * Local coords: placed on wall along local X or Z depending on `rotY`.
+   */
+  function addLocalGrilledWindow(parentG, lx, ly, lz, w = 1.85, h = 1.55, rotY = 0, lit = false) {
+    const wg = new THREE.Group();
+    wg.position.set(lx, ly, lz);
+    wg.rotation.y = rotY;
+    // Concrete sunshade chhajja projecting +Z (outward)
+    box(wg, [w + 0.34, 0.09, 0.50], [0, h * 0.5 + 0.12, 0.22], colonialCreamMat);
+    box(wg, [w + 0.22, 0.08, 0.26], [0, -h * 0.5 - 0.05, 0.08], bank.concrete);
+    // Teak window frame + center mullion
+    box(wg, [w, 0.08, 0.18], [0, h * 0.5 - 0.04, 0], teakWoodMat);
+    box(wg, [w, 0.08, 0.18], [0, -h * 0.5 + 0.04, 0], teakWoodMat);
+    box(wg, [0.08, h, 0.18], [-w * 0.5 + 0.04, 0, 0], teakWoodMat);
+    box(wg, [0.08, h, 0.18], [w * 0.5 - 0.04, 0, 0], teakWoodMat);
+    box(wg, [0.06, h, 0.16], [0, 0, 0], teakWoodMat);
+    // Security iron grille rods
+    for (let gx = -w * 0.36; gx <= w * 0.37; gx += 0.26) {
+      box(wg, [0.022, h - 0.12, 0.022], [gx, 0, 0.03], ironFenceMat);
+    }
+    for (const gy of [-h * 0.25, h * 0.25]) {
+      box(wg, [w - 0.12, 0.022, 0.022], [0, gy, 0.03], ironFenceMat);
+    }
+    box(wg, [w - 0.12, h - 0.12, 0.03], [0, 0, -0.02], lit ? bank.coolWindowLit : bank.glassClearTint, { castShadow: false });
+    parentG.add(wg);
+  }
+
+  /**
+   * Slotted Collegiate Veranda Balustrade (`| | | | |` concrete balusters + terracotta/iron top handrail)
+   */
+  function addSlottedBalustrade(parentG, lx, fy, lz, span, rotY = 0) {
+    const bg = new THREE.Group();
+    bg.position.set(lx, fy, lz);
+    bg.rotation.y = rotY;
+    box(bg, [span, 0.14, 0.22], [0, 0.07, 0], colonialCreamMat);
+    box(bg, [span, 0.14, 0.24], [0, 0.94, 0], porticoBrickMat);
+    box(bg, [span, 0.045, 0.06], [0, 1.08, 0], ironFenceMat);
+    const count = Math.max(3, Math.floor(span / 0.42));
+    for (let i = 0; i < count; i++) {
+      const bx = -span * 0.44 + (i / (count - 1)) * (span * 0.88);
+      box(bg, [0.16, 0.74, 0.16], [bx, 0.50, 0], colonialCreamMat);
+    }
+    parentG.add(bg);
+  }
+
+  /**
+   * Authentic See-Through Bangladeshi College Boundary Fence:
+   * 0.95m Plastered Brick Base Wall + Red-Brick Piers every ~4.2m + Ornate Wrought-Iron Spear Grille!
+   */
+  function addIronGrilleBoundarySpan(x0, z0, x1, z1) {
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.8) return;
+    const mx = (x0 + x1) * 0.5;
+    const mz = (z0 + z1) * 0.5;
+    const yaw = Math.atan2(dx, dz);
+
+    // Lower plastered brick dado wall (0.96m) + terracotta coping
+    addRotBox(staticG, [0.32, 0.94, len], [mx, 0.47, mz], colonialCreamMat, yaw);
+    addRotBox(staticG, [0.38, 0.10, len + 0.04], [mx, 0.98, mz], porticoBrickMat, yaw);
+    // Upper horizontal iron rails (y = 1.18m & y = 2.08m)
+    addRotBox(staticG, [0.05, 0.05, len], [mx, 1.18, mz], ironFenceMat, yaw);
+    addRotBox(staticG, [0.05, 0.05, len], [mx, 2.06, mz], ironFenceMat, yaw);
+
+    // Brick piers every ~4.2m + wrought-iron vertical spear pickets between piers
+    const bays = Math.max(1, Math.round(len / 4.2));
+    for (let b = 0; b <= bays; b++) {
+      const t = b / bays;
+      const px = x0 + dx * t;
+      const pz = z0 + dz * t;
+      addRotBox(staticG, [0.48, 2.28, 0.48], [px, 1.14, pz], porticoBrickMat, yaw);
+      addRotBox(staticG, [0.56, 0.14, 0.56], [px, 2.32, pz], colonialCreamMat, yaw);
+      if (b < bays) {
+        const bars = 9;
+        for (let k = 1; k < bars; k++) {
+          const bt = (b + k / bars) / bays;
+          const bx = x0 + dx * bt;
+          const bz = z0 + dz * bt;
+          cylinder(staticG, 0.016, 0.016, 1.14, [bx, 1.58, bz], ironFenceMat, 5);
+          cylinder(staticG, 0.004, 0.032, 0.10, [bx, 2.18, bz], bank.brass, 4);
+        }
+      }
+    }
+    addOBB(mx, mz, 0.44, len, yaw, 2.5);
+  }
+
+  /**
+   * Real Sculpted 3D Blender Pinnate Coconut Palm (`khulna_coconut_palm.glb`):
+   * Curved ringed trunk + 9 tender coconuts (`ডাব`) + 15 parabolic fronds with 36 individual drooping V-leaflets + GPU wind sway!
+   */
+  function addCoconutPalm(x, z, height = 10.6, leanX = 0.55, leanZ = 0.35) {
+    const rotY = Math.atan2(leanX, leanZ);
+    tripoFoliage.add(KHULNA_COCONUT_PALM_URL, x, 0.04, z, height, rotY, {
+      swayAmp: 0.042,
+      castShadow: true,
+      maxDist: 215,
+    });
+    addCircle(x, z, 0.28, height);
+  }
+
+  function addCampusGlobeLamp(x, z, h = 4.2, yBase = 0.16) {
+    cylinder(staticG, 0.14, 0.20, 0.42, [x, yBase + 0.21, z], ironFenceMat, 8);
+    cylinder(staticG, 0.05, 0.08, h, [x, yBase + h * 0.5 + 0.2, z], ironFenceMat, 8);
+    box(staticG, [0.88, 0.06, 0.07], [x, yBase + h + 0.12, z], ironFenceMat);
+    for (const sx of [-0.38, 0.38]) {
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), bank.lampGlow);
+      globe.position.set(x + sx, yBase + h + 0.26, z);
+      dynamicG.add(globe);
+    }
+    addCircle(x, z, 0.22, h + 0.6);
+  }
+
+  /**
+   * Wrap-around side & rear windows + split AC units on multi-bay commercial buildings
+   * so NO building ever displays a blank grey concrete box from campus or oblique street angles!
+   */
+  const addCommercialSideAndBackDetail = (g, _dg, { w, d, gfH, totalH }) => {
+    const upperFloors = Math.max(1, Math.round((totalH - gfH) / 3.08));
+    for (let fl = 0; fl < upperFloors; fl++) {
+      const wy = gfH + fl * 3.08 + 1.56;
+      // Crisp side-wall window sunshades & sills + split-AC condensers (`buildSatrastaMultiBayBuilding` already places `[0..1]` UV `sWin` & `backWin`!)
+      for (const side of [-1, 1]) {
+        for (const wz of [-d * 0.26, d * 0.26]) {
+          box(g, [0.36, 0.09, 2.15], [side * (w * 0.5 + 0.16), wy + 0.74, wz], colonialCreamMat);
+          box(g, [0.24, 0.07, 2.02], [side * (w * 0.5 + 0.10), wy - 0.74, wz], bank.concrete);
+        }
+        if (fl % 2 === 0) {
+          addSplitAcUnit(g, bank, [side * (w * 0.5 + 0.16), wy - 0.35, 0], side * Math.PI * 0.5);
+        }
+      }
+      for (const wx of [-w * 0.28, 0, w * 0.28]) {
+        box(g, [2.45, 0.09, 0.36], [wx, wy + 0.74, -d * 0.5 - 0.15], colonialCreamMat);
+      }
+    }
+    // Exterior PVC rainwater downspouts, rooftop stair headroom (`চিলেকোঠা`) & ribbed Gazi water tank!
+    cylinder(g, 0.045, 0.045, totalH - 0.2, [w * 0.5 + 0.08, totalH * 0.5, d * 0.38], bank.concrete, 6);
+    box(g, [2.9, 2.25, 2.8], [w * 0.22, totalH + 1.12, -d * 0.16], colonialCreamMat);
+    box(g, [3.2, 0.16, 3.1], [w * 0.22, totalH + 2.30, -d * 0.16], bank.darkConcrete);
+    box(g, [1.45, 0.30, 1.45], [-w * 0.28, totalH + 0.15, -d * 0.22], porticoBrickMat);
+    cylinder(g, 0.68, 0.70, 1.38, [-w * 0.28, totalH + 0.98, -d * 0.22], bank.waterTank, 12);
+    cylinder(g, 0.705, 0.705, 0.14, [-w * 0.28, totalH + 1.05, -d * 0.22], bank.crispWhite, 12);
+    cylinder(g, 0.24, 0.26, 0.16, [-w * 0.28, totalH + 1.72, -d * 0.22], bank.waterTank, 10);
+  };
+
+  // ============================================================================
+  // 1) ROAD NETWORK, KCC HERRINGBONE BRICK FOOTPATHS & SEAMLESS CONNECTIONS
+  // ============================================================================
+  const PITCH_UV_SCALE = 6.4;
+
+  function addSmoothRoadRibbon(pts, width, y = 0.007, customMat = null) {
+    const pos = [], norm = [], uv = [], idx = [];
+    const halfW = width * 0.5;
+    let distAcc = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const [px, pz] = pts[i];
+      if (i > 0) distAcc += Math.hypot(px - pts[i - 1][0], pz - pts[i - 1][1]);
+      let tx = 0, tz = 0;
+      if (i < pts.length - 1) { tx += pts[i + 1][0] - px; tz += pts[i + 1][1] - pz; }
+      if (i > 0) { tx += px - pts[i - 1][0]; tz += pz - pts[i - 1][1]; }
+      const len = Math.hypot(tx, tz) || 1;
+      const nx = (-tz / len) * halfW;
+      const nz = (tx / len) * halfW;
+      const lx = px - nx, lz = pz - nz;
+      const rx = px + nx, rz = pz + nz;
+      pos.push(lx, y, lz, rx, y, rz);
+      norm.push(0, 1, 0, 0, 1, 0);
+      if (customMat) {
+        // Cross-road V [0..1] preserves curb-gutter sandy dust strips along both road edges!
+        uv.push(distAcc / 8.5, 0.0, distAcc / 8.5, 1.0);
+      } else {
+        uv.push(lx / PITCH_UV_SCALE, lz / PITCH_UV_SCALE, rx / PITCH_UV_SCALE, rz / PITCH_UV_SCALE);
+      }
+      if (i < pts.length - 1) {
+        const b = i * 2;
+        idx.push(b, b + 1, b + 3, b, b + 3, b + 2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, customMat || bank.asphalt);
+    mesh.receiveShadow = true;
+    staticG.add(mesh);
+  }
+
+  function addFlatRoadStripe(w, l, cx, y, cz, mat, yaw) {
+    const geo = new THREE.PlaneGeometry(w, l);
+    geo.rotateX(-Math.PI * 0.5);
+    geo.rotateY(yaw);
+    geo.translate(cx, y, cz);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    staticG.add(mesh);
+  }
+
+  function addRoadMarkings(pts, width, { dashedYellow = false, whiteEdges = false, y = 0.011 } = {}) {
+    const halfW = width * 0.5;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, z0] = pts[i];
+      const [x1, z1] = pts[i + 1];
+      const segLen = Math.hypot(x1 - x0, z1 - z0);
+      if (segLen < 1.0) continue;
+      const mx = (x0 + x1) * 0.5;
+      const mz = (z0 + z1) * 0.5;
+      const yaw = Math.atan2(x1 - x0, z1 - z0);
+      if (whiteEdges) {
+        const nx = (z1 - z0) / segLen;
+        const nz = -(x1 - x0) / segLen;
+        for (const s of [-1, 1]) {
+          addFlatRoadStripe(0.11, segLen + 0.04, mx + nx * s * (halfW - 0.34), y, mz + nz * s * (halfW - 0.34), bank.roadLineWhite, yaw);
+        }
+      }
+      if (dashedYellow) {
+        const count = Math.max(1, Math.floor(segLen / 5.2));
+        for (let k = 0; k < count; k++) {
+          const t = (k + 0.5) / count;
+          addFlatRoadStripe(0.12, Math.min(2.3, (segLen / count) * 0.46), x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t, bank.roadLineYellow, yaw);
+        }
+      }
+    }
+  }
+
+  const curbGutterAOMat = new THREE.MeshBasicMaterial({
+    color: 0x05070b, transparent: true, opacity: 0.28, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  });
+
+  function addSidewalkAlongPolyline(pts, halfRoadW, sideSign, {
+    walkWidth = 2.1, curbMat = bank.curbBlackYellow, addGrates = false, skipRangeFn = null,
+  } = {}) {
+    const curbW = 0.24;
+    const totalW = curbW + walkWidth;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, z0] = pts[i];
+      const [x1, z1] = pts[i + 1];
+      const dx = x1 - x0, dz = z1 - z0;
+      const segLen = Math.hypot(dx, dz);
+      if (segLen < 0.6) continue;
+      const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+      if (skipRangeFn && skipRangeFn(mx, mz)) continue;
+      const yaw = Math.atan2(dx, dz);
+      const nx = (dz / segLen) * sideSign;
+      const nz = (-dx / segLen) * sideSign;
+      const cx = mx + nx * (halfRoadW + curbW * 0.5 + walkWidth * 0.5);
+      const cz = mz + nz * (halfRoadW + curbW * 0.5 + walkWidth * 0.5);
+      addRotBox(staticG, [walkWidth, 0.16, segLen + 0.22], [cx, 0.08, cz], bank.footpath, yaw, { castShadow: false, uvScale: 1.55 });
+      const kx = mx + nx * (halfRoadW + curbW * 0.5);
+      const kz = mz + nz * (halfRoadW + curbW * 0.5);
+      addRotBox(staticG, [curbW, 0.18, segLen + 0.20], [kx, 0.09, kz], curbMat, yaw, { castShadow: false, uvScale: 1.9 });
+      // Crisp dark curb-gutter contact AO ribbon grounding curb against dark charcoal-pitch asphalt (zero pale/dusty tint!)
+      const ax = mx + nx * (halfRoadW - 0.16);
+      const az = mz + nz * (halfRoadW - 0.16);
+      const aoPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.36, segLen + 0.16), curbGutterAOMat);
+      aoPlane.rotation.order = 'YXZ';
+      aoPlane.rotation.y = yaw;
+      aoPlane.rotation.x = -Math.PI * 0.5;
+      aoPlane.position.set(ax, 0.0105, az);
+      dynamicG.add(aoPlane);
+      addWalkableSlab(cx + nx * (-curbW * 0.25), cz + nz * (-curbW * 0.25), totalW, segLen + 0.30, yaw, 0.16);
+      if (addGrates && i % 5 === 2) {
+        const gx = mx + nx * (halfRoadW - 0.24);
+        const gz = mz + nz * (halfRoadW - 0.24);
+        addRotBox(staticG, [0.40, 0.018, 0.62], [gx, 0.011, gz], bank.drainGrate, yaw, { castShadow: false });
+      }
+    }
+  }
+
+  function addZebraCrosswalk(cx, cz, yaw, width = 6.2, stripes = 6) {
+    for (let i = 0; i < stripes; i++) {
+      const off = (i - (stripes - 1) * 0.5) * (width / stripes);
+      addFlatRoadStripe(0.42, 2.35, cx + Math.cos(yaw) * off, 0.012, cz - Math.sin(yaw) * off, bank.roadLineWhite, yaw);
+    }
+  }
+
+  // Base urban ground beneath district
+  box(staticG, [292, 0.02, 260], [-115, -0.055, -408], bank.urbanLot, { castShadow: false, uvScale: 16.0 });
+
+  const skipCharRastaSidewalk = (mx, mz) => Math.hypot(mx - CHAR_RASTA_MORE_CENTER.x, mz - CHAR_RASTA_MORE_CENTER.z) < 11.4;
+  const skipHajiSouthCentral = (mx, mz) => Math.hypot(mx - 0.0, mz - (-337.0)) < 11.4;
+
+  // 1a. SOUTH CENTRAL ROAD WEST ([0,-337] -> [-40,-348.9] -> [-61.7,-355.4] -> [-123.7,-375.9] -> [-180.3,-388.5] -> [-244,-387.5])
+  //     Uses the EXACT rich dark charcoal-pitch AAA road asphalt (`bank.asphalt`) matching Royal More & Satrasta More!
+  //     Note: runs East->West (`dx < 0`), so `sideSign = +1` is SOUTH (`nz > 0`), `sideSign = -1` is NORTH (`nz < 0`)!
+  const southCentralWestPts = sampleSpline2D([
+    [0.0, -337.0],
+    [-40.0, -348.9],
+    [-61.7, -355.4],
+    [-123.7, -375.9],
+    [-180.3, -388.5],
+    [-195.0, -389.0],
+    [-244.0, -387.5],
+  ], 58);
+  addSmoothRoadRibbon(southCentralWestPts, 8.6, 0.006);
+  // Crisp Royal/Satrasta-style dashed yellow centerlines & white road edge lines cleanly split outside BOTH 4-way junction boxes!
+  addRoadMarkings(southCentralWestPts.filter(([px]) => px <= -11.4 && px >= -169.5), 8.6, { dashedYellow: true, whiteEdges: true, y: 0.012 });
+  addRoadMarkings(southCentralWestPts.filter(([px]) => px <= -191.5), 8.6, { dashedYellow: true, whiteEdges: true, y: 0.012 });
+
+  // Cast-iron KWASA / KCC utility manhole covers with concrete collar rings flush on dark charcoal-pitch South Central Rd & Babu Khan Rd!
+  const kwasaManholeMat = new THREE.MeshStandardMaterial({ map: makeKwasaManholeTex(), roughness: 0.58, metalness: 0.62 });
+  for (const [mhx, mhz] of [
+    [-136.4, -378.8], [-126.8, -376.2], [-147.6, -381.4], [-34.0, -347.1], [-76.0, -359.8],
+    [0.2, -337.1], [-1.2, -350.0], [14.5, -333.0],
+    [-180.3, -388.5], [-177.4, -406.5], [-180.6, -368.5],
+  ]) {
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.56, 0.010, 20), bank.concrete);
+    collar.position.set(mhx, 0.009, mhz);
+    collar.receiveShadow = true;
+    staticG.add(collar);
+    const mh = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.43, 0.014, 20), kwasaManholeMat);
+    mh.position.set(mhx, 0.012, mhz);
+    mh.receiveShadow = true;
+    dynamicG.add(mh);
+  }
+
+  // Authentic Khulna College-Zone Asphalt Speed Breakers (`স্পিড ব্রেকার`) with crisp warning bars East & West of Pioneer Gate!
+  for (const [sbx, sbz, sbYaw] of [[-122.0, -374.9, 1.35], [-156.8, -383.8, 1.38]]) {
+    const sbG = new THREE.Group();
+    sbG.position.set(sbx, 0.009, sbz);
+    sbG.rotation.y = sbYaw;
+    const bumpGeo = new THREE.CylinderGeometry(0.32, 0.32, 8.2, 10, 1, false, 0, Math.PI);
+    bumpGeo.rotateZ(Math.PI * 0.5);
+    bumpGeo.scale(1, 0.22, 1);
+    const bumpMesh = new THREE.Mesh(bumpGeo, bank.darkConcrete);
+    bumpMesh.receiveShadow = true;
+    sbG.add(bumpMesh);
+    for (let st = -3.4; st <= 3.5; st += 1.15) {
+      box(sbG, [0.46, 0.018, 0.52], [st, 0.068, 0], bank.roadLineWhite, { castShadow: false });
+    }
+    staticG.add(sbG);
+  }
+  // South side (`+1`): leave exact 7.6m curb-cut driveway apron right at Govt. Pioneer Women's College Main Gate (x ≈ -138.1)!
+  addSidewalkAlongPolyline(southCentralWestPts, 4.3, 1, {
+    walkWidth: 1.85, curbMat: bank.curbBlackYellow, addGrates: true,
+    skipRangeFn: (mx, mz) => skipHajiSouthCentral(mx, mz) || skipCharRastaSidewalk(mx, mz) || Math.abs(mx - (-138.1)) < 4.5,
+  });
+  // North side (`-1`): leave clean 5.6m T-junction mouth for Fire Brigade Road (`x ≈ -75.0`)!
+  addSidewalkAlongPolyline(southCentralWestPts, 4.3, -1, {
+    walkWidth: 2.1, curbMat: bank.curbBlackYellow, addGrates: true,
+    skipRangeFn: (mx, mz) => skipHajiSouthCentral(mx, mz) || skipCharRastaSidewalk(mx, mz) || Math.abs(mx - (-75.0)) < 3.4,
+  });
+
+  // Fire Brigade Road (`ফায়ার ব্রিগেড রোড`) T-Junction branching North from S Central Rd at x = -75.0 (`step_8.png` & `07_choice_cosmetics_t_jnc.jpg`!)
+  {
+    const fbPts = sampleSpline2D([[-75.0, -359.5], [-74.4, -384.0], [-73.8, -412.5]], 12);
+    addSmoothRoadRibbon(fbPts, 4.8, 0.0055);
+    addSidewalkAlongPolyline(fbPts, 2.4, 1, { walkWidth: 1.15, curbMat: bank.curbBlackYellow, skipRangeFn: (_mx, mz) => mz > -367.5 });
+    addSidewalkAlongPolyline(fbPts, 2.4, -1, { walkWidth: 1.15, curbMat: bank.curbBlackYellow, skipRangeFn: (_mx, mz) => mz > -367.5 });
+  }
+
+  // 1b. BABU KHAN ROAD (South [-188,-286] -> S Central × Babu Khan (-180.3,-388.5) -> Commerce College Gate (-173,-456.5) -> Upper Jessore [-165,-515])
+  // Runs South->North (`dz < 0`), so `sideSign = +1` is WEST, `sideSign = -1` is EAST (Commerce College Gate side)!
+  const babuKhanPts = sampleSpline2D([
+    [-188.0, -286.0],
+    [-184.1, -308.9],
+    [-182.0, -352.0],
+    [-180.3, -388.5],
+    [-177.9, -411.8],
+    [-174.8, -441.8],
+    [-171.4, -469.8],
+    [-166.9, -502.3],
+    [-165.0, -515.0],
+  ], 56);
+  addSmoothRoadRibbon(babuKhanPts, 8.8, 0.007);
+  addRoadMarkings(babuKhanPts.filter(([, pz]) => pz >= -377.5), 8.8, { dashedYellow: true, whiteEdges: true, y: 0.012 });
+  addRoadMarkings(babuKhanPts.filter(([, pz]) => pz <= -399.5), 8.8, { dashedYellow: true, whiteEdges: true, y: 0.012 });
+  addSidewalkAlongPolyline(babuKhanPts, 4.4, 1, {
+    walkWidth: 2.1, curbMat: bank.curbBlackYellow, addGrates: true,
+    skipRangeFn: (mx, mz) => skipCharRastaSidewalk(mx, mz) || mz < -507.0,
+  });
+  addSidewalkAlongPolyline(babuKhanPts, 4.4, -1, {
+    walkWidth: 2.1, curbMat: bank.curbBlackYellow, addGrates: true,
+    skipRangeFn: (mx, mz) => skipCharRastaSidewalk(mx, mz) || Math.abs(mz - (-456.5)) < 5.6 || mz < -507.0,
+  });
+
+  // 1c. HAJI MOHSIN ROAD NORTH EXTENSION ([0,-337] -> smooth S-curve -> [-16.8,-516.5] onto Upper Jessore Rd & Circuit House Maidan!)
+  const hajiNorthPts = sampleSpline2D([
+    [0.0, -337.0],
+    [-0.8, -415.0],
+    [-7.5, -462.0],
+    [-16.8, -488.0],
+    [-16.8, -516.5],
+  ], 32);
+  addSmoothRoadRibbon(hajiNorthPts, 7.6, 0.006);
+  addRoadMarkings(hajiNorthPts.filter(([, pz]) => pz <= -348.2), 7.6, { dashedYellow: true, whiteEdges: true, y: 0.012 });
+  addSidewalkAlongPolyline(hajiNorthPts, 3.8, 1, {
+    walkWidth: 1.75, curbMat: bank.curbBlackYellow, addGrates: true,
+    skipRangeFn: (_mx, mz) => mz > -348.5 || mz < -484.0,
+  });
+  addSidewalkAlongPolyline(hajiNorthPts, 3.8, -1, {
+    walkWidth: 1.75, curbMat: bank.curbBlackYellow, addGrates: true,
+    skipRangeFn: (_mx, mz) => mz > -348.5 || mz < -484.0,
+  });
+
+  // 1d. REAL 1:1 OPEN 4-WAY INTERSECTION: SOUTH CENTRAL RD × BABU KHAN RD (পাইওনিয়ার ও কমার্স কলেজ মোড়)
+  //     Verified from May 2024 Google Street View (`3 S Central Rd × 53 Babu Khan Rd`):
+  //     100% OPEN asphalt crossroad — ZERO fake clock-tower rotary, ZERO KMP box, ZERO highway gantry!
+  const CRX = CHAR_RASTA_MORE_CENTER.x;
+  const CRZ = CHAR_RASTA_MORE_CENTER.z;
+  const crDiscGeo = new THREE.CircleGeometry(10.8, 48);
+  crDiscGeo.rotateX(-Math.PI * 0.5);
+  crDiscGeo.translate(CRX, 0.0085, CRZ);
+  applyWorldPlanarUV(crDiscGeo, PITCH_UV_SCALE);
+  const crDiscMesh = new THREE.Mesh(crDiscGeo, bank.asphalt);
+  crDiscMesh.receiveShadow = true;
+  staticG.add(crDiscMesh);
+
+  // Snug 4-corner KCC brick-tile sidewalk aprons framing the tight urban crossroad cleanly (zero protruding pucks!)
+  for (const [apX, apZ, apW, apD, apYaw] of [
+    [CRX + 9.4, CRZ - 9.4, 8.6, 8.4, -0.18],   // NE (Sage-Green Corner Bldg)
+    [CRX + 9.2, CRZ + 9.2, 8.6, 8.4, 0.18],    // SE (Pioneer Women's College rounded wall)
+    [CRX - 9.4, CRZ - 9.4, 8.6, 8.4, 0.12],    // NW (Govt. Shishu Paribar Girls)
+    [CRX - 9.4, CRZ + 9.2, 8.6, 8.4, -0.12],   // SW (Colorbox Cosmetics & shop row)
+  ]) {
+    addRotBox(staticG, [apW, 0.16, apD], [apX, 0.08, apZ], bank.footpath, apYaw, { castShadow: false, uvScale: 1.55 });
+    addWalkableSlab(apX, apZ, apW, apD, apYaw, 0.16);
+  }
+
+  // Crisp 4-way zebra crosswalks & Khulna white thermoplastic stop-lines framing the open intersection (`bank.roadLineWhite` on rich dark charcoal pitch!)
+  addZebraCrosswalk(CRX + 9.6, CRZ - 2.1, Math.PI * 0.5 - 0.22, 6.2);
+  addZebraCrosswalk(CRX - 9.6, CRZ - 0.1, -Math.PI * 0.5, 6.2);
+  addZebraCrosswalk(CRX - 0.8, CRZ - 9.6, 0.08, 6.2);
+  addZebraCrosswalk(CRX + 0.6, CRZ + 9.6, Math.PI + 0.08, 6.2);
+  addZebraCrosswalk(-173.0, -456.5, 0.08, 7.2);
+  addZebraCrosswalk(-16.8, -511.5, 0.0, 5.8);
+  const bkStopBarMat = new THREE.MeshStandardMaterial({ color: 0xe6e4dc, roughness: 0.72 });
+  for (const [sx, sz, syaw, sw] of [
+    [CRX + 12.0, CRZ - 2.6, Math.PI * 0.5 - 0.22, 4.2],
+    [CRX - 12.0, CRZ - 0.1, -Math.PI * 0.5, 4.2],
+    [CRX - 0.6, CRZ - 12.0, 0.08, 4.2],
+    [CRX + 0.8, CRZ + 12.0, Math.PI + 0.08, 4.2],
+  ]) {
+    addRotBox(staticG, [sw, 0.012, 0.30], [sx, 0.011, sz], bkStopBarMat, syaw, { castShadow: false });
+  }
+
+  // Authentic Khulna 4-Corner Concrete Utility Poles + Poster Wraps + WZPDCL Meter Boxes + Double Coiled ISP Cables + Service Drop-Wires + Curb Grates!
+  {
+    const cornerPoles = [
+      { id: 'NE', x: CRX + 6.9, z: CRZ - 6.3, yaw: -0.22 },
+      { id: 'SE', x: CRX + 6.6, z: CRZ + 6.3, yaw: 0.22 },
+      { id: 'NW', x: CRX - 6.3, z: CRZ - 6.4, yaw: 0.12 },
+      { id: 'SW', x: CRX - 6.5, z: CRZ + 6.0, yaw: -0.12 },
+    ];
+    const cableMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.72, metalness: 0.15 });
+    const bkPolePosterMat = new THREE.MeshStandardMaterial({ map: makePolePosterWrapTex(4092), roughness: 0.84, metalness: 0.04 });
+    const bkGrateMat = new THREE.MeshStandardMaterial({ color: 0x2a313a, roughness: 0.64, metalness: 0.58 });
+    for (let i = 0; i < cornerPoles.length; i++) {
+      const cp = cornerPoles[i];
+      cylinder(staticG, 0.105, 0.145, 9.0, [cp.x, 4.5, cp.z], bank.darkConcrete, 8);
+      // Real Khulna layered tuition/coaching poster wrap around lower 2.35m of concrete pole (`step_86` & `step_92_shot_2`!)
+      cylinder(dynamicG, 0.148, 0.156, 2.35, [cp.x, 1.32, cp.z], bkPolePosterMat, 10);
+      // Weathered WZPDCL / KCC galvanized junction meter box strapped to pole
+      addRotBox(staticG, [0.34, 0.46, 0.24], [cp.x + (i < 2 ? -0.18 : 0.18), 2.75, cp.z], bank.concrete, cp.yaw);
+      // Signature dense double coiled black telecom/ISP cable nest wrapped below cross-arms
+      for (const [cy, cr, rt] of [[5.85, 0.26, 0.070], [5.45, 0.22, 0.055]]) {
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(cr, rt, 6, 12), cableMat);
+        coil.position.set(cp.x, cy, cp.z);
+        coil.rotation.y = i * 1.1 + cy;
+        staticG.add(coil);
+      }
+      // Steel crossarm + ceramic insulator pins at top
+      addRotBox(staticG, [1.25, 0.07, 0.08], [cp.x, 8.25, cp.z], ironFenceMat, cp.yaw);
+      addRotBox(staticG, [1.15, 0.06, 0.07], [cp.x, 7.45, cp.z], ironFenceMat, cp.yaw);
+      // Curved streetlight arm pointing into the open crossroad
+      const inDx = (CRX - cp.x) * 0.22;
+      const inDz = (CRZ - cp.z) * 0.22;
+      rodBetween(staticG, [cp.x, 8.45, cp.z], [cp.x + inDx, 8.85, cp.z + inDz], 0.032, ironFenceMat, 6);
+      box(dynamicG, [0.22, 0.08, 0.42], [cp.x + inDx, 8.80, cp.z + inDz], bank.lampGlow, { castShadow: false });
+      addWarmLightSpill(dynamicG, cp.x + inDx, 0.012, cp.z + inDz, 6.8, 6.8, 0, 0.06, 0.48);
+      addCircle(cp.x, cp.z, 0.22, 9.0);
+    }
+    // Cast-iron stormwater curb grates (`নর্দমার লোহার জালি`) flush beside NE/NW/SW Babu Khan More gutters
+    for (const [gx, gz, gyaw] of [
+      [CRX + 5.1, CRZ - 8.2, 0.08],
+      [CRX - 5.1, CRZ - 8.4, 0.08],
+      [CRX - 7.8, CRZ + 4.3, 0.0],
+    ]) {
+      addRotBox(staticG, [0.58, 0.016, 0.92], [gx, 0.010, gz], bkGrateMat, gyaw, { castShadow: false });
+      for (let sl = -0.34; sl <= 0.34; sl += 0.11) {
+        addRotBox(staticG, [0.46, 0.020, 0.035], [gx, 0.013, gz + sl], cableMat, gyaw, { castShadow: false });
+      }
+    }
+
+    // Sagging catenary power & cable wire bundles spanning across the open crossroad (`step_86_shot_1.png` signature look!)
+    const addSaggingWire = (ax, ay, az, bx, by, bz, sag = 0.55) => {
+      const midX = (ax + bx) * 0.5;
+      const midZ = (az + bz) * 0.5;
+      const midY = (ay + by) * 0.5 - sag;
+      const segs = 6;
+      let px0 = ax, py0 = ay, pz0 = az;
+      for (let s = 1; s <= segs; s++) {
+        const t = s / segs;
+        const omt = 1 - t;
+        const nx = omt * omt * ax + 2 * omt * t * midX + t * t * bx;
+        const ny = omt * omt * ay + 2 * omt * t * midY + t * t * by;
+        const nz = omt * omt * az + 2 * omt * t * midZ + t * t * bz;
+        rodBetween(staticG, [px0, py0, pz0], [nx, ny, nz], 0.014, cableMat, 4);
+        px0 = nx; py0 = ny; pz0 = nz;
+      }
+    };
+    const [neP, seP, nwP, swP] = cornerPoles;
+    for (const [hOff, sag] of [[8.25, 0.48], [7.88, 0.62], [7.42, 0.78]]) {
+      addSaggingWire(neP.x, hOff, neP.z, nwP.x, hOff, nwP.z, sag);
+      addSaggingWire(seP.x, hOff, seP.z, swP.x, hOff, swP.z, sag);
+      addSaggingWire(neP.x, hOff, neP.z, seP.x, hOff, seP.z, sag);
+      addSaggingWire(nwP.x, hOff, nwP.z, swP.x, hOff, swP.z, sag);
+    }
+    addSaggingWire(neP.x, 7.65, neP.z, swP.x, 7.65, swP.z, 0.85);
+    // Authentic Khulna diagonal overhead service drop-wires into all 4 corner shop/compound roofs!
+    addSaggingWire(neP.x, 7.18, neP.z, -170.4, 4.15, -396.5, 0.26);
+    addSaggingWire(seP.x, 7.18, seP.z, -172.2, 3.45, -379.2, 0.24);
+    addSaggingWire(nwP.x, 7.18, nwP.z, -191.2, 4.25, -398.5, 0.28);
+    addSaggingWire(swP.x, 7.18, swP.z, -190.2, 3.95, -380.2, 0.26);
+
+    // NW Corner: Own slim steel post for `P - পার্কিং নিষেধ` + cleanly spaced `স্বপ্ন · ৬৯৯/-` & `BCS অদিতি` banners (`step_86` & `step_94_shot_3`!)
+    cylinder(staticG, 0.032, 0.036, 2.55, [nwP.x - 1.45, 1.28, nwP.z - 0.10], bank.stainlessChrome, 6);
+    addSignBox(dynamicG, bank, {
+      title: '⊘ P · পার্কিং নিষেধ', subtitle: 'NO PARKING · KMP',
+      bg: '#f8fafc', fg: '#b91c1c', accent: '#1d4ed8', width: 220, height: 260, align: 'center',
+    }, [nwP.x - 1.45, 2.52, nwP.z + 0.04], 0.15, 0.56, 0.68);
+    const nwBnr1 = addSignBox(dynamicG, bank, {
+      title: 'স্বপ্ন · গরুর মাংস ৬৯৯/-', subtitle: 'তাজা বাজার · সাউথ সেন্ট্রাল রোড আউটলেট',
+      bg: '#facc15', fg: '#991b1b', accent: '#0f172a', width: 420, height: 140, align: 'center',
+    }, [nwP.x - 0.85, 4.35, nwP.z - 0.65], Math.PI * 0.24, 2.35, 0.80);
+    const nwBnr2 = addSignBox(dynamicG, bank, {
+      title: 'BCS অদিতি · ভর্তি চলছে', subtitle: '৪৭তম বিসিএস ও ব্যাংক জব কোচিং · খুলনা',
+      bg: '#dcfce7', fg: '#14532d', accent: '#dc2626', width: 420, height: 110, align: 'center',
+    }, [nwP.x - 0.85, 3.60, nwP.z - 0.65], Math.PI * 0.24, 2.35, 0.54);
+    if (nwBnr1) swayingBanners.push({ mesh: nwBnr1, baseRx: 0, phase: 0.7 });
+    if (nwBnr2) swayingBanners.push({ mesh: nwBnr2, baseRx: 0, phase: 1.9 });
+
+    // NE Corner Pole: Realistic compact KCC directional street-name plate (accurate road names — NO fake highway gantry!)
+    addSignBox(dynamicG, bank, {
+      title: 'সাউথ সেন্ট্রাল রোড × বাবু খান রোড',
+      subtitle: '↑ কমার্স কলেজ · → পাইওনিয়ার মহিলা কলেজ · ← করোনেশন স্কুল',
+      bg: '#0c4a6e', fg: '#ffffff', accent: '#fde047', width: 520, height: 132, align: 'center',
+    }, [neP.x - 0.35, 3.65, neP.z + 0.35], -0.45, 2.15, 0.56);
+
+    // SE Corner Pole: Yellow `স্বপ্ন` hanging street banners right beside Pioneer College rounded wall (`step_94_shot_1`!)
+    const seBnr = addSignBox(dynamicG, bank, {
+      title: 'স্বপ্ন · সয়াবিন ও চাল অফার', subtitle: 'সাউথ সেন্ট্রাল রোড · খুলনা',
+      bg: '#fde047', fg: '#7f1d1d', accent: '#1e3a8a', width: 320, height: 120, align: 'center',
+    }, [seP.x + 0.4, 3.62, seP.z - 0.45], -Math.PI * 0.55, 1.55, 0.62);
+    if (seBnr) swayingBanners.push({ mesh: seBnr, baseRx: 0, phase: 2.6 });
+  }
+
+  // Roadside Solar Streetlamps & Concrete Utility Poles cleanly behind curbs (zero poles on road asphalt!)
+  const lampSpots = [
+    [-82.8, -367.4, -0.275], [-102, -375.8, -0.275], [-146, -387.0, -0.275], [-214, -394.0, 0.0],
+    [-187.4, -342.5, 0.06], [-170.2, -432.5, 0.09], [-164.6, -478.5, 0.09], [-5.5, -382, 0.0], [-13.2, -458, 0.22],
+  ];
+  for (const [lx, lz, lyaw] of lampSpots) {
+    addSolarMedianStreetlamp(staticG, dynamicG, bank, lx, lz, lyaw);
+    addCircle(lx, lz, 0.24, 9.5);
+  }
+  const poleSpots = [
+    [-58, -346.4, -0.275], [-96, -358.8, -0.275], [-156, -377.4, -0.275], [-210, -381.0, 0.0],
+    [-190.5, -348, 0.06], [-182.8, -438, 0.09], [-178.8, -482, 0.09], [3.8, -390, 0.0], [2.8, -464, 0.0],
+  ];
+  for (let i = 0; i < poleSpots.length; i++) {
+    const [px, pz, pyaw] = poleSpots[i];
+    cylinder(staticG, 0.10, 0.14, 8.6, [px, 4.3, pz], bank.darkConcrete, 8);
+    addCircle(px, pz, 0.20, 8.6);
+    decorateCorridorPole(dynamicG, px, pz, pyaw, 2100 + i);
+  }
+
+  // ============================================================================
+  // HELPER: WALK-IN CORNER STOREFRONT / CAFE / PAVILION (WARM INTERIOR + WINDOWS)
+  // ============================================================================
+  function buildWalkableShop({
+    name, zoneLabel, cx, cz, rotY = 0, w, d, h = 4.05, upperFloors = 2,
+    wallMat = bank.crispWhite, intWallMat = warmInteriorMat, dadoMat = classDadoMat,
+    accentMat = bank.emeraldWall, floorMat = tileFloorMat,
+    tinAwning = false, doorWidth = 3.8, signTitle, signSub, signBg = '#143829', signAccent = '#fde047',
+    upperSign = null, buildInterior,
+  }) {
+    const hw = w * 0.5, hd = d * 0.5;
+    const cosR = Math.cos(rotY), sinR = Math.sin(rotY);
+    const toWorld = (lx, lz) => ({ x: cx + lx * cosR + lz * sinR, z: cz - lx * sinR + lz * cosR });
+
+    const shopS = new THREE.Group();
+    shopS.position.set(cx, 0, cz);
+    shopS.rotation.y = rotY;
+    staticG.add(shopS);
+
+    const shopD = new THREE.Group();
+    shopD.position.set(cx, 0, cz);
+    shopD.rotation.y = rotY;
+    dynamicG.add(shopD);
+
+    box(shopS, [w, 0.18, d], [0, 0.09, 0], floorMat, { uvScale: 1.8 });
+    box(shopS, [w + 1.4, 0.16, 3.0], [0, 0.08, hd + 1.4], bank.footpath, { castShadow: false, uvScale: 1.55 });
+    box(shopS, [doorWidth + 0.6, 0.08, 0.52], [0, 0.13, hd + 0.24], bank.marbleWhite, { uvScale: 1.2 });
+    const wc = toWorld(0, 0.7);
+    addWalkableSlab(wc.x, wc.z, w + 1.4, d + 3.4, rotY, 0.18);
+
+    // Exterior shell + warm interior plaster lining + wainscoting dado (zero ugly grey interior streaks!)
+    box(shopS, [w, h, 0.26], [0, h * 0.5 + 0.18, -hd + 0.13], wallMat);
+    box(shopS, [w - 0.56, h - 0.1, 0.04], [0, h * 0.5 + 0.18, -hd + 0.28], intWallMat);
+    const bw = toWorld(0, -hd + 0.14);
+    addOBB(bw.x, bw.z, w, 0.34, rotY, h + 1);
+
+    for (const side of [-1, 1]) {
+      box(shopS, [0.26, h, d], [side * (hw - 0.13), h * 0.5 + 0.18, 0], wallMat);
+      box(shopS, [0.04, h - 0.1, d - 0.5], [side * (hw - 0.28), h * 0.5 + 0.18, 0], intWallMat);
+      box(shopS, [0.06, 1.12, d - 0.5], [side * (hw - 0.30), 0.74, 0], dadoMat);
+      const sw = toWorld(side * (hw - 0.14), 0);
+      addOBB(sw.x, sw.z, 0.34, d, rotY, h + 1);
+    }
+
+    const sideFrontW = Math.max(0.8, (w - doorWidth) * 0.5);
+    for (const side of [-1, 1]) {
+      const fx = side * (doorWidth * 0.5 + sideFrontW * 0.5);
+      box(shopS, [sideFrontW, 1.0, 0.24], [fx, 0.68, hd - 0.12], porticoBrickMat);
+      box(shopS, [sideFrontW, h - 1.0, 0.16], [fx, 1.18 + (h - 1.0) * 0.5, hd - 0.12], bank.shopClearGlass);
+      const fw = toWorld(fx, hd - 0.12);
+      addOBB(fw.x, fw.z, sideFrontW, 0.30, rotY, h + 1);
+    }
+    box(shopS, [doorWidth + 0.4, 0.92, 0.28], [0, h - 0.26, hd - 0.14], accentMat);
+
+    box(shopS, [w, 0.22, d], [0, h + 0.28, 0], bank.ceilingBright);
+    if (tinAwning) {
+      const awn = box(shopS, [w + 0.8, 0.08, 1.85], [0, 3.28, hd + 0.88], bank.corrugatedTin, { uvScale: 1.6 });
+      awn.rotation.x = 0.16;
+    } else {
+      box(shopS, [w + 0.4, 0.12, 1.55], [0, 3.35, hd + 0.72], accentMat);
+    }
+    addSignBox(shopD, bank, {
+      title: signTitle, subtitle: signSub, bg: signBg, fg: '#ffffff', accent: signAccent, width: 680, height: 160,
+    }, [0, 3.90, hd + 0.16], 0, Math.min(w - 0.4, 10.2), 1.12);
+    // Warm golden entrance sidewalk spill, festive bunting & wall-base contact AO strips!
+    addWarmLightSpill(shopD, 0, 0.165, hd + 1.55, Math.min(w + 0.4, 8.6), 3.4, 0, 0.14, 0.56);
+    addShopBunting(shopD, [-hw + 0.45, 3.16, hd + 0.42], [hw - 0.45, 3.16, hd + 0.42], 0.20, Math.max(8, Math.round(w)));
+    addWallBaseAOStrip(shopD, w + 0.2, 0.44, [0, 0.16, hd + 0.04], 0);
+    addWallBaseAOStrip(shopD, d + 0.2, 0.44, [-hw - 0.04, 0.16, 0], -Math.PI * 0.5);
+    addWallBaseAOStrip(shopD, d + 0.2, 0.44, [hw + 0.04, 0.16, 0], Math.PI * 0.5);
+
+    const totalH = h + 0.36 + upperFloors * 3.1;
+    if (upperFloors > 0) {
+      const uh = upperFloors * 3.1;
+      const uy = h + 0.36 + uh * 0.5;
+      box(shopS, [w - 0.10, uh, d - 0.14], [0, uy, -0.04], wallMat);
+      box(shopS, [w + 0.26, 0.52, d + 0.26], [0, totalH + 0.22, -0.04], porticoBrickMat);
+      const nFrontWin = Math.max(2, Math.min(4, Math.floor((w - 1.4) / 2.6)));
+      const winSpan = (w - 2.4) / Math.max(1, nFrontWin - 1);
+      for (let fl = 0; fl < upperFloors; fl++) {
+        const floorBaseY = h + 0.36 + fl * 3.1;
+        const wy = floorBaseY + 1.56;
+        // Crisp horizontal architectural slab cornice band between floors
+        box(shopS, [w + 0.12, 0.16, d + 0.16], [0, floorBaseY + 0.06, 0.02], colonialCreamMat);
+        // Individual framed Bangladeshi grilled windows + chajja sunshades (replaces flat dark band!)
+        for (let wi = 0; wi < nFrontWin; wi++) {
+          const wx = nFrontWin === 1 ? 0 : (-w * 0.5 + 1.2 + wi * winSpan);
+          addLocalGrilledWindow(shopS, wx, wy, hd - 0.06, 1.72, 1.38, 0, (fl + wi) % 2 === 0);
+        }
+        // Compact iron railing guard bar across front facade ledge
+        box(shopS, [w - 0.9, 0.045, 0.045], [0, floorBaseY + 0.86, hd + 0.12], ironFenceMat);
+        // Side-wall framed grilled windows on BOTH gables (zero blank side walls!)
+        for (const side of [-1, 1]) {
+          addLocalGrilledWindow(shopS, side * (hw - 0.06), wy, -d * 0.18, 1.68, 1.32, side * Math.PI * 0.5, fl % 2 === 1);
+          addLocalGrilledWindow(shopS, side * (hw - 0.06), wy, d * 0.20, 1.68, 1.32, side * Math.PI * 0.5, fl % 2 === 0);
+        }
+        addSplitAcUnit(shopS, bank, [-hw + 1.15, wy - 0.55, hd + 0.10], 0);
+      }
+      // Rooftop black Gazi/RFL water tank on brick plinth
+      box(shopS, [1.35, 0.30, 1.35], [hw * 0.35, totalH + 0.56, -hd * 0.25], porticoBrickMat);
+      cylinder(shopS, 0.60, 0.62, 1.24, [hw * 0.35, totalH + 1.30, -hd * 0.25], bank.waterTank, 10);
+      if (upperSign) {
+        addSignBox(shopD, bank, {
+          title: upperSign.title, subtitle: upperSign.sub || '', bg: upperSign.bg || '#1e3a8a', accent: '#fde047', width: 620, height: 150,
+        }, [0, h + 1.95, hd + 0.16], 0, Math.min(w - 1.2, 8.8), 1.25);
+      }
+    }
+
+    const intG = new THREE.Group();
+    intG.position.set(cx, 0, cz);
+    intG.rotation.y = rotY;
+    root.add(intG);
+    interiorGroups.push({ group: intG, cx, cz, maxDistSq: 88 * 88 });
+
+    const staticIntG = new THREE.Group();
+    intG.add(staticIntG);
+
+    addSpinningFan(-w * 0.24, h + 0.16, 0.2, intG);
+    addSpinningFan(w * 0.24, h + 0.16, 0.2, intG);
+    // Warm interior ceiling lamp illuminating shop shelves & doorway for day/night street invitingness
+    const shopPt = new THREE.PointLight(0xffdfb0, 0.85, 9.5, 1.7);
+    shopPt.position.set(0, h - 0.45, 0.5);
+    intG.add(shopPt);
+    for (const lx of [-w * 0.28, w * 0.28]) {
+      box(staticIntG, [1.35, 0.045, 0.14], [lx, h + 0.16, 0.2], bank.lampGlow, { castShadow: false });
+    }
+    addPottedLeafyPalm(shopD, bank, -doorWidth * 0.5 - 0.45, 0.16, hd + 0.55);
+    addPottedLeafyPalm(shopD, bank, doorWidth * 0.5 + 0.45, 0.16, hd + 0.55);
+
+    shopZones.push({
+      label: zoneLabel || name,
+      cx, cz, hx: hw + 0.8, hz: hd + 1.2, cos: cosR, sin: sinR, minY: -0.5, maxY: h + 1.2,
+    });
+
+    buildInterior?.({ intG: staticIntG, liveIntG: intG, shopS, shopD, toWorld, rotY, hw, hd, floorY: 0.18, h });
+    mergeStaticMeshes(staticIntG);
+  }
+
+  // ============================================================================
+  // 2) REAL 1:1 SOUTH CENTRAL RD × BABU KHAN RD INTERSECTION 4 CORNERS (MAY 2024 STREET VIEW)
+  //    - NE Corner: 2-Story Weathered Sage-Green & Red-Brick Jaali Corner Building + `আল আমিন স্টোর`
+  //                 + East Ornate Bronze Gate/Slat Connector + Walk-in `অনিয়া বুক সেন্টার ও কমার্স বুক ডিপো`
+  //    - SE Corner: Pioneer Women's College Rounded Grey-Terracotta Wall + Leaning Rain Tree
+  //                 + Walk-in `ভাই ভাই চা ও বেকারী` + 4-Story Modern Slate-Blue `Regal` Building
+  //    - NW Corner: `সরকারি শিশু পরিবার বালিকা (উত্তর), খুলনা` (Orange-Pilaster Mural Wall + Dark-Green Gate
+  //                 + 2-Story Red-White Heritage Pediment Building + 5-Story Red-White Striped Dormitory)
+  //    - SW Corner: `COLORBOX COSMETICS` (Black Board + Teal Shutter) + White-Shuttered Shop Row
+  //                 + Weathered 2-Story Brick Building + Walk-in `CHEF DE DOLCE` Cafe
+  // ============================================================================
+  const jncPlasterGreyMat = new THREE.MeshStandardMaterial({ color: 0xa2a8ae, roughness: 0.88, metalness: 0.02 });
+  const jncTerracottaMat = new THREE.MeshStandardMaterial({ color: 0xa84c35, roughness: 0.84, metalness: 0.02 });
+  const jncSageGreenMat = new THREE.MeshStandardMaterial({ color: 0xa7bca3, roughness: 0.86, metalness: 0.02 });
+  const jncDarkMossMat = new THREE.MeshStandardMaterial({ color: 0x677562, roughness: 0.90, metalness: 0.02 });
+  const jncBrightGrilleMat = new THREE.MeshStandardMaterial({ color: 0x389c5c, roughness: 0.48, metalness: 0.18 });
+  const jncOrangePilasterMat = new THREE.MeshStandardMaterial({ color: 0xd95f2b, roughness: 0.80, metalness: 0.02 });
+  const jncBottleGreenGateMat = new THREE.MeshStandardMaterial({ color: 0x155730, roughness: 0.44, metalness: 0.30 });
+  const jncHeritageRedMat = new THREE.MeshStandardMaterial({ color: 0xb53c2e, roughness: 0.82, metalness: 0.02 });
+  const jncYellowAnnexMat = new THREE.MeshStandardMaterial({ color: 0xe3cf88, roughness: 0.86, metalness: 0.02 });
+  const jncBronzeGateMat = new THREE.MeshStandardMaterial({ color: 0x57402d, roughness: 0.48, metalness: 0.52 });
+  const jncSlateBlueMat = new THREE.MeshStandardMaterial({ color: 0x627c96, roughness: 0.72, metalness: 0.08 });
+  const jncDarkRecessMat = new THREE.MeshStandardMaterial({ color: 0x3b453e, roughness: 0.94 });
+  const jncBrickJaaliMat = new THREE.MeshStandardMaterial({ map: makeConcreteJaliWallTex(), color: 0xd16c4d, roughness: 0.84 });
+
+  const creamShutterMat = new THREE.MeshStandardMaterial({ map: makeCorrugatedShutterTex('#e5dfd2', '#b0a896', 1), roughness: 0.62, metalness: 0.16 });
+  const orangeShutterMat = new THREE.MeshStandardMaterial({ map: makeCorrugatedShutterTex('#e25c39', '#a5371c', 2), roughness: 0.56, metalness: 0.16 });
+  const tealShutterMat = new THREE.MeshStandardMaterial({ map: makeCorrugatedShutterTex('#36b6a7', '#1d756b', 3), roughness: 0.56, metalness: 0.16 });
+  const whiteShutterMat = new THREE.MeshStandardMaterial({ map: makeCorrugatedShutterTex('#edf0f4', '#b4bcc6', 4), roughness: 0.58, metalness: 0.14 });
+
+  // ----------------------------------------------------------------------------
+  // 2a. NE CORNER (`step_92_shot_2`, `step_90_shot_1`, `step_103_shot_2`, `step_103_shot_3`):
+  //     Iconic 2-Story Weathered Sage-Green & Red-Brick Jaali Corner Building + `আল আমিন স্টোর`
+  //     + East Ornate Bronze Gate/Slat Connector + Walk-in `অনিয়া বুক সেন্টার ও কমার্স বুক ডিপো`
+  // ----------------------------------------------------------------------------
+  {
+    const cxN = -164.5, czN = -398.5, rotN = -0.219; // local +Z faces SSW onto S Central Rd; local -X faces Babu Khan Rd!
+    const wN = 13.4, dN = 7.4, hwN = wN * 0.5, hdN = dN * 0.5;
+    const gS = new THREE.Group();
+    gS.position.set(cxN, 0, czN);
+    gS.rotation.y = rotN;
+    staticG.add(gS);
+    const gD = new THREE.Group();
+    gD.position.set(cxN, 0, czN);
+    gD.rotation.y = rotN;
+    dynamicG.add(gD);
+
+    // Concrete 3-step entry plinth hugging the SW chamfered corner (`step_92_shot_2.png`)
+    box(gS, [wN + 0.8, 0.36, dN + 0.8], [0, 0.18, 0], bank.concrete);
+    for (let st = 0; st < 3; st++) {
+      box(gS, [9.2, 0.12, 0.36], [-1.6, 0.06 + st * 0.12, hdN + 0.86 - st * 0.24], bank.concrete);
+    }
+
+    // Ground-floor weathered cream-plaster masonry shell (`h = 3.45m`)
+    box(gS, [wN - 0.1, 3.45, dN - 0.1], [0, 2.08, 0], colonialCreamMat);
+    // 2 bays of pale cream corrugated rolling steel shutters facing South Central Rd (on gD for crisp [0..1] slats!)
+    for (const sx of [-4.6, -1.6, 1.35]) {
+      const shM = new THREE.Mesh(new THREE.BoxGeometry(2.55, 2.55, 0.12), creamShutterMat);
+      shM.position.set(sx, 1.68, hdN + 0.02);
+      shM.castShadow = true; shM.receiveShadow = true;
+      gD.add(shM);
+      box(gS, [2.66, 0.22, 0.24], [sx, 3.06, hdN + 0.08], bank.darkConcrete);
+    }
+    // Bright Red-Orange Corrugated Shutter Shop (`আল আমিন স্টোর`) facing West onto Babu Khan Rd (`step_103_shot_3.png`!)
+    for (const sz of [-1.45, 1.45]) {
+      const oSh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.55, 2.48), orangeShutterMat);
+      oSh.position.set(-hwN - 0.02, 1.68, sz);
+      oSh.castShadow = true; oSh.receiveShadow = true;
+      gD.add(oSh);
+      box(gS, [0.24, 0.22, 2.58], [-hwN - 0.08, 3.06, sz], bank.darkConcrete);
+    }
+    addSignBox(gD, bank, {
+      title: 'আল আমিন স্টোর', subtitle: 'স্টেশনারি, বই ও ফটোকপি · বাবু খান রোড',
+      bg: '#b91c1c', fg: '#ffffff', accent: '#fde047', width: 420, height: 112, align: 'center',
+    }, [-hwN - 0.16, 3.42, 0], -Math.PI * 0.5, 4.6, 0.72);
+    // Authentic pink bKash/Nagad agent wall board + 2F split-AC units + wall-base contact AO + warm shutter light-spill!
+    addSignBox(gD, bank, {
+      title: 'বিকাশ · নগদ · রকেট', subtitle: 'ক্যাশ ইন · ক্যাশ আউট · ফ্লেক্সিলোড',
+      bg: '#be185d', fg: '#ffffff', accent: '#fde047', width: 320, height: 140, align: 'center',
+    }, [-hwN - 0.14, 2.38, -3.15], -Math.PI * 0.5, 1.05, 0.56);
+    addSplitAcUnit(gS, bank, [-3.4, 4.42, hdN + 0.44], 0);
+    addSplitAcUnit(gS, bank, [-hwN - 0.32, 4.42, -1.5], -Math.PI * 0.5);
+    addWallBaseAOStrip(gD, wN + 0.6, 0.44, [0, 0.18, hdN + 0.42], 0);
+    addWallBaseAOStrip(gD, dN + 0.6, 0.44, [-hwN - 0.42, 0.18, 0], -Math.PI * 0.5);
+    addWarmLightSpill(gD, -hwN - 1.35, 0.165, 0, 2.6, 5.2, 0, 0.12, 0.50);
+
+    // 2nd Floor: Signature Weathered Sage-Green Overhanging Veranda + Slotted Balustrade + Green Diamond Lattice (`step_92_shot_2.png`!)
+    const f2Y = 3.82;
+    box(gS, [wN + 0.55, 0.24, dN + 0.65], [-0.08, f2Y, 0.12], jncDarkMossMat);
+    box(gS, [wN - 2.6, 3.35, dN - 0.4], [-1.35, f2Y + 1.78, -0.18], jncSageGreenMat);
+    // Horizontal slotted concrete veranda balustrade along South & West sides (`— — —` slots!)
+    box(gS, [10.4, 0.46, 0.20], [-1.5, f2Y + 0.34, hdN + 0.32], jncSageGreenMat);
+    box(gS, [10.4, 0.16, 0.22], [-1.5, f2Y + 1.02, hdN + 0.32], jncSageGreenMat);
+    for (let sx = -6.2; sx <= 3.3; sx += 1.05) {
+      box(gS, [0.34, 0.48, 0.18], [sx, f2Y + 0.76, hdN + 0.32], jncSageGreenMat);
+    }
+    box(gS, [0.20, 0.46, dN + 0.4], [-hwN - 0.24, f2Y + 0.34, 0.08], jncSageGreenMat);
+    box(gS, [0.22, 0.16, dN + 0.4], [-hwN - 0.24, f2Y + 1.02, 0.08], jncSageGreenMat);
+    // Bright Leaf-Green Veranda Security Grille Enclosure above balustrade (`step_92_shot_2.png`!)
+    box(gS, [10.1, 1.92, 0.10], [-1.5, f2Y + 2.04, hdN + 0.20], jncDarkRecessMat, { castShadow: false });
+    for (let gx = -6.3; gx <= 3.3; gx += 0.38) {
+      box(gS, [0.032, 1.90, 0.04], [gx, f2Y + 2.04, hdN + 0.28], jncBrightGrilleMat);
+    }
+    for (let gy = 0; gy < 5; gy++) {
+      box(gS, [10.1, 0.032, 0.04], [-1.5, f2Y + 1.24 + gy * 0.40, hdN + 0.28], jncBrightGrilleMat);
+    }
+    // West 2F veranda grille facing Babu Khan Rd
+    box(gS, [0.10, 1.92, dN - 0.2], [-hwN - 0.16, f2Y + 2.04, 0], jncDarkRecessMat, { castShadow: false });
+    for (let gz = -3.2; gz <= 3.2; gz += 0.42) {
+      box(gS, [0.04, 1.90, 0.032], [-hwN - 0.22, f2Y + 2.04, gz], jncBrightGrilleMat);
+    }
+    // Weathered sage-green top cornice fascia & mossy parapet (`step_92_shot_2.png`!)
+    box(gS, [10.6, 0.92, dN + 0.72], [-1.5, f2Y + 3.42, 0.12], jncSageGreenMat);
+    box(gS, [10.7, 0.24, dN + 0.80], [-1.5, f2Y + 3.92, 0.12], jncDarkMossMat);
+
+    // SIGNATURE EAST 2-STORY TERRACOTTA BRICK-JAALI & 4 VERTICAL WHITE BRISE-SOLEIL FIN STAIR TOWER (`step_92_shot_2.png`!)
+    const twX = 5.15;
+    box(gS, [3.15, 7.75, dN + 0.28], [twX, 4.05, 0.05], jncSageGreenMat);
+    box(gS, [3.26, 0.42, dN + 0.48], [twX, 8.02, 0.08], jncDarkMossMat);
+    // Flanking exposed terracotta-red perforated brick jaali strips left & right of fins
+    for (const jx of [twX - 1.22, twX + 1.22]) {
+      box(gS, [0.58, 5.45, 0.18], [jx, 4.82, hdN + 0.18], jncBrickJaaliMat, { uvScale: 0.75 });
+    }
+    // Deep recessed stair glazing + 4 iconic bold vertical sculpted white concrete brise-soleil fins (`||||`, `step_92_shot_2.png`!)
+    box(gS, [1.84, 5.45, 0.12], [twX, 4.82, hdN + 0.08], jncDarkRecessMat, { castShadow: false });
+    for (let fi = 0; fi < 4; fi++) {
+      const fx = twX - 0.66 + fi * 0.44;
+      box(gS, [0.17, 2.38, 0.62], [fx, 3.35, hdN + 0.36], bank.crispWhite);
+      box(gS, [0.17, 2.38, 0.62], [fx, 6.20, hdN + 0.36], bank.crispWhite);
+    }
+    box(gS, [2.95, 0.22, 0.52], [twX, 4.78, hdN + 0.26], jncDarkMossMat);
+    cylinder(gS, 0.62, 0.64, 1.25, [-2.2, 8.68, -1.2], bank.waterTank, 12);
+    addOBB(cxN, czN, wN + 0.4, dN + 0.6, rotN, 8.6);
+
+    // East Compound Connector (`step_90_shot_1.png`!): Ornate Bronze Iron Gate + Concrete Vertical-Slat Wall
+    // bridging seamlessly from NE Sage-Green Building's East stair tower to Opposite North Compound (`-145.9, -388.6`)!
+    const connPts = [
+      [-157.8, -393.1],
+      [-145.8, -389.0],
+    ];
+    const cdx = connPts[1][0] - connPts[0][0];
+    const cdz = connPts[1][1] - connPts[0][1];
+    const cLen = Math.hypot(cdx, cdz);
+    const cYaw = Math.atan2(cdx, cdz);
+    const cmx = (connPts[0][0] + connPts[1][0]) * 0.5;
+    const cmz = (connPts[0][1] + connPts[1][1]) * 0.5;
+    const connG = new THREE.Group();
+    connG.position.set(cmx, 0, cmz);
+    connG.rotation.y = rotN;
+    staticG.add(connG);
+    const connD = new THREE.Group();
+    connD.position.set(cmx, 0, cmz);
+    connD.rotation.y = rotN;
+    dynamicG.add(connD);
+    // White gate piers + Ornate Dark-Bronze Wrought-Iron Double Gate (`step_92_shot_2.png` bottom right!)
+    for (const pxG of [-cLen * 0.5 + 0.45, -cLen * 0.5 + 3.65]) {
+      box(connG, [0.56, 2.35, 0.56], [pxG, 1.18, 0], bank.modernWhite);
+      box(connG, [0.68, 0.14, 0.68], [pxG, 2.40, 0], jncTerracottaMat);
+    }
+    box(connG, [2.72, 2.02, 0.08], [-cLen * 0.5 + 2.05, 1.08, 0], jncBronzeGateMat);
+    for (let bg = -1.15; bg <= 1.18; bg += 0.22) {
+      cylinder(connG, 0.018, 0.018, 2.04, [-cLen * 0.5 + 2.05 + bg, 1.08, 0.04], bank.brass, 5);
+    }
+    // Concrete vertical-slat wall running East to Opposite North Compound (`step_90_shot_1.png`!)
+    box(connG, [cLen - 4.0, 0.56, 0.24], [1.85, 0.28, 0], bank.concrete);
+    box(connG, [cLen - 4.0, 0.14, 0.28], [1.85, 2.08, 0], bank.concrete);
+    for (let sxC = -cLen * 0.5 + 4.15; sxC <= cLen * 0.5 - 0.15; sxC += 0.36) {
+      box(connG, [0.16, 1.52, 0.12], [sxC, 1.28, 0], jncSageGreenMat);
+    }
+    // Overhead blue-and-white `উদ্ভাস-উন্মেষ · মেডিকেল/ইঞ্জিনিয়ারিং ভর্তি` banner (`step_90_shot_1.png`!)
+    const udvBnr = addSignBox(connD, bank, {
+      title: 'উদ্ভাস-উন্মেষ · মেডিকেল ও ইঞ্জিনিয়ারিং ভর্তি',
+      subtitle: 'HSC ২০২৬ একাডেমিক ও অ্যাডমিশন প্রোগ্রাম · খুলনা শাখা',
+      bg: '#eff6ff', fg: '#1d4ed8', accent: '#dc2626', width: 520, height: 150, align: 'center',
+    }, [-0.6, 4.15, 0.95], 0.10, 4.6, 1.12);
+    if (udvBnr) swayingBanners.push({ mesh: udvBnr, baseRx: 0, phase: 1.2 });
+    // Overhanging lush Bakul shade canopy inside the NE compound behind bronze gate
+    tripoFoliage.add(TRIPO_BAKUL_URL, cmx - 1.2, 0.14, cmz - 3.6, 7.6, 1.4, { swayAmp: 0.025, maxDist: 205 });
+    addOBB(cmx, cmz, 0.42, cLen, cYaw, 2.6);
+  }
+
+  // Walk-in `"অনিয়া বুক সেন্টার ও খুলনা কমার্স বুক ডিপো"` immediately North on Babu Khan Rd East (`step_103_shot_2.png`!)
+  // Positioned cleanly between NE Sage-Green Building (`z <= -403.6`) & Commerce College South Fence (`z = -413.2`)!
+  buildWalkableShop({
+    name: 'KhulnaCommerceBookDepot',
+    zoneLabel: 'ANIA BOOK CENTER & COMMERCE BOOK DEPOT',
+    cx: -167.2, cz: -408.2, rotY: -Math.PI * 0.5 + 0.08, w: 8.4, d: 7.4, upperFloors: 2,
+    wallMat: bank.crispWhite, dadoMat: teakWoodMat, accentMat: bank.acpBlue, doorWidth: 3.4,
+    signTitle: 'অনিয়া বুক সেন্টার ও কমার্স বুক ডিপো',
+    signSub: 'অনার্স · মাস্টার্স বই, নোটস ও লেজার ফটোকপি · বাবু খান রোড',
+    signBg: '#1e3a8a', signAccent: '#fde047',
+    upperSign: { title: 'প্রফেসরস ও পাঞ্জেরী একাডেমিক কর্নার', sub: '২য় তলা · বাবু খান রোড · কমার্স কলেজ সংলগ্ন', bg: '#0f172a' },
+    buildInterior: ({ intG, liveIntG, toWorld, rotY, hw, hd, floorY }) => {
+      const backMural = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 3.80), bookDepotWallMat);
+      backMural.position.set(0, floorY + 1.90, -hd + 0.34);
+      intG.add(backMural);
+
+      const spineMats = [bank.acpRed, bank.acpBlue, bank.acpEmerald, bank.acpYellow, porticoBrickMat];
+      for (const side of [-1, 1]) {
+        const sx = side * (hw - 0.52);
+        box(intG, [0.06, 3.10, 4.4], [sx + side * 0.21, floorY + 1.55, -0.3], teakWoodMat);
+        box(intG, [0.44, 3.10, 0.08], [sx, floorY + 1.55, -2.48], teakWoodMat);
+        box(intG, [0.44, 3.10, 0.08], [sx, floorY + 1.55, 1.88], teakWoodMat);
+        for (let sh = 0; sh < 5; sh++) {
+          const sy = floorY + 0.42 + sh * 0.58;
+          box(intG, [0.44, 0.04, 4.3], [sx, sy - 0.18, -0.3], lightWoodMat);
+          for (let b = 0; b < 10; b++) {
+            box(intG, [0.28, 0.36, 0.35], [sx - side * 0.03, sy + 0.02, -2.18 + b * 0.41], spineMats[(sh + b) % spineMats.length]);
+          }
+        }
+      }
+
+      box(intG, [4.2, 0.96, 0.80], [0.2, floorY + 0.48, -hd + 2.05], teakWoodMat);
+      box(intG, [4.3, 0.06, 0.88], [0.2, floorY + 0.98, -hd + 2.05], bank.marbleWhite);
+      box(intG, [1.5, 0.46, 0.58], [-0.9, floorY + 1.24, -hd + 2.05], bank.glassClearTint);
+      const cw = toWorld(0.2, -hd + 2.05);
+      addOBB(cw.x, cw.z, 4.3, 0.92, rotY, 2.5);
+
+      box(intG, [0.98, 1.15, 0.84], [2.45, floorY + 0.58, -hd + 1.55], bank.modernSlate);
+      box(intG, [0.88, 0.14, 0.76], [2.45, floorY + 1.22, -hd + 1.55], bank.modernWhite);
+
+      spawnRealisticHumanGLB({
+        url: './assets/player-kurta-blue.glb?v=v2hd',
+        x: 0.2, y: floorY + 0.02, z: -hd + 1.22, rotY: 0, targetH: 1.72,
+        clipName: 'Idle', timeOffset: 0.9, kurtaTint: 0xbfdbfe, parentG: liveIntG || intG,
+      });
+
+      box(intG, [1.85, 0.44, 0.50], [-2.1, floorY + 0.22, 1.35], teakWoodMat);
+      const seatPos = toWorld(-2.1, 1.35);
+      seats.push({ seatX: seatPos.x, seatZ: seatPos.z, seatY: floorY + 0.46, yaw: rotY, fy: floorY, label: 'বইয়ের দোকানের বেঞ্চ', shopServiceId: 'book_depot' });
+
+      const svcPos = toWorld(0.1, 0.2);
+      registerServiceStation({
+        id: 'book_depot', x: svcPos.x, z: svcPos.z, y: floorY, radius: 3.4,
+        items: [
+          {
+            label: 'কমার্স লেকচার নোট ও ফটোকপি (৳৩০)',
+            price: 30, heal: 8, variant: 'medicine_ors',
+            prompt: '[E] নোট ফটোকপি ও স্টেশনারি কিনুন (৳৩০)  [K] মেনু বদলান',
+            toast: '📚 অনিয়া ও কমার্স বুক ডিপো থেকে নতুন লেকচার শীট ফটোকপি করা হলো!',
+          },
+          {
+            label: 'ঠান্ডা মিনারেল ওয়াটার (৳২০)',
+            price: 20, heal: 16, variant: 'medicine_ors',
+            prompt: '[E] ঠান্ডা মিনারেল ওয়াটার নিন (৳২০ · +16 HP)  [K] মেনু বদলান',
+            toast: '💧 ঠান্ডা পানিতে প্রশান্তি পেলেন (+16 HP)!',
+          },
+        ],
+      });
+    },
+  });
+
+  // ----------------------------------------------------------------------------
+  // 2b. SE CORNER (`step_94_shot_1`, `step_103_shot_3`):
+  //     Pioneer Women's College Rounded Grey-Terracotta Boundary Wall Extension + Arching Shade Trees
+  //     + Walk-in `ভাই ভাই চা ও বেকারী` + 4-Story Modern Slate-Blue `Regal` Building down Babu Khan South!
+  // ----------------------------------------------------------------------------
+  {
+    const addPioneerCornerWallSeg = (x0, z0, x1, z1) => {
+      const dx = x1 - x0, dz = z1 - z0;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.4) return;
+      const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+      const yaw = Math.atan2(dx, dz);
+      addRotBox(staticG, [0.30, 2.16, len], [mx, 1.08, mz], jncPlasterGreyMat, yaw);
+      addRotBox(staticG, [0.40, 0.12, len + 0.08], [mx, 2.20, mz], jncTerracottaMat, yaw);
+      const nPil = Math.max(1, Math.round(len / 2.85));
+      for (let i = 0; i <= nPil; i++) {
+        const t = i / nPil;
+        addRotBox(staticG, [0.38, 2.26, 0.30], [x0 + dx * t, 1.13, z0 + dz * t], jncTerracottaMat, yaw);
+      }
+      addOBB(mx, mz, 0.42, len, yaw, 2.5);
+    };
+    // Seamlessly extends Pioneer's West front wall (-160.1,-378.0) all the way to the rounded SE corner & South down Babu Khan Rd East!
+    addPioneerCornerWallSeg(-160.05, -377.95, -171.85, -380.55);
+    addPioneerCornerWallSeg(-171.85, -380.55, -173.45, -379.55);
+    addPioneerCornerWallSeg(-173.45, -379.55, -174.15, -377.65);
+    addPioneerCornerWallSeg(-174.15, -377.65, -174.75, -356.40);
+    addPioneerCornerWallSeg(-174.75, -356.40, -164.40, -358.40);
+
+    // Lush enclosed SE green garden patch & overhanging shade trees framing the rounded SE corner (`step_94_shot_1.png`)!
+    box(staticG, [10.6, 0.14, 21.6], [-168.8, 0.07, -368.5], durbaTurfMat, { castShadow: false, uvScale: 5.5 });
+    tripoFoliage.add(KHULNA_LEANING_RAINTREE_URL, -170.8, 0.14, -376.4, 6.4, 2.55, { swayAmp: 0.030, castShadow: true, maxDist: 220 });
+    tripoFoliage.add(TRIPO_BAKUL_URL, -170.2, 0.14, -365.5, 8.6, 0.9, { swayAmp: 0.026, maxDist: 215 });
+    addCoconutPalm(-168.5, -372.5, 11.2, -0.5, -0.4);
+  }
+
+  // Walk-in `"ভাই ভাই চা ও বেকারী"` positioned cleanly South of Pioneer SE Corner Wall on Babu Khan Rd East (`cz = -348.5`)!
+  buildWalkableShop({
+    name: 'CharRastaBhaiBhaiTea',
+    zoneLabel: 'BHAI BHAI TEA & BAKERY · BABU KHAN ROAD',
+    cx: -169.5, cz: -348.5, rotY: -1.51, w: 11.0, d: 8.0, upperFloors: 2,
+    wallMat: colonialCreamMat, dadoMat: porticoBrickMat, accentMat: bank.acpEmerald,
+    tinAwning: true, doorWidth: 3.6,
+    signTitle: 'ভাই ভাই চা ও বেকারী · বাবু খান রোড',
+    signSub: 'গরম দুধ চা · সিঙ্গারা · বন-বিস্কুট · ২৪ ঘণ্টা ছাত্র আড্ডা',
+    signBg: '#065f46', signAccent: '#fef08a',
+    buildInterior: ({ intG, liveIntG, toWorld, rotY, hd, floorY }) => {
+      const shelfMural = new THREE.Mesh(new THREE.PlaneGeometry(10.0, 3.65), bank.billalShelfWall);
+      shelfMural.position.set(0, floorY + 1.88, -hd + 0.34);
+      intG.add(shelfMural);
+
+      box(intG, [5.2, 0.96, 0.86], [0, floorY + 0.48, -hd + 1.85], bank.creamSubwayTile);
+      box(intG, [5.3, 0.07, 0.96], [0, floorY + 0.98, -hd + 1.85], bank.marbleWhite);
+      box(intG, [0.75, 0.22, 0.65], [-1.5, floorY + 1.08, -hd + 1.85], porticoBrickMat);
+      box(intG, [0.42, 0.08, 0.42], [-1.5, floorY + 1.20, -hd + 1.85], bank.emberGlow, { castShadow: false });
+      cylinder(intG, 0.24, 0.27, 0.42, [-1.5, floorY + 1.42, -hd + 1.85], bank.stainlessChrome, 14);
+      const stW = toWorld(-1.5, -hd + 1.85);
+      spawnAnimatedSteam(stW.x, floorY + 1.70, stW.z, 3, 0.08);
+      box(intG, [1.6, 0.72, 0.62], [1.45, floorY + 1.35, -hd + 1.85], bank.glassClearTint);
+      const cw = toWorld(0, -hd + 1.85);
+      addOBB(cw.x, cw.z, 5.3, 0.96, rotY, 2.5);
+
+      spawnRealisticHumanGLB({
+        url: './assets/player-bangladeshi.glb?v=v8clean',
+        x: -0.2, y: floorY + 0.02, z: -hd + 1.08, rotY: 0, targetH: 1.70,
+        clipName: 'Idle', timeOffset: 1.7, kurtaTint: 0xa7f3d0, parentG: liveIntG || intG,
+      });
+
+      for (const tx of [-2.4, 2.4]) {
+        box(intG, [1.35, 0.72, 0.84], [tx, floorY + 0.36, 1.05], teakWoodMat);
+        addTeaTableProps(intG, bank, tx, floorY + 0.72, 1.05, 'malai');
+        const tw = toWorld(tx, 1.05);
+        addOBB(tw.x, tw.z, 1.35, 0.84, rotY, 1.4);
+        const sPos = toWorld(tx, 1.90);
+        seats.push({ seatX: sPos.x, seatZ: sPos.z, seatY: floorY + 0.46, yaw: rotY + Math.PI, fy: floorY, label: 'ভাই ভাই টি স্টল বেঞ্চ', shopServiceId: 'charrasta_tea' });
+      }
+      const svcPos = toWorld(0, -hd + 3.05);
+      registerServiceStation({
+        id: 'charrasta_tea', x: svcPos.x, z: svcPos.z, y: floorY, radius: 3.1,
+        items: [
+          {
+            label: 'স্পেশাল দুধ চা ও বন (৳২৫)',
+            price: 25, heal: 22, variant: 'malai_tea',
+            prompt: '[E] গরম দুধ চা ও বন অর্ডার করুন (৳২৫ · +22 HP)  [K] মেনু বদলান',
+            toast: '☕ ভাই ভাই চা-এর দোকানে গরম দুধ চা পান করলেন (+22 HP)!',
+          },
+          {
+            label: 'গরম সিঙ্গারা ও দুধ চা (৳৩০)',
+            price: 30, heal: 25, variant: 'singara_tea',
+            prompt: '[E] গরম সিঙ্গারা ও চা অর্ডার করুন (৳৩০ · +25 HP)  [K] মেনু বদলান',
+            toast: '🥟 বাবু খান রোডে গরম সিঙ্গারা ও চা খেলেন (+25 HP)!',
+          },
+        ],
+      });
+    },
+  });
+
+  // 4-Story Modern Slate-Blue `Regal` Building visible looking South down Babu Khan Rd (`step_103_shot_3.png`!)
+  buildSatrastaMultiBayBuilding(staticG, dynamicG, bank, addOBB, addWalkableSlab, {
+    cx: -168.0, cz: -331.5, rotY: -Math.PI * 0.5 + 0.06, w: 15.0, d: 9.2, floors: 4,
+    wallMat: jncSlateBlueMat, accentMat: bank.acpBlue, seed: 808,
+    customBuild: addCommercialSideAndBackDetail,
+    bays: [
+      { kind: 'glass', interiorKind: 'dept_store', title: 'REGAL · ফার্নিচার ও হোম ডেকোর', sub: 'BABU KHAN RD SOUTH · KHULNA', bg: '#1e3a8a' },
+      { kind: 'glass', interiorKind: 'pharm', title: 'ব্লুজ ক্যাফে ও জেনারেল মার্ট', sub: 'NEAR PIONEER COLLEGE', bg: '#0f172a' },
+    ],
+    upperSign: { title: 'REGAL FURNITURE & APPLIANCES', sub: 'বাবু খান রোড, খুলনা', bg: '#0f172a', accent: '#fde047' },
+  });
+
+  // ----------------------------------------------------------------------------
+  // 2c. NW CORNER (`step_86_shot_1`, `step_94_shot_3`, `step_103_shot_2`):
+  //     `সরকারি শিশু পরিবার বালিকা (উত্তর), খুলনা · সমাজসেবা অধিদপ্তর`
+  //     - Orange-Terracotta Pyramidal-Cap Pilasters & Colorful Social Welfare Mural Boundary Wall
+  //     - Interactive `[E]` Dark Bottle-Green Double-Leaf Steel Gate with Golden-Orange Circular Emblem
+  //     - Iconic 2-Story Red-and-White Heritage Pediment Main Building + 5-Story Red-White Striped Dormitory
+  //     - 1-Story Yellow Staff Annex Block north along Babu Khan Rd + Mature Courtyard Mango & Palm Trees!
+  // ----------------------------------------------------------------------------
+  {
+    const muralMats = [0, 1, 2, 3].map((v) => new THREE.MeshStandardMaterial({
+      map: makeShishuParibarMuralTex(v), roughness: 0.84, metalness: 0.02, side: THREE.DoubleSide,
+    }));
+    const addShishuMuralWall = (x0, z0, x1, z1, bayCount, startIdx = 0, faceOutSign = 1) => {
+      const dx = x1 - x0, dz = z1 - z0;
+      const len = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, dz);
+      const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+      const bayLen = len / bayCount;
+      // Continuous masonry wall backing & terracotta coping
+      addRotBox(staticG, [0.30, 2.18, len], [mx, 1.09, mz], colonialCreamMat, yaw);
+      addRotBox(staticG, [0.38, 0.14, len + 0.06], [mx, 2.24, mz], jncOrangePilasterMat, yaw);
+      // Outward normal for street-facing Social Welfare mural planes
+      const nx = (dz / len) * faceOutSign;
+      const nz = (-dx / len) * faceOutSign;
+      const planeYaw = Math.atan2(nx, nz);
+      for (let i = 0; i < bayCount; i++) {
+        const t = (i + 0.5) / bayCount;
+        const bx = x0 + dx * t;
+        const bz = z0 + dz * t;
+        const muralM = new THREE.Mesh(new THREE.PlaneGeometry(bayLen - 0.40, 1.92), muralMats[(startIdx + i) % muralMats.length]);
+        muralM.position.set(bx + nx * 0.175, 1.12, bz + nz * 0.175);
+        muralM.rotation.y = planeYaw;
+        dynamicG.add(muralM);
+      }
+      // Signature Orange-Terracotta Square Pilasters topped with 3D Pyramidal Concrete Caps (`step_103_shot_2.png`!)
+      for (let i = 0; i <= bayCount; i++) {
+        const t = i / bayCount;
+        const px = x0 + dx * t;
+        const pz = z0 + dz * t;
+        addRotBox(staticG, [0.42, 2.34, 0.42], [px, 1.17, pz], jncOrangePilasterMat, yaw);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.28, 4), jncOrangePilasterMat);
+        cap.position.set(px, 2.48, pz);
+        cap.rotation.y = yaw + Math.PI * 0.25;
+        staticG.add(cap);
+      }
+      addOBB(mx, mz, 0.45, len, yaw, 2.7);
+    };
+
+    // Enclosed lush green courtyard lawn inside Govt. Shishu Paribar compound (`x: -222..-186, z: -440..-396`)
+    box(staticG, [35.5, 0.14, 43.5], [-204.0, 0.07, -417.8], durbaTurfMat, { castShadow: false, uvScale: 10.0 });
+    addWalkableSlab(-204.0, -417.8, 36.0, 44.0, 0, 0.15);
+
+    // 1. South wall along South Central Rd West (`(-187.2, -395.4)` -> `(-221.8, -394.6)`, faces South `+Z` -> `faceOutSign = +1`!)
+    addShishuMuralWall(-187.2, -395.4, -221.8, -394.6, 10, 0, 1);
+    // 2. Corner chamfer (`(-187.2, -395.4)` -> `(-186.4, -397.4)`, faces SE -> `faceOutSign = -1`!)
+    addShishuMuralWall(-187.2, -395.4, -186.4, -397.4, 1, 2, -1);
+    // 3. Babu Khan Rd North wall South of Main Gate (`(-186.4, -397.4)` -> `(-185.6, -405.4)`, faces East `+X` -> `faceOutSign = -1`!)
+    addShishuMuralWall(-186.4, -397.4, -185.6, -405.4, 3, 1, -1);
+    // 4. Babu Khan Rd North wall North of Main Gate (`(-185.1, -410.4)` -> `(-182.6, -439.8)`, faces East `+X` -> `faceOutSign = -1`!)
+    addShishuMuralWall(-185.1, -410.4, -182.6, -439.8, 9, 0, -1);
+    // Rear North & West compound walls closing the compound cleanly south of Shandhani Clinic (`z = -439.8`)
+    addRotBox(staticG, [39.2, 2.2, 0.30], [-202.2, 1.1, -439.8], colonialCreamMat, 0);
+    addOBB(-202.2, -439.8, 39.2, 0.36, 0, 2.5);
+    addRotBox(staticG, [0.30, 2.2, 45.2], [-221.8, 1.1, -417.2], colonialCreamMat, 0);
+    addOBB(-221.8, -417.2, 0.36, 45.2, 0, 2.5);
+
+    // Iconic Double-Leaf Dark Bottle-Green Steel Main Gate + Golden-Orange Circular Center Emblem + Elevated Dark-Green Signboard (`step_94_shot_3.png`!)
+    {
+      const gx = -185.35, gz = -407.9, gYaw = Math.PI * 0.5 + 0.085;
+      const gCos = Math.cos(gYaw), gSin = Math.sin(gYaw);
+      const gwPos = (lx, lz) => ({ x: gx + lx * gCos + lz * gSin, z: gz - lx * gSin + lz * gCos });
+      const gateGrp = new THREE.Group();
+      gateGrp.position.set(gx, 0, gz);
+      gateGrp.rotation.y = gYaw;
+      staticG.add(gateGrp);
+      const gateDyn = new THREE.Group();
+      gateDyn.position.set(gx, 0, gz);
+      gateDyn.rotation.y = gYaw;
+      dynamicG.add(gateDyn);
+
+      for (const side of [-1, 1]) {
+        box(gateGrp, [0.76, 2.86, 0.76], [side * 2.55, 1.43, 0], jncOrangePilasterMat);
+        box(gateGrp, [0.64, 2.10, 0.79], [side * 2.55, 1.32, 0], colonialCreamMat);
+        const gCap = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.36, 4), jncOrangePilasterMat);
+        gCap.position.set(side * 2.55, 3.04, 0);
+        gCap.rotation.y = Math.PI * 0.25;
+        gateGrp.add(gCap);
+        const pw = gwPos(side * 2.55, 0);
+        addOBB(pw.x, pw.z, 0.80, 0.80, gYaw, 3.2);
+
+        // Steel signboard support posts rising above the gate piers
+        cylinder(gateGrp, 0.045, 0.045, 2.15, [side * 2.15, 3.65, 0], bank.modernWhite, 6);
+
+        // Interactive `[E]` Dark Bottle-Green Solid Steel Gate Leaf + Half Circular Golden-Orange Emblem!
+        const leafPiv = new THREE.Group();
+        const pivW = gwPos(side * 2.15, 0);
+        leafPiv.position.set(pivW.x, 0.16, pivW.z);
+        leafPiv.rotation.y = gYaw;
+        const leafW = 2.12;
+        const lxOff = -side * (leafW * 0.5);
+        box(leafPiv, [leafW, 2.28, 0.07], [lxOff, 1.18, 0], jncBottleGreenGateMat);
+        box(leafPiv, [leafW - 0.22, 0.06, 0.09], [lxOff, 2.22, 0], bank.modernWhite);
+        box(leafPiv, [leafW - 0.22, 0.06, 0.09], [lxOff, 0.24, 0], bank.modernWhite);
+        // Half golden-orange circular Social Welfare medallion meeting cleanly at center!
+        const halfDisc = new THREE.Mesh(
+          new THREE.CircleGeometry(0.46, 18, side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5, Math.PI),
+          jncOrangePilasterMat,
+        );
+        halfDisc.position.set(-side * (leafW - 0.02), 1.24, 0.045);
+        leafPiv.add(halfDisc);
+        dynamicG.add(leafPiv);
+        interactiveDoors.push({
+          groupId: 'shishu_paribar_gate',
+          pivot: leafPiv,
+          x: gx + 1.0,
+          z: gz + side * 1.1,
+          open: false,
+          baseAngle: gYaw,
+          openAngle: gYaw - side * 1.48,
+          angle: gYaw,
+          label: 'সরকারি শিশু পরিবার গেট',
+        });
+      }
+      // Elevated Dark-Green Institutional Signboard directly above the steel gate (`step_94_shot_3.png`!)
+      addSignBox(gateDyn, bank, {
+        title: 'সরকারি শিশু পরিবার বালিকা (উত্তর), খুলনা',
+        subtitle: 'সমাজসেবা অধিদপ্তর · সমাজকল্যাণ মন্ত্রণালয় · খুলনা',
+        bg: '#0b4a2b', fg: '#ffffff', accent: '#fde047', width: 720, height: 150, align: 'center',
+      }, [0, 3.88, 0.16], 0, 5.2, 1.06);
+      // Concrete driveway apron inside gate
+      box(gateGrp, [4.6, 0.16, 10.5], [0, 0.08, -4.5], campusRoadMat, { castShadow: false });
+    }
+
+    // ICONIC 2-STORY RED-AND-WHITE HERITAGE PEDIMENT MAIN BUILDING (`step_86_shot_1.png` & `step_94_shot_3.png`!)
+    {
+      const hx = -199.2, hz = -407.2, hYaw = 0.06; // faces South (+Z) & East toward the intersection!
+      const hG = new THREE.Group();
+      hG.position.set(hx, 0, hz);
+      hG.rotation.y = hYaw;
+      staticG.add(hG);
+      // 2-story terracotta-red masonry body with crisp white belt-courses & plinth
+      box(hG, [15.4, 0.36, 9.8], [0, 0.18, 0], bank.concrete);
+      box(hG, [15.0, 7.2, 9.2], [0, 3.96, 0], jncHeritageRedMat);
+      for (const fyH of [3.75, 7.52]) {
+        box(hG, [15.4, 0.28, 9.6], [0, fyH, 0], bank.modernWhite);
+      }
+      // White vertical classical pilasters & arched ground/2F bays (`step_86_shot_1.png`)
+      for (let bx = -6.6; bx <= 6.7; bx += 2.64) {
+        box(hG, [0.36, 7.2, 0.38], [bx, 3.96, 4.65], bank.modernWhite);
+        if (bx < 6.0) {
+          addLocalGrilledWindow(hG, bx + 1.32, 2.05, 4.62, 1.68, 1.52, 0, false);
+          addLocalGrilledWindow(hG, bx + 1.32, 5.65, 4.62, 1.68, 1.48, 0, true);
+        }
+      }
+      // Continuous White Slotted Roof Parapet Balustrade (`||||||`) + Central Red-Framed Triangular Classical Pediment Gable!
+      addSlottedBalustrade(hG, -4.6, 7.66, 4.55, 5.4, 0);
+      addSlottedBalustrade(hG, 4.6, 7.66, 4.55, 5.4, 0);
+      box(hG, [4.8, 1.35, 0.45], [0, 8.34, 4.55], jncHeritageRedMat);
+      box(hG, [4.4, 0.65, 0.48], [0, 8.28, 4.58], bank.modernWhite);
+      // Triangular pediment roof gable
+      const pedS = new THREE.Shape();
+      pedS.moveTo(-2.75, 0); pedS.lineTo(2.75, 0); pedS.lineTo(0, 1.45); pedS.closePath();
+      const pedGeo = new THREE.ExtrudeGeometry(pedS, { depth: 0.56, bevelEnabled: false });
+      const pedM = new THREE.Mesh(pedGeo, jncHeritageRedMat);
+      pedM.position.set(0, 9.0, 4.30);
+      hG.add(pedM);
+      const pedInS = new THREE.Shape();
+      pedInS.moveTo(-2.15, 0.16); pedInS.lineTo(2.15, 0.16); pedInS.lineTo(0, 1.15); pedInS.closePath();
+      const pedInM = new THREE.Mesh(new THREE.ShapeGeometry(pedInS), bank.modernWhite);
+      pedInM.position.set(0, 9.0, 4.88);
+      hG.add(pedInM);
+      // East side windows facing Babu Khan Rd gate
+      for (const fyH of [2.05, 5.65]) {
+        addLocalGrilledWindow(hG, 7.52, fyH, -2.0, 1.75, 1.45, Math.PI * 0.5, false);
+        addLocalGrilledWindow(hG, 7.52, fyH, 2.0, 1.75, 1.45, Math.PI * 0.5, true);
+      }
+      addOBB(hx, hz, 15.6, 10.0, hYaw, 10.5);
+    }
+
+    // TALL 5-STORY RED-AND-WHITE VERTICAL-STRIPE MODERN BUILDING (`step_86_shot_1.png` background left of Heritage Building!)
+    {
+      const tx = -214.0, tz = -411.5;
+      const tG = new THREE.Group();
+      tG.position.set(tx, 0, tz);
+      staticG.add(tG);
+      box(tG, [11.6, 16.5, 10.2], [0, 8.25, 0], bank.modernWhite);
+      // Signature bold vertical terracotta-red bands framing central recessed balconies (`step_86_shot_1.png`!)
+      for (const rx of [-4.6, -1.2, 2.4, 5.1]) {
+        box(tG, [1.55, 16.6, 10.42], [rx, 8.3, 0], jncHeritageRedMat);
+      }
+      for (let fl = 0; fl < 5; fl++) {
+        const fyT = 1.7 + fl * 3.18;
+        box(tG, [11.85, 0.22, 10.55], [0, fyT + 1.45, 0], bank.modernWhite);
+        for (const wx of [-2.9, 0.6, 3.75]) {
+          addLocalGrilledWindow(tG, wx, fyT, 5.22, 1.45, 1.38, 0, fl % 2 === 1);
+        }
+      }
+      box(tG, [11.9, 0.72, 10.6], [0, 16.85, 0], jncHeritageRedMat);
+      cylinder(tG, 0.72, 0.74, 1.42, [-2.5, 17.85, -1.2], bank.waterTank, 12);
+      addOBB(tx, tz, 12.0, 10.6, 0, 17.5);
+    }
+
+    // 1-Story Yellow-Plastered Staff/Office Annex peeking above Babu Khan Rd North mural wall (`step_103_shot_2.png`!)
+    {
+      const ax = -192.4, az = -426.5;
+      box(staticG, [11.5, 3.55, 15.8], [ax, 1.78, az], jncYellowAnnexMat);
+      box(staticG, [12.1, 0.26, 16.4], [ax, 3.65, az], bank.concrete);
+      box(staticG, [11.9, 0.45, 16.2], [ax, 3.98, az], jncYellowAnnexMat);
+      for (const wz of [-431.5, -426.5, -421.5]) {
+        addLocalGrilledWindow(staticG, ax + 5.76, 2.05, wz, 1.65, 1.25, Math.PI * 0.5, false);
+      }
+      addOBB(ax, az, 11.8, 16.0, 0, 4.4);
+    }
+
+    // Mature courtyard shade trees & palms rising above the Shishu Paribar mural wall (`step_86` & `step_94_shot_3`!)
+    tripoFoliage.add(TRIPO_BAKUL_URL, -190.5, 0.14, -402.5, 8.8, 0.7, { swayAmp: 0.025, maxDist: 215 });
+    tripoFoliage.add(TRIPO_BAKUL_URL, -189.8, 0.14, -413.5, 9.2, 2.1, { swayAmp: 0.026, maxDist: 215 });
+    tripoFoliage.add(TRIPO_ASHOK_URL, -206.5, 0.14, -399.5, 9.6, 1.3, { swayAmp: 0.022, maxDist: 215 });
+    addCoconutPalm(-205.5, -421.5, 12.0, 0.45, -0.35);
+    addCoconutPalm(-216.5, -426.5, 11.4, -0.40, 0.35);
+  }
+
+  // ----------------------------------------------------------------------------
+  // 2d. SW CORNER (`step_86_shot_1`, `step_94_shot_2`):
+  //     `COLORBOX COSMETICS` (Matte-Black Board + Bright Teal-Mint Shutter) + White-Shuttered Shop Row
+  //     + Weathered 2-Story Brick/Concrete Building + Coconut Palms + Walk-in `CHEF DE DOLCE` Cafe!
+  // ----------------------------------------------------------------------------
+  {
+    const swX = -199.2, swZ = -376.8, swRot = Math.PI - 0.03; // local +Z faces NORTH onto South Central Rd West!
+    const swW = 21.8, swD = 8.4, hwS = swW * 0.5, hdS = swD * 0.5;
+    const sG = new THREE.Group();
+    sG.position.set(swX, 0, swZ);
+    sG.rotation.y = swRot;
+    staticG.add(sG);
+    const sD = new THREE.Group();
+    sD.position.set(swX, 0, swZ);
+    sD.rotation.y = swRot;
+    dynamicG.add(sD);
+
+    // Ground-floor urban shopfront plinth & concrete step apron along S Central Rd West
+    box(sG, [swW + 0.6, 0.32, swD + 0.8], [0, 0.16, 0.15], bank.concrete);
+    // Right/East 1-story low commercial shop block (`COLORBOX COSMETICS` + White-Shuttered Stores — local lx = -10.9..+0.8 -> East end near Babu Khan Rd!)
+    box(sG, [11.8, 3.65, swD], [-5.0, 2.08, 0], colonialCreamMat);
+    box(sG, [12.1, 0.36, swD + 0.3], [-5.0, 4.02, 0], jncDarkMossMat);
+    // Eastmost Corner Bay (`COLORBOX COSMETICS` — `step_86` & `step_94_shot_2.png`!): Matte-Black Signboard + Bright Teal-Mint Shutter!
+    const tealSh = new THREE.Mesh(new THREE.BoxGeometry(3.55, 2.48, 0.12), tealShutterMat);
+    tealSh.position.set(-8.8, 1.56, hdS + 0.02);
+    tealSh.castShadow = true; tealSh.receiveShadow = true;
+    sD.add(tealSh);
+    box(sG, [3.68, 0.22, 0.24], [-8.8, 2.90, hdS + 0.08], bank.darkConcrete);
+    addSignBox(sD, bank, {
+      title: 'COLORBOX COSMETICS', subtitle: 'COSMETICS · SKIN CARE · GIFT CORNER',
+      bg: '#0f172a', fg: '#ffffff', accent: '#2dd4bf', width: 460, height: 120, align: 'center',
+    }, [-8.8, 3.42, hdS + 0.16], 0, 3.85, 0.82);
+
+    // Adjacent White-Shuttered Neighborhood Stores (`ইউনানী ও হারবাল ঔষধ বিক্রয় কেন্দ্র` + Pharmacy — `step_94_shot_2.png`!)
+    for (const [bxSh, titleSh, bgSh] of [
+      [-5.0, 'ইউনানী ও হারবাল ঔষধ কেন্দ্র', '#065f46'],
+      [-1.3, 'খুলনা মেডিকেল ও স্টোর', '#1e3a8a'],
+    ]) {
+      const wSh = new THREE.Mesh(new THREE.BoxGeometry(3.35, 2.48, 0.12), whiteShutterMat);
+      wSh.position.set(bxSh, 1.56, hdS + 0.02);
+      wSh.castShadow = true; wSh.receiveShadow = true;
+      sD.add(wSh);
+      box(sG, [3.46, 0.20, 0.22], [bxSh, 2.90, hdS + 0.08], bank.darkConcrete);
+      addSignBox(sD, bank, {
+        title: titleSh, subtitle: '৯৫ সাউথ সেন্ট্রাল রোড · খুলনা',
+        bg: bgSh, fg: '#ffffff', accent: '#fde047', width: 380, height: 100, align: 'center',
+      }, [bxSh, 3.42, hdS + 0.16], 0, 3.45, 0.72);
+    }
+    // Sloped corrugated tin shopfront awning overhanging the low shops + festive bunting + sidewalk warm light-spill!
+    const swAwn = box(sG, [11.9, 0.08, 1.55], [-5.0, 2.98, hdS + 0.72], bank.corrugatedTin, { uvScale: 1.8 });
+    swAwn.rotation.x = 0.18;
+    addShopBunting(sD, [-10.6, 2.86, hdS + 0.45], [0.6, 2.86, hdS + 0.45], 0.22, 13);
+    addWarmLightSpill(sD, -6.2, 0.165, hdS + 1.75, 9.6, 3.2, 0, 0.12, 0.52);
+    addWallBaseAOStrip(sD, swW + 0.4, 0.44, [0, 0.16, hdS + 0.12], 0);
+    addWallBaseAOStrip(sD, swD + 0.4, 0.44, [-hwS - 0.10, 0.16, 0], -Math.PI * 0.5);
+
+    // West Half (`lx = +0.9..+10.9`): Weathered 2-Story Exposed-Brick & Concrete Terrace Building (`step_86_shot_1.png`!)
+    box(sG, [10.0, 7.1, swD], [5.9, 3.82, 0], porticoBrickMat);
+    box(sG, [10.2, 0.32, swD + 0.4], [5.9, 3.88, 0.12], jncDarkMossMat);
+    box(sG, [10.3, 0.56, swD + 0.4], [5.9, 7.42, 0.08], jncDarkMossMat);
+    for (const sxW of [3.2, 7.4]) {
+      const cSh = new THREE.Mesh(new THREE.BoxGeometry(3.55, 2.48, 0.12), creamShutterMat);
+      cSh.position.set(sxW, 1.56, hdS + 0.02);
+      cSh.castShadow = true; cSh.receiveShadow = true;
+      sD.add(cSh);
+      addLocalGrilledWindow(sG, sxW, 5.55, hdS + 0.02, 2.25, 1.48, 0, sxW > 5);
+    }
+    // East upper brick gable facing Babu Khan More (`junction_06_sw_colorbox_sedan.jpg`) — 2 framed grilled windows + AC unit (zero blank brick wall!)
+    addLocalGrilledWindow(sG, 0.88, 5.55, -1.65, 1.85, 1.42, -Math.PI * 0.5, true);
+    addLocalGrilledWindow(sG, 0.88, 5.55, 1.65, 1.85, 1.42, -Math.PI * 0.5, false);
+    addSplitAcUnit(sG, bank, [0.76, 4.48, 0.0], -Math.PI * 0.5);
+    addSlottedBalustrade(sG, 5.9, 4.02, hdS + 0.26, 9.4, 0);
+    cylinder(sG, 0.62, 0.64, 1.25, [5.8, 8.32, -1.0], bank.waterTank, 12);
+    // East gable shop shutter facing Babu Khan Rd South + Signboard + Tin Awning + Pink bKash Agent Wall Board!
+    const eSh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.45, 3.2), whiteShutterMat);
+    eSh.position.set(-hwS - 0.02, 1.56, 0.4);
+    eSh.castShadow = true; eSh.receiveShadow = true;
+    sD.add(eSh);
+    box(sG, [0.22, 0.20, 3.35], [-hwS - 0.08, 2.88, 0.4], bank.darkConcrete);
+    const eAwn = box(sG, [1.25, 0.08, 4.4], [-hwS - 0.60, 2.94, 0.4], bank.corrugatedTin, { uvScale: 1.4 });
+    eAwn.rotation.z = 0.18;
+    addSignBox(sD, bank, {
+      title: 'বিসমিল্লাহ টেলিকম ও স্টেশনারি', subtitle: 'বিকাশ · নগদ · ফ্লেক্সিলোড · বাবু খান রোড',
+      bg: '#881337', fg: '#ffffff', accent: '#fde047', width: 420, height: 112, align: 'center',
+    }, [-hwS - 0.16, 3.42, 0.4], -Math.PI * 0.5, 4.4, 0.72);
+    addSignBox(sD, bank, {
+      title: 'বিকাশ · নগদ', subtitle: 'এজেন্ট পয়েন্ট',
+      bg: '#be185d', fg: '#ffffff', accent: '#fde047', width: 240, height: 140, align: 'center',
+    }, [-hwS - 0.14, 2.25, -2.55], -Math.PI * 0.5, 0.92, 0.58);
+    addWarmLightSpill(sD, -hwS - 1.35, 0.165, 0.4, 2.6, 4.8, 0, 0.12, 0.48);
+    addOBB(swX, swZ, swW + 0.4, swD + 0.5, swRot, 8.2);
+
+    // Tall Khulna Coconut Palms & green foliage rising behind SW shops (`step_86_shot_1.png` skyline!)
+    addCoconutPalm(-203.8, -369.5, 12.2, 0.45, 0.35);
+    addCoconutPalm(-212.5, -369.8, 11.5, -0.38, 0.40);
+    tripoFoliage.add(TRIPO_BAKUL_URL, -193.2, 0.14, -370.5, 7.4, 1.2, { swayAmp: 0.024, maxDist: 210 });
+  }
+
+  // Walk-in `"CHEF DE DOLCE · শেফ দে ডলস ক্যাফে ও পেস্ট্রি"` neatly tucked around the SW corner on Babu Khan Rd South West!
+  // Keeps the real Google Maps landmark 100% open & walkable with zero overlap against SW shop row or Babu Khan South row!
+  buildWalkableShop({
+    name: 'ChefDeDolceCafe',
+    zoneLabel: 'CHEF DE DOLCE PASTRY & COFFEE LOUNGE',
+    cx: -196.2, cz: -359.5, rotY: Math.PI * 0.5 + 0.05, w: 12.2, d: 8.4, upperFloors: 2,
+    wallMat: colonialCreamMat, dadoMat: teakWoodMat, accentMat: bank.acpOrange, doorWidth: 3.6,
+    signTitle: 'CHEF DE DOLCE · শেফ দে ডলস ক্যাফে ও পেস্ট্রি',
+    signSub: 'BIRTHDAY CAKES · ESPRESSO · PASTRY · SAVORIES · বাবু খান রোড',
+    signBg: '#7c2d12', signAccent: '#fde047',
+    buildInterior: ({ intG, liveIntG, toWorld, rotY, hd, floorY }) => {
+      const pastryMural = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 3.80), pastryCafeMat);
+      pastryMural.position.set(0, floorY + 1.90, -hd + 0.34);
+      intG.add(pastryMural);
+
+      box(intG, [5.8, 0.98, 0.88], [0, floorY + 0.49, -hd + 1.95], teakWoodMat);
+      box(intG, [5.9, 0.06, 0.96], [0, floorY + 0.99, -hd + 1.95], bank.marbleWhite);
+      box(intG, [2.6, 0.78, 0.68], [-1.3, floorY + 1.40, -hd + 1.95], bank.glassClearTint);
+      const cw = toWorld(0, -hd + 1.95);
+      addOBB(cw.x, cw.z, 5.9, 0.96, rotY, 2.5);
+
+      spawnRealisticHumanGLB({
+        url: './assets/player-bangladeshi.glb?v=v8clean',
+        x: 1.1, y: floorY + 0.02, z: -hd + 1.18, rotY: 0, targetH: 1.72,
+        clipName: 'Idle', timeOffset: 2.3, kurtaTint: 0xfde68a, parentG: liveIntG || intG,
+      });
+
+      for (const tx of [-3.0, 3.0]) {
+        cylinder(intG, 0.54, 0.54, 0.05, [tx, floorY + 0.74, 1.15], bank.marbleWhite, 16);
+        cylinder(intG, 0.06, 0.22, 0.72, [tx, floorY + 0.36, 1.15], bank.stainlessChrome, 10);
+        const tw = toWorld(tx, 1.15);
+        addCircle(tw.x, tw.z, 0.56, 1.2);
+        const sPos = toWorld(tx, 1.96);
+        seats.push({ seatX: sPos.x, seatZ: sPos.z, seatY: floorY + 0.46, yaw: rotY + Math.PI, fy: floorY, label: 'Chef De Dolce টেবিল', shopServiceId: 'chef_de_dolce' });
+      }
+      const svcPos = toWorld(0, -hd + 3.15);
+      registerServiceStation({
+        id: 'chef_de_dolce', x: svcPos.x, z: svcPos.z, y: floorY, radius: 3.2,
+        items: [
+          {
+            label: 'ব্ল্যাক ফরেস্ট পেস্ট্রি ও কোল্ড কফি (৳১২০)',
+            price: 120, heal: 30, variant: 'shawarma_sweet',
+            prompt: '[E] Chef De Dolce পেস্ট্রি ও কোল্ড কফি নিন (৳১২০ · +30 HP)  [K] মেনু বদলান',
+            toast: '🍰 Chef De Dolce-এর দারুণ পেস্ট্রি ও কোল্ড কফি উপভোগ করলেন (+30 HP)!',
+          },
+          {
+            label: 'গরম ক্যাপুচিনো ও চিকেন প্যাটিস (৳৯০)',
+            price: 90, heal: 24, variant: 'butter_bun',
+            prompt: '[E] ক্যাপুচিনো ও চিকেন প্যাটিস নিন (৳৯০ · +24 HP)  [K] মেনু বদলান',
+            toast: '☕ গরম ক্যাপুচিনো ও ক্রিস্পি প্যাটিস খেলেন (+24 HP)!',
+          },
+        ],
+      });
+    },
+  });
+
+  // ============================================================================
+  // 3) GOVT. PIONEER WOMEN'S COLLEGE, KHULNA (সরকারী পাইওনিয়ার মহিলা কলেজ, খুলনা)
+  //    100% 1:1 GOOGLE STREET VIEW REBUILD (`22.8111317, 89.5677954`, `panoid: aQ_RMIohmcbrnaKttLUKYA`)
+  //    - Dark Teal / Slate-Blue Veined Granite Portal Gate + Raised 3D Gold Bangla Lettering
+  //    - Forest-Green & Crimson-Red Double-Leaf Gate + U-Shaped Shapla/3-Disc Shield Crests + OPEN Right Wicket Gate!
+  //    - Left (East): 1971 Genocide Memorial Plaque + Cream/Black HSC Coaching Murals + Bougainvillea + Twin H-Pole Transformer
+  //    - Right (West): Royal-Blue Glass Notice Cabinet + Pink/White SMC "জয়া" Waiting Shed + Grey/Terracotta Pilaster Wall
+  //    - Inside: 1F Pale-Yellow Gatehouse, 2F East Wing, 3F Flat-Slab Cream & Terracotta Main Building, Tall Araucaria Pine!
+  // ============================================================================
+  let pioneerGateOpen = false;
+  let pioneerGateClosedOBB = null;
+  {
+    const px = -142.0;
+    const pz = -355.5;
+    const pYaw = 2.9226; // local +Z points NNW onto South Central Rd; local -X = Left (East), local +X = Right (West)!
+    const wallZ = 18.0;
+
+    const pG = new THREE.Group();
+    pG.position.set(px, 0, pz);
+    pG.rotation.y = pYaw;
+    staticG.add(pG);
+    const pDyn = new THREE.Group();
+    pDyn.position.set(px, 0, pz);
+    pDyn.rotation.y = pYaw;
+    dynamicG.add(pDyn);
+
+    const pCos = Math.cos(pYaw), pSin = Math.sin(pYaw);
+    const pWorld = (lx, lz) => ({ x: px + lx * pCos + lz * pSin, z: pz - lx * pSin + lz * pCos });
+
+    // Photorealistic 1K Dark-Teal Veined Granite Tile Material (`pioneer_slate_tiles.webp`) for Gate Columns & Lintel!
+    const pioneerSlateTex = loadDistrictWebpTexture('./assets/commerce_college/textures/pioneer_slate_tiles.webp', true);
+    pioneerSlateTex.wrapS = pioneerSlateTex.wrapT = THREE.RepeatWrapping;
+    const pioneerSlateMat = new THREE.MeshPhysicalMaterial({
+      map: pioneerSlateTex, roughness: 0.24, metalness: 0.10, clearcoat: 0.68, envMapIntensity: 0.88,
+    });
+    attachDerivedPBRMaps(pioneerSlateMat, pioneerSlateTex, { strength: 1.6, roughBase: 0.24, normalScale: 0.42 });
+    pioneerSlateMat.userData._origNormalMap = pioneerSlateMat.normalMap;
+    pioneerSlateMat.userData._origRoughnessMap = pioneerSlateMat.roughnessMap;
+    bank.pbrMats.push(pioneerSlateMat);
+
+    // 3D Extruded Cutout Metallic Gold Bangla Lettering Materials (`সরকারী পাইওনিয়ার মহিলা কলেজ, খুলনা`)
+    const goldCutoutTex = makePioneerGoldLettersCutoutTex();
+    const goldLetterFrontMat = new THREE.MeshPhysicalMaterial({
+      map: goldCutoutTex,
+      alphaTest: 0.36,
+      roughness: 0.22,
+      metalness: 0.78,
+      clearcoat: 0.65,
+      emissive: 0x5c3f06,
+      emissiveMap: goldCutoutTex,
+      emissiveIntensity: 0.20,
+    });
+    const goldLetterSideMat = new THREE.MeshStandardMaterial({
+      color: 0x6b440b,
+      map: goldCutoutTex,
+      alphaTest: 0.34,
+      roughness: 0.38,
+      metalness: 0.84,
+    });
+    const gateSheetTex = makeCorrugatedGateSheetTex();
+    const gateGreenSheetMat = new THREE.MeshStandardMaterial({
+      map: gateSheetTex, roughness: 0.48, metalness: 0.52,
+    });
+    attachDerivedPBRMaps(gateGreenSheetMat, gateSheetTex, { strength: 1.9, roughBase: 0.48, normalScale: 0.55 });
+    const gateGreenMat = new THREE.MeshStandardMaterial({ color: 0x1a4931, roughness: 0.42, metalness: 0.62 });
+    const gateCrimsonMat = new THREE.MeshStandardMaterial({ color: 0x9e2627, roughness: 0.40, metalness: 0.64 });
+    const shieldCreamMat = new THREE.MeshStandardMaterial({ color: 0xe3dcc8, roughness: 0.52 });
+    const shaplaBronzeMat = new THREE.MeshStandardMaterial({ color: 0x9c7b38, roughness: 0.34, metalness: 0.72 });
+    // Photorealistic 1K Aged Monsoon-Weathered Khulna College Plaster (`khulna_aged_plaster_facade.webp`)!
+    const agedPlasterTex = loadDistrictWebpTexture('./assets/commerce_college/textures/khulna_aged_plaster_facade.webp', true);
+    agedPlasterTex.wrapS = agedPlasterTex.wrapT = THREE.RepeatWrapping;
+    const pioneerTerracottaMat = new THREE.MeshStandardMaterial({
+      color: 0xa1443a, map: agedPlasterTex, roughness: 0.78, metalness: 0.02,
+    });
+    attachDerivedPBRMaps(pioneerTerracottaMat, agedPlasterTex, { strength: 1.4, roughBase: 0.78, normalScale: 0.42 });
+    const weatheredWhiteTex = loadDistrictWebpTexture('./assets/royal_more/textures/weathered_whitewash.webp', true);
+    const khulnaPaverTex = loadDistrictWebpTexture('./assets/royal_more/textures/khulna_pavers.webp', true);
+    const rustedTinTex = loadDistrictWebpTexture('./assets/royal_more/textures/corrugated_rusted_tin.webp', true);
+    khulnaPaverTex.wrapS = khulnaPaverTex.wrapT = THREE.RepeatWrapping;
+    rustedTinTex.wrapS = rustedTinTex.wrapT = THREE.RepeatWrapping;
+    const pioneerMintCreamMat = new THREE.MeshStandardMaterial({
+      color: 0xe7e4da, map: agedPlasterTex, roughness: 0.84, metalness: 0.01,
+    });
+    // EXACT Google Maps photo-matched pastel pistachio/mint-green plaster (`CIHM0ogKEICAgIDSxua1hQE`)!
+    const pioneerPistachioMat = new THREE.MeshStandardMaterial({
+      color: 0xb0c492, map: agedPlasterTex, roughness: 0.84, metalness: 0.01,
+    });
+    attachDerivedPBRMaps(pioneerPistachioMat, agedPlasterTex, { strength: 1.5, roughBase: 0.84, normalScale: 0.45 });
+    bank.pbrMats.push(pioneerPistachioMat);
+    const pioneerMossFasciaMat = new THREE.MeshStandardMaterial({
+      map: makePioneerMossFasciaTex(), roughness: 0.92, metalness: 0.01,
+    });
+    const pioneerGrillBandMat = new THREE.MeshStandardMaterial({
+      map: makePioneerGrillBandTex(), alphaTest: 0.35, roughness: 0.48, metalness: 0.58, side: THREE.DoubleSide,
+    });
+    const pioneerScallopBlueMat = new THREE.MeshStandardMaterial({
+      color: 0x869ab8, map: agedPlasterTex, roughness: 0.86, metalness: 0.01,
+    });
+    const pioneerTealFenceMat = new THREE.MeshStandardMaterial({
+      map: makeTealArchedFenceTex(), alphaTest: 0.35, roughness: 0.44, metalness: 0.48, side: THREE.DoubleSide,
+    });
+    const pioneerBlueGreyWingMat = new THREE.MeshStandardMaterial({
+      color: 0xb1c3cd, map: agedPlasterTex, roughness: 0.82, metalness: 0.01,
+    });
+    const pioneerOrangeTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xcf6343, map: agedPlasterTex, roughness: 0.78, metalness: 0.02,
+    });
+    const pioneerAnnexYellowMat = new THREE.MeshStandardMaterial({
+      color: 0xe9cf6e, map: agedPlasterTex, roughness: 0.84, metalness: 0.01,
+    });
+    const pioneerVerandaDarkMat = new THREE.MeshStandardMaterial({
+      color: 0x262d2a, roughness: 0.94, metalness: 0.0,
+    });
+    const pioneerWhiteTileMat = new THREE.MeshStandardMaterial({
+      map: makeTileFloorTexture('#f2f1ec', '#e5e3dc', '#c6c2b8'), roughness: 0.28, metalness: 0.04,
+    });
+    attachDerivedPBRMaps(pioneerMintCreamMat, agedPlasterTex, { strength: 1.5, roughBase: 0.84, normalScale: 0.46 });
+    const pioneerInteriorWallMat = new THREE.MeshStandardMaterial({
+      color: 0xf1ece0, map: agedPlasterTex, roughness: 0.86, metalness: 0.0,
+    });
+    const pioneerCeilingMat = new THREE.MeshStandardMaterial({
+      color: 0xf5f2ea, map: agedPlasterTex, roughness: 0.90, metalness: 0.0,
+    });
+    const pioneerYellowWallMat = new THREE.MeshStandardMaterial({
+      color: 0xe6d495, map: agedPlasterTex, roughness: 0.85, metalness: 0.01,
+    });
+    const pioneerGreyWallMat = new THREE.MeshStandardMaterial({
+      color: 0x7c828a, map: agedPlasterTex, roughness: 0.86,
+    });
+    const pioneerPaverMat = new THREE.MeshStandardMaterial({
+      map: khulnaPaverTex, roughness: 0.82, metalness: 0.02,
+    });
+    attachDerivedPBRMaps(pioneerPaverMat, khulnaPaverTex, { strength: 1.9, roughBase: 0.82, normalScale: 0.58 });
+    bank.pbrMats.push(pioneerPaverMat);
+    const pioneerRustedTinMat = new THREE.MeshStandardMaterial({
+      map: rustedTinTex, roughness: 0.58, metalness: 0.36,
+    });
+    attachDerivedPBRMaps(pioneerRustedTinMat, rustedTinTex, { strength: 1.8, roughBase: 0.58, normalScale: 0.55 });
+    bank.pbrMats.push(pioneerRustedTinMat);
+    const weatheredApronTex = makeWeatheredApronTex();
+    const weatheredApronMat = new THREE.MeshStandardMaterial({
+      map: weatheredApronTex, roughness: 0.88, metalness: 0.02,
+    });
+    attachDerivedPBRMaps(weatheredApronMat, weatheredApronTex, { strength: 1.5, roughBase: 0.88, normalScale: 0.48 });
+    const tarpBlueMat = new THREE.MeshStandardMaterial({ color: 0x163d73, roughness: 0.66, metalness: 0.05 });
+    const pvcPipeMat = new THREE.MeshStandardMaterial({ color: 0x8e959c, roughness: 0.46, metalness: 0.12 });
+    const plaque1971Mat = new THREE.MeshStandardMaterial({ map: make1971GenocidePlaqueTex(), roughness: 0.55 });
+    const blueNoticeMat = new THREE.MeshStandardMaterial({ map: makeBlueNoticeCabinetTex(), roughness: 0.30, metalness: 0.12 });
+    const smcTopperMat = new THREE.MeshStandardMaterial({ map: makeSmcJoyaBillboardTex(false, true), roughness: 0.40 });
+    const smcSideTopMat = new THREE.MeshStandardMaterial({ map: makeSmcJoyaBillboardTex(false, false), roughness: 0.42 });
+    const smcBackMat = new THREE.MeshStandardMaterial({ map: makeSmcJoyaBillboardTex(true, false), roughness: 0.44 });
+
+    /**
+     * True Cutout 3D Sculpted U-Shaped Pointed College Shield Crest (`step_44_shot_1.png`):
+     * ZERO rectangular quad border! Exact extruded U-shield rim + cream ribbed field + 3D bronze Shapla + 3 raised red/green discs!
+     */
+    const uShieldRimShape = new THREE.Shape();
+    uShieldRimShape.moveTo(-0.26, 0.32);
+    uShieldRimShape.lineTo(0.26, 0.32);
+    uShieldRimShape.lineTo(0.22, -0.04);
+    uShieldRimShape.quadraticCurveTo(0.19, -0.24, 0, -0.34);
+    uShieldRimShape.quadraticCurveTo(-0.19, -0.24, -0.22, -0.04);
+    uShieldRimShape.closePath();
+    const uShieldRimGeo = new THREE.ExtrudeGeometry(uShieldRimShape, { depth: 0.036, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, curveSegments: 10 });
+    uShieldRimGeo.translate(0, 0, -0.018);
+
+    const uShieldInnerShape = new THREE.Shape();
+    uShieldInnerShape.moveTo(-0.19, 0.25);
+    uShieldInnerShape.lineTo(0.19, 0.25);
+    uShieldInnerShape.lineTo(0.16, -0.03);
+    uShieldInnerShape.quadraticCurveTo(0.13, -0.19, 0, -0.27);
+    uShieldInnerShape.quadraticCurveTo(-0.13, -0.19, -0.16, -0.03);
+    uShieldInnerShape.closePath();
+    const uShieldInnerGeo = new THREE.ExtrudeGeometry(uShieldInnerShape, { depth: 0.052, bevelEnabled: false, curveSegments: 10 });
+    uShieldInnerGeo.translate(0, 0, -0.026);
+
+    const addSculptedPioneerCrest = (targetPivot, cxPos, cyPos) => {
+      const cg = new THREE.Group();
+      cg.position.set(cxPos, cyPos, 0);
+      const rimM = new THREE.Mesh(uShieldRimGeo, gateGreenMat);
+      const inM = new THREE.Mesh(uShieldInnerGeo, shieldCreamMat);
+      cg.add(rimM, inM);
+      // 5 vertical ribs + 3D Shapla petals + 3 raised discs on BOTH front (+1) and back (-1)!
+      for (const sgn of [-1, 1]) {
+        const zFace = sgn * 0.029;
+        for (let rx = -0.12; rx <= 0.121; rx += 0.06) {
+          box(cg, [0.008, 0.40, 0.006], [rx, 0.02, zFace], pioneerGreyWallMat);
+        }
+        // 5 3D Bronze Shapla (Water Lily) petals + water wave bars
+        for (const ang of [-0.58, -0.29, 0, 0.29, 0.58]) {
+          const pet = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.11, 0.010), shaplaBronzeMat);
+          pet.position.set(Math.sin(ang) * 0.045, 0.10 + Math.cos(ang) * 0.02, zFace + sgn * 0.005);
+          pet.rotation.z = -ang;
+          cg.add(pet);
+        }
+        box(cg, [0.11, 0.012, 0.010], [0, 0.03, zFace + sgn * 0.005], shaplaBronzeMat);
+        // 3 raised circular discs: 2 crimson-red + 1 forest-green below!
+        for (const [dx, dy, dMat] of [[-0.062, -0.08, gateCrimsonMat], [0.062, -0.08, gateCrimsonMat], [0, -0.165, gateGreenMat]]) {
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.016, 14), dMat);
+          disc.rotation.x = Math.PI * 0.5;
+          disc.position.set(dx, dy, zFace + sgn * 0.007);
+          cg.add(disc);
+        }
+      }
+      targetPivot.add(cg);
+    };
+
+    const _pioneerCharCache = new Map();
+    const _charGltfLoader = createConfiguredGLTFLoader();
+    const guardianAbayaPrimaryMat = new THREE.MeshStandardMaterial({ color: 0x1b1d24, roughness: 0.86 });
+    const guardianAbayaSecondaryMat = new THREE.MeshStandardMaterial({ color: 0x2a2436, roughness: 0.84 });
+
+    const loadPioneerCharacterTemplate = (url) => {
+      if (!_pioneerCharCache.has(url)) {
+        _pioneerCharCache.set(url, new Promise((resolve, reject) => {
+          _charGltfLoader.load(url, (gltf) => {
+            const tpl = gltf.scene;
+            tpl.updateMatrixWorld(true);
+            const b3 = new THREE.Box3().setFromObject(tpl);
+            tpl.traverse((ch) => {
+              if (!ch.isMesh) return;
+              ch.castShadow = true;
+              ch.receiveShadow = true;
+              const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+              for (const mt of mats) {
+                if (mt?.map) mt.map.anisotropy = 4;
+              }
+            });
+            resolve({ tpl, minY: b3.min.y });
+          }, undefined, reject);
+        }));
+      }
+      return _pioneerCharCache.get(url);
+    };
+
+    /**
+     * Real Anatomical 3D MakeHuman/MPFB2 Bangladeshi Female Character (`pioneer_student_girl.glb`, `pioneer_student_seated.glb`, `pioneer_seated_guardian.glb`)
+     */
+    const buildPioneerFemaleFigure = ({ lx, ly = 0.16, lz, rotY = 0, style = 'student', seated = false, parentG = null }) => {
+      const fg = new THREE.Group();
+      fg.position.set(lx, ly, lz);
+      fg.rotation.y = rotY;
+      (parentG || pDyn).add(fg);
+
+      const url = style === 'student'
+        ? (seated ? './assets/commerce_college/pioneer_student_seated.glb' : './assets/commerce_college/pioneer_student_girl.glb')
+        : './assets/commerce_college/pioneer_seated_guardian.glb';
+
+      loadPioneerCharacterTemplate(url).then(({ tpl, minY }) => {
+        const inst = tpl.clone(true);
+        inst.position.y = -minY;
+        if (style === 'guardian_black') {
+          inst.traverse((ch) => {
+            if (!ch.isMesh || !ch.material) return;
+            const mName = ch.material.name || '';
+            if (mName.includes('GuardianPrimaryMat')) ch.material = guardianAbayaPrimaryMat;
+            else if (mName.includes('GuardianSecondaryMat')) ch.material = guardianAbayaSecondaryMat;
+          });
+        }
+        fg.add(inst);
+      }).catch((err) => console.warn('[PioneerNPC] GLB load failed:', url, err));
+    };
+
+    // 3a. Exact 1:1 Campus Grounds (`CIHM0ogKEICAgIDSxua1hQE` + `step_71` + `step_32`):
+    // Full compound green lawn spanning `lz = +18 .. -40` (front garden + central inner lawn with diagonal footpath!)
+    box(pG, [47.2, 0.14, 58.6], [-0.95, 0.07, -11.2], durbaTurfMat, { castShadow: false, uvScale: 16.0 });
+    // Warm light-beige concrete entrance driveway (`lx = -1.85 .. +3.55`, straight from main gate into inner plaza!)
+    box(pG, [5.45, 0.162, 26.8], [0.85, 0.081, 4.7], weatheredApronMat, { castShadow: false, uvScale: 4.8 });
+    // Wide concrete inner courtyard plaza (`step_71_shot_1` — between Shaheed Minar, Rear Wing & Inner Yellow Annex!)
+    box(pG, [19.8, 0.162, 7.6], [-1.3, 0.081, -4.6], campusRoadMat, { castShadow: false, uvScale: 3.4 });
+    // Connecting straight shaded concrete walkway heading south alongside the 4-story blue-grey wing (`step_26` & `step_80_shot_1`!)
+    box(pG, [3.4, 0.162, 31.8], [6.8, 0.081, -23.8], weatheredApronMat, { castShadow: false, uvScale: 3.6 });
+    // East perimeter shaded Ashok-tree walkway (`step_63`!) + South connecting cross-path
+    box(pG, [2.8, 0.160, 22.8], [-19.4, 0.080, -28.0], weatheredApronMat, { castShadow: false, uvScale: 3.2 });
+    box(pG, [26.8, 0.160, 2.4], [-6.2, 0.080, -18.2], weatheredApronMat, { castShadow: false, uvScale: 3.2 });
+    // Iconic narrow worn dirt/concrete diagonal footpath bisecting the rear central green lawn (`step_32` & `step_59`!)
+    {
+      const diagLen = Math.hypot(21.5, 17.5);
+      const diagPath = box(pG, [1.05, 0.152, diagLen], [-6.2, 0.076, -28.2], weatheredApronMat, { castShadow: false, uvScale: 2.2 });
+      diagPath.rotation.y = Math.atan2(21.5, 17.5);
+    }
+    // Flush, gently sloped weathered concrete gate apron (`step_30.png` & `step_44_shot_1.png` — NO sharp step-up!)
+    const apronRamp = box(pG, [8.6, 0.09, 4.5], [0, 0.048, wallZ + 2.05], weatheredApronMat, { castShadow: false, uvScale: 4.5 });
+    apronRamp.rotation.x = 0.022;
+    // Weathered terracotta paver footpath + concrete curb with dark rectangular storm-drain slots on East & West!
+    for (const [fxMid, fxLen] of [[-14.5, 20.2], [13.6, 18.8]]) {
+      box(pG, [fxLen, 0.15, 1.72], [fxMid, 0.075, wallZ + 0.96], pioneerPaverMat, { castShadow: false, uvScale: 2.0 });
+      box(pG, [fxLen, 0.17, 0.24], [fxMid, 0.085, wallZ + 1.92], pioneerGreyWallMat, { castShadow: false });
+      const slotCount = Math.floor(fxLen / 4.2);
+      for (let s = 0; s < slotCount; s++) {
+        const sxSlot = fxMid - fxLen * 0.42 + s * 4.2;
+        box(pG, [0.52, 0.09, 0.06], [sxSlot, 0.055, wallZ + 2.03], ironFenceMat, { castShadow: false });
+      }
+    }
+    // Subtle worn curb edge on right driveway border (`lx = +3.55`, leaving clean wide open driveway matching `step_16` & `step_80_shot_2`!)
+    box(pG, [0.16, 0.18, 17.5], [3.55, 0.09, 9.2], pioneerGreyWallMat, { castShadow: false });
+    const pwSlab = pWorld(-0.95, -10.5);
+    addWalkableSlab(pwSlab.x, pwSlab.z, 49.0, 62.0, pYaw, 0.16);
+
+    // 3b. MONUMENTAL DARK SLATE-TEAL GRANITE PORTAL GATE (`সরকারী পাইওনিয়ার মহিলা কলেজ, খুলনা`)
+    const colX = 3.22;
+    const colW = 0.94;
+    const colD = 0.88;
+    const colH = 3.56;
+    for (const side of [-1, 1]) {
+      box(pG, [colW, colH, colD], [side * colX, colH * 0.5 + 0.08, wallZ], pioneerSlateMat, { uvScale: 1.05 });
+      box(pG, [colW - 0.06, 0.07, colD - 0.06], [side * colX, colH + 0.10, wallZ], ironFenceMat);
+      // Heavy iron barrel hinges connecting columns to gate frame (`step_48_shot_1.png`!)
+      for (const hy of [0.46, 1.52, 2.58]) {
+        cylinder(pG, 0.036, 0.036, 0.14, [side * (colX - 0.49), hy, wallZ - 0.04], gateGreenMat, 8);
+      }
+      const pilW = pWorld(side * colX, wallZ);
+      addOBB(pilW.x, pilW.z, colW + 0.06, colD + 0.06, pYaw, 4.8);
+    }
+    // Pasted white paper college notice sheets on inner face of left column + vertical Bangla flyers on right column (`step_20.png` Jul 2024!)
+    box(pG, [0.015, 0.28, 0.21], [-colX + 0.48, 1.88, wallZ + 0.16], bank.crispWhite);
+    box(pG, [0.015, 0.24, 0.19], [-colX + 0.48, 2.28, wallZ + 0.18], bank.crispWhite);
+    addSignBox(pDyn, bank, {
+      title: 'ডাঃ শিহাব', subtitle: 'চিকিৎসা', bg: '#e0f2fe', fg: '#0f766e', accent: '#dc2626', width: 96, height: 220, align: 'center',
+    }, [colX - 0.18, 2.86, wallZ + 0.455], 0, 0.30, 0.68);
+    box(pG, [0.30, 0.42, 0.012], [colX + 0.22, 1.25, wallZ + 0.448], bank.crispWhite);
+
+    // Flat-soffit, shallow cambered/gabled crown lintel beam (`width = 7.82m`, overhanging columns by 0.16m on each side!)
+    {
+      const beamHW = 3.91;
+      const beamShape = new THREE.Shape();
+      beamShape.moveTo(-beamHW, 0);
+      beamShape.lineTo(beamHW, 0);
+      beamShape.lineTo(beamHW, 0.94);
+      beamShape.lineTo(0, 1.16);
+      beamShape.lineTo(-beamHW, 0.94);
+      beamShape.closePath();
+      const beamGeo = new THREE.ExtrudeGeometry(beamShape, { depth: 0.94, bevelEnabled: false });
+      beamGeo.translate(0, 3.62, wallZ - 0.47);
+      beamGeo.computeVertexNormals();
+      // Tri-planar facade UV projection so vertical front/back stone faces show crisp square veined granite tiles (no XZ floor stretching!)
+      {
+        const bPos = beamGeo.attributes.position;
+        const bNrm = beamGeo.attributes.normal;
+        const bUv = new Float32Array(bPos.count * 2);
+        const sTile = 1.05;
+        for (let vi = 0; vi < bPos.count; vi++) {
+          const vx = bPos.getX(vi), vy = bPos.getY(vi), vz = bPos.getZ(vi);
+          const nx = Math.abs(bNrm.getX(vi)), ny = Math.abs(bNrm.getY(vi)), nz = Math.abs(bNrm.getZ(vi));
+          if (nz >= nx && nz >= ny) {
+            bUv[vi * 2] = vx * sTile;
+            bUv[vi * 2 + 1] = vy * sTile;
+          } else if (nx >= ny) {
+            bUv[vi * 2] = vz * sTile;
+            bUv[vi * 2 + 1] = vy * sTile;
+          } else {
+            bUv[vi * 2] = vx * sTile;
+            bUv[vi * 2 + 1] = vz * sTile;
+          }
+        }
+        beamGeo.setAttribute('uv', new THREE.BufferAttribute(bUv, 2));
+      }
+      const beamMesh = new THREE.Mesh(beamGeo, pioneerSlateMat);
+      beamMesh.castShadow = true;
+      beamMesh.receiveShadow = true;
+      pG.add(beamMesh);
+    }
+
+    // True 3D Multi-Layer Extruded Metallic Gold Bangla Lettering (`সরকারী পাইওনিয়ার মহিলা কলেজ, খুলনা`)
+    // Mounted directly onto the continuous veined dark-teal granite beam (zero rectangular fascia border!)
+    const letterGeo = new THREE.PlaneGeometry(7.24, 0.86);
+    for (const dirSgn of [1, -1]) {
+      const rotL = dirSgn === 1 ? 0 : Math.PI;
+      for (const [dOff, isFront] of [[0.008, false], [0.016, false], [0.024, false], [0.032, true]]) {
+        const lMesh = new THREE.Mesh(letterGeo, isFront ? goldLetterFrontMat : goldLetterSideMat);
+        lMesh.position.set(0, 4.13, wallZ + dirSgn * (0.47 + dOff));
+        lMesh.rotation.y = rotL;
+        pDyn.add(lMesh);
+      }
+    }
+
+    // White bullet CCTV camera + mounting bracket on inner-right column corner (`step_26.png`!)
+    box(pG, [0.08, 0.08, 0.14], [colX - 0.50, 3.38, wallZ + 0.08], bank.modernWhite);
+    const cctvBody = cylinder(pG, 0.042, 0.046, 0.22, [colX - 0.56, 3.35, wallZ + 0.18], bank.modernWhite, 10);
+    cctvBody.rotation.x = Math.PI * 0.42;
+    cctvBody.rotation.z = 0.25;
+
+    // Recessed iron ground track across gate threshold
+    box(pG, [5.58, 0.02, 0.08], [0, 0.135, wallZ - 0.05], ironFenceMat, { castShadow: false });
+
+    // 3c. FOREST-GREEN CORRUGATED & CRIMSON-RED DOUBLE-LEAF GATE + 3D SCULPTED CRESTS + OPEN RIGHT WICKET DOOR!
+    const buildPioneerGateLeaf = (side) => {
+      const leafW = 2.74;
+      const pivLocalX = side * 2.75;
+      const pivW = pWorld(pivLocalX, wallZ - 0.05);
+      const pivot = new THREE.Group();
+      pivot.position.set(pivW.x, 0.14, pivW.z);
+      const closedAng = pYaw;
+      const openAng = pYaw + side * 1.48;
+      pivot.rotation.y = closedAng;
+
+      const dir = -side;
+      box(pivot, [leafW, 0.06, 0.06], [dir * leafW * 0.5, 0.04, 0], gateGreenMat);
+      box(pivot, [leafW, 0.06, 0.06], [dir * leafW * 0.5, 2.04, 0], gateGreenMat);
+      box(pivot, [leafW, 0.06, 0.06], [dir * leafW * 0.5, 2.64, 0], gateGreenMat);
+      box(pivot, [0.06, 2.64, 0.06], [0, 1.34, 0], gateGreenMat);
+      box(pivot, [0.06, 2.64, 0.06], [dir * leafW, 1.34, 0], gateGreenMat);
+
+      if (side === -1) {
+        // LEFT LEAF (`lx = -2.75 .. 0`): Corrugated green sheet + 18 crimson-red bars + diamond + 3D cutout U-Shield Crest!
+        box(pivot, [leafW - 0.08, 1.96, 0.026], [dir * leafW * 0.5, 1.04, 0], gateGreenSheetMat, { uvScale: 1.4 });
+        for (let b = 1; b <= 17; b++) {
+          const bx = dir * (b / 18) * leafW;
+          box(pivot, [0.026, 2.86, 0.038], [bx, 1.48, 0], gateCrimsonMat);
+          cylinder(pivot, 0.002, 0.022, 0.14, [bx, 2.96, 0], gateCrimsonMat, 4);
+        }
+        const cxL = dir * leafW * 0.5;
+        rodBetween(pivot, [0.06, 1.06, 0.024], [cxL, 1.98, 0.024], 0.022, gateCrimsonMat, 4);
+        rodBetween(pivot, [cxL, 1.98, 0.024], [dir * (leafW - 0.06), 1.06, 0.024], 0.022, gateCrimsonMat, 4);
+        rodBetween(pivot, [dir * (leafW - 0.06), 1.06, 0.024], [cxL, 0.14, 0.024], 0.022, gateCrimsonMat, 4);
+        rodBetween(pivot, [cxL, 0.14, 0.024], [0.06, 1.06, 0.024], 0.022, gateCrimsonMat, 4);
+        addSculptedPioneerCrest(pivot, cxL, 1.10);
+        // Center meeting stile drop-bolt, heavy padlock hasp & gleaming brass padlock + chain!
+        cylinder(pivot, 0.016, 0.016, 0.95, [dir * (leafW - 0.05), 0.52, 0.035], ironFenceMat, 6);
+        box(pivot, [0.14, 0.08, 0.05], [dir * leafW, 1.18, 0.035], ironFenceMat);
+        box(pivot, [0.068, 0.075, 0.032], [dir * leafW, 1.09, 0.058], bank.brass);
+        const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 6, 12, Math.PI), bank.stainlessChrome);
+        shackle.position.set(dir * leafW, 1.132, 0.058);
+        pivot.add(shackle);
+        for (let cl = 0; cl < 4; cl++) {
+          const link = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.004, 4, 8), ironFenceMat);
+          link.position.set(dir * (leafW - 0.03 - cl * 0.022), 1.14 - Math.sin((cl / 3) * Math.PI) * 0.05, 0.052);
+          link.rotation.y = cl % 2 === 0 ? 0 : Math.PI * 0.5;
+          pivot.add(link);
+        }
+      } else {
+        // RIGHT LEAF (`lx = 0 .. +2.75`): Fixed inner panel + 3D cutout U-Shield Crest + OPEN Right Pedestrian Wicket Door!
+        const fixedStart = -1.22;
+        const fixedW = leafW - 1.22;
+        const fixedMid = fixedStart - fixedW * 0.5;
+        box(pivot, [fixedW, 1.96, 0.026], [fixedMid, 1.04, 0], gateGreenSheetMat, { uvScale: 1.4 });
+        box(pivot, [0.055, 2.04, 0.055], [fixedStart, 1.04, 0], gateCrimsonMat);
+        for (let b = 1; b <= 17; b++) {
+          const bx = dir * (b / 18) * leafW;
+          if (Math.abs(bx) < 1.20) {
+            box(pivot, [0.026, 0.86, 0.038], [bx, 2.48, 0], gateCrimsonMat);
+          } else {
+            box(pivot, [0.026, 2.86, 0.038], [bx, 1.48, 0], gateCrimsonMat);
+          }
+          cylinder(pivot, 0.002, 0.022, 0.14, [bx, 2.96, 0], gateCrimsonMat, 4);
+        }
+        rodBetween(pivot, [fixedStart - 0.04, 1.06, 0.024], [fixedMid, 1.96, 0.024], 0.022, gateCrimsonMat, 4);
+        rodBetween(pivot, [fixedMid, 1.96, 0.024], [-leafW + 0.05, 1.06, 0.024], 0.022, gateCrimsonMat, 4);
+        rodBetween(pivot, [-leafW + 0.05, 1.06, 0.024], [fixedMid, 0.14, 0.024], 0.022, gateCrimsonMat, 4);
+        rodBetween(pivot, [fixedMid, 0.14, 0.024], [fixedStart - 0.04, 1.06, 0.024], 0.022, gateCrimsonMat, 4);
+        addSculptedPioneerCrest(pivot, fixedMid, 1.10);
+
+        // PROPPED-OPEN PEDESTRIAN WICKET DOOR (`width = 1.18m`, swung OPEN 84° inward into campus!)
+        const wicket = new THREE.Group();
+        wicket.position.set(-0.04, 0.04, -0.02);
+        wicket.rotation.y = 1.46;
+        box(wicket, [1.16, 1.94, 0.026], [-0.58, 0.98, 0], gateGreenSheetMat, { uvScale: 1.4 });
+        box(wicket, [1.18, 0.05, 0.05], [-0.59, 0.02, 0], gateCrimsonMat);
+        box(wicket, [1.18, 0.05, 0.05], [-0.59, 1.96, 0], gateCrimsonMat);
+        box(wicket, [0.05, 1.96, 0.05], [-1.16, 0.98, 0], gateCrimsonMat);
+        for (let wb = 1; wb <= 7; wb++) {
+          box(wicket, [0.024, 1.92, 0.036], [-(wb / 8) * 1.16, 0.98, 0], gateCrimsonMat);
+        }
+        pivot.add(wicket);
+      }
+
+      mergeStaticMeshes(pivot);
+      dynamicG.add(pivot);
+      const doorTrigW = pWorld(-0.8, wallZ + 0.8);
+      interactiveDoors.push({
+        groupId: 'pioneer_gate',
+        pivot,
+        x: doorTrigW.x,
+        z: doorTrigW.z,
+        open: false,
+        baseAngle: closedAng,
+        openAngle: openAng,
+        angle: closedAng,
+        label: 'পাইওনিয়ার মহিলা কলেজ মেইন গেট',
+      });
+    };
+    buildPioneerGateLeaf(-1);
+    buildPioneerGateLeaf(1);
+
+    const pgClosedCenter = pWorld(-0.64, wallZ - 0.05);
+    pioneerGateClosedOBB = {
+      cx: pgClosedCenter.x,
+      cz: pgClosedCenter.z,
+      hx: 2.12,
+      hz: 0.22,
+      cos: pCos,
+      sin: pSin,
+    };
+
+    // 3d. LEFT (EAST, `lx < -3.69`): 1971 GENOCIDE MEMORIAL PLAQUE + WEATHERED COACHING MURAL WALL + H-POLE TRANSFORMER
+    {
+      const plX = -4.46;
+      // Weathered grey masonry plinth + damp base band + torn white flyer corner (`step_48_shot_1.png`!)
+      box(pG, [1.50, 0.62, 0.58], [plX, 0.31, wallZ + 0.14], pioneerGreyWallMat);
+      box(pG, [1.52, 0.14, 0.60], [plX, 0.07, wallZ + 0.14], bank.darkConcrete);
+      const tornFlyer = box(pG, [0.36, 0.30, 0.02], [plX - 0.34, 0.32, wallZ + 0.44], bank.crispWhite);
+      tornFlyer.rotation.z = -0.38;
+      addSignBox(pDyn, bank, {
+        title: 'HSC Special Care · জাবের স্যার', subtitle: 'পদার্থবিজ্ঞান ও উচ্চতর গণিত · ভর্তি চলছে',
+        bg: '#fde047', fg: '#0f172a', accent: '#b91c1c', width: 320, height: 96,
+      }, [plX + 0.24, 0.32, wallZ + 0.45], 0, 0.74, 0.30);
+      // Terracotta-red recessed memorial stele + white marble 1971 inscription slab
+      box(pG, [1.28, 1.36, 0.38], [plX, 1.30, wallZ + 0.06], pioneerTerracottaMat);
+      box(pG, [1.34, 0.08, 0.44], [plX, 2.00, wallZ + 0.06], pioneerTerracottaMat);
+      const plaqueFace = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 1.12), plaque1971Mat);
+      plaqueFace.position.set(plX, 1.30, wallZ + 0.26);
+      pDyn.add(plaqueFace);
+      const plqSvc = pWorld(plX, wallZ + 1.4);
+      registerServiceStation({
+        id: 'pioneer_1971_plaque', x: plqSvc.x, z: plqSvc.z, y: 0.16, radius: 2.4,
+        items: [{
+          label: 'একাত্তরে সাউথ সেন্ট্রাল রোডের গণহত্যা স্মৃতিফলক পড়ুন',
+          price: 0, heal: 4, variant: null,
+          prompt: '[E] একাত্তরে সাউথ সেন্ট্রাল রোডের গণহত্যা স্মৃতিফলক পড়ুন',
+          toast: '🕯️ একাত্তরে সাউথ সেন্ট্রাল রোডের গণহত্যা স্মৃতিফলক · পাইওনিয়ার কলেজের প্রথম শিক্ষক শহীদ আবদুস সাত্তার ও শহীদদের প্রতি বিনম্র শ্রদ্ধা।',
+        }],
+      });
+
+      // Solid East Boundary Wall (`lx = -5.20 .. -24.40`) with Coaching Murals & Weathered Pilasters!
+      const eastWallLen = 19.2;
+      const eastMidX = -5.20 - eastWallLen * 0.5;
+      box(pG, [eastWallLen, 2.16, 0.30], [eastMidX, 1.08, wallZ], pioneerMintCreamMat);
+      box(pG, [eastWallLen + 0.1, 0.10, 0.38], [eastMidX, 2.20, wallZ], pioneerGreyWallMat);
+      const ewW = pWorld(eastMidX, wallZ);
+      addOBB(ewW.x, ewW.z, eastWallLen + 1.5, 0.40, pYaw, 2.6);
+
+      for (let b = 0; b < 6; b++) {
+        const bx = -5.20 - (b + 0.5) * 3.20;
+        const pilX = -5.20 - b * 3.20;
+        box(pG, [0.34, 2.26, 0.38], [pilX, 1.13, wallZ], pioneerGreyWallMat);
+        // Pasted torn white paper coaching handbills on concrete pilasters (`step_52_shot_2.png`!)
+        if (b % 2 === 0) {
+          box(pG, [0.22, 0.30, 0.015], [pilX, 1.48, wallZ + 0.195], bank.crispWhite);
+        }
+        const bayTex = makeCoachingWallBayTex(b);
+        const bayMat = new THREE.MeshStandardMaterial({ map: bayTex, roughness: 0.86, metalness: 0.01 });
+        const bayMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.96, 2.04), bayMat);
+        bayMesh.position.set(bx, 1.06, wallZ + 0.165);
+        bayMesh.receiveShadow = true;
+        pDyn.add(bayMesh);
+      }
+
+      // Twin Concrete H-Pole Transformer + Dual Meter Boxes + Coiled Fiber Cable + Stacked Yellow/Blue Coaching Banners (`step_52_shot_2.png`!)
+      for (const hpx of [-11.8, -13.4]) {
+        cylinder(pG, 0.11, 0.15, 9.2, [hpx, 4.6, wallZ + 1.55], bank.darkConcrete, 8);
+        cylinder(pG, 0.155, 0.16, 1.6, [hpx, 1.6, wallZ + 1.55], bank.modernWhite, 8);
+        box(pG, [0.28, 0.42, 0.22], [hpx, 2.05, wallZ + 1.70], pioneerGreyWallMat);
+        const hpw = pWorld(hpx, wallZ + 1.55);
+        addCircle(hpw.x, hpw.z, 0.22, 9.2);
+      }
+      box(pG, [2.2, 0.12, 0.14], [-12.6, 5.4, wallZ + 1.55], ironFenceMat);
+      box(pG, [2.2, 0.10, 0.12], [-12.6, 7.6, wallZ + 1.55], ironFenceMat);
+      box(pG, [0.88, 0.96, 0.60], [-12.6, 6.02, wallZ + 1.55], pioneerGreyWallMat);
+      // Coiled black fiber-optic telecom loop strapped on right H-pole (`step_52_shot_2.png`!)
+      const fiberLoop = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.028, 6, 16), ironFenceMat);
+      fiberLoop.position.set(-11.8, 4.65, wallZ + 1.72);
+      pG.add(fiberLoop);
+      for (const bxBush of [-12.9, -12.6, -12.3]) {
+        cylinder(pG, 0.04, 0.05, 0.22, [bxBush, 6.60, wallZ + 1.55], porticoBrickMat, 6);
+      }
+      addSignBox(pDyn, bank, {
+        title: 'ভর্তি চলছে · ১৩৫/-', subtitle: 'HSC একাদশ-দ্বাদশ স্পেশাল ব্যাচ',
+        bg: '#facc15', fg: '#0f172a', accent: '#b91c1c', width: 320, height: 140, align: 'center',
+      }, [-12.6, 3.58, wallZ + 1.68], 0, 1.62, 0.72);
+      addSignBox(pDyn, bank, {
+        title: 'শুভ স্যার ICT · জাবের স্যার ফিজিক্স', subtitle: 'সাউথ সেন্ট্রাল রোড · খুলনা',
+        bg: '#1e3a8a', fg: '#ffffff', accent: '#fde047', width: 320, height: 120, align: 'center',
+      }, [-12.6, 2.76, wallZ + 1.68], 0, 1.62, 0.62);
+
+      // Multi-strand overhead sagging parabolic catenary black electric cables (`step_26.png` — authentic gentle droop!)
+      for (const [wy, wzOff, sag] of [[4.28, 1.48, 0.44], [4.46, 1.56, 0.38], [4.68, 1.62, 0.34], [4.92, 1.52, 0.28]]) {
+        addCatenaryWire(pG, [-13.4, wy + 1.18, wallZ + wzOff], [16.5, wy + 0.84, wallZ + wzOff], sag, 0.012, ironFenceMat, 8);
+      }
+      // Cross-street insulated service drop wires reaching toward the North-side electric pole (`step_32.png`!)
+      addCatenaryWire(pG, [-11.8, 5.55, wallZ + 1.55], [-5.2, 6.20, wallZ + 11.4], 0.55, 0.011, ironFenceMat, 7);
+      addCatenaryWire(pG, [-13.4, 5.80, wallZ + 1.55], [-5.4, 6.45, wallZ + 11.4], 0.48, 0.011, ironFenceMat, 7);
+
+      // Authentic KCC Blue "কলেজ এলাকা · হর্ন বাজানো নিষেধ" College-Zone Road Sign on black-white striped pole East of gate!
+      {
+        const srx = -9.15, srz = wallZ + 1.72;
+        for (let st = 0; st < 7; st++) {
+          cylinder(pG, 0.032, 0.032, 0.34, [srx, 0.30 + st * 0.34, srz], st % 2 === 0 ? bank.modernWhite : ironFenceMat, 8);
+        }
+        const czMat = new THREE.MeshStandardMaterial({ map: makeCollegeZoneSignTex(), roughness: 0.34, metalness: 0.14 });
+        const czBoard = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.032), [ironFenceMat, ironFenceMat, ironFenceMat, ironFenceMat, czMat, ironFenceMat]);
+        czBoard.position.set(srx, 2.74, srz);
+        czBoard.rotation.y = 0.52; // Angled toward approaching South Central Rd traffic from East!
+        pDyn.add(czBoard);
+        const czW = pWorld(srx, srz);
+        addCircle(czW.x, czW.z, 0.14, 3.2);
+      }
+      // Monsoon wall-base dampness & ground contact AO strip along East boundary wall & 1971 plaque base!
+      addWallBaseAOStrip(pDyn, eastWallLen, 0.52, [eastMidX, 0.14, wallZ + 0.175], 0);
+      addWallBaseAOStrip(pDyn, 1.56, 0.42, [plX, 0.08, wallZ + 0.445], 0);
+      addWallBaseAOStrip(pDyn, 1.05, 0.46, [-colX, 0.08, wallZ + 0.46], 0);
+      addWallBaseAOStrip(pDyn, 1.05, 0.46, [colX, 0.08, wallZ + 0.46], 0);
+    }
+
+    // 3e. RIGHT (WEST, `lx > +3.69`): ROYAL-BLUE NOTICE CABINET + PHOTOREALISTIC SMC "জয়া" SHED + GUARDIAN NPCS + WALL
+    {
+      const nbX = 4.58;
+      box(pG, [1.78, 2.52, 0.34], [nbX, 1.26, wallZ - 0.04], pioneerGreyWallMat);
+      box(pG, [1.92, 0.14, 0.44], [nbX, 2.56, wallZ - 0.02], pioneerTerracottaMat);
+      box(pG, [0.28, 2.56, 0.42], [nbX + 0.84, 1.28, wallZ - 0.02], pioneerTerracottaMat);
+      // Small green/yellow top plaque above the royal-blue notice cabinet (`step_30.png`!)
+      addSignBox(pDyn, bank, {
+        title: 'নোটিশ বোর্ড · পাইওনিয়ার মহিলা কলেজ', subtitle: 'NOTICE BOARD',
+        bg: '#15803d', fg: '#ffffff', accent: '#fde047', width: 260, height: 64, align: 'center',
+      }, [nbX - 0.05, 2.22, wallZ + 0.16], 0, 1.10, 0.22);
+      const nbMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.48), blueNoticeMat);
+      nbMesh.position.set(nbX - 0.05, 1.22, wallZ + 0.15);
+      pDyn.add(nbMesh);
+      const nbW = pWorld(nbX, wallZ);
+      addOBB(nbW.x, nbW.z, 1.9, 0.42, pYaw, 2.7);
+
+      // Covered Passenger Waiting Shed (`এসএমসি · জয়া`, `lx = +5.65 .. +12.05`, `step_30.png` & `step_32.png`!)
+      const shMidX = 8.85;
+      const shW = 6.40;
+      const shZ = wallZ + 0.96;
+      // Weathered grey cement shed platform floor matching `step_32.png` + galvanized post flange baseplates + tubular roof rafters!
+      box(pG, [shW + 0.14, 0.165, 1.72], [shMidX, 0.083, shZ], weatheredApronMat, { castShadow: false, uvScale: 2.5 });
+      for (const spx of [5.80, 8.85, 11.90]) {
+        cylinder(pG, 0.045, 0.045, 2.52, [spx, 1.34, wallZ + 1.72], bank.stainlessChrome, 8);
+        cylinder(pG, 0.045, 0.045, 2.52, [spx, 1.34, wallZ + 0.22], bank.stainlessChrome, 8);
+        box(pG, [0.16, 0.025, 0.16], [spx, 0.17, wallZ + 1.72], ironFenceMat);
+        // Cross roof rafter tying front & back steel pipes
+        box(pG, [0.05, 0.055, 1.56], [spx, 2.55, shZ], bank.stainlessChrome);
+      }
+      box(pG, [shW, 0.05, 0.05], [shMidX, 2.55, wallZ + 1.70], bank.stainlessChrome);
+      box(pG, [shW, 0.05, 0.05], [shMidX, 2.55, wallZ + 0.26], bank.stainlessChrome);
+      // Faded pasted tuition flyers wrapped around galvanized front-left & center posts (`step_32.png`!)
+      cylinder(pG, 0.052, 0.052, 0.65, [5.80, 1.42, wallZ + 1.72], bank.crispWhite, 8);
+      cylinder(pG, 0.051, 0.051, 0.42, [8.85, 1.25, wallZ + 1.72], bank.acpBlue, 8);
+      box(pG, [shW + 0.2, 0.08, 1.78], [shMidX, 2.62, shZ], pioneerRustedTinMat);
+      // Unified Die-Cut Arched 1K SMC "এসএমসি · জয়া" Topper Fascia (`step_52_shot_1.png` — ZERO separate pink semicircle seam!)
+      {
+        const hwS = shW * 0.5;
+        const rectTop = 1.36;
+        const archCx = -1.48; // Centered directly over the mother & daughter studio portrait!
+        const archR = 0.62;
+        const smcShape = new THREE.Shape();
+        smcShape.moveTo(-hwS, 0);
+        smcShape.lineTo(hwS, 0);
+        smcShape.lineTo(hwS, rectTop);
+        smcShape.lineTo(archCx + archR, rectTop);
+        smcShape.absarc(archCx, rectTop, archR, 0, Math.PI, false);
+        smcShape.lineTo(-hwS, rectTop);
+        smcShape.closePath();
+
+        // White 3D PVC die-cut backing rim
+        const backRimGeo = new THREE.ExtrudeGeometry(smcShape, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.018, curveSegments: 20 });
+        const backRimMesh = new THREE.Mesh(backRimGeo, bank.modernWhite);
+        backRimMesh.position.set(shMidX, 2.66, wallZ + 1.75);
+        pG.add(backRimMesh);
+
+        // Front unified die-cut artwork plane with normalized [0..1] UVs spanning rectangle + arch!
+        const frontArtGeo = new THREE.ShapeGeometry(smcShape, 24);
+        const posAttr = frontArtGeo.attributes.position;
+        const uvArr = new Float32Array(posAttr.count * 2);
+        const totalTopH = rectTop + archR;
+        for (let vi = 0; vi < posAttr.count; vi++) {
+          uvArr[vi * 2] = (posAttr.getX(vi) + hwS) / shW;
+          uvArr[vi * 2 + 1] = posAttr.getY(vi) / totalTopH;
+        }
+        frontArtGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+        const topFascia = new THREE.Mesh(frontArtGeo, smcTopperMat);
+        topFascia.position.set(shMidX, 2.66, wallZ + 1.812);
+        pDyn.add(topFascia);
+      }
+
+      // Full Back Wall & Side Panels with Photorealistic SMC Joya Artwork
+      const backAd = new THREE.Mesh(new THREE.PlaneGeometry(shW - 0.16, 2.18), smcBackMat);
+      backAd.position.set(shMidX, 1.34, wallZ + 0.24);
+      pDyn.add(backAd);
+      for (const sSide of [-1, 1]) {
+        const sxAd = shMidX + sSide * (shW * 0.5);
+        box(pG, [0.05, 2.42, 1.56], [sxAd, 1.36, shZ], bank.modernWhite);
+        const sideAdTop = new THREE.Mesh(new THREE.PlaneGeometry(1.50, 1.30), smcSideTopMat);
+        sideAdTop.position.set(sxAd + sSide * 0.035, 3.32, shZ);
+        sideAdTop.rotation.y = sSide * Math.PI * 0.5;
+        pDyn.add(sideAdTop);
+        const sideAdLower = new THREE.Mesh(new THREE.PlaneGeometry(1.50, 2.28), smcBackMat);
+        sideAdLower.position.set(sxAd + sSide * 0.035, 1.38, shZ);
+        sideAdLower.rotation.y = sSide * Math.PI * 0.5;
+        pDyn.add(sideAdLower);
+      }
+
+      // Slatted Stainless-Steel Tubular Multi-Seat Waiting Benches (`step_30.png` & `step_32.png`!)
+      for (const bOff of [-1.55, 1.55]) {
+        const bxS = shMidX + bOff;
+        for (const zBar of [0.44, 0.54, 0.64, 0.72]) {
+          box(pG, [2.48, 0.032, 0.065], [bxS, 0.50, wallZ + zBar], bank.stainlessChrome);
+        }
+        for (const yBar of [0.68, 0.80, 0.92]) {
+          box(pG, [2.48, 0.032, 0.04], [bxS, yBar, wallZ + 0.36], bank.stainlessChrome);
+        }
+        for (const lxLeg of [-1.08, 0, 1.08]) {
+          box(pG, [0.045, 0.48, 0.42], [bxS + lxLeg, 0.26, wallZ + 0.56], ironFenceMat);
+        }
+      }
+      // Real 3D MPFB2 Seated Guardian Women on the East bench (`step_30.png` & `step_32.png`!), leaving West bench `[F]` sittable!
+      buildPioneerFemaleFigure({ lx: shMidX - 1.92, ly: 0.15, lz: wallZ + 0.56, rotY: 0.12, style: 'guardian_ochre', seated: true });
+      buildPioneerFemaleFigure({ lx: shMidX - 1.18, ly: 0.15, lz: wallZ + 0.56, rotY: -0.14, style: 'guardian_black', seated: true });
+      const freeSeatW = pWorld(shMidX + 1.55, wallZ + 0.62);
+      seats.push({ seatX: freeSeatW.x, seatZ: freeSeatW.z, seatY: 0.56, yaw: pYaw, fy: 0.16, label: 'পাইওনিয়ার কলেজ যাত্রী ছাউনি বেঞ্চ', shopServiceId: null });
+
+      // West Solid Grey-Panel & Terracotta-Pilaster Boundary Wall (`lx = +5.50 .. +22.50`, `step_32.png`!)
+      const westWallLen = 17.0;
+      const westMidX = 5.50 + westWallLen * 0.5;
+      box(pG, [westWallLen, 2.16, 0.30], [westMidX, 1.08, wallZ], pioneerGreyWallMat);
+      box(pG, [westWallLen + 0.16, 0.12, 0.40], [westMidX, 2.20, wallZ], pioneerTerracottaMat);
+      for (let pxW = 5.6; pxW <= 22.6; pxW += 2.82) {
+        box(pG, [0.30, 2.26, 0.38], [pxW, 1.13, wallZ], pioneerTerracottaMat);
+      }
+      const wwW = pWorld(westMidX, wallZ);
+      addOBB(wwW.x, wwW.z, westWallLen, 0.40, pYaw, 2.5);
+
+      const sideD = 58.0;
+      for (const sEdge of [-24.4, 22.5]) {
+        box(pG, [0.30, 2.16, sideD], [sEdge, 1.08, wallZ - sideD * 0.5], pioneerGreyWallMat);
+        box(pG, [0.38, 0.10, sideD], [sEdge, 2.20, wallZ - sideD * 0.5], pioneerTerracottaMat);
+        const swEdge = pWorld(sEdge, wallZ - sideD * 0.5);
+        addOBB(swEdge.x, swEdge.z, 0.38, sideD, pYaw, 2.5);
+      }
+      // Architectural terracotta pilasters, coaching mural & grounded red-brick Bougainvillea planter bed along visible East outer wall (`haji_10`!)
+      for (let pzE = 18.0; pzE >= 2.0; pzE -= 3.2) {
+        box(pG, [0.40, 2.26, 0.30], [-24.42, 1.13, pzE], pioneerTerracottaMat);
+      }
+      box(pG, [0.95, 0.52, 12.6], [-25.02, 0.26, 11.4], porticoBrickMat);
+      box(pG, [1.04, 0.08, 12.7], [-25.02, 0.54, 11.4], pioneerMintCreamMat);
+      box(pG, [0.76, 0.08, 12.2], [-25.02, 0.49, 11.4], durbaTurfMat, { castShadow: false });
+      addWallBaseAOStrip(pDyn, 16.4, 0.48, [-24.58, 0.16, 10.0], -Math.PI * 0.5);
+      addSignBox(pDyn, bank, {
+        title: 'পাইওনিয়ার মোড় কোচিং জোন · ভর্তি চলছে',
+        subtitle: 'SSC · HSC · মেডিকেল ও ভার্সিটি ভর্তি কোচিং · সাউথ সেন্ট্রাল রোড',
+        bg: '#1e3a8a', fg: '#ffffff', accent: '#fde047', width: 520, height: 120, align: 'center',
+      }, [-24.60, 1.66, 13.4], -Math.PI * 0.5, 5.4, 0.94);
+      addSignBox(pDyn, bank, {
+        title: 'সরকারী পাইওনিয়ার মহিলা কলেজ, খুলনা',
+        subtitle: 'পূর্ব প্রাচীর · ধূমপান ও পোস্টার লাগানো নিষেধ',
+        bg: '#065f46', fg: '#ffffff', accent: '#fde047', width: 460, height: 112, align: 'center',
+      }, [-24.60, 1.66, 7.0], -Math.PI * 0.5, 4.8, 0.90);
+      for (const [bzE, bhE, bryE] of [[16.2, 1.42, 0.5], [13.2, 1.50, 1.9], [10.0, 1.45, 3.3], [6.8, 1.38, 4.6]]) {
+        const bw = pWorld(-25.02, bzE);
+        tripoFoliage.add(KHULNA_BOUGAINVILLEA_URL, bw.x, 0.42, bw.z, bhE, bryE, { swayAmp: 0.028, castShadow: false, maxDist: 215 });
+      }
+      // Rear South perimeter wall behind Pioneer Main Building (`lz = wallZ - sideD = -18.0`)
+      box(pG, [46.9, 2.16, 0.30], [-0.95, 1.08, wallZ - sideD], pioneerGreyWallMat);
+      const rwW = pWorld(-0.95, wallZ - sideD);
+      addOBB(rwW.x, rwW.z, 47.0, 0.38, pYaw, 2.5);
+
+      // Real Sculpted 3D Gnarled Arching Khulna Rain Tree (`khulna_leaning_raintree.glb`) projecting gracefully over West wall (`step_32.png`!)
+      const ltW = pWorld(18.0, wallZ - 0.8);
+      tripoFoliage.add(KHULNA_LEANING_RAINTREE_URL, ltW.x, 0.14, ltW.z, 6.2, pYaw, {
+        swayAmp: 0.032,
+        castShadow: true,
+        maxDist: 220,
+      });
+      // Two yellow roadside Khulna banners suspended beneath the arching West-wall bough (gently sway in breeze!)
+      const bnr1 = addSignBox(pDyn, bank, {
+        title: 'ভর্তি চলছে · HSC', subtitle: 'পাইওনিয়ার রোড ব্যাচ',
+        bg: '#facc15', fg: '#7f1d1d', accent: '#1e3a8a', width: 220, height: 110, align: 'center',
+      }, [15.4, 2.92, wallZ + 1.15], 0.22, 1.25, 0.56);
+      const bnr2 = addSignBox(pDyn, bank, {
+        title: 'স্পেশাল কেয়ার', subtitle: 'বিজ্ঞান ও বাণিজ্য',
+        bg: '#fde047', fg: '#0f172a', accent: '#b91c1c', width: 220, height: 110, align: 'center',
+      }, [17.2, 2.86, wallZ + 1.28], 0.15, 1.18, 0.54);
+      if (bnr1) swayingBanners.push({ mesh: bnr1, baseRx: 0, phase: 0.4 });
+      if (bnr2) swayingBanners.push({ mesh: bnr2, baseRx: 0, phase: 2.1 });
+      // Monsoon wall-base AO strip along West boundary wall & notice cabinet plinth
+      addWallBaseAOStrip(pDyn, westWallLen, 0.50, [westMidX, 0.14, wallZ + 0.17], 0);
+      addWallBaseAOStrip(pDyn, 1.82, 0.44, [nbX, 0.14, wallZ + 0.155], 0);
+    }
+
+    // 3f. EXACT 1:1 REAL GOOGLE MAPS INSIDE REBUILD OF GOVT. PIONEER WOMEN'S COLLEGE, KHULNA
+    //     Matched directly to `CIHM0ogKEICAgIDSxua1hQE` (hero), `step_80_shot_2`, `step_71_shot_1`,
+    //     `step_26`, `step_32`, `step_59`, `step_63`, `step_80_shot_1` & top-down Satellite!
+    const gfP = 0.36;
+    const f2P = 3.72;
+    const f3P = 7.08;
+    const rfP = 10.44;
+    const hSpan = rfP - gfP;
+
+    // (1) FRONT-RIGHT 1-STORY PALE-YELLOW "কলেজ অফিস" (College Office — `step_80_shot_2`!)
+    {
+      const ghX = 5.95, ghZ = 11.4;
+      box(pG, [4.4, 3.15, 8.6], [ghX, 1.58, ghZ], pioneerYellowWallMat, { uvScale: 2.2 });
+      box(pG, [4.46, 0.72, 8.66], [ghX, 0.36, ghZ], pioneerGreyWallMat);
+      // Overhanging flat/low-pitched RCC concrete roof with crisp white soffit & dark mossy fascia edge (`step_80_shot_2`!)
+      box(pG, [5.15, 0.14, 9.35], [ghX - 0.12, 3.18, ghZ], bank.crispWhite);
+      box(pG, [5.22, 0.16, 9.42], [ghX - 0.12, 3.32, ghZ], pioneerMossFasciaMat);
+      box(pG, [4.85, 0.08, 9.05], [ghX - 0.12, 3.42, ghZ], pioneerRustedTinMat);
+      // Open casement wood/iron-framed window shutter with pasted notice sheet facing the driveway (`step_80_shot_2`!)
+      addLocalGrilledWindow(pG, ghX - 2.22, 1.62, ghZ - 1.35, 1.38, 1.22, -Math.PI * 0.5, false);
+      const openShutter = box(pG, [0.54, 1.14, 0.045], [ghX - 2.44, 1.62, ghZ - 0.54], teakWoodMat);
+      openShutter.rotation.y = 0.42;
+      box(pG, [0.34, 0.42, 0.02], [ghX - 2.47, 1.56, ghZ - 0.52], bank.crispWhite);
+      // Electric meter box + PVC rainwater downspout + security wall lamp
+      box(pG, [0.14, 0.42, 0.32], [ghX - 2.24, 1.72, ghZ + 3.35], bank.modernWhite);
+      cylinder(pG, 0.018, 0.018, 1.45, [ghX - 2.23, 2.48, ghZ + 3.35], ironFenceMat, 6);
+      cylinder(pG, 0.045, 0.045, 3.15, [ghX - 2.26, 1.65, ghZ - 3.95], pvcPipeMat, 8);
+      box(pG, [0.10, 0.20, 0.14], [ghX - 2.26, 2.72, ghZ + 1.85], bank.lampGlow, { castShadow: false });
+      // Exact dark plaque reading "কলেজ অফিস" above doorway (`step_80_shot_2`!)
+      addSignBox(pDyn, bank, {
+        title: 'কলেজ অফিস', subtitle: 'COLLEGE OFFICE',
+        bg: '#1c2529', fg: '#f8fafc', accent: '#cbd5e1', width: 220, height: 74, align: 'center',
+      }, [ghX - 2.24, 2.52, ghZ + 1.68], -Math.PI * 0.5, 1.22, 0.36);
+      // Hinged Interactive Blue-Grey Steel College Office Door (`[E]` open/close!)
+      const ghDoorW = pWorld(ghX - 2.22, ghZ + 2.22);
+      const ghDoorPiv = new THREE.Group();
+      ghDoorPiv.position.set(ghDoorW.x, 0.16, ghDoorW.z);
+      const ghBaseAng = pYaw;
+      ghDoorPiv.rotation.y = ghBaseAng;
+      box(ghDoorPiv, [0.06, 2.04, 0.96], [0, 1.02, -0.48], classDadoMat);
+      box(ghDoorPiv, [0.09, 0.12, 0.04], [-0.04, 1.02, -0.84], bank.stainlessChrome);
+      dynamicG.add(ghDoorPiv);
+      interactiveDoors.push({
+        groupId: 'pioneer_gatehouse_door',
+        pivot: ghDoorPiv,
+        x: ghDoorW.x,
+        z: ghDoorW.z,
+        open: false,
+        baseAngle: ghBaseAng,
+        openAngle: ghBaseAng + 1.48,
+        angle: ghBaseAng,
+        label: 'কলেজ অফিসের দরজা',
+      });
+      // Guard wooden desk & visitor register tucked beside window (`lx = 3.30`)
+      box(pG, [0.76, 0.72, 1.15], [ghX - 2.66, 0.52, ghZ + 0.15], teakWoodMat);
+      box(pG, [0.32, 0.032, 0.22], [ghX - 2.66, 0.90, ghZ + 0.25], bank.crispWhite);
+      cylinder(pG, 0.034, 0.028, 0.082, [ghX - 2.52, 0.92, ghZ - 0.18], bank.stainlessChrome, 8);
+      addWallBaseAOStrip(pDyn, 8.68, 0.58, [ghX - 2.24, 0.16, ghZ], -Math.PI * 0.5);
+      addWallBaseAOStrip(pDyn, 4.48, 0.50, [ghX, 0.16, ghZ + 4.34], 0);
+      const ghw = pWorld(ghX, ghZ);
+      addOBB(ghw.x, ghw.z, 4.5, 8.7, pYaw, 3.6);
+    }
+
+    // (2) INNER-RIGHT 1-STORY BRIGHT-YELLOW ANNEX PAVILION (`step_71_shot_1` — facing East `-X` across inner plaza toward Shaheed Minar!)
+    {
+      const ax = 12.2, az = -3.8, aW = 6.6, aL = 12.0; // front wall faces `-X` at `lx = +8.9`
+      box(pG, [aW, 3.28, aL], [ax, 1.64, az], pioneerAnnexYellowMat, { uvScale: 2.5 });
+      box(pG, [aW + 0.08, 0.34, aL + 0.08], [ax, 0.17, az], pioneerGreyWallMat);
+      // Bright overhanging white-painted sloped roof + black Gazi rooftop water tank (`step_71_shot_1`!)
+      const aRoof = box(pG, [aW + 1.55, 0.18, aL + 1.45], [ax - 0.22, 3.42, az], bank.crispWhite);
+      aRoof.rotation.z = 0.055;
+      box(pG, [aW + 1.45, 0.10, aL + 1.35], [ax - 0.22, 3.29, az], bank.modernWhite);
+      cylinder(pG, 0.58, 0.60, 1.18, [ax + 0.4, 4.08, az - 1.4], bank.waterTank, 12);
+      // Recessed shaded front veranda bays with dark teal-green security grilles flanking central collapsible steel gate!
+      for (const vz of [az - 3.65, az + 0.65]) {
+        box(pG, [0.16, 1.92, 3.15], [ax - aW * 0.5 - 0.02, 1.72, vz], pioneerVerandaDarkMat, { castShadow: false });
+        const grl = new THREE.Mesh(new THREE.PlaneGeometry(3.15, 1.88), pioneerTealFenceMat);
+        grl.position.set(ax - aW * 0.5 - 0.11, 1.72, vz);
+        grl.rotation.y = -Math.PI * 0.5;
+        pDyn.add(grl);
+        box(pG, [0.22, 0.78, 3.22], [ax - aW * 0.5 - 0.04, 0.42, vz], pioneerAnnexYellowMat);
+      }
+      // North side barred casement window (`step_71_shot_1` right bay!)
+      addLocalGrilledWindow(pG, ax - aW * 0.5 - 0.02, 1.78, az + 4.15, 1.82, 1.24, -Math.PI * 0.5, false);
+      // Central entrance with stepped grey threshold + collapsible steel diamond-lattice gate + white signboard above!
+      box(pG, [0.95, 0.28, 2.65], [ax - aW * 0.5 - 0.45, 0.14, az - 1.50], pioneerGreyWallMat);
+      box(pG, [0.18, 2.28, 1.95], [ax - aW * 0.5 - 0.03, 1.42, az - 1.50], pioneerVerandaDarkMat, { castShadow: false });
+      for (let cb = -0.82; cb <= 0.83; cb += 0.20) {
+        box(pG, [0.03, 2.22, 0.025], [ax - aW * 0.5 - 0.12, 1.42, az - 1.50 + cb], bank.stainlessChrome);
+      }
+      addSignBox(pDyn, bank, {
+        title: 'অ্যাকাডেমিক ও বিজ্ঞান শাখা', subtitle: 'সরকারি পাইওনিয়ার মহিলা কলেজ',
+        bg: '#f1f5f9', fg: '#0f172a', accent: '#1e3a8a', width: 220, height: 64, align: 'center',
+      }, [ax - aW * 0.5 - 0.12, 2.74, az - 1.50], -Math.PI * 0.5, 1.18, 0.34);
+      addWallBaseAOStrip(pDyn, aL + 0.1, 0.45, [ax - aW * 0.5 - 0.08, 0.16, az], -Math.PI * 0.5);
+      const aw = pWorld(ax, az);
+      addOBB(aw.x, aw.z, aW + 0.2, aL + 0.2, pYaw, 3.8);
+
+      // Iconic curved half-oval light-blue-walled raised flower garden directly in front of the Yellow Annex (`step_71_shot_1`!)
+      {
+        const gxC = 6.95, gzC = 0.05;
+        const gShape = new THREE.Shape();
+        gShape.moveTo(1.85, -2.55);
+        gShape.lineTo(-0.35, -2.55);
+        gShape.absarc(-0.35, 0.0, 2.55, -Math.PI * 0.5, Math.PI * 0.5, true);
+        gShape.lineTo(1.85, 2.55);
+        gShape.closePath();
+        const bedGeo = new THREE.ExtrudeGeometry(gShape, { depth: 0.46, bevelEnabled: false, curveSegments: 18 });
+        bedGeo.rotateX(-Math.PI * 0.5);
+        bedGeo.translate(gxC, 0.15, gzC);
+        const bedMesh = new THREE.Mesh(bedGeo, pioneerScallopBlueMat);
+        bedMesh.receiveShadow = true; bedMesh.castShadow = true;
+        pG.add(bedMesh);
+        const soilGeo = new THREE.ExtrudeGeometry(gShape, { depth: 0.04, bevelEnabled: false, curveSegments: 16 });
+        soilGeo.rotateX(-Math.PI * 0.5);
+        soilGeo.scale(0.94, 1, 0.94);
+        soilGeo.translate(gxC, 0.60, gzC);
+        pG.add(new THREE.Mesh(soilGeo, bank.soilBed));
+        // Real 3D sculpted flowering Bougainvillea & Ixora shrubs + wire-mesh stakes lining the curved blue flower garden (`step_71_shot_1`!)
+        for (let k = 0; k <= 12; k++) {
+          const a = -Math.PI * 0.5 + (k / 12) * Math.PI;
+          const fx = gxC - 0.35 - Math.cos(a) * 2.02;
+          const fz = gzC + Math.sin(a) * 2.02;
+          if (k % 2 === 0) {
+            const fw = pWorld(fx, fz);
+            tripoFoliage.add(k % 4 === 0 ? TRIPO_IXORA_URL : KHULNA_BOUGAINVILLEA_URL, fw.x, 0.58, fw.z, 0.68, a, { swayAmp: 0.02, castShadow: false, maxDist: 175 });
+          }
+          // Slim vertical wire-mesh fence stakes along curved coping
+          cylinder(pG, 0.016, 0.016, 0.68, [gxC - 0.35 - Math.cos(a) * 2.48, 0.88, gzC + Math.sin(a) * 2.48], ironFenceMat, 5);
+        }
+        const gbW = pWorld(gxC - 0.4, gzC);
+        addOBB(gbW.x, gbW.z, 4.3, 4.9, pYaw, 1.2);
+      }
+
+      // Real 3D Sculpted Trimmed Green Hedge (`kda_median_green_hedge.glb`) + Colorful Slanted Ceremonial Campus Flags (`step_80_shot_2` & `step_71_shot_1`!)
+      for (let hz = 3.2; hz <= 6.9; hz += 1.2) {
+        const hw = pWorld(4.45, hz);
+        tripoFoliage.add(TRIPO_HEDGE_URL, hw.x, 0.14, hw.z, 0.86, pYaw + Math.PI * 0.5, { swayAmp: 0.015, castShadow: false, maxDist: 185 });
+      }
+      const pennantColors = [0xdc2626, 0xeab308, 0x16a34a, 0x7c3aed, 0xf8fafc, 0xea580c];
+      for (const [fIdx, [flx, flz, lean]] of [
+        [3.92, 6.4, -0.22], [3.92, 5.2, -0.26], [3.92, 4.0, -0.20], [3.92, 2.8, -0.25], [3.92, 1.6, -0.22],
+        [-2.05, 5.6, 0.22], [-2.05, 4.2, 0.24], [-2.05, 2.8, 0.20], [-2.05, 1.4, 0.24], [-2.05, 0.2, 0.22],
+      ].entries()) {
+        const pole = cylinder(pG, 0.014, 0.016, 2.45, [flx, 1.32, flz], bank.stainlessChrome, 5);
+        pole.rotation.z = lean;
+        const pMat = new THREE.MeshStandardMaterial({ color: pennantColors[fIdx % pennantColors.length], roughness: 0.68, side: THREE.DoubleSide });
+        const triS = new THREE.Shape();
+        triS.moveTo(0, 0); triS.lineTo(0, -0.64); triS.lineTo(0.46, -0.32); triS.closePath();
+        const pen = new THREE.Mesh(new THREE.ShapeGeometry(triS), pMat);
+        pen.position.set(flx - lean * 1.15, 2.42, flz);
+        pen.rotation.y = fIdx < 5 ? -0.4 : 2.7;
+        pDyn.add(pen);
+        swayingBanners.push({ mesh: pen, baseRx: 0, phase: fIdx * 0.85 });
+      }
+    }
+
+    // (3) HERO L-SHAPED 3-STORY PASTEL PISTACHIO / MINT-GREEN & TERRACOTTA ACADEMIC BUILDING
+    //     EXACT 1:1 TO `CIHM0ogKEICAgIDSxua1hQE` & `step_80_shot_2`!
+    //     (3a) LONG LEFT (EAST) 7-BAY WING (`lx = -19.0 .. -11.4`, `lz = -9.6 .. +15.2`, facing WEST `+X` toward driveway!)
+    {
+      const ewX = -15.2, ewFrontX = -11.4, ewW = 7.6;
+      const ewZ0 = -9.6, ewZ1 = 15.2, ewL = ewZ1 - ewZ0, ewMidZ = (ewZ0 + ewZ1) * 0.5;
+      // Inner recessed solid mass inset `0.50m` clear of `-19.00` pistachio outer back wall (100% eliminates coplanar z-fighting in `haji_10`!)
+      box(pG, [ewW - 2.25, hSpan, ewL - 0.12], [ewX - 0.725, gfP + hSpan * 0.5, ewMidZ], pioneerVerandaDarkMat);
+      // Outer side/rear pistachio-green shell + terracotta floor plinth & horizontal belt-courses + framed East classroom windows!
+      box(pG, [ewW, gfP, ewL + 0.2], [ewX, gfP * 0.5, ewMidZ], pioneerGreyWallMat);
+      box(pG, [0.34, hSpan, ewL], [ewX - ewW * 0.5 + 0.17, gfP + hSpan * 0.5, ewMidZ], pioneerPistachioMat, { uvScale: 3.4 });
+      for (const fyE of [gfP, f2P, f3P, rfP]) {
+        box(pG, [0.22, 0.22, ewL + 0.24], [ewX - ewW * 0.5 - 0.04, fyE, ewMidZ], pioneerTerracottaMat);
+      }
+      for (const [fIdxE, fyWE] of [gfP, f2P, f3P].entries()) {
+        for (const wzE of [-5.8, -0.4, 5.2, 10.6]) {
+          addLocalGrilledWindow(pG, ewX - ewW * 0.5 - 0.02, fyWE + 1.65, wzE, 1.75, 1.30, -Math.PI * 0.5, (fIdxE + Math.round(wzE)) % 2 === 0);
+        }
+      }
+      // North & South end gable walls (`lz = +15.2` & `lz = -9.6` — seals East wing completely from Ashok walkway view too!)
+      box(pG, [ewW, hSpan, 0.32], [ewX, gfP + hSpan * 0.5, ewZ1 - 0.16], pioneerPistachioMat, { uvScale: 2.6 });
+      box(pG, [ewW, hSpan, 0.34], [ewX, gfP + hSpan * 0.5, ewZ0 + 0.16], pioneerPistachioMat, { uvScale: 2.6 });
+      for (const fyN of [gfP, f2P, f3P, rfP]) {
+        box(pG, [ewW + 0.25, 0.22, 0.38], [ewX, fyN, ewZ1 - 0.08], pioneerTerracottaMat);
+        box(pG, [ewW + 0.25, 0.22, 0.38], [ewX, fyN, ewZ0 + 0.08], pioneerTerracottaMat);
+      }
+      for (const fyS of [gfP, f2P, f3P]) {
+        addLocalGrilledWindow(pG, ewX - 1.6, fyS + 1.65, ewZ0 - 0.02, 1.55, 1.26, Math.PI, false);
+        addLocalGrilledWindow(pG, ewX + 1.6, fyS + 1.65, ewZ0 - 0.02, 1.55, 1.26, Math.PI, false);
+      }
+      addLocalGrilledWindow(pG, ewX - 1.5, gfP + 1.65, ewZ1 + 0.02, 1.65, 1.28, 0, false);
+      addLocalGrilledWindow(pG, ewX + 1.5, f2P + 1.65, ewZ1 + 0.02, 1.65, 1.28, 0, true);
+      addLocalGrilledWindow(pG, ewX - 1.5, f2P + 1.65, ewZ1 + 0.02, 1.65, 1.28, 0, false);
+      addLocalGrilledWindow(pG, ewX + 1.5, f3P + 1.65, ewZ1 + 0.02, 1.65, 1.28, 0, true);
+      addLocalGrilledWindow(pG, ewX - 1.5, f3P + 1.65, ewZ1 + 0.02, 1.65, 1.28, 0, false);
+
+      // Continuous horizontal floor slabs with SIGNATURE MOSS-STAINED OVERHANGING CONCRETE FASCIAS (`step_16`!)
+      for (const [fi, fy] of [f2P, f3P, rfP].entries()) {
+        box(pG, [ewW + 0.38, 0.24, ewL + 0.24], [ewX + 0.16, fy - 0.08, ewMidZ], pioneerMossFasciaMat, { uvScale: 3.2 });
+        box(pG, [0.14, 0.12, ewL + 0.28], [ewFrontX + 0.34, fy - 0.20, ewMidZ], pioneerTerracottaMat);
+        // Solid pastel pistachio-green continuous veranda spandrel/balustrade (`1.22m` tall on 2F/3F, `0.98m` parapet on roof!)
+        const balH = fi < 2 ? 1.18 : 0.96;
+        box(pG, [0.22, balH, ewL], [ewFrontX, fy + balH * 0.5, ewMidZ], pioneerPistachioMat, { uvScale: 3.4 });
+        if (fi === 2) {
+          // Thin terracotta top roof coping cap (`step_16`!)
+          box(pG, [0.34, 0.11, ewL + 0.22], [ewFrontX, fy + balH + 0.05, ewMidZ], pioneerTerracottaMat);
+          box(pG, [ewW + 0.2, 0.12, ewL + 0.15], [ewX, rfP + 0.04, ewMidZ], pioneerGreyWallMat);
+        } else {
+          // Continuous closely-spaced dark vertical iron security grille band spanning waist -> lintel!
+          const gH = 1.98;
+          const grGeo = new THREE.PlaneGeometry(ewL - 0.3, gH);
+          const guv = grGeo.attributes.uv;
+          for (let vi = 0; vi < guv.count; vi++) guv.setX(vi, guv.getX(vi) * 7.0);
+          const grM = new THREE.Mesh(grGeo, pioneerGrillBandMat);
+          grM.position.set(ewFrontX + 0.06, fy + balH + gH * 0.5, ewMidZ);
+          grM.rotation.y = Math.PI * 0.5;
+          pDyn.add(grM);
+          // Subtle mossy drip weathering along base of pistachio balustrade where rain sits on slab!
+          addWallBaseAOStrip(pDyn, ewL, 0.44, [ewFrontX + 0.125, fy - 0.02, ewMidZ], Math.PI * 0.5);
+        }
+      }
+      // Ground-floor dark iron veranda grilles along East wing
+      const gfGrGeo = new THREE.PlaneGeometry(ewL - 0.4, 2.35);
+      for (let vi = 0; vi < gfGrGeo.attributes.uv.count; vi++) gfGrGeo.attributes.uv.setX(vi, gfGrGeo.attributes.uv.getX(vi) * 7.0);
+      const gfGrM = new THREE.Mesh(gfGrGeo, pioneerGrillBandMat);
+      gfGrM.position.set(ewFrontX + 0.05, gfP + 1.82, ewMidZ);
+      gfGrM.rotation.y = Math.PI * 0.5;
+      pDyn.add(gfGrM);
+      box(pG, [0.22, 0.68, ewL], [ewFrontX, gfP + 0.34, ewMidZ], pioneerPistachioMat, { uvScale: 3.2 });
+
+      // 8 slim rusty terracotta-red vertical pilasters dividing the 7 bays (`step_16` signature rhythm!)
+      const nBaysE = 7;
+      for (let b = 0; b <= nBaysE; b++) {
+        const bz = ewZ0 + (b / nBaysE) * ewL;
+        box(pG, [0.34, hSpan + 1.02, 0.28], [ewFrontX + 0.04, gfP + (hSpan + 1.02) * 0.5, bz], pioneerTerracottaMat);
+      }
+      addWallBaseAOStrip(pDyn, ewL, 0.52, [ewFrontX + 0.14, 0.15, ewMidZ], Math.PI * 0.5);
+      cylinder(pG, 0.62, 0.64, 1.28, [ewX - 1.5, rfP + 1.15, ewZ1 - 4.2], bank.waterTank, 12);
+      const eww = pWorld(ewX, ewMidZ);
+      addOBB(eww.x, eww.z, ewW + 0.4, ewL + 0.2, pYaw, 11.6);
+    }
+
+    //     (3b) PERPENDICULAR REAR (SOUTH) 4-BAY WING (`lx = -12.4 .. +3.8`, `lz = -16.8 .. -8.2`, facing NORTH `+Z` down driveway!)
+    //          **100% WALK-IN ENTERABLE** (Lobby + Marble Staircase to 2F Grilled Veranda + Honours Bangla Classroom 102!)
+    {
+      const bX0 = -12.4, bX1 = 3.8, bW = bX1 - bX0, bMidX = (bX0 + bX1) * 0.5; // 16.2m wide (terminates cleanly at lx = +3.8!)
+      const bRearZ = -16.8;
+      const bPartZ = -10.4; // open GF/2F corridor spans lz = -10.4 .. -8.2!
+      const bFrontZ = -8.2;
+      const bD = bFrontZ - bRearZ; // 8.6m deep
+      const bZ = (bRearZ + bFrontZ) * 0.5; // -12.5
+
+      // Terrazzo GF Plinth & Walkable 2nd-Floor Slab (`f2P = 3.72m`)
+      box(pG, [bW + 0.2, gfP, bD + 0.2], [bMidX, gfP * 0.5, bZ], graniteMat);
+      box(pG, [bW, 0.04, bD], [bMidX, gfP + 0.01, bZ], mosaicFloorMat, { castShadow: false, uvScale: 3.4 });
+      const gfSlabW = pWorld(bMidX, bZ + 0.4);
+      addWalkableSlab(gfSlabW.x, gfSlabW.z, bW + 0.6, bD + 1.2, pYaw, gfP);
+
+      box(pG, [bW, 0.24, bD], [bMidX, f2P - 0.12, bZ], pioneerPistachioMat);
+      box(pG, [bW - 0.1, 0.04, bD - 0.1], [bMidX, f2P + 0.01, bZ], mosaicFloorMat, { castShadow: false, uvScale: 3.4 });
+      const f2SlabW = pWorld(bMidX, bZ);
+      addWalkableSlab(f2SlabW.x, f2SlabW.z, bW, bD, pYaw, f2P);
+
+      // 3rd Floor, Overhanging Mossy Roof Slab, Pistachio Parapet & Terracotta Coping + Rooftop Water Tanks (`step_16`!)
+      box(pG, [bW, 0.24, bD], [bMidX, f3P - 0.12, bZ], pioneerPistachioMat);
+      box(pG, [bW, 3.36, bD - 2.1], [bMidX, f3P + 1.68, bZ - 1.05], pioneerPistachioMat, { uvScale: 3.0 });
+      box(pG, [bW + 0.72, 0.24, bD + 0.72], [bMidX + 0.12, rfP, bZ + 0.15], pioneerMossFasciaMat, { uvScale: 3.0 });
+      box(pG, [bW + 0.18, 0.96, bD + 0.18], [bMidX, rfP + 0.56, bZ], pioneerPistachioMat, { uvScale: 3.2 });
+      box(pG, [bW + 0.36, 0.12, bD + 0.36], [bMidX, rfP + 1.08, bZ], pioneerTerracottaMat);
+      // Small rooftop corner finials + stairhead mumty & twin Gazi tanks (`step_16` top right silhouette!)
+      box(pG, [0.24, 0.52, 0.24], [bX1 - 0.08, rfP + 1.32, bFrontZ - 0.08], pioneerPistachioMat);
+      box(pG, [0.24, 0.44, 0.24], [bX0 + 8.1, rfP + 1.28, bFrontZ - 0.08], pioneerPistachioMat);
+      box(pG, [3.8, 2.2, 4.2], [1.4, rfP + 2.05, bZ - 1.4], pioneerPistachioMat);
+      for (const txTank of [0.2, 2.4]) {
+        cylinder(pG, 0.62, 0.64, 1.25, [txTank, rfP + 3.78, bZ - 1.4], bank.waterTank, 12);
+      }
+
+      // Solid Rear Wall (`bRearZ = -16.8`, visible from south green lawn `step_26` & `step_32` with pale pistachio plaster & windows on ALL 3 floors!)
+      box(pG, [bW, hSpan, 0.32], [bMidX, gfP + hSpan * 0.5, bRearZ], pioneerPistachioMat, { uvScale: 3.2 });
+      for (const fyR of [gfP, f2P, f3P]) {
+        box(pG, [bW + 0.3, 0.20, 0.45], [bMidX, fyR, bRearZ - 0.06], pioneerTerracottaMat);
+        for (const wxR of [-9.4, -5.4, -1.2, 1.8]) {
+          addLocalGrilledWindow(pG, wxR, fyR + 1.62, bRearZ - 0.18, 1.52, 1.25, Math.PI, false);
+        }
+      }
+      const rwPos = pWorld(bMidX, bRearZ);
+      addOBB(rwPos.x, rwPos.z, bW + 0.2, 0.42, pYaw, 11.5);
+
+      // Right (West) End Wall (`lx = +3.8`, clean pistachio corner with terracotta pilasters & side windows) + Left junction wall
+      box(pG, [0.32, hSpan, bD], [bX1, gfP + hSpan * 0.5, bZ], pioneerPistachioMat, { uvScale: 2.8 });
+      box(pG, [0.36, hSpan + 1.0, 0.34], [bX1, gfP + (hSpan + 1.0) * 0.5, bFrontZ], pioneerTerracottaMat);
+      box(pG, [0.36, hSpan + 1.0, 0.34], [bX1, gfP + (hSpan + 1.0) * 0.5, bRearZ], pioneerTerracottaMat);
+      for (const fyS of [gfP, f2P, f3P]) {
+        addLocalGrilledWindow(pG, bX1 + 0.06, fyS + 1.65, bZ - 1.2, 1.65, 1.28, Math.PI * 0.5, false);
+      }
+      cylinder(pG, 0.055, 0.055, hSpan, [bX1 + 0.16, gfP + hSpan * 0.5, bFrontZ - 0.45], pvcPipeMat, 8);
+      const rwEnd = pWorld(bX1, bZ);
+      addOBB(rwEnd.x, rwEnd.z, 0.42, bD, pYaw, 11.5);
+
+      // GF & 2F Corridor Partition Wall (`bPartZ = -10.4`) with Open Lobby (`lx = -2.4..+3.5`) & Double-Leaf Room 102 Door (`lx = -6.8`)!
+      for (const fy of [gfP, f2P]) {
+        for (const [x0, x1] of [[-11.3, -8.0], [-5.6, -2.4]]) {
+          const segW = x1 - x0, mx = (x0 + x1) * 0.5;
+          box(pG, [segW, 3.16, 0.26], [mx, fy + 1.58, bPartZ], pioneerInteriorWallMat, { uvScale: 2.6 });
+          box(pG, [segW, 1.02, 0.28], [mx, fy + 0.51, bPartZ], classDadoMat, { castShadow: false });
+          box(pG, [segW, 0.05, 0.30], [mx, fy + 1.03, bPartZ], pioneerTerracottaMat, { castShadow: false });
+          addLocalGrilledWindow(pG, mx, fy + 1.68, bPartZ + 0.14, Math.min(1.75, segW - 0.8), 1.32, 0, true);
+          if (fy === gfP) {
+            const pwSeg = pWorld(mx, bPartZ);
+            addOBB(pwSeg.x, pwSeg.z, segW, 0.34, pYaw, f2P);
+          }
+        }
+        // Room 102 doorway lintel & hinged double-leaf teak doors (`lx = -6.8`)
+        const dxDoor = -6.8;
+        box(pG, [2.4, 0.80, 0.28], [dxDoor, fy + 2.76, bPartZ], pioneerInteriorWallMat);
+        box(pG, [0.10, 2.36, 0.32], [dxDoor - 1.15, fy + 1.18, bPartZ], teakWoodMat);
+        box(pG, [0.10, 2.36, 0.32], [dxDoor + 1.15, fy + 1.18, bPartZ], teakWoodMat);
+        if (fy === gfP) {
+          const dMidW = pWorld(dxDoor, bPartZ);
+          const closedDoorOBB = { cx: dMidW.x, cz: dMidW.z, hx: 1.12, hz: 0.16, cos: pCos, sin: pSin, minH: gfP - 0.1, maxH: f2P };
+          for (const leafSide of [-1, 1]) {
+            const dPivW = pWorld(dxDoor + leafSide * 1.10, bPartZ);
+            const dPiv = new THREE.Group();
+            dPiv.position.set(dPivW.x, fy, dPivW.z);
+            const closedA = pYaw;
+            const openA = pYaw - leafSide * 1.65;
+            dPiv.rotation.y = openA;
+            box(dPiv, [1.08, 2.30, 0.06], [-leafSide * 0.54, 1.15, 0], teakWoodMat);
+            box(dPiv, [0.12, 0.04, 0.14], [-leafSide * 0.94, 1.05, 0], bank.brass);
+            dynamicG.add(dPiv);
+            interactiveDoors.push({
+              groupId: 'pioneer_room102_door',
+              pivot: dPiv, x: dMidW.x, z: dMidW.z,
+              open: true, baseAngle: closedA, openAngle: openA, angle: openA,
+              label: 'বাংলা কক্ষ ১০২-এর দরজা',
+              closedOBB: leafSide === -1 ? closedDoorOBB : null,
+            });
+          }
+        }
+      }
+
+      // Front Facade (`bFrontZ = -8.2`): 4 Real-Photo Bays with Terracotta Pilasters, Pistachio Balustrades, Mossy Slab Fascias & Closely-Spaced Vertical Iron Grilles!
+      const rearBayCols = [-11.4, -7.6, -3.8, 0.0, 3.8];
+      for (const [ci, bx] of rearBayCols.entries()) {
+        box(pG, [0.30, hSpan + 1.0, 0.34], [bx, gfP + (hSpan + 1.0) * 0.5, bFrontZ], pioneerTerracottaMat);
+        if (bx > -11.0 && bx < 3.6) {
+          const cp = pWorld(bx, bFrontZ);
+          addOBB(cp.x, cp.z, 0.38, 0.38, pYaw, 8.0);
+        }
+        if (ci < rearBayCols.length - 1) {
+          const midX = (bx + rearBayCols[ci + 1]) * 0.5;
+          const spanW = rearBayCols[ci + 1] - bx;
+          for (const fy of [f2P, f3P]) {
+            box(pG, [spanW - 0.18, 1.12, 0.20], [midX, fy + 0.56, bFrontZ], pioneerPistachioMat, { uvScale: 2.8 });
+            box(pG, [spanW + 0.08, 0.22, 0.44], [midX, fy - 0.07, bFrontZ + 0.12], pioneerMossFasciaMat);
+            box(pG, [spanW + 0.08, 0.10, 0.48], [midX, fy - 0.18, bFrontZ + 0.14], pioneerTerracottaMat);
+            if (fy === f2P) {
+              // Real 3D dark iron bars on walkable 2nd-floor veranda so looking OUT works smoothly!
+              for (let gx = -spanW * 0.42; gx <= spanW * 0.43; gx += 0.24) {
+                box(pG, [0.022, 2.02, 0.022], [midX + gx, fy + 2.12, bFrontZ], ironFenceMat);
+              }
+              const railP = pWorld(midX, bFrontZ);
+              addOBB(railP.x, railP.z, spanW - 0.2, 0.26, pYaw, f2P + 2.4, f2P - 0.15);
+            } else {
+              const g3 = new THREE.Mesh(new THREE.PlaneGeometry(spanW - 0.24, 2.02), pioneerGrillBandMat);
+              g3.position.set(midX, fy + 2.12, bFrontZ + 0.05);
+              pDyn.add(g3);
+            }
+          }
+          // Ground-floor louvered ventilation slits beneath terracotta lintel (`step_16`!)
+          box(pG, [spanW - 0.24, 0.62, 0.14], [midX, gfP + 2.72, bFrontZ - 0.04], pioneerPistachioMat);
+          for (const sy of [2.56, 2.72, 2.88]) {
+            box(pG, [spanW - 1.1, 0.045, 0.18], [midX, gfP + sy, bFrontZ - 0.02], ironFenceMat);
+          }
+        }
+      }
+      // Signature Deep-Red College Signboard/Banner across GF front lintel (`step_80_shot_2` & `step_71_shot_1`!)
+      addSignBox(pDyn, bank, {
+        title: 'ভর্তি ও ফরম পূরণ আবেদন কেন্দ্র · সরকারি পাইওনিয়ার মহিলা কলেজ',
+        subtitle: 'উচ্চ মাধ্যমিক, ডিগ্রি ও অনার্স শাখা · খুলনা',
+        bg: '#8b1a1a', fg: '#fef08a', accent: '#ffffff', width: 640, height: 112, align: 'center',
+      }, [-3.8, gfP + 2.68, bFrontZ + 0.18], 0, 6.8, 0.68);
+      // Dark-green glass wall notice cabinet on far-right GF pier (`step_16`!) + pasted white notices
+      box(pG, [1.02, 0.84, 0.14], [2.45, gfP + 1.38, bFrontZ + 0.06], gateGreenMat);
+      box(pG, [0.24, 0.32, 0.02], [2.22, gfP + 1.40, bFrontZ + 0.14], bank.crispWhite);
+      box(pG, [0.24, 0.32, 0.02], [2.62, gfP + 1.38, bFrontZ + 0.14], bank.crispWhite);
+      addWallBaseAOStrip(pDyn, bW, 0.42, [bMidX, 0.16, bFrontZ + 0.19], 0);
+      // Raised white-tiled low sitting bench ledge along GF rear wing base (`step_71_shot_1` bottom-left!)
+      box(pG, [4.6, 0.42, 0.72], [0.8, 0.36, bFrontZ + 0.56], pioneerWhiteTileMat);
+      const ledgeSeatW = pWorld(0.8, bFrontZ + 0.62);
+      seats.push({ seatX: ledgeSeatW.x, seatZ: ledgeSeatW.z, seatY: 0.58, yaw: pYaw, fy: 0.16, label: 'একাডেমিক ভবন সিঁড়ি বেদি', shopServiceId: null });
+
+      // Sleek tall flagpole on right front edge (`step_16` & `step_71_shot_1`!) flying seamless official 10:6 Bangladesh National Flag!
+      {
+        const flX = 1.95, flZ = bFrontZ + 0.72;
+        cylinder(pG, 0.032, 0.044, 7.6, [flX, 4.18, flZ], bank.stainlessChrome, 10);
+        const finial = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), bank.brass);
+        finial.position.set(flX, 8.00, flZ);
+        pG.add(finial);
+        const flagW = pWorld(flX, flZ);
+        addCircle(flagW.x, flagW.z, 0.25, 8.0);
+        const flagRoot = new THREE.Group();
+        flagRoot.position.set(flagW.x, 7.45, flagW.z);
+        flagRoot.rotation.y = pYaw + 0.45;
+        liveG.add(flagRoot);
+        const fCan = document.createElement('canvas');
+        fCan.width = 512; fCan.height = 307;
+        const fCtx = fCan.getContext('2d');
+        fCtx.fillStyle = '#006a4e'; fCtx.fillRect(0, 0, 512, 307);
+        fCtx.fillStyle = '#f42a41';
+        fCtx.beginPath(); fCtx.arc(512 * 0.45, 307 * 0.5, 512 * 0.20, 0, Math.PI * 2); fCtx.fill();
+        const bdFlagTex = new THREE.CanvasTexture(fCan);
+        bdFlagTex.colorSpace = THREE.SRGBColorSpace;
+        const bdFlagMat = new THREE.MeshStandardMaterial({ map: bdFlagTex, roughness: 0.72, side: THREE.DoubleSide });
+        const nSeg = 7, segW = 1.44 / nSeg;
+        for (let fs = 0; fs < nSeg; fs++) {
+          const strip = new THREE.Group();
+          strip.position.set(fs * segW, 0, 0);
+          const geoS = new THREE.PlaneGeometry(segW + 0.004, 0.86);
+          const u0 = fs / nSeg, u1 = (fs + 1) / nSeg;
+          const uvA = geoS.attributes.uv;
+          uvA.setXY(0, u0, 1); uvA.setXY(1, u1, 1); uvA.setXY(2, u0, 0); uvA.setXY(3, u1, 0);
+          const cloth = new THREE.Mesh(geoS, bdFlagMat);
+          cloth.position.x = segW * 0.5;
+          strip.add(cloth);
+          flagRoot.add(strip);
+          flagStrips.push({ strip, idx: fs });
+        }
+      }
+
+      // Walkable Marble Staircase (`lx = +1.5`, `lz = -10.4` -> `-16.0`, climbing GF `0.36m` -> 2F `3.72m`!)
+      for (let st = 0; st < 14; st++) {
+        const t = st / 13;
+        const sz = -10.4 - t * 5.6;
+        const sy = gfP + (st + 0.5) * ((f2P - gfP) / 14);
+        box(pG, [2.1, 0.24, 0.46], [1.5, sy - 0.12, sz], bank.marbleWhite);
+        box(pG, [2.1, 0.025, 0.06], [1.5, sy + 0.005, sz + 0.20], graniteMat);
+      }
+      rodBetween(pG, [0.48, gfP + 0.90, -10.4], [0.48, f2P + 0.90, -16.0], 0.036, bank.stainlessChrome, 6);
+      rodBetween(pG, [2.52, gfP + 0.90, -10.4], [2.52, f2P + 0.90, -16.0], 0.036, bank.stainlessChrome, 6);
+      stairRamps.push({
+        local: true, cx: px, cz: pz, cos: pCos, sin: pSin,
+        lxMin: 0.35, lxMax: 2.65, lzStart: -10.2, lzEnd: -16.2, yStart: gfP, yEnd: f2P,
+      });
+
+      // Furnished Interior Group — HONOURS BANGLA & HUMANITIES LECTURE ROOM 102 (`lx = -11.4 .. -2.4, lz = -16.6 .. -10.4`)!
+      const pHallMid = pWorld(bMidX, bZ);
+      const pHallG = new THREE.Group();
+      pHallG.position.set(px, 0, pz);
+      pHallG.rotation.y = pYaw;
+      root.add(pHallG);
+      interiorGroups.push({ group: pHallG, cx: pHallMid.x, cz: pHallMid.z, maxDistSq: 92 * 92 });
+      const pHallStatic = new THREE.Group();
+      pHallG.add(pHallStatic);
+
+      const room102LampMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff, emissive: 0xfff8e7, emissiveIntensity: 0.92, roughness: 0.2,
+      });
+      classroom102LampMats.push(room102LampMat);
+      for (const fx of [-6.9, -0.8]) {
+        addSpinningFan(fx, gfP + 3.12, -9.2, pHallG);
+        const rmFan = addSpinningFan(fx, gfP + 3.12, -13.4, pHallG);
+        addSpinningFan(fx, f2P + 3.12, -9.2, pHallG);
+        if (fx === -6.9 && rmFan) classroom102Fans.push(rmFan);
+        box(pHallStatic, [1.4, 0.042, 0.14], [fx, gfP + 3.14, -13.2], fx === -6.9 ? room102LampMat : bank.lampGlow, { castShadow: false });
+      }
+      // Classroom 102 Wall Switchboard right inside doorway (`[E]` toggles Room 102 fan & LED tube lights!)
+      box(pHallStatic, [0.22, 0.28, 0.04], [-5.42, gfP + 1.38, bPartZ - 0.16], bank.modernWhite);
+      box(pHallStatic, [0.05, 0.05, 0.05], [-5.46, gfP + 1.42, bPartZ - 0.18], gateCrimsonMat);
+      box(pHallStatic, [0.05, 0.05, 0.05], [-5.38, gfP + 1.42, bPartZ - 0.18], bank.acpBlue);
+      cylinder(pHallStatic, 0.014, 0.014, 1.66, [-5.42, gfP + 2.34, bPartZ - 0.16], bank.modernWhite, 6);
+      const swW = pWorld(-5.42, bPartZ - 0.65);
+      registerServiceStation({
+        id: 'pioneer_room102_switch', x: swW.x, z: swW.z, y: gfP, radius: 1.15,
+        items: [{
+          label: 'কক্ষ ১০২-এর ফ্যান ও লাইট সুইচ',
+          price: 0, heal: 0, variant: null, toggleRoom102: true,
+          prompt: '[E] কক্ষ ১০২-এর সিলিং ফ্যান ও টিউব লাইট চালু/বন্ধ করুন',
+          toast: '💡 কক্ষ ১০২-এর ফ্যান ও লাইট সুইচ টগল করা হয়েছে!',
+        }],
+      });
+
+      // Textured cream plaster ceiling, rear wall, East/West partitions, RCC structural ceiling beams & corner column!
+      box(pHallStatic, [bW - 0.2, 0.04, 6.2], [bMidX, f2P - 0.25, -13.5], pioneerCeilingMat, { castShadow: false, uvScale: 4.0 });
+      box(pHallStatic, [bW - 0.2, 3.16, 0.05], [bMidX, gfP + 1.58, bRearZ + 0.20], pioneerInteriorWallMat, { castShadow: false, uvScale: 3.6 });
+      for (const wxDiv of [-11.35, -2.35]) {
+        box(pHallStatic, [0.14, 3.16, 6.2], [wxDiv, gfP + 1.58, -13.5], pioneerInteriorWallMat, { castShadow: false, uvScale: 2.6 });
+        box(pHallStatic, [0.18, 1.10, 6.2], [wxDiv, gfP + 0.55, -13.5], classDadoMat, { castShadow: false });
+        box(pHallStatic, [0.20, 0.05, 6.2], [wxDiv, gfP + 1.11, -13.5], pioneerTerracottaMat, { castShadow: false });
+      }
+      box(pHallStatic, [0.34, 3.18, 0.34], [-11.20, gfP + 1.59, bRearZ + 0.24], pioneerInteriorWallMat, { castShadow: false });
+      box(pHallStatic, [0.36, 1.10, 0.36], [-11.20, gfP + 0.55, bRearZ + 0.24], classDadoMat, { castShadow: false });
+      for (const bmX of [-9.6, -6.9, -4.1]) {
+        box(pHallStatic, [0.24, 0.22, 6.2], [bmX, f2P - 0.36, -13.5], pioneerCeilingMat, { castShadow: false });
+      }
+      box(pHallStatic, [9.0, 0.07, 0.07], [-6.85, f2P - 0.30, bRearZ + 0.25], pioneerTerracottaMat, { castShadow: false });
+      box(pHallStatic, [1.62, 0.05, 0.09], [-6.85, gfP + 3.12, bRearZ + 0.46], bank.modernWhite, { castShadow: false });
+      box(pHallStatic, [1.54, 0.034, 0.06], [-6.85, gfP + 3.08, bRearZ + 0.48], room102LampMat, { castShadow: false });
+      const sunPatchMat = new THREE.MeshBasicMaterial({ color: 0xfff5d6, transparent: true, opacity: 0.16, depthWrite: false });
+      for (const spX of [-9.9, -3.8]) {
+        const sp = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 2.05), sunPatchMat);
+        sp.rotation.x = -Math.PI * 0.5; sp.position.set(spX, gfP + 0.036, bRearZ + 1.65);
+        pHallStatic.add(sp);
+      }
+
+      // Room 102 Chalkboard, Analog Clock, Rear Grilled Windows, Literary Charts, Bangladesh Map & Teak Book Almira!
+      const pBoardMat = new THREE.MeshStandardMaterial({ map: makePioneerBanglaChalkboardTex(), roughness: 0.84 });
+      const litPoster0Mat = new THREE.MeshStandardMaterial({ map: makeBanglaLiteraryPosterTex(0), roughness: 0.55 });
+      const litPoster1Mat = new THREE.MeshStandardMaterial({ map: makeBanglaLiteraryPosterTex(1), roughness: 0.55 });
+      const bdMapMat = new THREE.MeshStandardMaterial({ map: makeBangladeshMapPosterTex(), roughness: 0.52 });
+      box(pHallStatic, [9.0, 1.10, 0.06], [-6.85, gfP + 0.55, bRearZ + 0.23], classDadoMat);
+      box(pHallStatic, [9.0, 0.05, 0.08], [-6.85, gfP + 1.11, bRearZ + 0.24], pioneerTerracottaMat);
+      box(pHallStatic, [3.8, 0.15, 1.45], [-6.85, gfP + 0.075, bRearZ + 1.08], lightWoodMat);
+      const pBoard = new THREE.Mesh(new THREE.PlaneGeometry(3.85, 1.48), pBoardMat);
+      pBoard.position.set(-6.85, gfP + 1.88, bRearZ + 0.27); pHallStatic.add(pBoard);
+      box(pHallStatic, [3.92, 0.045, 0.10], [-6.85, gfP + 1.11, bRearZ + 0.31], teakWoodMat);
+      box(pHallStatic, [0.16, 0.042, 0.06], [-6.15, gfP + 1.14, bRearZ + 0.32], gateCrimsonMat);
+      box(pHallStatic, [0.12, 0.055, 0.065], [-7.75, gfP + 1.14, bRearZ + 0.32], bank.acpYellow);
+      const roomClock = new THREE.Mesh(new THREE.CircleGeometry(0.19, 20), clockFaceMat);
+      roomClock.position.set(-6.85, gfP + 2.82, bRearZ + 0.27); pHallStatic.add(roomClock);
+      addLocalGrilledWindow(pHallStatic, -9.95, gfP + 1.84, bRearZ + 0.24, 1.38, 1.24, 0, true);
+      addLocalGrilledWindow(pHallStatic, -3.75, gfP + 1.84, bRearZ + 0.24, 1.38, 1.24, 0, true);
+      const posterL = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.78), litPoster0Mat);
+      posterL.position.set(-9.02, gfP + 1.92, bRearZ + 0.27); pHallStatic.add(posterL);
+      const posterR = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.78), litPoster1Mat);
+      posterR.position.set(-4.68, gfP + 1.92, bRearZ + 0.27); pHallStatic.add(posterR);
+      const bdMapM = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 1.06), bdMapMat);
+      bdMapM.position.set(-11.24, gfP + 1.90, -14.2); bdMapM.rotation.y = Math.PI * 0.5; pHallStatic.add(bdMapM);
+      // Hollow Glass-Fronted Departmental Book Almira on right wall of Room 102 (books clearly visible through glass!)
+      {
+        const axA = -2.85, azA = bRearZ + 0.62;
+        box(pHallStatic, [0.90, 2.02, 0.05], [axA, gfP + 1.01, azA - 0.19], teakWoodMat); // back
+        box(pHallStatic, [0.05, 2.02, 0.44], [axA - 0.43, gfP + 1.01, azA], teakWoodMat); // left
+        box(pHallStatic, [0.05, 2.02, 0.44], [axA + 0.43, gfP + 1.01, azA], teakWoodMat); // right
+        box(pHallStatic, [0.90, 0.06, 0.46], [axA, gfP + 2.01, azA], teakWoodMat);        // top
+        box(pHallStatic, [0.90, 0.40, 0.44], [axA, gfP + 0.20, azA], teakWoodMat);        // base plinth
+        const bookCols = [gateCrimsonMat, bank.acpBlue, bank.acpEmerald, bank.acpYellow, porticoBrickMat];
+        for (let sh = 0; sh < 4; sh++) {
+          const sy = gfP + 0.48 + sh * 0.37;
+          box(pHallStatic, [0.80, 0.03, 0.38], [axA, sy, azA], lightWoodMat);
+          for (let bk = 0; bk < 8; bk++) {
+            const bh = 0.21 + ((bk + sh) % 3) * 0.032;
+            box(pHallStatic, [0.055, bh, 0.22], [axA - 0.30 + bk * 0.084, sy + bh * 0.5 + 0.015, azA + 0.04], bookCols[(bk + sh * 2) % bookCols.length]);
+          }
+        }
+        const almGlass = new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, roughness: 0.12, transparent: true, opacity: 0.16, depthWrite: false });
+        box(pHallStatic, [0.80, 1.56, 0.014], [axA, gfP + 1.18, azA + 0.21], almGlass, { castShadow: false });
+      }
+      // Teacher's podium desk & student wooden benches + 3 untouched seated MPFB2 students!
+      box(pHallStatic, [1.40, 0.74, 0.74], [-6.85, gfP + 0.52, bRearZ + 1.24], teakWoodMat);
+      box(pHallStatic, [1.45, 0.04, 0.78], [-6.85, gfP + 0.90, bRearZ + 1.24], mosqueDomeMat);
+      box(pHallStatic, [0.34, 0.03, 0.24], [-6.68, gfP + 0.93, bRearZ + 1.26], bank.crispWhite);
+      box(pHallStatic, [0.22, 0.11, 0.16], [-7.18, gfP + 0.96, bRearZ + 1.18], bank.acpBlue);
+      for (let r = 0; r < 2; r++) {
+        const rz = -14.2 + r * 1.75;
+        for (const bxD of [-8.85, -4.85]) {
+          box(pHallStatic, [1.95, 0.042, 0.40], [bxD, gfP + 0.73, rz], lightWoodMat);
+          box(pHallStatic, [1.95, 0.04, 0.30], [bxD, gfP + 0.43, rz + 0.64], lightWoodMat);
+          box(pHallStatic, [1.95, 0.19, 0.035], [bxD, gfP + 0.68, rz + 0.78], teakWoodMat);
+          for (const sxL of [-0.85, 0.85]) {
+            box(pHallStatic, [0.04, 0.73, 0.04], [bxD + sxL, gfP + 0.365, rz], benchSteelMat);
+            box(pHallStatic, [0.04, 0.74, 0.04], [bxD + sxL, gfP + 0.37, rz + 0.74], benchSteelMat);
+          }
+          box(pHallStatic, [0.26, 0.032, 0.20], [bxD - 0.40, gfP + 0.77, rz], bank.crispWhite);
+          box(pHallStatic, [0.21, 0.042, 0.17], [bxD + 0.44, gfP + 0.775, rz - 0.03], bank.acpEmerald);
+        }
+      }
+      buildPioneerFemaleFigure({ lx: -8.55, ly: gfP + 0.19, lz: -14.2 + 0.58, rotY: Math.PI, style: 'student', seated: true, parentG: pHallG });
+      buildPioneerFemaleFigure({ lx: -5.15, ly: gfP + 0.19, lz: -14.2 + 0.58, rotY: Math.PI, style: 'student', seated: true, parentG: pHallG });
+      buildPioneerFemaleFigure({ lx: -9.05, ly: gfP + 0.19, lz: -12.45 + 0.58, rotY: Math.PI + 0.05, style: 'student', seated: true, parentG: pHallG });
+      addSignBox(pHallStatic, bank, {
+        title: 'বাংলা ও মানবিক বিভাগ · অনার্স কক্ষ ১০২',
+        subtitle: "GOVT. PIONEER WOMEN'S COLLEGE, KHULNA",
+        bg: '#065f46', accent: '#fde047', width: 480, height: 108, align: 'center',
+      }, [-6.8, gfP + 2.58, bPartZ + 0.16], 0, 2.35, 0.46);
+      // Lobby Notice Board + Fire Extinguisher
+      addSimpleMenuBoard(pHallStatic, 'সরকারি পাইওনিয়ার মহিলা কলেজ · নোটিশ বোর্ড', [
+        ['উচ্চ মাধ্যমিক ও অনার্স', 'সকাল ৯:০০ – দুপুর ২:১৫ (নিয়মিত ক্লাস)'],
+        ['বাংলা ও মানবিক কক্ষ ১০২', 'বাম পাশের দরজা দিয়ে প্রবেশ করুন'],
+        ['২য় তলার বারান্দা', 'ডান পাশের মার্বেল সিঁড়ি বেয়ে ওপরে উঠুন'],
+      ], [-0.95, gfP + 1.80, bRearZ + 0.30], 0, 2.4, 1.25, '#065f46');
+      cylinder(pHallStatic, 0.072, 0.072, 0.44, [-2.12, gfP + 1.32, bPartZ + 0.24], gateCrimsonMat, 10);
+      mergeStaticMeshes(pHallStatic);
+
+      const pNoticeW = pWorld(-0.95, -11.4);
+      registerServiceStation({
+        id: 'pioneer_college_notice', x: pNoticeW.x, z: pNoticeW.z, y: gfP, radius: 3.4,
+        items: [{
+          label: 'পাইওনিয়ার মহিলা কলেজ একাডেমিক নোটিশ দেখুন',
+          price: 0, heal: 5, variant: null,
+          prompt: '[E] পাইওনিয়ার মহিলা কলেজের ক্লাস রুটিন ও নোটিশ পড়ুন',
+          toast: '🏫 সরকারি পাইওনিয়ার মহিলা কলেজ, খুলনা · কক্ষ ১০২ ঘুরে দেখুন অথবা সিঁড়ি বেয়ে ২য় তলার বারান্দা থেকে শহীদ মিনার ও ক্যাম্পাস দেখুন!',
+        }],
+      });
+      shopZones.push({
+        label: "GOVT. PIONEER WOMEN'S COLLEGE · ACADEMIC HALL",
+        cx: pHallMid.x, cz: pHallMid.z, hx: 11.0, hz: 5.5, cos: pCos, sin: pSin, minY: -0.5, maxY: 9.0,
+      });
+    }
+
+    // (4) ICONIC SCALLOPED CONCAVE LIGHT-BLUE & EXPOSED RED-BRICK GARDEN FENCE + TEAL ARCHED IRON GRILLE (`CIHM0ogKEICAgIDSxua1hQE`!)
+    {
+      const addScallopedBay = (x0, z0, x1, z1, bannerMat = null) => {
+        const dx = x1 - x0, dz = z1 - z0;
+        const span = Math.hypot(dx, dz);
+        const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+        const yaw = Math.atan2(dx, dz) - Math.PI * 0.5;
+        const hw = (span - 0.34) * 0.5;
+        // Exposed dark red-brick rectangular pier at start of bay (`step_16`!)
+        box(pG, [0.36, 1.34, 0.36], [x0, 0.16 + 0.67, z0], porticoBrickMat, { uvScale: 1.5 });
+        box(pG, [0.42, 0.08, 0.42], [x0, 0.16 + 1.36, z0], pioneerGreyWallMat);
+
+        // Concave parabolic scalloped light periwinkle-blue masonry wall (1.18m high at piers, dipping cleanly to 0.38m at center!)
+        const sh = new THREE.Shape();
+        sh.moveTo(-hw, 0);
+        sh.lineTo(hw, 0);
+        sh.lineTo(hw, 1.16);
+        const segs = 12;
+        for (let k = segs - 1; k >= 0; k--) {
+          const t = -1.0 + (k / segs) * 2.0; // +1 -> -1
+          const sy = 0.36 + (t * t) * 0.80;
+          sh.lineTo(t * hw, sy);
+        }
+        sh.closePath();
+        const wGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: false });
+        wGeo.translate(0, 0, -0.08);
+        const wMesh = new THREE.Mesh(wGeo, pioneerScallopBlueMat);
+        wMesh.position.set(mx, 0.16, mz);
+        wMesh.rotation.y = yaw;
+        wMesh.castShadow = true; wMesh.receiveShadow = true;
+        pG.add(wMesh);
+
+        // Subtle dark weathered concrete coping rim curving over concave lip
+        for (let k = 0; k < 8; k++) {
+          const t0 = -1 + (k / 8) * 2, t1 = -1 + ((k + 1) / 8) * 2;
+          const tm = (t0 + t1) * 0.5;
+          const y0 = 0.36 + t0 * t0 * 0.80, y1 = 0.36 + t1 * t1 * 0.80;
+          const segG = new THREE.Group();
+          segG.position.set(mx, 0.16, mz);
+          segG.rotation.y = yaw;
+          rodBetween(segG, [t0 * hw, y0 + 0.02, 0], [t1 * hw, y1 + 0.02, 0], 0.042, bank.darkConcrete, 5);
+          pG.add(segG);
+        }
+
+        // Teal-blue overlapping arched-loop & spiked iron fence filling concave curve flush to y = 1.44m!
+        const fGeo = new THREE.PlaneGeometry(hw * 2.0, 1.12);
+        const fMesh = new THREE.Mesh(fGeo, pioneerTealFenceMat);
+        fMesh.position.set(mx, 0.16 + 0.90, mz);
+        fMesh.rotation.y = yaw;
+        pDyn.add(fMesh);
+
+        // Optional hanging banner (`NO MASK / NO ENTRY` etc. matching `step_16`!)
+        if (bannerMat) {
+          const bMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.18), bannerMat);
+          bMesh.position.set(mx + Math.sin(yaw) * 0.12, 0.16 + 0.72, mz + Math.cos(yaw) * 0.12);
+          bMesh.rotation.y = yaw;
+          pDyn.add(bMesh);
+        }
+      };
+
+      const noMaskMat = new THREE.MeshStandardMaterial({ map: makeNoMaskBannerTex(0), roughness: 0.55, side: THREE.DoubleSide });
+      const infoBanMat = new THREE.MeshStandardMaterial({ map: makeNoMaskBannerTex(1), roughness: 0.55, side: THREE.DoubleSide });
+
+      // 7 scalloped bays running along the LEFT edge of the concrete entrance driveway (`lx = -1.85`, `lz = +15.0 -> -0.9`)!
+      const nDriveBays = 7;
+      for (let i = 0; i < nDriveBays; i++) {
+        const z0 = 15.0 - (i / nDriveBays) * 15.9;
+        const z1 = 15.0 - ((i + 1) / nDriveBays) * 15.9;
+        const bMat = i === 3 ? noMaskMat : (i === 4 ? infoBanMat : null);
+        addScallopedBay(-1.85, z0, -1.85, z1, bMat);
+      }
+      // Corner red-brick pier at (-1.85, -0.9) + 4 scalloped bays turning 90° EAST along `lz = -0.9` (`step_71_shot_1`!)
+      for (let i = 0; i < 4; i++) {
+        const x0 = -1.85 - (i / 4) * 9.35;
+        const x1 = -1.85 - ((i + 1) / 4) * 9.35;
+        addScallopedBay(x0, -0.9, x1, -0.9, null);
+      }
+      box(pG, [0.36, 1.34, 0.36], [-11.2, 0.16 + 0.67, -0.9], porticoBrickMat, { uvScale: 1.5 });
+      box(pG, [0.42, 0.08, 0.42], [-11.2, 0.16 + 1.36, -0.9], pioneerGreyWallMat);
+      // Solid OBBs along the scalloped garden fence
+      const fOb1 = pWorld(-1.85, 7.05); addOBB(fOb1.x, fOb1.z, 0.38, 16.0, pYaw, 1.7);
+      const fOb2 = pWorld(-6.52, -0.9); addOBB(fOb2.x, fOb2.z, 9.5, 0.38, pYaw, 1.7);
+      // Square stepped red-brick memorial plinth perched inside south corner of fenced garden (`step_71_shot_1`!)
+      box(pG, [1.55, 0.34, 1.55], [-2.85, 0.32, 0.15], pioneerTerracottaMat);
+      box(pG, [1.18, 1.05, 1.18], [-2.85, 0.98, 0.15], porticoBrickMat, { uvScale: 1.4 });
+      box(pG, [1.26, 0.09, 1.26], [-2.85, 1.54, 0.15], pioneerTerracottaMat);
+      // Low brick garden walkway border inside garden (`step_71_shot_1`!)
+      box(pG, [0.22, 0.18, 11.5], [-9.2, 0.22, 5.2], porticoBrickMat);
+
+      // FOREGROUND ICONIC FREESTANDING DARK-GREEN NOTICE BOARD WITH SLOPED TERRACOTTA CANOPY & SILVER BALL FINIALS (`step_16` & `step_80_shot_2`!)
+      {
+        const nbG = new THREE.Group();
+        nbG.position.set(-1.35, 0.16, 12.65);
+        nbG.rotation.y = Math.PI * 0.5 - 0.18; // Angled invitingly toward students walking inward along driveway!
+        pDyn.add(nbG);
+        for (const sx of [-1.06, 1.06]) {
+          // Round white concrete footing disc (`step_16` foreground bottom!)
+          cylinder(nbG, 0.22, 0.24, 0.08, [sx, 0.04, 0], bank.modernWhite, 14);
+          // Slim brick-red tubular steel post
+          cylinder(nbG, 0.032, 0.032, 2.24, [sx, 1.16, 0], pioneerTerracottaMat, 10);
+          // Gleaming silver chrome sphere finial topping each post (`step_16`!)
+          const ball = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), bank.stainlessChrome);
+          ball.position.set(sx, 2.33, 0);
+          nbG.add(ball);
+        }
+        // Sloped curved terracotta-red overhanging canopy hood
+        const hood = box(nbG, [2.32, 0.045, 0.56], [0, 2.18, 0.16], pioneerTerracottaMat);
+        hood.rotation.x = 0.28;
+        box(nbG, [2.30, 0.025, 0.52], [0, 2.14, 0.16], bank.modernWhite).rotation.x = 0.28;
+        // Bottle-green wooden board + 11 pinned white printed paper A4 college notices!
+        box(nbG, [2.06, 1.26, 0.06], [0, 1.46, 0], gateGreenMat);
+        const nbFrontMat = new THREE.MeshStandardMaterial({ map: makePioneerFreestandingNoticeTex(), roughness: 0.58 });
+        const nbFace = new THREE.Mesh(new THREE.PlaneGeometry(2.00, 1.20), nbFrontMat);
+        nbFace.position.set(0, 1.46, 0.034); nbG.add(nbFace);
+        const nbBack = new THREE.Mesh(new THREE.PlaneGeometry(2.00, 1.20), nbFrontMat);
+        nbBack.position.set(0, 1.46, -0.034); nbBack.rotation.y = Math.PI; nbG.add(nbBack);
+
+        const nbSvcW = pWorld(-0.4, 12.65);
+        registerServiceStation({
+          id: 'pioneer_front_noticeboard', x: nbSvcW.x, z: nbSvcW.z, y: 0.16, radius: 2.2,
+          items: [{
+            label: 'ক্যাম্পাস নোটিশ বোর্ড পড়ুন',
+            price: 0, heal: 2, variant: null,
+            prompt: '[E] সরকারি পাইওনিয়ার মহিলা কলেজের সাম্প্রতিক নোটিশ পড়ুন',
+            toast: '📋 নোটিশ বোর্ড: একাদশ-দ্বাদশ ও অনার্স পরীক্ষার সময়সূচী, বৃত্তি বিজ্ঞপ্তি এবং ক্যাম্পাসে পরিচ্ছন্নতা বজায় রাখার নির্দেশনা।',
+          }],
+        });
+      }
+    }
+
+    // (5) WHITE STEPPED CERAMIC-TILED SHAHEED MINAR AT INNER L-CORNER (`step_16` & `step_71_shot_1`!)
+    {
+      const smX = -7.2, smZ = -4.55;
+      // 3 broad white-tiled stepped altar tiers with iconic dark maroon/brown expansion border stripes (`step_71_shot_1`!)
+      const tiers = [[5.4, 3.6, 0.18], [4.5, 2.9, 0.36], [3.6, 2.2, 0.54]];
+      for (const [tw, td, ty] of tiers) {
+        box(pG, [tw, 0.18, td], [smX, 0.16 + ty - 0.09, smZ], pioneerWhiteTileMat, { uvScale: 2.0 });
+        for (let sx = -tw * 0.36; sx <= tw * 0.37; sx += tw * 0.24) {
+          box(pG, [0.055, 0.185, td + 0.02], [smX + sx, 0.16 + ty - 0.09, smZ], pioneerTerracottaMat, { castShadow: false });
+        }
+      }
+      const baseTop = 0.16 + 0.54;
+      // Crimson sun disc centered behind the white frames
+      const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(0.92, 24), new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.55, side: THREE.DoubleSide }));
+      sunDisc.position.set(smX, baseTop + 1.48, smZ - 0.32);
+      pG.add(sunDisc);
+      // 5 iconic white vertical framed Shaheed Minar column slabs (center bent head + flanking pairs)
+      const buildSmFrame = (ox, oz, w, h, ry = 0, bent = false) => {
+        const fg = new THREE.Group();
+        fg.position.set(smX + ox, baseTop, smZ + oz);
+        fg.rotation.y = ry;
+        box(fg, [0.13, h, 0.13], [-w * 0.5, h * 0.5, 0], bank.marbleWhite);
+        box(fg, [0.13, h, 0.13], [w * 0.5, h * 0.5, 0], bank.marbleWhite);
+        box(fg, [w + 0.13, 0.13, 0.13], [0, h, 0], bank.marbleWhite);
+        box(fg, [w + 0.06, 0.05, 0.06], [0, h * 0.5, 0], ironFenceMat);
+        for (const rx of [-w * 0.25, 0, w * 0.25]) {
+          box(fg, [0.032, h - 0.08, 0.032], [rx, h * 0.5, 0], ironFenceMat);
+        }
+        if (bent) {
+          const head = new THREE.Group();
+          head.position.set(0, h, 0);
+          head.rotation.x = 0.52;
+          box(head, [0.13, 0.85, 0.13], [-w * 0.5, 0.42, 0], bank.marbleWhite);
+          box(head, [0.13, 0.85, 0.13], [w * 0.5, 0.42, 0], bank.marbleWhite);
+          box(head, [w + 0.13, 0.13, 0.13], [0, 0.85, 0], bank.marbleWhite);
+          for (const rx of [-w * 0.25, 0, w * 0.25]) {
+            box(head, [0.032, 0.82, 0.032], [rx, 0.41, 0], ironFenceMat);
+          }
+          fg.add(head);
+        }
+        pG.add(fg);
+      };
+      buildSmFrame(0, 0, 0.94, 3.05, 0, true);
+      buildSmFrame(-0.88, 0.08, 0.58, 2.35, 0.18, false);
+      buildSmFrame(0.88, 0.08, 0.58, 2.35, -0.18, false);
+      buildSmFrame(-1.52, 0.24, 0.48, 1.78, 0.34, false);
+      buildSmFrame(1.52, 0.24, 0.48, 1.78, -0.34, false);
+      const smW = pWorld(smX, smZ);
+      addOBB(smW.x, smW.z, 3.8, 2.2, pYaw, 4.2);
+      const smSeatW = pWorld(smX + 2.35, smZ);
+      seats.push({ seatX: smSeatW.x, seatZ: smSeatW.z, seatY: 0.52, yaw: pYaw + Math.PI * 0.5, fy: 0.16, label: 'শহীদ মিনার সিঁড়ি বেদি', shopServiceId: null });
+    }
+
+    // (6) REAR 4-STORY PALE BLUE-GREY & TERRACOTTA-ORANGE ACADEMIC BUILDING + CENTRAL LAWN + ASHOK AVENUE (`step_26`, `step_32`, `step_59`, `step_63`, `step_80_shot_1`!)
+    {
+      const bgX = 12.6, bgZ = -28.4, bgW = 7.4, bgL = 21.4, bgH = 13.6;
+      const bgFrontX = bgX - bgW * 0.5; // +8.9, facing EAST `-X` onto shaded concrete walkway & central green lawn!
+      box(pG, [bgW, bgH, bgL], [bgX, bgH * 0.5 + 0.16, bgZ], pioneerBlueGreyWingMat, { uvScale: 3.4 });
+      // Dark charcoal lower plinth (`step_80_shot_1`!)
+      box(pG, [bgW + 0.12, 0.62, bgL + 0.12], [bgX, 0.46, bgZ], bank.darkConcrete);
+      // Crisp terracotta-orange floor slab fascia bands + roof coping (`step_26` & `step_32`!)
+      for (let fl = 0; fl < 4; fl++) {
+        const fyB = 0.72 + fl * 3.22;
+        box(pG, [bgW + 0.28, 0.22, bgL + 0.24], [bgX - 0.08, fyB + 3.16, bgZ], pioneerOrangeTrimMat);
+        for (let b = 0; b < 6; b++) {
+          const wz = bgZ - bgL * 0.5 + (b + 0.5) * (bgL / 6);
+          addLocalGrilledWindow(pG, bgFrontX - 0.02, fyB + 1.56, wz, 2.05, 1.38, -Math.PI * 0.5, fl % 2 === 1);
+        }
+      }
+      // 7 slim terracotta-orange vertical structural pilasters dividing the 6 bays
+      for (let b = 0; b <= 6; b++) {
+        const pzB = bgZ - bgL * 0.5 + (b / 6) * bgL;
+        box(pG, [0.30, bgH + 0.35, 0.28], [bgFrontX - 0.04, bgH * 0.5 + 0.25, pzB], pioneerOrangeTrimMat);
+      }
+      // Signature flat cantilevered terracotta-trimmed entrance porch canopy spanning walkway (`step_26`!)
+      box(pG, [3.15, 0.28, 3.85], [bgFrontX - 1.52, 3.18, bgZ + 1.2], pioneerOrangeTrimMat);
+      box(pG, [2.95, 0.14, 3.65], [bgFrontX - 1.52, 3.28, bgZ + 1.2], pioneerMossFasciaMat);
+      cylinder(pG, 0.06, 0.06, 3.05, [bgFrontX - 2.90, 1.66, bgZ - 0.55], pioneerOrangeTrimMat, 8);
+      cylinder(pG, 0.06, 0.06, 3.05, [bgFrontX - 2.90, 1.66, bgZ + 2.95], pioneerOrangeTrimMat, 8);
+      // Wall-mounted curved streetlamp hood (`step_80_shot_1`!)
+      rodBetween(pG, [bgFrontX - 0.05, 4.15, bgZ + 6.4], [bgFrontX - 0.95, 4.35, bgZ + 6.4], 0.028, bank.stainlessChrome, 6);
+      cylinder(pG, 0.18, 0.24, 0.10, [bgFrontX - 0.98, 4.28, bgZ + 6.4], bank.lampGlow, 10);
+      addWallBaseAOStrip(pDyn, bgL, 0.52, [bgFrontX - 0.08, 0.16, bgZ], -Math.PI * 0.5);
+      // Low brick-and-railing border separating walkway from central green lawn (`step_26`!)
+      box(pG, [0.22, 0.42, bgL], [5.05, 0.36, bgZ], pioneerGreyWallMat);
+      for (let bp = -bgL * 0.48; bp <= bgL * 0.49; bp += 3.2) {
+        box(pG, [0.34, 0.68, 0.34], [5.05, 0.49, bgZ + bp], porticoBrickMat);
+      }
+      const bgWPos = pWorld(bgX, bgZ);
+      addOBB(bgWPos.x, bgWPos.z, bgW + 0.3, bgL + 0.2, pYaw, 14.5);
+
+      // East Perimeter Shaded Ashok-Tree Avenue & 4 Classic Red-Topped Concrete Benches (`step_63` & `step_32`!)
+      for (let bzA = -20.5; bzA >= -37.0; bzA -= 3.2) {
+        const aw = pWorld(-21.6, bzA);
+        tripoFoliage.add(TRIPO_ASHOK_URL, aw.x, 0.14, aw.z, 9.2, bzA, { swayAmp: 0.024, maxDist: 215 });
+        addCircle(aw.x, aw.z, 0.28, 9.2);
+      }
+      for (const bnz of [-21.8, -26.4, -31.0, -35.6]) {
+        box(pG, [0.62, 0.09, 1.72], [-17.4, 0.56, bnz], pioneerTerracottaMat);
+        box(pG, [0.54, 0.42, 0.16], [-17.4, 0.35, bnz - 0.66], pioneerGreyWallMat);
+        box(pG, [0.54, 0.42, 0.16], [-17.4, 0.35, bnz + 0.66], pioneerGreyWallMat);
+        const bw = pWorld(-17.4, bnz);
+        addOBB(bw.x, bw.z, 0.68, 1.76, pYaw, 0.8);
+        seats.push({ seatX: bw.x, seatZ: bw.z, seatY: 0.62, yaw: pYaw + Math.PI * 0.5, fy: 0.16, label: 'ছায়াঘেরা কংক্রিট বেঞ্চ', shopServiceId: null });
+      }
+      // Large central-lawn Neem/Bakul shade tree (`step_32` & `step_59`!)
+      for (const [txL, tzL, thL] of [[-5.8, -26.2, 10.6], [-12.2, -33.5, 9.8], [1.6, -34.8, 9.2]]) {
+        const lw = pWorld(txL, tzL);
+        tripoFoliage.add(TRIPO_BAKUL_URL, lw.x, 0.14, lw.z, thL, txL, { swayAmp: 0.028, maxDist: 220 });
+        addCircle(lw.x, lw.z, 0.42, thL);
+      }
+    }
+
+    // (7) TOWERING ARAUCARIA (COOK PINE) AT EXACT INNER GARDEN CORNER (`step_16`!), PALMS, BOUGAINVILLEA, FALLEN PETALS & BIRDS!
+    {
+      // Iconic towering Araucaria (Cook Pine) inside the scalloped garden right at the inner L-corner (`step_16`!)
+      const arX = -4.55, arZ = 2.65, arH = 16.8;
+      cylinder(pG, 0.72, 0.80, 0.20, [arX, 0.18, arZ], bank.soilBed, 12);
+      const arW = pWorld(arX, arZ);
+      tripoFoliage.add(PIONEER_ARAUCARIA_URL, arW.x, 0.14, arW.z, arH, 0.38, {
+        swayAmp: 0.024, castShadow: true, maxDist: 235,
+      });
+      addCircle(arW.x, arW.z, 0.58, arH);
+
+      // Low feathery young palm right inside the scalloped garden (`step_16` center-left!) + arching gate palm
+      for (const [fx, fz, fh, fry] of [[-5.45, 7.8, 4.1, 0.95], [-2.55, 15.6, 5.2, 0.55]]) {
+        const fw = pWorld(fx, fz);
+        tripoFoliage.add(PIONEER_FOXTAIL_PALM_URL, fw.x, 0.14, fw.z, fh, pYaw + fry, {
+          swayAmp: 0.040, castShadow: true, maxDist: 210,
+        });
+      }
+      // Lush Bougainvillea cascading over East coaching wall & 1971 plaque coping (`step_26.png` Street View!)
+      for (const [bxB, byB, bzB, bhB, brB] of [
+        [-4.9, 1.45, 17.55, 1.55, 0.3], [-6.6, 1.48, 17.50, 1.72, 1.8],
+        [-8.5, 1.42, 17.50, 1.65, 3.2], [-10.4, 1.46, 17.55, 1.58, 4.7],
+        // Flowering garden shrubs inside the scalloped fence (`step_16` & `step_71_shot_1`!)
+        [-4.2, 0.16, 11.2, 1.35, 0.7], [-6.8, 0.16, 5.2, 1.42, 2.4], [-3.8, 0.16, 0.8, 1.25, 4.1],
+      ]) {
+        const bw = pWorld(bxB, bzB);
+        tripoFoliage.add(KHULNA_BOUGAINVILLEA_URL, bw.x, byB, bw.z, bhB, pYaw + brB, {
+          swayAmp: 0.030, castShadow: false, maxDist: 195,
+        });
+      }
+      // Small rounded shade trees between 'কলেজ অফিস' and Inner Yellow Annex (`step_80_shot_2` & `step_71_shot_1`!)
+      for (const [txS, tzS, thS] of [[6.8, 5.4, 4.8], [9.4, 4.4, 5.6], [11.5, 13.8, 8.2], [16.5, 10.2, 8.8], [-4.8, -17.6, 11.2], [5.4, -15.8, 10.4]]) {
+        const sw = pWorld(txS, tzS);
+        tripoFoliage.add(TRIPO_BAKUL_URL, sw.x, 0.14, sw.z, thS, txS, { swayAmp: 0.026, maxDist: 220 });
+      }
+      // Tall Khulna Coconut Palms framing East/West skyline
+      for (const [cxP, czP, chP, lx, lz] of [[-6.8, 15.8, 10.4, 0.65, -0.45], [-10.2, 15.6, 11.2, -0.55, -0.35], [14.6, 4.8, 10.6, -0.4, 0.45]]) {
+        const cw = pWorld(cxP, czP);
+        addCoconutPalm(cw.x, cw.z, chP, lx, lz);
+      }
+
+      // Natural organic fallen Krishnachura petals & dry leaves along gate apron & entrance driveway
+      const petalMat = new THREE.MeshStandardMaterial({ color: 0xd94520, roughness: 0.82, side: THREE.DoubleSide });
+      const dryLeafMat = new THREE.MeshStandardMaterial({ color: 0x7a5f32, roughness: 0.90, side: THREE.DoubleSide });
+      const petalOvalGeo = new THREE.CircleGeometry(0.036, 6);
+      petalOvalGeo.rotateX(-Math.PI * 0.5);
+      petalOvalGeo.scale(1.45, 1, 0.62);
+      const rndPet = seeded(19699);
+      for (let lp = 0; lp < 52; lp++) {
+        const lxP = lp < 26 ? ((rndPet() - 0.42) * 11.8) : (-1.2 + rndPet() * 4.4);
+        const lzP = lp < 26 ? (wallZ + 0.45 + rndPet() * 3.85) : (-6.5 + rndPet() * 23.0);
+        const lyP = lzP > wallZ ? 0.096 : 0.168;
+        const pet = new THREE.Mesh(petalOvalGeo, lp % 3 !== 2 ? petalMat : dryLeafMat);
+        pet.position.set(lxP, lyP, lzP);
+        pet.rotation.y = rndPet() * Math.PI * 2;
+        const ps = 0.68 + rndPet() * 0.78;
+        pet.scale.set(ps, 1, ps);
+        pG.add(pet);
+      }
+      // 18 Living Drifting Krishnachura Blossoms spiraling gently above the gate & SMC shed!
+      for (let dp = 0; dp < 18; dp++) {
+        const baseW = pWorld(-1.5 + rndPet() * 12.5, wallZ - 1.5 + rndPet() * 4.5);
+        const msh = new THREE.Mesh(petalOvalGeo, dp % 4 === 0 ? dryLeafMat : petalMat);
+        msh.scale.setScalar(1.05 + (dp % 3) * 0.28);
+        liveG.add(msh);
+        driftingPetals.push({
+          mesh: msh, bx: baseW.x, bz: baseW.z,
+          maxY: 4.8 + rndPet() * 2.8, speed: 0.36 + rndPet() * 0.28,
+          phase: rndPet() * Math.PI * 2, amp: 0.45 + rndPet() * 0.55,
+        });
+      }
+      // 6 Circling Tropical Sky Birds soaring above campus
+      {
+        const birdMat = new THREE.MeshBasicMaterial({ color: 0x1e2428, side: THREE.DoubleSide });
+        const wingGeo = new THREE.PlaneGeometry(0.42, 0.14);
+        const cW = pWorld(0, 6);
+        for (let b = 0; b < 6; b++) {
+          const bg = new THREE.Group();
+          const lw = new THREE.Mesh(wingGeo, birdMat); lw.position.x = -0.20;
+          const rw = new THREE.Mesh(wingGeo, birdMat); rw.position.x = 0.20;
+          bg.add(lw, rw); liveG.add(bg);
+          skyBirds.push({
+            grp: bg, lw, rw,
+            cx: cW.x + (b - 2.5) * 4.5, cz: cW.z + (b % 2) * 6.0,
+            r: 14.0 + b * 3.8, y: 18.5 + b * 2.2,
+            speed: 0.18 + (b % 3) * 0.045, phase: b * 1.15,
+          });
+        }
+      }
+
+      // Untouched existing 3D MPFB2 Pioneer Students walking along the entrance driveway & inner Shaheed Minar plaza!
+      buildPioneerFemaleFigure({ lx: 1.96, ly: 0.16, lz: 14.5, rotY: 0.08, style: 'student', seated: false });
+      buildPioneerFemaleFigure({ lx: 1.15, ly: 0.16, lz: 4.8, rotY: Math.PI + 0.12, style: 'student', seated: false });
+      buildPioneerFemaleFigure({ lx: -2.15, ly: 0.16, lz: -4.2, rotY: 0.38, style: 'student', seated: false });
+      buildPioneerFemaleFigure({ lx: -1.32, ly: 0.16, lz: -4.5, rotY: -0.45, style: 'student', seated: false });
+
+      // Interactive Bump-Slide-Topple Coaching Standee Board along East H-pole sidewalk (unobstructed frontage!)
+      const spawnCoachingStandeeProp = (id, lx, ly, lz, rotY, title, sub, bgHex) => {
+        const w = pWorld(lx, lz);
+        const stg = new THREE.Group();
+        addSignBox(stg, bank, {
+          title, subtitle: sub, bg: bgHex, fg: '#0f172a', accent: '#b91c1c', width: 220, height: 320, align: 'center',
+        }, [0, 0.62, 0.05], 0, 0.56, 0.82);
+        box(stg, [0.58, 0.88, 0.03], [0, 0.62, -0.05], ironFenceMat).rotation.x = -0.18;
+        box(stg, [0.04, 1.04, 0.04], [-0.27, 0.52, 0.04], ironFenceMat);
+        box(stg, [0.04, 1.04, 0.04], [0.27, 0.52, 0.04], ironFenceMat);
+        registerDynamicProp({
+          id, group: stg, x: w.x, y: ly, z: w.z,
+          radius: 0.30, height: 1.04, mass: 0.85, toppleSpeed: 3.70,
+          kind: 'standee', label: 'কোচিং স্ট্যান্ডি বোর্ড', uprightRotY: pYaw + rotY, restSideY: 0.10,
+        });
+      };
+      spawnCoachingStandeeProp('standee_east_wall', -10.05, 0.15, wallZ + 1.32, 0.14, 'কমার্স গ্যালারী', 'ভর্তি চলছে · HSC', '#facc15');
+    }
+
+    // 3g. OPPOSITE (NORTH) SIDE OF SOUTH CENTRAL ROAD (`step_34.png`: Sky-Blue Gate + Perforated Concrete Jali Wall + Classic White Lattice Building!)
+    {
+      const nx = -139.5, nz = -393.5, nYaw = pYaw - Math.PI; // local +Z faces South-Southeast directly across road at Pioneer Gate!
+      const nG = new THREE.Group();
+      nG.position.set(nx, 0, nz);
+      nG.rotation.y = nYaw;
+      staticG.add(nG);
+      const nD = new THREE.Group();
+      nD.position.set(nx, 0, nz);
+      nD.rotation.y = nYaw;
+      dynamicG.add(nD);
+      const nCos = Math.cos(nYaw), nSin = Math.sin(nYaw);
+      const nWorld = (lx, lz) => ({ x: nx + lx * nCos + lz * nSin, z: nz - lx * nSin + lz * nCos });
+
+      const skyBlueGateMat = new THREE.MeshStandardMaterial({ color: 0x7cb7dc, roughness: 0.48, metalness: 0.16 });
+      const jaliWallMat = new THREE.MeshStandardMaterial({ map: makeConcreteJaliWallTex(), roughness: 0.78 });
+      const fzN = 6.2;
+
+      // Right/East white mosaic-diamond pillars + Sky-Blue Double-Leaf Metal Gate (`step_34.png`!)
+      for (const pxB of [-5.2, -1.6]) {
+        box(nG, [0.68, 2.35, 0.68], [pxB, 1.18, fzN], bank.modernWhite);
+        box(nG, [0.78, 0.12, 0.78], [pxB, 2.40, fzN], pioneerTerracottaMat);
+      }
+      box(nG, [2.92, 2.05, 0.08], [-3.4, 1.08, fzN], skyBlueGateMat);
+      box(nG, [0.06, 2.08, 0.12], [-3.4, 1.08, fzN], ironFenceMat);
+
+      // Center Perforated Concrete Jali Wall + `কমার্স গ্যালারী` Banner on Lower Wall (`step_34.png`!)
+      box(nG, [6.6, 1.02, 0.24], [1.7, 0.51, fzN], colonialCreamMat);
+      box(nG, [6.6, 1.16, 0.20], [1.7, 1.60, fzN], jaliWallMat, { uvScale: 0.95 });
+      addSignBox(nD, bank, {
+        title: 'কমার্স গ্যালারী · একাদশ-দ্বাদশ',
+        subtitle: 'করোনেশন স্কুলের বিপরীতে · 01685-665838',
+        bg: '#facc15', fg: '#b91c1c', accent: '#0f172a', width: 520, height: 120, align: 'center',
+      }, [1.7, 0.56, fzN + 0.15], 0, 5.8, 0.82);
+
+      // West Concrete Vertical-Slat Fence + Darker Blue Gate + 1-Story Shuttered Tin-Roof Shops + Yellow `ইলিশ ৩৮০/-` Banner (`step_34.png`!)
+      box(nG, [2.2, 1.85, 0.08], [6.2, 0.95, fzN], classDadoMat);
+      for (let sxS = 7.6; sxS <= 13.8; sxS += 0.34) {
+        box(nG, [0.16, 1.75, 0.12], [sxS, 0.92, fzN], bank.darkConcrete);
+      }
+      box(nG, [6.6, 0.22, 0.22], [10.7, 0.12, fzN], bank.darkConcrete);
+      const nWallW = nWorld(4.2, fzN);
+      addOBB(nWallW.x, nWallW.z, 19.6, 0.40, nYaw, 2.5);
+
+      // 1-Story Tin-Roof Shuttered Shops behind West slat fence (real galvanized rolling steel shutters + brick plinth!)
+      const shopShutterMat = new THREE.MeshStandardMaterial({
+        map: bank.corrugatedTin.map || null, color: 0x738596, roughness: 0.50, metalness: 0.36,
+      });
+      box(nG, [8.4, 3.1, 6.2], [10.6, 1.55, 0.8], pioneerMintCreamMat, { uvScale: 2.5 });
+      box(nG, [8.8, 0.14, 6.8], [10.6, 3.16, 0.8], pioneerRustedTinMat);
+      box(nG, [7.6, 0.30, 0.85], [10.6, 0.15, 4.10], pioneerGreyWallMat);
+      for (const shX of [8.2, 10.6, 13.0]) {
+        box(nG, [2.15, 2.25, 0.10], [shX, 1.42, 3.92], shopShutterMat);
+        box(nG, [2.25, 0.16, 0.20], [shX, 2.60, 3.96], ironFenceMat);
+      }
+      addSignBox(nD, bank, {
+        title: 'ইলিশ ৩৮০/-', subtitle: 'তাজা মাছ ও বাজার · সাউথ সেন্ট্রাল রোড',
+        bg: '#fde047', fg: '#0f172a', accent: '#b91c1c', width: 320, height: 140, align: 'center',
+      }, [8.4, 3.45, fzN + 1.1], 0.18, 2.2, 0.95);
+
+      // Poster-Plastered Concrete Electric Pole across South Central Rd (`step_32.png`!) with streetlamp arm & coiled telecom wire
+      cylinder(nG, 0.11, 0.14, 8.2, [6.9, 4.1, fzN + 0.95], bank.darkConcrete, 8);
+      cylinder(nG, 0.145, 0.15, 0.72, [6.9, 1.35, fzN + 0.95], bank.crispWhite, 8);
+      cylinder(nG, 0.142, 0.145, 0.55, [6.9, 2.05, fzN + 0.95], bank.acpBlue, 8);
+      cylinder(nG, 0.138, 0.142, 0.46, [6.9, 2.62, fzN + 0.95], bank.acpYellow, 8);
+      box(nG, [0.34, 0.44, 0.24], [6.9, 3.35, fzN + 1.10], pioneerGreyWallMat);
+      rodBetween(nG, [6.9, 7.65, fzN + 0.95], [6.9, 8.05, fzN + 2.35], 0.032, ironFenceMat, 6);
+      box(nG, [0.22, 0.08, 0.42], [6.9, 8.02, fzN + 2.38], bank.lampGlow, { castShadow: false });
+      const nPoleW = nWorld(6.9, fzN + 0.95);
+      addCircle(nPoleW.x, nPoleW.z, 0.22, 8.2);
+
+      // Classic 3-Story Weathered White Khulna Residential/Institutional Building with Ornate Lattice Balcony Railings (`step_34.png`!)
+      box(nG, [13.6, 9.6, 8.6], [-0.4, 4.8, -1.8], pioneerMintCreamMat, { uvScale: 3.2 });
+      // Corner terracotta pilasters + recessed upper-floor grilled teak windows, balcony doors & porch bulbs (zero blank wall!)
+      for (const pxPil of [-7.12, -2.6, 1.8, 6.32]) {
+        box(nG, [0.34, 9.6, 0.26], [pxPil, 4.8, 2.56], pioneerTerracottaMat);
+      }
+      for (const fyN of [3.2, 6.4, 9.6]) {
+        box(nG, [14.0, 0.24, 2.25], [-0.4, fyN, 2.8], pioneerTerracottaMat);
+        if (fyN < 9.0) {
+          box(nG, [13.6, 0.88, 0.16], [-0.4, fyN + 0.48, 3.82], jaliWallMat, { uvScale: 0.95 });
+          box(nG, [13.7, 0.08, 0.22], [-0.4, fyN + 0.94, 3.82], pioneerTerracottaMat);
+          for (const wxN of [-4.85, 4.05]) {
+            addLocalGrilledWindow(nG, wxN, fyN + 1.65, 2.52, 1.65, 1.28, 0, fyN < 4.0);
+          }
+          // Recessed wooden veranda door at center bay + warm veranda ceiling bulb
+          box(nG, [1.18, 2.15, 0.14], [-0.4, fyN + 1.08, 2.50], teakWoodMat);
+          box(nG, [0.96, 1.98, 0.08], [-0.4, fyN + 1.08, 2.55], bank.glassClearTint, { castShadow: false });
+          cylinder(nG, 0.07, 0.07, 0.10, [-0.4, fyN + 2.95, 3.15], bank.lampGlow, 8);
+        }
+      }
+      // Split AC outdoor unit mounted cleanly on plaster beside the right window + vertical PVC rainwater downspout + rooftop water tank!
+      addSplitAcUnit(nG, bank, [5.52, 5.15, 2.66], 0);
+      cylinder(nG, 0.055, 0.055, 9.4, [6.45, 4.8, 2.62], pvcPipeMat, 8);
+      box(nG, [13.8, 0.42, 8.8], [-0.4, 9.85, -1.8], pioneerTerracottaMat);
+      cylinder(nG, 0.64, 0.66, 1.32, [-4.2, 10.65, -1.6], bank.waterTank, 12);
+      addWallBaseAOStrip(nD, 6.6, 0.42, [1.7, 0.04, fzN + 0.135], 0);
+      addWallBaseAOStrip(nD, 8.4, 0.44, [10.6, 0.16, 3.98], 0);
+      const nBldW = nWorld(-0.4, -1.2);
+      addOBB(nBldW.x, nBldW.z, 14.0, 9.8, nYaw, 10.2);
+    }
+  }
+
+  // ============================================================================
+  // 4) AZAM KHAN GOVT. COMMERCE COLLEGE WALKABLE 1:1 CAMPUS (স্থাপিত ১৯৫৩)
+  //    Full Campus Footprint: x [-165 .. -44], z [-503 .. -413.2]
+  // ============================================================================
+  {
+    const N_Z = -503.0;
+    const S_Z = -413.2;
+    const E_X = -44.0;
+    const GATE_Z = -456.5;
+
+    // 4a. Lush Durba Grass Turf + Weathered Concrete Campus Promenade & Painted Brick Kerbs
+    box(staticG, [120.0, 0.14, 89.8], [-104.5, 0.07, -458.1], durbaTurfMat, { castShadow: false, uvScale: 24.0 });
+    addWalkableSlab(-104.5, -458.1, 121.0, 90.6, 0, 0.15);
+
+    // Main East-West Concrete Campus Avenue from Babu Khan Rd (-168.4) to Main Portico (-81.0)
+    box(staticG, [87.6, 0.165, 8.6], [-124.6, 0.082, GATE_Z], campusRoadMat, { castShadow: false, uvScale: 3.2 });
+    addWalkableSlab(-124.6, GATE_Z, 88.2, 9.2, 0, 0.165);
+    for (const kz of [GATE_Z - 4.45, GATE_Z + 4.45]) {
+      box(staticG, [76.0, 0.22, 0.24], [-121.5, 0.12, kz], porticoBrickMat);
+    }
+
+    // North-South Concrete Campus Avenue linking South Bldg -> Main Avenue -> Shaheed Minar -> North Gate (-515)
+    box(staticG, [7.2, 0.165, 88.0], [-118.0, 0.082, -469.5], campusRoadMat, { castShadow: false, uvScale: 3.2 });
+    addWalkableSlab(-118.0, -469.5, 7.6, 89.0, 0, 0.165);
+
+    // Perimeter See-Through Brick-Pier & Wrought-Iron Spear Fence (split cleanly at West & North Gates, stepped cleanly at NE!)
+    addIronGrilleBoundarySpan(-166.8, S_Z, -163.9, -451.0);
+    addIronGrilleBoundarySpan(-163.1, -462.0, -160.2, N_Z);
+    addIronGrilleBoundarySpan(-166.8, S_Z, E_X, S_Z);
+    addIronGrilleBoundarySpan(E_X, S_Z, E_X, -485.0);
+    addIronGrilleBoundarySpan(E_X, -485.0, -71.5, -485.0);
+    addIronGrilleBoundarySpan(-71.5, -485.0, -71.5, N_Z);
+    addIronGrilleBoundarySpan(-160.2, N_Z, -122.4, N_Z);
+    addIronGrilleBoundarySpan(-113.6, N_Z, -71.5, N_Z);
+
+    // 4b. ICONIC 1953 CURVED-ARCH MAIN GATE + INTERACTIVE WROUGHT-IRON LEAVES [E]
+    const gx = -163.5;
+    const gz = GATE_Z;
+    const gYaw = -Math.PI * 0.5 + 0.08;
+    const gateS = new THREE.Group();
+    gateS.position.set(gx, 0, gz);
+    gateS.rotation.y = gYaw;
+    staticG.add(gateS);
+    const gateD = new THREE.Group();
+    gateD.position.set(gx, 0, gz);
+    gateD.rotation.y = gYaw;
+    dynamicG.add(gateD);
+
+    const gCos = Math.cos(gYaw), gSin = Math.sin(gYaw);
+    const gWorld = (lx, lz) => ({ x: gx + lx * gCos + lz * gSin, z: gz - lx * gSin + lz * gCos });
+
+    for (const side of [-1, 1]) {
+      box(gateS, [1.65, 5.6, 1.65], [side * 4.85, 2.8, 0], porticoBrickMat);
+      box(gateS, [1.88, 0.38, 1.88], [side * 4.85, 5.68, 0], colonialCreamMat);
+      cylinder(gateS, 0.22, 0.24, 4.9, [side * 4.02, 2.55, 0.62], graniteMat, 12);
+      const pw = gWorld(side * 4.85, 0);
+      addOBB(pw.x, pw.z, 1.75, 1.75, gYaw, 5.8);
+
+      // Interactive Wrought-Iron Gate Leaf (starts OPEN so players & vehicles pass freely!)
+      const leafPivot = new THREE.Group();
+      const pivW = gWorld(side * 3.95, 0);
+      leafPivot.position.set(pivW.x, 0.18, pivW.z);
+      const openAng = gYaw + side * 1.48;
+      leafPivot.rotation.y = openAng;
+      const leafW = 3.85;
+      const lxOff = -side * (leafW * 0.5);
+      box(leafPivot, [leafW, 0.07, 0.06], [lxOff, 0.20, 0], ironFenceMat);
+      box(leafPivot, [leafW, 0.07, 0.06], [lxOff, 2.35, 0], ironFenceMat);
+      box(leafPivot, [0.07, 2.35, 0.07], [-side * leafW, 1.25, 0], ironFenceMat);
+      for (let b = 1; b <= 9; b++) {
+        const bx = -side * (b / 10) * leafW;
+        cylinder(leafPivot, 0.018, 0.018, 2.25, [bx, 1.26, 0], ironFenceMat, 5);
+        cylinder(leafPivot, 0.004, 0.036, 0.12, [bx, 2.45, 0], bank.brass, 4);
+      }
+      dynamicG.add(leafPivot);
+      interactiveDoors.push({
+        groupId: 'commerce_gate',
+        pivot: leafPivot,
+        x: gx - 1.2,
+        z: gz + side * 3.2,
+        open: true,
+        baseAngle: gYaw,
+        openAngle: openAng,
+        angle: openAng,
+        label: 'কমার্স কলেজ মেইন গেট',
+      });
+    }
+
+    // True Curved Arch Portal + Stepped Heritage Crest Crown
+    addTrueArchSpandrel(gateS, {
+      span: 8.1, height: 1.55, depth: 1.15, archRise: 0.95,
+      pos: [0, 4.35, 0], rotY: 0, mat: colonialCreamMat,
+    });
+    box(gateS, [11.8, 0.36, 1.38], [0, 6.05, 0], porticoBrickMat);
+    box(gateS, [4.2, 0.95, 0.85], [0, 6.68, 0], porticoBrickMat);
+    addSignBox(gateD, bank, {
+      title: 'আযম খান সরকারি কমার্স কলেজ, খুলনা',
+      subtitle: 'স্থাপিত : ১৯৫৩ খ্রিঃ  ·  ৩ বাবু খান রোড, খুলনা',
+      bg: '#064e3b', fg: '#ffffff', accent: '#fde047', width: 860, height: 172, align: 'center',
+    }, [0, 5.38, 0.66], 0, 10.6, 1.28);
+    addSignBox(gateD, bank, {
+      title: 'AZAM KHAN GOVT. COMMERCE COLLEGE, KHULNA',
+      subtitle: 'ESTD. 1953 · BANGLADESH\'S FIRST SPECIALIZED COMMERCE COLLEGE',
+      bg: '#7f1d1d', fg: '#ffffff', accent: '#fde047', width: 860, height: 162, align: 'center',
+    }, [0, 5.38, -0.66], Math.PI, 10.6, 1.22);
+
+    // Darwan Guardhouse with Pitched Tin Roof & Grilled Window + Foundation Stone Plaque
+    box(gateS, [2.8, 2.85, 2.5], [-6.9, 1.42, -2.3], colonialCreamMat);
+    box(gateS, [3.2, 0.18, 2.9], [-6.9, 2.92, -2.3], porticoBrickMat);
+    addLocalGrilledWindow(gateS, -6.9, 1.55, -1.02, 1.2, 1.05, 0, true);
+    const guardW = gWorld(-6.9, -2.3);
+    addOBB(guardW.x, guardW.z, 2.9, 2.6, gYaw, 3.1);
+
+    // North Gate Pillars & Curved Arch onto Upper Jessore Rd (-118.0, -503.0)
+    for (const side of [-1, 1]) {
+      box(staticG, [1.15, 4.7, 1.15], [-118.0 + side * 4.2, 2.35, N_Z], porticoBrickMat);
+      addOBB(-118.0 + side * 4.2, N_Z, 1.25, 1.25, 0, 4.9);
+    }
+    addTrueArchSpandrel(staticG, {
+      span: 7.25, height: 1.15, depth: 0.78, archRise: 0.70,
+      pos: [-118.0, 3.85, N_Z], rotY: 0, mat: colonialCreamMat,
+    });
+    addSignBox(dynamicG, bank, {
+      title: 'আযম খান সরকারি কমার্স কলেজ (উত্তর গেট)',
+      subtitle: 'আপার যশোর রোড প্রবেশপথ · খুলনা',
+      bg: '#064e3b', accent: '#fde047', width: 640, height: 144, align: 'center',
+    }, [-118.0, 4.48, N_Z - 0.45], Math.PI, 8.2, 0.94);
+
+    // 4c. STEPPED BRICK & MARBLE MEMORIAL PODIUM + REAL 3D SHAHEED MINAR (`shaheed_minar_red_sun.glb`)
+    {
+      const smx = -132.0;
+      const smz = -486.0;
+      const podiumTopY = 0.92;
+      for (let s = 0; s < 4; s++) {
+        const sw = 13.6 - s * 1.1;
+        const sd = 9.8 - s * 0.9;
+        const sy = 0.16 + (s + 0.5) * 0.19;
+        box(staticG, [sw, 0.19, sd], [smx, sy, smz], s % 2 === 0 ? porticoBrickMat : bank.marbleWhite);
+      }
+      box(staticG, [9.6, 0.06, 6.4], [smx, podiumTopY + 0.03, smz], bank.marbleWhite);
+      addWalkableSlab(smx, smz, 13.6, 9.8, 0, 0.36);
+      addOBB(smx, smz - 0.6, 7.6, 4.0, 0, 5.5);
+
+      const minarLoader = createConfiguredGLTFLoader();
+      minarLoader.load('./assets/shaheed_minar_red_sun.glb', (gltf) => {
+        const model = gltf.scene;
+        model.rotation.y = 0.0; // Faces South directly toward Main Gate promenade!
+        model.updateMatrixWorld(true);
+        const bbox = new THREE.Box3().setFromObject(model);
+        const sz = new THREE.Vector3();
+        bbox.getSize(sz);
+        const scale = 8.4 / Math.max(sz.y, sz.x, sz.z, 0.001);
+        model.scale.setScalar(scale);
+        model.updateMatrixWorld(true);
+        const sb = new THREE.Box3().setFromObject(model);
+        const sc = new THREE.Vector3();
+        sb.getCenter(sc);
+        model.position.set(smx - sc.x, podiumTopY + 0.04 - sb.min.y, (smz - 0.5) - sc.z);
+        model.traverse((ch) => {
+          if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; }
+        });
+        mergeStaticMeshes(model);
+        dynamicG.add(model);
+      });
+
+      addSignBox(dynamicG, bank, {
+        title: 'কেন্দ্রীয় শহীদ মিনার · আযম খান সরকারি কমার্স কলেজ',
+        subtitle: 'মহান ভাষা শহীদদের অমর স্মৃতির প্রতি বিনম্র শ্রদ্ধা',
+        bg: '#0f172a', accent: '#ef4444', width: 520, height: 118, align: 'center',
+      }, [smx, 0.95, smz + 3.45], 0, 4.2, 0.62);
+
+      addCampusGlobeLamp(smx - 6.8, smz + 4.8, 3.8, 0.16);
+      addCampusGlobeLamp(smx + 6.8, smz + 4.8, 3.8, 0.16);
+
+      // Tall Chrome Flagpole with Green & Red Bangladesh Flag
+      const fx = -144.5, fz = -468.0;
+      box(staticG, [2.2, 0.24, 2.2], [fx, 0.14, fz], bank.marbleWhite);
+      box(staticG, [1.5, 0.22, 1.5], [fx, 0.36, fz], porticoBrickMat);
+      cylinder(staticG, 0.055, 0.085, 9.2, [fx, 4.8, fz], bank.stainlessChrome, 10);
+      box(dynamicG, [2.1, 1.26, 0.04], [fx + 1.08, 8.75, fz], bank.emeraldWall);
+      const redSun = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.055, 16), bank.acpRed);
+      redSun.rotation.x = Math.PI * 0.5;
+      redSun.position.set(fx + 0.95, 8.75, fz);
+      dynamicG.add(redSun);
+      addCircle(fx, fz, 0.25, 9.5);
+    }
+
+    // 4d. WALK-IN ISLAMIC JAALI & GLAZED-DOME CAMPUS CENTRAL MOSQUE (-144.0, -426.5)
+    {
+      const mqx = -144.0, mqz = -426.5;
+      const mqY = 0.26;
+      const mqS = new THREE.Group();
+      mqS.position.set(mqx, 0, mqz);
+      mqS.rotation.y = Math.PI; // local +Z faces North (-Z world) toward Main Gate avenue!
+      staticG.add(mqS);
+      const mqD = new THREE.Group();
+      mqD.position.set(mqx, 0, mqz);
+      mqD.rotation.y = Math.PI;
+      dynamicG.add(mqD);
+
+      box(mqS, [17.2, 0.26, 14.6], [0, 0.13, 0], bank.marbleWhite);
+      box(mqS, [13.6, 0.03, 9.6], [0, mqY + 0.015, -0.8], prayerCarpetMat, { castShadow: false });
+      addWalkableSlab(mqx, mqz, 17.4, 14.8, 0, mqY);
+
+      // Rear (-Z local -> South world) & Side Jaali Walls (leaving North front portico open to walk in!)
+      box(mqS, [14.4, 4.6, 0.32], [0, mqY + 2.3, -5.8], bank.modernWhite);
+      addOBB(mqx, mqz + 5.8, 14.4, 0.38, 0, 5.2);
+      for (const side of [-1, 1]) {
+        box(mqS, [0.32, 4.6, 11.6], [side * 7.04, mqY + 2.3, 0], mosqueJaaliMat);
+        addOBB(mqx - side * 7.04, mqz, 0.38, 11.6, 0, 5.2);
+      }
+      // 3-Bay True Curved Pointed Mosque Entrance Arches along front portico (lz = +5.6)
+      for (const pxCol of [-6.9, -2.3, 2.3, 6.9]) {
+        box(mqS, [0.48, 4.6, 0.48], [pxCol, mqY + 2.3, 5.6], porticoBrickMat);
+        addOBB(mqx - pxCol, mqz - 5.6, 0.52, 0.52, 0, 5.2);
+      }
+      for (const ax of [-4.6, 0, 4.6]) {
+        addTrueArchSpandrel(mqS, {
+          span: 4.12, height: 1.35, depth: 0.38, archRise: 0.92,
+          pos: [ax, mqY + 3.25, 5.6], rotY: 0, mat: colonialCreamMat,
+        });
+      }
+      // Roof Slab, Parapet Merlons, Glazed Turquoise Dome & 3-Stage Octagonal Minaret!
+      box(mqS, [14.8, 0.36, 12.0], [0, mqY + 4.78, 0], bank.modernWhite);
+      box(mqS, [15.2, 0.38, 12.4], [0, mqY + 5.14, 0], mosqueDomeMat);
+      cylinder(mqS, 3.05, 3.15, 0.55, [0, mqY + 5.55, -0.6], mosqueJaaliMat, 16);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(2.95, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), mosqueDomeMat);
+      dome.position.set(0, mqY + 5.75, -0.6);
+      mqS.add(dome);
+      cylinder(mqS, 0.04, 0.08, 1.35, [0, mqY + 9.15, -0.6], bank.brass, 8);
+
+      // Tall Octagonal Minaret
+      cylinder(mqS, 0.62, 0.76, 6.5, [-7.6, 3.4, 6.0], bank.modernWhite, 8);
+      cylinder(mqS, 0.88, 0.78, 0.32, [-7.6, 6.7, 6.0], mosqueDomeMat, 8);
+      cylinder(mqS, 0.48, 0.56, 4.4, [-7.6, 9.0, 6.0], mosqueJaaliMat, 8);
+      cylinder(mqS, 0.72, 0.64, 0.28, [-7.6, 11.3, 6.0], mosqueDomeMat, 8);
+      const minCap = new THREE.Mesh(new THREE.ConeGeometry(0.52, 1.65, 8), mosqueDomeMat);
+      minCap.position.set(-7.6, 12.25, 6.0);
+      mqS.add(minCap);
+      addCircle(mqx + 7.6, mqz - 6.0, 0.82, 13.5);
+
+      addSpinningFan(-3.2, mqY + 4.55, -0.8, mqD);
+      addSpinningFan(3.2, mqY + 4.55, -0.8, mqD);
+      addSignBox(mqD, bank, {
+        title: 'কমার্স কলেজ কেন্দ্রীয় জামে মসজিদ',
+        subtitle: 'AZAM KHAN GOVT. COMMERCE COLLEGE CENTRAL MOSQUE',
+        bg: '#065f46', accent: '#fde047', width: 580, height: 128, align: 'center',
+      }, [0, mqY + 4.25, 5.95], 0, 6.2, 0.92);
+    }
+
+    // 4e. SOUTH CAMPUS 4-STORY ACADEMIC BUILDING-2 ("ব্যবস্থাপনা ও ফিন্যান্স ভবন", -100.0, -421.0, faces North!)
+    {
+      const b2x = -100.0, b2z = -421.0;
+      const b2G = new THREE.Group();
+      b2G.position.set(b2x, 0, b2z);
+      b2G.rotation.y = Math.PI; // local +Z faces North (-Z world) onto playground!
+      staticG.add(b2G);
+      const b2D = new THREE.Group();
+      b2D.position.set(b2x, 0, b2z);
+      b2D.rotation.y = Math.PI;
+      dynamicG.add(b2D);
+
+      box(b2G, [36.4, 0.36, 11.8], [0, 0.18, 0], graniteMat);
+      box(b2G, [35.8, 13.2, 8.8], [0, 6.96, -1.3], colonialCreamMat);
+      for (const fy of [0.36, 3.66, 6.96, 10.26, 13.56]) {
+        box(b2G, [36.0, 0.24, 2.8], [0, fy, 4.3], mosaicFloorMat);
+      }
+      box(b2G, [36.4, 0.50, 11.8], [0, 13.90, 0], porticoBrickMat);
+      addOBB(b2x, b2z, 36.4, 11.8, 0, 14.5);
+
+      for (let bx = -16.0; bx <= 16.0; bx += 4.0) {
+        box(b2G, [0.42, 13.2, 0.44], [bx, 6.96, 5.5], porticoBrickMat);
+        if (bx < 15.9) {
+          const midX = bx + 2.0;
+          addTrueArchSpandrel(b2G, {
+            span: 3.58, height: 0.98, depth: 0.36, archRise: 0.65,
+            pos: [midX, 2.68, 5.5], rotY: 0, mat: colonialCreamMat,
+          });
+          for (const fy of [3.78, 7.08, 10.38]) {
+            addSlottedBalustrade(b2G, midX, fy, 5.5, 3.56, 0);
+          }
+          for (const fy of [0.36, 3.66, 6.96, 10.26]) {
+            addLocalGrilledWindow(b2G, midX, fy + 1.65, 3.05, 1.8, 1.42, 0, fy > 4);
+          }
+        }
+      }
+      addSignBox(b2D, bank, {
+        title: 'ব্যবস্থাপনা, ফিন্যান্স ও মার্কেটিং অনুষদ ভবন (একাডেমিক ভবন-২)',
+        subtitle: 'DEPARTMENT OF MANAGEMENT, FINANCE & MARKETING · ESTD. 1953',
+        bg: '#064e3b', fg: '#ffffff', accent: '#fde047', width: 780, height: 150, align: 'center',
+      }, [0, 3.92, 5.82], 0, 10.4, 1.05);
+    }
+
+    // 4f. GRAND 46m WALKABLE 3-STORY MAIN ADMINISTRATIVE & ACADEMIC BUILDING-1 (-71.0, -456.5, faces West!)
+    {
+      const acx = -71.0;
+      const acz = -456.5;
+      const rotY = -Math.PI * 0.5; // local +Z faces West (-X world) straight at 1953 Main Gate!
+      const hw = 23.0; // 46m long!
+      const hd = 7.6;  // 15.2m deep!
+      const gfY = 0.34;
+      const fl2Y = 3.96;
+      const fl3Y = 7.58;
+      const roofY = 11.20;
+
+      const acadS = new THREE.Group();
+      acadS.position.set(acx, 0, acz);
+      acadS.rotation.y = rotY;
+      staticG.add(acadS);
+
+      const acadD = new THREE.Group();
+      acadD.position.set(acx, 0, acz);
+      acadD.rotation.y = rotY;
+      dynamicG.add(acadD);
+
+      const aCos = Math.cos(rotY), aSin = Math.sin(rotY);
+      const aWorld = (lx, lz) => ({ x: acx + lx * aCos + lz * aSin, z: acz - lx * aSin + lz * aCos });
+
+      // Terrazzo Mosaic Plinth + Semicircular Projecting Brick-Tiled Portico Steps!
+      box(acadS, [46.6, gfY, 16.0], [0, gfY * 0.5, 0.2], graniteMat);
+      box(acadS, [46.2, 0.04, 15.6], [0, gfY + 0.01, 0.2], mosaicFloorMat, { castShadow: false, uvScale: 4.2 });
+      cylinder(acadS, 4.8, 5.0, 0.30, [0, 0.15, hd + 1.2], graniteMat, 28);
+      cylinder(acadS, 4.6, 4.6, 0.05, [0, 0.32, hd + 1.2], mosaicFloorMat, 28);
+      const plinthW = aWorld(0, 0.6);
+      addWalkableSlab(plinthW.x, plinthW.z, 46.8, 18.6, rotY, gfY);
+
+      // 2nd Floor Walkable Slab (fl2Y = 3.96m) & 3rd Floor Slab + Terracotta Roof Cornice & Water Tanks
+      box(acadS, [46.2, 0.24, 15.6], [0, fl2Y - 0.12, 0.2], colonialCreamMat);
+      box(acadS, [46.0, 0.04, 15.4], [0, fl2Y + 0.01, 0.2], mosaicFloorMat, { castShadow: false, uvScale: 4.2 });
+      const f2SlabW = aWorld(0, 0.2);
+      addWalkableSlab(f2SlabW.x, f2SlabW.z, 46.0, 15.6, rotY, fl2Y);
+
+      box(acadS, [46.2, 0.24, 15.6], [0, fl3Y - 0.12, 0.2], colonialCreamMat);
+      box(acadS, [46.6, 0.36, 16.0], [0, roofY, 0.2], colonialCreamMat);
+      box(acadS, [47.0, 0.52, 16.4], [0, roofY + 0.42, 0.2], porticoBrickMat);
+      box(acadS, [46.8, 0.16, 16.2], [0, roofY + 0.74, 0.2], bank.modernWhite);
+      for (const tx of [-15.0, 15.0]) {
+        cylinder(acadS, 0.85, 0.85, 1.55, [tx, roofY + 0.95, -2.5], bank.waterTank, 14);
+      }
+
+      // Solid Rear Wall (-hd + 0.18) & End Walls (±hw) across all 3 stories + Grilled Chhajja Windows!
+      const wallSpanH = roofY - gfY;
+      box(acadS, [46.2, wallSpanH, 0.34], [0, gfY + wallSpanH * 0.5, -hd + 0.18], colonialCreamMat);
+      const bWallW = aWorld(0, -hd + 0.18);
+      addOBB(bWallW.x, bWallW.z, 46.2, 0.40, rotY, 12.0);
+
+      for (const side of [-1, 1]) {
+        box(acadS, [0.34, wallSpanH, 15.4], [side * (hw - 0.17), gfY + wallSpanH * 0.5, 0.1], porticoBrickMat);
+        const sWallW = aWorld(side * (hw - 0.17), 0.1);
+        addOBB(sWallW.x, sWallW.z, 0.40, 15.4, rotY, 12.0);
+        for (const fy of [gfY, fl2Y, fl3Y]) {
+          addLocalGrilledWindow(acadS, side * hw, fy + 1.72, -3.2, 2.0, 1.50, side * Math.PI * 0.5, false);
+          addLocalGrilledWindow(acadS, side * hw, fy + 1.72, 1.8, 2.0, 1.50, side * Math.PI * 0.5, true);
+        }
+      }
+      for (const fy of [gfY, fl2Y, fl3Y]) {
+        for (let wx = -19.0; wx <= 19.0; wx += 4.75) {
+          addLocalGrilledWindow(acadS, wx, fy + 1.72, -hd, 1.95, 1.52, Math.PI, Math.abs(wx) > 8);
+        }
+      }
+
+      // Corridor Partition Wall (lz = hd - 3.2 = +4.4) leaving 6.4m wide central open lobby & open room doorways!
+      for (const fy of [gfY, fl2Y]) {
+        for (const [x0, x1] of [[-22.6, -15.6], [-13.2, -3.4], [3.4, 13.2], [15.6, 22.6]]) {
+          const segW = x1 - x0;
+          const mx = (x0 + x1) * 0.5;
+          box(acadS, [segW, 3.45, 0.26], [mx, fy + 1.72, hd - 3.2], warmInteriorMat);
+          addLocalGrilledWindow(acadS, mx, fy + 1.72, hd - 3.05, Math.min(2.2, segW - 1.2), 1.45, 0, true);
+          if (fy === gfY) {
+            const cwPos = aWorld(mx, hd - 3.2);
+            addOBB(cwPos.x, cwPos.z, segW, 0.34, rotY, fl2Y);
+          }
+        }
+        // Teak door frames around the South Room (-14.4) & North Office (+14.4) open portals!
+        for (const dxDoor of [-14.4, 14.4]) {
+          box(acadS, [2.4, 0.95, 0.28], [dxDoor, fy + 2.98, hd - 3.2], warmInteriorMat);
+          box(acadS, [0.10, 2.50, 0.32], [dxDoor - 1.15, fy + 1.25, hd - 3.2], teakWoodMat);
+          box(acadS, [0.10, 2.50, 0.32], [dxDoor + 1.15, fy + 1.25, hd - 3.2], teakWoodMat);
+          box(acadS, [0.95, 2.38, 0.06], [dxDoor - 1.08, fy + 1.20, hd - 3.72], teakWoodMat); // swung-open teak door!
+        }
+      }
+      // 3rd Floor Recessed Corridor Wall + Windows
+      box(acadS, [45.6, 3.45, 0.28], [0, fl3Y + 1.72, hd - 3.2], colonialCreamMat);
+      for (let wx = -19.0; wx <= 19.0; wx += 4.75) {
+        addLocalGrilledWindow(acadS, wx, fl3Y + 1.72, hd - 3.04, 2.0, 1.48, 0, true);
+      }
+
+      // 10-Bay TRUE CURVED ARCHED FRONT VERANDA COLONNADE + SLOTTED 2F/3F BALUSTRADES!
+      const colZ = hd + 0.15;
+      const bayStep = 4.2;
+      for (let ix = -21.0; ix <= 21.0; ix += bayStep) {
+        if (Math.abs(ix) < 3.5) continue;
+        box(acadS, [0.48, wallSpanH, 0.48], [ix, gfY + wallSpanH * 0.5, colZ], porticoBrickMat);
+        box(acadS, [0.56, 0.22, 0.56], [ix, fl2Y - 0.08, colZ], colonialCreamMat);
+        box(acadS, [0.56, 0.22, 0.56], [ix, fl3Y - 0.08, colZ], colonialCreamMat);
+        const pw = aWorld(ix, colZ);
+        addOBB(pw.x, pw.z, 0.54, 0.54, rotY, 8.5);
+
+        if (ix < 20.5 && Math.abs(ix + bayStep * 0.5) > 3.8) {
+          const midX = ix + bayStep * 0.5;
+          addTrueArchSpandrel(acadS, {
+            span: bayStep - 0.46, height: 1.08, depth: 0.40, archRise: 0.72,
+            pos: [midX, fl2Y - 1.18, colZ], rotY: 0, mat: colonialCreamMat,
+          });
+          addSlottedBalustrade(acadS, midX, fl2Y + 0.02, colZ, bayStep - 0.46, 0);
+          addSlottedBalustrade(acadS, midX, fl3Y + 0.02, colZ, bayStep - 0.46, 0);
+          const railW = aWorld(midX, colZ);
+          addOBB(railW.x, railW.z, bayStep - 0.4, 0.30, rotY, fl2Y + 1.15, fl2Y - 0.15);
+        }
+      }
+
+      // ICONIC PROJECTING BRICK-TILED CENTRAL PORTICO + GRANITE COLUMNS + TRUE CURVED ARCH + ANALOG CLOCK
+      // Open on BOTH GF & 2F (solid clock pediment ONLY above y = 7.65m so 2F balcony view is 100% clear!)
+      for (const px of [-4.2, 4.2]) {
+        cylinder(acadS, 0.32, 0.36, fl2Y - gfY, [px, (gfY + fl2Y) * 0.5, colZ + 1.35], graniteMat, 16);
+        cylinder(acadS, 0.40, 0.40, 0.14, [px, fl2Y - 0.15, colZ + 1.35], bank.stainlessChrome, 16);
+        cylinder(acadS, 0.30, 0.32, fl3Y - fl2Y, [px, (fl2Y + fl3Y) * 0.5, colZ + 1.35], graniteMat, 16);
+        const gpw = aWorld(px, colZ + 1.35);
+        addOBB(gpw.x, gpw.z, 0.75, 0.75, rotY, 8.2);
+      }
+      box(acadS, [9.4, 0.26, 1.65], [0, fl2Y - 0.10, colZ + 0.8], mosaicFloorMat);
+      const portBalW = aWorld(0, colZ + 0.8);
+      addWalkableSlab(portBalW.x, portBalW.z, 9.2, 1.8, rotY, fl2Y);
+      addSlottedBalustrade(acadS, 0, fl2Y + 0.02, colZ + 1.45, 7.8, 0);
+      const cRailW = aWorld(0, colZ + 1.45);
+      addOBB(cRailW.x, cRailW.z, 8.2, 0.30, rotY, fl2Y + 1.15, fl2Y - 0.15);
+
+      addTrueArchSpandrel(acadS, {
+        span: 7.7, height: 1.20, depth: 0.46, archRise: 0.84,
+        pos: [0, fl2Y - 1.28, colZ + 1.35], rotY: 0, mat: porticoBrickMat,
+      });
+      // Upper Portico Brick Pediment & Clock Crown (y = fl3Y .. roofY + 2.2)
+      box(acadS, [9.6, 4.6, 1.9], [0, fl3Y + 2.3, colZ + 0.65], porticoBrickMat);
+      box(acadS, [10.0, 0.36, 2.2], [0, roofY + 0.92, colZ + 0.65], colonialCreamMat);
+      box(acadS, [5.8, 1.65, 1.2], [0, roofY + 1.85, colZ + 0.85], porticoBrickMat);
+      const clockDisc = new THREE.Mesh(new THREE.CircleGeometry(0.95, 24), clockFaceMat);
+      clockDisc.position.set(0, roofY + 1.82, colZ + 1.48);
+      acadD.add(clockDisc);
+
+      addSignBox(acadD, bank, {
+        title: 'আযম খান সরকারি কমার্স কলেজ, খুলনা · প্রশাসনিক ও মূল একাডেমিক ভবন',
+        subtitle: 'স্থাপিত : ১৯৫৩ খ্রিঃ  ·  হিসাববিজ্ঞান বিভাগ, অধ্যক্ষের কার্যালয় ও অনার্স সেমিনার হল',
+        bg: '#064e3b', fg: '#ffffff', accent: '#fde047', width: 960, height: 172, align: 'center',
+      }, [0, fl2Y + 0.25, colZ + 1.72], 0, 11.2, 1.26);
+
+      // Wide Walkable Marble Staircase with Granite Nosing & Chrome Handrails (GF -> 2F)
+      for (let st = 0; st < 15; st++) {
+        const t = st / 14;
+        const sz = 4.2 - t * 8.4;
+        const sy = gfY + (st + 0.5) * ((fl2Y - gfY) / 15);
+        box(acadS, [2.5, 0.25, 0.64], [8.0, sy - 0.12, sz], bank.marbleWhite);
+        box(acadS, [2.5, 0.025, 0.06], [8.0, sy + 0.005, sz + 0.28], graniteMat);
+      }
+      rodBetween(acadS, [6.8, gfY + 0.95, 4.2], [6.8, fl2Y + 0.95, -4.2], 0.04, bank.stainlessChrome, 6);
+      rodBetween(acadS, [9.2, gfY + 0.95, 4.2], [9.2, fl2Y + 0.95, -4.2], 0.04, bank.stainlessChrome, 6);
+      stairRamps.push({
+        axis: 'x',
+        zMin: acz - 9.4,
+        zMax: acz - 6.6,
+        start: acx - 4.4,
+        end: acx + 4.3,
+        yStart: gfY,
+        yEnd: fl2Y,
+      });
+
+      // FURNISHED WALK-IN GROUND & 2ND FLOOR ROOMS (Accounting Lecture Hall 101 + Principal's Office + Lobby!)
+      const hallG = new THREE.Group();
+      hallG.position.set(acx, 0, acz);
+      hallG.rotation.y = rotY;
+      root.add(hallG);
+      interiorGroups.push({ group: hallG, cx: acx, cz: acz, maxDistSq: 96 * 96 });
+
+      const hallStatic = new THREE.Group();
+      hallG.add(hallStatic);
+
+      for (const lx of [-16, -8, 0, 8, 16]) {
+        addSpinningFan(lx, gfY + 3.42, 6.0, hallG); // Veranda fans
+        addSpinningFan(lx, gfY + 3.42, -1.5, hallG); // Room fans
+        addSpinningFan(lx, fl2Y + 3.42, 6.0, hallG); // 2F Veranda fans
+        box(hallStatic, [1.5, 0.045, 0.14], [lx, gfY + 3.44, -1.8], bank.lampGlow, { castShadow: false });
+      }
+
+      // Central Lobby Notice Board & Reception Desk
+      addSimpleMenuBoard(hallStatic, 'অধ্যক্ষদের নামের তালিকা ও প্রতিষ্ঠা ইতিহাস (১৯৫৩–২০২৬)', [
+        ['১৯৫৩', 'খান বাহাদুর আযম খান কর্তৃক কলেজ প্রতিষ্ঠা'],
+        ['১৯৭৯', 'জাতীয়করণ · বাংলাদেশের প্রথম সরকারি কমার্স কলেজ'],
+        ['হিসাববিজ্ঞান ও ব্যবস্থাপনা', 'সকাল ৯:০০ – দুপুর ২:৩০ (অনার্স ও মাস্টার্স)'],
+        ['একাডেমিক নোটিশ', '[E] চেপে আজকের নোটিশ ও রুটিন পড়ুন'],
+      ], [-2.8, gfY + 1.92, -hd + 0.45], 0, 3.8, 1.62, '#064e3b');
+      box(hallStatic, [2.4, 0.92, 0.86], [0, gfY + 0.46, -2.4], teakWoodMat);
+      box(hallStatic, [2.5, 0.05, 0.92], [0, gfY + 0.94, -2.4], lightWoodMat);
+      const recW = aWorld(0, -2.4);
+      addOBB(recW.x, recW.z, 2.5, 0.92, rotY, 2.2);
+
+      // NORTH WING GF ROOM (lx = -22..-10): HONOURS ACCOUNTING LECTURE HALL 101!
+      // Clean bright interior ceiling + warm cream wall plaster + Dado band + Teacher Podium + Bangla Accounting Chalkboard + Bench-Desk Sets!
+      box(hallStatic, [45.2, 0.04, 11.4], [0, fl2Y - 0.25, -1.6], bank.ceilingBright, { castShadow: false });
+      box(hallStatic, [13.2, 3.42, 0.04], [-16.0, gfY + 1.71, -hd + 0.36], warmInteriorMat, { castShadow: false });
+      box(hallStatic, [12.0, 1.15, 0.05], [-16.0, gfY + 0.58, -hd + 0.39], classDadoMat);
+      box(hallStatic, [4.6, 0.18, 1.8], [-16.0, gfY + 0.09, -hd + 1.35], lightWoodMat);
+      const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.65), chalkboardMat);
+      boardMesh.position.set(-16.0, gfY + 1.95, -hd + 0.43);
+      hallStatic.add(boardMesh);
+      box(hallStatic, [1.55, 0.78, 0.82], [-16.0, gfY + 0.56, -hd + 1.55], teakWoodMat);
+
+      const addCollegiateBenchSet = (bx, bz, fy) => {
+        // Desk top + book shelf + steel legs
+        box(hallStatic, [2.15, 0.045, 0.44], [bx, fy + 0.74, bz], lightWoodMat);
+        box(hallStatic, [2.05, 0.03, 0.34], [bx, fy + 0.58, bz], teakWoodMat);
+        for (const sx of [-0.96, 0.96]) {
+          box(hallStatic, [0.04, 0.74, 0.04], [bx + sx, fy + 0.37, bz - 0.16], benchSteelMat);
+          box(hallStatic, [0.04, 0.74, 0.04], [bx + sx, fy + 0.37, bz + 0.16], benchSteelMat);
+          box(hallStatic, [0.04, 0.44, 0.04], [bx + sx, fy + 0.22, bz + 0.62], benchSteelMat);
+          box(hallStatic, [0.04, 0.80, 0.04], [bx + sx, fy + 0.40, bz + 0.88], benchSteelMat);
+        }
+        // Bench seat + backrest + notebooks on desk
+        box(hallStatic, [2.15, 0.04, 0.34], [bx, fy + 0.44, bz + 0.75], lightWoodMat);
+        box(hallStatic, [2.15, 0.22, 0.035], [bx, fy + 0.72, bz + 0.90], teakWoodMat);
+        box(hallStatic, [0.30, 0.03, 0.24], [bx - 0.55, fy + 0.78, bz], bank.modernWhite);
+        box(hallStatic, [0.26, 0.04, 0.22], [bx + 0.52, fy + 0.78, bz], bank.acpBlue);
+      };
+      for (let r = 0; r < 3; r++) {
+        const rz = -3.4 + r * 2.15;
+        addCollegiateBenchSet(-18.6, rz, gfY);
+        addCollegiateBenchSet(-13.4, rz, gfY);
+        addCollegiateBenchSet(-16.0, rz, fl2Y); // 2F Finance Classroom benches too!
+      }
+      addSignBox(hallStatic, bank, {
+        title: 'হিসাববিজ্ঞান বিভাগ · অনার্স লেকচার হল ১০১',
+        subtitle: 'DEPARTMENT OF ACCOUNTING · HONOURS & MASTERS',
+        bg: '#1e3a8a', accent: '#fde047', width: 520, height: 120, align: 'center',
+      }, [-14.4, gfY + 2.75, hd - 3.02], 0, 2.8, 0.56);
+
+      // SOUTH WING GF ROOM (lx = +11..+22): PRINCIPAL'S EXECUTIVE OFFICE!
+      box(hallStatic, [4.6, 0.025, 4.2], [16.5, gfY + 0.015, -2.2], bank.redCarpet);
+      box(hallStatic, [2.0, 0.78, 0.96], [16.5, gfY + 0.39, -3.4], teakWoodMat);
+      box(hallStatic, [2.08, 0.05, 1.02], [16.5, gfY + 0.80, -3.4], lightWoodMat);
+      box(hallStatic, [0.56, 0.36, 0.05], [16.5, gfY + 1.02, -3.6], bank.steelDark);
+      box(hallStatic, [2.4, 2.25, 0.52], [19.8, gfY + 1.12, -hd + 0.65], teakWoodMat);
+      addSignBox(hallStatic, bank, {
+        title: 'অধ্যক্ষের কার্যালয় (PRINCIPAL\'S OFFICE)',
+        subtitle: 'আযম খান সরকারি কমার্স কলেজ, খুলনা',
+        bg: '#064e3b', accent: '#fde047', width: 520, height: 120, align: 'center',
+      }, [14.4, gfY + 2.75, hd - 3.02], 0, 2.8, 0.56);
+      mergeStaticMeshes(hallStatic);
+
+      shopZones.push({
+        label: 'AZAM KHAN GOVT. COMMERCE COLLEGE · MAIN HALL',
+        cx: acx, cz: acz, hx: hw + 1.5, hz: hd + 2.5, cos: aCos, sin: aSin, minY: -0.5, maxY: 9.5,
+      });
+      const recSvcW = aWorld(0, -0.8);
+      registerServiceStation({
+        id: 'commerce_college_notice', x: recSvcW.x, z: recSvcW.z, y: gfY, radius: 3.6,
+        items: [{
+          label: 'কলেজ নোটিশ বোর্ড ও ক্লাস রুটিন দেখুন',
+          price: 0, heal: 5, variant: null,
+          prompt: '[E] ১৯৫৩ সালের ঐতিহ্যবাহী কমার্স কলেজের ইতিহাস ও নোটিশ পড়ুন',
+          toast: '🏛️ আযম খান সরকারি কমার্স কলেজ (স্থাপিত ১৯৫৩) · হিসাববিজ্ঞান কক্ষ ১০১ ঘুরে দেখুন বা সিঁড়ি বেয়ে ২য় তলার বারান্দায় উঠুন!',
+        }],
+      });
+    }
+
+    // 4g. WALK-IN "কমার্স কলেজ ক্যান্টিন" PAVILION (-86.0, -490.0) + COVERED STUDENT BIKE/CYCLE SHED
+    buildWalkableShop({
+      name: 'CommerceCollegeCanteen',
+      zoneLabel: 'COMMERCE COLLEGE CANTEEN',
+      cx: -86.0, cz: -490.0, rotY: 0, w: 12.8, d: 8.6, upperFloors: 0,
+      wallMat: colonialCreamMat, dadoMat: teakWoodMat, accentMat: porticoBrickMat, floorMat: tileFloorMat,
+      tinAwning: true, doorWidth: 4.8,
+      signTitle: 'কমার্স কলেজ ক্যান্টিন · স্টুডেন্ট কর্নার',
+      signSub: 'গরম সিঙ্গারা · সমুচা · মাটির ভাড় দুধ চা · বাটার বন ও তেহারি',
+      signBg: '#064e3b', signAccent: '#fde047',
+      buildInterior: ({ intG, liveIntG, shopS, toWorld, rotY, hw, hd, floorY, h }) => {
+        // Pitched Corrugated Tin Roof Overhang on Canteen Pavilion for authentic Bangladeshi college canteen feel!
+        box(shopS, [13.6, 0.45, 9.2], [0, h + 0.55, 0], porticoBrickMat);
+        box(shopS, [14.0, 0.14, 9.6], [0, h + 0.84, 0], bank.corrugatedTin, { uvScale: 2.0 });
+
+        const counterMural = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 3.78), canteenCounterMat);
+        counterMural.position.set(0, floorY + 1.90, -hd + 0.34);
+        intG.add(counterMural);
+
+        // Side menu boards on warm wood-dado walls
+        addSimpleMenuBoard(intG, 'কমার্স কলেজ ক্যান্টিন মূল্যতালিকা', [
+          ['গরম সিঙ্গারা / সমুচা', '৳১০'],
+          ['মাটির ভাড় দুধ চা', '৳১০'],
+          ['স্পেশাল বাটার বন ও মালাই চা', '৳৩০'],
+          ['ছাত্র প্যাকেজ তেহারি (হাফ)', '৳৬০'],
+        ], [-hw + 0.38, floorY + 2.05, 0.4], Math.PI * 0.5, 2.6, 1.35, '#064e3b');
+
+        box(intG, [6.4, 0.96, 0.88], [0, floorY + 0.48, -hd + 1.95], teakWoodMat);
+        box(intG, [6.5, 0.06, 0.96], [0, floorY + 0.98, -hd + 1.95], bank.stainlessChrome);
+        box(intG, [2.2, 0.82, 0.66], [-1.9, floorY + 1.40, -hd + 1.95], bank.glassClearTint);
+        cylinder(intG, 0.24, 0.27, 0.42, [1.65, floorY + 1.22, -hd + 1.95], bank.brass, 14);
+        const cw = toWorld(0, -hd + 1.95);
+        addOBB(cw.x, cw.z, 6.5, 0.98, rotY, 2.5);
+        const stW = toWorld(1.65, -hd + 1.95);
+        spawnAnimatedSteam(stW.x, floorY + 1.54, stW.z, 3, 0.09);
+
+        spawnRealisticHumanGLB({
+          url: './assets/player-bangladeshi.glb?v=v8clean',
+          x: 0.25, y: floorY + 0.02, z: -hd + 1.18, rotY: 0, targetH: 1.70,
+          clipName: 'Idle', timeOffset: 3.1, kurtaTint: 0x99f6e4, parentG: liveIntG || intG,
+        });
+
+        for (const tx of [-3.6, 3.6]) {
+          box(intG, [1.55, 0.72, 0.88], [tx, floorY + 0.36, 1.15], teakWoodMat);
+          box(intG, [1.62, 0.04, 0.94], [tx, floorY + 0.74, 1.15], bank.stainlessChrome);
+          addTeaTableProps(intG, bank, tx, floorY + 0.76, 1.15, 'malta');
+          const tw = toWorld(tx, 1.15);
+          addOBB(tw.x, tw.z, 1.62, 0.94, rotY, 1.4);
+          const sPos = toWorld(tx, 2.02);
+          seats.push({ seatX: sPos.x, seatZ: sPos.z, seatY: floorY + 0.46, yaw: rotY + Math.PI, fy: floorY, label: 'কলেজ ক্যান্টিন টেবিল', shopServiceId: 'college_canteen' });
+        }
+
+        const svcPos = toWorld(0, -hd + 3.1);
+        registerServiceStation({
+          id: 'college_canteen', x: svcPos.x, z: svcPos.z, y: floorY, radius: 3.2,
+          items: [
+            {
+              label: 'গরম সিঙ্গারা + দুধ চা (৳২০)',
+              price: 20, heal: 24, variant: 'singara_tea',
+              prompt: '[E] ক্যান্টিনে গরম সিঙ্গারা ও দুধ চা খান (৳২০ · +24 HP)  [K] মেনু বদলান',
+              toast: '🥟 ক্যান্টিন মামা গরম সিঙ্গারা ও কড়া দুধ চা দিলেন (+24 HP)!',
+            },
+            {
+              label: 'ক্যান্টিনের স্পেশাল বন ও মালাই চা (৳৩০)',
+              price: 30, heal: 28, variant: 'butter_bun',
+              prompt: '[E] বাটার বন ও মালাই চা খান (৳৩০ · +28 HP)  [K] মেনু বদলান',
+              toast: '🥐 বাটার বন আর মালাই চায়ের আড্ডায় প্রাণ ফিরে এলো (+28 HP)!',
+            },
+            {
+              label: 'তেহারি প্লেট (হাফ · ছাত্র প্যাকেজ ৳৬০)',
+              price: 60, heal: 40, variant: 'khichuri_tehari',
+              prompt: '[E] ছাত্র প্যাকেজ তেহারি খান (৳৬০ · +40 HP)  [K] মেনু বদলান',
+              toast: '🍛 কমার্স কলেজ ক্যান্টিনের গরম তেহারি খেলেন (+40 HP)!',
+            },
+          ],
+        });
+      },
+    });
+
+    // Covered Student Cycle & Motorcycle Shed beside Canteen (-103.5, -492.5)
+    {
+      const shx = -103.5, shz = -492.5;
+      box(staticG, [9.2, 0.16, 5.2], [shx, 0.08, shz], campusRoadMat);
+      for (const sx of [-4.2, 0, 4.2]) {
+        for (const sz of [-2.2, 2.2]) {
+          cylinder(staticG, 0.055, 0.065, 2.75, [shx + sx, 1.45, shz + sz], ironFenceMat, 6);
+        }
+      }
+      const shedRoof = box(staticG, [9.8, 0.10, 5.8], [shx, 2.86, shz], bank.corrugatedTin, { uvScale: 1.8 });
+      shedRoof.rotation.x = 0.12;
+      addSignBox(dynamicG, bank, {
+        title: 'ছাত্র সাইকেল ও মোটরসাইকেল গ্যারেজ',
+        subtitle: 'STUDENT CYCLE & BIKE PARKING',
+        bg: '#1e293b', accent: '#fde047', width: 440, height: 104, align: 'center',
+      }, [shx, 2.68, shz + 2.88], 0, 4.4, 0.52);
+    }
+
+    // Campus Foliage: Bakul, Ashok, Ixora Hedges along Promenade, Coconut Palms & Benches!
+    for (const [tx, tz, url] of [
+      [-150, -448, TRIPO_BAKUL_URL], [-134, -448, TRIPO_ASHOK_URL], [-108, -448, TRIPO_BAKUL_URL],
+      [-150, -465, TRIPO_ASHOK_URL], [-104, -465, TRIPO_BAKUL_URL], [-58, -424, TRIPO_ASHOK_URL],
+      [-75.5, -494, TRIPO_BAKUL_URL], [-152, -494, TRIPO_ASHOK_URL],
+    ]) {
+      tripoFoliage.add(url, tx, 0.14, tz, 1.22, tx * 0.5, { maxDist: 185 });
+      addCircle(tx, tz, 0.36, 8.0);
+    }
+    for (let hx = -156; hx <= -96; hx += 6.0) {
+      if (Math.abs(hx - (-118)) < 5.0) continue;
+      tripoFoliage.add(TRIPO_HEDGE_URL, hx, 0.15, GATE_Z - 4.9, 0.78, 0, { maxDist: 165 });
+      tripoFoliage.add(TRIPO_IXORA_URL, hx + 3.0, 0.15, GATE_Z + 4.9, 0.65, 0.5, { maxDist: 165 });
+    }
+    addCoconutPalm(-156.5, -496.5, 10.8, 0.6, 0.4);
+    addCoconutPalm(-74.0, -498.5, 11.2, -0.5, 0.35);
+    addCoconutPalm(-158.0, -416.5, 10.2, 0.4, -0.35);
+
+    for (const [bx, bz, byaw] of [
+      [-146, -462.4, 0], [-128, -462.4, 0], [-106, -462.4, 0], [-136, -450.6, Math.PI],
+      [-126.0, -478.5, Math.PI], [-138.0, -478.5, Math.PI],
+    ]) {
+      addSidewalkBench(dynamicG, bank, bx, bz, byaw);
+      addOBB(bx, bz, 1.75, 0.52, byaw, 1.1);
+    }
+    for (const [lx, lz] of [[-148, -451.5], [-126, -451.5], [-102, -451.5], [-114, -478]]) {
+      addCampusGlobeLamp(lx, lz, 4.1, 0.16);
+    }
+  }
+
+  // ============================================================================
+  // 5) REAL 1:1 `15 S CENTRAL RD × HAJI MOHASIN RD` INTERSECTION (0.0, -337.0)
+  //    & SOUTH CENTRAL ROAD WEST CORRIDOR TO PIONEER COLLEGE (MAY 2024 STREET VIEW!)
+  //    Connects:
+  //      - SOUTH: Haji Mohsin Road -> SK Arshan Alif Tower / Fakir Bari Lane / Kaborkhana More
+  //      - NORTH: Haji Mohsin Road -> Upper Jessore Rd & Khulna Circuit House Maidan (`বড় মাঠ`)
+  //      - EAST:  South Central Road -> Altapole Lane (`আলতাপোল লেন`)
+  //      - WEST:  South Central Road -> Shwapno -> Choco Park -> Choice Cosmetics -> Pioneer Women's College!
+  // ============================================================================
+  {
+    const HMX = 0.0, HMZ = -337.0;
+    const scAng = -0.289; // South Central Rd axis angle at (0, -337)
+
+    // 5.0 Open 4-Way Royal/Satrasta Dark Charcoal-Pitch Junction Pad + 4 Zebra Crosswalks + 4 Snug Corner Aprons!
+    const hmDiscGeo = new THREE.CircleGeometry(11.2, 48);
+    hmDiscGeo.rotateX(-Math.PI * 0.5);
+    hmDiscGeo.translate(HMX, 0.0085, HMZ);
+    applyWorldPlanarUV(hmDiscGeo, PITCH_UV_SCALE);
+    const hmDiscMesh = new THREE.Mesh(hmDiscGeo, bank.asphalt);
+    hmDiscMesh.receiveShadow = true;
+    staticG.add(hmDiscMesh);
+
+    for (const [apX, apZ, apW, apD, apYaw] of [
+      [HMX + 8.8, HMZ - 8.8, 8.6, 8.2, scAng],       // NE (Under-Construction Tower)
+      [HMX + 8.8, HMZ + 8.4, 8.6, 8.2, scAng],       // SE (Radhamadhab Mandir Corner)
+      [HMX - 9.0, HMZ - 9.6, 9.6, 9.2, scAng],       // NW (Tanha Dept. Store — seamless apron into Haji North footpath)
+      [HMX - 8.8, HMZ + 8.2, 8.8, 8.2, scAng],       // SW (Bismillah Store & Banana Vendor)
+    ]) {
+      addRotBox(staticG, [apW, 0.16, apD], [apX, 0.08, apZ], bank.footpath, apYaw, { castShadow: false, uvScale: 1.55 });
+      addWalkableSlab(apX, apZ, apW, apD, apYaw, 0.16);
+    }
+
+    addZebraCrosswalk(HMX + 9.6, HMZ + 2.8, Math.PI * 0.5 + scAng, 6.4);  // East (to Altapole Ln)
+    addZebraCrosswalk(HMX - 9.6, HMZ - 2.8, Math.PI * 0.5 + scAng, 6.4);  // West (to Pioneer College)
+    addZebraCrosswalk(HMX - 0.1, HMZ - 9.8, 0.0, 6.0);                    // North (to Circuit House Maidan)
+    addZebraCrosswalk(HMX + 0.0, HMZ + 9.8, Math.PI, 6.2);                // South (Haji Mohsin Rd)
+    // Crisp Khulna white thermoplastic stop-lines ahead of all 4 crosswalks (`haji_01`, `haji_03`, `haji_04`, `haji_06`)
+    const stopBarMat = new THREE.MeshStandardMaterial({ color: 0xe6e4dc, roughness: 0.72 });
+    for (const [sx, sz, syaw, sw] of [
+      [HMX + 11.9, HMZ + 3.45, Math.PI * 0.5 + scAng, 4.2],
+      [HMX - 11.9, HMZ - 3.45, Math.PI * 0.5 + scAng, 4.2],
+      [HMX - 0.1, HMZ - 12.1, 0.0, 4.0],
+      [HMX + 0.0, HMZ + 12.1, Math.PI, 4.2],
+    ]) {
+      addRotBox(staticG, [sw, 0.012, 0.30], [sx, 0.011, sz], stopBarMat, syaw, { castShadow: false });
+    }
+
+    // 4 Authentic Khulna Corner Utility Poles with Dense Black Coiled ISP Cables + Sagging Overhead Bundles (`step_45`, `step_55`)!
+    const hmPoles = [
+      { id: 'NE', x: 6.2, z: -342.4, yaw: scAng },
+      { id: 'SE', x: 6.2, z: -330.6, yaw: scAng },
+      { id: 'NW', x: -6.4, z: -344.2, yaw: scAng },
+      { id: 'SW', x: -6.2, z: -331.2, yaw: scAng },
+    ];
+    const hmCableMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.72, metalness: 0.15 });
+    const hmPolePosterMat = new THREE.MeshStandardMaterial({ map: makePolePosterWrapTex(4091), roughness: 0.84, metalness: 0.04 });
+    const hmGrateMat = new THREE.MeshStandardMaterial({ color: 0x2a313a, roughness: 0.64, metalness: 0.58 });
+    for (let i = 0; i < hmPoles.length; i++) {
+      const cp = hmPoles[i];
+      cylinder(staticG, 0.105, 0.145, 9.0, [cp.x, 4.5, cp.z], bank.darkConcrete, 8);
+      // Real Khulna layered tuition-poster wrap around lower 2.4m of intersection concrete pole (`04_ne_under_const.jpg`!)
+      cylinder(dynamicG, 0.148, 0.156, 2.35, [cp.x, 1.32, cp.z], hmPolePosterMat, 10);
+      // Weathered WZPDCL / KCC galvanized junction meter box strapped to pole (`05_se_east_altapole.jpg`)
+      addRotBox(staticG, [0.34, 0.46, 0.24], [cp.x + (i < 2 ? -0.18 : 0.18), 2.75, cp.z], bank.concrete, cp.yaw);
+      // Signature dense double coiled black telecom/ISP cable nest wrapped below cross-arms (`04_ne_under_const.jpg`!)
+      for (const [cy, cr, rt] of [[5.85, 0.26, 0.070], [5.45, 0.22, 0.055]]) {
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(cr, rt, 6, 12), hmCableMat);
+        coil.position.set(cp.x, cy, cp.z);
+        coil.rotation.y = i * 0.9 + cy;
+        staticG.add(coil);
+      }
+      addRotBox(staticG, [1.22, 0.07, 0.08], [cp.x, 8.25, cp.z], ironFenceMat, cp.yaw);
+      addRotBox(staticG, [1.12, 0.06, 0.07], [cp.x, 7.42, cp.z], ironFenceMat, cp.yaw);
+      const inDx = (HMX - cp.x) * 0.24;
+      const inDz = (HMZ - cp.z) * 0.24;
+      rodBetween(staticG, [cp.x, 8.45, cp.z], [cp.x + inDx, 8.85, cp.z + inDz], 0.032, ironFenceMat, 6);
+      box(dynamicG, [0.22, 0.08, 0.42], [cp.x + inDx, 8.80, cp.z + inDz], bank.lampGlow, { castShadow: false });
+      addWarmLightSpill(dynamicG, cp.x + inDx, 0.012, cp.z + inDz, 6.8, 6.8, 0, 0.06, 0.48);
+      addCircle(cp.x, cp.z, 0.22, 9.0);
+    }
+    // Real Khulna cast-iron stormwater gutter grates (`নর্দমার লোহার জালি`) flush beside NE/NW/SW curbs (`03_north_haji.jpg`!)
+    for (const [gx, gz, gyaw] of [[4.95, -344.2, 0], [-4.95, -345.0, 0], [-5.25, -330.6, scAng]]) {
+      addRotBox(staticG, [0.58, 0.016, 0.92], [gx, 0.010, gz], hmGrateMat, gyaw, { castShadow: false });
+      for (let sl = -0.34; sl <= 0.34; sl += 0.11) {
+        addRotBox(staticG, [0.46, 0.020, 0.035], [gx, 0.013, gz + sl], hmCableMat, gyaw, { castShadow: false });
+      }
+    }
+    const addHmWire = (ax, ay, az, bx, by, bz, sag = 0.55) => {
+      const midX = (ax + bx) * 0.5, midZ = (az + bz) * 0.5, midY = (ay + by) * 0.5 - sag;
+      let px0 = ax, py0 = ay, pz0 = az;
+      for (let s = 1; s <= 6; s++) {
+        const t = s / 6, omt = 1 - t;
+        const nx = omt * omt * ax + 2 * omt * t * midX + t * t * bx;
+        const ny = omt * omt * ay + 2 * omt * t * midY + t * t * by;
+        const nz = omt * omt * az + 2 * omt * t * midZ + t * t * bz;
+        rodBetween(staticG, [px0, py0, pz0], [nx, ny, nz], 0.014, hmCableMat, 4);
+        px0 = nx; py0 = ny; pz0 = nz;
+      }
+    };
+    const [pNE, pSE, pNW, pSW] = hmPoles;
+    for (const [hOff, sag] of [[8.25, 0.48], [7.85, 0.62], [7.38, 0.78]]) {
+      addHmWire(pNE.x, hOff, pNE.z, pNW.x, hOff, pNW.z, sag);
+      addHmWire(pSE.x, hOff, pSE.z, pSW.x, hOff, pSW.z, sag);
+      addHmWire(pNE.x, hOff, pNE.z, pSE.x, hOff, pSE.z, sag);
+      addHmWire(pNW.x, hOff, pNW.z, pSW.x, hOff, pSW.z, sag);
+    }
+    addHmWire(pNE.x, 7.62, pNE.z, pSW.x, 7.62, pSW.z, 0.85);
+    // Authentic Khulna diagonal overhead service drop-wires into all 4 corner shop roofs (`01`–`05`!)
+    addHmWire(pNW.x, 7.20, pNW.z, -11.5, 4.25, -349.0, 0.28);
+    addHmWire(pSW.x, 7.20, pSW.z, -11.5, 4.20, -330.8, 0.28);
+    addHmWire(pSE.x, 7.20, pSE.z, 10.6, 3.65, -325.2, 0.24);
+    addHmWire(pNE.x, 7.20, pNE.z, 12.4, 6.80, -349.5, 0.34);
+
+    // Realistic Pole Signs matching Street View (`step_51_shot_1`, `step_45`, `step_55`)!
+    // SW Pole: Exact Yellow-Red `ক্যাডেট MCSK চাইল্ড হেভেন · ৫৭, হাজী মহসিন রোড` vertical pole sign (`step_51_shot_1.png`)!
+    addSignBox(dynamicG, bank, {
+      title: 'ক্যাডেট MCSK', subtitle: 'চাইল্ড হেভেন · ৫৭ হাজী মহসিন রোড',
+      bg: '#facc15', fg: '#b91c1c', accent: '#14532d', width: 320, height: 280, align: 'center',
+    }, [pSW.x + 0.16, 4.15, pSW.z + 0.12], Math.PI * 0.48, 0.78, 0.88);
+    // NW Pole: Compact KCC Blue Street Directional Plate raised cleanly above Tanha Store signboard (`haji_04`!)
+    addSignBox(dynamicG, bank, {
+      title: 'হাজী মহসিন রোড × সাউথ সেন্ট্রাল রোড',
+      subtitle: '↑ সার্কিট হাউস বড় মাঠ · → আলতাপোল লেন · ← পাইওনিয়ার কলেজ',
+      bg: '#0c4a6e', fg: '#ffffff', accent: '#fde047', width: 540, height: 132, align: 'center',
+    }, [pNW.x + 0.35, 4.92, pNW.z + 0.35], 0.38, 2.35, 0.58);
+    // SE Pole: Colorful `GRAND OPENING` flyer board (`step_45_shot_1.png`)
+    addSignBox(dynamicG, bank, {
+      title: 'GRAND OPENING', subtitle: 'সাউথ সেন্ট্রাল রোড · খুলনা',
+      bg: '#fef08a', fg: '#b91c1c', accent: '#15803d', width: 280, height: 260, align: 'center',
+    }, [pSE.x - 0.16, 3.25, pSE.z - 0.16], -Math.PI * 0.48, 0.72, 0.84);
+
+    // Local AAA PBR Weathered Plaster, Concrete Formwork, 7UP Shutter & Poster Tin Fence Materials (`haji_mohasin`)!
+    const makeHmPBRMat = (hexStr, seedVal, { rough = 0.84, metal = 0.03, streak = 0.22, formwork = false, strength = 1.45, normalScale = 0.44 } = {}) => {
+      const tex = makeWeatheredFacadePlasterTex(hexStr, seedVal, { streak, formwork });
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: metal });
+      attachDerivedPBRMaps(mat, tex, { strength, roughBase: rough, normalScale });
+      mat.userData._origNormalMap = mat.normalMap;
+      mat.userData._origRoughnessMap = mat.roughnessMap;
+      bank.pbrMats.push(mat);
+      return mat;
+    };
+    const hmPeachMat = makeHmPBRMat('#e2a88c', 7701, { rough: 0.80, streak: 0.20 });
+    const hmLavenderMat = makeHmPBRMat('#9aa3b2', 7702, { rough: 0.78, streak: 0.22 });
+    const hmBlueGlassTex = makeReflectiveBlueWindowTex();
+    const hmBlueGlassMat = new THREE.MeshPhysicalMaterial({
+      map: hmBlueGlassTex, color: 0xffffff, roughness: 0.10, metalness: 0.48, clearcoat: 0.94, envMapIntensity: 1.35,
+    });
+    const hmBlueGlassLitMat = new THREE.MeshPhysicalMaterial({
+      map: hmBlueGlassTex, color: 0xffffff, roughness: 0.12, metalness: 0.42, clearcoat: 0.90, envMapIntensity: 1.25,
+      emissive: 0xffd28a, emissiveMap: makeNightApartmentGlowTex(true), emissiveIntensity: 0.0,
+    });
+    const hmBlueGlassTubeLitMat = new THREE.MeshPhysicalMaterial({
+      map: hmBlueGlassTex, color: 0xffffff, roughness: 0.12, metalness: 0.42, clearcoat: 0.90, envMapIntensity: 1.25,
+      emissive: 0xdbeafe, emissiveMap: makeNightApartmentGlowTex(false), emissiveIntensity: 0.0,
+    });
+    bank.emissiveList.push({ mat: hmBlueGlassLitMat, day: 0.0, night: 0.95 });
+    bank.emissiveList.push({ mat: hmBlueGlassTubeLitMat, day: 0.0, night: 0.74 });
+    const hmSkyTowerMat = makeHmPBRMat('#d5dfe9', 7708, { rough: 0.78, streak: 0.16 });
+    const hmNeSkyBlueMat = makeHmPBRMat('#7bb3d8', 7709, { rough: 0.78, streak: 0.16 });
+    const hmNeCoralRedMat = makeHmPBRMat('#d46259', 7710, { rough: 0.78, streak: 0.16 });
+    const hmTanhaSodaMat = new THREE.MeshStandardMaterial({ map: makeTanhaSodaBillboardTex(), roughness: 0.42, metalness: 0.08 });
+    const hmFrameAlumMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.34, metalness: 0.62 });
+    const hmLightGreyMat = makeHmPBRMat('#cad1d9', 7703, { rough: 0.78, streak: 0.20 });
+    const hmDarkSlateMat = makeHmPBRMat('#45505d', 7704, { rough: 0.74, metal: 0.06, streak: 0.16 });
+    const hmRawConcreteMat = makeHmPBRMat('#8d9296', 7705, { rough: 0.92, streak: 0.28, formwork: true, strength: 1.85, normalScale: 0.58 });
+    const hmOchreHeritageMat = makeHmPBRMat('#b68d67', 7706, { rough: 0.88, streak: 0.36, strength: 1.65, normalScale: 0.50 });
+    const hmCoralMat = makeHmPBRMat('#e57b5b', 7707, { rough: 0.76, streak: 0.14 });
+    const hmPinkShutterMat = new THREE.MeshStandardMaterial({ map: makeCorrugatedShutterTex('#b85b6d', '#7f3545', 7), roughness: 0.56, metalness: 0.16 });
+    const hmGreyShutterMat = new THREE.MeshStandardMaterial({ map: makeCorrugatedShutterTex('#5b6169', '#383d42', 8), roughness: 0.56, metalness: 0.22 });
+    const hmSevenUpShutterMat = new THREE.MeshStandardMaterial({ map: makeSevenUpShutterTex(), roughness: 0.52, metalness: 0.20 });
+    const hmTinFenceMat = new THREE.MeshStandardMaterial({ map: makePosterTinFenceTex(), roughness: 0.66, metalness: 0.26 });
+    const hmRadhaWallMat = new THREE.MeshStandardMaterial({ map: makeRadhamadhabWallTex(), roughness: 0.86, side: THREE.DoubleSide });
+    const hmBambooMat = new THREE.MeshStandardMaterial({ color: 0x9b824f, roughness: 0.84, metalness: 0.02 });
+    const hmBambooDarkMat = new THREE.MeshStandardMaterial({ color: 0x6f5a34, roughness: 0.88, metalness: 0.02 });
+    const hmPvcPipeMat = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.52, metalness: 0.12 });
+    const hmSandMat = new THREE.MeshStandardMaterial({ color: 0xc9a875, roughness: 0.96, metalness: 0.0 });
+    const hmCementBagMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.90, metalness: 0.02 });
+
+    // Architectural Balcony with Concrete Slab + Dark-Iron Railings & Vertical Balusters
+    const addBalconyRailing = (parentG, bx, by, bz, w, d, rotY = 0) => {
+      const bg = new THREE.Group();
+      bg.position.set(bx, by, bz);
+      bg.rotation.y = rotY;
+      box(bg, [w, 0.14, d], [0, 0, 0], bank.modernWhite);
+      box(bg, [w + 0.04, 0.06, 0.06], [0, 0.96, d * 0.5 - 0.03], ironFenceMat);
+      box(bg, [w, 0.04, 0.04], [0, 0.16, d * 0.5 - 0.03], ironFenceMat);
+      box(bg, [0.05, 0.05, d], [-w * 0.5 + 0.03, 0.96, 0], ironFenceMat);
+      box(bg, [0.05, 0.05, d], [w * 0.5 - 0.03, 0.96, 0], ironFenceMat);
+      const nBars = Math.max(3, Math.round(w / 0.28));
+      for (let i = 0; i <= nBars; i++) {
+        const px = -w * 0.5 + 0.04 + (i / nBars) * (w - 0.08);
+        box(bg, [0.026, 0.88, 0.026], [px, 0.52, d * 0.5 - 0.03], ironFenceMat);
+      }
+      parentG.add(bg);
+    };
+
+    // Authentic Khulna Rooftop Parapet Coping + Stair Headroom (`চিলেকোঠা`) + Water Tank + Akash DTH Dish!
+    const addRooftopDetail = (parentG, roofY, w, d, sideSign = 1) => {
+      box(parentG, [w + 0.16, 0.86, 0.22], [0, roofY + 0.43, d * 0.5 - 0.08], bank.modernWhite);
+      box(parentG, [w + 0.16, 0.86, 0.22], [0, roofY + 0.43, -d * 0.5 + 0.08], bank.modernWhite);
+      box(parentG, [0.22, 0.86, d], [-w * 0.5 + 0.08, roofY + 0.43, 0], bank.modernWhite);
+      box(parentG, [0.22, 0.86, d], [w * 0.5 - 0.08, roofY + 0.43, 0], bank.modernWhite);
+      // Concrete stair headroom (`চিলেকোঠা`)
+      const shx = sideSign * (w * 0.20), shz = -d * 0.16;
+      box(parentG, [3.4, 2.65, 3.2], [shx, roofY + 1.32, shz], hmRawConcreteMat);
+      box(parentG, [3.75, 0.18, 3.55], [shx, roofY + 2.72, shz], bank.modernWhite);
+      box(parentG, [0.95, 1.95, 0.08], [shx, roofY + 1.02, shz + 1.62], ironFenceMat);
+      // Overhead Black Gazi/RFL Water Tank on Brick Plinth
+      box(parentG, [1.55, 0.36, 1.55], [-sideSign * (w * 0.24), roofY + 0.18, -d * 0.18], porticoBrickMat);
+      cylinder(parentG, 0.72, 0.74, 1.48, [-sideSign * (w * 0.24), roofY + 1.08, -d * 0.18], bank.waterTank, 12);
+      // Akash DTH Parabolic Satellite Dish
+      const dx = sideSign * (w * 0.36), dz = d * 0.24;
+      cylinder(parentG, 0.028, 0.032, 1.35, [dx, roofY + 0.68, dz], hmFrameAlumMat, 6);
+      const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.10, 0.18, 12), hmFrameAlumMat);
+      dish.position.set(dx, roofY + 1.38, dz + 0.08);
+      dish.rotation.x = 0.85;
+      parentG.add(dish);
+    };
+
+    // Vertical Exterior PVC Rainwater Downspout with Clamps
+    const addDownspout = (parentG, px, pz, h) => {
+      cylinder(parentG, 0.048, 0.048, h, [px, h * 0.5 + 0.2, pz], hmPvcPipeMat, 6);
+      for (let cy = 2.6; cy < h; cy += 3.4) {
+        box(parentG, [0.13, 0.06, 0.13], [px, cy, pz], ironFenceMat);
+      }
+    };
+
+    // Framed Bangladeshi Thai-Aluminum Reflective Blue-Glass Window with Sill, Center Mullion & Realistic Nighttime Lit Occupancy!
+    const addFramedBlueWindow = (parentG, wx, wy, wz, w, h, rotY = 0) => {
+      const wg = new THREE.Group();
+      wg.position.set(wx, wy, wz);
+      wg.rotation.y = rotY;
+      box(wg, [w + 0.16, 0.09, 0.24], [0, -h * 0.5 - 0.05, 0.06], bank.modernWhite);
+      box(wg, [w + 0.16, 0.08, 0.26], [0, h * 0.5 + 0.04, 0.08], bank.modernWhite);
+      box(wg, [w, 0.07, 0.12], [0, h * 0.5 - 0.03, 0.02], hmFrameAlumMat);
+      box(wg, [w, 0.07, 0.12], [0, -h * 0.5 + 0.03, 0.02], hmFrameAlumMat);
+      box(wg, [0.07, h, 0.12], [-w * 0.5 + 0.03, 0, 0.02], hmFrameAlumMat);
+      box(wg, [0.07, h, 0.12], [w * 0.5 - 0.03, 0, 0.02], hmFrameAlumMat);
+      box(wg, [0.055, h, 0.13], [0, 0, 0.025], hmFrameAlumMat);
+      // ~36% warm amber tungsten, ~18% cool fluorescent tube-light, ~46% unlit dark night glass (all 100% sunlit sky-blue by day!)
+      const hKey = Math.abs(Math.round(wx * 13 + wy * 29 + wz * 17)) % 11;
+      const paneMat = hKey < 4 ? hmBlueGlassLitMat : (hKey < 6 ? hmBlueGlassTubeLitMat : hmBlueGlassMat);
+      const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.10, h - 0.10), paneMat);
+      glassPane.position.set(0, 0, 0.015);
+      wg.add(glassPane);
+      parentG.add(wg);
+    };
+
+    // --------------------------------------------------------------------------
+    // 5.1 NW CORNER (`01_west_view.jpg`, `step_47.png`):
+    //     `তানহা ডিপার্টমেন্টাল স্টোর` (1F Tin-Roof Shop Row + Rose-Pink Shutter + Hanging Chips + Water Bottles)
+    //     + 2F Weathered Concrete Block + HERO 8-STORY PEACH & LAVENDER BLUE-GLASS TOWER (`পরিচর্যা ক্লিনিক`)!
+    // --------------------------------------------------------------------------
+    {
+      const nx = -16.2, nz = -352.2, nRot = scAng;
+      const gS = new THREE.Group(); gS.position.set(nx, 0, nz); gS.rotation.y = nRot; staticG.add(gS);
+      const gD = new THREE.Group(); gD.position.set(nx, 0, nz); gD.rotation.y = nRot; dynamicG.add(gD);
+      const nwW = 15.6, nwD = 7.4, hw = nwW * 0.5, hd = nwD * 0.5;
+
+      // 1-Story Weathered Concrete Shop Block + Corrugated Tin Veranda Awning (`01_west_view.jpg`!)
+      box(gS, [nwW, 3.65, nwD], [0, 1.82, 0], colonialCreamMat);
+      box(gS, [nwW + 0.4, 0.52, nwD + 0.3], [0, 3.92, 0], hmRawConcreteMat);
+      const tinAwn = box(gS, [nwW + 1.2, 0.08, 1.75], [0.2, 2.92, hd + 0.82], bank.corrugatedTin, { uvScale: 2.2 });
+      tinAwn.rotation.x = 0.18;
+      for (const pxP of [-7.2, -2.6, 2.2, 7.6]) {
+        cylinder(gS, 0.036, 0.04, 2.85, [pxP, 1.42, hd + 1.52], ironFenceMat, 6);
+      }
+
+      // Eastmost Corner Bay (`তানহা ডিপার্টমেন্টাল স্টোর` — Bright Backlit Grocery Interior + Shopkeeper NPC + Counter + Biscuit Jars + Red Fridge + `[E]` Interactive Service!)
+      const tanhaW = (lx, lz) => ({
+        x: nx + lx * Math.cos(nRot) + lz * Math.sin(nRot),
+        z: nz - lx * Math.sin(nRot) + lz * Math.cos(nRot),
+      });
+      // Bright backlit stocked departmental store shelf backdrop + warm recessed jamb cheeks
+      const tanhaShelf = new THREE.Mesh(new THREE.PlaneGeometry(4.45, 2.48), shwapnoStoreMat);
+      tanhaShelf.position.set(4.85, 1.44, hd + 0.04);
+      gD.add(tanhaShelf);
+      box(gS, [0.16, 2.65, 0.78], [2.56, 1.44, hd + 0.36], colonialCreamMat);
+      box(gS, [0.16, 2.65, 0.78], [7.12, 1.44, hd + 0.36], colonialCreamMat);
+      // Glowing white tube light, warm interior PointLight & spinning ceiling fan under Tanha awning!
+      box(gD, [1.85, 0.06, 0.09], [4.85, 2.68, hd + 0.72], bank.lampGlow, { castShadow: false });
+      const tanhaLight = new THREE.PointLight(0xfff1d6, 1.45, 7.5, 1.8);
+      tanhaLight.position.set(4.85, 2.45, hd + 0.85);
+      gD.add(tanhaLight);
+      addWarmLightSpill(gD, 4.85, 0.16, hd + 1.55, 5.4, 3.0, 0, 0.16, 0.62);
+      addSpinningFan(4.85, 2.74, hd + 0.96, gD);
+      // Varnished Teakwood Counter with Chrome Trim + Glass Biscuit Jars + Digital Scale
+      box(gS, [4.25, 0.92, 0.64], [4.85, 0.62, hd + 0.62], teakWoodMat);
+      box(gS, [4.32, 0.05, 0.70], [4.85, 1.09, hd + 0.62], bank.stainlessChrome);
+      for (const [jx, jCol] of [[3.35, 0xd97706], [3.72, 0x92400e], [4.08, 0xf59e0b]]) {
+        cylinder(gD, 0.11, 0.11, 0.28, [jx, 1.26, hd + 0.70], bank.glassClearTint, 10);
+        cylinder(gD, 0.085, 0.085, 0.19, [jx, 1.22, hd + 0.70], new THREE.MeshStandardMaterial({ color: jCol, roughness: 0.68 }), 8);
+        cylinder(gD, 0.115, 0.115, 0.04, [jx, 1.42, hd + 0.70], bank.acpRed, 10);
+      }
+      box(gS, [0.34, 0.11, 0.30], [5.82, 1.17, hd + 0.68], bank.modernWhite);
+      box(gS, [0.30, 0.03, 0.26], [5.82, 1.24, hd + 0.68], bank.stainlessChrome);
+      // REAL HD 3D Rigged Bangladeshi Shopkeeper (`player-kurta-blue.glb`) behind Tanha Store counter!
+      {
+        const skPos = tanhaW(4.85, hd + 0.18);
+        spawnRealisticHumanGLB({
+          url: './assets/player-kurta-blue.glb?v=v2hd',
+          x: skPos.x, y: 0.16, z: skPos.z, rotY: nRot, targetH: 1.72, clipName: 'Idle', timeOffset: 0.6,
+        });
+      }
+      // Register Interactive `[E]` Service Station at Tanha Departmental Store!
+      {
+        const svcT = tanhaW(4.85, hd + 1.65);
+        registerServiceStation({
+          id: 'tanha_dept_store', x: svcT.x, z: svcT.z, y: 0.16, radius: 3.2,
+          items: [
+            {
+              label: 'ঠাণ্ডা মিনারেল ওয়াটার (৫০০ মিলি · ৳২০)',
+              price: 20, heal: 16, variant: 'malta_tea',
+              prompt: '[E] তানহা স্টোর থেকে ঠাণ্ডা পানি কিনুন (৳২০ · +16 HP)  [K] আইটেম বদলান',
+              toast: '💧 তানহা ডিপার্টমেন্টাল স্টোর থেকে ঠাণ্ডা পানি খেলেন (+16 HP)!',
+            },
+            {
+              label: 'চিপস ও প্রাণ ম্যাঙ্গো জুস প্যাক (৳৪০)',
+              price: 40, heal: 24, variant: 'butter_bun',
+              prompt: '[E] চিপস ও প্রাণ ম্যাঙ্গো জুস খান (৳৪০ · +24 HP)  [K] আইটেম বদলান',
+              toast: '🥭 চিপস আর ঠাণ্ডা ম্যাঙ্গো জুসে দারুণ এনার্জি ফিরলো (+24 HP)!',
+            },
+            {
+              label: 'এনার্জি বিস্কুট ও কোল্ড ড্রিংকস (৳৩৫)',
+              price: 35, heal: 22, variant: 'singara_tea',
+              prompt: '[E] বিস্কুট ও ঠাণ্ডা ড্রিংকস খান (৳৩৫ · +22 HP)  [K] আইটেম বদলান',
+              toast: '🥤 তানহা স্টোরের বিস্কুট ও ঠাণ্ডা পানীয় নিলেন (+22 HP)!',
+            },
+          ],
+        });
+      }
+      // Illuminated Red Coca-Cola / Pran Glass-Door Beverage Chiller Fridge Stocked with Soda Bottles + 3 Woven Rice Sacks (`haji_08`!)
+      box(gS, [0.78, 1.88, 0.68], [7.38, 1.10, hd + 0.35], bank.acpRed);
+      box(gD, [0.60, 1.24, 0.04], [7.38, 1.20, hd + 0.66], bank.lampGlow, { castShadow: false });
+      box(gD, [0.68, 0.22, 0.06], [7.38, 1.92, hd + 0.68], bank.acpRed);
+      for (const [syF, bCol] of [[0.78, 0xdc2626], [1.16, 0x16a34a], [1.52, 0xf97316]]) {
+        box(gD, [0.58, 0.025, 0.06], [7.38, syF, hd + 0.68], bank.crispWhite);
+        const btMat = new THREE.MeshStandardMaterial({ color: bCol, roughness: 0.26, metalness: 0.12 });
+        for (let bi = -2; bi <= 2; bi++) {
+          cylinder(gD, 0.032, 0.034, 0.22, [7.38 + bi * 0.105, syF + 0.13, hd + 0.68], btMat, 7);
+        }
+      }
+      box(gD, [0.64, 1.28, 0.04], [7.38, 1.20, hd + 0.72], bank.glassClearTint, { castShadow: false });
+      // 3 stacked burlap rice/lentil sacks (`চালের বস্তা`) tucked cleanly beside Tanha's left counter pier (`haji_08`!)
+      const tanhaBurlapMat = new THREE.MeshStandardMaterial({ color: 0xc8ad82, roughness: 0.94 });
+      for (let sk = 0; sk < 3; sk++) {
+        const sack = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.34, 4, 8), tanhaBurlapMat);
+        sack.rotation.z = Math.PI * 0.5;
+        sack.rotation.y = (sk % 2) * 0.18;
+        sack.position.set(2.98, 0.28 + sk * 0.21, hd + 0.96);
+        sack.castShadow = true;
+        gD.add(sack);
+      }
+      // Hanging foil chips/snack strips on metal hanging clips (`step_47.png` & `01_west_view.jpg`)
+      const makeSnackMat = (bgHex, bandHex, txt) => {
+        const sc = document.createElement('canvas'); sc.width = 96; sc.height = 128;
+        const sctx = sc.getContext('2d');
+        sctx.fillStyle = bgHex; sctx.fillRect(0, 0, 96, 128);
+        sctx.fillStyle = '#e2e8f0'; sctx.fillRect(0, 0, 96, 10); sctx.fillRect(0, 118, 96, 10);
+        sctx.fillStyle = bandHex; sctx.fillRect(6, 32, 84, 54);
+        sctx.fillStyle = '#ffffff'; sctx.textAlign = 'center'; sctx.font = 'bold 20px Arial, sans-serif';
+        sctx.fillText(txt, 48, 66);
+        const stex = new THREE.CanvasTexture(sc); stex.colorSpace = THREE.SRGBColorSpace;
+        return new THREE.MeshStandardMaterial({ map: stex, roughness: 0.34, metalness: 0.24 });
+      };
+      const snackMats = [
+        makeSnackMat('#eab308', '#b91c1c', 'CHIPS'),
+        makeSnackMat('#dc2626', '#facc15', 'PRAN'),
+        makeSnackMat('#16a34a', '#14532d', 'ALU'),
+        makeSnackMat('#2563eb', '#f97316', 'RING'),
+      ];
+      const snackGeo = new THREE.BoxGeometry(0.15, 0.20, 0.048);
+      for (let st = 0; st < 4; st++) {
+        const sx = 6.52 + st * 0.22;
+        cylinder(gD, 0.008, 0.008, 1.52, [sx, 1.84, hd + 1.44], bank.stainlessChrome, 5);
+        for (let pk = 0; pk < 6; pk++) {
+          const pkt = new THREE.Mesh(snackGeo, snackMats[(st + pk) % snackMats.length]);
+          pkt.position.set(sx, 2.42 - pk * 0.23, hd + 1.44);
+          pkt.rotation.y = (st % 2 === 0 ? 0.14 : -0.14);
+          pkt.castShadow = true;
+          gD.add(pkt);
+        }
+      }
+      // Crystal-clear Sky-Blue 5L Mineral Water Bottles with White Labels & Blue Caps (`step_47.png`!)
+      const waterBottleMat = new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8, roughness: 0.08, metalness: 0.04, clearcoat: 1.0, transparent: true, opacity: 0.72,
+      });
+      const waterCapMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.36 });
+      for (let b = 0; b < 5; b++) {
+        const bxW = 4.15 + b * 0.24;
+        cylinder(gD, 0.095, 0.10, 0.30, [bxW, 0.31, hd + 1.16], waterBottleMat, 10);
+        cylinder(gD, 0.098, 0.098, 0.09, [bxW, 0.32, hd + 1.16], bank.crispWhite, 10);
+        cylinder(gD, 0.032, 0.045, 0.05, [bxW, 0.48, hd + 1.16], waterBottleMat, 8);
+        cylinder(gD, 0.034, 0.034, 0.03, [bxW, 0.51, hd + 1.16], waterCapMat, 8);
+      }
+      // Real Street View Red-White-Blue Beverage Sponsored Wrap-Around Signboard raised cleanly above tin veranda lip (`haji_08`!)
+      const tanhaSignFront = new THREE.Mesh(new THREE.BoxGeometry(5.45, 1.22, 0.16), hmTanhaSodaMat);
+      tanhaSignFront.position.set(4.95, 3.88, hd + 0.18);
+      tanhaSignFront.castShadow = true;
+      gD.add(tanhaSignFront);
+      const tanhaSignEast = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.18, 4.65), hmTanhaSodaMat);
+      tanhaSignEast.position.set(hw + 0.14, 3.88, 1.45);
+      tanhaSignEast.castShadow = true;
+      gD.add(tanhaSignEast);
+      // Subtle monsoon wall-base AO grounding strip along NW shopfront
+      addWallBaseAOStrip(gD, nwW + 0.2, 0.46, [0, 0.16, hd + 0.08], 0);
+      addWallBaseAOStrip(gD, nwD + 0.2, 0.46, [hw + 0.08, 0.16, 0], Math.PI * 0.5);
+
+      // Center Bay: Signature Dusty Rose-Pink Corrugated Rolling Steel Shutter (`01_west_view.jpg`!)
+      const pSh = new THREE.Mesh(new THREE.BoxGeometry(3.45, 2.52, 0.12), hmPinkShutterMat);
+      pSh.position.set(0.1, 1.42, hd + 0.02); pSh.castShadow = true; pSh.receiveShadow = true; gD.add(pSh);
+      // West Bay: Dark Grey Rolling Steel Shutters (`জে & আর ফ্যাশন`)
+      for (const sx of [-3.5, -6.5]) {
+        const dSh = new THREE.Mesh(new THREE.BoxGeometry(2.75, 2.52, 0.12), hmGreyShutterMat);
+        dSh.position.set(sx, 1.42, hd + 0.02); dSh.castShadow = true; dSh.receiveShadow = true; gD.add(dSh);
+      }
+      addSignBox(gD, bank, {
+        title: 'জে & আর ফ্যাশন ও স্টোর', subtitle: 'সাউথ সেন্ট্রাল রোড · হাজী মহসিন রোড মোড়',
+        bg: '#1e293b', fg: '#ffffff', accent: '#fde047', width: 420, height: 110, align: 'center',
+      }, [-4.6, 3.65, hd + 0.18], 0, 4.8, 0.92);
+      // East face along Haji Mohasin Rd North (`step_47.png` left shops + authentic bKash/Nagad Agent wall board!)
+      const eSh1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.52, 2.85), hmPinkShutterMat);
+      eSh1.position.set(hw + 0.02, 1.42, -1.2); eSh1.castShadow = true; eSh1.receiveShadow = true; gD.add(eSh1);
+      addSignBox(gD, bank, {
+        title: 'বিকাশ · নগদ · রকেট এজেন্ট', subtitle: 'ক্যাশ ইন · ক্যাশ আউট · মোবাইল রিচার্জ',
+        bg: '#db2777', fg: '#ffffff', accent: '#fde047', width: 380, height: 130, align: 'center',
+      }, [hw + 0.10, 1.98, 2.15], Math.PI * 0.5, 2.35, 0.84);
+      addSidewalkStandee(staticG, dynamicG, bank, {
+        x: -10.8, z: -346.8, yaw: nRot + 0.18, title: 'বিকাশ ও নগদ', sub: 'তানহা স্টোর!',
+        bgTop: '#fce7f3', bgBot: '#f472b6', fg: '#9d174d',
+      });
+      addOBB(nx, nz, nwW + 0.4, nwD + 0.6, nRot, 4.5);
+
+      // 3-Story Weathered Cream-Grey Concrete Commercial Building behind Tanha Store (`01_west_view.jpg` far right — windows & GF shutter on BOTH faces!)
+      box(staticG, [13.5, 9.6, 8.8], [-12.8, 4.8, -360.8], colonialCreamMat);
+      for (const fyBand of [3.4, 6.6, 9.75]) {
+        box(staticG, [13.9, 0.24, 9.2], [-12.8, fyBand, -360.8], hmRawConcreteMat);
+      }
+      // Ground-floor East rolling shutters & classic `টু-লেট / বাসা ভাড়া` board eliminating blank lower East wall (`haji_01`, `haji_04`)!
+      for (const ez of [-358.6, -362.8]) {
+        const gfSh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.55, 2.95), hmGreyShutterMat);
+        gfSh.position.set(-12.8 + 6.76, 1.45, ez); gfSh.castShadow = true; gfSh.receiveShadow = true; dynamicG.add(gfSh);
+      }
+      addSignBox(dynamicG, bank, {
+        title: 'টু-লেট · ফ্ল্যাট ও অফিস ভাড়া', subtitle: 'হাজী মহসিন রোড · যোগাযোগ: ০১৭১১-XXXXXX',
+        bg: '#f8fafc', fg: '#b91c1c', accent: '#1e3a8a', width: 360, height: 112, align: 'center',
+      }, [-12.8 + 6.84, 3.15, -360.8], Math.PI * 0.5, 2.45, 0.72);
+      addWallBaseAOStrip(dynamicG, 8.8, 0.44, [-12.8 + 6.82, 0.16, -360.8], Math.PI * 0.5);
+      for (const fyA of [5.2, 8.2]) {
+        addLocalGrilledWindow(staticG, -12.8 + 6.76, fyA, -358.8, 1.85, 1.35, Math.PI * 0.5, false);
+        addLocalGrilledWindow(staticG, -12.8 + 6.76, fyA, -362.8, 1.85, 1.35, Math.PI * 0.5, true);
+        addLocalGrilledWindow(staticG, -16.2, fyA, -356.38, 1.85, 1.35, 0, false);
+        addLocalGrilledWindow(staticG, -12.2, fyA, -356.38, 1.85, 1.35, 0, true);
+        addLocalGrilledWindow(staticG, -8.5, fyA, -356.38, 1.85, 1.35, 0, false);
+      }
+      addSplitAcUnit(dynamicG, bank, [-12.8 + 6.92, 4.45, -360.8], Math.PI * 0.5);
+      addSplitAcUnit(dynamicG, bank, [-14.2, 7.45, -356.24], 0);
+      addDownspout(staticG, -6.02, -356.38, 9.5);
+      addRooftopDetail(staticG, 9.8, 13.5, 8.8, 1);
+      addOBB(-12.8, -360.8, 13.8, 9.0, 0, 10.0);
+
+      // HERO 8-STORY PEACH/CORAL & LAVENDER-GREY BLUE-GLASS TOWER (`পরিচর্যা ক্লিনিক টাওয়ার` — `01_west_view.jpg` centerpiece!)
+      const tx = -32.2, tz = -359.2;
+      const tG = new THREE.Group(); tG.position.set(tx, 0, tz); tG.rotation.y = nRot; staticG.add(tG);
+      const tD = new THREE.Group(); tD.position.set(tx, 0, tz); tD.rotation.y = nRot; dynamicG.add(tD);
+      const tw = 14.8, td = 10.4, th = 25.6;
+      box(tG, [tw, th, td], [0, th * 0.5, 0], hmLavenderMat);
+      for (const pxB of [-6.8, -2.4, 2.4, 6.8]) {
+        box(tG, [1.45, th + 0.2, td + 0.35], [pxB, th * 0.5, 0], hmPeachMat);
+      }
+      for (let fl = 0; fl < 8; fl++) {
+        const fyT = 1.6 + fl * 3.12;
+        box(tG, [tw + 0.45, 0.34, td + 0.55], [0, fyT + 1.48, 0], fl % 2 === 0 ? hmPeachMat : bank.modernWhite);
+        if (fl > 0) {
+          for (const wx of [-4.6, 0.0, 4.6]) {
+            addFramedBlueWindow(tG, wx, fyT, td * 0.5 + 0.10, 2.35, 1.52, 0);
+            addFramedBlueWindow(tG, wx, fyT, -td * 0.5 - 0.10, 2.35, 1.52, Math.PI);
+          }
+          // Projecting front & side architectural balconies with iron railings!
+          if (fl % 2 === 1) {
+            addBalconyRailing(tG, 0.0, fyT - 0.92, td * 0.5 + 0.66, 3.0, 1.05, 0);
+          } else {
+            addBalconyRailing(tG, -4.6, fyT - 0.92, td * 0.5 + 0.62, 2.65, 0.95, 0);
+            addBalconyRailing(tG, 4.6, fyT - 0.92, td * 0.5 + 0.62, 2.65, 0.95, 0);
+          }
+          for (const side of [-1, 1]) {
+            for (const wz of [-2.4, 2.4]) {
+              addFramedBlueWindow(tG, side * (tw * 0.5 + 0.24), fyT, wz, 2.45, 1.52, side * Math.PI * 0.5);
+            }
+            addBalconyRailing(tG, side * (tw * 0.5 + 0.52), fyT - 0.92, 0, 3.6, 0.85, side * Math.PI * 0.5);
+          }
+          // Split-AC compressor units mounted neatly beside upper balconies
+          if (fl === 2 || fl === 4 || fl === 6) {
+            addSplitAcUnit(tD, bank, [2.38, fyT - 0.25, td * 0.5 + 0.36], 0);
+            addSplitAcUnit(tD, bank, [tw * 0.5 + 0.38, fyT - 0.25, 4.15], Math.PI * 0.5);
+          }
+        }
+      }
+      addDownspout(tG, tw * 0.5 + 0.28, td * 0.5 + 0.22, th - 0.4);
+      addDownspout(tG, -tw * 0.5 - 0.28, td * 0.5 + 0.22, th - 0.4);
+      addRooftopDetail(tG, th, tw, td, -1);
+      // Ground-floor `পরিচর্যা ক্লিনিক` & commercial entrance
+      box(tG, [11.5, 2.6, 0.18], [0, 1.55, td * 0.5 + 0.12], bank.shopClearGlass);
+      addWallBaseAOStrip(tD, tw + 0.2, 0.50, [0, 0.16, td * 0.5 + 0.24], 0);
+      addSignBox(tD, bank, {
+        title: 'পরিচর্যা ক্লিনিক এন্ড ডায়াগনস্টিক', subtitle: 'সাউথ সেন্ট্রাল রোড · হাজী মহসিন রোড মোড় সংলগ্ন',
+        bg: '#0c4a6e', fg: '#ffffff', accent: '#fde047', width: 580, height: 132, align: 'center',
+      }, [0, 3.55, td * 0.5 + 0.28], 0, 10.6, 1.15);
+      addOBB(tx, tz, tw + 0.5, td + 0.6, nRot, th + 1.0);
+    }
+
+    // --------------------------------------------------------------------------
+    // 5.2 SW CORNER (`step_51.png`, `step_51_shot_1.png`, `02_sw_building.jpg`):
+    //     `বিসমিল্লাহ স্টোর` (7Up Green Shutter) + Charcoal-Grey Rolling Shutters wrapping corner
+    //     + Golden Corner Banana Vendor Display (`কলার ঝাঁকা`) + Wooden Push-Van (`ভ্যানগাড়ি`)
+    //     + HERO 7-STORY PALE-GREY & DARK-SLATE BLUE-GLASS TOWER!
+    // --------------------------------------------------------------------------
+    {
+      const swx = -16.2, swz = -330.6, swRot = Math.PI + scAng; // local +Z faces NNE onto S Central Rd!
+      const sG = new THREE.Group(); sG.position.set(swx, 0, swz); sG.rotation.y = swRot; staticG.add(sG);
+      const sD = new THREE.Group(); sD.position.set(swx, 0, swz); sD.rotation.y = swRot; dynamicG.add(sD);
+      const swW = 15.8, swD = 6.6, hw = swW * 0.5, hd = swD * 0.5;
+
+      // 1-Story Weathered White-Pier & Charcoal-Shutter Corner Shop Row (`step_51.png`!)
+      box(sG, [swW, 3.65, swD], [0, 1.82, 0], colonialCreamMat);
+      box(sG, [swW + 0.3, 0.55, swD + 0.3], [0, 3.92, 0], bank.modernWhite);
+      // Bold crisp white corner pier (`step_51.png` center foreground!)
+      box(sG, [0.95, 3.85, 0.95], [-hw + 0.35, 1.92, hd - 0.35], bank.crispWhite);
+      // Tall Charcoal-Grey Rolling Shutter facing S Central Rd (`step_51.png`)
+      const gSh1 = new THREE.Mesh(new THREE.BoxGeometry(3.25, 2.75, 0.12), hmGreyShutterMat);
+      gSh1.position.set(-5.2, 1.54, hd + 0.02); gSh1.castShadow = true; gSh1.receiveShadow = true; sD.add(gSh1);
+      // Iconic Green `বিসমিল্লাহ স্টোর` (7Up-painted dark-green rolling shutter + green signboard — `step_51.png`!)
+      const bSh = new THREE.Mesh(new THREE.BoxGeometry(3.25, 2.75, 0.12), hmSevenUpShutterMat);
+      bSh.position.set(-1.6, 1.54, hd + 0.02); bSh.castShadow = true; bSh.receiveShadow = true; sD.add(bSh);
+      addSignBox(sD, bank, {
+        title: 'বিসমিল্লাহ স্টোর', subtitle: 'গ্রোসারি ও জেনারেল স্টোর · সাউথ সেন্ট্রাল রোড',
+        bg: '#14532d', fg: '#ffffff', accent: '#fde047', width: 420, height: 108, align: 'center',
+      }, [-1.6, 3.38, hd + 0.18], 0, 3.55, 0.72);
+      // Adjacent West shops (`তাহমিদ পোলট্রি ও ফ্যাশন`)
+      for (const sx of [2.1, 5.6]) {
+        const wSh = new THREE.Mesh(new THREE.BoxGeometry(3.15, 2.75, 0.12), creamShutterMat);
+        wSh.position.set(sx, 1.54, hd + 0.02); wSh.castShadow = true; wSh.receiveShadow = true; sD.add(wSh);
+      }
+      addSignBox(sD, bank, {
+        title: 'তাহমিদ পোলট্রি ঘর ও জেনারেল স্টোর', subtitle: '৬১, হাজী মহসিন রোড · খুলনা',
+        bg: '#1e293b', fg: '#ffffff', accent: '#fde047', width: 480, height: 112, align: 'center',
+      }, [3.8, 3.45, hd + 0.18], 0, 6.2, 0.85);
+      // East side charcoal-grey shutters facing Haji Mohasin Rd South + snug corrugated awning with iron brackets (zero pole pierce in `haji_03`!)
+      const swEastAwn = box(sG, [0.64, 0.08, swD - 0.55], [-hw - 0.30, 3.04, 0.1], bank.corrugatedTin, { uvScale: 1.6 });
+      swEastAwn.rotation.z = 0.22;
+      for (const bz of [-2.4, 0.1, 2.6]) {
+        rodBetween(sG, [-hw - 0.04, 2.74, bz], [-hw - 0.54, 2.98, bz], 0.022, ironFenceMat, 4);
+      }
+      for (const sz of [-1.2, 1.6]) {
+        const eSh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.75, 2.55), hmGreyShutterMat);
+        eSh.position.set(-hw - 0.02, 1.54, sz); eSh.castShadow = true; eSh.receiveShadow = true; sD.add(eSh);
+      }
+      // Seamless Khulna brick-paver shopfront apron eliminating raw grey ground gap outside Bismillah Store (`haji_02`!)
+      box(sG, [swW + 0.6, 0.16, 2.85], [0, 0.08, hd + 1.32], bank.footpath, { castShadow: false, uvScale: 1.55 });
+      addWarmLightSpill(sD, -1.6, 0.165, hd + 1.45, 7.6, 3.0, 0, 0.12, 0.52);
+      addShopBunting(sD, [-6.8, 2.94, hd + 0.28], [6.8, 2.94, hd + 0.28], 0.22, 14);
+      addWallBaseAOStrip(sD, swW + 0.2, 0.46, [0, 0.16, hd + 0.08], 0);
+      addWallBaseAOStrip(sD, swD + 0.2, 0.46, [-hw - 0.08, 0.16, 0], -Math.PI * 0.5);
+      addOBB(swx, swz, swW + 0.4, swD + 0.5, swRot, 4.4);
+
+      // Authentic Street-Corner Golden Banana Vendor Spread + Woven Bamboo Basket (`কলার ঝাঁকা`) & Fruit Crate (`step_51.png`!)
+      {
+        const bx = -7.9, bz = -332.9;
+        const tarpMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.78 });
+        box(staticG, [1.55, 0.025, 1.18], [bx, 0.175, bz], tarpMat, { castShadow: false });
+        box(staticG, [1.42, 0.028, 1.04], [bx, 0.178, bz], bank.crispWhite, { castShadow: false });
+        const banMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.44 });
+        const banTipMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.78 });
+        // Layered arched banana hands (`কলার ছড়া`) neatly fanned across the corner spread
+        for (let row = 0; row < 3; row++) {
+          for (let col = 0; col < 5; col++) {
+            const ox = (col - 2) * 0.24 + (row % 2) * 0.06;
+            const oz = (row - 1) * 0.28;
+            const hand = new THREE.Group();
+            hand.position.set(bx + ox, 0.23 + (row === 1 ? 0.06 : 0.0), bz + oz);
+            hand.rotation.y = (col - 2) * 0.28 + row * 0.55;
+            for (let f = -1; f <= 1; f++) {
+              const fin = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.11, 4, 6), banMat);
+              fin.position.set(f * 0.042, 0.02, 0);
+              fin.rotation.set(0.42, f * 0.22, 0.35);
+              hand.add(fin);
+            }
+            box(hand, [0.12, 0.03, 0.03], [0, 0.07, -0.05], banTipMat);
+            staticG.add(hand);
+          }
+        }
+        // Woven Bamboo Fruit Basket (`বাঁশের ঝুড়ি`) brimming with ripe golden bananas & green guavas
+        const bskX = bx - 0.58, bskZ = bz + 0.42;
+        cylinder(staticG, 0.32, 0.22, 0.30, [bskX, 0.32, bskZ], hmBambooMat, 12);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.028, 6, 14), hmBambooDarkMat);
+        rim.rotation.x = Math.PI * 0.5;
+        rim.position.set(bskX, 0.47, bskZ);
+        staticG.add(rim);
+        const guavaMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.48 });
+        for (let g = 0; g < 6; g++) {
+          const ang = (g / 6) * Math.PI * 2;
+          const fr = new THREE.Mesh(new THREE.SphereGeometry(0.068, 7, 6), g % 2 === 0 ? banMat : guavaMat);
+          fr.position.set(bskX + Math.cos(ang) * 0.14, 0.48, bskZ + Math.sin(ang) * 0.14);
+          staticG.add(fr);
+        }
+      }
+
+      // SW Haji Mohasin Rd curb push-van (`-5.4, -321.5`) is now a real 3D `bangladeshi_cargo_van.glb` loaded in section 6c!
+
+      // HERO 7-STORY PALE-GREY & DARK-SLATE BLUE-GLASS TOWER (`step_51.png` & `step_51_shot_1.png`!)
+      const t2x = -16.2, t2z = -319.6;
+      const t2G = new THREE.Group(); t2G.position.set(t2x, 0, t2z); t2G.rotation.y = swRot; staticG.add(t2G);
+      const t2D = new THREE.Group(); t2D.position.set(t2x, 0, t2z); t2D.rotation.y = swRot; dynamicG.add(t2D);
+      const t2W = 15.4, t2D_ = 10.6, t2H = 22.8;
+      box(t2G, [t2W, t2H, t2D_], [0, t2H * 0.5, 0], hmLightGreyMat);
+      // Dark Charcoal-Slate Vertical Accent Bands (`step_51_shot_1.png`!)
+      for (const sxB of [-7.1, -1.8, 4.4]) {
+        box(t2G, [1.85, t2H + 0.15, t2D_ + 0.28], [sxB, t2H * 0.5, 0], hmDarkSlateMat);
+      }
+      for (let fl = 1; fl < 7; fl++) {
+        const fy = 1.8 + fl * 3.18;
+        box(t2G, [t2W + 0.35, 0.24, t2D_ + 0.42], [0, fy + 1.48, 0], bank.modernWhite);
+        for (const wx of [-4.4, 1.3, 6.2]) {
+          addFramedBlueWindow(t2G, wx, fy, t2D_ * 0.5 + 0.08, 2.15, 1.46, 0);
+          addFramedBlueWindow(t2G, wx, fy, -t2D_ * 0.5 - 0.08, 2.15, 1.46, Math.PI);
+        }
+        addBalconyRailing(t2G, 1.3, fy - 0.94, t2D_ * 0.5 + 0.56, 2.75, 0.92, 0);
+        // Placed proud of dark-slate corner band (`x = -8.025`) so all 12 reflective East windows shine clearly in `haji_02` & `haji_03`!
+        for (const wz of [-2.6, 2.4]) {
+          addFramedBlueWindow(t2G, -t2W * 0.5 - 0.38, fy, wz, 2.25, 1.48, -Math.PI * 0.5);
+        }
+        if (fl % 2 === 1) {
+          addBalconyRailing(t2G, -t2W * 0.5 - 0.78, fy - 0.94, -0.1, 3.4, 0.85, -Math.PI * 0.5);
+        }
+        if (fl === 2 || fl === 4 || fl === 5) {
+          addSplitAcUnit(t2D, bank, [-1.8, fy - 0.22, t2D_ * 0.5 + 0.30], 0);
+          addSplitAcUnit(t2D, bank, [-t2W * 0.5 - 0.48, fy - 0.22, 4.1], -Math.PI * 0.5);
+        }
+      }
+      addDownspout(t2G, -t2W * 0.5 - 0.42, t2D_ * 0.5 + 0.18, t2H - 0.4);
+      addDownspout(t2G, t2W * 0.5 + 0.22, t2D_ * 0.5 + 0.18, t2H - 0.4);
+      addRooftopDetail(t2G, t2H, t2W, t2D_, 1);
+      addOBB(t2x, t2z, t2W + 0.4, t2D_ + 0.5, swRot, t2H + 1.0);
+
+      // Connecting 3-Story Commercial Row South along Haji Mohasin Rd West (`z = -305.5`) bridging cleanly to `northWestBuildings` (`z = -288`)!
+      buildSatrastaMultiBayBuilding(staticG, dynamicG, bank, addOBB, addWalkableSlab, {
+        cx: -11.4, cz: -305.2, rotY: Math.PI * 0.5, w: 14.0, d: 8.6, floors: 3,
+        wallMat: colonialCreamMat, accentMat: bank.acpBlue, seed: 861,
+        customBuild: addCommercialSideAndBackDetail,
+        bays: [
+          { kind: 'glass', interiorKind: 'pharm', title: 'তাহমিদ পোলট্রি ও ফুড হাউস', sub: '৬১ হাজী মহসিন রোড', bg: '#065f46' },
+          { kind: 'shutter', title: 'কোজি ফ্যাশন ও বুটিকস', sub: 'HAJI MOHASIN RD', bg: '#1e3a8a' },
+        ],
+      });
+    }
+
+    // --------------------------------------------------------------------------
+    // 5.3 NE CORNER (`step_47.png`, `step_55.png`, `04_ne_under_const.jpg`):
+    //     ICONIC 6-STORY RAW CONCRETE UNDER-CONSTRUCTION CORNER TOWER
+    //     + Signature Diagonal Concrete Corner Brace + Corrugated Galvanized Tin Site Fence
+    //     + Twin Yellow `স্বপ্ন · ৪৭/-` Hanging Banners + `সোনার বাংলা শিশু বিদ্যা নিকেতন` North!
+    // --------------------------------------------------------------------------
+    {
+      const nex = 16.8, nez = -352.4, neRot = scAng;
+      const nG = new THREE.Group(); nG.position.set(nex, 0, nez); nG.rotation.y = neRot; staticG.add(nG);
+      const nD = new THREE.Group(); nD.position.set(nex, 0, nez); nD.rotation.y = neRot; dynamicG.add(nD);
+      const cw = 14.4, cd = 11.0, flH = 3.25, nFloors = 6;
+
+      // 6 Open Raw-Concrete Floor Slabs + Exposed Red-Brick Central Lift/Stair Core + Interior Columns (replaces dark pitch-black cube void!)
+      box(nG, [4.6, nFloors * flH + 0.4, 3.8], [1.2, (nFloors * flH) * 0.5 + 0.2, -0.8], porticoBrickMat);
+      box(nG, [4.85, 0.28, 4.05], [1.2, nFloors * flH + 0.55, -0.8], hmRawConcreteMat);
+      for (const icx of [-2.8, 3.4]) {
+        box(nG, [0.48, nFloors * flH, 0.48], [icx, (nFloors * flH) * 0.5, 1.4], hmRawConcreteMat);
+      }
+      // Stacked red-brick masonry pallets & bamboo props resting visibly on open floors 1..3 (`haji_05`!)
+      for (let fl = 1; fl <= 3; fl++) {
+        box(nG, [1.85, 0.78, 1.15], [-2.2 + fl * 0.8, 0.78 + fl * flH, 2.6], porticoBrickMat);
+        box(nG, [1.35, 0.56, 0.95], [3.6, 0.66 + fl * flH, 1.8], hmSandMat);
+      }
+      for (let fl = 0; fl <= nFloors; fl++) {
+        const sy = 0.25 + fl * flH;
+        box(nG, [cw, 0.30, cd], [0, sy, 0], hmRawConcreteMat);
+        // White painted construction edge beam stripes on outer concrete slabs (`step_55.png`!)
+        if (fl >= 2 && fl < nFloors) {
+          box(nG, [cw + 0.14, 0.34, 0.20], [0, sy + 0.04, cd * 0.5 + 0.06], bank.modernWhite);
+          box(nG, [0.20, 0.34, cd + 0.14], [-cw * 0.5 - 0.06, sy + 0.04, 0], bank.modernWhite);
+        }
+      }
+      // Concrete Structural Columns around perimeter + Exposed Red-Brick Infill Walls on Upper Bays!
+      for (const cxC of [-cw * 0.46, -cw * 0.16, cw * 0.16, cw * 0.46]) {
+        for (const czC of [-cd * 0.46, cd * 0.46]) {
+          box(nG, [0.58, nFloors * flH + 1.2, 0.58], [cxC, (nFloors * flH) * 0.5 + 0.5, czC], hmRawConcreteMat);
+          // Protruding steel rebar starter rods above roof slab
+          for (const rx of [-0.14, 0.14]) {
+            cylinder(nG, 0.016, 0.016, 1.35, [cxC + rx, nFloors * flH + 1.35, czC], ironFenceMat, 4);
+          }
+        }
+      }
+      // SIGNATURE ANGLED DIAGONAL CONCRETE CORNER SHEAR COLUMN (`step_55.png` unmistakable landmark feature!)
+      const diagCol = box(nG, [0.82, nFloors * flH * 0.92, 0.72], [-cw * 0.34, nFloors * flH * 0.48, cd * 0.48], bank.modernWhite);
+      diagCol.rotation.z = 0.24;
+      // Partial exposed red-brick masonry infill bays on floors 2..5 (`step_55.png`)
+      for (let fl = 1; fl < 5; fl++) {
+        box(nG, [3.6, 1.25, 0.26], [3.2, 0.95 + fl * flH, cd * 0.46], porticoBrickMat);
+        box(nG, [0.26, 1.35, 3.8], [-cw * 0.46, 0.95 + fl * flH, -2.2], porticoBrickMat);
+      }
+      // AUTHENTIC BANGLADESHI BAMBOO SCAFFOLDING (`বাঁশের মাচা`) wrapping South & West construction faces (`step_55.png`!)
+      {
+        const scafH = flH * 4.2;
+        // South face bamboo verticals, ledgers, planks & X-bracing
+        const sZ = cd * 0.5 + 0.68;
+        const sCols = [-6.2, -3.6, -1.0, 1.6, 4.2, 6.4];
+        for (const bx of sCols) {
+          cylinder(nG, 0.048, 0.056, scafH, [bx, scafH * 0.5 + 0.1, sZ], hmBambooMat, 6);
+          cylinder(nG, 0.045, 0.052, scafH, [bx, scafH * 0.5 + 0.1, sZ - 0.52], hmBambooDarkMat, 6);
+        }
+        for (let lv = 1; lv <= 4; lv++) {
+          const ly = lv * flH - 0.15;
+          rodBetween(nG, [sCols[0] - 0.3, ly, sZ], [sCols[sCols.length - 1] + 0.3, ly, sZ], 0.042, hmBambooMat, 6);
+          rodBetween(nG, [sCols[0] - 0.3, ly + 0.95, sZ], [sCols[sCols.length - 1] + 0.3, ly + 0.95, sZ], 0.032, hmBambooDarkMat, 5);
+          if (lv === 2 || lv === 3) {
+            box(nG, [12.8, 0.06, 0.46], [0.1, ly + 0.04, sZ - 0.26], lightWoodMat);
+          }
+        }
+        rodBetween(nG, [-6.2, 1.2, sZ + 0.05], [-1.0, flH * 3.1, sZ + 0.05], 0.040, hmBambooDarkMat, 5);
+        rodBetween(nG, [1.6, 1.2, sZ + 0.05], [6.4, flH * 3.1, sZ + 0.05], 0.040, hmBambooDarkMat, 5);
+        // West face bamboo scaffold along Haji Mohasin Rd North
+        const wX = -cw * 0.5 - 0.68;
+        const wRows = [-4.6, -2.0, 0.6, 3.2, 5.2];
+        for (const bz of wRows) {
+          cylinder(nG, 0.048, 0.056, scafH, [wX, scafH * 0.5 + 0.1, bz], hmBambooMat, 6);
+        }
+        for (let lv = 1; lv <= 4; lv++) {
+          const ly = lv * flH - 0.15;
+          rodBetween(nG, [wX, ly, wRows[0] - 0.2], [wX, ly, wRows[wRows.length - 1] + 0.2], 0.042, hmBambooMat, 6);
+        }
+        rodBetween(nG, [wX - 0.05, 1.4, -4.6], [wX - 0.05, flH * 3.2, 3.2], 0.040, hmBambooDarkMat, 5);
+        // Authentic Bangladeshi Construction Green/Orange Safety Debris Mesh Netting draped across upper bamboo scaffolding bays (`haji_05`!)
+        const safeNetMat = new THREE.MeshStandardMaterial({
+          color: 0x15803d, roughness: 0.92, transparent: true, opacity: 0.52, side: THREE.DoubleSide,
+        });
+        const netS = new THREE.Mesh(new THREE.PlaneGeometry(5.2, flH * 2.1), safeNetMat);
+        netS.position.set(3.8, flH * 2.95, sZ + 0.07); nD.add(netS);
+        const netW = new THREE.Mesh(new THREE.PlaneGeometry(5.0, flH * 2.1), safeNetMat);
+        netW.position.set(wX - 0.07, flH * 2.95, -1.8); netW.rotation.y = -Math.PI * 0.5; nD.add(netW);
+        // Hanging warm tungsten construction work bulbs + PointLight under floor 2 & 3 slabs!
+        for (const [bxL, byL, bzL] of [[-1.5, flH * 1.92, cd * 0.36], [2.4, flH * 2.92, cd * 0.36]]) {
+          cylinder(nD, 0.008, 0.008, 0.42, [bxL, byL + 0.21, bzL], hmCableMat, 4);
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), bank.lampGlow);
+          bulb.position.set(bxL, byL, bzL); nD.add(bulb);
+        }
+        const constPt = new THREE.PointLight(0xffd480, 1.45, 12.0, 1.6);
+        constPt.position.set(0.4, flH * 1.85, cd * 0.28); nD.add(constPt);
+        // Yellow Steel Concrete Mixer (`ঢালাই মেশিন`), 2 Blue 200L Plastic Water Drums & Rebar Bundle in NE construction forecourt (`haji_05`!)
+        const mixYellowMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.54, metalness: 0.32 });
+        const drumBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.42, metalness: 0.08 });
+        box(nG, [1.15, 0.12, 0.78], [-4.4, 0.42, cd * 0.5 + 1.35], ironFenceMat);
+        for (const wxM of [-4.85, -3.95]) {
+          const wh = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 12), hmCableMat);
+          wh.position.set(wxM, 0.26, cd * 0.5 + 1.35); wh.rotation.y = Math.PI * 0.5; nG.add(wh);
+        }
+        const mixDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.48, 0.82, 10), mixYellowMat);
+        mixDrum.position.set(-4.4, 0.98, cd * 0.5 + 1.35); mixDrum.rotation.z = 0.48; nG.add(mixDrum);
+        for (const dxB of [-2.4, -1.65]) {
+          cylinder(nG, 0.28, 0.28, 0.88, [dxB, 0.60, cd * 0.5 + 1.42], drumBlueMat, 12);
+          cylinder(nG, 0.29, 0.29, 0.06, [dxB, 0.82, cd * 0.5 + 1.42], bank.crispWhite, 12);
+        }
+        for (let rb = 0; rb < 6; rb++) {
+          cylinder(nG, 0.018, 0.018, 3.6, [1.8, 0.24 + (rb % 2) * 0.04, cd * 0.5 + 1.25 + rb * 0.045], ironFenceMat, 5).rotation.z = Math.PI * 0.5;
+        }
+      }
+      addOBB(nex, nez, cw + 0.5, cd + 0.5, neRot, nFloors * flH + 1.0);
+
+      // Corrugated Galvanized Tin Construction Hoarding Fence with Khulna Tuition Posters (`step_55.png` & `step_47.png`!)
+      const addTinFence = (x0, z0, x1, z1) => {
+        const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+        const yaw = Math.atan2(dx, dz), mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+        const fGeo = new THREE.BoxGeometry(0.14, 2.08, len);
+        const uv = fGeo.attributes.uv;
+        const rep = Math.max(1, len / 4.4);
+        for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * rep);
+        const fM = new THREE.Mesh(fGeo, hmTinFenceMat);
+        fM.position.set(mx, 1.04, mz); fM.rotation.y = yaw; fM.castShadow = true; fM.receiveShadow = true;
+        dynamicG.add(fM);
+        addWallBaseAOStrip(dynamicG, len, 0.44, [mx, 0.16, mz], yaw + Math.PI * 0.5);
+        for (let i = 0; i <= Math.ceil(len / 3.2); i++) {
+          const t = i / Math.max(1, Math.ceil(len / 3.2));
+          addRotBox(staticG, [0.26, 2.24, 0.26], [x0 + dx * t, 1.12, z0 + dz * t], hmRawConcreteMat, yaw);
+        }
+        addOBB(mx, mz, 0.32, len, yaw, 2.3);
+      };
+      addTinFence(6.4, -342.4, 29.8, -335.4);   // Along S Central Rd East North side (`step_55.png`!)
+      addTinFence(6.4, -342.4, 6.2, -361.5);    // Along Haji Mohasin Rd North East side (`step_47.png`!)
+      // Twin Bright Yellow `স্বপ্ন · ৪৭/-` & `ডিম অফার` Cloth Banners strung above NE Tin Fence (`step_55.png`!)
+      const neB1 = addSignBox(dynamicG, bank, {
+        title: 'স্বপ্ন · ৪৭/- চিনি ও চাল', subtitle: 'তাজা বাজার · সাউথ সেন্ট্রাল রোড',
+        bg: '#facc15', fg: '#7f1d1d', accent: '#0f172a', width: 380, height: 140, align: 'center',
+      }, [10.6, 3.65, -341.0], scAng, 2.85, 0.92);
+      const neB2 = addSignBox(dynamicG, bank, {
+        title: 'স্বপ্ন · ডিম ও তেল অফার', subtitle: 'খুলনা সাউথ সেন্ট্রাল আউটলেট',
+        bg: '#fde047', fg: '#0f172a', accent: '#b91c1c', width: 380, height: 140, align: 'center',
+      }, [14.2, 3.62, -339.9], scAng, 2.85, 0.92);
+      if (neB1) swayingBanners.push({ mesh: neB1, baseRx: 0, phase: 0.6 });
+      if (neB2) swayingBanners.push({ mesh: neB2, baseRx: 0, phase: 2.0 });
+
+      // Red Brick Stack + Conical Sylhet River-Sand Mound + Stacked Cement Bags neatly beside NE fence (`step_47.png`!)
+      box(staticG, [1.45, 0.62, 1.15], [7.3, 0.44, -346.5], porticoBrickMat);
+      const sandCone = new THREE.Mesh(new THREE.ConeGeometry(1.18, 0.78, 12), hmSandMat);
+      sandCone.position.set(8.2, 0.54, -349.0);
+      sandCone.castShadow = true; sandCone.receiveShadow = true;
+      staticG.add(sandCone);
+      for (let cb = 0; cb < 6; cb++) {
+        box(staticG, [0.72, 0.16, 0.46], [7.25 + (cb % 2) * 0.08, 0.24 + Math.floor(cb / 2) * 0.17, -344.8 - (cb % 2) * 0.52], hmCementBagMat);
+      }
+      // `সোনার বাংলা শিশু বিদ্যা নিকেতন` 3-Story School Building immediately North along Haji Mohasin Rd (`step_47.png`!)
+      buildSatrastaMultiBayBuilding(staticG, dynamicG, bank, addOBB, addWalkableSlab, {
+        cx: 12.6, cz: -367.5, rotY: -Math.PI * 0.5, w: 12.6, d: 9.2, floors: 3,
+        wallMat: bank.crispWhite, accentMat: bank.acpRed, seed: 863,
+        customBuild: addCommercialSideAndBackDetail,
+        bays: [
+          { kind: 'glass', interiorKind: 'dept_store', title: 'সোনার বাংলা শিশু বিদ্যা নিকেতন', sub: '৮, হাজী মহসিন রোড · খুলনা', bg: '#991b1b' },
+          { kind: 'shutter', title: 'পরিবর্তন-খুলনা · অফিস', sub: 'HAJI MOHASIN ROAD', bg: '#1e3a8a' },
+        ],
+      });
+
+      // REAL 1:1 4-Story Vibrant Sky-Blue & Coral-Red Balcony Apartment immediately East of NE Under-Construction Tower (`04_ne_under_const.jpg` right!)
+      {
+        const bxN = 29.8, bzN = -343.8;
+        const nbG = new THREE.Group(); nbG.position.set(bxN, 0, bzN); nbG.rotation.y = neRot; staticG.add(nbG);
+        const nbD = new THREE.Group(); nbD.position.set(bxN, 0, bzN); nbD.rotation.y = neRot; dynamicG.add(nbD);
+        const nbW = 10.2, nbD_ = 8.6, nbH = 13.4;
+        box(nbG, [nbW, nbH, nbD_], [0, nbH * 0.5, 0], hmNeSkyBlueMat);
+        for (let fl = 1; fl < 4; fl++) {
+          const fy = 1.65 + fl * 3.15;
+          box(nbG, [nbW + 0.32, 0.28, nbD_ + 0.38], [0, fy + 1.46, 0], hmNeCoralRedMat);
+          for (const wx of [-2.8, 2.8]) {
+            addFramedBlueWindow(nbG, wx, fy, nbD_ * 0.5 + 0.08, 2.05, 1.38, 0);
+          }
+          // Signature bright coral-red projecting center balcony (`04_ne_under_const.jpg`!)
+          box(nbG, [2.75, 0.96, 0.92], [0, fy - 0.36, nbD_ * 0.5 + 0.46], hmNeCoralRedMat);
+          addBalconyRailing(nbG, 0, fy - 0.88, nbD_ * 0.5 + 0.52, 2.75, 0.92, 0);
+          addFramedBlueWindow(nbG, -nbW * 0.5 - 0.08, fy, 0, 2.15, 1.38, -Math.PI * 0.5);
+          if (fl === 2) addSplitAcUnit(nbD, bank, [3.6, fy - 0.22, nbD_ * 0.5 + 0.28], 0);
+        }
+        addRooftopDetail(nbG, nbH, nbW, nbD_, 1);
+        addOBB(bxN, bzN, nbW + 0.4, nbD_ + 0.5, neRot, nbH + 1.0);
+      }
+
+      // 2nd Colorful Red-Blue Umbrella Street Cart on South Central Rd East North curb (`05_se_east_altapole.jpg`!)
+      {
+        const u2x = 27.6, u2z = -333.2;
+        const u2G = new THREE.Group(); u2G.position.set(u2x, 0, u2z); u2G.rotation.y = scAng; staticG.add(u2G);
+        box(u2G, [1.45, 0.12, 0.92], [0, 0.68, 0], teakWoodMat);
+        for (const wz of [-0.48, 0.48]) {
+          const wh = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.028, 6, 12), hmCableMat);
+          wh.position.set(0, 0.32, wz); u2G.add(wh);
+        }
+        cylinder(u2G, 0.030, 0.030, 2.30, [0, 1.52, 0], bank.stainlessChrome, 6);
+        const umb2 = new THREE.Mesh(new THREE.ConeGeometry(1.16, 0.44, 8), bank.acpBlue);
+        umb2.position.set(0, 2.66, 0); u2G.add(umb2);
+        const umb2T = new THREE.Mesh(new THREE.ConeGeometry(1.18, 0.16, 8), bank.acpRed);
+        umb2T.position.set(0, 2.48, 0); u2G.add(umb2T);
+        addCircle(u2x, u2z, 0.85, 2.8);
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 5.4 SE CORNER (`step_45_shot_1_east_int_east.png`, `step_51_shot_1_sv_south.png`):
+    //     1-Story Weathered Tin-Roof Shop (`15 S Central Rd`) with Blue-White Ceramic Tile Base
+    //     + `শ্রীশ্রী রাধামাধব মন্দির` Red-Lettered Boundary Wall down Haji Mohasin Rd East
+    //     + 2-Story Warm Ochre Heritage House with Terracotta Wooden Louvered Shutters (`খড়খড়ি`)
+    //     + 6-Story Coral-Orange & Blue-Glass Apartment Tower East + Red-Blue Umbrella Vending Cart!
+    // --------------------------------------------------------------------------
+    {
+      // Corner 1-Story Tin-Roof Structure with Blue-White Tile Dado & High Barred Window (`step_45_shot_1.png`!)
+      const sxC = 10.6, szC = -324.2, sRot = Math.PI + scAng;
+      const seG = new THREE.Group(); seG.position.set(sxC, 0, szC); seG.rotation.y = sRot; staticG.add(seG);
+      const seD = new THREE.Group(); seD.position.set(sxC, 0, szC); seD.rotation.y = sRot; dynamicG.add(seD);
+      box(seG, [6.6, 3.15, 5.2], [0, 1.58, 0], colonialCreamMat);
+      // Signature decorative blue-white tile band along lower base (`step_45_shot_1.png`)
+      box(seG, [6.72, 0.36, 5.32], [0, 0.22, 0], bank.acpBlue);
+      box(seG, [6.75, 0.08, 5.35], [0, 0.42, 0], bank.crispWhite);
+      // High horizontal barred iron security transom window facing S Central Rd (`step_45_shot_1.png`)
+      box(seG, [3.2, 0.72, 0.14], [0.2, 2.38, 2.60], jncDarkRecessMat, { castShadow: false });
+      for (let gx = -1.3; gx <= 1.7; gx += 0.24) {
+        box(seG, [0.025, 0.72, 0.04], [gx, 2.38, 2.66], ironFenceMat);
+      }
+      // Authentic SE corner rolling shop shutter + `রাধামাধব পূজা ভাণ্ডার` signboard + Khulna coaching posters (eliminates blank cream box in `haji_06` & `haji_03`!)
+      const seSh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.25, 2.45), hmGreyShutterMat);
+      seSh.position.set(3.32, 1.48, 0.35); seSh.castShadow = true; seSh.receiveShadow = true; seD.add(seSh);
+      addSignBox(seD, bank, {
+        title: 'রাধামাধব পূজা ভাণ্ডার', subtitle: 'দশকর্মা, ধূপ ও প্রদীপ · ১৫ সাউথ সেন্ট্রাল রোড',
+        bg: '#7f1d1d', fg: '#ffffff', accent: '#fde047', width: 420, height: 106, align: 'center',
+      }, [3.38, 2.86, 0.35], Math.PI * 0.5, 3.45, 0.56);
+      const sePoster = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.45), hmTinFenceMat);
+      sePoster.position.set(-0.2, 1.25, 2.64); seD.add(sePoster);
+      addWarmLightSpill(seD, 4.35, 0.165, 0.35, 2.4, 3.8, 0, 0.10, 0.44);
+      // Snug concrete cornice fascia & pitched corrugated galvanized tin roof (eliminates razor-thin edge strip near SE pole in `haji_03`!)
+      box(seG, [6.76, 0.22, 5.36], [0, 3.16, 0], hmRawConcreteMat);
+      const tinRoofSE = box(seG, [6.70, 0.10, 5.30], [0, 3.32, 0], bank.corrugatedTin, { uvScale: 1.8 });
+      tinRoofSE.rotation.x = 0.08;
+      addWallBaseAOStrip(seD, 6.8, 0.42, [0, 0.16, 2.68], 0);
+      addWallBaseAOStrip(seD, 5.4, 0.42, [3.38, 0.16, 0], Math.PI * 0.5);
+      addOBB(sxC, szC, 6.8, 5.4, sRot, 3.8);
+
+      // `শ্রীশ্রী রাধামাধব মন্দির · সাউথ সেন্ট্রাল রোড, খুলনা` Red-Lettered Masonry Compound Wall + Temple Shikhar Arch + Brass Kalash + Ribbed Gazi Water Tanks!
+      box(staticG, [0.34, 2.45, 20.4], [6.6, 1.22, -313.8], colonialCreamMat);
+      box(staticG, [0.44, 0.12, 20.6], [6.6, 2.48, -313.8], jncTerracottaMat);
+      // 1-story temple porch slab + Ornate Ochre-Terracotta Temple Shikhar Spire, Brass Kalash Finial & Fluttering Saffron Temple Flag (`haji_03`, `haji_06`!)
+      box(staticG, [4.6, 2.65, 12.5], [9.1, 1.32, -313.8], colonialCreamMat);
+      box(staticG, [2.6, 1.45, 2.6], [8.5, 3.35, -318.2], hmOchreHeritageMat);
+      box(staticG, [2.85, 0.18, 2.85], [8.5, 4.12, -318.2], jncTerracottaMat);
+      const shikhar = new THREE.Mesh(new THREE.ConeGeometry(1.48, 2.35, 4), hmOchreHeritageMat);
+      shikhar.position.set(8.5, 5.36, -318.2);
+      shikhar.rotation.y = Math.PI * 0.25;
+      staticG.add(shikhar);
+      cylinder(staticG, 0.20, 0.08, 0.28, [8.5, 6.62, -318.2], bank.brass, 10);
+      const kalash = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), bank.brass);
+      kalash.position.set(8.5, 6.84, -318.2);
+      staticG.add(kalash);
+      cylinder(staticG, 0.02, 0.03, 1.25, [8.5, 7.45, -318.2], bank.brass, 6);
+      {
+        const flagMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.62, side: THREE.DoubleSide });
+        const fShape = new THREE.Shape();
+        fShape.moveTo(0, 0); fShape.lineTo(0, -0.46); fShape.lineTo(0.95, -0.23); fShape.closePath();
+        const tFlag = new THREE.Mesh(new THREE.ShapeGeometry(fShape), flagMat);
+        tFlag.position.set(8.5, 7.98, -318.2);
+        dynamicG.add(tFlag);
+        swayingBanners.push({ mesh: tFlag, baseRx: 0, phase: 1.4 });
+      }
+      // Twin ribbed black Gazi rooftop water tanks with white brand bands, raised lids & PVC plumbing pipes!
+      for (const [txW, tzW, rW, hW] of [[8.6, -312.6, 0.62, 1.24], [8.8, -315.2, 0.52, 1.06]]) {
+        box(staticG, [rW * 2.2, 0.22, rW * 2.2], [txW, 2.76, tzW], porticoBrickMat);
+        cylinder(staticG, rW, rW * 1.03, hW, [txW, 2.87 + hW * 0.5, tzW], bank.waterTank, 12);
+        cylinder(staticG, rW * 1.035, rW * 1.035, 0.13, [txW, 2.95 + hW * 0.55, tzW], bank.crispWhite, 12);
+        cylinder(staticG, rW * 0.36, rW * 0.40, 0.14, [txW, 2.92 + hW, tzW], bank.waterTank, 10);
+        cylinder(staticG, 0.028, 0.028, 1.4, [txW - rW - 0.06, 2.75, tzW], hmPvcPipeMat, 6);
+      }
+      const radhaSignPlane = new THREE.Mesh(new THREE.PlaneGeometry(14.0, 2.32), hmRadhaWallMat);
+      radhaSignPlane.position.set(6.41, 1.24, -315.4);
+      radhaSignPlane.rotation.y = -Math.PI * 0.5;
+      dynamicG.add(radhaSignPlane);
+      addWallBaseAOStrip(dynamicG, 20.2, 0.42, [6.36, 0.16, -313.8], -Math.PI * 0.5);
+      addOBB(6.6, -313.8, 0.42, 20.6, 0, 2.6);
+
+      // HERO 9-STORY LIGHT-BLUE & BRIGHT SKY-GLASS TOWER directly behind `শ্রীশ্রী রাধামাধব মন্দির` & 2F Ochre House (`02_sw_building.jpg` left hero landmark!!)
+      {
+        const t9x = 14.2, t9z = -307.6;
+        const t9G = new THREE.Group(); t9G.position.set(t9x, 0, t9z); t9G.rotation.y = -Math.PI * 0.5; staticG.add(t9G);
+        const t9D = new THREE.Group(); t9D.position.set(t9x, 0, t9z); t9D.rotation.y = -Math.PI * 0.5; dynamicG.add(t9D);
+        const t9W = 11.4, t9D_ = 10.6, t9H = 28.4;
+        box(t9G, [t9W, t9H, t9D_], [0, t9H * 0.5, 0], hmSkyTowerMat);
+        for (let fl = 1; fl < 9; fl++) {
+          const fy = 1.65 + fl * 3.10;
+          box(t9G, [t9W + 0.34, 0.24, t9D_ + 0.40], [0, fy + 1.44, 0], bank.modernWhite);
+          for (const wx of [-3.4, 0.0, 3.4]) {
+            addFramedBlueWindow(t9G, wx, fy, t9D_ * 0.5 + 0.08, 2.05, 1.54, 0);
+            addFramedBlueWindow(t9G, wx, fy, -t9D_ * 0.5 - 0.08, 2.05, 1.54, Math.PI);
+          }
+          // Projecting front & corner balconies facing Haji Mohasin Rd South (`02_sw_building.jpg`!)
+          addBalconyRailing(t9G, 0.0, fy - 0.92, t9D_ * 0.5 + 0.56, 2.95, 0.92, 0);
+          for (const wz of [-2.4, 2.4]) {
+            addFramedBlueWindow(t9G, t9W * 0.5 + 0.08, fy, wz, 2.15, 1.54, Math.PI * 0.5);
+            addFramedBlueWindow(t9G, -t9W * 0.5 - 0.08, fy, wz, 2.15, 1.54, -Math.PI * 0.5);
+          }
+          if (fl % 2 === 0) {
+            addBalconyRailing(t9G, t9W * 0.5 + 0.48, fy - 0.92, 0.0, 3.1, 0.85, Math.PI * 0.5);
+          }
+          if (fl === 3 || fl === 5 || fl === 7) {
+            addSplitAcUnit(t9D, bank, [2.1, fy - 0.22, t9D_ * 0.5 + 0.28], 0);
+            addSplitAcUnit(t9D, bank, [t9W * 0.5 + 0.26, fy - 0.22, 3.6], Math.PI * 0.5);
+          }
+        }
+        addDownspout(t9G, t9W * 0.5 + 0.18, t9D_ * 0.5 + 0.18, t9H - 0.4);
+        addRooftopDetail(t9G, t9H, t9W, t9D_, -1);
+        addOBB(t9x, t9z, t9W + 0.4, t9D_ + 0.5, -Math.PI * 0.5, t9H + 1.0);
+      }
+
+      // 2-Story Warm-Ochre Weathered Heritage House with Tall Terracotta Wooden Louvered Shutters (`খড়খড়ি জানালা` — `step_45_shot_1.png`!)
+      const hxS = 16.4, hzS = -317.8;
+      const hG = new THREE.Group(); hG.position.set(hxS, 0, hzS); hG.rotation.y = sRot; staticG.add(hG);
+      box(hG, [10.4, 7.6, 7.6], [0, 3.8, 0], hmOchreHeritageMat);
+      box(hG, [10.8, 0.26, 8.0], [0, 3.85, 0], hmRawConcreteMat);
+      box(hG, [10.8, 0.48, 8.0], [0, 7.75, 0], hmRawConcreteMat);
+      // Tall terracotta wooden louvered shutters (`খড়খড়ি`) with overhanging concrete chhajja sunshades on BOTH front & West gable (`haji_03`, `haji_06`!)
+      for (const wx of [-3.2, -0.4, 2.8]) {
+        box(hG, [1.65, 0.14, 0.52], [wx, 6.72, 4.02], hmRawConcreteMat);
+        box(hG, [1.35, 2.15, 0.14], [wx, 5.55, 3.82], jncTerracottaMat);
+        for (let sl = -0.88; sl <= 0.88; sl += 0.18) {
+          box(hG, [1.18, 0.04, 0.18], [wx, 5.55 + sl, 3.84], teakWoodMat);
+        }
+      }
+      for (const wz of [-1.6, 1.6]) {
+        box(hG, [0.52, 0.14, 1.55], [5.42, 6.72, wz], hmRawConcreteMat);
+        box(hG, [0.14, 2.05, 1.25], [5.22, 5.55, wz], jncTerracottaMat);
+        for (let sl = -0.82; sl <= 0.82; sl += 0.18) {
+          box(hG, [0.18, 0.04, 1.10], [5.24, 5.55 + sl, wz], teakWoodMat);
+        }
+      }
+      addDownspout(hG, 5.26, 3.86, 7.5);
+      addOBB(hxS, hzS, 10.6, 7.8, sRot, 8.2);
+
+      // 6-Story Vibrant Coral-Orange & Sky-Blue-Glass Modern Apartment Building down South Central Rd East (`step_45_shot_1.png`!)
+      const cxA = 30.2, czA = -315.6;
+      const cG = new THREE.Group(); cG.position.set(cxA, 0, czA); cG.rotation.y = sRot; staticG.add(cG);
+      const cD_ = new THREE.Group(); cD_.position.set(cxA, 0, czA); cD_.rotation.y = sRot; dynamicG.add(cD_);
+      const cW = 13.8, cD = 9.4, cH = 19.6;
+      box(cG, [cW, cH, cD], [0, cH * 0.5, 0], hmCoralMat);
+      for (let fl = 0; fl < 6; fl++) {
+        const fy = 1.65 + fl * 3.15;
+        box(cG, [cW + 0.35, 0.26, cD + 0.42], [0, fy + 1.48, 0], bank.modernWhite);
+        if (fl > 0) {
+          for (const wx of [-4.2, 0.0, 4.2]) {
+            addFramedBlueWindow(cG, wx, fy, cD * 0.5 + 0.08, 2.25, 1.42, 0);
+          }
+          addBalconyRailing(cG, 0.0, fy - 0.92, cD * 0.5 + 0.58, 2.85, 0.94, 0);
+          addFramedBlueWindow(cG, -cW * 0.5 - 0.08, fy, 0.0, 2.35, 1.42, -Math.PI * 0.5);
+          if (fl === 2 || fl === 4) {
+            addSplitAcUnit(cD_, bank, [2.15, fy - 0.22, cD * 0.5 + 0.28], 0);
+            addSplitAcUnit(cD_, bank, [-cW * 0.5 - 0.24, fy - 0.22, 2.4], -Math.PI * 0.5);
+          }
+        }
+      }
+      addDownspout(cG, -cW * 0.5 - 0.20, cD * 0.5 + 0.16, cH - 0.4);
+      addRooftopDetail(cG, cH, cW, cD, -1);
+      addOBB(cxA, czA, cW + 0.4, cD + 0.5, sRot, cH + 1.0);
+
+      // SE South Central East umbrella produce cart (`19.6, -326.8`) is now a real 3D `bangladeshi_cargo_van.glb` loaded in section 6c!
+    }
+  }
+
+  // 5a-East. Fill South-Side Corridor between SW Tower & Shwapno (`তাহমিদ পোলট্রি ও সাজ কসমেটিক্স` — `step_8.png` & `06_choco_park_west.jpg`!)
+  buildSatrastaMultiBayBuilding(staticG, dynamicG, bank, addOBB, addWalkableSlab, {
+    cx: -41.5, cz: -334.4, rotY: Math.PI - 0.275, w: 18.2, d: 9.6, floors: 4,
+    wallMat: colonialCreamMat, accentMat: bank.acpRed, seed: 814,
+    customBuild: addCommercialSideAndBackDetail,
+    bays: [
+      { kind: 'glass', interiorKind: 'dept_store', title: 'সাজ কসমেটিক্স ও লেডিস কর্নার', sub: 'SAJ COSMETICS · SOUTH CENTRAL ROAD', bg: '#9d174d' },
+      { kind: 'glass', interiorKind: 'pharm', title: 'পিবিআই খুলনা সংলগ্ন মেডিকেল ও স্টোর', sub: 'SOUTH CENTRAL ROAD · KHULNA', bg: '#065f46', emblem: 'medcross' },
+    ],
+  });
+
+  // 5a. Flagship "স্বপ্ন সুপার শপ (SHWAPNO SUPERSTORE)" on South Central Rd South (-62.0, -340.5) using our 1K WebP!
+  buildSatrastaMultiBayBuilding(staticG, dynamicG, bank, addOBB, addWalkableSlab, {
+    cx: -62.0, cz: -340.5, rotY: Math.PI - 0.275, w: 19.5, d: 10.2, floors: 4,
+    wallMat: bank.modernWhite, accentMat: bank.acpRed, seed: 815,
+    customBuild: (g, dg, dims) => {
+      addCommercialSideAndBackDetail(g, dg, dims);
+      const shMural = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 2.48), shwapnoStoreMat);
+      shMural.position.set(-4.5, 1.52, dims.frontZ - 1.28);
+      dg.add(shMural);
+    },
+    bays: [
+      { kind: 'glass', interiorKind: 'dept_store', title: 'স্বপ্ন সুপার শপ · SHWAPNO SUPERSTORE', sub: 'SOUTH CENTRAL ROAD · FRESH GROCERY & DAILY NEEDS', bg: '#b91c1c' },
+      { kind: 'glass', interiorKind: 'atm', title: 'নাবিলস প্লেস ও ডাচ-বাংলা এটিএম বুথ', sub: '24H FAST TRACK · SOUTH CENTRAL RD', bg: '#14532d', emblem: 'dbbl' },
+    ],
+    upperSign: { title: 'SHWAPNO · স্বপ্ন সাউথ সেন্ট্রাল আউটলেট', sub: 'খুলনা সদর · তাজা শাকসবজি, মাছ-মাংস ও গ্রোসারি', bg: '#991b1b', accent: '#fde047' },
+  });
+
+  // 5b. REAL 1:1 STREET VIEW SOUTH CENTRAL RD WEST CORRIDOR (`06_choco_park_west.jpg`, `07_choice_cosmetics_t_jnc.jpg`, `08_approach_pioneer.jpg`)!
+  {
+    const scWestAng = -0.275;
+    const rustShutterMat = new THREE.MeshStandardMaterial({ map: makeCorrugatedShutterTex('#6b3b2e', '#432018', 11), roughness: 0.64, metalness: 0.20 });
+    const goldShutterMat = new THREE.MeshStandardMaterial({ map: makeCorrugatedShutterTex('#c9a86a', '#8c6d38', 12), roughness: 0.58, metalness: 0.18 });
+    const redShutterMat = new THREE.MeshStandardMaterial({ map: makeCorrugatedShutterTex('#b91c1c', '#7f1d1d', 13), roughness: 0.56, metalness: 0.22 });
+    const blueShutterMat = new THREE.MeshStandardMaterial({ map: makeCorrugatedShutterTex('#1d4ed8', '#1e3a8a', 14), roughness: 0.56, metalness: 0.22 });
+    const tealShutterMat = new THREE.MeshStandardMaterial({ map: makeCorrugatedShutterTex('#0f766e', '#115e59', 15), roughness: 0.58, metalness: 0.20 });
+    const chocoFasciaMat = new THREE.MeshStandardMaterial({ map: makeCustomShopFasciaTex('choco'), roughness: 0.44 });
+    const starWorldFasciaMat = new THREE.MeshStandardMaterial({ map: makeCustomShopFasciaTex('starworld'), roughness: 0.42 });
+    const sofolFasciaMat = new THREE.MeshStandardMaterial({ map: makeCustomShopFasciaTex('sofol'), roughness: 0.44 });
+    const cosmeticsDisplayTex = makeCosmeticsBrandDisplayTex();
+    const cosmeticsDisplayMat = new THREE.MeshStandardMaterial({
+      map: cosmeticsDisplayTex, emissive: 0xfff8eb, emissiveMap: cosmeticsDisplayTex, emissiveIntensity: 0.30, roughness: 0.36,
+    });
+    bank.emissiveList.push({ mat: cosmeticsDisplayMat, day: 0.28, night: 0.90 });
+    const rawConcCorridorTex = makeWeatheredFacadePlasterTex('#8d9296', 7721, { streak: 0.30, formwork: true });
+    const rawConcCorridorMat = new THREE.MeshStandardMaterial({ map: rawConcCorridorTex, roughness: 0.90, metalness: 0.02 });
+    attachDerivedPBRMaps(rawConcCorridorMat, rawConcCorridorTex, { strength: 1.7, roughBase: 0.90, normalScale: 0.52 });
+    rawConcCorridorMat.userData._origNormalMap = rawConcCorridorMat.normalMap;
+    rawConcCorridorMat.userData._origRoughnessMap = rawConcCorridorMat.roughnessMap;
+    bank.pbrMats.push(rawConcCorridorMat);
+    const soilHeapTex = makeWeatheredFacadePlasterTex('#82492d', 7729, { streak: 0.48 });
+    const soilHeapMat = new THREE.MeshStandardMaterial({ map: soilHeapTex, roughness: 0.98, metalness: 0.0 });
+    const brickBatMat = new THREE.MeshStandardMaterial({ color: 0xa13d2d, roughness: 0.94, metalness: 0.0 });
+    const whiteSackMat = new THREE.MeshStandardMaterial({ color: 0xe5e0d5, roughness: 0.92 });
+    const plotPosterMat = new THREE.MeshStandardMaterial({ map: makePosterTinFenceTex(), roughness: 0.78 });
+    const darkCableMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.74 });
+
+    // (A) 85 & 13 S Central Rd NORTH SIDE (`Choco Park` + `Star World The Brand Shop` — `06_choco_park_west.jpg` & `07_choice_cosmetics_t_jnc.jpg`!)
+    {
+      const cx = -57.5, cz = -370.2, rot = scWestAng;
+      const gS = new THREE.Group(); gS.position.set(cx, 0, cz); gS.rotation.y = rot; staticG.add(gS);
+      const gD = new THREE.Group(); gD.position.set(cx, 0, cz); gD.rotation.y = rot; dynamicG.add(gD);
+      const w = 21.6, d = 9.6, hd = d * 0.5;
+
+      // Ground-floor continuous commercial body + recessed 3-story weathered dark-grey concrete residential terrace behind Star World (`07_choice_cosmetics_t_jnc.jpg`!)
+      box(gS, [w, 3.85, d], [0, 1.92, 0], colonialCreamMat);
+      box(gS, [11.6, 10.6, 8.8], [-5.0, 5.3, -0.35], rawConcCorridorMat);
+      for (const fyB of [3.95, 7.25, 10.65]) {
+        box(gS, [12.0, 0.24, 9.2], [-5.0, fyB, -0.35], bank.modernWhite);
+      }
+      for (const fyW of [5.55, 8.85]) {
+        for (const wx of [-8.8, -5.0, -1.2]) {
+          addLocalGrilledWindow(gS, wx, fyW, 4.10, 2.05, 1.42, 0, fyW > 7);
+          box(gS, [2.35, 0.14, 0.45], [wx, fyW + 0.80, 4.25], rawConcCorridorMat);
+        }
+        // East gable side windows + concrete chhajjas above Choco Park (eliminates blank concrete wall in `haji_07`!)
+        for (const ez of [-2.2, 1.6]) {
+          addLocalGrilledWindow(gS, 0.82, fyW, ez, 1.95, 1.38, Math.PI * 0.5, fyW > 7);
+          box(gS, [0.42, 0.13, 2.25], [0.96, fyW + 0.78, ez], rawConcCorridorMat);
+        }
+      }
+      addSplitAcUnit(gD, bank, [0.98, 4.75, -0.3], Math.PI * 0.5);
+      cylinder(gS, 0.65, 0.68, 1.35, [-6.5, 11.45, -1.2], bank.waterTank, 10);
+      addWarmLightSpill(gD, -5.4, 0.16, hd + 1.55, 9.2, 3.2, 0, 0.14, 0.55);
+      addShopBunting(gD, [-10.2, 2.90, hd + 0.45], [-0.8, 2.90, hd + 0.45], 0.22, 12);
+      // East Half (`চকো পার্ক · Choco Park` — `06_choco_park_west.jpg`): tin awning, rust-brown rolling shutters, black cursive `Choco Park` + white `চকো পার্ক`!
+      const cpAwn = box(gS, [10.4, 0.08, 1.65], [5.4, 2.98, hd + 0.72], bank.corrugatedTin, { uvScale: 2.0 });
+      cpAwn.rotation.x = 0.18;
+      for (const px of [0.8, 5.4, 10.2]) cylinder(gS, 0.036, 0.04, 2.92, [px, 1.46, hd + 1.44], ironFenceMat, 6);
+      for (const sx of [2.5, 5.7, 8.9]) {
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(2.92, 2.65, 0.12), rustShutterMat);
+        sh.position.set(sx, 1.48, hd + 0.02); sh.castShadow = true; sh.receiveShadow = true; gD.add(sh);
+      }
+      const chocoSign = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.32, 0.16), chocoFasciaMat);
+      chocoSign.position.set(5.4, 3.82, hd + 0.16); chocoSign.castShadow = true; gD.add(chocoSign);
+      // Iconic hanging crisp white `চকো পার্ক` sub-board & vibrant red `Kolo` banner (`06_choco_park_west.jpg`!)
+      addSignBox(gD, bank, {
+        title: 'চকো পার্ক', subtitle: 'CHOCO PARK · ৮৫ সাউথ সেন্ট্রাল',
+        bg: '#f8fafc', fg: '#18181b', accent: '#b91c1c', width: 280, height: 112, align: 'center',
+      }, [7.6, 2.48, hd + 1.46], 0, 2.35, 0.62);
+      addSignBox(gD, bank, {
+        title: 'Kolo · কোলো কসমেটিক্স', subtitle: 'চকোলেট · গিফট · ফ্যাশন',
+        bg: '#dc2626', fg: '#ffffff', accent: '#fde047', width: 320, height: 110, align: 'center',
+      }, [2.4, 2.52, hd + 1.46], 0, 3.15, 0.64);
+
+      // West Half (`স্টার ওয়ার্ল্ড দ্যা ব্র্যান্ড শপ · STAR WORLD · 13 S Central Rd` — `07_choice_cosmetics_t_jnc.jpg`!)
+      // Crisp white ceramic-tiled shop piers + bright illuminated display glass showcase!
+      for (const pxT of [-10.4, -6.2, -0.6]) {
+        box(gS, [0.68, 3.45, 0.42], [pxT, 1.72, hd + 0.06], bank.crispWhite);
+      }
+      const swDisplay = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 2.62), cosmeticsDisplayMat);
+      swDisplay.position.set(-5.4, 1.50, hd + 0.04); gD.add(swDisplay);
+      box(gS, [9.5, 2.65, 0.08], [-5.4, 1.50, hd + 0.12], bank.shopClearGlass, { castShadow: false });
+      // Iconic bold Crimson-Red `স্টার ওয়ার্ল্ড দ্যা ব্র্যান্ড শপ · STAR WORLD` fascia (`07_choice_cosmetics_t_jnc.jpg`!)
+      const swSign = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.24, 0.18), starWorldFasciaMat);
+      swSign.position.set(-5.4, 3.42, hd + 0.22); swSign.castShadow = true; gD.add(swSign);
+      // Split-AC compressor mounted visibly right above Star World's red signboard (`07_choice_cosmetics_t_jnc.jpg` upper right!)
+      addSplitAcUnit(gD, bank, [-1.8, 4.48, hd + 0.28], 0);
+      // Seamless Khulna interlocking brick-paver shopfront apron bridging `Choco Park` & `Star World` to roadside sidewalk (`haji_07`, `haji_09`!)
+      box(gS, [w + 2.2, 0.16, 5.0], [0, 0.08, hd + 2.45], bank.footpath, { castShadow: false, uvScale: 1.55 });
+      box(gS, [10.4, 0.07, 0.55], [-5.4, 0.195, hd + 0.26], bank.concrete, { castShadow: false });
+      addWallBaseAOStrip(gD, w + 0.2, 0.44, [0, 0.16, hd + 0.10], 0);
+      addOBB(cx, cz, w + 0.4, d + 0.5, rot, 11.0);
+    }
+
+    // (B) `Choice Cosmetics` & `Royal Charmy` immediately West of Fire Brigade Rd T-junction (`-92.0, -380.6` — `07_choice_cosmetics_t_jnc.jpg`!)
+    {
+      const cx = -92.0, cz = -380.6, rot = scWestAng;
+      const gS = new THREE.Group(); gS.position.set(cx, 0, cz); gS.rotation.y = rot; staticG.add(gS);
+      const gD = new THREE.Group(); gD.position.set(cx, 0, cz); gD.rotation.y = rot; dynamicG.add(gD);
+      const w = 19.6, d = 9.6, hd = d * 0.5;
+      box(gS, [w, 10.2, d], [0, 5.1, 0], rawConcCorridorMat);
+      for (const fyB of [3.7, 6.9, 10.25]) box(gS, [w + 0.35, 0.24, d + 0.38], [0, fyB, 0], bank.modernWhite);
+      for (const fyW of [5.25, 8.45]) {
+        for (const wx of [-6.8, -2.2, 2.4, 6.8]) {
+          addLocalGrilledWindow(gS, wx, fyW, hd + 0.04, 2.0, 1.38, 0, wx > 0);
+        }
+        // East side wall windows facing Fire Brigade Rd T-junction (`haji_09`!)
+        for (const wz of [-2.2, 2.2]) {
+          addLocalGrilledWindow(gS, w * 0.5 + 0.04, fyW, wz, 2.05, 1.38, Math.PI * 0.5, wz > 0);
+        }
+      }
+      addSignBox(gD, bank, {
+        title: 'CHOICE COSMETICS · ফায়ার ব্রিগেড মোড়', subtitle: 'চয়েজ কসমেটিক্স · সাউথ সেন্ট্রাল রোড',
+        bg: '#be185d', fg: '#ffffff', accent: '#fde047', width: 460, height: 112, align: 'center',
+      }, [w * 0.5 + 0.18, 3.45, 0.2], Math.PI * 0.5, 7.6, 1.02);
+      // Vibrant Magenta-Red `CHOICE COSMETICS · চয়েজ কসমেটিক্স` East corner bay facing Fire Brigade Rd T-junction!
+      const chMural = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 2.55), cosmeticsDisplayMat);
+      chMural.position.set(4.8, 1.48, hd + 0.04); gD.add(chMural);
+      box(gS, [8.3, 2.58, 0.08], [4.8, 1.48, hd + 0.12], bank.shopClearGlass, { castShadow: false });
+      addSignBox(gD, bank, {
+        title: 'CHOICE COSMETICS · চয়েজ কসমেটিক্স', subtitle: 'ফায়ার ব্রিগেড রোড পশ্চিম কোণা · সাউথ সেন্ট্রাল রোড',
+        bg: '#be185d', fg: '#ffffff', accent: '#fde047', width: 560, height: 132, align: 'center',
+      }, [4.8, 3.45, hd + 0.22], 0, 9.4, 1.15);
+      // West bay: `ROYAL CHARMY` with teal shutters
+      for (const sx of [-2.4, -6.2]) {
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.62, 0.12), tealShutterMat);
+        sh.position.set(sx, 1.48, hd + 0.04); sh.castShadow = true; gD.add(sh);
+      }
+      addSignBox(gD, bank, {
+        title: 'রয়্যাল চার্মি ও কফি কর্নার · ROYAL CHARMY', subtitle: 'OPPOSITE PIONEER WOMEN\'S COLLEGE · KHULNA',
+        bg: '#0f766e', fg: '#ffffff', accent: '#fde047', width: 520, height: 122, align: 'center',
+      }, [-4.4, 3.45, hd + 0.22], 0, 9.0, 1.05);
+      addSplitAcUnit(gD, bank, [0.4, 5.1, hd + 0.26], 0);
+      addWarmLightSpill(gD, 4.8, 0.16, hd + 1.55, 8.6, 3.0, 0, 0.14, 0.55);
+      addShopBunting(gD, [0.8, 2.88, hd + 0.42], [9.2, 2.88, hd + 0.42], 0.22, 11);
+      // Seamless Khulna brick-paver apron outside `Choice Cosmetics` & `Royal Charmy` + Fire Brigade corner (`haji_09`, `haji_10`!)
+      box(gS, [w + 2.4, 0.16, 4.4], [0, 0.08, hd + 2.15], bank.footpath, { castShadow: false, uvScale: 1.55 });
+      box(gS, [3.0, 0.16, d + 2.2], [w * 0.5 + 1.4, 0.08, 0.6], bank.footpath, { castShadow: false, uvScale: 1.55 });
+      addWallBaseAOStrip(gD, w + 0.2, 0.44, [0, 0.16, hd + 0.10], 0);
+      addOBB(cx, cz, w + 0.4, d + 0.5, rot, 10.6);
+    }
+
+    // (C) `109 S Central Rd` NORTH SIDE (`-115.5, -386.8` — `08_approach_pioneer.jpg` right foreground!):
+    //     Exposed Red-Brick & Raw Concrete 4F Building fronted by 1F Tin-Roof Shops with RED & BLUE Shutters + 3 Red LPG Gas Cylinders!
+    {
+      const cx = -115.5, cz = -386.8, rot = scWestAng;
+      const gS = new THREE.Group(); gS.position.set(cx, 0, cz); gS.rotation.y = rot; staticG.add(gS);
+      const gD = new THREE.Group(); gD.position.set(cx, 0, cz); gD.rotation.y = rot; dynamicG.add(gD);
+      const w = 18.4, d = 9.6, hd = d * 0.5;
+      // 4-story raw brick & weathered concrete residential mass behind 1F tin-roof shop row (`08_approach_pioneer.jpg` upper right!)
+      box(gS, [w, 12.8, d - 1.4], [0, 6.4, -0.7], porticoBrickMat);
+      for (const fyB of [3.8, 7.0, 10.1, 13.0]) box(gS, [w + 0.3, 0.28, d - 1.0], [0, fyB, -0.7], rawConcCorridorMat);
+      for (const fyW of [5.4, 8.6, 11.6]) {
+        for (const wx of [-6.0, -1.8, 2.4, 6.4]) {
+          addLocalGrilledWindow(gS, wx, fyW, hd - 1.38, 1.85, 1.32, 0, wx < 0);
+        }
+        // East brick gable stairwell windows + sunshades (eliminates blank salmon brick wall in `haji_10`!)
+        for (const ez of [-2.4, 1.2]) {
+          addLocalGrilledWindow(gS, w * 0.5 + 0.04, fyW, ez, 1.65, 1.24, Math.PI * 0.5, fyW > 9);
+          box(gS, [0.38, 0.12, 1.95], [w * 0.5 + 0.16, fyW + 0.72, ez], rawConcCorridorMat);
+        }
+      }
+      cylinder(gS, 0.045, 0.045, 12.6, [w * 0.5 + 0.10, 6.4, 3.0], bank.concrete, 6);
+      // 1-Story Projecting Corrugated Tin-Roof Shop Row with Bright RED & BLUE Rolling Steel Shutters (`08_approach_pioneer.jpg` right!)
+      box(gS, [w, 3.35, 2.2], [0, 1.68, hd - 0.85], colonialCreamMat);
+      const rbAwn = box(gS, [w + 0.6, 0.08, 2.85], [0, 3.25, hd + 0.22], bank.corrugatedTin, { uvScale: 2.0 });
+      rbAwn.rotation.x = 0.16;
+      const shutterSpecs = [
+        [-6.6, blueShutterMat], [-3.2, redShutterMat], [0.2, blueShutterMat], [3.6, redShutterMat], [7.0, tealShutterMat],
+      ];
+      for (const [sx, smat] of shutterSpecs) {
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(3.05, 2.62, 0.12), smat);
+        sh.position.set(sx, 1.46, hd + 0.24); sh.castShadow = true; sh.receiveShadow = true; gD.add(sh);
+      }
+      addSignBox(gD, bank, {
+        title: 'ইসলামী ডায়াগনস্টিক · স্মাইল ডেন্টাল ও এলপি গ্যাস', subtitle: 'সাউথ সেন্ট্রাল রোড · পাইওনিয়ার কলেজের বিপরীতে',
+        bg: '#991b1b', fg: '#ffffff', accent: '#fde047', width: 580, height: 120, align: 'center',
+      }, [-0.6, 3.85, hd - 0.15], 0, 12.2, 0.96);
+      // 3 Glossy Red Bangladeshi LPG Gas Cylinders (`বসুন্ধরা / ওমেরা এলপি গ্যাস`) stacked neatly outside the blue shutter (`08_approach_pioneer.jpg` far right!)
+      const lpgRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.34, metalness: 0.38 });
+      for (const [gx, gz] of [[-5.1, hd + 0.78], [-5.52, hd + 0.88], [-4.72, hd + 0.92]]) {
+        cylinder(gD, 0.16, 0.16, 0.56, [gx, 0.44, gz], lpgRedMat, 12);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), lpgRedMat);
+        dome.position.set(gx, 0.72, gz); gD.add(dome);
+        cylinder(gD, 0.085, 0.095, 0.11, [gx, 0.86, gz], lpgRedMat, 8);
+        cylinder(gD, 0.022, 0.022, 0.06, [gx, 0.84, gz], bank.brass, 6);
+      }
+      // Seamless brick-paver shopfront apron for `109 S Central North` red/blue shutter row (`haji_10`!)
+      box(gS, [w + 2.0, 0.16, 3.0], [0, 0.08, hd + 1.45], bank.footpath, { castShadow: false, uvScale: 1.55 });
+      addWallBaseAOStrip(gD, w + 0.2, 0.44, [0, 0.16, hd + 0.30], 0);
+      addOBB(cx, cz, w + 0.4, d + 0.5, rot, 13.4);
+    }
+
+    // (D) Open Poster-Covered Brick Wall Plot + Red-Soil Mound + 5 Woven White Sacks (`বস্তা`) + Turquoise Cosmetics Shop (`-79.2, -346.4` — `07_choice_cosmetics_t_jnc.jpg` left!)
+    {
+      const px = -79.2, pz = -346.4, rot = Math.PI + scWestAng;
+      const pG = new THREE.Group(); pG.position.set(px, 0, pz); pG.rotation.y = rot; staticG.add(pG);
+      const pD = new THREE.Group(); pD.position.set(px, 0, pz); pD.rotation.y = rot; dynamicG.add(pD);
+      // Weathered brick boundary wall plastered with Khulna tuition posters (`07_choice_cosmetics_t_jnc.jpg` left!)
+      box(pG, [8.4, 2.35, 0.32], [-2.2, 1.18, 3.6], porticoBrickMat);
+      const pPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 2.05), plotPosterMat);
+      pPlane.position.set(-2.2, 1.18, 3.79); pD.add(pPlane);
+      // Sloped mound of red-brown construction earth (`মাটির স্তূপ`) + 5 sculpted woven white sacks (`বস্তা`)!
+      // Textured Khulna brick-paver apron covering the entire plot & Red Rose Cosmetics foreground (`haji_09`!)
+      box(pG, [17.2, 0.16, 5.2], [1.4, 0.08, 6.0], bank.footpath, { castShadow: false, uvScale: 1.55 });
+      addWallBaseAOStrip(pD, 8.4, 0.42, [-2.2, 0.16, 3.78], 0);
+      // Organic multi-lobe sculpted red-soil & brick-khoa mound (`মাটি ও ইটের খোয়ার স্তূপ`) + scattered brick bats + leaning shovel (zero low-poly cone!)
+      for (const [mx, my, mz, rx, ry, rz, ryaw] of [
+        [-0.7, 0.22, 4.35, 2.35, 0.72, 1.35, 0.12],
+        [-1.3, 0.20, 4.55, 1.45, 0.56, 1.05, -0.35],
+        [0.45, 0.18, 4.48, 1.55, 0.48, 1.08, 0.42],
+        [-0.4, 0.42, 4.22, 1.28, 0.58, 0.88, 0.18],
+        [-0.85, 0.56, 4.18, 0.82, 0.44, 0.62, -0.22],
+        [1.15, 0.16, 4.68, 0.92, 0.28, 0.72, 0.65],
+        [-2.05, 0.16, 4.65, 0.88, 0.25, 0.68, -0.52],
+      ]) {
+        const lobe = new THREE.Mesh(new THREE.SphereGeometry(1.0, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), soilHeapMat);
+        lobe.scale.set(rx, ry, rz);
+        lobe.position.set(mx, my, mz);
+        lobe.rotation.y = ryaw;
+        lobe.castShadow = true; lobe.receiveShadow = true;
+        pG.add(lobe);
+      }
+      for (let bi = 0; bi < 14; bi++) {
+        const ang = (bi / 14) * Math.PI * 1.3 - 0.15;
+        const rad = 1.65 + (bi % 3) * 0.42;
+        const bat = new THREE.Mesh(new THREE.DodecahedronGeometry(0.065 + (bi % 3) * 0.02, 0), bi % 3 === 0 ? soilHeapMat : brickBatMat);
+        bat.scale.set(1.25, 0.68, 0.95);
+        bat.position.set(-0.6 + Math.cos(ang) * rad, 0.19, 4.32 + Math.sin(ang) * (rad * 0.62));
+        bat.rotation.set(bi * 0.5, bi * 1.1, bi * 0.3);
+        pG.add(bat);
+      }
+      // Classic Bangladeshi wooden-handle shovel (`বেলচা`) stuck into the mound!
+      rodBetween(pG, [0.35, 0.42, 4.42], [0.85, 1.32, 4.68], 0.022, lightWoodMat, 6);
+      box(pG, [0.24, 0.22, 0.03], [0.34, 0.44, 4.42], ironFenceMat);
+      for (let sk = 0; sk < 5; sk++) {
+        const sack = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.36, 4, 8), whiteSackMat);
+        sack.position.set(-4.2 + sk * 0.44, 0.32 + (sk % 2) * 0.03, 4.25 + (sk % 2) * 0.14);
+        sack.rotation.set(0.22, sk * 0.5, (sk - 2) * 0.08);
+        sack.castShadow = true; pG.add(sack);
+      }
+      addWallBaseAOStrip(pD, 6.4, 0.42, [4.9, 0.16, 3.96], 0);
+      // Adjacent 1-Story Turquoise-Blue Shutter Cosmetics Shop (`LUX / রেড রোজ কসমেটিক্স` — `07_choice_cosmetics_t_jnc.jpg` left mid!)
+      box(pG, [6.4, 3.45, 6.2], [4.9, 1.72, 0.8], colonialCreamMat);
+      for (const sx of [3.2, 6.5]) {
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(2.85, 2.55, 0.12), tealShutterMat);
+        sh.position.set(sx, 1.46, 3.92); sh.castShadow = true; pD.add(sh);
+      }
+      addSignBox(pD, bank, {
+        title: 'রেড রোজ কসমেটিক্স · LUX কর্নার', subtitle: 'সাউথ সেন্ট্রাল রোড · খুলনা',
+        bg: '#1e1b4b', fg: '#ffffff', accent: '#f472b6', width: 420, height: 108, align: 'center',
+      }, [4.9, 3.25, 4.02], 0, 6.2, 0.82);
+      addOBB(px, pz, 14.5, 6.5, rot, 3.8);
+    }
+
+    // (E) REAL 1:1 `109 S Central Rd` SOUTH SIDE (`সফল মিষ্টান্ন ঘর ও আয়েশা গ্যালারী` + Open Live Sweet Counter `[E]` + Cream-Gold Shutters + `ENGLISH ACADEMY` — `08_approach_pioneer.jpg`!)
+    {
+      const cx = -98.0, cz = -352.0, rot = Math.PI + scWestAng;
+      const sG = new THREE.Group(); sG.position.set(cx, 0, cz); sG.rotation.y = rot; staticG.add(sG);
+      const sD = new THREE.Group(); sD.position.set(cx, 0, cz); sD.rotation.y = rot; dynamicG.add(sD);
+      const w = 19.8, d = 8.8, hd = d * 0.5;
+      const sofolW = (lx, lz) => ({
+        x: cx + lx * Math.cos(rot) + lz * Math.sin(rot),
+        z: cz - lx * Math.sin(rot) + lz * Math.cos(rot),
+      });
+      // 1-Story Weathered Concrete Shop Row front + Recessed 2-Story Residential Rear behind (`08_approach_pioneer.jpg` left!)
+      box(sG, [w, 3.75, d], [0, 1.88, 0], colonialCreamMat);
+      box(sG, [w + 0.35, 0.42, d + 0.35], [0, 3.92, 0], rawConcCorridorMat);
+      box(sG, [15.5, 6.8, 5.8], [-1.0, 3.4, -1.6], rawConcCorridorMat);
+      // East bay (`সফল মিষ্টান্ন ঘর`): Live glowing Bangladeshi sweet-shop counter + warm PointLight + bunting + brass mishti trays + HD Bangladeshi shopkeeper + `[E]` service!
+      const sweetBack = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.55), pastryCafeMat);
+      sweetBack.position.set(-5.0, 1.48, hd + 0.04); sD.add(sweetBack);
+      box(sD, [2.1, 0.06, 0.09], [-5.0, 2.66, hd + 0.62], bank.lampGlow, { castShadow: false });
+      const sofolLight = new THREE.PointLight(0xffe8b5, 1.35, 7.0, 1.8);
+      sofolLight.position.set(-5.0, 2.42, hd + 0.80); sD.add(sofolLight);
+      addWarmLightSpill(sD, -5.0, 0.16, hd + 1.55, 5.4, 3.0, 0, 0.15, 0.58);
+      addShopBunting(sD, [-7.4, 2.86, hd + 0.36], [-2.4, 2.86, hd + 0.36], 0.18, 9);
+      addSpinningFan(-5.0, 2.72, hd + 0.75, sD);
+      box(sG, [4.5, 0.92, 0.62], [-5.0, 0.62, hd + 0.56], teakWoodMat);
+      box(sG, [4.56, 0.05, 0.68], [-5.0, 1.09, hd + 0.56], bank.stainlessChrome);
+      // 3 glowing glass-covered brass mishti trays (`রসগোল্লা · সন্দেশ · দই`) on the counter
+      for (const [tx, mCol] of [[-6.2, 0xfef3c7], [-5.0, 0xf59e0b], [-3.8, 0xfde68a]]) {
+        box(sG, [0.85, 0.06, 0.46], [tx, 1.15, hd + 0.58], bank.brass);
+        for (let mi = 0; mi < 6; mi++) {
+          const ms = new THREE.Mesh(new THREE.SphereGeometry(0.045, 7, 5), new THREE.MeshStandardMaterial({ color: mCol, roughness: 0.35 }));
+          ms.position.set(tx - 0.24 + (mi % 3) * 0.24, 1.22, hd + 0.48 + Math.floor(mi / 3) * 0.20);
+          sD.add(ms);
+        }
+        box(sD, [0.90, 0.36, 0.50], [tx, 1.32, hd + 0.58], bank.glassClearTint, { castShadow: false });
+      }
+      {
+        const kp = sofolW(-5.0, hd + 0.16);
+        spawnRealisticHumanGLB({
+          url: './assets/player-bangladeshi.glb?v=v8clean',
+          x: kp.x, y: 0.16, z: kp.z, rotY: rot, targetH: 1.72, clipName: 'Idle', timeOffset: 1.2,
+        });
+        const sp = sofolW(-5.0, hd + 1.65);
+        registerServiceStation({
+          id: 'sofol_mishtanna', x: sp.x, z: sp.z, y: 0.16, radius: 3.2,
+          items: [
+            {
+              label: 'গরম রসগোল্লা (২ পিস · ৳৩০)',
+              price: 30, heal: 22, variant: 'butter_bun',
+              prompt: '[E] সফল মিষ্টান্ন ঘর থেকে গরম রসগোল্লা খান (৳৩০ · +22 HP)  [K] আইটেম বদলান',
+              toast: '🍮 সফল মিষ্টান্ন ঘরের টাটকা গরম রসগোল্লা খেলেন (+22 HP)!',
+            },
+            {
+              label: 'খাঁটি বগুড়ার মিষ্টি দই কাপ (৳৫০)',
+              price: 50, heal: 30, variant: 'malta_tea',
+              prompt: '[E] বগুড়ার মিষ্টি দই খান (৳৫০ · +30 HP)  [K] আইটেম বদলান',
+              toast: '🍨 ঠাণ্ডা বগুড়ার দইয়ে মনটা জুড়িয়ে গেলো (+30 HP)!',
+            },
+            {
+              label: 'স্পেশাল মালাই সন্দেশ ও নিমকি (৳৪০)',
+              price: 40, heal: 26, variant: 'singara_tea',
+              prompt: '[E] স্পেশাল সন্দেশ ও নিমকি খান (৳৪০ · +26 HP)  [K] আইটেম বদলান',
+              toast: '🍬 খাঁটি দুধের সন্দেশ ও মচমচে নিমকি নিলেন (+26 HP)!',
+            },
+          ],
+        });
+      }
+      // Warm Cream-Gold Corrugated Rolling Steel Shutters on `আয়েশা গ্যালারী` & `ENGLISH ACADEMY` bays (`08_approach_pioneer.jpg`!)
+      for (const sx of [-0.6, 2.8, 6.4]) {
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(3.05, 2.65, 0.12), goldShutterMat);
+        sh.position.set(sx, 1.48, hd + 0.04); sh.castShadow = true; sh.receiveShadow = true; sD.add(sh);
+      }
+      // Authentic Dual Yellow-Blue `সফল মিষ্টান্ন ঘর` + Purple-Gold `আয়েশা গ্যালারী (Ayesha Gallery)` Fascia!
+      const sofolSign = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.18, 0.16), sofolFasciaMat);
+      sofolSign.position.set(-1.4, 3.45, hd + 0.18); sofolSign.castShadow = true; sD.add(sofolSign);
+      addSignBox(sD, bank, {
+        title: 'ENGLISH ACADEMY, KHULNA', subtitle: 'SSC · HSC · IELTS · ১০৯ সাউথ সেন্ট্রাল রোড',
+        bg: '#1e3a8a', fg: '#ffffff', accent: '#fde047', width: 420, height: 112, align: 'center',
+      }, [6.8, 3.42, hd + 0.18], 0, 5.4, 0.92);
+      // Continuous Khulna interlocking brick-paver apron running outside `সফল মিষ্টান্ন ঘর`, `আয়েশা গ্যালারী`, `ENGLISH ACADEMY` all the way to Pioneer East Wall (`haji_10`!)
+      box(sG, [w + 15.8, 0.16, 4.8], [6.6, 0.08, hd + 2.35], bank.footpath, { castShadow: false, uvScale: 1.55 });
+      addWallBaseAOStrip(sD, w + 0.2, 0.44, [0, 0.16, hd + 0.10], 0);
+      addOBB(cx, cz, w + 0.4, d + 0.5, rot, 7.2);
+    }
+    // Note: Choco Park umbrella fruit van (`-52.2, -349.65`) & Sofol Mishtanna leafy vegetable van (`-96.4, -361.4`)
+    // are now real 3D `bangladeshi_cargo_van.glb` models loaded with sculpted organic produce in section 6c!
+  }
+
+  const streetRowBuildings = [
+    // Babu Khan Rd West Side opposite Azam Khan Commerce College! (Exact OSM Shandhani Clinic @ -198.5, -455.4)
+    { cx: -196.0, cz: -454.5, rotY: Math.PI * 0.5 + 0.08, w: 21.0, d: 10.2, floors: 4, wall: bank.crispWhite, acc: bank.acpBlue, seed: 827,
+      bays: [
+        { kind: 'glass', interiorKind: 'diagnostic', title: 'সন্ধানী ক্লিনিক ও ডায়াগনস্টিক সেন্টার', sub: 'SHANDHANI CLINIC · BABU KHAN ROAD, KHULNA', bg: '#0c4a6e', emblem: 'medcross' },
+        { kind: 'glass', interiorKind: 'pharm', title: 'সন্ধানী ২৪ ঘণ্টা মডেল ফার্মেসী', sub: 'MEDICINE · DIGITAL X-RAY · ECG', bg: '#065f46', emblem: 'medcross' },
+      ],
+      rooftopBillboard: { w: 14.0, h: 5.2, variant: 0 } },
+    { cx: -192.0, cz: -486.0, rotY: Math.PI * 0.5 + 0.08, w: 18.5, d: 10.0, floors: 3, wall: colonialCreamMat, acc: bank.acpOrange, seed: 831,
+      bays: [
+        { kind: 'glass', interiorKind: 'rice_hotel', title: 'ছাত্রবন্ধু ভাতের হোটেল ও বিরিয়ানি', sub: 'বাবু খান রোড · কমার্স কলেজের বিপরীতে', bg: '#7c2d12' },
+        { kind: 'glass', interiorKind: 'dept_store', title: 'বাগমারি অফসেট প্রেস ও বাইন্ডিং', sub: 'THESIS BINDING · LASER PRINT', bg: '#1e3a8a' },
+      ] },
+    // Babu Khan Rd South Leg (South of Char Rasta More)
+    { cx: -199.0, cz: -336.0, rotY: Math.PI * 0.5 + 0.05, w: 18.0, d: 9.6, floors: 3, wall: colonialCreamMat, acc: bank.acpEmerald, seed: 833,
+      bays: [
+        { kind: 'glass', interiorKind: 'dept_store', title: 'বাবু খান রোড জেনারেল স্টোর ও টেইলার্স', sub: 'BABU KHAN RD SOUTH · KHULNA', bg: '#064e3b' },
+        { kind: 'shutter', title: 'খুলনা পেপার ও স্টেশনারি ডিপো', sub: 'WHOLESALE PAPER', bg: '#1e293b' },
+      ] },
+    // Far South Babu Khan Rd Urban Horizon Continuity (West & East sides closing bare green terrain in `junction_06` & `junction_08`!)
+    { cx: -201.5, cz: -311.0, rotY: Math.PI * 0.5 + 0.08, w: 19.5, d: 9.6, floors: 4, wall: bank.garibSandWall, acc: bank.acpBlue, seed: 861,
+      bays: [
+        { kind: 'glass', interiorKind: 'sweets', title: 'বিক্রমপুর মিষ্টান্ন ও কনফেকশনারী', sub: 'BABU KHAN RD SOUTH · KHULNA', bg: '#7c2d12' },
+        { kind: 'glass', interiorKind: 'elec', title: 'খুলনা আইটি ও প্রিন্টিং প্রেস', sub: 'OFFSET PRINT · DIGITAL SIGN', bg: '#1e3a8a' },
+      ] },
+    { cx: -171.5, cz: -308.0, rotY: -Math.PI * 0.5 + 0.08, w: 19.5, d: 9.6, floors: 4, wall: bank.crispWhite, acc: bank.acpMaroon, seed: 863,
+      bays: [
+        { kind: 'glass', interiorKind: 'pharm', title: 'আম্বিয়া ফার্মেসী ও কেয়ার সেন্টার', sub: '24H MEDICINE · BABU KHAN RD', bg: '#065f46', emblem: 'medcross' },
+        { kind: 'glass', interiorKind: 'dept_store', title: 'খান বাহাদুর সুপার মার্কেট', sub: 'GROCERY · COSMETICS · GIFT', bg: '#7f1d1d' },
+      ] },
+    // Far West South Central Rd Horizon (South & North sides past SW Brick House & NW Shishu Paribar — closes bare horizon in `junction_03` & `junction_06`!)
+    { cx: -222.5, cz: -375.5, rotY: Math.PI, w: 19.5, d: 9.6, floors: 4, wall: colonialCreamMat, acc: bank.acpBlue, seed: 865,
+      bays: [
+        { kind: 'glass', interiorKind: 'dept_store', title: 'করোনেশন স্কুল মোড় সুপার মার্কেট', sub: 'SOUTH CENTRAL RD WEST · KHULNA', bg: '#1e3a8a' },
+        { kind: 'glass', interiorKind: 'diagnostic', title: 'খুলনা ফার্মা ও ডায়াগনস্টিক', sub: 'PATHOLOGY · DIGITAL X-RAY', bg: '#0c4a6e', emblem: 'medcross' },
+      ] },
+    { cx: -234.0, cz: -401.0, rotY: 0, w: 19.0, d: 9.8, floors: 4, wall: bank.modernWhite, acc: bank.acpOrange, seed: 867,
+      bays: [
+        { kind: 'glass', interiorKind: 'dept_store', title: 'পশ্চিম সাউথ সেন্ট্রাল প্লাজা', sub: 'TEXTILE · TAILORS · FOOTWEAR', bg: '#9a3412' },
+        { kind: 'shutter', title: 'নূরজাহান বস্ত্র বিতান ও ফ্যাশন', sub: 'SAREE · THREE-PIECE · PANJABI', bg: '#1e293b' },
+      ] },
+    // Far North Babu Khan Rd × Upper Jessore Rd Urban Horizon (closes bare green skyline straight ahead in `junction_04` & `junction_07`!)
+    { cx: -188.0, cz: -508.5, rotY: Math.PI * 0.5 + 0.08, w: 18.0, d: 9.6, floors: 4, wall: bank.garibSandWall, acc: bank.acpEmerald, seed: 869,
+      bays: [
+        { kind: 'glass', interiorKind: 'elec', title: 'খুলনা কম্পিউটার সিটি ও ল্যাপটপ জোন', sub: 'BABU KHAN RD NORTH · UPPER JESSORE', bg: '#0f172a' },
+        { kind: 'glass', interiorKind: 'dept_store', title: 'আপার যশোর রোড কমার্শিয়াল কমপ্লেক্স', sub: 'BOOKS · STATIONERY · OFFICE', bg: '#064e3b' },
+      ] },
+    { cx: -164.0, cz: -526.5, rotY: 0, w: 26.0, d: 9.8, floors: 5, wall: bank.crispWhite, acc: bank.acpBlue, seed: 871,
+      bays: [
+        { kind: 'glass', interiorKind: 'atm', title: 'ডাকবাংলা – আপার যশোর প্লাজা', sub: 'UPPER JESSORE ROAD · KHULNA CITY', bg: '#1e3a8a', emblem: 'dbbl' },
+        { kind: 'glass', interiorKind: 'dept_store', title: 'সোনালী কর্পোরেট চেম্বার ও সুপার মার্ট', sub: 'COMMERCIAL TOWER · UPPER JESSORE', bg: '#0c4a6e' },
+      ],
+      rooftopBillboard: { w: 15.0, h: 5.2, variant: 1 } },
+    // Haji Mohsin Rd North East & West Row Buildings (harmonious 3–4 stories with full 360° windows!)
+    { cx: 14.5, cz: -384.0, rotY: -Math.PI * 0.5, w: 18.0, d: 9.6, floors: 4, wall: colonialCreamMat, acc: bank.acpMaroon, seed: 835,
+      bays: [
+        { kind: 'glass', interiorKind: 'dept_store', title: 'হাজী মহসিন সুপার শপ ও গ্রোসারি', sub: 'HAJI MOHSIN RD NORTH', bg: '#7f1d1d' },
+        { kind: 'shutter', title: 'খুলনা ইলেকট্রিক ও সোলার সিস্টেম', sub: 'IPS · BATTERY · WIRE', bg: '#1e293b' },
+      ] },
+    { cx: 13.5, cz: -434.0, rotY: -Math.PI * 0.5, w: 18.0, d: 9.6, floors: 3, wall: bank.modernWhite, acc: bank.acpEmerald, seed: 839,
+      bays: [
+        { kind: 'glass', interiorKind: 'malta_tea', title: 'মহসিন মোড় কফি ও স্ন্যাক্স কর্নার', sub: 'HAJI MOHSIN NORTH', bg: '#064e3b' },
+        { kind: 'glass', interiorKind: 'pharm', title: 'নূরজাহান ফার্মেসী ও মেডিকেল হল', sub: '24H MEDICINE', bg: '#0f766e' },
+      ] },
+    { cx: 13.5, cz: -468.0, rotY: -Math.PI * 0.5, w: 17.0, d: 9.6, floors: 4, wall: bank.garibSandWall, acc: bank.acpBlue, seed: 843,
+      bays: [
+        { kind: 'glass', interiorKind: 'atm', title: 'ডাচ-বাংলা ব্যাংক ফাস্ট ট্র্যাক', sub: 'UPPER JESSORE LINK', bg: '#1e3a8a', emblem: 'dbbl' },
+        { kind: 'glass', interiorKind: 'sweets', title: 'যশোর রোড সুইটস ও বেকারী', sub: 'FRESH MISHTI · CAKE', bg: '#7c2d12' },
+      ] },
+    { cx: -21.0, cz: -388.0, rotY: Math.PI * 0.5, w: 17.5, d: 9.6, floors: 3, wall: bank.crispWhite, acc: bank.acpRed, seed: 847,
+      bays: [
+        { kind: 'glass', interiorKind: 'kabab', title: 'চাঁদনী হোটেল ও কাবাব কর্নার', sub: 'HAJI MOHSIN RD WEST', bg: '#991b1b' },
+        { kind: 'shutter', title: 'বিজয় টেইলার্স ও ফ্যাব্রিক্স', sub: 'BLAZER · SHIRT', bg: '#1e293b' },
+      ] },
+    { cx: -22.5, cz: -442.0, rotY: Math.PI * 0.5, w: 19.0, d: 9.8, floors: 3, wall: colonialCreamMat, acc: bank.acpBlue, seed: 851,
+      bays: [
+        { kind: 'glass', interiorKind: 'dept_store', title: 'কমার্স কলেজ পূর্বাঞ্চল বুক সেন্টার', sub: 'ALL ACADEMIC TEXTBOOKS', bg: '#1e3a8a' },
+        { kind: 'glass', interiorKind: 'elec', title: 'নিউ টেক আইটি ও কম্পিউটার ল্যাব', sub: 'MS OFFICE · WEB TRAINING', bg: '#0f172a' },
+      ] },
+    { cx: -31.5, cz: -474.0, rotY: Math.PI * 0.5, w: 17.5, d: 9.6, floors: 3, wall: bank.modernWhite, acc: bank.acpEmerald, seed: 855,
+      bays: [
+        { kind: 'glass', interiorKind: 'diagnostic', title: 'খুলনা ডায়াগনস্টিক ও ডেন্টাল কেয়ার', sub: 'UPPER JESSORE CORRIDOR', bg: '#064e3b', emblem: 'medcross' },
+        { kind: 'glass', interiorKind: 'rice_hotel', title: 'আপার যশোর ফুড কোর্ট', sub: 'BREAKFAST · LUNCH · DINNER', bg: '#7c2d12' },
+      ] },
+    // North Terminus of Haji Mohasin Rd onto Upper Jessore Rd / Circuit House More (`haji_04` dead-center vista!)
+    { cx: -6.5, cz: -522.5, rotY: 0.14, w: 23.0, d: 9.6, floors: 4, wall: bank.crispWhite, acc: bank.acpBlue, seed: 877,
+      bays: [
+        { kind: 'glass', interiorKind: 'atm', title: 'সার্কিট হাউস মোড় কর্পোরেট প্লাজা', sub: 'UPPER JESSORE RD × HAJI MOHASIN RD', bg: '#0c4a6e', emblem: 'dbbl' },
+        { kind: 'glass', interiorKind: 'sweets', title: 'খুলনা মিষ্টান্ন ভাণ্ডার ও বেকারী', sub: 'NEAR CIRCUIT HOUSE MAIDAN', bg: '#7c2d12' },
+      ],
+      rooftopBillboard: { w: 13.5, h: 4.8, variant: 0 } },
+  ];
+
+  for (const b of streetRowBuildings) {
+    buildSatrastaMultiBayBuilding(staticG, dynamicG, bank, addOBB, addWalkableSlab, {
+      cx: b.cx, cz: b.cz, rotY: b.rotY, w: b.w, d: b.d, floors: b.floors,
+      wallMat: b.wall, accentMat: b.acc, bays: b.bays,
+      rooftopBillboard: b.rooftopBillboard || null, seed: b.seed,
+      customBuild: addCommercialSideAndBackDetail,
+    });
+  }
+
+  addSidewalkStandee(staticG, dynamicG, bank, {
+    x: -172.2, z: -405.2, yaw: -Math.PI * 0.5 + 0.08, title: 'বই ও ফটোকপি', sub: 'অনিয়া বুক সেন্টার!',
+    bgTop: '#dbeafe', bgBot: '#93c5fd', fg: '#1e3a8a',
+    photoRel: 'assets/commerce_college/textures/book_depot_interior.webp',
+  });
+  addSidewalkStandee(staticG, dynamicG, bank, {
+    x: -91.8, z: -484.6, yaw: 0, title: 'সিঙ্গারা-সমুচা', sub: 'মাত্র ১০ টাকা!',
+    bgTop: '#dcfce7', bgBot: '#86efac', fg: '#064e3b',
+    photoRel: 'assets/commerce_college/textures/canteen_counter.webp',
+  });
+
+  // Outdoor Bookstore Textbook Display Rack outside `অনিয়া বুক সেন্টার`, Bistro Umbrella Table outside `Chef De Dolce` & Fallen Tropical Petals at Babu Khan More!
+  {
+    // 1. Slanted Teakwood BCS/Honours Textbook Display Rack outside `অনিয়া বুক সেন্টার` (`junction_05`, `junction_07`)
+    const rkG = new THREE.Group();
+    rkG.position.set(-171.3, 0.16, -405.8);
+    rkG.rotation.y = -Math.PI * 0.5 + 0.08;
+    box(rkG, [1.28, 1.18, 0.42], [0, 0.59, 0], teakWoodMat);
+    const bkCols = [bank.acpBlue, bank.acpRed, bank.acpYellow, bank.acpEmerald];
+    for (let r = 0; r < 3; r++) {
+      box(rkG, [1.20, 0.04, 0.36], [0, 0.28 + r * 0.34, 0.04], lightWoodMat);
+      for (let b = 0; b < 5; b++) {
+        box(rkG, [0.19, 0.24, 0.05], [-0.46 + b * 0.23, 0.41 + r * 0.34, 0.16], bkCols[(r + b) % bkCols.length]).rotation.x = -0.20;
+      }
+    }
+    staticG.add(rkG);
+
+    // 2. Burgundy-and-Cream Outdoor Café Patio Umbrella + Marble Bistro Table + Coffee Cups outside `Chef De Dolce` (`junction_06`)
+    const cfG = new THREE.Group();
+    cfG.position.set(-190.7, 0.16, -356.2);
+    cylinder(cfG, 0.48, 0.48, 0.05, [0, 0.74, 0], bank.marbleWhite, 14);
+    cylinder(cfG, 0.05, 0.18, 0.72, [0, 0.36, 0], bank.stainlessChrome, 8);
+    cylinder(cfG, 0.026, 0.026, 2.25, [0, 1.12, 0], bank.stainlessChrome, 6);
+    const cfUmb = new THREE.Mesh(new THREE.ConeGeometry(1.18, 0.42, 10), bank.acpMaroon);
+    cfUmb.position.set(0, 2.28, 0); cfG.add(cfUmb);
+    const cfTrim = new THREE.Mesh(new THREE.ConeGeometry(1.20, 0.12, 10), colonialCreamMat);
+    cfTrim.position.set(0, 2.11, 0); cfG.add(cfTrim);
+    for (const cxC of [-0.18, 0.18]) {
+      cylinder(cfG, 0.042, 0.032, 0.08, [cxC, 0.80, 0.06], bank.crispWhite, 8);
+    }
+    staticG.add(cfG);
+    addCircle(-190.7, -356.2, 0.56, 2.4);
+
+    // 3. Natural Fallen Crimson Krishnachura Petals & Golden Bakul Leaves on SE Pioneer & NW Shishu Paribar brick aprons (`junction_04`, `junction_08`)
+    const jPetMat = new THREE.MeshStandardMaterial({ color: 0xd94520, roughness: 0.82, side: THREE.DoubleSide });
+    const jLeafMat = new THREE.MeshStandardMaterial({ color: 0xb48234, roughness: 0.88, side: THREE.DoubleSide });
+    const jPetGeo = new THREE.CircleGeometry(0.038, 6);
+    jPetGeo.rotateX(-Math.PI * 0.5);
+    jPetGeo.scale(1.4, 1, 0.65);
+    const rndJ = seeded(40988);
+    for (const [cxP, czP] of [[-172.6, -378.8], [-188.6, -396.4]]) {
+      for (let k = 0; k < 22; k++) {
+        const ang = rndJ() * Math.PI * 2;
+        const rad = 0.4 + rndJ() * 2.4;
+        const pM = new THREE.Mesh(jPetGeo, k % 3 === 0 ? jLeafMat : jPetMat);
+        pM.position.set(cxP + Math.cos(ang) * rad, 0.168, czP + Math.sin(ang) * rad);
+        pM.rotation.y = rndJ() * Math.PI * 2;
+        staticG.add(pM);
+      }
+    }
+  }
+
+  // Merge all static corridor & collegiate campus geometry in one shot for locked 60+ FPS!
+  mergeStaticMeshes(staticG);
+
+  // ============================================================================
+  // 6) ASYNC REAL 3D .GLB ENHANCEMENTS (3D GRASS CLUMPS, KRISHNACHURA TREES, RICKSHAWS, CNGS & BIKES)
+  // ============================================================================
+  // (`glbLoader` hoisted above for early rigged human NPC loading!)
+
+  // 6a. GPU-Instanced 3D Lush Grass Clumps across Commerce College & Pioneer College Gardens!
+  glbLoader.load('./assets/alia_grass_clumps.glb', (gltf) => {
+    const templates = [];
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse((ch) => {
+      if (!ch.isMesh || !ch.geometry) return;
+      const geom = ch.geometry.clone();
+      geom.computeBoundingBox();
+      const bb = geom.boundingBox;
+      if (bb) geom.translate(-(bb.min.x + bb.max.x) * 0.5, -bb.min.y, -(bb.min.z + bb.max.z) * 0.5);
+      const sm = Array.isArray(ch.material) ? ch.material[0] : ch.material;
+      const mat = new THREE.MeshStandardMaterial({
+        map: sm?.map || null,
+        color: sm?.map ? 0xffffff : 0x3f7d24,
+        roughness: 0.85,
+        side: THREE.DoubleSide,
+      });
+      templates.push({ geom, mat });
+    });
+    if (!templates.length) return;
+    const rnd = seeded(195307);
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    const perClump = 110;
+    for (const { geom, mat } of templates) {
+      const inst = new THREE.InstancedMesh(geom, mat, perClump);
+      for (let i = 0; i < perClump; i++) {
+        // 75% on Commerce College green field, 25% on Pioneer College South garden
+        let gx, gz;
+        if (i < perClump * 0.75) {
+          gx = -158.0 + rnd() * 64.0;
+          gz = i % 2 === 0 ? (-499.0 + rnd() * 34.0) : (-448.0 + rnd() * 20.0);
+          if (Math.abs(gx - (-118.0)) < 4.5) gx -= 8.0;
+        } else {
+          // Pioneer College green lawns ONLY (front-left scalloped garden + rear central rectangular green lawn!)
+          const pCosG = Math.cos(2.9226), pSinG = Math.sin(2.9226);
+          const inRearLawn = i % 3 !== 0;
+          const lxG = inRearLawn ? (-15.5 + rnd() * 19.0) : (-10.2 + rnd() * 7.2);
+          const lzG = inRearLawn ? (-37.0 + rnd() * 16.5) : (0.5 + rnd() * 13.0);
+          gx = -142.0 + lxG * pCosG + lzG * pSinG;
+          gz = -355.5 - lxG * pSinG + lzG * pCosG;
+        }
+        dummy.position.set(gx, 0.14, gz);
+        dummy.rotation.set(0, rnd() * Math.PI * 2, 0);
+        dummy.scale.set(1.55 + rnd() * 0.75, 0.085 + rnd() * 0.045, 1.55 + rnd() * 0.75);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+        col.setHSL(0.27 + (rnd() - 0.5) * 0.04, 0.28 + rnd() * 0.14, 0.76 + rnd() * 0.18);
+        inst.setColorAt(i, col);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      dynamicG.add(inst);
+    }
+  });
+
+  // 6b. Real Blooming 3D Krishnachura Trees (`krishnachura_tree.glb`) on Commerce & Pioneer Campuses!
+  glbLoader.load('./assets/krishnachura_tree.glb', (gltf) => {
+    const tpl = gltf.scene;
+    tpl.updateMatrixWorld(true);
+    const b3 = new THREE.Box3().setFromObject(tpl);
+    const sz = new THREE.Vector3();
+    b3.getSize(sz);
+    tpl.traverse((ch) => {
+      if (!ch.isMesh) return;
+      ch.castShadow = false;
+      ch.receiveShadow = true;
+      const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+      for (const mt of mats) {
+        if (!mt) continue;
+        if (mt.transparent || mt.alphaMap || ch.name.includes('Foliage') || (mt.name && mt.name.includes('Canopy'))) {
+          mt.transparent = false;
+          mt.alphaTest = 0.32;
+          mt.side = THREE.DoubleSide;
+          mt.depthWrite = true;
+        }
+        mt.roughness = 0.72;
+        mt.needsUpdate = true;
+      }
+    });
+    mergeStaticMeshes(tpl);
+    const baseH = Math.max(0.1, sz.y);
+    for (const [kx, kz, th, ry] of [
+      [-150.5, -464.5, 8.6, 0.4],  // Inside Commerce College Gate Left
+      [-103.5, -478.0, 8.8, 2.1],  // Commerce College Field East
+      [-148.2, -370.8, 9.8, 1.3],  // Pioneer Women's College Right/West Canopy above Gate & SMC Shed (`step_30.png`)
+      [-142.5, -390.8, 8.4, 2.5],  // Opposite North-side Jali Compound Spreading Tree (`step_34.png`)
+      [-10.2, -371.5, 8.8, 0.9],   // Haji Mohasin Rd North West blooming Krishnachura behind Tanha 3F building (`haji_04`!)
+      [8.8, -284.0, 9.2, 1.8],     // Haji Mohasin Rd South East overarching crimson canopy (`haji_03`!)
+      [-9.2, -276.0, 9.0, 0.5],    // Haji Mohasin Rd South West overarching crimson canopy (`haji_03`!)
+      [-205.5, -404.0, 8.8, 2.2],  // NW Shishu Paribar West-courtyard blooming Krishnachura framing Heritage Pediment without blocking it (`junction_03`)!
+    ]) {
+      const tr = tpl.clone(true);
+      const s = th / baseH;
+      tr.scale.setScalar(s);
+      tr.rotation.y = ry;
+      tr.position.set(kx, 0.14 - b3.min.y * s, kz);
+      dynamicG.add(tr);
+      addCircle(kx, kz, 0.42, th);
+    }
+  });
+
+  // 6c. Helper to place real 3D Parked Rickshaws, CNGs, Motorcycles & Student Bicycles!
+  function placeParkedVehicleGLB(url, targetLen, placements) {
+    glbLoader.load(url, (gltf) => {
+      const tpl = gltf.scene;
+      tpl.updateMatrixWorld(true);
+      const b3 = new THREE.Box3().setFromObject(tpl);
+      const sz = new THREE.Vector3();
+      b3.getSize(sz);
+      const maxHoriz = Math.max(sz.x, sz.z, 0.01);
+      const s = targetLen / maxHoriz;
+      tpl.traverse((ch) => {
+        if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; }
+      });
+      mergeStaticMeshes(tpl);
+      for (const [vx, vy, vz, ry, rCol] of placements) {
+        const inst = tpl.clone(true);
+        inst.scale.setScalar(s);
+        inst.rotation.y = ry;
+        inst.updateMatrixWorld(true);
+        const sb = new THREE.Box3().setFromObject(inst);
+        const sc = new THREE.Vector3();
+        sb.getCenter(sc);
+        inst.position.set(vx - sc.x, vy - sb.min.y, vz - sc.z);
+        dynamicG.add(inst);
+        // Crisp dark AO ground contact shadow beneath every parked 3D vehicle!
+        const sh = new THREE.Mesh(_contactShadowGeo, _contactShadowMat);
+        sh.scale.set(Math.max(1.1, targetLen * 0.55), 1, Math.max(1.2, targetLen * 1.02));
+        sh.rotation.y = ry;
+        sh.position.set(vx, vy + 0.015, vz);
+        dynamicG.add(sh);
+        if (rCol > 0) addCircle(vx, vz, rCol, 2.2);
+      }
+    });
+  }
+
+  // Real 3D Photorealistic Bangladeshi Pedal Cargo Vans (`bangladeshi_cargo_van.glb`) with Rich Organic Flatbed Produce & Umbrellas!
+  glbLoader.load('./assets/bangladeshi_cargo_van.glb', (gltf) => {
+    const tpl = gltf.scene;
+    tpl.updateMatrixWorld(true);
+    const b3 = new THREE.Box3().setFromObject(tpl);
+    const sz = new THREE.Vector3();
+    b3.getSize(sz);
+    const s = 2.40 / Math.max(sz.x, sz.z, 0.01);
+    tpl.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; } });
+    mergeStaticMeshes(tpl);
+
+    const bskMat = new THREE.MeshStandardMaterial({ color: 0xa1804e, roughness: 0.88 });
+    const bskRimMat = new THREE.MeshStandardMaterial({ color: 0x6b4f2a, roughness: 0.90 });
+    const sackBurlapMat = new THREE.MeshStandardMaterial({ color: 0xc4a77d, roughness: 0.94 });
+    const leafDarkMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.78, side: THREE.DoubleSide });
+    const leafBrightMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.74, side: THREE.DoubleSide });
+    const leafStemMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.76, side: THREE.DoubleSide });
+    const melonMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.42 });
+    const tomatoMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.38 });
+    const mangoMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.44 });
+    const guavaMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.48 });
+    const brinjalMat = new THREE.MeshStandardMaterial({ color: 0x581c87, roughness: 0.36 });
+
+    const addWovenBasket = (parentG, bx, by, bz, r = 0.24, h = 0.18, fillCols = [mangoMat]) => {
+      cylinder(parentG, r, r * 0.72, h, [bx, by + h * 0.5, bz], bskMat, 12);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.018, 6, 14), bskRimMat);
+      rim.rotation.x = Math.PI * 0.5; rim.position.set(bx, by + h, bz); parentG.add(rim);
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const rr = i === 8 ? 0.0 : r * 0.52;
+        const fr = new THREE.Mesh(new THREE.SphereGeometry(0.044, 7, 5), fillCols[i % fillCols.length]);
+        fr.scale.set(1.15, 0.92, 1.0);
+        fr.position.set(bx + Math.cos(a) * rr, by + h + (i === 8 ? 0.05 : 0.015), bz + Math.sin(a) * rr);
+        parentG.add(fr);
+      }
+    };
+
+    const addVendorUmbrella = (parentG, ux, uy, uz) => {
+      cylinder(parentG, 0.024, 0.024, 1.95, [ux, uy + 0.95, uz], bank.stainlessChrome, 6);
+      const u1 = new THREE.Mesh(new THREE.ConeGeometry(1.12, 0.40, 10), bank.acpRed);
+      u1.position.set(ux, uy + 1.92, uz); parentG.add(u1);
+      const u2 = new THREE.Mesh(new THREE.ConeGeometry(1.14, 0.14, 10), bank.acpBlue);
+      u2.position.set(ux, uy + 1.76, uz); parentG.add(u2);
+      rodBetween(parentG, [ux, uy + 1.28, uz], [ux + 0.28, uy + 1.28, uz + 0.14], 0.012, bank.brass, 4);
+      cylinder(parentG, 0.10, 0.075, 0.025, [ux + 0.26, uy + 1.02, uz + 0.12], bank.brass, 8);
+    };
+
+    const coconutGreenMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.44 });
+    const coconutLightMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.48 });
+
+    for (const [vx, vy, vz, ry, cargo] of [
+      [-5.4, 0.02, -321.5, 0.08, 'sacks'],                       // SW Haji Mohasin Rd curb (`02_sw_building.jpg`)
+      [19.6, 0.02, -326.8, -0.289 - Math.PI * 0.5, 'se_melon'],  // SE South Central East (`05_se_east_altapole.jpg`)
+      [-52.2, 0.02, -349.65, -0.275 + Math.PI * 0.5, 'fruit'],   // Opposite Choco Park (`06_choco_park_west.jpg`)
+      [-96.4, 0.02, -361.4, -0.275 + Math.PI * 0.5, 'veg'],      // Outside Sofol Mishtanna (`08_approach_pioneer.jpg`)
+      [-177.5, 0.02, -371.2, 0.05, 'coconut'],                   // SE Babu Khan More Pioneer curb green-coconut & fruit van (`junction_08`!)
+    ]) {
+      const wrap = new THREE.Group();
+      wrap.position.set(vx, vy, vz);
+      wrap.rotation.y = ry;
+      dynamicG.add(wrap);
+
+      const inst = tpl.clone(true);
+      inst.scale.setScalar(s);
+      inst.updateMatrixWorld(true);
+      const sb = new THREE.Box3().setFromObject(inst);
+      const sc = new THREE.Vector3();
+      sb.getCenter(sc);
+      inst.position.set(-sc.x, -sb.min.y, -sc.z);
+      wrap.add(inst);
+
+      const deckY = 0.74;
+      const deckZ = -0.36;
+      if (cargo === 'sacks') {
+        for (let k = 0; k < 4; k++) {
+          const sk = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.42, 4, 8), sackBurlapMat);
+          sk.rotation.z = Math.PI * 0.5;
+          sk.rotation.y = (k % 2) * 0.15;
+          sk.position.set((k % 2 - 0.5) * 0.32, deckY + 0.14 + Math.floor(k / 2) * 0.22, deckZ + (k - 1.5) * 0.12);
+          wrap.add(sk);
+        }
+      } else if (cargo === 'se_melon') {
+        addVendorUmbrella(wrap, 0, deckY, deckZ);
+        for (const [mx, my, mz] of [[-0.24, deckY + 0.12, deckZ - 0.22], [0.16, deckY + 0.12, deckZ - 0.24], [-0.04, deckY + 0.24, deckZ - 0.18]]) {
+          const ml = new THREE.Mesh(new THREE.SphereGeometry(0.135, 9, 7), melonMat);
+          ml.scale.set(1.18, 0.92, 0.96); ml.position.set(mx, my, mz); wrap.add(ml);
+        }
+        addWovenBasket(wrap, 0.22, deckY, deckZ + 0.22, 0.22, 0.16, [tomatoMat]);
+        addWovenBasket(wrap, -0.22, deckY, deckZ + 0.22, 0.22, 0.16, [guavaMat, mangoMat]);
+      } else if (cargo === 'fruit') {
+        addVendorUmbrella(wrap, 0, deckY, deckZ);
+        addWovenBasket(wrap, -0.24, deckY, deckZ - 0.20, 0.23, 0.17, [mangoMat]);
+        addWovenBasket(wrap, 0.24, deckY, deckZ - 0.20, 0.23, 0.17, [tomatoMat]);
+        addWovenBasket(wrap, 0.0, deckY, deckZ + 0.24, 0.25, 0.18, [guavaMat, mangoMat]);
+      } else if (cargo === 'veg') {
+        // Rich organic layered Bangladeshi leafy-greens (`কলমি / লাউ শাক`), bottle gourds (`লাউ`) & brinjals (`বেগুন`)!
+        addWovenBasket(wrap, -0.24, deckY, deckZ + 0.28, 0.22, 0.16, [brinjalMat]);
+        addWovenBasket(wrap, 0.24, deckY, deckZ + 0.28, 0.22, 0.16, [tomatoMat]);
+        const leafGeo = new THREE.PlaneGeometry(0.28, 0.14);
+        const lMats = [leafDarkMat, leafBrightMat, leafStemMat];
+        for (let i = 0; i < 42; i++) {
+          const ang = (i / 42) * Math.PI * 6.0;
+          const rad = 0.08 + (i % 7) * 0.058;
+          const lf = new THREE.Mesh(leafGeo, lMats[i % 3]);
+          lf.position.set(
+            Math.cos(ang) * rad * 0.95,
+            deckY + 0.08 + (1.0 - rad * 1.4) * 0.26 + (i % 3) * 0.03,
+            deckZ - 0.14 + Math.sin(ang) * rad * 1.15,
+          );
+          lf.rotation.set(-0.55 + (i % 4) * 0.24, ang, (i % 3 - 1) * 0.35);
+          wrap.add(lf);
+        }
+        for (const [gx, gz, gry] of [[-0.22, deckZ - 0.36, 0.4], [0.18, deckZ - 0.38, -0.3]]) {
+          const gd = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.22, 4, 8), guavaMat);
+          gd.position.set(gx, deckY + 0.12, gz); gd.rotation.set(0.1, gry, 1.35); wrap.add(gd);
+        }
+      } else if (cargo === 'coconut') {
+        // Iconic Khulna tender green-coconut (`ডাব`) & seasonal fruit cargo van with red-blue striped umbrella!
+        addVendorUmbrella(wrap, 0, deckY, deckZ);
+        for (let ci = 0; ci < 14; ci++) {
+          const row = Math.floor(ci / 5);
+          const col = ci % 5;
+          const cxC = (col - 2) * 0.15 + (row % 2) * 0.06;
+          const cyC = deckY + 0.10 + (ci >= 10 ? 0.16 : 0.0);
+          const czC = deckZ - 0.28 + row * 0.19;
+          const nut = new THREE.Mesh(new THREE.SphereGeometry(0.082, 8, 6), ci % 2 === 0 ? coconutGreenMat : coconutLightMat);
+          nut.scale.set(0.95, 1.22, 0.95);
+          nut.rotation.set((ci % 3 - 1) * 0.28, ci * 0.6, (ci % 2 - 0.5) * 0.22);
+          nut.position.set(cxC, cyC, czC);
+          wrap.add(nut);
+        }
+        addWovenBasket(wrap, -0.22, deckY, deckZ + 0.28, 0.22, 0.16, [mangoMat]);
+        addWovenBasket(wrap, 0.22, deckY, deckZ + 0.28, 0.22, 0.16, [guavaMat, tomatoMat]);
+      }
+
+      const sh = new THREE.Mesh(_contactShadowGeo, _contactShadowMat);
+      sh.scale.set(1.25, 1, 2.45);
+      sh.position.set(0, 0.015, 0);
+      wrap.add(sh);
+      addOBB(vx, vz, 1.15, 2.35, ry, 1.4);
+    }
+  });
+
+  // Real 3D Leafy Overhanging Shrub Canopy (`satrasta_bakul_tree.glb`) over Pioneer College East Wall, 1971 Plaque & Leaning West Tree!
+  glbLoader.load('./assets/satrasta_bakul_tree.glb', (gltf) => {
+    const tpl = gltf.scene;
+    tpl.updateMatrixWorld(true);
+    const b3 = new THREE.Box3().setFromObject(tpl);
+    const sz = new THREE.Vector3();
+    b3.getSize(sz);
+    tpl.traverse((ch) => {
+      if (!ch.isMesh) return;
+      ch.castShadow = false;
+      ch.receiveShadow = true;
+      const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+      for (const mt of mats) {
+        if (!mt) continue;
+        if (mt.transparent || mt.alphaMap) {
+          mt.transparent = false;
+          mt.alphaTest = 0.35;
+          mt.side = THREE.DoubleSide;
+          mt.depthWrite = true;
+        }
+        mt.needsUpdate = true;
+      }
+    });
+    mergeStaticMeshes(tpl);
+    const pCosF = Math.cos(2.9226), pSinF = Math.sin(2.9226);
+    const pwF = (lx, lz) => [-142.0 + lx * pCosF + lz * pSinF, -355.5 - lx * pSinF + lz * pCosF];
+    const baseH = Math.max(0.1, sz.y);
+    for (const [lx, ly, lz, targetH, sxMul, ry] of [
+      // Dense overhanging green canopy cascading over 1971 Plaque & East Coaching Bays 1–2 (`step_30.png` & `step_48_shot_1.png`!)
+      [-5.1, 0.95, 17.5, 2.9, 1.35, 0.4],
+      [-7.2, 0.85, 17.4, 3.2, 1.45, 1.9],
+      [-9.5, 0.80, 17.4, 3.1, 1.40, 3.4],
+      [-11.4, 0.85, 17.5, 2.8, 1.25, 5.1],
+    ]) {
+      const [wx, wz] = pwF(lx, lz);
+      const inst = tpl.clone(true);
+      const s = targetH / baseH;
+      inst.scale.set(s * sxMul, s, s * sxMul);
+      inst.rotation.y = ry;
+      inst.position.set(wx, ly - b3.min.y * s, wz);
+      dynamicG.add(inst);
+    }
+  });
+
+  // Real 3D Interactive Terracotta Hibiscus Flower Pots (`khulna_terracotta_pot_plant.glb`, `মাটির টব`) with bump-slide-topple physics!
+  glbLoader.load(KHULNA_TERRACOTTA_POT_URL, (gltf) => {
+    const tpl = gltf.scene;
+    tpl.updateMatrixWorld(true);
+    const b3 = new THREE.Box3().setFromObject(tpl);
+    const sz = new THREE.Vector3();
+    b3.getSize(sz);
+    tpl.traverse((ch) => {
+      if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; }
+    });
+    const s = 0.94 / Math.max(sz.y, 0.1);
+    const pCosF = Math.cos(2.9226), pSinF = Math.sin(2.9226);
+    const pwF = (lx, lz) => [-142.0 + lx * pCosF + lz * pSinF, -355.5 - lx * pSinF + lz * pCosF];
+    const potPlacements = [
+      // Exact row of terracotta clay flowerpots lining the outer driveway base of the scalloped light-blue fence (`CIHM0ogKEICAgIDSxua1hQE`!)
+      ['pot_fence_1', -1.36, 0.16, 9.2, 0.4],
+      ['pot_fence_2', -1.36, 0.16, 6.8, 1.9],
+      ['pot_courtyard_1', -1.36, 0.16, 4.4, 0.8],
+      ['pot_fence_4', -1.36, 0.16, 2.1, 3.1],
+      ['pot_fence_5', -1.36, 0.16, 0.1, 2.2],
+      // Right driveway row beside the trimmed golden Duranta hedge & 'কলেজ অফিস' (`step_80_shot_2`!)
+      ['pot_wicket_1', 3.18, 0.16, 15.2, 0.3],
+      ['pot_wicket_2', 3.18, 0.16, 12.8, 1.7],
+      ['pot_courtyard_2', 2.65, 0.16, 4.4, 4.1],
+      // Terracotta pots rimming the curved light-blue flower garden in front of Inner Yellow Annex (`step_71_shot_1`!)
+      ['pot_annex_1', 4.15, 0.16, 1.15, 0.6],
+      ['pot_annex_2', 3.78, 0.16, -0.35, 2.5],
+      ['pot_annex_3', 4.55, 0.16, -2.05, 4.2],
+      ['pot_gate_east', -3.65, 0.15, 19.2, 1.2],
+      ['pot_smc_corner', 5.25, 0.15, 18.85, 3.8],
+    ];
+    for (const [pid, lx, ly, lz, ry] of potPlacements) {
+      const [wx, wz] = pwF(lx, lz);
+      const wrap = new THREE.Group();
+      const inst = tpl.clone(true);
+      inst.scale.setScalar(s);
+      inst.position.y = -b3.min.y * s;
+      wrap.add(inst);
+      registerDynamicProp({
+        id: pid, group: wrap, x: wx, y: ly, z: wz,
+        radius: 0.24, height: 0.94, mass: 0.95, toppleSpeed: 4.15,
+        kind: 'pot', label: 'মাটির ফুলের টব', uprightRotY: ry, restSideY: 0.19,
+      });
+    }
+  });
+
+  // Real 3D Interactive Brush-Sway Courtyard Garden Shrubs (`kda_median_ixora_bush.glb` — lush flowering bushes that sway when brushed!)
+  glbLoader.load(TRIPO_IXORA_URL, (gltf) => {
+    const tpl = gltf.scene;
+    tpl.updateMatrixWorld(true);
+    const b3 = new THREE.Box3().setFromObject(tpl);
+    const sz = new THREE.Vector3();
+    b3.getSize(sz);
+    tpl.traverse((ch) => {
+      if (!ch.isMesh) return;
+      ch.castShadow = false;
+      ch.receiveShadow = true;
+      const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+      for (const mt of mats) {
+        if (!mt) continue;
+        if (mt.transparent || mt.alphaMap) {
+          mt.transparent = false;
+          mt.alphaTest = 0.35;
+          mt.side = THREE.DoubleSide;
+          mt.depthWrite = true;
+        }
+        mt.needsUpdate = true;
+      }
+    });
+    mergeStaticMeshes(tpl);
+    const s = 0.78 / Math.max(sz.y, 0.1);
+    const pCosF = Math.cos(2.9226), pSinF = Math.sin(2.9226);
+    const pwF = (lx, lz) => [-142.0 + lx * pCosF + lz * pSinF, -355.5 - lx * pSinF + lz * pCosF];
+    for (const [ix, iz, ry] of [
+      // Lush flowering red Ixora bushes inside the scalloped front-left garden (`step_16` & `step_71_shot_1`!)
+      [-3.8, 12.4, 0.4], [-4.6, 9.6, 2.1], [-6.4, 7.2, 3.8],
+      [-7.8, 3.4, 1.2], [-5.2, 0.8, 4.5], [-8.4, 10.6, 5.2],
+      [6.2, 0.4, 2.7], [4.8, -1.2, 0.9],
+    ]) {
+      const [wx, wz] = pwF(ix, iz);
+      const bushG = new THREE.Group();
+      bushG.position.set(wx, 0.15, wz);
+      liveG.add(bushG);
+      const inst = tpl.clone(true);
+      inst.scale.setScalar(s);
+      inst.rotation.y = ry;
+      inst.position.y = -b3.min.y * s;
+      bushG.add(inst);
+      registerInteractiveFoliage(bushG, wx, 0.15, wz, 0.72);
+    }
+  });
+
+  // Real 3D Potted Areca Palms (`castle_areca_palm_pot.glb`) along Pioneer Gatehouse & Veranda — ALSO physically bumpable/toppleable!
+  glbLoader.load('./assets/castle_salam/castle_areca_palm_pot.glb', (gltf) => {
+    const tpl = gltf.scene;
+    tpl.updateMatrixWorld(true);
+    const b3 = new THREE.Box3().setFromObject(tpl);
+    const sz = new THREE.Vector3();
+    b3.getSize(sz);
+    tpl.traverse((ch) => {
+      if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; }
+    });
+    mergeStaticMeshes(tpl);
+    const s = 1.48 / Math.max(sz.y, 0.1);
+    const pCosF = Math.cos(2.9226), pSinF = Math.sin(2.9226);
+    const pwF = (lx, lz) => [-142.0 + lx * pCosF + lz * pSinF, -355.5 - lx * pSinF + lz * pCosF];
+    for (const [idxP, [lx, ly, lz, ry]] of [
+      [3.15, 0.16, 10.2, 0.5],
+      [3.15, 0.16, 7.6, 2.1],
+      [-3.15, 0.16, -7.2, 0.8],
+      [1.25, 0.16, -7.2, 2.4],
+    ].entries()) {
+      const [wx, wz] = pwF(lx, lz);
+      const wrap = new THREE.Group();
+      const inst = tpl.clone(true);
+      inst.scale.setScalar(s);
+      inst.position.y = -b3.min.y * s;
+      wrap.add(inst);
+      registerDynamicProp({
+        id: `areca_pot_${idxP}`, group: wrap, x: wx, y: ly, z: wz,
+        radius: 0.28, height: 1.48, mass: 1.25, toppleSpeed: 4.55,
+        kind: 'pot', label: 'পাম গাছের টব', uprightRotY: ry, restSideY: 0.24,
+      });
+    }
+  });
+
+  // Waiting Cycle Rickshaws outside Commerce College Gate, Babu Khan Rd, Pioneer East Wall & Haji Mohasin × South Central Rd (`01_west_view.jpg`, `step_45.png`)!
+  placeParkedVehicleGLB('./assets/bangladeshi_rickshaw.glb', 2.42, [
+    [-168.4, 0.02, -447.8, 0.12, 0.78],
+    [-168.9, 0.02, -465.2, 3.05, 0.78],
+    [-174.4, 0.02, -416.2, 0.08, 0.78],
+    [-123.5, 0.02, -372.2, 1.35, 0.78],
+    [-21.5, 0.02, -339.8, -1.85, 0.78],
+    [25.5, 0.02, -326.6, 1.28, 0.78],
+    [-64.5, 0.02, -352.1, -1.85, 0.78],
+  ]);
+  // Maroon Bangladeshi Battery Easybike (`dowedo_autorickshaw.glb`) cruising past Pioneer College West Wall (`step_32.png`)!
+  placeParkedVehicleGLB('./assets/dowedo_autorickshaw.glb', 2.76, [
+    [-154.7, 0.02, -379.96, -1.79, 0.95],
+  ]);
+  // Waiting Green CNG Auto-Rickshaws on South Central Rd West curb & Haji Mohasin Rd North (`step_47.png`!)
+  placeParkedVehicleGLB('./assets/bangladeshi_cng.glb', 2.68, [
+    [-204.5, 0.02, -385.6, 1.56, 0.95],
+    [3.15, 0.02, -356.5, 0.02, 0.92],
+  ]);
+  // Parked Glossy Dark Sedans outside `COLORBOX COSMETICS` SW corner (`step_94_shot_2.png`) & `Choco Park` (`06_choco_park_west.jpg`!)
+  glbLoader.load('./assets/toyota_corolla_game_ready.glb', (gltf) => {
+    const tpl = gltf.scene;
+    tpl.updateMatrixWorld(true);
+    const b3 = new THREE.Box3().setFromObject(tpl);
+    const sz = new THREE.Vector3();
+    b3.getSize(sz);
+    const s = 4.35 / Math.max(sz.x, sz.z, 0.01);
+    tpl.traverse((ch) => {
+      if (!ch.isMesh) return;
+      ch.castShadow = true;
+      ch.receiveShadow = true;
+    });
+    for (const [cx, cz, ry, paintHex] of [
+      [-192.4, -385.4, -Math.PI * 0.5, 0x16191f],
+      [-48.0, -354.9, -Math.PI * 0.5 - 0.285, 0x1e293b],
+    ]) {
+      const car = tpl.clone(true);
+      car.scale.setScalar(s);
+      car.rotation.y = ry;
+      car.traverse((ch) => {
+        if (!ch.isMesh) return;
+        const nm = (ch.name + ' ' + (ch.material?.name || '')).toLowerCase();
+        if (nm.includes('body') || nm.includes('paint') || nm.includes('car') || nm.includes('door') || nm.includes('hood') || nm.includes('roof')) {
+          const bm = ch.material.clone();
+          bm.color.setHex(paintHex);
+          bm.roughness = 0.24;
+          bm.metalness = 0.68;
+          ch.material = bm;
+        }
+      });
+      car.updateMatrixWorld(true);
+      const sb = new THREE.Box3().setFromObject(car);
+      const sc = new THREE.Vector3();
+      sb.getCenter(sc);
+      car.position.set(cx - sc.x, 0.02 - sb.min.y, cz - sc.z);
+      dynamicG.add(car);
+      addOBB(cx, cz, 4.4, 1.85, ry + Math.PI * 0.5, 1.6);
+    }
+  });
+  // Student Motorcycles & Commuter Bikes parked at Campus Shed + Tanha Store (`01_west_view.jpg`) + Sofol Mishtanna (`08_approach_pioneer.jpg`)!
+  placeParkedVehicleGLB('./assets/bike_125cc.glb', 2.04, [
+    [-106.2, 0.16, -492.5, 0.15, 0.55],
+    [-104.5, 0.16, -492.5, -0.10, 0.55],
+    [-12.8, 0.02, -343.9, -1.86, 0.52],
+    [-94.4, 0.16, -357.8, 1.05, 0.50],
+  ]);
+  placeParkedVehicleGLB('./assets/atlas_roadster_bicycle.glb', 1.82, [
+    [-102.4, 0.16, -492.5, 0.08, 0.45],
+    [-100.8, 0.16, -492.5, -0.12, 0.45],
+    // Security guard's classic Atlas bicycle parked neatly beside Pioneer's Gatehouse inside courtyard!
+    [-142.0 + 4.15 * Math.cos(2.9226) + 6.45 * Math.sin(2.9226), 0.16, -355.5 - 4.15 * Math.sin(2.9226) + 6.45 * Math.cos(2.9226), 2.9226 + 0.18, 0.42],
+  ]);
+  // Classic Bajaj Pulsar commuter motorcycles outside Pharmacy opposite Pioneer East wall & Shwapno (`06_choco_park_west.jpg`)!
+  placeParkedVehicleGLB('./assets/pulsar.glb', 2.04, [
+    [-124.2, 0.02, -382.2, -1.84, 0.55],
+    [-56.0, 0.02, -350.5, 1.28, 0.52],
+    // Dark motorcycle tucked neatly beside far-right GF pier of Rear Pistachio Wing (`CIHM0ogKEICAgIDSxua1hQE`!)
+    [-142.0 + 3.65 * Math.cos(2.9226) + (-7.35) * Math.sin(2.9226), 0.16, -355.5 - 3.65 * Math.sin(2.9226) + (-7.35) * Math.cos(2.9226), 2.9226 + 0.65, 0.55],
+  ]);
+
+  // 6d. Load Sculpted Blender 4.5 Draco-Compressed Dynamic Rigid-Body Props & Campus Garden Benches!
+  {
+    const pCosP = Math.cos(2.9226), pSinP = Math.sin(2.9226);
+    const pwP = (lx, lz) => [-142.0 + lx * pCosP + lz * pSinP, -355.5 - lx * pSinP + lz * pCosP];
+    const registerSculptedDynamicGLB = (url, targetH, placements, opts = {}) => {
+      glbLoader.load(url, (gltf) => {
+        const tpl = gltf.scene;
+        tpl.updateMatrixWorld(true);
+        const b3 = new THREE.Box3().setFromObject(tpl);
+        const sz = new THREE.Vector3();
+        b3.getSize(sz);
+        tpl.traverse((ch) => {
+          if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; }
+        });
+        const s = targetH / Math.max(sz.y, 0.05);
+        for (const item of placements) {
+          const [pid, lx, ly, lz, ry, tintHex] = item;
+          const [wx, wz] = pwP(lx, lz);
+          const wrap = new THREE.Group();
+          const inst = tpl.clone(true);
+          if (tintHex) {
+            inst.traverse((ch) => {
+              if (ch.isMesh && ch.material && (ch.material.name || '').includes('StoolPlasticMat')) {
+                const nm = ch.material.clone();
+                nm.color.setHex(tintHex);
+                ch.material = nm;
+              }
+            });
+          }
+          inst.scale.setScalar(s);
+          inst.position.y = -b3.min.y * s;
+          wrap.add(inst);
+          registerDynamicProp({
+            id: pid, group: wrap, x: wx, y: ly, z: wz,
+            radius: opts.radius ?? 0.24,
+            height: targetH,
+            mass: opts.mass ?? 0.9,
+            toppleSpeed: opts.toppleSpeed ?? 4.0,
+            kind: opts.kind ?? 'pot',
+            label: opts.label ?? 'বস্তু',
+            uprightRotY: 2.9226 + (ry || 0),
+            restSideY: opts.restSideY ?? 0.17,
+          });
+        }
+      });
+    };
+
+    // Sculpted RFL molded stackable plastic stools (`প্লাস্টিক টুল` — red & royal blue!)
+    registerSculptedDynamicGLB(KHULNA_PLASTIC_STOOL_URL, 0.46, [
+      ['stool_gatehouse', 3.12, 0.16, 11.4, 0.3, null],
+      ['stool_shed_east', 12.35, 0.15, 19.05, 0.9, 0x1d4ed8],
+      ['stool_courtyard', -0.78, 0.16, 3.6, 0.5, null],
+    ], { radius: 0.22, mass: 0.65, toppleSpeed: 3.75, kind: 'stool', label: 'প্লাস্টিক টুল', restSideY: 0.165 });
+
+    // Sculpted Khulna City Corporation ribbed dome-hood street & classroom dustbins (`কেসিসি ডাস্টবিন`)!
+    registerSculptedDynamicGLB(KHULNA_KCC_DUSTBIN_URL, 0.74, [
+      ['bin_smc_west', 13.15, 0.15, 19.12, 0.0, null],
+      ['bin_east_hpole', -10.85, 0.15, 19.25, 0.0, null],
+      ['bin_courtyard_hall', -1.25, 0.16, -2.05, 0.25, null],
+      ['bin_annex_corner', 5.25, 0.16, -6.25, -0.5, null],
+      ['bin_room102', -3.45, 0.36, -11.35, -0.8, null],
+    ], { radius: 0.25, mass: 1.05, toppleSpeed: 4.10, kind: 'bin', label: 'কেসিসি ডাস্টবিন', restSideY: 0.21 });
+
+    // 2 Real Blue Wheeled KCC Dustbins lined outside Babu Khan Rd North Shishu Paribar mural wall (`step_103_shot_2.png`!)
+    glbLoader.load(KHULNA_KCC_DUSTBIN_URL, (gltf) => {
+      const tpl = gltf.scene;
+      tpl.updateMatrixWorld(true);
+      const b3 = new THREE.Box3().setFromObject(tpl);
+      const sz = new THREE.Vector3();
+      b3.getSize(sz);
+      const s = 0.86 / Math.max(sz.y, 0.05);
+      for (const [bid, wx, wz] of [['bin_shishu_1', -183.4, -419.6], ['bin_shishu_2', -183.2, -421.2]]) {
+        const wrap = new THREE.Group();
+        const inst = tpl.clone(true);
+        inst.traverse((ch) => {
+          if (!ch.isMesh) return;
+          ch.castShadow = true;
+          ch.receiveShadow = true;
+          if (ch.material) {
+            const bm = ch.material.clone();
+            bm.color.setHex(0x1d4ed8);
+            ch.material = bm;
+          }
+        });
+        inst.scale.setScalar(s);
+        inst.position.y = -b3.min.y * s;
+        wrap.add(inst);
+        registerDynamicProp({
+          id: bid, group: wrap, x: wx, y: 0.15, z: wz,
+          radius: 0.28, height: 0.86, mass: 1.15, toppleSpeed: 4.20,
+          kind: 'bin', label: 'নীল কেসিসি ডাস্টবিন', uprightRotY: Math.PI * 0.5, restSideY: 0.24,
+        });
+      }
+    });
+
+    // Sculpted Bangladeshi molded blue plastic water buckets with wire bail handle & glossy water (`পানির বালতি` — splashes!)
+    registerSculptedDynamicGLB(KHULNA_WATER_BUCKET_URL, 0.40, [
+      ['bucket_garden', -1.28, 0.16, 11.05, 0.6, null],
+      ['bucket_office', 3.22, 0.16, 8.65, -0.4, null],
+    ], { radius: 0.20, mass: 0.72, toppleSpeed: 3.65, kind: 'bucket', label: 'পানির বালতি', restSideY: 0.155 });
+
+    // Sculpted KMP reflective orange-white college-zone safety traffic cones flanking gate apron (`ট্রাফিক কোন`)!
+    registerSculptedDynamicGLB(KHULNA_TRAFFIC_CONE_URL, 0.68, [
+      ['cone_gate_east', -4.75, 0.04, 20.65, 0.0, null],
+      ['cone_gate_west', 4.75, 0.04, 20.65, 0.0, null],
+    ], { radius: 0.20, mass: 0.62, toppleSpeed: 3.55, kind: 'cone', label: 'ট্রাফিক কোন', restSideY: 0.13 });
+
+    // Sculpted classic Bangladeshi varnished teakwood chairs (College Office desk chair + Classroom 102 visitor chair)!
+    registerSculptedDynamicGLB(KHULNA_CLASSROOM_CHAIR_URL, 0.88, [
+      ['chair_guard_desk', 2.85, 0.16, 10.65, -1.15, null],
+      ['chair_room102_podium', -9.15, 0.36, -15.35, 0.55, null],
+    ], { radius: 0.26, mass: 0.95, toppleSpeed: 3.95, kind: 'chair', label: 'কাঠের চেয়ার', restSideY: 0.22 });
+
+    // Sculpted ornate cast-iron & varnished teakwood garden benches in shaded rear campus (`[F]` sittable!)
+    glbLoader.load(KHULNA_CAMPUS_BENCH_URL, (gltf) => {
+      const tpl = gltf.scene;
+      tpl.updateMatrixWorld(true);
+      const b3 = new THREE.Box3().setFromObject(tpl);
+      const sz = new THREE.Vector3();
+      b3.getSize(sz);
+      tpl.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; } });
+      const s = 0.88 / Math.max(sz.y, 0.1);
+      for (const [blx, blz, bry] of [[3.65, -24.5, -Math.PI * 0.5], [3.65, -31.8, -Math.PI * 0.5]]) {
+        const [wx, wz] = pwP(blx, blz);
+        const inst = tpl.clone(true);
+        inst.scale.setScalar(s);
+        inst.rotation.y = 2.9226 + bry;
+        inst.position.set(wx, 0.14 - b3.min.y * s, wz);
+        dynamicG.add(inst);
+        const sh = new THREE.Mesh(_contactShadowGeo, _contactShadowMat);
+        sh.scale.set(2.1, 1, 0.95);
+        sh.rotation.y = 2.9226 + bry;
+        sh.position.set(wx, 0.155, wz);
+        dynamicG.add(sh);
+        addOBB(wx, wz, 1.72, 0.58, 2.9226 + bry, 1.1);
+        seats.push({ seatX: wx, seatZ: wz, seatY: 0.58, yaw: 2.9226 + bry, fy: 0.16, label: 'ক্যাম্পাস বাগান বেঞ্চ', shopServiceId: null });
+      }
+    });
+
+    // World-Space Interactive Bump-Slide-Topple `.glb` Street Props around Haji Mohasin × South Central Rd & Corridor!
+    const registerWorldDynamicGLB = (url, targetH, placements, opts = {}) => {
+      glbLoader.load(url, (gltf) => {
+        const tpl = gltf.scene;
+        tpl.updateMatrixWorld(true);
+        const b3 = new THREE.Box3().setFromObject(tpl);
+        const sz = new THREE.Vector3();
+        b3.getSize(sz);
+        tpl.traverse((ch) => {
+          if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; }
+        });
+        const s = targetH / Math.max(sz.y, 0.05);
+        for (const [pid, wx, wy, wz, ry, tintHex] of placements) {
+          const wrap = new THREE.Group();
+          const inst = tpl.clone(true);
+          if (tintHex) {
+            inst.traverse((ch) => {
+              if (ch.isMesh && ch.material && (ch.material.name || '').includes('StoolPlasticMat')) {
+                const nm = ch.material.clone();
+                nm.color.setHex(tintHex);
+                ch.material = nm;
+              }
+            });
+          }
+          inst.scale.setScalar(s);
+          inst.position.y = -b3.min.y * s;
+          wrap.add(inst);
+          registerDynamicProp({
+            id: pid, group: wrap, x: wx, y: wy, z: wz,
+            radius: opts.radius ?? 0.24,
+            height: targetH,
+            mass: opts.mass ?? 0.9,
+            toppleSpeed: opts.toppleSpeed ?? 4.0,
+            kind: opts.kind ?? 'pot',
+            label: opts.label ?? 'বস্তু',
+            uprightRotY: ry || 0,
+            restSideY: opts.restSideY ?? 0.17,
+          });
+        }
+      });
+    };
+
+    registerWorldDynamicGLB(KHULNA_PLASTIC_STOOL_URL, 0.46, [
+      ['stool_bismillah_banana', -8.4, 0.16, -332.0, 0.4, null],
+      ['stool_tanha_front', -11.8, 0.16, -346.6, 0.9, 0x1d4ed8],
+      ['stool_choco_park', -53.2, 0.16, -361.8, 0.3, null],
+      ['stool_colorbox_sw', -189.2, 0.16, -381.6, 0.5, null],
+      ['stool_bhaibhai_se', -174.2, 0.16, -349.8, -0.6, 0x1d4ed8],
+    ], { radius: 0.22, mass: 0.65, toppleSpeed: 3.75, kind: 'stool', label: 'প্লাস্টিক টুল', restSideY: 0.165 });
+
+    registerWorldDynamicGLB(KHULNA_KCC_DUSTBIN_URL, 0.74, [
+      ['bin_haji_nw', -8.8, 0.16, -345.4, -0.28, null],
+      ['bin_haji_se', 8.6, 0.16, -329.2, 2.85, null],
+      ['bin_shwapno_front', -59.2, 0.16, -347.2, 2.85, null],
+      ['bin_choice_cosmetics', -86.4, 0.16, -371.6, -0.28, null],
+      ['bin_alamin_ne', -173.2, 0.16, -396.2, -1.5, null],
+      ['bin_chefdolce_sw', -190.4, 0.16, -364.2, 1.5, null],
+    ], { radius: 0.25, mass: 1.05, toppleSpeed: 4.10, kind: 'bin', label: 'কেসিসি ডাস্টবিন', restSideY: 0.21 });
+
+    registerWorldDynamicGLB(KHULNA_WATER_BUCKET_URL, 0.40, [
+      ['bucket_tanha_corner', -13.4, 0.16, -346.9, 0.5, null],
+      ['bucket_bismillah_curb', -6.8, 0.16, -334.0, -0.4, null],
+      ['bucket_coconut_van_se', -175.9, 0.16, -370.2, 0.4, null],
+      ['bucket_alamin_ne', -172.8, 0.16, -400.5, -0.3, null],
+    ], { radius: 0.20, mass: 0.72, toppleSpeed: 3.65, kind: 'bucket', label: 'পানির বালতি', restSideY: 0.155 });
+
+    registerWorldDynamicGLB(KHULNA_TRAFFIC_CONE_URL, 0.68, [
+      ['cone_ne_const_1', 7.2, 0.16, -341.4, 0.0, null],
+      ['cone_ne_const_2', 11.8, 0.16, -340.0, 0.0, null],
+      ['cone_ne_const_3', 6.0, 0.16, -346.8, 0.0, null],
+      ['cone_babukhan_ne', -173.8, 0.16, -394.4, 0.0, null],
+      ['cone_babukhan_sw', -186.8, 0.16, -382.2, 0.0, null],
+    ], { radius: 0.20, mass: 0.62, toppleSpeed: 3.55, kind: 'cone', label: 'ট্রাফিক কোন', restSideY: 0.13 });
+
+    registerWorldDynamicGLB(KHULNA_TERRACOTTA_POT_URL, 0.94, [
+      ['pot_paricharja_clinic', -28.4, 0.16, -352.2, 0.4, null],
+      ['pot_shwapno_entry', -65.2, 0.16, -348.8, 1.2, null],
+      ['pot_ania_book_ne', -171.6, 0.16, -404.6, 0.8, null],
+      ['pot_colorbox_sw', -187.6, 0.16, -378.8, 1.4, null],
+    ], { radius: 0.24, mass: 1.0, toppleSpeed: 4.05, kind: 'pot', label: 'মাটির টব', restSideY: 0.19 });
+  }
+
+  // Lush Tropical Khulna Shade Trees & Coconut Palms framing Haji Mohasin Rd (North & SE), Choco Park, Pioneer Approach (`03`, `06`, `08`) & Babu Khan Horizon!
+  for (const [tx, tz, th, url] of [
+    [14.5, -308.5, 11.2, TRIPO_BAKUL_URL],      // Rising behind SE Radhamadhab Mandir & Ochre Heritage House (`step_45.png`)
+    [22.8, -310.5, 10.4, TRIPO_ASHOK_URL],      // SE heritage garden canopy (`step_45.png`)
+    [21.5, -365.5, 10.6, TRIPO_BAKUL_URL],      // NE Sonar Bangla School courtyard (`step_47.png`)
+    [8.4, -378.5, 11.4, TRIPO_BAKUL_URL],       // Haji Mohasin Rd North East overarching street canopy (`03_north_haji.jpg`!)
+    [8.2, -402.0, 10.8, TRIPO_ASHOK_URL],       // Haji Mohasin Rd North East street canopy (`03_north_haji.jpg`!)
+    [-8.6, -374.0, 10.5, TRIPO_BAKUL_URL],      // Haji Mohasin Rd North West overarching canopy (`03_north_haji.jpg`!)
+    [-9.2, -404.0, 11.2, TRIPO_BAKUL_URL],      // Haji Mohasin Rd North West street canopy (`03_north_haji.jpg`!)
+    [-26.5, -323.0, 9.8, TRIPO_BAKUL_URL],      // SW tower lane green canopy (`step_51.png`)
+    [-51.5, -378.5, 11.6, TRIPO_BAKUL_URL],     // Large green shade tree behind Choco Park (`06_choco_park_west.jpg`!)
+    [-69.5, -384.5, 9.6, TRIPO_ASHOK_URL],      // Fire Brigade Rd East mouth
+    [-81.0, -386.0, 10.2, TRIPO_BAKUL_URL],     // Fire Brigade Rd West mouth
+    [-108.5, -347.5, 12.2, TRIPO_BAKUL_URL],    // Tall Banyan/Bakul canopy rising behind `সফল মিষ্টান্ন ঘর` & Pioneer East Wall (`08_approach_pioneer.jpg`!)
+    [-115.0, -351.2, 11.4, TRIPO_BAKUL_URL],    // Pioneer East Wall overarching green canopy (`08_approach_pioneer.jpg`!)
+    [-172.0, -514.0, 11.5, TRIPO_BAKUL_URL],    // Babu Khan Rd North urban horizon canopy
+    [-196.0, -512.0, 10.8, TRIPO_ASHOK_URL],    // Babu Khan Rd North West horizon canopy
+    [-150.5, -513.0, 11.4, TRIPO_BAKUL_URL],    // Babu Khan Rd North East Upper Jessore canopy
+    [-178.5, -521.5, 10.6, TRIPO_ASHOK_URL],    // Upper Jessore Rd North West framing canopy
+    [-245.5, -396.5, 11.6, TRIPO_BAKUL_URL],    // Far West South Central Rd North horizon canopy (`junction_03`)
+    [-244.5, -378.0, 11.2, TRIPO_BAKUL_URL],    // Far West South Central Rd South horizon canopy (`junction_06`)
+    [-235.0, -372.5, 10.4, TRIPO_ASHOK_URL],    // Far West South Central Rd mid canopy
+    [-176.5, -294.5, 11.5, TRIPO_BAKUL_URL],    // Far South Babu Khan Rd East horizon canopy (`junction_08`)
+    [-195.5, -295.0, 10.8, TRIPO_ASHOK_URL],    // Far South Babu Khan Rd West horizon canopy
+  ]) {
+    tripoFoliage.add(url, tx, 0.14, tz, th, tx * 0.4, { swayAmp: 0.026, maxDist: 250 });
+    addCircle(tx, tz, 0.42, th);
+  }
+  addCoconutPalm(12.2, -304.2, 12.0, -0.45, 0.35);
+  addCoconutPalm(24.8, -346.5, 12.6, -0.40, -0.30);
+  addCoconutPalm(7.8, -392.0, 12.8, -0.45, 0.25);     // Iconic palm leaning over Haji Mohasin North (`03_north_haji.jpg`!)
+  addCoconutPalm(-27.2, -312.5, 11.8, 0.40, 0.35);
+  addCoconutPalm(-111.5, -345.0, 13.0, 0.35, -0.30);  // Tall palm behind Pioneer East approach (`08_approach_pioneer.jpg`!)
+  addCoconutPalm(-189.0, -508.0, 12.8, 0.50, -0.30);
+  addCoconutPalm(-238.5, -395.5, 12.6, 0.40, 0.35);   // Far West South Central Rd palm
+  addCoconutPalm(-236.5, -379.5, 12.2, -0.38, -0.32); // Far West South Central Rd South palm
+  addCoconutPalm(-174.0, -320.5, 12.4, -0.42, 0.30);  // Babu Khan Rd South East palm (`junction_08`)
+  addCoconutPalm(-196.0, -323.5, 11.8, 0.45, -0.28);  // Babu Khan Rd South West palm
+
+  // 8 REAL HD 3D Rigged Local Khulna Sidewalk Pedestrians (`player-bangladeshi.glb`, `player-kurta-blue.glb`) across BOTH Junctions!
+  for (const [ax, az, bx, bz, modelUrl, targetH, tintHex, spd, ph, isRigged] of [
+    [-10.4, -346.2, -18.2, -348.5, './assets/player-bangladeshi.glb?v=v8clean', 1.72, 0xfef08a, 0.85, 0.4, true],       // Cream/warm yellow panjabi outside Tanha (`01_west_view.jpg`)
+    [5.45, -350.5, 5.45, -360.5, './assets/player-kurta-blue.glb?v=v2hd', 1.72, 0xe2a8b8, 0.78, 1.6, true],             // Local strolling along Haji Mohasin North (`03_north_haji.jpg`)
+    [10.8, -329.8, 17.5, -327.9, './assets/player-kurta-blue.glb?v=v2hd', 1.72, null, 0.82, 2.7, true],                 // Blue kurta local walking past SE Radhamadhab (`05_se_east_altapole.jpg`)
+    [-51.0, -361.2, -64.0, -365.0, './assets/player-bangladeshi.glb?v=v8clean', 1.72, 0x99f6e4, 0.86, 3.9, true],       // Local walking past Choco Park / Star World with live Walk animation (`06_choco_park_west.jpg`)
+    [-91.5, -358.0, -103.0, -361.4, './assets/player-bangladeshi.glb?v=v8clean', 1.72, null, 0.76, 5.1, true],          // Local in cream panjabi strolling outside Sofol Mishtanna (`08_approach_pioneer.jpg`)
+    [-189.2, -394.0, -206.0, -393.8, './assets/player-bangladeshi.glb?v=v8clean', 1.72, 0xfde68a, 0.82, 0.9, true],     // Strolling outside NW Shishu Paribar mural wall (`junction_03`, `junction_04`)
+    [-172.9, -403.5, -172.2, -415.0, './assets/player-kurta-blue.glb?v=v2hd', 1.72, 0x93c5fd, 0.80, 2.1, true],         // Student walking past NE Aniya Book Center (`junction_05`, `junction_07`)
+    [-188.0, -382.1, -201.5, -381.7, './assets/player-bangladeshi.glb?v=v8clean', 1.72, 0xfecdd3, 0.78, 3.3, true],     // Shopper walking past SW Colorbox Cosmetics & pharmacies (`junction_03`, `junction_06`)
+    [-147.8, -387.5, -160.2, -390.5, './assets/player-kurta-blue.glb?v=v2hd', 1.72, 0xbfdbfe, 0.76, 1.4, true],        // Guardian strolling along Pioneer West approach North sidewalk (`junction_02`!)
+  ]) {
+    const holder = spawnRealisticHumanGLB({
+      url: modelUrl, x: ax, y: 0.16, z: az, rotY: Math.atan2(bx - ax, bz - az),
+      targetH, clipName: 'Walk', timeOffset: ph, kurtaTint: tintHex,
+    });
+    strollingPedestrians.push({ holder, ax, az, bx, bz, speed: spd, phase: ph, isRigged, dist: Math.max(0.5, Math.hypot(bx - ax, bz - az)) });
+  }
+  // 5 Standing HD Bangladeshi Shoppers & Vendors (`বিসমিল্লাহ স্টোর`, `Star World`, `অনিয়া বুক সেন্টার`, SE `ডাব ভ্যান` & `Choco Park` fruit van!)
+  spawnRealisticHumanGLB({
+    url: './assets/player-bangladeshi.glb?v=v8clean', x: -9.4, y: 0.16, z: -333.6, rotY: 1.05, targetH: 1.72, clipName: 'Idle', timeOffset: 1.8, kurtaTint: 0xbfdbfe,
+  });
+  spawnRealisticHumanGLB({
+    url: './assets/player-kurta-blue.glb?v=v2hd', x: -62.5, y: 0.16, z: -365.2, rotY: Math.PI - 0.28, targetH: 1.72, clipName: 'Idle', timeOffset: 2.4,
+  });
+  spawnRealisticHumanGLB({
+    url: './assets/player-kurta-blue.glb?v=v2hd', x: -171.8, y: 0.16, z: -407.8, rotY: Math.PI * 0.5, targetH: 1.72, clipName: 'Idle', timeOffset: 1.1, kurtaTint: 0xa7f3d0,
+  });
+  spawnRealisticHumanGLB({
+    url: './assets/player-bangladeshi.glb?v=v8clean', x: -175.6, y: 0.16, z: -372.4, rotY: -Math.PI * 0.45, targetH: 1.72, clipName: 'Idle', timeOffset: 2.9, kurtaTint: 0xfef08a,
+  });
+  spawnRealisticHumanGLB({
+    url: './assets/player-bangladeshi.glb?v=v8clean', x: -50.8, y: 0.16, z: -347.9, rotY: -0.28, targetH: 1.71, clipName: 'Idle', timeOffset: 0.6, kurtaTint: 0xfde68a,
+  });
+
+  // 7 Live Cruising Khulna Street Vehicles across BOTH Junctions with Smooth Suspension Bob, Ground AO Contact Shadows & Polite Player-Yield Braking!
+  {
+    const vehicleSpecs = [
+      { url: './assets/bangladeshi_rickshaw.glb', targetLen: 2.42, ax: -12.0,  az: -342.1, bx: -128.0, bz: -375.2, speed: 3.4, initP: 0.14, bobAmp: 0.016, bobFreq: 7.5 },
+      { url: './assets/bangladeshi_cng.glb',      targetLen: 2.68, ax: -1.70,  az: -405.0, bx: -1.70,  bz: -265.0, speed: 5.8, initP: 0.54, bobAmp: 0.010, bobFreq: 14.0 },
+      { url: './assets/dowedo_autorickshaw.glb',  targetLen: 2.76, ax: -126.0, az: -371.1, bx: 54.0,   bz: -319.6, speed: 5.2, initP: 0.24, bobAmp: 0.011, bobFreq: 11.0 },
+      { url: './assets/pulsar.glb',               targetLen: 2.04, ax: 1.35,   az: -268.0, bx: 1.35,   bz: -408.0, speed: 6.8, initP: 0.62, bobAmp: 0.008, bobFreq: 16.0 },
+      // Babu Khan More (`(-180.3, -388.5)`) live urban traffic: Northbound Rickshaw, Southbound Maroon Easybike & Westbound Green CNG!
+      { url: './assets/bangladeshi_rickshaw.glb', targetLen: 2.42, ax: -182.6, az: -335.0, bx: -171.0, bz: -482.0, speed: 3.3, initP: 0.64, bobAmp: 0.016, bobFreq: 7.5 },
+      { url: './assets/dowedo_autorickshaw.glb',  targetLen: 2.76, ax: -173.4, az: -482.0, bx: -185.4, bz: -335.0, speed: 4.8, initP: 0.74, bobAmp: 0.011, bobFreq: 11.0 },
+      { url: './assets/bangladeshi_cng.glb',      targetLen: 2.68, ax: -172.0, az: -389.6, bx: -234.0, bz: -389.4, speed: 5.4, initP: 0.42, bobAmp: 0.010, bobFreq: 14.0 },
+    ];
+    const vehHeadMat = new THREE.MeshStandardMaterial({
+      color: 0xfffbeb, emissive: 0xffe49e, emissiveIntensity: 0.06, roughness: 0.20,
+    });
+    const vehTailMat = new THREE.MeshStandardMaterial({
+      color: 0x991b1b, emissive: 0xef4444, emissiveIntensity: 0.08, roughness: 0.26,
+    });
+    bank.emissiveList.push(
+      { mat: vehHeadMat, day: 0.05, night: 2.35 },
+      { mat: vehTailMat, day: 0.08, night: 1.85 },
+    );
+
+    for (const vs of vehicleSpecs) {
+      const dx = vs.bx - vs.ax, dz = vs.bz - vs.az;
+      const dist = Math.max(1.0, Math.hypot(dx, dz));
+      const yaw = Math.atan2(dx, dz);
+      const holder = new THREE.Group();
+      holder.position.set(vs.ax + dx * vs.initP, 0.02, vs.az + dz * vs.initP);
+      holder.rotation.y = yaw;
+      liveG.add(holder);
+      const sh = new THREE.Mesh(_contactShadowGeo, _contactShadowMat);
+      sh.scale.set(Math.max(1.15, vs.targetLen * 0.55), 1, vs.targetLen * 1.04);
+      sh.position.set(0, 0.015, 0);
+      holder.add(sh);
+
+      // Nighttime headlamps, ruby-red taillamps & gliding golden asphalt headlight beam pool (`dayOp = 0` -> invisible by day, rich beam at night!)
+      const isRick = vs.url.includes('rickshaw') && !vs.url.includes('auto');
+      const isBike = vs.url.includes('pulsar');
+      const fZ = vs.targetLen * 0.47;
+      const rZ = -vs.targetLen * 0.47;
+      const headLamp = new THREE.Mesh(new THREE.SphereGeometry(isRick ? 0.048 : 0.072, 8, 6), vehHeadMat);
+      headLamp.scale.set(1.15, 0.95, 0.55);
+      headLamp.position.set(0, isRick ? 0.96 : (isBike ? 0.78 : 0.68), fZ);
+      holder.add(headLamp);
+      addWarmLightSpill(
+        holder, 0, -0.006, vs.targetLen * 0.5 + (isRick ? 1.8 : 2.6),
+        isRick ? 1.9 : 2.7, isRick ? 3.4 : 5.4, 0, 0.0, isRick ? 0.40 : 0.68,
+      );
+      for (const txOff of (isBike || isRick ? [0] : [-0.42, 0.42])) {
+        const tailLamp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.065, 0.04), vehTailMat);
+        tailLamp.position.set(txOff, isRick ? 0.54 : 0.62, rZ);
+        holder.add(tailLamp);
+      }
+
+      glbLoader.load(vs.url, (gltf) => {
+        const inst = gltf.scene;
+        inst.updateMatrixWorld(true);
+        const b3 = new THREE.Box3().setFromObject(inst);
+        const sz = new THREE.Vector3();
+        b3.getSize(sz);
+        const s = vs.targetLen / Math.max(sz.x, sz.z, 0.01);
+        inst.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; } });
+        mergeStaticMeshes(inst);
+        inst.scale.setScalar(s);
+        inst.updateMatrixWorld(true);
+        const sb = new THREE.Box3().setFromObject(inst);
+        const sc = new THREE.Vector3();
+        sb.getCenter(sc);
+        inst.position.set(-sc.x, -sb.min.y, -sc.z);
+        holder.add(inst);
+      });
+
+      cruisingVehicles.push({
+        holder, ax: vs.ax, az: vs.az, dx, dz, dirX: dx / dist, dirZ: dz / dist,
+        dist, yaw, speed: vs.speed, curSpeed: vs.speed, progress: vs.initP,
+        bobAmp: vs.bobAmp, bobFreq: vs.bobFreq,
+      });
+    }
+  }
+
+  // Build all GPU-instanced 3D botanical trees, palms, Araucaria pine, Ixora bushes & hedges!
+  tripoFoliage.build();
+
+  // ============================================================================
+  // 7) VISIBILITY, COLLISIONS, STAIRS, DOORS, INTERACTIONS & CONSUMABLE SYSTEM
+  // ============================================================================
+  let maxDistSq = 440 * 440;
+  function inBounds(pos) {
+    return pos && pos.x >= -262 && pos.x <= 48 && pos.z >= -532 && pos.z <= -274;
+  }
+
+  function syncVisibility(playerPos) {
+    if (!playerPos) return;
+    const dx = playerPos.x - (-115.0);
+    const dz = playerPos.z - (-425.0);
+    const want = dx * dx + dz * dz <= maxDistSq;
+    if (root.visible !== want) root.visible = want;
+    if (want) tripoFoliage.syncVisibility(playerPos);
+  }
+
+  function setQualityMode(q = 'high', softwareFast = false) {
+    currentQuality = q;
+    currentSoftwareFast = Boolean(softwareFast);
+    const d = q === 'low' ? 300 : (q === 'medium' ? 375 : 455);
+    maxDistSq = d * d;
+    const lowFast = q === 'low' || currentSoftwareFast;
+    for (const mt of bank.pbrMats) {
+      const wantN = lowFast ? null : (mt.userData._origNormalMap || mt.userData.pbrNormalMap || null);
+      const wantR = lowFast ? null : (mt.userData._origRoughnessMap || mt.userData.pbrRoughnessMap || null);
+      if (mt.normalMap !== wantN || mt.roughnessMap !== wantR) {
+        mt.normalMap = wantN;
+        mt.roughnessMap = wantR;
+        mt.needsUpdate = true;
+      }
+    }
+    tripoFoliage.setQualityMode(q, currentSoftwareFast);
+  }
+
+  function setEnvironmentMap(envTex = null) {
+    tripoFoliage.setEnvironmentMap(envTex);
+    for (const mt of [bank.brass, bank.stainlessChrome, bank.maltaTeaAmber, bank.glassClearTint, porticoBrickMat, graniteMat, mosqueDomeMat]) {
+      if (mt && mt.envMap !== envTex) {
+        mt.envMap = envTex;
+        mt.needsUpdate = true;
+      }
+    }
+  }
+
+  function getGroundHeight(pos, _isGrounded = true, _velY = 0) {
+    if (!inBounds(pos)) return 0;
+    const footY = (pos.y ?? 1.68) - 1.68;
+    const maxStepUp = Math.max(1.35, footY + 0.95);
+    let bestY = 0;
+
+    for (let i = 0; i < walkableSlabs.length; i++) {
+      const s = walkableSlabs[i];
+      if (s.topY > maxStepUp) continue;
+      const dx = pos.x - s.cx;
+      const dz = pos.z - s.cz;
+      const lx = dx * s.cos - dz * s.sin;
+      const lz = dx * s.sin + dz * s.cos;
+      if (Math.abs(lx) <= s.hx + 0.14 && Math.abs(lz) <= s.hz + 0.14 && s.topY > bestY) {
+        bestY = s.topY;
+      }
+    }
+
+    for (let i = 0; i < stairRamps.length; i++) {
+      const r = stairRamps[i];
+      if (r.local) {
+        const dx = pos.x - r.cx;
+        const dz = pos.z - r.cz;
+        const lx = dx * r.cos - dz * r.sin;
+        const lz = dx * r.sin + dz * r.cos;
+        if (lx >= r.lxMin && lx <= r.lxMax) {
+          const lo = Math.min(r.lzStart, r.lzEnd) - 0.18;
+          const hi = Math.max(r.lzStart, r.lzEnd) + 0.18;
+          if (lz >= lo && lz <= hi) {
+            const t = THREE.MathUtils.clamp((lz - r.lzStart) / (r.lzEnd - r.lzStart), 0, 1);
+            const rampY = r.yStart + t * (r.yEnd - r.yStart);
+            if (rampY <= footY + maxStepUp && rampY > bestY) {
+              bestY = rampY;
+            }
+          }
+        }
+      } else if (pos.z >= r.zMin && pos.z <= r.zMax) {
+        const lo = Math.min(r.start, r.end) - 0.15;
+        const hi = Math.max(r.start, r.end) + 0.15;
+        if (pos.x >= lo && pos.x <= hi) {
+          const t = THREE.MathUtils.clamp((pos.x - r.start) / (r.end - r.start), 0, 1);
+          const rampY = r.yStart + t * (r.yEnd - r.yStart);
+          if (rampY <= footY + maxStepUp && rampY > bestY) {
+            bestY = rampY;
+          }
+        }
+      }
+    }
+    return bestY;
+  }
+
+  function applyCollisions(pos, radius = 0.34, footY = 0) {
+    if (!inBounds(pos)) return;
+    // Closed gate blocking when user closes Commerce College Main Gate!
+    const commDoor = interactiveDoors.find((d) => d.groupId === 'commerce_gate');
+    if (commDoor && !commDoor.open && footY < 2.8) {
+      if (Math.abs(pos.x - (-163.5)) < 0.55 + radius && pos.z >= -461.2 && pos.z <= -451.8) {
+        pos.x = pos.x < -163.5 ? (-164.05 - radius) : (-162.95 + radius);
+      }
+    }
+    // Pioneer Women's College closed vehicle leaves (leaving the 1.22m OPEN Right Wicket Door 100% walkable!)
+    if (!pioneerGateOpen && pioneerGateClosedOBB && footY < 2.8) {
+      const b = pioneerGateClosedOBB;
+      const dx = pos.x - b.cx, dz = pos.z - b.cz;
+      let lx = dx * b.cos - dz * b.sin;
+      let lz = dx * b.sin + dz * b.cos;
+      const clx = THREE.MathUtils.clamp(lx, -b.hx, b.hx);
+      const clz = THREE.MathUtils.clamp(lz, -b.hz, b.hz);
+      const rx = lx - clx, rz = lz - clz;
+      const dSq = rx * rx + rz * rz;
+      if (dSq < radius * radius) {
+        const d = Math.sqrt(Math.max(dSq, 1e-8));
+        lx += (rx / d) * (radius - d);
+        lz += (rz / d) * (radius - d);
+        pos.x = b.cx + lx * b.cos + lz * b.sin;
+        pos.z = b.cz - lx * b.sin + lz * b.cos;
+      }
+    }
+    // Closed hinged interior doors (Room 102 / Principal's Office) block passage cleanly when closed!
+    for (let i = 0; i < interactiveDoors.length; i++) {
+      const idr = interactiveDoors[i];
+      if (!idr.open && idr.closedOBB) {
+        const b = idr.closedOBB;
+        if (footY >= b.minH && footY < b.maxH) {
+          const dx = pos.x - b.cx, dz = pos.z - b.cz;
+          let lx = dx * b.cos - dz * b.sin;
+          let lz = dx * b.sin + dz * b.cos;
+          const clx = THREE.MathUtils.clamp(lx, -b.hx, b.hx);
+          const clz = THREE.MathUtils.clamp(lz, -b.hz, b.hz);
+          const rx = lx - clx, rz = lz - clz;
+          const dSq = rx * rx + rz * rz;
+          if (dSq < radius * radius) {
+            const d = Math.sqrt(Math.max(dSq, 1e-8));
+            lx += (rx / d) * (radius - d);
+            lz += (rz / d) * (radius - d);
+            pos.x = b.cx + lx * b.cos + lz * b.sin;
+            pos.z = b.cz - lx * b.sin + lz * b.cos;
+          }
+        }
+      }
+    }
+    for (let i = 0; i < circles.length; i++) {
+      const c = circles[i];
+      if (footY < c.minH || footY >= c.maxH) continue;
+      const dx = pos.x - c.x, dz = pos.z - c.z;
+      const minD = c.r + radius;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minD * minD) {
+        const d = Math.sqrt(Math.max(dSq, 1e-8));
+        pos.x += (dx / d) * (minD - d);
+        pos.z += (dz / d) * (minD - d);
+      }
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < obbs.length; i++) {
+        const b = obbs[i];
+        if (footY < b.minH || footY >= b.maxH) continue;
+        const dx = pos.x - b.cx, dz = pos.z - b.cz;
+        const maxE = b.hx + b.hz + radius + 0.5;
+        if (Math.abs(dx) > maxE || Math.abs(dz) > maxE) continue;
+        let lx = dx * b.cos - dz * b.sin;
+        let lz = dx * b.sin + dz * b.cos;
+        const clx = THREE.MathUtils.clamp(lx, -b.hx, b.hx);
+        const clz = THREE.MathUtils.clamp(lz, -b.hz, b.hz);
+        const rx = lx - clx, rz = lz - clz;
+        const dSq = rx * rx + rz * rz;
+        if (dSq < radius * radius) {
+          if (dSq > 1e-8) {
+            const d = Math.sqrt(dSq);
+            lx += (rx / d) * (radius - d);
+            lz += (rz / d) * (radius - d);
+          } else {
+            const px = b.hx - Math.abs(lx), pz = b.hz - Math.abs(lz);
+            if (px < pz) lx = lx >= 0 ? (b.hx + radius) : -(b.hx + radius);
+            else lz = lz >= 0 ? (b.hz + radius) : -(b.hz + radius);
+          }
+          pos.x = b.cx + lx * b.cos + lz * b.sin;
+          pos.z = b.cz - lx * b.sin + lz * b.cos;
+        }
+      }
+    }
+  }
+
+  function findNearestServiceStation(pos) {
+    if (!inBounds(pos)) return null;
+    const footY = (pos.y ?? 1.68) - 1.68;
+    let best = null, bestD = Infinity;
+    for (const st of serviceStations) {
+      if (Math.abs(footY - (st.y ?? 0.18)) > 1.55) continue;
+      const dist = Math.hypot(pos.x - st.x, pos.z - st.z);
+      if (dist <= st.radius && dist < bestD) { bestD = dist; best = { station: st, dist }; }
+    }
+    return best;
+  }
+
+  function findNearestDoor(pos) {
+    if (!inBounds(pos) || (pos.y - 1.68) > 2.2) return null;
+    let best = null, bestD = 3.2;
+    for (const d of interactiveDoors) {
+      const dist = Math.hypot(pos.x - d.x, pos.z - d.z);
+      if (dist < bestD) { bestD = dist; best = d; }
+    }
+    return best;
+  }
+
+  function findNearestSeat(pos) {
+    if (!inBounds(pos)) return null;
+    const footY = pos.y - 1.68;
+    let best = null, bestD = 1.65;
+    for (const s of seats) {
+      if (Math.abs(footY - s.fy) > 1.35) continue;
+      const d = Math.hypot(pos.x - s.seatX, pos.z - s.seatZ);
+      if (d < bestD) { bestD = d; best = { ...s, dist: d }; }
+    }
+    return best;
+  }
+
+  function getZoneName(x, z, footY = 0) {
+    if (x < -255 || x > 45 || z < -526 || z > -278) return null;
+    for (const sz of shopZones) {
+      if (footY < sz.minY || footY > sz.maxY) continue;
+      const dx = x - sz.cx, dz = z - sz.cz;
+      const lx = dx * sz.cos - dz * sz.sin;
+      const lz = dx * sz.sin + dz * sz.cos;
+      if (Math.abs(lx) <= sz.hx && Math.abs(lz) <= sz.hz) return sz.label;
+    }
+    if (Math.hypot(x - 0.0, z - (-337.0)) < 26) {
+      return 'HAJI MOHASIN RD × SOUTH CENTRAL RD (হাজী মহসিন রোড মোড়) · KHULNA';
+    }
+    if (x >= -166 && x <= -44 && z >= -504 && z <= -413) {
+      return 'AZAM KHAN GOVT. COMMERCE COLLEGE · BABU KHAN ROAD';
+    }
+    if (Math.hypot(x - CRX, z - CRZ) < 28) {
+      return 'PIONEER & COMMERCE COLLEGE MORE (সাউথ সেন্ট্রাল × বাবু খান রোড) · KHULNA';
+    }
+    if (x >= -174 && x <= -114 && z >= -374 && z <= -308) {
+      return 'GOVT. PIONEER WOMEN\'S COLLEGE · SOUTH CENTRAL RD';
+    }
+    return 'SOUTH CENTRAL & BABU KHAN ROAD · KHULNA';
+  }
+
+  function triggerConsumeVisual(item) {
+    if (!item || !item.variant) return;
+    handheldConsumable.setVariant(item.variant);
+    consumeState.active = true;
+    consumeState.timer = 0;
+    consumeState.duration = 6.2;
+    consumeState.variant = item.variant;
+    consumeState.label = item.label || '';
+    handheldConsumable.holder.visible = true;
+  }
+
+  const _camFwd = new THREE.Vector3();
+  const _camRight = new THREE.Vector3();
+  const _camUp = new THREE.Vector3();
+  const _handPos = new THREE.Vector3();
+
+  function updateHandheldConsumable(delta, camera = null, playerCharacter = null, firstPerson = true) {
+    if (!consumeState.active) {
+      if (handheldConsumable.holder.visible) handheldConsumable.holder.visible = false;
+      return;
+    }
+    consumeState.timer += delta;
+    if (consumeState.timer >= consumeState.duration) {
+      consumeState.active = false;
+      handheldConsumable.holder.visible = false;
+      return;
+    }
+    const t = consumeState.timer;
+    const sipWave = Math.max(0, Math.sin(t * 3.1));
+    for (let i = 0; i < handheldConsumable.steamWisps.length; i++) {
+      const sp = handheldConsumable.steamWisps[i];
+      const cyc = (t * 0.9 + i * 0.33) % 1;
+      sp.position.y = 0.11 + cyc * 0.14;
+      sp.position.x = Math.sin(t * 3.6 + i) * 0.018;
+      sp.scale.setScalar(0.75 + cyc * 0.65);
+    }
+    if (!firstPerson && playerCharacter?.getBoneWorldPosition) {
+      if (playerCharacter.getBoneWorldPosition('RightHand', _handPos)) {
+        handheldConsumable.holder.position.copy(_handPos);
+        handheldConsumable.holder.position.y += 0.04;
+        handheldConsumable.holder.rotation.set(sipWave * 0.35, 0, 0);
+        handheldConsumable.holder.scale.setScalar(1.35);
+        handheldConsumable.holder.visible = true;
+        return;
+      }
+    }
+    if (camera) {
+      camera.getWorldDirection(_camFwd);
+      _camRight.crossVectors(_camFwd, camera.up).normalize();
+      _camUp.crossVectors(_camRight, _camFwd).normalize();
+      handheldConsumable.holder.position.copy(camera.position)
+        .addScaledVector(_camFwd, 0.54 - sipWave * 0.07)
+        .addScaledVector(_camRight, 0.23 - sipWave * 0.08)
+        .addScaledVector(_camUp, -0.21 + sipWave * 0.08);
+      handheldConsumable.holder.quaternion.copy(camera.quaternion);
+      handheldConsumable.holder.rotateX(-0.18 + sipWave * 0.42);
+      handheldConsumable.holder.scale.setScalar(0.76);
+      handheldConsumable.holder.visible = true;
+    }
+  }
+
+  // Helper: Find nearest toppled dynamic prop so player can stand it back upright with `[E]`
+  function findNearestFallenProp(pos) {
+    if (!inBounds(pos)) return null;
+    const footY = (pos.y ?? 1.68) - 1.68;
+    let best = null, bestD = 2.15;
+    for (let i = 0; i < dynamicProps.length; i++) {
+      const p = dynamicProps[i];
+      if (!p.fallen || Math.abs(footY - p.y) > 1.35) continue;
+      const d = Math.hypot(pos.x - p.x, pos.z - p.z);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best;
+  }
+
+  let _prevPlayerX = null;
+  let _prevPlayerZ = null;
+  let _prevUpdateTime = null;
+  let _smoothPvx = 0;
+  let _smoothPvz = 0;
+  const _tiltAxis = new THREE.Vector3();
+  const _qTilt = new THREE.Quaternion();
+  const _qYaw = new THREE.Quaternion();
+  const _upVec = new THREE.Vector3(0, 1, 0);
+
+  function stepDynamicPropsAndFoliage(dt, playerPos) {
+    // 1) Compute real-time player horizontal velocity vector `(pvx, pvz)` & speed (`walk ~3.4 m/s` vs `sprint ~7.6 m/s`)
+    let pSpeed = 0;
+    let pFootY = 0;
+    if (playerPos) {
+      pFootY = (playerPos.y ?? 1.68) - 1.68;
+      if (_prevPlayerX !== null) {
+        const dxP = playerPos.x - _prevPlayerX;
+        const dzP = playerPos.z - _prevPlayerZ;
+        const stepDist = Math.hypot(dxP, dzP);
+        if (stepDist < 2.2) {
+          const ivx = dxP / dt;
+          const ivz = dzP / dt;
+          _smoothPvx = _smoothPvx * 0.45 + ivx * 0.55;
+          _smoothPvz = _smoothPvz * 0.45 + ivz * 0.55;
+        } else {
+          // Teleport jump: zero velocity so teleporting never explodes props
+          _smoothPvx = 0;
+          _smoothPvz = 0;
+        }
+      }
+      _prevPlayerX = playerPos.x;
+      _prevPlayerZ = playerPos.z;
+      pSpeed = Math.hypot(_smoothPvx, _smoothPvz);
+    }
+
+    const nowSec = _prevUpdateTime ?? 0;
+
+    // 2) Step Rigid-Body Dynamic Props (`গাছের টব`, `প্লাস্টিক টুল`, `ডাস্টবিন`, `স্ট্যান্ডি`, `বালতি`)
+    for (let i = 0; i < dynamicProps.length; i++) {
+      const p = dynamicProps[i];
+
+      // Player foot/body collision check
+      if (playerPos && Math.abs(pFootY - p.y) < 1.15) {
+        const dx = p.x - playerPos.x;
+        const dz = p.z - playerPos.z;
+        const dist = Math.hypot(dx, dz);
+        const touchDist = 0.38 + p.radius;
+        if (dist < touchDist) {
+          const nx = dist > 1e-4 ? dx / dist : (_smoothPvx / Math.max(0.1, pSpeed) || 1);
+          const nz = dist > 1e-4 ? dz / dist : (_smoothPvz / Math.max(0.1, pSpeed) || 0);
+          const overlap = touchDist - dist;
+          const approachSpeed = Math.max(pSpeed, (_smoothPvx * nx + _smoothPvz * nz));
+
+          // Always gently scoot prop clear of player's feet so walking never snags!
+          p.x += nx * overlap * 0.65;
+          p.z += nz * overlap * 0.65;
+
+          if (!p.fallen) {
+            // Track fall direction away from impact
+            p.tiltDirX = nx;
+            p.tiltDirZ = nz;
+            const isHardHit = approachSpeed >= p.toppleSpeed || p.pushAccum > 0.52;
+
+            if (isHardHit) {
+              // HARD SPRINT / FAST KICK -> TOPPLE OVER (`জোরে লাগলে পড়ে যাবে`)!
+              p.fallen = true;
+              const kickMag = THREE.MathUtils.clamp(approachSpeed * 0.58, 2.2, 5.2) / p.mass;
+              p.vx += nx * kickMag;
+              p.vz += nz * kickMag;
+              p.tiltVel = Math.max(p.tiltVel, 5.6 + kickMag * 0.85);
+              p.yawVel += (nx * _smoothPvz - nz * _smoothPvx) * 0.55;
+              p.lastHitAt = nowSec;
+              if (!p.debried) {
+                p.debried = true;
+                spawnPropDebris(p.x, p.y, p.z, nx, nz, p.kind === 'pot' ? 8 : (p.kind === 'bucket' ? 7 : 3), p.kind);
+              }
+              playPropFoley(p.kind, true);
+            } else {
+              // LIGHT WALK BUMP -> GENTLY SLIDE ASIDE & WOBBLE (`আস্তে লাগলে হালকা সরে যাবে`)!
+              const nudge = THREE.MathUtils.clamp(approachSpeed * 0.36 + 0.38, 0.38, 1.55) / p.mass;
+              p.vx = p.vx * 0.5 + nx * nudge;
+              p.vz = p.vz * 0.5 + nz * nudge;
+              p.tiltVel = Math.max(p.tiltVel, 1.85 + approachSpeed * 0.42);
+              p.yawVel += (nx * _smoothPvz - nz * _smoothPvx) * 0.25;
+              p.pushAccum += dt * (0.55 + approachSpeed * 0.14);
+              if (nowSec - p.lastHitAt > 0.22) {
+                p.lastHitAt = nowSec;
+                playPropFoley(p.kind, false);
+              }
+            }
+          } else {
+            // Already fallen on ground -> kick & roll smoothly across pavement!
+            const rollMag = THREE.MathUtils.clamp(approachSpeed * 0.48 + 0.55, 0.55, 3.6) / p.mass;
+            p.vx += nx * rollMag * 0.55;
+            p.vz += nz * rollMag * 0.55;
+            p.yawVel += (nx * _smoothPvz - nz * _smoothPvx) * 0.7;
+            if (nowSec - p.lastHitAt > 0.24) {
+              p.lastHitAt = nowSec;
+              playPropFoley(p.kind, false);
+            }
+          }
+        } else {
+          p.pushAccum = Math.max(0, p.pushAccum - dt * 0.9);
+        }
+      }
+
+      // Prop-to-prop soft push so a knocked pot can bump an adjacent pot!
+      if (Math.hypot(p.vx, p.vz) > 0.25) {
+        for (let j = 0; j < dynamicProps.length; j++) {
+          if (i === j) continue;
+          const q = dynamicProps[j];
+          if (Math.abs(p.y - q.y) > 0.6) continue;
+          const ddx = q.x - p.x, ddz = q.z - p.z;
+          const dd = Math.hypot(ddx, ddz);
+          const minD = p.radius + q.radius;
+          if (dd > 1e-4 && dd < minD) {
+            const pnx = ddx / dd, pnz = ddz / dd;
+            const ov = (minD - dd) * 0.5;
+            p.x -= pnx * ov; p.z -= pnz * ov;
+            q.x += pnx * ov; q.z += pnz * ov;
+            const tr = Math.hypot(p.vx, p.vz) * 0.52;
+            q.vx += pnx * tr; q.vz += pnz * tr;
+            q.tiltDirX = pnx; q.tiltDirZ = pnz;
+            q.tiltVel += tr * 1.4;
+            if (!q.fallen && tr > 1.85) {
+              q.fallen = true;
+              q.tiltVel = Math.max(q.tiltVel, 5.0);
+              if (!q.debried) { q.debried = true; spawnPropDebris(q.x, q.y, q.z, pnx, pnz, 6, q.kind); }
+              playPropFoley(q.kind, true);
+            }
+            p.vx *= 0.45; p.vz *= 0.45;
+          }
+        }
+      }
+
+      // Integrate sliding velocity + ground friction + wall OBB bounce!
+      const speed = Math.hypot(p.vx, p.vz);
+      if (speed > 0.004) {
+        p.x += p.vx * dt;
+        p.z += p.vz * dt;
+        const fric = Math.exp(-(p.fallen ? 4.4 : 6.8) * dt);
+        p.vx *= fric;
+        p.vz *= fric;
+
+        // Bounce cleanly off nearby static walls/pillars so props never clip into buildings!
+        for (let k = 0; k < obbs.length; k++) {
+          const b = obbs[k];
+          if (p.y < b.minH || p.y >= b.maxH) continue;
+          const bx = p.x - b.cx, bz = p.z - b.cz;
+          const maxE = b.hx + b.hz + p.radius + 0.4;
+          if (Math.abs(bx) > maxE || Math.abs(bz) > maxE) continue;
+          let lx = bx * b.cos - bz * b.sin;
+          let lz = bx * b.sin + bz * b.cos;
+          const clx = THREE.MathUtils.clamp(lx, -b.hx, b.hx);
+          const clz = THREE.MathUtils.clamp(lz, -b.hz, b.hz);
+          const rx = lx - clx, rz = lz - clz;
+          const dSq = rx * rx + rz * rz;
+          if (dSq > 1e-8 && dSq < p.radius * p.radius) {
+            const d = Math.sqrt(dSq);
+            const rnx = rx / d, rnz = rz / d;
+            lx += rnx * (p.radius - d);
+            lz += rnz * (p.radius - d);
+            p.x = b.cx + lx * b.cos + lz * b.sin;
+            p.z = b.cz - lx * b.sin + lz * b.cos;
+            p.vx *= -0.35;
+            p.vz *= -0.35;
+          }
+        }
+      } else {
+        p.vx = 0; p.vz = 0;
+      }
+
+      // Integrate yaw spin & upright-spring vs fallen-gravity tilt!
+      if (Math.abs(p.yawVel) > 0.005) {
+        p.yaw += p.yawVel * dt;
+        p.yawVel *= Math.exp(-5.5 * dt);
+      }
+      if (!p.fallen) {
+        if (Math.abs(p.tilt) > 0.001 || Math.abs(p.tiltVel) > 0.005) {
+          // Damped restoring pendulum torque (`rocks and stands right back up after light walk bump!`)
+          p.tiltVel += (-26.0 * p.tilt - 5.2 * p.tiltVel) * dt;
+          p.tilt += p.tiltVel * dt;
+          if (p.tilt > 0.62) {
+            p.fallen = true;
+            p.tiltVel = Math.max(p.tiltVel, 4.2);
+            if (!p.debried) { p.debried = true; spawnPropDebris(p.x, p.y, p.z, p.tiltDirX, p.tiltDirZ, p.kind === 'bucket' ? 7 : 6, p.kind); }
+            playPropFoley(p.kind, true);
+          } else if (p.tilt < -0.22) {
+            p.tilt = -0.22;
+            p.tiltVel *= -0.35;
+          }
+        }
+      } else {
+        // Gravity accelerates fall all the way down to horizontal (`87°`) with realistic ground bounce!
+        const targetTilt = Math.PI * 0.485;
+        if (p.tilt < targetTilt || Math.abs(p.tiltVel) > 0.05) {
+          p.tiltVel += 18.5 * dt;
+          p.tilt += p.tiltVel * dt;
+          if (p.tilt >= targetTilt) {
+            p.tilt = targetTilt;
+            if (Math.abs(p.tiltVel) > 1.2) {
+              p.tiltVel = -p.tiltVel * 0.26;
+              playPropFoley(p.kind, false);
+            } else {
+              p.tiltVel = 0;
+            }
+          }
+        }
+      }
+
+      // Apply world transform smoothly to pivot + tiltNode + dynamic ground contact AO shadow disc!
+      const sideLift = p.restSideY * Math.sin(Math.max(0, p.tilt));
+      p.pivot.position.set(p.x, p.y + sideLift, p.z);
+      _tiltAxis.set(p.tiltDirZ, 0, -p.tiltDirX).normalize();
+      if (_tiltAxis.lengthSq() < 0.1) _tiltAxis.set(1, 0, 0);
+      _qTilt.setFromAxisAngle(_tiltAxis, p.tilt);
+      _qYaw.setFromAxisAngle(_upVec, p.yaw);
+      p.tiltNode.quaternion.copy(_qTilt).multiply(_qYaw);
+      if (p.shadowDisc) {
+        const sSin = Math.sin(Math.max(0, p.tilt));
+        const off = sSin * p.height * 0.34;
+        p.shadowDisc.position.set(p.x + p.tiltDirX * off, p.y + 0.015, p.z + p.tiltDirZ * off);
+        p.shadowDisc.rotation.y = Math.atan2(p.tiltDirX, p.tiltDirZ);
+        p.shadowDisc.scale.set(p.shScale * (1.0 - sSin * 0.12), 1, p.shScale * (1.0 + sSin * 0.72));
+      }
+    }
+
+    // 3) Step Foliage Brush-Sway Springs (courtyard shrubs bend away & rustle as you walk past!)
+    for (let i = 0; i < interactiveFoliage.length; i++) {
+      const f = interactiveFoliage[i];
+      if (playerPos && Math.abs(pFootY - f.y) < 1.35) {
+        const dx = f.x - playerPos.x;
+        const dz = f.z - playerPos.z;
+        const d = Math.hypot(dx, dz);
+        if (d < f.radius + 0.35 && d > 1e-4) {
+          const push = (1.0 - d / (f.radius + 0.35)) * (1.8 + pSpeed * 0.45);
+          f.velX += (dz / d) * push * dt * 10.0;
+          f.velZ += (-dx / d) * push * dt * 10.0;
+          if (pSpeed > 1.2) playPropFoley('bush', false);
+        }
+      }
+      f.velX += (-22.0 * f.swayX - 4.4 * f.velX) * dt;
+      f.velZ += (-22.0 * f.swayZ - 4.4 * f.velZ) * dt;
+      f.swayX = THREE.MathUtils.clamp(f.swayX + f.velX * dt, -0.52, 0.52);
+      f.swayZ = THREE.MathUtils.clamp(f.swayZ + f.velZ * dt, -0.52, 0.52);
+      f.group.rotation.x = f.baseRotX + f.swayX;
+      f.group.rotation.z = f.baseRotZ + f.swayZ;
+    }
+
+    // 4) Step Toppled Soil & Leaf Debris Particles
+    for (let i = debrisPuffs.length - 1; i >= 0; i--) {
+      const dp = debrisPuffs[i];
+      dp.age += dt;
+      if (dp.age > dp.maxAge) {
+        dp.mesh.parent?.remove(dp.mesh);
+        debrisPuffs.splice(i, 1);
+        continue;
+      }
+      if (dp.mesh.position.y > dp.floorY || dp.vy > 0) {
+        dp.vy -= 9.8 * dt;
+        dp.mesh.position.x += dp.vx * dt;
+        dp.mesh.position.y += dp.vy * dt;
+        dp.mesh.position.z += dp.vz * dt;
+        dp.mesh.rotation.x += dt * 4.2;
+        if (dp.mesh.position.y <= dp.floorY) {
+          dp.mesh.position.y = dp.floorY;
+          dp.vy = 0;
+          dp.vx *= 0.25;
+          dp.vz *= 0.25;
+          if (dp.isWater) dp.mesh.scale.set(2.4, 0.14, 2.4); // Flatten landed water drop into a wet puddle bead!
+        }
+      }
+    }
+  }
+
+  return {
+    root,
+    getGroundHeight,
+    applyCollisions,
+    setQualityMode,
+    setEnvironmentMap,
+    getDynamicPropsSnapshot() {
+      return dynamicProps.map((p) => ({
+        id: p.id, kind: p.kind, label: p.label,
+        x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)), z: Number(p.z.toFixed(3)),
+        origX: Number(p.origX.toFixed(3)), origZ: Number(p.origZ.toFixed(3)),
+        movedDist: Number(Math.hypot(p.x - p.origX, p.z - p.origZ).toFixed(3)),
+        tiltDeg: Number(THREE.MathUtils.radToDeg(p.tilt).toFixed(1)),
+        fallen: p.fallen,
+      }));
+    },
+    hasPriorityService(pos) {
+      return Boolean(findNearestServiceStation(pos));
+    },
+    getPrompt(pos) {
+      const fp = findNearestFallenProp(pos);
+      if (fp) return `[E] পড়ে যাওয়া ${fp.label} সোজা করে বসান`;
+      const sv = findNearestServiceStation(pos);
+      if (sv) {
+        const cur = sv.station.items[sv.station.selectedIndex] || sv.station.items[0];
+        return cur?.prompt || null;
+      }
+      const d = findNearestDoor(pos);
+      if (d) return d.open ? `[E] ${d.label} বন্ধ করুন` : `[E] ${d.label} খুলুন`;
+      return null;
+    },
+    interact(pos) {
+      const fp = findNearestFallenProp(pos);
+      if (fp) {
+        fp.fallen = false;
+        fp.debried = false;
+        fp.tilt = 0;
+        fp.tiltVel = 0;
+        fp.vx = 0;
+        fp.vz = 0;
+        fp.yawVel = 0;
+        fp.pushAccum = 0;
+        fp.pivot.position.set(fp.x, fp.y, fp.z);
+        fp.tiltNode.quaternion.identity();
+        if (fp.shadowDisc) {
+          fp.shadowDisc.position.set(fp.x, fp.y + 0.015, fp.z);
+          fp.shadowDisc.scale.set(fp.shScale, 1, fp.shScale);
+        }
+        return {
+          handled: true,
+          kind: 'service',
+          price: 0,
+          heal: 0,
+          message: `🪴 ${fp.label} আবার সুন্দরভাবে সোজা করে বসানো হয়েছে!`,
+        };
+      }
+      const sv = findNearestServiceStation(pos);
+      if (sv) {
+        const cur = sv.station.items[sv.station.selectedIndex] || sv.station.items[0];
+        if (!cur) return false;
+        if (cur.toggleRoom102) {
+          classroom102PowerOn = !classroom102PowerOn;
+          for (const lm of classroom102LampMats) {
+            lm.emissiveIntensity = classroom102PowerOn ? 0.92 : 0.04;
+          }
+          return {
+            handled: true,
+            kind: 'service',
+            price: 0,
+            heal: 0,
+            message: classroom102PowerOn ? '💡 কক্ষ ১০২-এর সিলিং ফ্যান ও টিউব লাইট চালু করা হয়েছে!' : '🔌 কক্ষ ১০২-এর ফ্যান ও লাইট বন্ধ করা হয়েছে!',
+          };
+        }
+        if (cur.variant) triggerConsumeVisual(cur);
+        return {
+          handled: true,
+          kind: 'service',
+          price: cur.price || 0,
+          atmCash: 0,
+          heal: cur.heal || 0,
+          variant: cur.variant || null,
+          label: cur.label || '',
+          message: cur.toast || cur.label || 'সম্পন্ন হয়েছে!',
+        };
+      }
+      const d = findNearestDoor(pos);
+      if (d) {
+        const nextOpen = !d.open;
+        for (const gd of interactiveDoors) {
+          if (gd.groupId === d.groupId) gd.open = nextOpen;
+        }
+        if (d.groupId === 'pioneer_gate') pioneerGateOpen = nextOpen;
+        return {
+          handled: true,
+          kind: 'door',
+          open: nextOpen,
+          message: nextOpen ? `${d.label} খোলা হয়েছে` : `${d.label} বন্ধ করা হয়েছে`,
+        };
+      }
+      return false;
+    },
+    cycleNearestMenu(pos) {
+      const sv = findNearestServiceStation(pos);
+      if (!sv || sv.station.items.length <= 1) return null;
+      sv.station.selectedIndex = (sv.station.selectedIndex + 1) % sv.station.items.length;
+      const cur = sv.station.items[sv.station.selectedIndex];
+      return {
+        stationId: sv.station.id,
+        item: cur,
+        message: `📋 মেনু নির্বাচন: ${cur.label} (৳${cur.price || 0}) — [E] চাপুন!`,
+      };
+    },
+    orderFromSeat(seat) {
+      if (!seat?.shopServiceId) return null;
+      const st = serviceStations.find((s) => s.id === seat.shopServiceId);
+      if (!st || !st.items.length) return null;
+      const cur = st.items[st.selectedIndex] || st.items[0];
+      st.selectedIndex = (st.selectedIndex + 1) % st.items.length;
+      if (cur.variant) triggerConsumeVisual(cur);
+      return {
+        handled: true,
+        kind: 'service',
+        price: cur.price || 0,
+        heal: cur.heal || 0,
+        variant: cur.variant || null,
+        label: cur.label || '',
+        message: cur.toast || cur.label,
+      };
+    },
+    updateHandheldConsumable,
+    get consumeState() { return consumeState; },
+    findNearestSeat,
+    getZoneName,
+    setNightFactor(nf = 0) {
+      const n = THREE.MathUtils.clamp(nf, 0, 1);
+      for (const item of bank.emissiveList) {
+        item.mat.emissiveIntensity = item.day + (item.night - item.day) * n;
+      }
+      for (const ls of lightSpillMats) {
+        ls.mat.opacity = ls.day + (ls.night - ls.day) * n;
+      }
+    },
+    syncVisibility,
+    update(time = 0, playerPos = null, delta = 0.016) {
+      if (playerPos) syncVisibility(playerPos);
+      if (!root.visible) return;
+      const dt = (_prevUpdateTime !== null && time > _prevUpdateTime && (time - _prevUpdateTime) < 0.25)
+        ? (time - _prevUpdateTime)
+        : Math.min(0.05, Math.max(0.004, delta || 0.016));
+      _prevUpdateTime = time;
+
+      const step = Math.min(1, dt * 6.0);
+      for (const d of interactiveDoors) {
+        const tgt = d.open ? d.openAngle : d.baseAngle;
+        if (Math.abs(tgt - d.angle) > 0.001) {
+          d.angle += (tgt - d.angle) * step;
+          d.pivot.rotation.y = d.angle;
+        }
+      }
+      for (const ig of interiorGroups) {
+        if (playerPos) {
+          const dSq = (playerPos.x - ig.cx) ** 2 + (playerPos.z - ig.cz) ** 2;
+          const want = dSq <= ig.maxDistSq;
+          if (ig.group.visible !== want) ig.group.visible = want;
+        }
+      }
+      const rotD = dt * 5.8;
+      for (const fan of animatedFans) {
+        if (!classroom102PowerOn && classroom102Fans.includes(fan)) continue;
+        fan.rotation.y += rotD;
+      }
+
+      const nearLive = playerPos ? ((playerPos.x - (-95)) ** 2 + (playerPos.z - (-400)) ** 2) <= 220 * 220 : false;
+      if (liveG.visible !== nearLive) liveG.visible = nearLive;
+      if (liveG.visible) {
+        stepDynamicPropsAndFoliage(dt, playerPos);
+        const nowT = typeof time === 'number' && time > 0 ? time : performance.now() * 0.001;
+        // Animate waving Bangladesh National Flag cloth strips in tropical breeze
+        for (let fi = 0; fi < flagStrips.length; fi++) {
+          const fs = flagStrips[fi];
+          const wAmp = 0.02 + fs.idx * 0.028;
+          fs.strip.rotation.y = Math.sin(nowT * 4.2 - fs.idx * 0.65) * wAmp;
+          fs.strip.position.z = Math.sin(nowT * 4.2 - fs.idx * 0.65) * (fs.idx * 0.014);
+        }
+        // Animate drifting golden-red Krishnachura blossoms over Pioneer Gate & SMC Shed
+        for (let pi = 0; pi < driftingPetals.length; pi++) {
+          const dp = driftingPetals[pi];
+          const fall = ((nowT * dp.speed + dp.phase) % dp.maxY);
+          const py = dp.maxY - fall + 0.18;
+          dp.mesh.position.set(
+            dp.bx + Math.sin(nowT * 1.15 + dp.phase + fall * 0.9) * dp.amp,
+            py,
+            dp.bz + Math.cos(nowT * 0.95 + dp.phase * 1.3 + fall * 0.7) * dp.amp * 0.65,
+          );
+          dp.mesh.rotation.set(Math.sin(nowT * 2.4 + dp.phase) * 0.6, nowT * 1.6 + dp.phase, Math.cos(nowT * 2.1 + dp.phase) * 0.5);
+        }
+        // Animate swaying yellow roadside hanging banners under leaning Rain Tree
+        for (let bi = 0; bi < swayingBanners.length; bi++) {
+          const bn = swayingBanners[bi];
+          bn.mesh.rotation.x = bn.baseRx + Math.sin(nowT * 1.9 + bn.phase) * 0.055;
+        }
+        // Animate soaring tropical sky birds circling lazily above Pioneer & South Central Rd
+        for (let si = 0; si < skyBirds.length; si++) {
+          const sb = skyBirds[si];
+          const ang = nowT * sb.speed + sb.phase;
+          sb.grp.position.set(sb.cx + Math.cos(ang) * sb.r, sb.y + Math.sin(ang * 2.0) * 0.55, sb.cz + Math.sin(ang) * sb.r);
+          sb.grp.rotation.y = -ang;
+          const flap = Math.sin(nowT * 5.2 + sb.phase * 3.0) * 0.42;
+          sb.lw.rotation.z = flap;
+          sb.rw.rotation.z = -flap;
+        }
+        for (const sp of animatedSteamPuffs) {
+          const cyc = (nowT * 0.55 + sp.phase) % 1;
+          sp.mesh.position.y = sp.baseY + cyc * 0.44;
+          sp.mesh.position.x = sp.baseX + Math.sin(nowT * 2.4 + sp.phase) * 0.04;
+          sp.mesh.scale.setScalar(0.75 + cyc * 0.85);
+        }
+        for (const npc of animatedShopkeepers) {
+          const w = nowT * 3.0 + npc.phase;
+          npc.headPivot.rotation.y = Math.sin(w * 0.45) * 0.20;
+          if (npc.role === 'tea_master') {
+            const pull = Math.sin(w * 1.25);
+            npc.leftArm.rotation.x = -0.35 + pull * 0.36;
+            npc.rightArm.rotation.x = -0.35 - pull * 0.36;
+            if (npc.pourStream) {
+              npc.pourStream.position.y = 1.02 + Math.abs(pull) * 0.08;
+              npc.pourStream.rotation.z = pull * 0.42;
+              npc.pourStream.scale.y = 0.78 + Math.abs(pull) * 0.48;
+            }
+          } else {
+            npc.rightArm.rotation.x = -0.25 + Math.sin(w) * 0.22;
+            npc.leftArm.rotation.x = -0.10 - Math.sin(w * 0.8) * 0.12;
+          }
+        }
+        // Step real skeletal AnimationMixers for HD 3D Bangladeshi shopkeepers & pedestrians (clamp hips XZ root motion!)
+        for (let mi = 0; mi < riggedHumanMixers.length; mi++) {
+          const rm = riggedHumanMixers[mi];
+          rm.mixer.update(dt);
+          if (rm.hipsBone) {
+            rm.hipsBone.position.x = rm.restHipsX;
+            rm.hipsBone.position.z = rm.restHipsZ;
+          }
+        }
+        // Animate strolling Khulna sidewalk pedestrians back-and-forth along dedicated footpaths
+        for (let pi = 0; pi < strollingPedestrians.length; pi++) {
+          const sp = strollingPedestrians[pi];
+          const cyc = ((nowT * sp.speed / sp.dist) + sp.phase) % 2.0;
+          const fwd = cyc < 1.0;
+          const u = fwd ? cyc : (2.0 - cyc);
+          const wx = sp.ax + (sp.bx - sp.ax) * u;
+          const wz = sp.az + (sp.bz - sp.az) * u;
+          const bob = sp.isRigged ? 0.0 : Math.abs(Math.sin(nowT * 5.8 + sp.phase * 2.0)) * 0.022;
+          sp.holder.position.set(wx, 0.16 + bob, wz);
+          sp.holder.rotation.y = Math.atan2(fwd ? (sp.bx - sp.ax) : (sp.ax - sp.bx), fwd ? (sp.bz - sp.az) : (sp.az - sp.bz));
+        }
+        // Step 4 live cruising Khulna street vehicles with polite player-yield safety braking!
+        for (let ci = 0; ci < cruisingVehicles.length; ci++) {
+          const cv = cruisingVehicles[ci];
+          let vx = cv.ax + cv.dx * cv.progress;
+          let vz = cv.az + cv.dz * cv.progress;
+          let wantSpd = cv.speed;
+          if (playerPos) {
+            const dNow = Math.hypot(playerPos.x - vx, playerPos.z - vz);
+            const dFwd = Math.hypot(playerPos.x - (vx + cv.dirX * 3.6), playerPos.z - (vz + cv.dirZ * 3.6));
+            if (dNow < 3.0 || dFwd < 2.8) wantSpd = 0.0;
+          }
+          cv.curSpeed += (wantSpd - cv.curSpeed) * Math.min(1, dt * 6.0);
+          cv.progress = (cv.progress + (cv.curSpeed * dt) / cv.dist) % 1.0;
+          vx = cv.ax + cv.dx * cv.progress;
+          vz = cv.az + cv.dz * cv.progress;
+          const bob = cv.curSpeed > 0.4 ? Math.abs(Math.sin(nowT * cv.bobFreq + ci * 1.7)) * cv.bobAmp : 0.0;
+          cv.holder.position.set(vx, 0.02 + bob, vz);
+        }
+      }
+    },
+  };
+}

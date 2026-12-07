@@ -26,7 +26,7 @@ import { buildCNGAuto, buildEasybike } from './khulna-vehicles.js';
  * Performance: 3 spatial distance-culled slices + mergeStaticMeshes() + PBR derived maps (locked 60+ FPS).
  */
 
-const FOOTPATH_H = 0.22;
+const FOOTPATH_H = 0.16;
 
 function seeded(seed = 2026) {
   let s = seed >>> 0;
@@ -48,37 +48,37 @@ function makePitchRoadTexture({ seedVal = 401, centerStripe = null, edgeStripe =
   const ctx = c.getContext('2d');
   const rnd = seeded(seedVal);
 
-  ctx.fillStyle = '#25292e';
+  ctx.fillStyle = '#383a3d';
   ctx.fillRect(0, 0, S, S);
 
   for (let i = 0; i < 16; i++) {
-    ctx.fillStyle = rnd() > 0.45 ? 'rgba(18,20,24,0.34)' : 'rgba(54,58,64,0.20)';
+    ctx.fillStyle = rnd() > 0.45 ? 'rgba(26,28,32,0.28)' : 'rgba(66,70,76,0.18)';
     ctx.fillRect(36 + rnd() * (S - 72), rnd() * S, 24 + rnd() * 64, 20 + rnd() * 52);
   }
   for (const lx of [S * 0.25, S * 0.39, S * 0.61, S * 0.75]) {
     const g = ctx.createLinearGradient(lx - 24, 0, lx + 24, 0);
-    g.addColorStop(0, 'rgba(14,16,20,0)');
-    g.addColorStop(0.5, 'rgba(10,12,16,0.28)');
-    g.addColorStop(1, 'rgba(14,16,20,0)');
+    g.addColorStop(0, 'rgba(20,22,26,0)');
+    g.addColorStop(0.5, 'rgba(18,20,24,0.22)');
+    g.addColorStop(1, 'rgba(20,22,26,0)');
     ctx.fillStyle = g;
     ctx.fillRect(lx - 24, 0, 48, S);
   }
   for (let i = 0; i < 5500; i++) {
-    const v = 30 + Math.floor(rnd() * 44);
-    ctx.fillStyle = `rgba(${v},${v + 1},${v + 3},${0.20 + rnd() * 0.26})`;
+    const v = 42 + Math.floor(rnd() * 38);
+    ctx.fillStyle = `rgba(${v},${v + 1},${v + 2},${0.18 + rnd() * 0.24})`;
     const sz = 1.2 + rnd() * 2.2;
     ctx.fillRect(rnd() * S, rnd() * S, sz, sz);
   }
-  const leftG = ctx.createLinearGradient(0, 0, 34, 0);
-  leftG.addColorStop(0, 'rgba(116,102,82,0.52)');
-  leftG.addColorStop(1, 'rgba(116,102,82,0)');
+  const leftG = ctx.createLinearGradient(0, 0, 26, 0);
+  leftG.addColorStop(0, 'rgba(54,56,60,0.26)');
+  leftG.addColorStop(1, 'rgba(54,56,60,0)');
   ctx.fillStyle = leftG;
-  ctx.fillRect(0, 0, 34, S);
-  const rightG = ctx.createLinearGradient(S, 0, S - 34, 0);
-  rightG.addColorStop(0, 'rgba(116,102,82,0.52)');
-  rightG.addColorStop(1, 'rgba(116,102,82,0)');
+  ctx.fillRect(0, 0, 26, S);
+  const rightG = ctx.createLinearGradient(S, 0, S - 26, 0);
+  rightG.addColorStop(0, 'rgba(54,56,60,0.26)');
+  rightG.addColorStop(1, 'rgba(54,56,60,0)');
   ctx.fillStyle = rightG;
-  ctx.fillRect(S - 34, 0, 34, S);
+  ctx.fillRect(S - 26, 0, 26, S);
 
   if (edgeStripe) {
     ctx.fillStyle = edgeStripe;
@@ -105,7 +105,8 @@ function makeRedBrickFootpathTexture(seedVal = 409) {
   c.height = S;
   const ctx = c.getContext('2d');
   const rnd = seeded(seedVal);
-  ctx.fillStyle = '#4a3228';
+  // Realistic weathered Khulna concrete-brick sidewalk pavers matching `bank.footpath` (zero neon-red contrast!)
+  ctx.fillStyle = '#5a5049';
   ctx.fillRect(0, 0, S, S);
   const rows = 8;
   const cols = 4;
@@ -116,20 +117,26 @@ function makeRedBrickFootpathTexture(seedVal = 409) {
     for (let col = -1; col <= cols; col++) {
       const bx = col * bw + xOff;
       const by = r * bh;
-      const red = 156 + Math.floor(rnd() * 34);
-      const grn = 54 + Math.floor(rnd() * 20);
-      const blu = 40 + Math.floor(rnd() * 14);
+      const base = 112 + Math.floor(rnd() * 28);
+      const red = base + 22 + Math.floor(rnd() * 14);
+      const grn = base - 10 + Math.floor(rnd() * 10);
+      const blu = base - 22 + Math.floor(rnd() * 10);
       ctx.fillStyle = `rgb(${red},${grn},${blu})`;
       ctx.fillRect(bx + 2, by + 2, bw - 4, bh - 4);
-      ctx.strokeStyle = 'rgba(255,200,170,0.16)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(235,220,205,0.12)';
+      ctx.lineWidth = 1.1;
       ctx.strokeRect(bx + 3, by + 3, bw - 6, bh - 6);
     }
+  }
+  // Subtle Khulna sidewalk dust & tire-edge grain
+  for (let i = 0; i < 650; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(205,196,182,0.14)' : 'rgba(38,34,30,0.16)';
+    ctx.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 3, 2 + rnd() * 3);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -328,7 +335,27 @@ function createCorridorBank(m) {
     awningBlue: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.62 }),
     awningRed: new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.62 }),
     awningOrange: new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.64 }),
-    glassCurtain: new THREE.MeshPhysicalMaterial({ color: 0x163d57, roughness: 0.08, metalness: 0.22, clearcoat: 0.92 }),
+    glassCurtain: (() => {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 52, 128);
+      g.addColorStop(0, '#5a90cb');
+      g.addColorStop(0.35, '#2e5d94');
+      g.addColorStop(0.75, '#193961');
+      g.addColorStop(1, '#0f223d');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = 'rgba(225, 242, 255, 0.28)';
+      ctx.beginPath(); ctx.moveTo(-10, 48); ctx.lineTo(138, 12); ctx.lineTo(138, 42); ctx.lineTo(-10, 78); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(225, 242, 255, 0.16)';
+      ctx.beginPath(); ctx.moveTo(-10, 96); ctx.lineTo(138, 66); ctx.lineTo(138, 82); ctx.lineTo(-10, 112); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#cfd8e3'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, 120, 120);
+      ctx.fillStyle = '#cfd8e3'; ctx.fillRect(61, 0, 6, 128);
+      ctx.fillStyle = 'rgba(10, 18, 30, 0.45)'; ctx.fillRect(8, 8, 112, 12);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshPhysicalMaterial({ map: tex, color: 0xffffff, roughness: 0.14, metalness: 0.42, clearcoat: 0.90 });
+    })(),
     glassShop: new THREE.MeshPhysicalMaterial({ color: 0x22516e, roughness: 0.08, metalness: 0.16, clearcoat: 0.90 }),
     acBox: mkPlaster('#e2e6ea', 491, 0.48, { streak: 0.03 }),
     waterTank: new THREE.MeshPhysicalMaterial({ color: 0x12181f, roughness: 0.40, clearcoat: 0.35 }),
@@ -337,15 +364,24 @@ function createCorridorBank(m) {
     flowerGold: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.82 }),
     tireBlack: new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.88 }),
     wireMat: m.wire || new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 }),
-    warmWindowLit: new THREE.MeshStandardMaterial({ color: 0xffebb8, emissive: 0xffcf70, emissiveIntensity: 0.24, roughness: 0.24 }),
-    coolWindowLit: new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x7dd3fc, emissiveIntensity: 0.22, roughness: 0.24 }),
+    warmWindowLit: null,
+    coolWindowLit: null,
     lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff8e6, emissive: 0xffd98a, emissiveIntensity: 0.80 }),
     emissiveList: [],
   };
+  // Pair sunlit daytime sky-glass reflection with realistic warm/cool apartment glow at dusk & night (zero flat midday neon boxes!)
+  bank.warmWindowLit = new THREE.MeshPhysicalMaterial({
+    map: bank.glassCurtain.map, color: 0xffffff, roughness: 0.14, metalness: 0.38, clearcoat: 0.88,
+    emissive: 0xffcf70, emissiveIntensity: 0.0,
+  });
+  bank.coolWindowLit = new THREE.MeshPhysicalMaterial({
+    map: bank.glassCurtain.map, color: 0xffffff, roughness: 0.14, metalness: 0.38, clearcoat: 0.88,
+    emissive: 0xbae6fd, emissiveIntensity: 0.0,
+  });
 
   bank.emissiveList.push(
-    { mat: bank.warmWindowLit, day: 0.20, night: 1.85 },
-    { mat: bank.coolWindowLit, day: 0.18, night: 1.60 },
+    { mat: bank.warmWindowLit, day: 0.0, night: 0.92 },
+    { mat: bank.coolWindowLit, day: 0.0, night: 0.72 },
     { mat: bank.lampGlow, day: 0.65, night: 3.20 },
   );
 
@@ -668,7 +704,10 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
         const bx = -w * 0.5 + (b + 0.5) * uBayW;
         const lit = rnd() > 0.44;
         const winM = lit ? (rnd() > 0.4 ? bank.warmWindowLit : bank.coolWindowLit) : bank.glassCurtain;
-        box(lit ? dg : g, [uBayW * 0.60, 1.54, 0.14], [bx, fy + 1.48, d * 0.5 + 0.04], winM, { castShadow: false });
+        const fPane = new THREE.Mesh(new THREE.BoxGeometry(uBayW * 0.60, 1.54, 0.14), winM);
+        fPane.position.set(bx, fy + 1.48, d * 0.5 + 0.04);
+        (lit ? dg : g).add(fPane);
+        box(g, [uBayW * 0.64, 0.08, 0.22], [bx, fy + 0.67, d * 0.5 + 0.08], trimMat);
         if ((b + f) % 2 === 0) {
           // Cantilevered Residential Balcony + Parapet + Iron Rail
           box(g, [uBayW * 0.78, 0.15, 0.85], [bx, fy + 0.12, d * 0.5 + 0.38], trimMat);
@@ -683,6 +722,17 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
         }
         // Rear windows
         box(g, [uBayW * 0.52, 1.45, 0.12], [bx, fy + 1.48, -d * 0.5 - 0.04], bank.glassCurtain, { castShadow: false });
+      }
+      // Side-wall framed reflective windows + concrete chajja sunshades & sills on BOTH left & right ends!
+      for (const side of [-1, 1]) {
+        for (const sz of [-d * 0.24, d * 0.24]) {
+          const sWinLit = (f + (sz > 0 ? 1 : 0)) % 3 === 0;
+          const sPane = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.42, 1.82), sWinLit ? bank.warmWindowLit : bank.glassCurtain);
+          sPane.position.set(side * (w * 0.5 + 0.04), fy + 1.48, sz);
+          (sWinLit ? dg : g).add(sPane);
+          box(g, [0.30, 0.11, 2.10], [side * (w * 0.5 + 0.14), fy + 2.24, sz], trimMat);
+          box(g, [0.22, 0.09, 1.98], [side * (w * 0.5 + 0.10), fy + 0.72, sz], trimMat);
+        }
       }
     }
   }
@@ -1057,6 +1107,7 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
   addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbRedWhite });
 
   // 2) North Extension of Haji Mohsin Road (z = -26 -> South Central Road Junction 0, -337)
+  //    Sidewalks terminate cleanly at z = -325.8 so ZERO curb cuts across the (0, -337) 4-way intersection!
   const hajiNorthPts = [
     [0.0, -26.0],
     [0.0, -100.0],
@@ -1064,9 +1115,16 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
     [0.0, -260.0],
     [0.0, -337.0],
   ];
+  const hajiNorthWalkPts = [
+    [0.0, -26.0],
+    [0.0, -100.0],
+    [0.0, -180.0],
+    [0.0, -260.0],
+    [0.0, -325.8],
+  ];
   addPitchRoadAlongPolyline(staticG, hajiNorthPts, 4.1, bank.pitchRoad, 0.002);
-  addSidewalkAlongPolyline(staticG, bank, phys, hajiNorthPts, 3.9, 1, { walkWidth: 1.75, curbMat: bank.curbRedWhite });
-  addSidewalkAlongPolyline(staticG, bank, phys, hajiNorthPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbRedWhite });
+  addSidewalkAlongPolyline(staticG, bank, phys, hajiNorthWalkPts, 3.9, 1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
+  addSidewalkAlongPolyline(staticG, bank, phys, hajiNorthWalkPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
 
   // 3) South Segment Buildings & Side Alleys (z = 44..96)
   const southYaw = Math.atan2(-9.9 - 0.0, 111.2 - 40.0);
@@ -1120,7 +1178,6 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
     // Alley at z = -252 East!
     { z: -270, w: 16.5, floors: 5, wall: bank.creamWall, acc: bank.mosqueGreen, awn: bank.awningGreen, sh: bank.shutterGreen, title: 'হাজী মহসিন প্লাজা · কোচিং ও সুপার মার্কেট', sub: 'ব্যাংক এটিএম · কোচিং সেন্টার · রেসিডেনশিয়াল ফ্ল্যাট', bg: '#0f3d2e', seed: 653 },
     { z: -292, w: 16.5, floors: 5, wall: bank.paleBlueWall, acc: bank.slateTrim, awn: bank.awningBlue, sh: bank.shutterBlue, title: 'সাউথ সেন্ট্রাল কর্নার · ফ্যাশন ও সুজ হাউস', sub: 'হাজী মহসিন রোড উত্তর মাথা · সাউথ সেন্ট্রাল রোড সংযোগ', bg: '#1e3a8a', seed: 657 },
-    { z: -312, w: 15.0, floors: 4, wall: bank.whiteWall, acc: bank.terracottaWall, awn: bank.awningRed, sh: bank.shutterGrey, title: 'কর্নার ক্যাফে ও বিরিয়ানি হাউস', sub: 'সাউথ সেন্ট্রাল রোড × হাজী মহসিন রোড মোড়', bg: '#7f1d1d', seed: 661 },
   ];
 
   for (const b of northEastBuildings) {
@@ -1145,7 +1202,6 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
     { z: -252, w: 16.5, floors: 4, wall: bank.peachWall, acc: bank.terracottaWall, awn: bank.awningOrange, sh: bank.shutterGrey, title: 'আবাসিক ভিলা · মদিনা বেকারি ও চা ঘর', sub: 'হাজী মহসিন রোড উত্তর · খুলনা', bg: '#78350f', seed: 695 },
     // Alley at z = -270 West!
     { z: -288, w: 16.5, floors: 5, wall: bank.whiteWall, acc: bank.mosqueGreen, awn: bank.awningGreen, sh: bank.shutterGreen, title: 'নর্থ মহসিন টাওয়ার · ফার্মেসি ও সুপার শপ', sub: 'সাউথ সেন্ট্রাল রোড সংযোগস্থল · খুলনা', bg: '#064e3b', seed: 699 },
-    { z: -310, w: 15.5, floors: 5, wall: bank.creamWall, acc: bank.slateTrim, awn: bank.awningBlue, sh: bank.shutterBlue, title: 'সাউথ সেন্ট্রাল প্লাজা · কম্পিউটার ও ফটোকপি', sub: 'হাজী মহসিন রোড ও সাউথ সেন্ট্রাল রোড মোড়', bg: '#1e3a8a', seed: 703 },
   ];
 
   for (const b of northWestBuildings) {
@@ -1168,7 +1224,7 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
   addSideAlley(staticG, dynamicG, bank, phys, { x0: -6.2, z0: -270.0, dirX: -1, dirZ: 0, len: 24.0, width: 3.6, nameBn: 'পশ্চিম মহসিন লেন ২' });
 
   // 7) Utility Poles with Hanging Wires, Posters & Streetlamps along Haji Mohsin Road
-  const poleZs = [58, 86, -46, -86, -126, -166, -206, -246, -286, -322];
+  const poleZs = [58, 86, -46, -86, -126, -166, -206, -246, -286, -314];
   let prevTop = null;
   for (let i = 0; i < poleZs.length; i++) {
     const pz = poleZs[i];
@@ -1194,46 +1250,10 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
  * ========================================================================== */
 
 function buildSouthCentralToAltapole(staticG, dynamicG, bank, phys) {
-  // 1) South Central Road × Haji Mohsin Road Junction Apron (0, -337, flush at y = 0.003)
-  const jDiscGeo = new THREE.CircleGeometry(10.6, 32);
-  jDiscGeo.rotateX(-Math.PI * 0.5);
-  const jPos = jDiscGeo.attributes.position;
-  const jUv = jDiscGeo.attributes.uv;
-  for (let i = 0; i < jPos.count; i++) jUv.setXY(i, jPos.getX(i) / 5.5, (-337.0 + jPos.getZ(i)) / 5.5);
-  jUv.needsUpdate = true;
-  const jDisc = new THREE.Mesh(jDiscGeo, bank.pitchJunction);
-  jDisc.position.set(0.0, 0.003, -337.0);
-  jDisc.receiveShadow = true;
-  staticG.add(jDisc);
-
-  // Overhead Directional Sign at Haji Mohsin Rd × South Central Rd Junction
-  addZebraCrosswalk(staticG, bank, 0.0, -326.0, 0, 7.6);
-  addSignBox(
-    dynamicG,
-    bank,
-    {
-      title: 'সাউথ সেন্ট্রাল রোড × হাজী মহসিন রোড মোড়',
-      subtitle: '← পিকচার প্যালেস / সাতরাস্তা  |  ↓ হাজী মহসিন রোড / কবরখানা মোড়  |  → আলতাপোল লেন',
-      bg: '#1e3a8a',
-      fg: '#ffffff',
-      accent: '#fde047',
-      border: '#fde047',
-      width: 720,
-      height: 176,
-    },
-    [0.0, 5.85, -344.2],
-    0,
-    8.6,
-    1.55,
-  );
-  for (const sx of [-4.2, 4.2]) {
-    cylinder(staticG, 0.16, 0.20, 6.0, [sx, 3.0, -344.2], bank.steelDark, 8);
-    phys.addCircle(sx, -344.2, 0.24, 6.0);
-  }
-
-  // 2) South Central Road Pitch-Asphalt & Raised Red-Brick Footpaths (-40,-349 -> 0,-337 -> 58.7,-319.5 -> 157.4,-296.2 -> 182,-290)
+  // 1) South Central Road East Pitch-Asphalt (0, -337 -> 58.7, -319.5 -> 157.4, -296.2 Altapole Lane -> 182, -290.5)
+  //    NOTE: The 1:1 May 2024 Street View (0, -337) 4-way junction & all 4 corner landmarks + West road to Pioneer College
+  //    are built in `commerce-college-district.js` with matching Royal/Satrasta dark charcoal-pitch asphalt (zero overlap!).
   const scPts = [
-    [-42.0, -349.5],
     [0.0, -337.0],
     [58.7, -319.5],
     [110.0, -307.4],
@@ -1241,8 +1261,13 @@ function buildSouthCentralToAltapole(staticG, dynamicG, bank, phys) {
     [182.0, -290.5],
   ];
   addPitchRoadAlongPolyline(staticG, scPts, 4.4, bank.pitchRoad, 0.002);
-  addSidewalkAlongPolyline(staticG, bank, phys, scPts, 4.2, 1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
-  addSidewalkAlongPolyline(staticG, bank, phys, scPts, 4.2, -1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
+  // Sidewalks start cleanly East of (0,-337) junction (`x = 11.4`) & break cleanly at Altapole Lane mouth (`x = 151..164`)!
+  const scWalk1 = [[11.4, -333.6], [58.7, -319.5], [110.0, -307.4], [150.5, -297.8]];
+  const scWalk2 = [[164.5, -294.6], [182.0, -290.5]];
+  addSidewalkAlongPolyline(staticG, bank, phys, scWalk1, 4.2, 1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
+  addSidewalkAlongPolyline(staticG, bank, phys, scWalk1, 4.2, -1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
+  addSidewalkAlongPolyline(staticG, bank, phys, scWalk2, 4.2, 1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
+  addSidewalkAlongPolyline(staticG, bank, phys, scWalk2, 4.2, -1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack });
 
   // Clean Junction Apron where South Central Road meets Altapole Lane (157.4, -296.2, flush at y = 0.003)!
   const altDiscGeo = new THREE.CircleGeometry(8.6, 28);
@@ -1274,23 +1299,23 @@ function buildSouthCentralToAltapole(staticG, dynamicG, bank, phys) {
     1.35,
   );
 
-  // 3) High-Detail Shops & Multi-Story Buildings along BOTH Sides of South Central Road!
+  // 3) High-Detail Shops & Multi-Story Buildings along BOTH Sides of South Central Road East (from x = 44 -> Altapole Lane)!
   const scYaw1 = Math.atan2(58.7 - 0.0, -319.5 - -337.0); // East-Southeast
   const scYaw2 = Math.atan2(157.4 - 58.7, -296.2 - -319.5);
 
   const scBuildings = [
-    // North Side (facing South toward road)
-    { cx: 22.0, cz: -341.8, rotY: scYaw1 - Math.PI * 0.5, w: 16.5, d: 9.5, floors: 5, wall: bank.creamWall, acc: bank.terracottaWall, awn: bank.awningRed, sh: bank.shutterGrey, title: 'সাউথ সেন্ট্রাল ডিপার্টমেন্টাল ও বেকারি', sub: 'SOUTH CENTRAL ROAD · KHULNA', bg: '#7f1d1d', seed: 711 },
+    // North Side (facing South toward road; x < 34 reserved for 1:1 NE Under-Construction Tower at (0, -337)!)
     { cx: 44.0, cz: -335.2, rotY: scYaw1 - Math.PI * 0.5, w: 16.5, d: 9.5, floors: 4, wall: bank.paleBlueWall, acc: bank.slateTrim, awn: bank.awningBlue, sh: bank.shutterBlue, title: 'খুলনা বুক হাউস ও কোচিং একাডেমি', sub: 'HSC · UNIVERSITY ADMISSION CARE · SOUTH CENTRAL RD', bg: '#1e3a8a', seed: 715 },
     { cx: 74.0, cz: -327.0, rotY: scYaw2 - Math.PI * 0.5, w: 16.5, d: 9.5, floors: 5, wall: bank.whiteWall, acc: bank.mosqueGreen, awn: bank.awningGreen, sh: bank.shutterGreen, title: 'সাউথ সেন্ট্রাল ফার্মেসি ও মেডিকেল কর্নার', sub: '24H HEALTHCARE · SOUTH CENTRAL RD', bg: '#065f46', seed: 719 },
     { cx: 100.0, cz: -320.8, rotY: scYaw2 - Math.PI * 0.5, w: 16.5, d: 9.5, floors: 4, wall: bank.sandWall, acc: bank.terracottaWall, awn: bank.awningOrange, sh: bank.shutterGrey, title: 'সেন্ট্রাল ক্যাফে, ফাস্ট ফুড ও কফি শপ', sub: 'BURGER · PASTA · COLD COFFEE · SOUTH CENTRAL RD', bg: '#7c2d12', seed: 723 },
     { cx: 128.0, cz: -314.2, rotY: scYaw2 - Math.PI * 0.5, w: 16.5, d: 9.5, floors: 5, wall: bank.mintWall, acc: bank.mosqueGreen, awn: bank.awningGreen, sh: bank.shutterGreen, title: 'আলতাপোল মার্কেট · ফটোকপি, সুজ ও টেইলার্স', sub: 'আলতাপোল লেন দক্ষিণ প্রবেশমুখ · সাউথ সেন্ট্রাল রোড', bg: '#0f3d2e', seed: 727 },
-    // South Side (facing North toward road)
-    { cx: 24.0, cz: -319.0, rotY: scYaw1 + Math.PI * 0.5, w: 16.5, d: 9.5, floors: 4, wall: bank.ochreWall, acc: bank.terracottaWall, awn: bank.awningOrange, sh: bank.shutterGrey, title: 'মদিনা হার্ডওয়্যার, পেইন্ট ও ইলেকট্রিক', sub: 'SOUTH CENTRAL ROAD SOUTH · KHULNA', bg: '#78350f', seed: 731 },
-    { cx: 48.0, cz: -311.8, rotY: scYaw1 + Math.PI * 0.5, w: 16.5, d: 9.5, floors: 5, wall: bank.whiteWall, acc: bank.slateTrim, awn: bank.awningBlue, sh: bank.shutterBlue, title: 'রয়েল মোবাইল জোন ও কম্পিউটার সার্ভিস', sub: 'SMARTPHONE · LAPTOP · ACCESSORIES · SOUTH CENTRAL RD', bg: '#0c4a6e', seed: 735 },
+    // South Side (facing North toward road; x < 38 reserved for 1:1 SE Radhamadhab Mandir & Coral Apartment Tower!)
+    { cx: 50.0, cz: -311.2, rotY: scYaw1 + Math.PI * 0.5, w: 16.5, d: 9.5, floors: 5, wall: bank.whiteWall, acc: bank.slateTrim, awn: bank.awningBlue, sh: bank.shutterBlue, title: 'রয়েল মোবাইল জোন ও কম্পিউটার সার্ভিস', sub: 'SMARTPHONE · LAPTOP · ACCESSORIES · SOUTH CENTRAL RD', bg: '#0c4a6e', seed: 735 },
     { cx: 78.0, cz: -304.2, rotY: scYaw2 + Math.PI * 0.5, w: 16.5, d: 9.5, floors: 4, wall: bank.peachWall, acc: bank.terracottaWall, awn: bank.awningRed, sh: bank.shutterGrey, title: 'খুলনা হোটেল, বিরিয়ানি ও মিষ্টান্ন ঘর', sub: 'SOUTH CENTRAL ROAD · ALTAPOLE LINK', bg: '#991b1b', seed: 739 },
     { cx: 106.0, cz: -297.6, rotY: scYaw2 + Math.PI * 0.5, w: 16.5, d: 9.5, floors: 5, wall: bank.creamWall, acc: bank.mosqueGreen, awn: bank.awningGreen, sh: bank.shutterGreen, title: 'সেন্ট্রাল রেসিডেন্স · সুপার শপ ও ফার্মেসি', sub: 'আবাসিক অ্যাপার্টমেন্ট ও মার্কেট · সাউথ সেন্ট্রাল রোড', bg: '#064e3b', seed: 743 },
     { cx: 134.0, cz: -291.0, rotY: scYaw2 + Math.PI * 0.5, w: 16.5, d: 9.5, floors: 4, wall: bank.paleBlueWall, acc: bank.slateTrim, awn: bank.awningBlue, sh: bank.shutterBlue, title: 'আলতাপোল লেন কর্নার · লাইব্রেরি ও স্টেশনারি', sub: 'ALTAPOLE LANE JUNCTION · SOUTH CENTRAL RD', bg: '#1e3a8a', seed: 747 },
+    // Far East Altapole Lane Terminus Backdrop Plaza (closes open sky gap looking straight East in `haji_06`!)
+    { cx: 184.0, cz: -290.5, rotY: scYaw2 + Math.PI, w: 22.0, d: 9.8, floors: 5, wall: bank.peachWall, acc: bank.slateTrim, awn: bank.awningBlue, sh: bank.shutterBlue, title: 'আলতাপোল সেন্ট্রাল প্লাজা · খুলনা', sub: 'SOUTH CENTRAL RD × ALTAPOLE LANE', bg: '#0c4a6e', seed: 753 },
   ];
 
   for (const b of scBuildings) {

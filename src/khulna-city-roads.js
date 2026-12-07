@@ -556,6 +556,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if ((x + 1030.0) ** 2 + (z + 292.0) ** 2 < 104 * 104) return true; // Satrasta More custom 7-road pitch zone
     if (roadName === 'KDA Avenue (Royal More – Satrasta More)' && x >= -1152) return true;
     if (x >= -1150 && x <= -710 && z >= -314 && z <= -268) return true; // Full 315m KDA Avenue Royal-to-Satrasta custom spline corridor
+    if ((x + 180.3) ** 2 + (z + 388.5) ** 2 < 24 * 24) return true; // Char Rasta More custom plaza
+    if (x >= -248 && x <= 32 && z >= -532 && z <= -290 && (
+      roadName === 'South Central Road'
+      || roadName === 'Babu Khan Rd'
+      || roadName === 'Hazi Mohsin Rd'
+      || roadName === 'Haji Mohsin Road'
+      || (x >= -176 && x <= -34 && z >= -508 && z <= -382)
+    )) return true; // Commerce College, Pioneer College, Char Rasta More & Babu Khan / South Central Rd custom roads
     if (x >= -370 && x <= -256 && z >= -228 && z <= 12) return true; // PTI More
     if (roadName === 'Khan Jahan Ali Road' && x >= -652 && x <= 52 && z >= -262 && z <= 150) return true;
     if (x >= -56 && x <= 4 && z >= 90 && z <= 120) return true;
@@ -575,6 +583,10 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   const customSidewalkPolylines = [
     [0.0, -337.0, 58.7, -319.5, 16.0],
     [58.7, -319.5, 158.0, -296.0, 16.0],
+    [0.0, -337.0, -180.3, -388.5, 18.0],
+    [-180.3, -388.5, -246.0, -387.5, 16.0],
+    [-187.0, -286.0, -165.0, -515.0, 18.0],
+    [0.0, -337.0, -4.0, -517.5, 16.0],
     [-655.0, -254.0, -516.0, -168.0, 22.0],
     [-516.0, -168.0, -384.0, -90.0, 22.0],
     [-242.0, 30.0, -182.0, 93.0, 20.0],
@@ -598,6 +610,10 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       && z >= TALTOLA_HOUSE_OFFSET.z - 58 && z <= TALTOLA_HOUSE_OFFSET.z + 64
     ) return true;
     if (x >= -26 && x <= 30 && z >= -346 && z <= 138) return true;
+    // 5b. Char Rasta More, Govt. Pioneer Women's College & Azam Khan Govt. Commerce College Compound (+ 1:1 West/North/South/Altapole Horizons)
+    if (x >= -248 && x <= 34 && z >= -532 && z <= -296) return true;
+    if (x >= 28 && x <= 196 && z >= -344 && z <= -280) return true;
+    if ((x + 180.3) ** 2 + (z + 388.5) ** 2 < 28 * 28) return true;
     // 6. Alia Madrasah, Model Mosque & Altapole Lane
     if (x >= 132 && x <= 258 && z >= 52 && z <= 240) return true;
     if (x >= 145 && x <= 222 && z >= -526 && z <= -286) return true;

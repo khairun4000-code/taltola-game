@@ -915,9 +915,16 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
 
   // Hero corridor polylines that already have custom hand-crafted roadside buildings
   const heroCorridorSegs = [
-    // South Central Road (Haji Mohsin -> Altapole)
+    // South Central Road (Haji Mohsin -> Altapole & West through Pioneer College -> Char Rasta More)
     [0.0, -337.0, 58.7, -319.5, 30.0],
     [58.7, -319.5, 158.0, -296.0, 30.0],
+    [0.0, -337.0, -180.3, -388.5, 32.0],
+    [-180.3, -388.5, -246.0, -387.5, 28.0],
+    // Babu Khan Road (Char Rasta South -> Char Rasta More -> Commerce College -> Upper Jessore Rd)
+    [-187.0, -286.0, -180.3, -388.5, 28.0],
+    [-180.3, -388.5, -165.0, -515.0, 34.0],
+    // Haji Mohsin Road North Extension -> Upper Jessore Rd
+    [0.0, -337.0, -4.0, -517.5, 26.0],
     // Khan Jahan Ali Road (Royal More -> PTI More -> Babu Khan -> Kaborkhana -> Alia Approach)
     [-655.0, -254.0, -516.0, -168.0, 32.0],
     [-516.0, -168.0, -384.0, -90.0, 32.0],
@@ -937,6 +944,10 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     if (x > tOx - 46 - pad && x < tOx + 54 + pad && z > tOz - 66 - pad && z < tOz + 68 + pad) return true;
     // 2. Haji Mohsin Road (North, Central & South)
     if (x > -48 - pad && x < 48 + pad && z > -354 - pad && z < 145 + pad) return true;
+    // 2b. Char Rasta More, Govt. Pioneer Women's College (South side), Azam Khan Govt. Commerce College & South Central / Babu Khan Rd Block (+ West/North/South/Altapole 1:1 Horizons!)
+    if (x > -248 - pad && x < 34 + pad && z > -534 - pad && z < -296 + pad) return true;
+    if (x >= 28 - pad && x <= 198 + pad && z >= -346 - pad && z <= -278 + pad) return true;
+    if ((x + 180.3) ** 2 + (z + 388.5) ** 2 < (56 + pad) ** 2) return true;
     // 3. Alia Madrasah & Khulna Model Mosque Campus
     if (x > 120 - pad && x < 270 + pad && z > 42 - pad && z < 252 + pad) return true;
     // 4. Altapole Lane, Enterable Houses, 6-Story Head Tower & Opposite Goli

@@ -278,16 +278,77 @@ function cycleTimeOfDay() {
 
 timeToggleButton?.addEventListener('click', cycleTimeOfDay);
 
+let castleSalamIndoorActive = false;
+const savedOutdoorAtmo = {
+  valid: false,
+  hemiInt: 1.04,
+  hemiSky: 0xbad9f7,
+  hemiGround: 0x685b4a,
+  ambInt: 0.45,
+  sunInt: 2.2,
+  bloomStrength: 0.16,
+  bloomRadius: 0.32,
+  bloomThreshold: 1.05,
+};
+
+function syncCastleSalamIndoorAtmosphere(wantIndoor) {
+  const next = Boolean(wantIndoor && !inStudio);
+  if (next === castleSalamIndoorActive) return;
+  castleSalamIndoorActive = next;
+  if (next) {
+    savedOutdoorAtmo.valid = true;
+    if (hemisphereLight) {
+      savedOutdoorAtmo.hemiInt = hemisphereLight.intensity;
+      savedOutdoorAtmo.hemiSky = hemisphereLight.color.getHex();
+      savedOutdoorAtmo.hemiGround = hemisphereLight.groundColor.getHex();
+      hemisphereLight.intensity = 0.34;
+      hemisphereLight.color.setHex(0xffe8c2);
+      hemisphereLight.groundColor.setHex(0x3a2415);
+    }
+    if (ambientLight) {
+      savedOutdoorAtmo.ambInt = ambientLight.intensity;
+      ambientLight.intensity = 0.14;
+    }
+    if (sun) {
+      savedOutdoorAtmo.sunInt = sun.intensity;
+      sun.intensity = 0.18;
+    }
+    if (bloomPass) {
+      savedOutdoorAtmo.bloomStrength = bloomPass.strength;
+      savedOutdoorAtmo.bloomRadius = bloomPass.radius;
+      savedOutdoorAtmo.bloomThreshold = bloomPass.threshold;
+      bloomPass.strength = 0.28;
+      bloomPass.radius = 0.56;
+      bloomPass.threshold = 0.90;
+    }
+    if (renderer?.shadowMap?.enabled) renderer.shadowMap.needsUpdate = true;
+  } else if (savedOutdoorAtmo.valid) {
+    if (hemisphereLight) {
+      hemisphereLight.intensity = savedOutdoorAtmo.hemiInt;
+      hemisphereLight.color.setHex(savedOutdoorAtmo.hemiSky);
+      hemisphereLight.groundColor.setHex(savedOutdoorAtmo.hemiGround);
+    }
+    if (ambientLight) ambientLight.intensity = savedOutdoorAtmo.ambInt;
+    if (sun) sun.intensity = savedOutdoorAtmo.sunInt;
+    if (bloomPass) {
+      bloomPass.strength = savedOutdoorAtmo.bloomStrength;
+      bloomPass.radius = savedOutdoorAtmo.bloomRadius;
+      bloomPass.threshold = savedOutdoorAtmo.bloomThreshold;
+    }
+    if (renderer?.shadowMap?.enabled) renderer.shadowMap.needsUpdate = true;
+  }
+}
+
 function renderActiveScene() {
   // Single-pass native WebGL2 rendering in daylight/medium/low keeps framerate locked 60+ FPS;
-  // engage 1/4-res HDR UnrealBloomPass on Ultra 4K or Sunset/Night hardware GPU!
+  // engage 1/4-res HDR UnrealBloomPass on Ultra 4K, Sunset/Night, or luxury architectural interiors (Hotel Castle Salam)!
   const useComposer = Boolean(
     !inStudio
     && !softwareRendererDetected
     && !isEarlySoftwareGpu
     && composer
     && bloomPass
-    && ((quality === 'ultra' || (quality === 'high' && timeOfDayId !== 'daylight')) && bloomPass.strength > 0.02)
+    && ((quality === 'ultra' || (quality === 'high' && (timeOfDayId !== 'daylight' || castleSalamIndoorActive))) && bloomPass.strength > 0.02)
   );
   if (useComposer) {
     if (bloomPass) {
@@ -445,6 +506,73 @@ function spendPlayerTaka(amount) {
     takaDeltaTimer = setTimeout(() => takaWalletDeltaEl.classList.add('hidden'), 1800);
   }
   return true;
+}
+function creditPlayerTaka(amount) {
+  if (amount <= 0) return false;
+  playerTakaBalance += amount;
+  syncTakaWalletUI();
+  if (takaWalletDeltaEl) {
+    takaWalletDeltaEl.textContent = `+৳${amount}`;
+    takaWalletDeltaEl.classList.remove('hidden');
+    clearTimeout(takaDeltaTimer);
+    takaDeltaTimer = setTimeout(() => takaWalletDeltaEl.classList.add('hidden'), 1800);
+  }
+  return true;
+}
+function playConsumeItemSfx(isDrink = true) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!window.__taltolaUiAudioCtx) window.__taltolaUiAudioCtx = new AudioCtx();
+    const ctx = window.__taltolaUiAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume?.();
+    const now = ctx.currentTime;
+    // Crisp glass/cup clink + warm refreshing chord
+    const notes = isDrink ? [1318.5, 1567.98, 1046.5] : [659.25, 880, 1046.5];
+    notes.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(f, now + idx * 0.065);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.065);
+      gain.gain.exponentialRampToValueAtTime(0.09, now + idx * 0.065 + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.065);
+      osc.stop(now + idx * 0.065 + 0.18);
+    });
+  } catch {}
+}
+function applySatrastaInteractionResult(satRes) {
+  if (!satRes || typeof satRes !== 'object') return;
+  if (satRes.kind === 'atm' && satRes.atmCash > 0) {
+    creditPlayerTaka(satRes.atmCash);
+    playTollGateBeep(true);
+    gtaPhoneUI?.showToast?.(`${satRes.message} (ব্যালেন্স: ৳${playerTakaBalance})`);
+    updateHUDPrompt(true);
+    return;
+  }
+  if (satRes.kind === 'service') {
+    let suffix = '';
+    if (satRes.price > 0) {
+      if (spendPlayerTaka(satRes.price)) {
+        suffix = ` (-৳${satRes.price} · ব্যালেন্স: ৳${playerTakaBalance})`;
+      } else {
+        suffix = ' (বিল্লাল/শামীম ভাইয়ের সৌজন্যে মেহমানদারি!)';
+      }
+    }
+    if (satRes.heal > 0) {
+      healthSystem?.heal?.(satRes.heal);
+    }
+    playConsumeItemSfx(Boolean(satRes.variant && satRes.variant.includes('tea')));
+    if (satRes.message) gtaPhoneUI?.showToast?.(`${satRes.message}${suffix}`);
+    updateHUDPrompt(true);
+    return;
+  }
+  if (satRes.message) {
+    gtaPhoneUI?.showToast?.(satRes.message);
+  }
 }
 function tryPayBridgeToll(pos) {
   const res = environment?.corridors?.payBridgeToll?.(pos, spendPlayerTaka);
@@ -2966,6 +3094,8 @@ function syncLiftKeypadUI() {
     const showBtn = isRoofBtn || rawIdx < roofIdx;
     btn.style.display = showBtn ? '' : 'none';
     if (showBtn && stops[mappedIdx]) {
+      const numEl = btn.querySelector('.lift-btn-num');
+      if (numEl) numEl.textContent = stops[mappedIdx].code || String(mappedIdx);
       const lblEl = btn.querySelector('.lift-btn-label');
       if (lblEl) lblEl.textContent = stops[mappedIdx].label;
     }
@@ -3026,7 +3156,14 @@ function selectLiftFloor(floorIndex) {
     horizontalVelocity.set(0, 0);
     verticalVelocity = 0;
     grounded = true;
-    controls.euler.set(-0.04, -Math.PI / 2, 0, 'YXZ');
+    // Face cleanly out the elevator door toward liftExitPos when riding custom towers (Hotel Castle Salam / Royal / etc.)!
+    let faceYaw = -Math.PI / 2;
+    if (isCustomTower && tower.liftExitPos) {
+      const ex = tower.liftExitPos.x - cx;
+      const ez = tower.liftExitPos.z - cz;
+      if (Math.hypot(ex, ez) > 0.1) faceYaw = Math.atan2(-ex, -ez);
+    }
+    controls.euler.set(-0.04, faceYaw, 0, 'YXZ');
     camera.quaternion.setFromEuler(controls.euler);
   }
 
@@ -3999,8 +4136,13 @@ function handleDoorInteraction(allowClimbFallback = false) {
     return true;
   }
   const nearSeat = findNearestSeat(playerPos);
-  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
-  if (nearSeat && (!hasDoorOrLiftPrompt || nearSeat.dist < 1.25)) {
+  const satPriorityService = Boolean(
+    environment?.landmarks?.satrastaMore?.hasPriorityService?.(playerPos)
+    || environment?.landmarks?.commerceDistrict?.hasPriorityService?.(playerPos),
+  );
+  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
+  const seatOverrideRadius = satPriorityService ? 0.68 : 1.25;
+  if (nearSeat && (!hasDoorOrLiftPrompt || nearSeat.dist < seatOverrideRadius)) {
     sitOnSeat(nearSeat);
     return true;
   }
@@ -4056,7 +4198,9 @@ function handleDoorInteraction(allowClimbFallback = false) {
     syncHUDButtons(false, true);
     return true;
   }
-  if (environment?.landmarks?.satrastaMore?.interact?.(playerPos)) {
+  const satRes = environment?.landmarks?.satrastaMore?.interact?.(playerPos) || environment?.landmarks?.commerceDistrict?.interact?.(playerPos);
+  if (satRes) {
+    applySatrastaInteractionResult(satRes);
     syncHUDButtons(false, true);
     return true;
   }
@@ -4959,6 +5103,8 @@ async function initialize() {
     camera,
     renderer,
     composer,
+    renderActiveScene,
+    syncCastleSalamIndoorAtmosphere,
     skySystem,
     controls,
     house,
@@ -6412,6 +6558,24 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
     handleDoorInteraction(false);
   } else if (event.code === 'KeyK' && !event.repeat) {
+    if (sittingState.active && sittingState.seat?.shopServiceId) {
+      const seatOrder = environment?.landmarks?.satrastaMore?.orderFromSeat?.(sittingState.seat)
+        || environment?.landmarks?.commerceDistrict?.orderFromSeat?.(sittingState.seat);
+      if (seatOrder) {
+        event.preventDefault();
+        applySatrastaInteractionResult(seatOrder);
+        return;
+      }
+    }
+    const satMenu = environment?.landmarks?.satrastaMore?.cycleNearestMenu?.(playerPos)
+      || environment?.landmarks?.commerceDistrict?.cycleNearestMenu?.(playerPos);
+    if (satMenu) {
+      event.preventDefault();
+      playTollGateBeep(true);
+      gtaPhoneUI?.showToast?.(satMenu.message);
+      updateHUDPrompt(true);
+      return;
+    }
     // [K] TV Remote: Next Channel
     const chRes = house?.cycleNearestTVChannel?.(playerPos);
     if (chRes) {
@@ -6742,7 +6906,8 @@ function findNearestSeat(pos) {
   if (judgeSeat) return judgeSeat;
   const mosqueSeat = environment?.landmarks?.aliaMadrasah?.findNearestModelMosqueSeat?.(pos);
   if (mosqueSeat) return mosqueSeat;
-  const satrastaSeat = environment?.landmarks?.satrastaMore?.findNearestSeat?.(pos);
+  const satrastaSeat = environment?.landmarks?.satrastaMore?.findNearestSeat?.(pos)
+    || environment?.landmarks?.commerceDistrict?.findNearestSeat?.(pos);
   if (satrastaSeat) return satrastaSeat;
   const footY = pos.y - EYE_HEIGHT;
   let building = null;
@@ -6829,8 +6994,8 @@ function computeGroundHeight(pos, isGroundedOverride = grounded, velYOverride = 
     if (typeof aliaY === 'number' && aliaY > 0) return aliaY;
   }
 
-  // --- HOTEL ROYAL INTERNATIONAL (ROYAL MORE · 3-STORY PODIUM + 10-STORY TOWER + STAIRS + LIFT) ---
-  if (pos.x >= -796.0 && pos.x <= -728.0 && pos.z >= -350.0 && pos.z <= -288.0) {
+  // --- HOTEL ROYAL INTERNATIONAL & HOTEL CASTLE SALAM (ROYAL MORE · FULL WALKABLE FLOORS, STAIRS & LIFTS!) ---
+  if (pos.x >= -798.0 && pos.x <= -680.0 && pos.z >= -352.0 && pos.z <= -225.0) {
     const royalY = environment?.landmarks?.royalMore?.getGroundHeight?.(pos, isGroundedOverride, velYOverride);
     if (typeof royalY === 'number' && royalY > 0) return royalY;
   }
@@ -6932,7 +7097,7 @@ function computeGroundHeight(pos, isGroundedOverride = grounded, velYOverride = 
 
   if (!insideMainSlab && !inFrontBalconyZone) {
     const cityY = environment?.city?.getGroundHeight?.(pos) ?? 0.0;
-    const lmY = environment?.landmarks?.getGroundHeight?.(pos) ?? 0.0;
+    const lmY = environment?.landmarks?.getGroundHeight?.(pos, isGroundedOverride, velYOverride) ?? 0.0;
     const corY = environment?.corridors?.getGroundHeight?.(pos) ?? 0.0;
     let groundY = cityY;
     if (lmY > 0.005 && lmY > groundY) groundY = lmY;
@@ -7373,9 +7538,16 @@ function updateHUDPrompt(force = true) {
         promptText = environment?.corridors?.getTollPrompt?.(drivingNow.state.pos) || null;
       }
     } else if (sittingState.active) {
-      promptText = `[E / F / SPACE] Stand Up — ${sittingState.seat?.label || 'Seat'}`;
+      promptText = sittingState.seat?.shopServiceId
+        ? `☕ [K] চা / খাবার অর্ডার করুন · [E / SPACE] উঠে দাঁড়ান — ${sittingState.seat?.label || 'Seat'}`
+        : `[E / F / SPACE] Stand Up — ${sittingState.seat?.label || 'Seat'}`;
     } else {
       const nearSeat = findNearestSeat(playerPos);
+      const satPriorityService = Boolean(
+        environment?.landmarks?.satrastaMore?.hasPriorityService?.(playerPos)
+        || environment?.landmarks?.commerceDistrict?.hasPriorityService?.(playerPos),
+      );
+      const seatOverrideRadius = satPriorityService ? 0.68 : 1.25;
       const nearCar = findNearestEnterableCar(playerPos);
       const carPrompt = nearCar ? nearCar.getPrompt(playerPos) : null;
       const nearPrincipalMic = Boolean(environment?.landmarks?.aliaMadrasah?.isNearPrincipalMic?.(playerPos));
@@ -7384,12 +7556,12 @@ function updateHUDPrompt(force = true) {
           ? '🔴 ON AIR · কথা বলুন (ইকো চালু) — [M] মাইক বন্ধ করুন'
           : '🎙️ [M] প্রিন্সিপালের মাইক অন করুন (পুরো আলিয়া মাদ্রাসায় ইকো শোনা যাবে)')
         : null;
-      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
+      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
       if (micPrompt) {
         promptText = micPrompt;
       } else if (carPrompt && !doorOrLiftPrompt && !nearSeat) {
         promptText = carPrompt;
-      } else if (nearSeat && (!doorOrLiftPrompt || nearSeat.dist < 1.25)) {
+      } else if (nearSeat && (!doorOrLiftPrompt || nearSeat.dist < seatOverrideRadius)) {
         promptText = `[E / F] Sit on ${nearSeat.label}`;
       } else if (doorOrLiftPrompt) {
         promptText = doorOrLiftPrompt;
@@ -8184,10 +8356,14 @@ function updateMovement(delta) {
     || Boolean(environment?.landmarks?.judgeCourt?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.royalMore?.isInsideHotelRoyal?.(playerPos))
     || Boolean(environment?.landmarks?.aliaMadrasah?.isInsideModelMosque?.(playerPos))
-    || Boolean(environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('KDA AVENUE'));
+    || Boolean(environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('KDA AVENUE'))
+    || Boolean(environment?.landmarks?.commerceDistrict?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.commerceDistrict?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('ROAD'));
+
+  const insideCastleSalam = Boolean(environment?.landmarks?.royalMore?.castleSalam?.isInsideBuilding?.(playerPos));
+  syncCastleSalamIndoorAtmosphere(insideCastleSalam);
 
   if (indoorLight) {
-    const wantI = (insideHouse && quality !== 'low') ? 1.55 : 0;
+    const wantI = (insideHouse && !insideCastleSalam && quality !== 'low') ? 1.55 : 0;
     if (indoorLight.intensity !== wantI) indoorLight.intensity = wantI;
     if (wantI > 0) {
       indoorLight.position.set(playerPos.x, playerPos.y + 0.55, playerPos.z);
@@ -8325,6 +8501,19 @@ function updateMovement(delta) {
     });
     syncEmoteUI(playerCharacter.state.emote);
   }
+
+  environment?.landmarks?.satrastaMore?.updateHandheldConsumable?.(
+    delta,
+    camera,
+    playerCharacter,
+    activeCamMode === 'first' || hidePlayerMesh,
+  );
+  environment?.landmarks?.commerceDistrict?.updateHandheldConsumable?.(
+    delta,
+    camera,
+    playerCharacter,
+    activeCamMode === 'first' || hidePlayerMesh,
+  );
 
   updateHUDPrompt(false);
 }

@@ -153,6 +153,15 @@ export function createHealthSystem({ onToast, onWastedRespawn } = {}) {
     return takeDamage(dmg, 'crash');
   }
 
+  function heal(amount = 35) {
+    if (isWasted) return false;
+    health = Math.min(MAX_HEALTH, health + Math.max(0, amount));
+    damageFlashAlpha = 0;
+    if (damageOverlayEl) damageOverlayEl.style.opacity = '0';
+    syncHUD(true);
+    return true;
+  }
+
   function resetHealth() {
     health = MAX_HEALTH;
     timeSinceDamage = REGEN_DELAY + 1;
@@ -224,6 +233,7 @@ export function createHealthSystem({ onToast, onWastedRespawn } = {}) {
     onFallLanding,
     onCombatAction,
     onVehicleImpact,
+    heal,
     resetHealth,
     update,
     syncHUD,
