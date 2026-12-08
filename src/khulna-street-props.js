@@ -330,19 +330,30 @@ export function decorateCorridorPole(parent, x, z, facingYaw = 0, seed = 0, pole
     grp.add(pm);
   }
 
-  // 3. Dense Bangladeshi round black ISP/dish wire coils hanging around mid-upper pole (3-4 coils per pole!)
-  const coilGeo = new THREE.TorusGeometry(0.30, 0.055, 6, 12);
-  const coilCount = hashRand(sAbs * 9.1) > 0.4 ? 4 : 3;
+  // 3. Sleek Realistic Bangladeshi Multi-Strand Fiber/ISP Cable Coils + Galvanized Steel Cross-Arm & Porcelain Pin Insulators!
+  const coilGeo = new THREE.TorusGeometry(0.21, 0.024, 6, 14);
+  const coilCount = hashRand(sAbs * 9.1) > 0.4 ? 3 : 2;
   for (let c = 0; c < coilCount; c++) {
     const r1 = hashRand(sAbs * 11.3 + c * 17.1);
     const r2 = hashRand(sAbs * 23.7 + c * 7.9);
     const coil = new THREE.Mesh(coilGeo, assets.coilMat);
     const ang = r1 * Math.PI * 2;
-    const cOff = Math.max(0.20, poleRadius + 0.06);
-    coil.position.set(Math.cos(ang) * cOff, 4.25 + c * 0.34 + (r2 - 0.5) * 0.14, Math.sin(ang) * cOff);
-    coil.rotation.set((r1 - 0.5) * 0.7, ang + 0.6, (r2 - 0.5) * 0.6);
-    coil.scale.setScalar(0.86 + r2 * 0.44);
+    const cOff = Math.max(0.11, poleRadius * 0.58);
+    coil.position.set(Math.cos(ang) * cOff, 5.15 + c * 0.24 + (r2 - 0.5) * 0.08, Math.sin(ang) * cOff);
+    coil.rotation.set(0.35 + (r1 - 0.5) * 0.35, ang + 0.5, (r2 - 0.5) * 0.35);
+    coil.scale.set(0.92 + r2 * 0.22, 1.15, 0.92 + r2 * 0.22);
     grp.add(coil);
+  }
+  // Upper galvanized steel cross-arm + 3 ceramic insulators for authentic Khulna WZPDCL power pole silhouette
+  const crossArm = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.055, 0.065), assets.steelMat);
+  crossArm.position.set(0, 7.85, 0);
+  grp.add(crossArm);
+  const insMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.28, metalness: 0.08 });
+  const insGeo = new THREE.CylinderGeometry(0.032, 0.042, 0.11, 8);
+  for (const ix of [-0.46, 0.0, 0.46]) {
+    const ins = new THREE.Mesh(insGeo, insMat);
+    ins.position.set(ix, 7.93, 0);
+    grp.add(ins);
   }
 
   parent.add(grp);

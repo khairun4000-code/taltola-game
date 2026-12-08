@@ -1381,26 +1381,44 @@ function createDiamondFacetedAmphoraGeo() {
 export function createLushArecaPalm(A, { potHeight = 0.56, scale = 1.0, goldVase = false } = {}) {
   const g = new THREE.Group();
   if (goldVase) {
-    const urnMesh = new THREE.Mesh(createDiamondFacetedAmphoraGeo(), A.facetedGoldUrnMat || A.brassGold);
-    g.add(urnMesh);
+    // Sleek smooth high-segment turned champagne-gold architectural amphora urn + marble plinth
+    const amphPts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.22, 0.0),
+      new THREE.Vector2(0.20, 0.08),
+      new THREE.Vector2(0.14, 0.22),
+      new THREE.Vector2(0.30, 0.62),
+      new THREE.Vector2(0.32, 0.82),
+      new THREE.Vector2(0.17, 1.04),
+      new THREE.Vector2(0.22, 1.18),
+      new THREE.Vector2(0.19, 1.20),
+    ];
+    g.add(new THREE.Mesh(new THREE.LatheGeometry(amphPts, 28), A.facetedGoldUrnMat || A.brassGold));
+    cylinder(g, 0.26, 0.28, 0.05, [0, 0.025, 0], A.creamMarbleFloor, 24);
+    for (const [ry, rr] of [[0.62, 0.304], [1.04, 0.175], [1.18, 0.224]]) {
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.011, 8, 28), A.brassGold);
+      collar.rotation.x = Math.PI * 0.5;
+      collar.position.y = ry;
+      g.add(collar);
+    }
     if (!_sharedFrondGeo) _sharedFrondGeo = createCurvedPalmFrondGeo(0.58, 1.25);
     if (!_sharedPampasGeo) _sharedPampasGeo = createCurvedPalmFrondGeo(0.42, 1.15);
     // Lush dark green palm & tropical foliage collar spilling over amphora rim (exact Slider 0!)
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
       const blade = new THREE.Mesh(_sharedFrondGeo, A.palmFrondMat);
-      blade.scale.set(0.56, 0.62 + (i % 2) * 0.14, 0.56);
+      blade.scale.set(0.62, 0.68 + (i % 2) * 0.16, 0.62);
       blade.position.set(0, 1.18, 0);
       blade.rotation.y = a;
-      blade.rotation.x = 0.22 + (i % 2) * 0.14;
+      blade.rotation.x = 0.24 + (i % 2) * 0.14;
       g.add(blade);
     }
     // Tall dramatic feathery cream-white pampas grass plumes arching gracefully upward (exact Slider 0!)
-    for (let p = 0; p < 10; p++) {
-      const a = (p / 10) * Math.PI * 2 + 0.18;
+    for (let p = 0; p < 12; p++) {
+      const a = (p / 12) * Math.PI * 2 + 0.18;
       const plume = new THREE.Mesh(_sharedPampasGeo, A.pampasPlumeMat || A.palmFrondMat);
-      const tall = 0.78 + (p % 3) * 0.18;
-      plume.scale.set(0.75, tall, 0.75);
+      const tall = 0.84 + (p % 3) * 0.18;
+      plume.scale.set(0.78, tall, 0.78);
       plume.position.set(Math.cos(a) * 0.04, 1.20, Math.sin(a) * 0.04);
       plume.rotation.y = a;
       plume.rotation.x = -0.14 + (p % 3) * 0.12;
@@ -1452,11 +1470,20 @@ export function createHourglassCrystalColumn(A, height = 3.62) {
     const r = 0.28 + 0.31 * Math.pow(Math.abs(t - 0.54) * 2.0, 1.55);
     pts.push(new THREE.Vector2(r, y));
   }
-  g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 24), A.crystalBeadMat));
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 36), A.crystalBeadMat));
+  // Soft warm golden ring uplight at floor plinth & ceiling crown
+  const baseGlow = new THREE.Mesh(new THREE.TorusGeometry(0.61, 0.014, 8, 32), A.warmCove);
+  baseGlow.rotation.x = Math.PI * 0.5;
+  baseGlow.position.y = 0.185;
+  g.add(baseGlow);
+  const topGlow = new THREE.Mesh(new THREE.TorusGeometry(0.57, 0.014, 8, 32), A.warmCove);
+  topGlow.rotation.x = Math.PI * 0.5;
+  topGlow.position.y = height - 0.105;
+  g.add(topGlow);
   for (const t of [0.06, 0.32, 0.54, 0.76, 0.94]) {
     const y = 0.18 + t * (height - 0.30);
     const r = 0.286 + 0.31 * Math.pow(Math.abs(t - 0.54) * 2.0, 1.55);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 22), A.brassGold);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.013, 8, 32), A.brassGold);
     ring.rotation.x = Math.PI * 0.5;
     ring.position.y = y;
     g.add(ring);
@@ -1489,64 +1516,180 @@ export function createHourglassCrystalColumn(A, height = 3.62) {
 
 export function createEdisonRingChandelier(A, radius = 0.85, drop = 0.68) {
   const g = new THREE.Group();
-  cylinder(g, 0.09, 0.07, 0.05, [0, 0, 0], A.bronzeMetal, 10);
-  cylinder(g, 0.015, 0.015, drop, [0, -drop * 0.5, 0], A.bronzeMetal, 6);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.024, 8, 22), A.bronzeMetal);
+  // Stepped brushed antique-gold & dark-bronze architectural ceiling medallion canopy
+  cylinder(g, 0.18, 0.15, 0.04, [0, -0.02, 0], A.brassGold, 20);
+  cylinder(g, 0.11, 0.09, 0.05, [0, -0.05, 0], A.bronzeMetal, 16);
+  cylinder(g, 0.016, 0.016, drop + 0.14, [0, -(drop + 0.14) * 0.5, 0], A.brassGold, 10);
+  // Outer 2-band wrought-bronze & gleaming brass main ring
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.026, 10, 36), A.bronzeMetal);
   ring.rotation.x = Math.PI * 0.5;
   ring.position.y = -drop;
   g.add(ring);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2;
-    rodBetween(g, [0, -0.10, 0], [Math.cos(a) * radius, -drop, Math.sin(a) * radius], 0.008, A.bronzeMetal, 4);
+  const ringGold = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.025, 0.011, 8, 36), A.brassGold);
+  ringGold.rotation.x = Math.PI * 0.5;
+  ringGold.position.y = -drop + 0.018;
+  g.add(ringGold);
+  // Subtle lower concentric inner antique-gold halo tier (5-star 2-tier chandelier silhouette!)
+  const rIn = radius * 0.54;
+  const ringIn = new THREE.Mesh(new THREE.TorusGeometry(rIn, 0.017, 8, 28), A.brassGold);
+  ringIn.rotation.x = Math.PI * 0.5;
+  ringIn.position.y = -drop - 0.16;
+  g.add(ringIn);
+  const glowIn = new THREE.Mesh(new THREE.TorusGeometry(rIn - 0.012, 0.008, 6, 28), A.warmCove);
+  glowIn.rotation.x = Math.PI * 0.5;
+  glowIn.position.y = -drop - 0.175;
+  g.add(glowIn);
+  // Center finial pendant
+  cylinder(g, 0.045, 0.022, 0.09, [0, -drop - 0.19, 0], A.brassGold, 12);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    rodBetween(g, [0, -0.07, 0], [Math.cos(a) * radius, -drop, Math.sin(a) * radius], 0.007, A.brassGold, 5);
+    rodBetween(g, [Math.cos(a) * rIn, -drop - 0.16, Math.sin(a) * rIn], [0, -drop - 0.16, 0], 0.007, A.brassGold, 5);
   }
+  // 12 warm glowing alabaster candle-globes (8 outer + 4 inner tier)
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const bx = Math.cos(a) * radius;
     const bz = Math.sin(a) * radius;
-    cylinder(g, 0.022, 0.022, 0.08, [bx, -drop + 0.05, bz], A.brassGold, 6);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), A.edisonBulb);
-    bulb.position.set(bx, -drop + 0.13, bz);
+    cylinder(g, 0.026, 0.020, 0.09, [bx, -drop + 0.055, bz], A.brassGold, 8);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.054, 10, 8), A.edisonBulb);
+    bulb.position.set(bx, -drop + 0.14, bz);
     g.add(bulb);
   }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+    const bx = Math.cos(a) * rIn;
+    const bz = Math.sin(a) * rIn;
+    cylinder(g, 0.020, 0.016, 0.07, [bx, -drop - 0.11, bz], A.brassGold, 8);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), A.edisonBulb);
+    bulb.position.set(bx, -drop - 0.04, bz);
+    g.add(bulb);
+  }
+  return g;
+}
+
+/**
+ * 3-Tier Cascading Crystal & Brushed Antique-Gold Grand Ballroom / Presidential Chandelier!
+ */
+export function createGrandBallroomChandelier(A, radius = 1.05, drop = 0.56) {
+  const g = new THREE.Group();
+  // Recessed bronze & brass ceiling canopy plate
+  cylinder(g, radius * 0.96, radius * 1.02, 0.05, [0, -0.025, 0], A.brassGold, 32);
+  cylinder(g, radius * 0.90, radius * 0.90, 0.06, [0, -0.032, 0], A.warmCove, 32);
+  // 3 concentric cascading stepped antique-gold crown rings + sparkling crystal curtain drums!
+  const tiers = [
+    { r: radius * 0.94, y: -drop * 0.34, h: 0.16, bulbs: 12 },
+    { r: radius * 0.64, y: -drop * 0.68, h: 0.15, bulbs: 8 },
+    { r: radius * 0.34, y: -drop * 0.96, h: 0.12, bulbs: 0 },
+  ];
+  for (const t of tiers) {
+    const rimTop = new THREE.Mesh(new THREE.TorusGeometry(t.r, 0.018, 8, 32), A.brassGold);
+    rimTop.rotation.x = Math.PI * 0.5;
+    rimTop.position.y = t.y + t.h * 0.5;
+    g.add(rimTop);
+    const rimBot = new THREE.Mesh(new THREE.TorusGeometry(t.r, 0.014, 8, 32), A.brassGold);
+    rimBot.rotation.x = Math.PI * 0.5;
+    rimBot.position.y = t.y - t.h * 0.5;
+    g.add(rimBot);
+    // Faceted luminous crystal prism drum
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(t.r - 0.01, t.r - 0.015, t.h, 28, 1, true), A.crystalBeadMat || A.crystalGlow);
+    drum.position.y = t.y;
+    g.add(drum);
+    for (let i = 0; i < t.bulbs; i++) {
+      const a = (i / t.bulbs) * Math.PI * 2;
+      const dropRod = new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 0), A.edisonBulb);
+      dropRod.scale.set(0.65, 1.85, 0.65);
+      dropRod.position.set(Math.cos(a) * t.r, t.y - t.h * 0.5 - 0.045, Math.sin(a) * t.r);
+      g.add(dropRod);
+    }
+  }
+  // Center luminous alabaster & crystal drop finial
+  const fin = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 1), A.crystalGlow);
+  fin.scale.set(0.85, 1.45, 0.85);
+  fin.position.y = -drop - 0.10;
+  g.add(fin);
+  return g;
+}
+
+/**
+ * Boutique 5-Star Guest Suite Brushed-Gold & Warm Alabaster Drum Ceiling Light
+ */
+export function createLuxuryDrumPendant(A, radius = 0.40) {
+  const g = new THREE.Group();
+  cylinder(g, 0.10, 0.09, 0.04, [0, -0.02, 0], A.brassGold, 16);
+  cylinder(g, 0.014, 0.014, 0.16, [0, -0.09, 0], A.brassGold, 8);
+  cylinder(g, radius, radius, 0.14, [0, -0.20, 0], A.warmCove, 24);
+  for (const ry of [-0.13, -0.27]) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(radius + 0.006, 0.012, 8, 24), A.brassGold);
+    rim.rotation.x = Math.PI * 0.5;
+    rim.position.y = ry;
+    g.add(rim);
+  }
+  cylinder(g, 0.045, 0.045, 0.02, [0, -0.278, 0], A.brassGold, 12);
   return g;
 }
 
 export function createTuftedSofa(A, { length = 2.15, leatherMat = null } = {}) {
   const mat = leatherMat || A.espressoLeather;
   const g = new THREE.Group();
-  addContactShadow(g, length + 0.32, 1.15, 0, 0, 0, A);
+  addContactShadow(g, length + 0.34, 1.18, 0, 0, 0, A);
   for (const [lx, lz] of [
     [-length * 0.5 + 0.12, -0.32], [length * 0.5 - 0.12, -0.32],
     [-length * 0.5 + 0.12, 0.32], [length * 0.5 - 0.12, 0.32],
   ]) {
-    cylinder(g, 0.032, 0.020, 0.10, [lx, 0.05, lz], A.darkWalnut, 8);
+    cylinder(g, 0.032, 0.020, 0.10, [lx, 0.05, lz], A.darkWalnut, 10);
+    cylinder(g, 0.023, 0.021, 0.032, [lx, 0.016, lz], A.brassGold, 10);
   }
-  const base = createBeveledSlab(length - 0.06, 0.14, 0.84, 0.04, 0.015, mat);
+  const base = createBeveledSlab(length - 0.06, 0.14, 0.84, 0.05, 0.018, mat);
   base.position.set(0, 0.17, 0);
   g.add(base);
+  // Subtle recessed antique-gold plinth accent molding along lower apron
+  box(g, [length - 0.10, 0.018, 0.855], [0, 0.105, 0], A.brassGold, { castShadow: false });
 
   const innerW = Math.max(0.54, length - 0.42);
   const cushions = Math.max(1, Math.round(innerW / 0.72));
   const cW = innerW / cushions - 0.025;
   for (let i = 0; i < cushions; i++) {
     const cx = -innerW * 0.5 + (i + 0.5) * (innerW / cushions);
-    const seat = createBeveledSlab(cW, 0.19, 0.72, 0.06, 0.03, mat);
+    const seat = createBeveledSlab(cW, 0.20, 0.73, 0.075, 0.038, mat);
     seat.position.set(cx, 0.34, 0.05);
     g.add(seat);
   }
-  const back = createBeveledSlab(length - 0.08, 0.76, 0.22, 0.06, 0.035, mat);
-  back.position.set(0, 0.62, -0.31);
+  const back = createBeveledSlab(length - 0.08, 0.74, 0.23, 0.08, 0.042, mat);
+  back.position.set(0, 0.61, -0.31);
   g.add(back);
+  // Smooth rounded top backrest bolster roll + brass tuft buttons across inner backrest
+  const topRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.108, length - 0.16, 18), mat);
+  topRoll.rotation.z = Math.PI * 0.5;
+  topRoll.position.set(0, 0.94, -0.31);
+  g.add(topRoll);
+  const btnCount = Math.max(2, Math.round(innerW / 0.28));
+  for (let b = 0; b < btnCount; b++) {
+    const bx = -innerW * 0.40 + (btnCount === 1 ? 0 : (b / (btnCount - 1)) * innerW * 0.80);
+    for (const by of [0.58, 0.76]) {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.015, 7, 6), A.brassGold);
+      btn.position.set(bx, by, -0.195);
+      g.add(btn);
+    }
+  }
+  // Plush accent bolster throw pillow on sofa / armchair corner
+  const pillow = createPlumpPillow(0.32, 0.26, 0.11, A.ivoryLeather);
+  pillow.position.set(-innerW * 0.32, 0.54, -0.11);
+  pillow.rotation.set(-0.22, 0.35, 0.08);
+  g.add(pillow);
 
   for (const side of [-1, 1]) {
     const ax = side * (length * 0.5 - 0.12);
-    const arm = createBeveledSlab(0.22, 0.42, 0.82, 0.04, 0.02, mat);
+    const arm = createBeveledSlab(0.22, 0.42, 0.82, 0.055, 0.025, mat);
     arm.position.set(ax, 0.42, 0);
     g.add(arm);
-    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.82, 10), mat);
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.118, 0.84, 20), mat);
     roll.rotation.x = Math.PI * 0.5;
     roll.position.set(ax, 0.63, 0);
     g.add(roll);
+    // Decorative brass nailhead trim medallion at front of each scroll arm
+    const cap = cylinder(g, 0.068, 0.068, 0.012, [ax, 0.63, 0.422], A.brassGold, 16);
+    cap.rotation.x = Math.PI * 0.5;
   }
   return g;
 }
@@ -1673,21 +1816,28 @@ export function createAvenueDiningChair(A, fabricMat = null, legMat = null) {
 export function createAvenueDiningSet(A) {
   const g = new THREE.Group();
   addContactShadow(g, 2.25, 2.25, 0, 0, 0, A);
-  box(g, [0.56, 0.05, 0.56], [0, 0.025, 0], A.blackMetal);
-  cylinder(g, 0.07, 0.09, 0.70, [0, 0.37, 0], A.blackMetal, 10);
+  box(g, [0.58, 0.03, 0.58], [0, 0.015, 0], A.brassGold);
+  box(g, [0.52, 0.04, 0.52], [0, 0.042, 0], A.blackMetal);
+  cylinder(g, 0.068, 0.088, 0.68, [0, 0.38, 0], A.blackMetal, 12);
+  box(g, [1.29, 0.022, 1.29], [0, 0.742, 0], A.brassGold);
   const top = createBeveledSlab(1.26, 0.05, 1.26, 0.04, 0.012, A.creamMarbleFloor);
   top.position.set(0, 0.75, 0);
   g.add(top);
 
   for (const [px, pz, ry] of [[-0.38, 0, Math.PI * 0.5], [0.38, 0, -Math.PI * 0.5], [0, -0.38, 0], [0, 0.38, Math.PI]]) {
-    cylinder(g, 0.11, 0.08, 0.016, [px, 0.785, pz], A.porcelain, 10);
+    cylinder(g, 0.125, 0.10, 0.010, [px, 0.779, pz], A.brassGold, 12);
+    cylinder(g, 0.105, 0.08, 0.015, [px, 0.788, pz], A.porcelain, 12);
     const nap = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.14, 4), A.tealNapkin);
     nap.position.set(px, 0.86, pz);
     nap.rotation.y = ry;
     g.add(nap);
     cylinder(g, 0.026, 0.016, 0.11, [px * 0.72 + (pz === 0 ? 0 : 0.13), 0.835, pz * 0.72 + (px === 0 ? 0 : 0.13)], A.clearGlass, 8);
   }
-  box(g, [0.06, 0.14, 0.10], [0, 0.84, 0], A.darkWalnut);
+  // Signature warm glowing cordless brushed-brass fine-dining table lamp!
+  cylinder(g, 0.045, 0.052, 0.018, [0, 0.784, 0], A.brassGold, 12);
+  cylinder(g, 0.010, 0.012, 0.14, [0, 0.86, 0], A.brassGold, 8);
+  cylinder(g, 0.056, 0.072, 0.068, [0, 0.945, 0], A.brassGold, 14);
+  cylinder(g, 0.044, 0.048, 0.036, [0, 0.915, 0], A.edisonBulb, 12);
 
   for (const [cx, cz, ry] of [
     [-0.78, 0, Math.PI * 0.5],
@@ -1796,23 +1946,36 @@ export function createBallroomBanquetSet(A) {
     }
   }
 
+  // Gold rim base under vase + 2 glowing warm brass votive tea-light candle lanterns flanking floral centerpiece!
+  cylinder(g, 0.17, 0.18, 0.012, [0, 0.762, 0], A.brassGold, 18);
+  for (const ca of [-1, 1]) {
+    cylinder(g, 0.032, 0.036, 0.014, [ca * 0.14, 0.770, 0.02], A.brassGold, 10);
+    cylinder(g, 0.026, 0.026, 0.064, [ca * 0.14, 0.808, 0.02], A.edisonBulb, 10);
+  }
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
-    // Gold-rimmed porcelain dinner plate + stemmed crystal wine goblets
-    cylinder(g, 0.115, 0.085, 0.014, [ca * 0.62, 0.77, sa * 0.62], A.porcelain, 12);
+    // Scalloped antique-gold charger plate + porcelain dinner plate + folded ivory-gold satin napkin + crystal goblets!
+    cylinder(g, 0.148, 0.140, 0.008, [ca * 0.62, 0.764, sa * 0.62], A.brassGold, 16);
+    cylinder(g, 0.110, 0.085, 0.013, [ca * 0.62, 0.774, sa * 0.62], A.porcelain, 14);
+    const nap = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.095, 4), A.ivoryLeather);
+    nap.position.set(ca * 0.62, 0.826, sa * 0.62);
+    g.add(nap);
     const gob = new THREE.Mesh(getCrystalGobletGeo(), A.clearGlass);
-    gob.position.set(ca * 0.56 - sa * 0.14, 0.765, sa * 0.56 + ca * 0.14);
+    gob.position.set(ca * 0.56 - sa * 0.15, 0.765, sa * 0.56 + ca * 0.15);
     g.add(gob);
     const gob2 = new THREE.Mesh(getCrystalGobletGeo(), A.clearGlass);
     gob2.scale.setScalar(0.84);
-    gob2.position.set(ca * 0.52 - sa * 0.21, 0.765, sa * 0.52 + ca * 0.21);
+    gob2.position.set(ca * 0.52 - sa * 0.22, 0.765, sa * 0.52 + ca * 0.22);
     g.add(gob2);
 
     const ch = createAvenueDiningChair(A, A.crimsonVelvet, A.brassGold);
     ch.position.set(ca * 1.18, 0, sa * 1.18);
     ch.rotation.y = Math.atan2(-ca, -sa);
+    // Sleek tailored antique-gold gala buckle & ribbon clasp flush on outer rear backrest (zero front clipping!)
+    box(ch, [0.24, 0.048, 0.018], [0, 0.72, -0.255], A.brassGold, { castShadow: false });
+    cylinder(ch, 0.032, 0.032, 0.022, [0, 0.72, -0.264], A.brassGold, 10).rotation.x = Math.PI * 0.5;
     g.add(ch);
   }
   return g;
@@ -2061,11 +2224,25 @@ export function createCastleTVAndMinibar(A, { withTeaStation = true } = {}) {
 
 export function createWardrobe(A, darkWood = false) {
   const mat = darkWood ? A.darkWalnut : A.warmOak;
+  const trim = darkWood ? A.brassGold : A.darkWalnut;
   const g = new THREE.Group();
-  box(g, [1.18, 2.24, 0.58], [0, 1.12, 0], mat);
-  for (const dx of [-0.29, 0.29]) {
-    box(g, [0.54, 2.12, 0.02], [dx, 1.12, 0.30], mat);
-    cylinder(g, 0.010, 0.010, 0.36, [dx + (dx < 0 ? 0.20 : -0.20), 1.15, 0.325], A.chrome, 6);
+  // Dark toe-kick plinth + stepped architectural crown cornice + subtle warm top reveal
+  box(g, [1.14, 0.10, 0.54], [0, 0.05, -0.01], A.bronzeMetal);
+  box(g, [1.20, 2.08, 0.58], [0, 1.14, 0], mat);
+  box(g, [1.26, 0.075, 0.62], [0, 2.215, 0.01], trim);
+  box(g, [1.24, 0.022, 0.60], [0, 2.26, 0.01], A.brassGold);
+  // Twin framed inset shaker-panel doors w/ brushed antique-gold long architectural bar pulls!
+  for (const dx of [-0.295, 0.295]) {
+    box(g, [0.545, 2.00, 0.022], [dx, 1.14, 0.295], mat);
+    // Raised shaker perimeter frame moldings around each door panel
+    box(g, [0.46, 0.024, 0.016], [dx, 2.05, 0.308], A.brassGold);
+    box(g, [0.46, 0.024, 0.016], [dx, 0.23, 0.308], A.brassGold);
+    box(g, [0.024, 1.84, 0.016], [dx - 0.22, 1.14, 0.308], A.brassGold);
+    box(g, [0.024, 1.84, 0.016], [dx + 0.22, 1.14, 0.308], A.brassGold);
+    const hx = dx + (dx < 0 ? 0.18 : -0.18);
+    cylinder(g, 0.011, 0.011, 0.52, [hx, 1.16, 0.338], A.brassGold, 8);
+    box(g, [0.016, 0.016, 0.036], [hx, 1.38, 0.318], A.brassGold);
+    box(g, [0.016, 0.016, 0.036], [hx, 0.94, 0.318], A.brassGold);
   }
   return g;
 }

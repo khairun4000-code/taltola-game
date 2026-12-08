@@ -598,26 +598,26 @@ export const TIME_OF_DAY_PRESETS = {
     id: 'daylight',
     label: 'BSN KHULNA DAY',
     shortLabel: 'BSN DAY',
-    // Sculptural 30-degree late-morning tropical sun angle: illuminates building faces richly & keeps solar glare visible over Khulna skyline
-    sunPos: [88, 60, -72],
-    sunColor: 0xfff0d4,
-    sunIntensity: 2.88,
-    hemiSky: 0x8ec0ef,
-    hemiGround: 0x625344,
-    hemiIntensity: 0.72,
-    ambientIntensity: 0.16,
-    skyTop: 0x1a56a2,
-    skyHorizon: 0xd4e6f5,
-    skySunGlow: 0xffe4bd,
-    fogColor: 0xc5d8e8,
+    // Sculptural 47-degree late-morning tropical Khulna sun angle: rich blue sky behind Commerce College gate + crisp sunlit relief on both corridors!
+    sunPos: [58, 92, -62],
+    sunColor: 0xfff3dc,
+    sunIntensity: 3.16,
+    hemiSky: 0x9ed0ff,
+    hemiGround: 0x86725c,
+    hemiIntensity: 1.12,
+    ambientIntensity: 0.26,
+    skyTop: 0x0d4da3,
+    skyHorizon: 0xb8dcf8,
+    skySunGlow: 0xffe4bc,
+    fogColor: 0xc2dced,
     exposure: 1.05,
-    bloomStrength: 0.20,
-    bloomThreshold: 1.00,
+    bloomStrength: 0.14,
+    bloomThreshold: 1.06,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
     cloudTint: [1.00, 0.99, 0.97],
-    cloudDensity: 0.70,
+    cloudDensity: 0.48,
   },
   golden: {
     id: 'golden',
@@ -717,9 +717,9 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     uSunGlow: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.skySunGlow) },
     uFogColor: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.fogColor) },
     uCloudTint: { value: new THREE.Vector3(0.99, 1.00, 1.01) },
-    uCloudDensity: { value: 0.72 },
+    uCloudDensity: { value: 0.48 },
     uCloudDarkness: { value: 0.0 },
-    uSkyBlueBoost: { value: 0.85 },
+    uSkyBlueBoost: { value: 0.94 },
     uRainFactor: { value: 0.0 },
     uWetness: SHARED_WET_UNIFORMS.uWetness,
     uLightningFlash: { value: 0.0 },
@@ -798,18 +798,18 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         float dayVis = 1.0 - nightW;
         float stormCover = clamp(max(uCloudDarkness * 0.85, uRainFactor), 0.0, 1.0);
 
-        // Vivid azure blue zenith/horizon when clear/white-clouds, shifting smoothly to moody storm slate when dark/rainy
-        vec3 clearBlueTop = vec3(0.055, 0.25, 0.68);
-        vec3 clearBlueHorizon = vec3(0.58, 0.77, 0.94);
-        vec3 activeTop = mix(uSkyTop, clearBlueTop, uSkyBlueBoost * dayVis * 0.58);
-        vec3 activeHorizon = mix(uSkyHorizon, clearBlueHorizon, uSkyBlueBoost * dayVis * 0.42);
+        // Vivid tropical cerulean-azure zenith/horizon when clear/white-clouds, shifting smoothly to moody storm slate when dark/rainy
+        vec3 clearBlueTop = vec3(0.035, 0.21, 0.66);
+        vec3 clearBlueHorizon = vec3(0.50, 0.75, 0.96);
+        vec3 activeTop = mix(uSkyTop, clearBlueTop, uSkyBlueBoost * dayVis * 0.74);
+        vec3 activeHorizon = mix(uSkyHorizon, clearBlueHorizon, uSkyBlueBoost * dayVis * 0.56);
 
         vec3 stormTop = mix(vec3(0.11, 0.14, 0.20), vec3(0.025, 0.032, 0.050), nightW);
         vec3 stormHorizon = mix(vec3(0.28, 0.33, 0.39), vec3(0.06, 0.075, 0.11), nightW);
         activeTop = mix(activeTop, stormTop, stormCover * 0.86);
         activeHorizon = mix(activeHorizon, stormHorizon, stormCover * 0.82);
 
-        vec3 col = mix(activeHorizon, activeTop, pow(max(h, 0.0), mix(0.54, 0.42, nightW)));
+        vec3 col = mix(activeHorizon, activeTop, pow(max(h, 0.0), mix(0.48, 0.42, nightW)));
 
         if (nightW > 0.01) {
           float cityGlow = exp(-max(h, 0.0) * 14.0) * nightW * (1.0 - stormCover * 0.35);
@@ -884,15 +884,15 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
           float cTowardSun = fbmClouds((cloudUv + sunStep) * 0.72);
           float crownLight = clamp((cDense - cTowardSun) * 2.55 + 0.54 + d.y * 0.15, 0.0, 1.0);
 
-          float threshLow = mix(0.66, 0.24, uCloudDensity);
-          float threshHigh = mix(0.88, 0.58, uCloudDensity);
+          float threshLow = mix(0.69, 0.34, uCloudDensity);
+          float threshHigh = mix(0.89, 0.66, uCloudDensity);
           float cloudMask = smoothstep(threshLow, threshHigh, cDense) * smoothstep(0.015, 0.16, d.y);
 
-          // Sunlit crisp white cumulus vs deep charcoal-indigo dark storm clouds
-          vec3 whiteBelly = mix(vec3(0.54, 0.61, 0.69), uFogColor * 0.85, 0.28);
-          vec3 whiteCrown = uCloudTint * (1.06 + pow(sunCos, 4.0) * 0.26);
-          float silverRim = pow(sunCos, 8.0) * (1.0 - smoothstep(threshLow, threshHigh, cDense * 0.92)) * 0.38 * (1.0 - uCloudDarkness * 0.78);
-          vec3 whiteCloud = mix(whiteBelly, whiteCrown, smoothstep(0.18, 0.86, crownLight)) + uSunColor * silverRim;
+          // Sculpted sunlit billowing white cumulus vs deep charcoal-indigo dark storm clouds
+          vec3 whiteBelly = mix(vec3(0.54, 0.64, 0.78), uFogColor * 0.86, 0.22);
+          vec3 whiteCrown = uCloudTint * (1.12 + pow(sunCos, 4.0) * 0.30);
+          float silverRim = pow(sunCos, 8.0) * (1.0 - smoothstep(threshLow, threshHigh, cDense * 0.92)) * 0.46 * (1.0 - uCloudDarkness * 0.78);
+          vec3 whiteCloud = mix(whiteBelly, whiteCrown, smoothstep(0.16, 0.84, crownLight)) + uSunColor * silverRim;
 
           vec3 darkBelly = vec3(0.065, 0.080, 0.110);
           vec3 darkCrown = vec3(0.24, 0.28, 0.35);
@@ -910,10 +910,10 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
           col = mix(col, cloudLit, cloudAlpha);
         }
 
-        // Aerial-perspective horizon haze blended smoothly with storm/rain atmosphere
-        float horBlend = 1.0 - smoothstep(-0.04, 0.14 + uRainFactor * 0.08, d.y);
+        // Clean aerial-perspective horizon haze letting vivid cerulean sky & clouds read naturally right down to the roofline!
+        float horBlend = 1.0 - smoothstep(-0.03, 0.085 + uRainFactor * 0.08, d.y);
         vec3 activeFog = mix(uFogColor, mix(vec3(0.24, 0.29, 0.35), vec3(0.05, 0.065, 0.095), nightW), stormCover * 0.82);
-        col = mix(col, activeFog, horBlend * (0.95 + uRainFactor * 0.04));
+        col = mix(col, activeFog, horBlend * (0.72 + uRainFactor * 0.22));
 
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -1022,17 +1022,17 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
           return;
         }
         float h = clamp(d.y, 0.0, 1.0);
-        vec3 col = mix(uHorizon * 1.12, uTop, pow(h, 0.50));
+        vec3 col = mix(uHorizon * 1.16, uTop * 1.18, pow(h, 0.46));
         float sunCos = max(dot(d, normalize(uSunDir)), 0.0);
         float dayW = 1.0 - uNight * 0.82;
-        col += uSunGlow * pow(sunCos, 5.0) * 0.48 * dayW;
-        col += uSunColor * pow(sunCos, 42.0) * 1.65 * dayW;
-        // High-contrast sunlit cloud ribbons so car clearcoat & building glass show crisp sky reflections
+        col += uSunGlow * pow(sunCos, 5.0) * 0.52 * dayW;
+        col += uSunColor * pow(sunCos, 42.0) * 1.85 * dayW;
+        // High-contrast sunlit cloud ribbons so car clearcoat & building glass show crisp tropical azure & white-cloud reflections
         float cloudBand = sin(d.x * 7.0 + d.z * 5.0) * 0.5 + 0.5;
         float cloudBand2 = cos(d.z * 11.0 - d.x * 6.0) * 0.5 + 0.5;
-        float cloudMask = smoothstep(0.48, 0.84, cloudBand * 0.62 + cloudBand2 * 0.38) * smoothstep(0.04, 0.24, h) * (1.0 - smoothstep(0.55, 0.92, h));
-        vec3 cloudCol = mix(vec3(1.05, 0.98, 0.90), vec3(0.14, 0.18, 0.28), uNight);
-        col = mix(col, cloudCol * (0.95 + sunCos * 0.45), cloudMask * 0.72);
+        float cloudMask = smoothstep(0.52, 0.84, cloudBand * 0.62 + cloudBand2 * 0.38) * smoothstep(0.05, 0.24, h) * (1.0 - smoothstep(0.58, 0.92, h));
+        vec3 cloudCol = mix(vec3(1.16, 1.10, 1.02), vec3(0.14, 0.18, 0.28), uNight);
+        col = mix(col, cloudCol * (0.98 + sunCos * 0.48), cloudMask * 0.78);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -1121,9 +1121,9 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
   let lastCycleShadowUpdateAt = 0;
   let weatherMode = 'white_clouds';
   let rainEnabled = false;
-  let curCloudDensity = 0.72;
+  let curCloudDensity = 0.48;
   let curCloudDarkness = 0.0;
-  let curSkyBlueBoost = 0.85;
+  let curSkyBlueBoost = 0.94;
   let curRainFactor = 0.0;
   let curWetness = 0.0;
   let curLightning = 0.0;
@@ -1140,7 +1140,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
 
   const WEATHER_TARGETS = {
     blue: { density: 0.16, darkness: 0.0, blueBoost: 1.0, rain: 0.0 },
-    white_clouds: { density: 0.72, darkness: 0.0, blueBoost: 0.86, rain: 0.0 },
+    white_clouds: { density: 0.48, darkness: 0.0, blueBoost: 0.94, rain: 0.0 },
     dark_clouds: { density: 0.89, darkness: 0.94, blueBoost: 0.0, rain: 0.0 },
     rain: { density: 0.95, darkness: 1.0, blueBoost: 0.0, rain: 1.0 },
   };
@@ -1174,8 +1174,8 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     { h: 0.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.06, bloomStrength: 0.32, bloomThreshold: 0.85, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
     { h: 4.5, sunPos: [62, 24, 18], sunColor: 0x9ab0cf, sunIntensity: 0.84, hemiSky: 0x2a395c, hemiGround: 0x171b24, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x0b1328, skyHorizon: 0x3b3d5c, skySunGlow: 0x5c4f6e, fogColor: 0x1d2334, exposure: 1.06, bloomStrength: 0.28, bloomThreshold: 0.88, nightFactor: 0.82, starAlpha: 0.48, cloudTint: [0.24, 0.28, 0.38] },
     { h: 6.0, sunPos: [104, 16, -24], sunColor: 0xffab76, sunIntensity: 1.95, hemiSky: 0x7ea2d4, hemiGround: 0x4b3b34, hemiIntensity: 0.84, ambientIntensity: 0.22, skyTop: 0x1d4682, skyHorizon: 0xf0b28c, skySunGlow: 0xff935c, fogColor: 0xc29e8f, exposure: 1.05, bloomStrength: 0.24, bloomThreshold: 0.95, nightFactor: 0.18, starAlpha: 0.04, cloudTint: [0.98, 0.84, 0.76] },
-    { h: 9.5, sunPos: [88, 60, -72], sunColor: 0xfff0d4, sunIntensity: 2.88, hemiSky: 0x8ec0ef, hemiGround: 0x625344, hemiIntensity: 0.72, ambientIntensity: 0.16, skyTop: 0x1a56a2, skyHorizon: 0xd4e6f5, skySunGlow: 0xffe4bd, fogColor: 0xc5d8e8, exposure: 1.05, bloomStrength: 0.20, bloomThreshold: 1.00, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.99, 0.97] },
-    { h: 13.0, sunPos: [18, 114, -34], sunColor: 0xfff7e8, sunIntensity: 3.10, hemiSky: 0x99ccff, hemiGround: 0x6e6050, hemiIntensity: 0.78, ambientIntensity: 0.17, skyTop: 0x1452a6, skyHorizon: 0xdbeaf8, skySunGlow: 0xfff0d6, fogColor: 0xcde0f0, exposure: 1.05, bloomStrength: 0.18, bloomThreshold: 1.05, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 1.00, 1.00] },
+    { h: 9.5, sunPos: [88, 60, -72], sunColor: 0xfff1d6, sunIntensity: 3.02, hemiSky: 0x99ccff, hemiGround: 0x766450, hemiIntensity: 1.02, ambientIntensity: 0.24, skyTop: 0x0d4da3, skyHorizon: 0xb8dcf8, skySunGlow: 0xffe4bc, fogColor: 0xc2dced, exposure: 1.05, bloomStrength: 0.14, bloomThreshold: 1.06, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.99, 0.97] },
+    { h: 13.0, sunPos: [18, 114, -34], sunColor: 0xfff7e8, sunIntensity: 3.16, hemiSky: 0x99ccff, hemiGround: 0x7c6a56, hemiIntensity: 1.06, ambientIntensity: 0.25, skyTop: 0x0a499e, skyHorizon: 0xc2e2fa, skySunGlow: 0xfff0d6, fogColor: 0xc8e0f2, exposure: 1.05, bloomStrength: 0.14, bloomThreshold: 1.08, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 1.00, 1.00] },
     { h: 16.5, sunPos: [-78, 48, -56], sunColor: 0xffd199, sunIntensity: 2.55, hemiSky: 0x9ec8f2, hemiGround: 0x5c4f3d, hemiIntensity: 1.02, ambientIntensity: 0.26, skyTop: 0x255a96, skyHorizon: 0xf4c898, skySunGlow: 0xffb368, fogColor: 0xdccbb6, exposure: 1.05, bloomStrength: 0.24, bloomThreshold: 0.94, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.93, 0.83] },
     { h: 18.2, sunPos: [-106, 14, -34], sunColor: 0xff8c5a, sunIntensity: 2.10, hemiSky: 0x7b6ea8, hemiGround: 0x3b2c32, hemiIntensity: 0.88, ambientIntensity: 0.25, skyTop: 0x1a2248, skyHorizon: 0xe67a5c, skySunGlow: 0xff6e38, fogColor: 0x946c70, exposure: 1.06, bloomStrength: 0.30, bloomThreshold: 0.88, nightFactor: 0.65, starAlpha: 0.20, cloudTint: [0.92, 0.60, 0.54] },
     { h: 19.6, sunPos: [-74, 34, 18], sunColor: 0x9fb5d6, sunIntensity: 0.95, hemiSky: 0x223152, hemiGround: 0x151822, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x070d1e, skyHorizon: 0x1b233a, skySunGlow: 0x3b486e, fogColor: 0x141a2b, exposure: 1.06, bloomStrength: 0.32, bloomThreshold: 0.85, nightFactor: 0.95, starAlpha: 0.72, cloudTint: [0.16, 0.20, 0.28] },
@@ -1197,12 +1197,12 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     shortLabel: 'AUTO 09:30',
     clockLabel: '09:30 AM',
     sunPos: [88, 60, -72],
-    sunColor: 0xfff0d4,
-    sunIntensity: 2.88,
-    hemiSky: 0x8ec0ef,
-    hemiGround: 0x625344,
-    hemiIntensity: 0.72,
-    ambientIntensity: 0.16,
+    sunColor: 0xfff1d6,
+    sunIntensity: 3.02,
+    hemiSky: 0x99ccff,
+    hemiGround: 0x766450,
+    hemiIntensity: 1.02,
+    ambientIntensity: 0.24,
     skyTop: 0x1a56a2,
     skyHorizon: 0xd4e6f5,
     skySunGlow: 0xffe4bd,

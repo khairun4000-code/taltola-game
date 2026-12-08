@@ -146,7 +146,7 @@ renderer.shadowMap.autoUpdate = false;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x18211e);
-scene.fog = new THREE.Fog(0xcfe0e6, 160, 480);
+scene.fog = new THREE.Fog(0xc2dced, 92, 420);
 
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.18, 620);
 
@@ -196,9 +196,9 @@ function setupPostProcessing() {
       Math.max(240, Math.floor(window.innerWidth * 0.25)),
       Math.max(135, Math.floor(window.innerHeight * 0.25))
     ),
-    0.16,
-    0.32,
-    1.05
+    0.14,
+    0.42,
+    1.14
   );
   // Guard HalfFloat HDR bloom extraction against any NaN/Inf pixel so blur mips never black out the screen
   if (bloomPass.materialHighPassFilter?.fragmentShader) {
@@ -241,31 +241,51 @@ function setupPostProcessing() {
         vec3 lumaW = vec3(0.2126, 0.7152, 0.0722);
         float lum = dot(col, lumaW);
 
-        // 1. Gentle shadow recovery + smooth highlight roll-off (no sharpening halo artifacts)
-        col += vec3(0.002) * (1.0 - smoothstep(0.0, 0.12, lum));
-        col = col / (1.0 + max(col - 0.92, 0.0) * 0.14);
-        float pivot = 0.20;
-        col = max(vec3(0.0), (col - pivot) * 1.04 + pivot);
+        // 0. Dual-Radius Halo-Free Contrast-Adaptive Micro-Clarity (1px fine grain + 3px architectural local relief!)
+        vec3 nL = texture2D(tDiffuse, vUv + vec2(-uTexel.x, 0.0)).rgb;
+        vec3 nR = texture2D(tDiffuse, vUv + vec2( uTexel.x, 0.0)).rgb;
+        vec3 nU = texture2D(tDiffuse, vUv + vec2(0.0,  uTexel.y)).rgb;
+        vec3 nD = texture2D(tDiffuse, vUv + vec2(0.0, -uTexel.y)).rgb;
+        float avgLum = dot((nL + nR + nU + nD) * 0.25, lumaW);
+        vec3 w1 = texture2D(tDiffuse, vUv + vec2( uTexel.x * 2.6,  uTexel.y * 2.6)).rgb;
+        vec3 w2 = texture2D(tDiffuse, vUv + vec2(-uTexel.x * 2.6,  uTexel.y * 2.6)).rgb;
+        vec3 w3 = texture2D(tDiffuse, vUv + vec2( uTexel.x * 2.6, -uTexel.y * 2.6)).rgb;
+        vec3 w4 = texture2D(tDiffuse, vUv + vec2(-uTexel.x * 2.6, -uTexel.y * 2.6)).rgb;
+        float wideLum = dot((w1 + w2 + w3 + w4) * 0.25, lumaW);
+        float fineDelta = clamp((lum - avgLum) * 0.24, -0.048, 0.048);
+        float localDelta = clamp((lum - wideLum) * 0.11, -0.028, 0.028);
+        col = max(vec3(0.0), col + vec3(fineDelta + localDelta) * (1.0 - uNight * 0.32));
         lum = dot(col, lumaW);
 
-        // 2. Natural perceptual vibrance (enriches foliage greens, sky blues & brickwork cleanly)
+        // 1. Filmic shadow recovery + smooth highlight roll-off (preserves crisp backlit Bengali signage at night!)
+        col += vec3(0.0045) * (1.0 - smoothstep(0.0, 0.16, lum)) * (1.0 - uNight * 0.72);
+        col = col / (1.0 + max(col - 0.90, 0.0) * 0.18);
+        float pivot = mix(0.20, 0.14, uNight);
+        col = max(vec3(0.0), (col - pivot) * mix(1.06, 1.09, uNight) + pivot);
+        lum = dot(col, lumaW);
+
+        // 2. Natural perceptual vibrance (enriches tropical sky azure, foliage greens & terracotta brickwork cleanly)
         float maxC = max(col.r, max(col.g, col.b));
         float minC = min(col.r, min(col.g, col.b));
         float sat = (maxC - minC) / (maxC + 0.001);
-        float vibAmt = mix(1.08, 1.01, smoothstep(0.18, 0.85, sat));
+        float vibAmt = mix(1.13, 1.01, smoothstep(0.18, 0.85, sat));
         col = max(vec3(0.0), mix(vec3(lum), col, vibAmt));
 
-        // 3. Balanced 3-Way Filmic Split-Toning (cool oceanic-slate shadows + warm sunlit highlights)
-        float hiMask = smoothstep(0.45, 1.38, lum);
+        // 3. Balanced 3-Way Filmic Split-Toning (cool atmospheric-sky shadows + warm sunlit highlights + amber-indigo night cinema!)
+        float hiMask = smoothstep(0.42, 1.36, lum);
         float loMask = 1.0 - smoothstep(0.0, 0.28, lum);
-        vec3 warmHighlight = mix(vec3(1.0), mix(vec3(1.022, 1.003, 0.968), uSunTint * 0.14 + vec3(0.90), 0.25), 0.20 * (1.0 - uNight * 0.72));
-        vec3 coolShadow = mix(vec3(1.0), vec3(0.955, 0.985, 1.032), 0.45);
-        col *= mix(vec3(1.0), warmHighlight, hiMask) * mix(vec3(1.0), coolShadow, loMask * 0.65);
+        vec3 dayHi = mix(vec3(1.0), mix(vec3(1.032, 1.008, 0.960), uSunTint * 0.14 + vec3(0.90), 0.25), 0.28);
+        vec3 nightHi = vec3(1.045, 0.992, 0.915);
+        vec3 warmHighlight = mix(dayHi, nightHi, uNight);
+        vec3 coolShadow = mix(vec3(0.950, 0.986, 1.042), vec3(0.905, 0.948, 1.065), uNight);
+        col *= mix(vec3(1.0), warmHighlight, hiMask) * mix(vec3(1.0), coolShadow, loMask * mix(0.36, 0.58, uNight));
 
-        // 4. Whisper-light corner vignette
+        // 4. Whisper-light corner vignette + ultra-fine photographic dither grain (eliminates sky/shadow banding!)
         vec2 vd = (vUv - 0.5) * 1.414;
-        float vig = 1.0 - smoothstep(0.64, 1.40, dot(vd, vd)) * 0.05;
-        col *= vig;
+        float vig = 1.0 - smoothstep(0.64, 1.42, dot(vd, vd)) * mix(0.062, 0.11, uNight);
+        float gHash = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        float gHash2 = fract(sin(dot(gl_FragCoord.xy + vec2(19.1, 7.3), vec2(39.346, 11.135))) * 24634.6345);
+        col = max(vec3(0.0), col * vig + vec3((gHash - gHash2) * 0.0042));
 
         gl_FragColor = vec4(col, c.a);
       }
@@ -442,12 +462,11 @@ function syncCastleSalamIndoorAtmosphere(wantIndoor) {
 function renderActiveScene() {
   skySystem?.syncCorona?.(camera, quality, inStudio);
 
-  // Engage HDR UnrealBloomPass + GTA-VI Cinematic Grading ALWAYS in Ultra preset (all day + golden + sunset + night),
-  // during golden/sunset/night in High preset, or inside luxury architectural interiors (Hotel Castle Salam)!
+  // Engage HDR UnrealBloomPass + GTA-VI Filmic Grading & Micro-Clarity across BOTH High & Ultra presets (day, golden, sunset, night)!
   const isUltraQ = quality === 'ultra';
+  const isHighOrUltra = isUltraQ || quality === 'high';
   const liveNightFactor = skySystem?.getActivePreset?.()?.nightFactor ?? 0;
-  const wantEveningBloom = (timeOfDayId === 'auto' ? liveNightFactor > 0.18 : timeOfDayId !== 'daylight');
-  const wantComposerQuality = isUltraQ || ((wantEveningBloom || castleSalamIndoorActive) && quality === 'high');
+  const wantComposerQuality = isHighOrUltra || castleSalamIndoorActive;
   const useComposer = Boolean(
     !inStudio
     && !softwareRendererDetected
@@ -455,15 +474,14 @@ function renderActiveScene() {
     && composer
     && bloomPass
     && wantComposerQuality
-    && bloomPass.strength > 0.02
   );
   if (useComposer) {
     if (bloomPass) {
       bloomPass.enabled = bloomPass.strength > 0.02;
     }
     if (ultraGradePass) {
-      ultraGradePass.enabled = isUltraQ;
-      if (isUltraQ && skySystem?.sharedUniforms) {
+      ultraGradePass.enabled = isHighOrUltra;
+      if (isHighOrUltra && skySystem?.sharedUniforms) {
         ultraGradePass.uniforms.uSunTint.value.copy(skySystem.sharedUniforms.uSunColor.value);
         ultraGradePass.uniforms.uNight.value = liveNightFactor;
       }
@@ -3081,7 +3099,7 @@ function applyQuality(nextQuality) {
           sun.shadow.map = null;
         }
       }
-      sun.shadow.radius = isUltra ? 1.5 : 1.35;
+      sun.shadow.radius = isUltra ? 2.1 : 1.75;
       sun.shadow.bias = -0.00042;
       sun.shadow.normalBias = 0.014;
       renderer.shadowMap.needsUpdate = true;

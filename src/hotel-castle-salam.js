@@ -19,6 +19,12 @@ import {
   build5FInterior,
   buildRFRooftop,
 } from './hotel-castle-salam-floors.js';
+import {
+  buildCastleSalamElevatorSystem,
+  buildCastleSalamStairwell,
+  createCastleElevatorAudio,
+  getCastleVerticalMats,
+} from './hotel-castle-salam-vertical.js';
 
 /**
  * HOTEL CASTLE SALAM — G-8 K.D.A. AVENUE, ROYAL MORE, KHULNA (EST. 1996)
@@ -141,8 +147,8 @@ const FLOOR_LIGHT_RIGS = [
   [
     { pos: [8.4, 27.10, -16.2], color: 0xffe2b4, intensity: 14.5, dist: 18, castShadow: true },
     { pos: [0.9, 26.85, -17.5], color: 0xffe2b4, intensity: 10.5, dist: 14 },
-    { pos: [0.0, 26.00, 5.2], color: 0xffb84d, intensity: 7.0, dist: 12 },
-    { pos: [-7.8, 23.40, -18.5], color: 0xffb84d, intensity: 7.5, dist: 14 },
+    { pos: [0.8, 26.35, 4.8], color: 0xffc060, intensity: 14.5, dist: 20 },
+    { pos: [-7.8, 23.85, -13.5], color: 0xffb852, intensity: 15.0, dist: 24 },
   ],
 ];
 
@@ -349,39 +355,284 @@ function makeMullionedCurtainGlassTex(tint = 'blue', cols = 6, rows = 10) {
   ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, Wc, Hc);
 
   const rnd = seeded(tint === 'blue' ? 701 : 709);
-  const g = ctx.createLinearGradient(0, 0, Wc * 0.35, Hc);
+  const g = ctx.createLinearGradient(0, 0, Wc * 0.45, Hc);
   if (tint === 'blue') {
-    g.addColorStop(0, '#2c84be'); g.addColorStop(0.45, '#13568e'); g.addColorStop(1, '#0b2d4f');
+    g.addColorStop(0, '#3a94cc'); g.addColorStop(0.38, '#175e96'); g.addColorStop(0.72, '#0d3b66'); g.addColorStop(1, '#09233d');
   } else {
-    g.addColorStop(0, '#32bf7d'); g.addColorStop(0.5, '#188855'); g.addColorStop(1, '#0b472b');
+    g.addColorStop(0, '#35ba82'); g.addColorStop(0.45, '#198055'); g.addColorStop(1, '#0b3e28');
   }
   ctx.fillStyle = g; ctx.fillRect(0, 0, Wc, Hc);
 
+  // Diagonal architectural sky-cloud specular reflection sheen across facade glass
+  const skyG = ctx.createLinearGradient(0, 0, Wc, Hc);
+  skyG.addColorStop(0.0, 'rgba(224,244,255,0.22)');
+  skyG.addColorStop(0.30, 'rgba(224,244,255,0.04)');
+  skyG.addColorStop(0.55, 'rgba(255,244,218,0.16)');
+  skyG.addColorStop(1.0, 'rgba(10,24,40,0.12)');
+  ctx.fillStyle = skyG; ctx.fillRect(0, 0, Wc, Hc);
+
   const cw = Wc / cols, rh = Hc / rows;
   for (let r = 0; r < rows; r++) {
+    const isSpandrel = rows >= 6 && (r % 2 === 1) && false;
     for (let cl = 0; cl < cols; cl++) {
       const px = cl * cw, py = r * rh;
-      const v = (rnd() - 0.5) * 0.14;
+      const v = (rnd() - 0.5) * 0.16;
       ctx.fillStyle = v > 0 ? `rgba(220,248,255,${v})` : `rgba(8,20,32,${-v})`;
       ctx.fillRect(px + 3, py + 3, cw - 6, rh - 6);
-      ctx.fillStyle = 'rgba(240,235,220,0.11)';
-      ctx.fillRect(px + 4, py + 4, (cw - 8) * 0.22, rh - 8);
-      if (rnd() > 0.68 && r > 0 && r < rows - 1) {
-        const warm = rnd() > 0.25;
-        ectx.fillStyle = warm ? 'rgba(255,214,145,0.85)' : 'rgba(186,230,253,0.70)';
-        ectx.fillRect(px + 6, py + 6, cw - 12, rh - 12);
-        ectx.fillStyle = 'rgba(20,16,14,0.65)';
-        ectx.fillRect(px + 6, py + 6, (cw - 12) * 0.24, rh - 12);
+      // Darker opaque horizontal spandrel header band at top 22% of each floor bay
+      ctx.fillStyle = tint === 'blue' ? 'rgba(6,22,38,0.44)' : 'rgba(6,28,18,0.44)';
+      ctx.fillRect(px + 3, py + 3, cw - 6, (rh - 6) * 0.22);
+      // Realistic multi-temperature warm-lit luxury hotel suites at night (~60% occupancy, NEVER chalky flat white!)
+      if (!isSpandrel && rnd() > 0.40) {
+        const tone = rnd();
+        let topCol, midCol, botCol, lampCol;
+        if (tone > 0.62) {
+          // 2400K rich amber suite lamp glow
+          topCol = 'rgba(218, 128, 44, 0.88)';
+          midCol = 'rgba(248, 166, 68, 0.92)';
+          botCol = 'rgba(72, 34, 12, 0.72)';
+          lampCol = 'rgba(255, 224, 148, 0.95)';
+        } else if (tone > 0.30) {
+          // 2800K warm champagne gold
+          topCol = 'rgba(232, 168, 84, 0.84)';
+          midCol = 'rgba(252, 200, 118, 0.88)';
+          botCol = 'rgba(64, 38, 16, 0.68)';
+          lampCol = 'rgba(255, 238, 186, 0.92)';
+        } else if (tone > 0.14) {
+          // 2150K dim intimate bedside evening lamp
+          topCol = 'rgba(130, 68, 22, 0.65)';
+          midCol = 'rgba(196, 112, 38, 0.72)';
+          botCol = 'rgba(42, 18, 8, 0.60)';
+          lampCol = 'rgba(255, 198, 108, 0.88)';
+        } else {
+          // 4200K cool executive desk lounge contrast
+          topCol = 'rgba(124, 174, 212, 0.56)';
+          midCol = 'rgba(168, 208, 236, 0.60)';
+          botCol = 'rgba(28, 46, 66, 0.58)';
+          lampCol = 'rgba(220, 240, 255, 0.78)';
+        }
+        const wy = py + 4 + (rh - 6) * 0.22;
+        const wh = (rh - 8) * 0.76;
+        const ww = cw - 10;
+        // Soft ceiling-to-floor interior room glow gradient
+        const rg = ectx.createLinearGradient(0, wy, 0, wy + wh);
+        rg.addColorStop(0.0, topCol);
+        rg.addColorStop(0.45, midCol);
+        rg.addColorStop(1.0, botCol);
+        ectx.fillStyle = rg;
+        ectx.fillRect(px + 5, wy, ww, wh);
+        // Warm overhead chandelier / bedside lamp radial hotspot inside room
+        const lx = px + 5 + ww * (0.30 + rnd() * 0.40);
+        const ly = wy + wh * (0.28 + rnd() * 0.30);
+        const lrad = ectx.createRadialGradient(lx, ly, 1, lx, ly, Math.max(ww, wh) * 0.42);
+        lrad.addColorStop(0, lampCol);
+        lrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ectx.fillStyle = lrad;
+        ectx.fillRect(px + 5, wy, ww, wh);
+        // Horizontal sheer blind / Venetian louver depth lines on ~45% of rooms
+        if (rnd() > 0.55) {
+          ectx.fillStyle = 'rgba(22, 14, 8, 0.22)';
+          const blindEnd = wy + wh * (0.35 + rnd() * 0.40);
+          for (let by = wy + 3; by < blindEnd; by += 4) ectx.fillRect(px + 5, by, ww, 1.5);
+        }
+        // Subtle interior ceiling drop beam & low silhouette furniture at bottom sill
+        ectx.fillStyle = 'rgba(14, 9, 6, 0.58)';
+        ectx.fillRect(px + 5, wy, ww, wh * 0.08);
+        if (rnd() > 0.35) {
+          const fw = ww * (0.28 + rnd() * 0.26);
+          const fh = wh * (0.16 + rnd() * 0.14);
+          ectx.fillRect(px + 5 + ww * (0.18 + rnd() * 0.32), wy + wh - fh, fw, fh);
+        }
+        // Subtle hint of warm interior depth by day too
+        ctx.fillStyle = 'rgba(255,212,148,0.11)';
+        ctx.fillRect(px + 5, wy, ww, wh);
+        // Draped left & right blackout curtains silhouetting each hotel room window
+        const drapeW = ww * (0.14 + rnd() * 0.16);
+        ectx.fillStyle = 'rgba(12, 9, 8, 0.78)';
+        ectx.fillRect(px + 5, wy, drapeW, wh);
+        if (rnd() > 0.32) ectx.fillRect(px + cw - 5 - drapeW, wy, drapeW, wh);
       }
+      // Subtle angled glass pane specular highlight
+      ctx.fillStyle = 'rgba(240,248,255,0.13)';
+      ctx.fillRect(px + 5, py + 4, (cw - 10) * 0.18, rh - 8);
     }
   }
-  ctx.fillStyle = tint === 'blue' ? '#0f1f30' : '#0d291c';
+  // Crisp dark anodized bronze-slate aluminum curtain-wall mullion frame grid
+  ctx.fillStyle = tint === 'blue' ? '#0c1a2a' : '#0b2218';
   for (let cl = 0; cl <= cols; cl++) ctx.fillRect(Math.round(cl * cw) - 3, 0, 6, Hc);
-  for (let r = 0; r <= rows; r++) ctx.fillRect(0, Math.round(r * rh) - 2, Wc, 5);
+  for (let r = 0; r <= rows; r++) ctx.fillRect(0, Math.round(r * rh) - 3, Wc, 6);
+  // Subtle metallic highlight line along mullions
+  ctx.fillStyle = 'rgba(180,210,235,0.22)';
+  for (let cl = 0; cl < cols; cl++) ctx.fillRect(Math.round(cl * cw) + 3, 0, 1.5, Hc);
 
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+  // CRITICAL: Enable RepeatWrapping so world-UV merged curtain-wall boxes tile cleanly without edge clamping!
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 8;
   const emissiveMap = new THREE.CanvasTexture(ec);
+  emissiveMap.wrapS = emissiveMap.wrapT = THREE.RepeatWrapping;
+  emissiveMap.anisotropy = 8;
   return { map, emissiveMap };
+}
+
+function makePoolCausticsTex() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(S, S);
+  const d = img.data;
+  // Seamless periodic interlocking cellular water-caustic web (zero seams across UV scroll!)
+  for (let y = 0; y < S; y++) {
+    const v = (y / S) * Math.PI * 2;
+    for (let x = 0; x < S; x++) {
+      const u = (x / S) * Math.PI * 2;
+      const w1 = Math.abs(Math.sin(u * 3 + Math.cos(v * 2) * 1.1) + Math.cos(v * 3 - Math.sin(u * 2) * 1.1));
+      const w2 = Math.abs(Math.sin((u - v) * 2 + Math.sin(u * 3) * 0.7) + Math.cos((u + v) * 2));
+      const ridge = Math.pow(Math.max(0, 1.0 - Math.min(w1, w2) * 0.62), 3.4);
+      const idx = (y * S + x) * 4;
+      d[idx] = Math.round(135 * ridge);
+      d[idx + 1] = Math.round(244 * ridge);
+      d[idx + 2] = Math.round(255 * ridge);
+      d[idx + 3] = Math.round(220 * ridge);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3.2, 2.2);
+  return tex;
+}
+
+function makeFacadeUplightBeamTex() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 256);
+  // Upward grazing warm 2600K architectural facade pillar wash cone
+  const g = ctx.createRadialGradient(64, 240, 4, 64, 150, 122);
+  g.addColorStop(0.0, 'rgba(255, 206, 122, 0.92)');
+  g.addColorStop(0.28, 'rgba(255, 184, 88, 0.48)');
+  g.addColorStop(0.65, 'rgba(240, 152, 62, 0.14)');
+  g.addColorStop(1.0, 'rgba(240, 140, 48, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makePoolRippleNormalTex() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(S, S);
+  const d = img.data;
+  for (let y = 0; y < S; y++) {
+    const v = (y / S) * Math.PI * 2;
+    for (let x = 0; x < S; x++) {
+      const u = (x / S) * Math.PI * 2;
+      // Seamless periodic multi-wave water ripple gradient
+      const dx = Math.cos(u * 3 + v * 2) * 0.36 + Math.cos(u * 5 - v * 4) * 0.24 + Math.cos(u * 8 + v * 3) * 0.14;
+      const dy = Math.sin(u * 2 + v * 4) * 0.36 + Math.sin(u * 4 - v * 6) * 0.24 + Math.cos(u * 3 - v * 7) * 0.14;
+      const idx = (y * S + x) * 4;
+      d[idx] = Math.max(0, Math.min(255, Math.round(128 + dx * 56)));
+      d[idx + 1] = Math.max(0, Math.min(255, Math.round(128 + dy * 56)));
+      d[idx + 2] = 248;
+      d[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3.5, 2.0);
+  return tex;
+}
+
+function makeFlagTex(kind = 'bd') {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 160;
+  const ctx = c.getContext('2d');
+  if (kind === 'bd') {
+    ctx.fillStyle = '#006a4e';
+    ctx.fillRect(0, 0, 256, 160);
+    ctx.beginPath();
+    ctx.arc(114, 80, 44, 0, Math.PI * 2);
+    ctx.fillStyle = '#f42a41';
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#0f213d';
+    ctx.fillRect(0, 0, 256, 160);
+    ctx.strokeStyle = '#d8b45e';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, 240, 144);
+    ctx.beginPath();
+    ctx.arc(128, 76, 34, 0, Math.PI * 2);
+    ctx.strokeStyle = '#f5d882';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = '#f5d882';
+    ctx.font = 'bold 28px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('CS', 128, 76);
+    ctx.font = 'bold 11px "Manrope", sans-serif';
+    ctx.fillText('★ CASTLE SALAM ★', 128, 128);
+  }
+  // Subtle cloth ripple shading folds
+  for (let x = 0; x < 256; x += 2) {
+    const fold = Math.sin((x / 256) * Math.PI * 5) * 0.11;
+    ctx.fillStyle = fold > 0 ? `rgba(255,255,255,${fold})` : `rgba(0,0,0,${-fold * 1.4})`;
+    ctx.fillRect(x, 0, 2, 160);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeValetSignTex() {
+  const c = document.createElement('canvas');
+  c.width = 768; c.height = 96;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0f1f38';
+  ctx.fillRect(0, 0, 768, 96);
+  ctx.strokeStyle = '#d8b45e';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(4, 4, 760, 88);
+  ctx.fillStyle = '#f5d882';
+  ctx.font = '800 29px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('▼  VALET PARKING  ·  MAX HEIGHT 3.0M', 384, 49, 712);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeCrestStarsTex() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0f1f38';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = '#d8b45e';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(4, 4, 504, 120);
+  ctx.fillStyle = '#f5d882';
+  ctx.font = 'bold 40px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('★  ★  ★  ★', 256, 50);
+  ctx.font = '800 20px "Manrope", sans-serif';
+  ctx.fillStyle = '#e0f2fe';
+  ctx.fillText('EST. 1996  ·  KHULNA', 256, 94);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function makeCanopyCursiveTex() {
@@ -471,19 +722,52 @@ function makeOpenworkRooftopScriptTex() {
 }
 
 function makeVerticalHotelBannerTex() {
-  const c = document.createElement('canvas'); c.width = 192; c.height = 768;
+  const Wc = 320, Hc = 1024;
+  const c = document.createElement('canvas'); c.width = Wc; c.height = Hc;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#f8f5ef'; ctx.fillRect(0, 0, 192, 768);
-  ctx.strokeStyle = '#b45309'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, 176, 752);
-  ctx.fillStyle = '#78350f'; ctx.textAlign = 'center';
-  ctx.font = 'bold 28px "Georgia", serif'; ctx.fillText('CS', 96, 88);
-  ctx.font = '600 20px "Noto Sans Bengali", sans-serif'; ctx.fillText('হোটেল ক্যাসেল সালাম', 96, 155, 164);
-  ctx.fillStyle = '#991b1b'; ctx.font = 'bold 34px "Noto Sans Bengali", sans-serif'; ctx.fillText('দ্য অ্যাভিনিউ', 96, 285, 164);
-  ctx.fillStyle = '#1e293b'; ctx.font = 'bold 32px "Noto Sans Bengali", sans-serif'; ctx.fillText('সেট মেন্যু', 96, 395, 164);
-  ctx.fillStyle = '#b91c1c'; ctx.fillText('রুফটপ বুফে', 96, 505, 164);
-  ctx.fillStyle = '#475569'; ctx.font = '600 18px "Manrope", sans-serif';
-  ctx.fillText('TERRACE-9', 96, 620); ctx.fillText('G-8 KDA AVE', 96, 660);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const grad = ctx.createLinearGradient(0, 0, 0, Hc);
+  grad.addColorStop(0.0, '#0f1f3a');
+  grad.addColorStop(0.5, '#172b4d');
+  grad.addColorStop(1.0, '#0b162a');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, Wc, Hc);
+  // Subtle warm vertical center sheen
+  const rad = ctx.createRadialGradient(Wc * 0.5, Hc * 0.45, 20, Wc * 0.5, Hc * 0.45, 420);
+  rad.addColorStop(0, 'rgba(218, 180, 96, 0.22)');
+  rad.addColorStop(1, 'rgba(218, 180, 96, 0.0)');
+  ctx.fillStyle = rad; ctx.fillRect(0, 0, Wc, Hc);
+  // Double antique-gold hairline border & corner diamonds
+  ctx.strokeStyle = '#e0be70'; ctx.lineWidth = 8; ctx.strokeRect(12, 12, Wc - 24, Hc - 24);
+  ctx.lineWidth = 2.5; ctx.strokeRect(24, 24, Wc - 48, Hc - 48);
+  // Circular CS Heritage Crest Medallion at top
+  ctx.beginPath(); ctx.arc(Wc * 0.5, 118, 56, 0, Math.PI * 2);
+  ctx.fillStyle = '#0d192e'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#f2d382'; ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f5d88a'; ctx.font = 'bold 42px Georgia, serif'; ctx.fillText('CS', Wc * 0.5, 120);
+  ctx.font = 'bold 20px Georgia, serif'; ctx.fillText('★  ★  ★  ★', Wc * 0.5, 206);
+  ctx.fillStyle = '#fff8e6'; ctx.font = 'italic bold 34px Georgia, serif';
+  ctx.fillText('Hotel', Wc * 0.5, 272);
+  ctx.fillText('Castle Salam', Wc * 0.5, 316, Wc - 64);
+  ctx.fillStyle = '#e6c470'; ctx.fillRect(68, 356, Wc - 136, 2.5);
+  // Crisp gold highlight items
+  const items = [
+    ['THE AVENUE', 'FINE DINING', 432],
+    ['TERRACE-9', 'ROOFTOP POOL', 562],
+    ['GRAND', 'BALLROOM', 692],
+    ['LUXURY', 'SUITES & SPA', 816],
+  ];
+  for (const [t1, t2, yy] of items) {
+    ctx.fillStyle = '#fff5d8'; ctx.font = 'bold 28px Georgia, serif'; ctx.fillText(t1, Wc * 0.5, yy);
+    ctx.fillStyle = '#e8c46c'; ctx.font = '600 18px "Segoe UI", Arial, sans-serif'; ctx.fillText(t2, Wc * 0.5, yy + 32);
+    ctx.fillStyle = 'rgba(232,196,108,0.45)'; ctx.fillRect(102, yy + 62, Wc - 204, 1.5);
+  }
+  ctx.fillStyle = '#cbd5e1'; ctx.font = '600 18px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('G-8 KDA AVENUE', Wc * 0.5, 926);
+  ctx.fillStyle = '#f2d382'; ctx.font = '700 16px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('KHULNA · EST. 1996', Wc * 0.5, 960);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -616,6 +900,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   // Warm Golden 5-Star Hotel Interior PMREM Environment Map + 1024px Photographic PBR Assets
   const hotelWarmEnv = createHotelWarmPMREM(renderer);
   const A = getCastleSalamInteriorAssets(hotelWarmEnv);
+  const vm = getCastleVerticalMats();
   const tripoMgr = createCastleSalamTripoManager(hotelWarmEnv, A.contactShadowMat, renderer);
 
   // --- Authentic Muted Dusty Mauve-Taupe Concrete Exterior PBR Materials (1024px Photographic WebP!) ---
@@ -679,22 +964,45 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     repeat: [1, 1], strength: 2.0, roughBase: 0.16, normalScale: 0.48,
   });
 
-  const blueCurtain = makeMullionedCurtainGlassTex('blue', 6, 10);
+  const blueCurtain = makeMullionedCurtainGlassTex('blue', 4, 6);
   const blueCurtainMat = new THREE.MeshPhysicalMaterial({
-    map: blueCurtain.map, emissive: 0xffffff, emissiveMap: blueCurtain.emissiveMap, emissiveIntensity: 0.10,
-    roughness: 0.06, metalness: 0.26, clearcoat: 0.96, envMapIntensity: 1.80,
+    map: blueCurtain.map, emissive: 0xffffff, emissiveMap: blueCurtain.emissiveMap, emissiveIntensity: 0.14,
+    roughness: 0.06, metalness: 0.26, clearcoat: 0.96, envMapIntensity: 1.75,
   });
+  blueCurtainMat.userData.uvScale = 7.4;
 
-  const greenCurtain = makeMullionedCurtainGlassTex('green', 6, 5);
+  const greenCurtain = makeMullionedCurtainGlassTex('green', 6, 3);
   const greenCurtainMat = new THREE.MeshPhysicalMaterial({
-    map: greenCurtain.map, emissive: 0xffffff, emissiveMap: greenCurtain.emissiveMap, emissiveIntensity: 0.12,
-    roughness: 0.07, metalness: 0.22, clearcoat: 0.94, envMapIntensity: 1.72,
+    map: greenCurtain.map, emissive: 0xffffff, emissiveMap: greenCurtain.emissiveMap, emissiveIntensity: 0.16,
+    roughness: 0.07, metalness: 0.22, clearcoat: 0.94, envMapIntensity: 1.68,
   });
+  greenCurtainMat.userData.uvScale = 5.4;
 
   const recessedGreenWin = makeMullionedCurtainGlassTex('green', 2, 2);
   const recessedGreenWinMat = new THREE.MeshPhysicalMaterial({
-    map: recessedGreenWin.map, emissive: 0xffffff, emissiveMap: recessedGreenWin.emissiveMap, emissiveIntensity: 0.10,
-    roughness: 0.09, metalness: 0.20, clearcoat: 0.88, envMapIntensity: 1.50,
+    map: recessedGreenWin.map, emissive: 0xffffff, emissiveMap: recessedGreenWin.emissiveMap, emissiveIntensity: 0.14,
+    roughness: 0.09, metalness: 0.20, clearcoat: 0.88, envMapIntensity: 1.48,
+  });
+  recessedGreenWinMat.userData.uvScale = 2.15;
+
+  // Architectural exterior warm-gold night facade illumination strips & shop window glow!
+  const facadeGoldLedMat = new THREE.MeshStandardMaterial({
+    color: 0xffe8b0, emissive: 0xffc660, emissiveIntensity: 0.45, roughness: 0.22, metalness: 0.15,
+  });
+  const shopDisplayGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xffe4b8, emissive: 0xffc978, emissiveIntensity: 0.35, roughness: 0.28, metalness: 0.12,
+  });
+  const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x1e5628, roughness: 0.88, metalness: 0.02 });
+  const anodizedMullionMat = new THREE.MeshStandardMaterial({ color: 0x241d17, roughness: 0.34, metalness: 0.68 });
+  const flagBdMat = new THREE.MeshStandardMaterial({ map: makeFlagTex('bd'), roughness: 0.72, side: THREE.DoubleSide });
+  const flagCsMat = new THREE.MeshStandardMaterial({ map: makeFlagTex('castle'), roughness: 0.68, side: THREE.DoubleSide });
+  const valetSignTex = makeValetSignTex();
+  const valetSignMat = new THREE.MeshStandardMaterial({
+    map: valetSignTex, emissive: 0xffffff, emissiveMap: valetSignTex, emissiveIntensity: 0.55, roughness: 0.28,
+  });
+  const crestStarsTex = makeCrestStarsTex();
+  const crestStarsMat = new THREE.MeshStandardMaterial({
+    map: crestStarsTex, emissive: 0xffffff, emissiveMap: crestStarsTex, emissiveIntensity: 0.55, roughness: 0.24,
   });
 
   const canopySign = makeCanopyCursiveTex();
@@ -720,11 +1028,27 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     transparent: true, alphaTest: 0.18, side: THREE.DoubleSide, roughness: 0.30,
   });
 
-  const vBannerMat = new THREE.MeshStandardMaterial({ map: makeVerticalHotelBannerTex(), roughness: 0.72, side: THREE.DoubleSide });
+  const vBannerTex = makeVerticalHotelBannerTex();
+  const vBannerMat = new THREE.MeshStandardMaterial({
+    map: vBannerTex, emissive: 0xffe8b4, emissiveMap: vBannerTex, emissiveIntensity: 0.14,
+    roughness: 0.48, metalness: 0.12, side: THREE.DoubleSide,
+  });
+  const facadeWashMat = new THREE.MeshBasicMaterial({
+    map: makeFacadeUplightBeamTex(),
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
   const gateMat = new THREE.MeshStandardMaterial({ map: makeCollapsibleGateTex(), roughness: 0.40, metalness: 0.72 });
   const movenpickMat = new THREE.MeshStandardMaterial({ map: makeMovenpickSignTex(), emissive: 0xffd27a, emissiveIntensity: 0.32, roughness: 0.36 });
   const confScreenMat = new THREE.MeshStandardMaterial({ map: makeConferenceScreenTex(), emissive: 0xffffff, emissiveIntensity: 0.38, roughness: 0.32 });
   const cornerShopMat = new THREE.MeshStandardMaterial({ map: makeCornerShopSignTex(), roughness: 0.46, metalness: 0.08 });
+
+  const terraPavTex = makeTaupeConcreteTex('#8e533b', 421, { streak: 0.075, panelGrid: true });
+  const terraPavMat = new THREE.MeshStandardMaterial({ map: terraPavTex, roughness: 0.80, metalness: 0.04, envMapIntensity: 0.30 });
+  attachDerivedPBRMaps(terraPavMat, terraPavTex, { strength: 1.8, roughBase: 0.82, normalScale: 0.42 });
 
   const mats = {
     taupe: taupeMat,
@@ -736,7 +1060,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     garageTube: garageTubeMat,
     poolMosaic: poolMosaicMat,
     mahoganyCanopy: new THREE.MeshStandardMaterial({ color: 0x421814, roughness: 0.26, metalness: 0.20 }),
-    terracottaPavilion: new THREE.MeshStandardMaterial({ color: 0x8d523a, roughness: 0.82, metalness: 0.03, envMapIntensity: 0.26 }),
+    terracottaPavilion: terraPavMat,
     poolWaterfallGlow: new THREE.MeshPhysicalMaterial({
       color: 0xbff6ff, emissive: 0x06b6d4, emissiveIntensity: 0.65, roughness: 0.08, transparent: true, opacity: 0.62, clearcoat: 0.96,
     }),
@@ -744,9 +1068,10 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   };
 
   const emissiveEntries = [
-    { mat: blueCurtainMat, day: 0.06, night: 1.35 },
-    { mat: greenCurtainMat, day: 0.08, night: 1.40 },
-    { mat: recessedGreenWinMat, day: 0.06, night: 1.25 },
+    { mat: blueCurtainMat, day: 0.05, night: 0.94 },
+    { mat: greenCurtainMat, day: 0.06, night: 0.98 },
+    { mat: recessedGreenWinMat, day: 0.05, night: 0.90 },
+    { mat: vBannerMat, day: 0.08, night: 0.72 },
     { mat: canopyFasciaMat, day: 0.35, night: 1.85 },
     { mat: soffitMat, day: 0.18, night: 1.35 },
     { mat: monumentMat, day: 0.30, night: 1.75 },
@@ -755,8 +1080,12 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     { mat: A.crystalGlow, day: 0.92, night: 1.65 },
     { mat: A.edisonBulb, day: 1.35, night: 2.25 },
     { mat: A.amberBarGlow, day: 0.85, night: 1.75 },
-    { mat: mats.poolWaterfallGlow, day: 0.55, night: 1.60 },
-    { mat: mats.poolLedBlue, day: 0.65, night: 2.05 },
+    { mat: mats.poolWaterfallGlow, day: 0.55, night: 1.75 },
+    { mat: mats.poolLedBlue, day: 0.72, night: 2.35 },
+    { mat: facadeGoldLedMat, day: 0.28, night: 2.15 },
+    { mat: shopDisplayGlowMat, day: 0.18, night: 1.15 },
+    { mat: valetSignMat, day: 0.35, night: 1.15 },
+    { mat: crestStarsMat, day: 0.35, night: 1.55 },
   ];
 
   // =========================================================================
@@ -804,6 +1133,11 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   box(exteriorShellG, [0.18, 3.25, 0.18], [-12.56, 1.80, Z_FRONT - 0.22], gateMat);
   box(exteriorShellG, [0.18, 3.25, 0.18], [-8.08, 1.80, Z_FRONT - 0.22], gateMat);
   box(exteriorShellG, [4.85, 0.34, 0.42], [-10.32, 3.34, 6.25], mats.taupeShade);
+  // Illuminated `VALET PARKING · MAX HEIGHT 3.0M` clearance bar suspended at garage entrance!
+  box(exteriorShellG, [3.68, 0.42, 0.10], [-10.32, 3.24, Z_FRONT - 0.12], vm.antiqueGold, { castShadow: false });
+  const valetBarFace = new THREE.Mesh(new THREE.PlaneGeometry(3.56, 0.35), valetSignMat);
+  valetBarFace.position.set(-10.32, 3.24, Z_FRONT - 0.06);
+  exteriorShellG.add(valetBarFace);
   // 18.0m deep concrete valet parking floor & ceiling (lz ∈ [-10.4, +7.6])
   box(exteriorShellG, [5.15, 0.05, 18.0], [-10.3, 0.17, -1.4], mats.garageConcrete, { castShadow: false });
   box(exteriorShellG, [5.15, 0.24, 18.0], [-10.3, 3.92, -1.4], mats.garageConcrete, { castShadow: false });
@@ -825,10 +1159,22 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   for (const gz of [6.0, 3.8, 1.6, -0.6, -2.8, -5.0, -7.2, -9.2]) {
     box(exteriorShellG, [1.25, 0.05, 0.12], [-10.3, 3.74, gz], mats.garageTube, { castShadow: false });
   }
-  // Warm backlit wooden security / bell-captain podium beside center pier
-  box(exteriorShellG, [0.76, 1.05, 1.15], [-8.32, 0.70, 5.55], A.warmOak);
-  box(exteriorShellG, [0.84, 0.06, 1.22], [-8.32, 1.25, 5.55], A.darkWalnut);
-  box(exteriorShellG, [0.08, 1.95, 1.35], [-7.90, 2.25, 5.55], A.darkWalnut);
+  // 5-Star Dark Emperador Marble & Fluted Antique-Gold Valet Concierge Kiosk + Brass Banker Lamp!
+  box(exteriorShellG, [0.80, 1.06, 1.20], [-8.32, 0.70, 5.55], vm.emperadorMarble, { uvScale: 1.2 });
+  for (const kz of [5.15, 5.42, 5.68, 5.95]) {
+    box(exteriorShellG, [0.028, 0.78, 0.032], [-8.73, 0.70, kz], vm.antiqueGold, { castShadow: false });
+  }
+  for (const kx of [-8.56, -8.32, -8.08]) {
+    box(exteriorShellG, [0.032, 0.78, 0.028], [kx, 0.70, 6.16], vm.antiqueGold, { castShadow: false });
+  }
+  box(exteriorShellG, [0.88, 0.06, 1.28], [-8.32, 1.25, 5.55], vm.creamMarbleTread);
+  box(exteriorShellG, [0.90, 0.024, 1.30], [-8.32, 1.21, 5.55], vm.antiqueGold, { castShadow: false });
+  box(exteriorShellG, [0.76, 0.032, 0.03], [-8.32, 1.14, 6.16], A.warmCove, { castShadow: false });
+  cylinder(exteriorShellG, 0.055, 0.065, 0.02, [-8.28, 1.29, 5.82], vm.antiqueGold, 10);
+  cylinder(exteriorShellG, 0.015, 0.018, 0.22, [-8.28, 1.41, 5.82], vm.antiqueGold, 8);
+  cylinder(exteriorShellG, 0.075, 0.105, 0.09, [-8.28, 1.54, 5.82], A.edisonBulb, 12);
+  box(exteriorShellG, [0.08, 1.95, 1.35], [-7.90, 2.25, 5.55], vm.emperadorMarble);
+  box(exteriorShellG, [0.03, 0.65, 0.85], [-7.95, 2.15, 5.55], vm.antiqueGold, { castShadow: false });
   box(exteriorShellG, [0.65, 0.06, 0.14], [-8.32, 3.05, 5.55], A.warmCove, { castShadow: false });
 
   // RIGHT BAY UNDER CANOPY (lx ∈ [-7.35, -2.10]): EXACT SLIDER 0 COFFERED PORTICO + 3 LIGHT-GRANITE STEPS + RED MAT + GLASS DOORS!
@@ -859,16 +1205,39 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   box(exteriorShellG, [5.1, 0.015, 0.06], [-4.72, 0.285, 7.02], A.blackGranite, { castShadow: false });
   box(exteriorShellG, [5.1, 0.015, 0.06], [-4.72, 0.405, 6.37], A.blackGranite, { castShadow: false });
   box(exteriorShellG, [5.1, 0.015, 0.06], [-4.72, 0.505, 5.72], A.blackGranite, { castShadow: false });
+  // Subtle warm architectural LED under-step riser glow strips on all 3 grand entrance steps!
+  box(exteriorShellG, [4.85, 0.014, 0.016], [-4.72, 0.255, 7.06], facadeGoldLedMat, { castShadow: false });
+  box(exteriorShellG, [4.85, 0.014, 0.016], [-4.72, 0.375, 6.41], facadeGoldLedMat, { castShadow: false });
+  box(exteriorShellG, [4.85, 0.014, 0.016], [-4.72, 0.475, 5.76], facadeGoldLedMat, { castShadow: false });
   box(exteriorShellG, [0.22, 0.62, 2.15], [-7.20, 0.47, 5.98], darkGreenMarbleMat);
   box(exteriorShellG, [0.26, 0.05, 2.20], [-7.20, 0.80, 5.98], lightGraniteStepMat);
-  rodBetween(exteriorShellG, [-7.20, 1.02, 6.95], [-7.20, 1.32, 4.95], 0.024, A.chrome, 8);
-  rodBetween(exteriorShellG, [-2.35, 0.96, 6.95], [-2.35, 1.32, 4.95], 0.024, A.chrome, 8);
-  cylinder(exteriorShellG, 0.020, 0.020, 0.26, [-7.20, 0.92, 6.95], A.chrome, 6);
-  cylinder(exteriorShellG, 0.020, 0.020, 0.52, [-7.20, 1.06, 4.95], A.chrome, 6);
-  cylinder(exteriorShellG, 0.022, 0.022, 0.80, [-2.35, 0.56, 6.95], A.chrome, 6);
-  box(exteriorShellG, [2.15, 0.02, 0.92], [-4.72, 0.512, 4.98], welcomeMatRed, { castShadow: false });
-  // Right recessed portico architectural wing wall (backed by solid collider!)
+  rodBetween(exteriorShellG, [-7.20, 1.02, 6.95], [-7.20, 1.32, 4.95], 0.026, vm.antiqueGold, 10);
+  rodBetween(exteriorShellG, [-2.35, 0.96, 6.95], [-2.35, 1.32, 4.95], 0.026, vm.antiqueGold, 10);
+  cylinder(exteriorShellG, 0.020, 0.020, 0.26, [-7.20, 0.92, 6.95], vm.darkBronzeFrame, 8);
+  cylinder(exteriorShellG, 0.020, 0.020, 0.52, [-7.20, 1.06, 4.95], vm.darkBronzeFrame, 8);
+  cylinder(exteriorShellG, 0.022, 0.022, 0.80, [-2.35, 0.56, 6.95], vm.darkBronzeFrame, 8);
+  // Continuous VIP Royal Sapphire-Navy & Antique-Gold Arrival Carpet Runner descending all 3 granite entry steps!
+  box(exteriorShellG, [2.46, 0.016, 1.18], [-4.72, 0.508, 5.14], vm.antiqueGold, { castShadow: false });
+  box(exteriorShellG, [2.36, 0.022, 1.12], [-4.72, 0.512, 5.14], vm.carpetRunner, { castShadow: false });
+  // Step 2 & Step 1 descending runner treads + brass stair rods
+  box(exteriorShellG, [2.36, 0.018, 0.64], [-4.72, 0.409, 6.06], vm.carpetRunner, { castShadow: false });
+  box(exteriorShellG, [2.36, 0.018, 0.64], [-4.72, 0.289, 6.72], vm.carpetRunner, { castShadow: false });
+  for (const [ry, rz] of [[0.422, 5.75], [0.302, 6.40]]) {
+    rodBetween(exteriorShellG, [-5.94, ry, rz], [-3.50, ry, rz], 0.014, vm.antiqueGold, 8);
+  }
+  // Twin outdoor architectural antique-gold portico lanterns flanking entrance doors
+  for (const lx of [-6.95, -2.48]) {
+    box(exteriorShellG, [0.18, 0.42, 0.18], [lx, 2.38, 4.68], vm.darkBronzeFrame);
+    box(exteriorShellG, [0.13, 0.28, 0.13], [lx, 2.38, 4.68], facadeGoldLedMat, { castShadow: false });
+    box(exteriorShellG, [0.22, 0.04, 0.22], [lx, 2.60, 4.68], vm.antiqueGold);
+    box(exteriorShellG, [0.22, 0.04, 0.22], [lx, 2.16, 4.68], vm.antiqueGold);
+  }
+  // Right recessed portico architectural wing wall (exterior taupe + interior Dark Emperador & Wainscot lobby cladding!)
   box(exteriorShellG, [0.24, 3.85, 3.35], [-2.05, 2.08, 5.98], mats.taupe);
+  box(exteriorShellG, [0.04, 1.15, 2.95], [-1.91, 1.07, 5.82], vm.emperadorMarble, { castShadow: false, uvScale: 1.4 });
+  box(exteriorShellG, [0.04, 2.65, 2.95], [-1.91, 2.95, 5.82], A.wainscotWall, { castShadow: false });
+  box(exteriorShellG, [0.05, 0.045, 2.98], [-1.90, 1.65, 5.82], vm.antiqueGold, { castShadow: false });
+  box(exteriorShellG, [0.05, 3.65, 0.05], [-1.90, 2.32, 4.35], vm.antiqueGold, { castShadow: false });
   // 4-panel bronze-framed glass entrance wall at lz = +4.45 (OPEN walk-in center lx ∈ [-6.15, -3.30]!)
   box(exteriorShellG, [1.15, 3.02, 0.10], [-6.78, 2.02, 4.45], A.clearGlass, { castShadow: false });
   box(exteriorShellG, [1.15, 3.02, 0.10], [-2.68, 2.02, 4.45], A.clearGlass, { castShadow: false });
@@ -891,24 +1260,38 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   box(exteriorShellG, [0.08, 0.08, 1.14], [-3.34, 2.92, 3.92], A.brassGold);
   cylinder(exteriorShellG, 0.018, 0.018, 1.05, [-3.44, 1.56, 3.55], A.chrome, 8);
 
-  // Iconic B08 Projecting Dark Mahogany Entrance Canopy
+  // Iconic B08 Projecting Dark Mahogany Entrance Canopy w/ Double Brushed Antique-Gold Perimeter Fascia Trim & Downlights!
   const canW = 11.2, canD = 2.45, canZ = Z_FRONT + 1.12;
   box(exteriorShellG, [canW, 0.56, canD], [leftCX, 3.84, canZ], mats.mahoganyCanopy);
-  const canFront = new THREE.Mesh(new THREE.PlaneGeometry(canW, 0.54), canopyFasciaMat);
-  canFront.position.set(leftCX, 3.84, canZ + canD * 0.5 + 0.02);
+  box(exteriorShellG, [canW + 0.08, 0.048, canD + 0.08], [leftCX, 4.13, canZ], vm.antiqueGold);
+  box(exteriorShellG, [canW + 0.08, 0.044, canD + 0.08], [leftCX, 3.56, canZ], vm.antiqueGold);
+  box(exteriorShellG, [canW - 0.16, 0.022, 0.026], [leftCX, 3.535, canZ + canD * 0.5 + 0.01], facadeGoldLedMat, { castShadow: false });
+  const canFront = new THREE.Mesh(new THREE.PlaneGeometry(canW, 0.50), canopyFasciaMat);
+  canFront.position.set(leftCX, 3.84, canZ + canD * 0.5 + 0.025);
   exteriorShellG.add(canFront);
   const canSoffit = new THREE.Mesh(new THREE.PlaneGeometry(canW - 0.2, canD - 0.15), soffitMat);
   canSoffit.rotation.x = Math.PI * 0.5;
-  canSoffit.position.set(leftCX, 3.55, canZ);
+  canSoffit.position.set(leftCX, 3.545, canZ);
   exteriorShellG.add(canSoffit);
+  for (let dlx = -12.0; dlx <= -3.0; dlx += 2.25) {
+    cylinder(exteriorShellG, 0.09, 0.10, 0.022, [dlx, 3.535, canZ + 0.45], vm.antiqueGold, 10);
+    cylinder(exteriorShellG, 0.065, 0.065, 0.028, [dlx, 3.528, canZ + 0.45], facadeGoldLedMat, 10);
+  }
 
-  // 2F Double-Height Bright Emerald-Green Curtain Glass Bay (aligned to 2F 4.50..9.20!)
+  // 2F Double-Height Bright Emerald-Green Curtain Glass Bay + REAL 3D ANODIZED-BRONZE MULLION GRID!
   box(exteriorShellG, [leftW, 0.42, 0.85], [leftCX, 4.25, Z_FRONT - 0.18], mats.taupe);
   box(exteriorShellG, [0.68, 4.75, 0.85], [-12.86, 6.80, Z_FRONT - 0.18], mats.taupe);
   box(exteriorShellG, [0.68, 4.75, 0.85], [-2.14, 6.80, Z_FRONT - 0.18], mats.taupe);
-  box(exteriorShellG, [leftW - 1.2, 4.65, 0.16], [leftCX, 6.82, Z_FRONT - 0.42], greenCurtainMat);
+  box(exteriorShellG, [leftW - 1.2, 4.65, 0.16], [leftCX, 6.82, Z_FRONT - 0.42], greenCurtainMat, { uvScale: 5.4 });
+  for (let mx = -11.4; mx <= -3.6; mx += 1.56) {
+    box(exteriorShellG, [0.065, 4.66, 0.12], [mx, 6.82, Z_FRONT - 0.34], anodizedMullionMat, { castShadow: false });
+  }
+  for (const my of [5.55, 6.82, 8.10]) {
+    box(exteriorShellG, [leftW - 1.16, 0.075, 0.12], [leftCX, my, Z_FRONT - 0.34], anodizedMullionMat, { castShadow: false });
+  }
+  box(exteriorShellG, [leftW - 0.8, 0.04, 0.06], [leftCX, 9.02, Z_FRONT + 0.24], facadeGoldLedMat, { castShadow: false });
 
-  // 3F–6F: 4×4 Deeply Recessed Square Concrete Box-Grid Windows + Split ACs (y = 9.15 .. 21.80!)
+  // 3F–6F: 4×4 Deeply Recessed Square Concrete Box-Grid Windows + Bronze Frames + Architectural Louvered AC Shrouds!
   const gridStartY = 9.15;
   const gridFlH = 3.12;
   for (const px of [-12.90, -10.20, -7.50, -4.80, -2.10]) {
@@ -922,24 +1305,47 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     for (let cIdx = 0; cIdx < 4; cIdx++) {
       const wx = -11.55 + cIdx * 2.70;
       box(exteriorShellG, [2.16, 0.56, 0.22], [wx, wy + 0.28, Z_FRONT - 0.58], mats.taupeShade);
-      box(exteriorShellG, [2.10, 2.08, 0.12], [wx, wy + 1.56, Z_FRONT - 0.62], recessedGreenWinMat);
+      box(exteriorShellG, [2.10, 2.08, 0.12], [wx, wy + 1.56, Z_FRONT - 0.62], recessedGreenWinMat, { uvScale: 2.12 });
+      // Crisp 3D bronze window frame & vertical center transom mullion inside every concrete box!
+      box(exteriorShellG, [2.12, 0.06, 0.10], [wx, wy + 0.56, Z_FRONT - 0.56], anodizedMullionMat, { castShadow: false });
+      box(exteriorShellG, [2.12, 0.06, 0.10], [wx, wy + 2.58, Z_FRONT - 0.56], anodizedMullionMat, { castShadow: false });
+      box(exteriorShellG, [0.055, 2.08, 0.10], [wx, wy + 1.56, Z_FRONT - 0.56], anodizedMullionMat, { castShadow: false });
       if (cIdx >= 2 || (cIdx === 0 && r % 2 === 0)) {
-        box(exteriorShellG, [0.68, 0.46, 0.28], [wx - 0.58, wy + 0.26, Z_FRONT - 0.26], A.acUnitWhite);
-        cylinder(exteriorShellG, 0.16, 0.16, 0.04, [wx - 0.66, wy + 0.26, Z_FRONT - 0.11], A.blackMetal, 8);
+        // Sleek louvered architectural AC condenser shroud concealing raw white box!
+        box(exteriorShellG, [0.74, 0.50, 0.30], [wx - 0.56, wy + 0.27, Z_FRONT - 0.26], anodizedMullionMat, { castShadow: false });
+        for (let lv = 0; lv < 4; lv++) {
+          box(exteriorShellG, [0.68, 0.032, 0.04], [wx - 0.56, wy + 0.11 + lv * 0.105, Z_FRONT - 0.10], mats.taupeTrim, { castShadow: false });
+        }
       }
     }
   }
-  const vBanner = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 7.6), vBannerMat);
-  vBanner.position.set(-10.20, 14.2, Z_FRONT + 0.32);
+  // Regal Royal Sapphire-Navy & Antique-Gold Vertical Hotel Banner mounted on brushed-gold brackets!
+  const vBanner = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 7.6), vBannerMat);
+  vBanner.position.set(-10.20, 14.2, Z_FRONT + 0.34);
   exteriorShellG.add(vBanner);
+  for (const by of [10.36, 18.04]) {
+    rodBetween(exteriorShellG, [-10.98, by, Z_FRONT + 0.34], [-9.42, by, Z_FRONT + 0.34], 0.036, vm.antiqueGold, 8);
+    rodBetween(exteriorShellG, [-10.20, by, Z_FRONT + 0.05], [-10.20, by, Z_FRONT + 0.34], 0.026, anodizedMullionMat, 6);
+  }
+  // Night-only architectural warm 2600K grazing wall-washer uplight cones on all 5 left concrete pilasters!
+  for (const px of [-12.90, -10.20, -7.50, -4.80, -2.10]) {
+    for (const wy of [11.6, 17.8]) {
+      const wash = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 4.6), facadeWashMat);
+      wash.position.set(px, wy, Z_FRONT + 0.30);
+      wash.userData.noMerge = true;
+      exteriorShellG.add(wash);
+    }
+  }
 
-  // Left Wing Lower Roof Safety Railing (21.80m — wraps full 30m depth!)
-  rodBetween(exteriorShellG, [-13.0, LEFT_ROOF_Y + 0.92, Z_FRONT + 0.08], [-1.9, LEFT_ROOF_Y + 0.92, Z_FRONT + 0.08], 0.025, A.blackMetal, 5);
-  rodBetween(exteriorShellG, [-13.0, LEFT_ROOF_Y + 0.48, Z_FRONT + 0.08], [-1.9, LEFT_ROOF_Y + 0.48, Z_FRONT + 0.08], 0.02, A.blackMetal, 5);
-  rodBetween(exteriorShellG, [-13.0, LEFT_ROOF_Y + 0.92, Z_BACK + 0.12], [-13.0, LEFT_ROOF_Y + 0.92, Z_FRONT + 0.08], 0.025, A.blackMetal, 5);
-  rodBetween(exteriorShellG, [-13.0, LEFT_ROOF_Y + 0.92, Z_BACK + 0.12], [-1.9, LEFT_ROOF_Y + 0.92, Z_BACK + 0.12], 0.025, A.blackMetal, 5);
-  for (let rx = -12.8; rx <= -2.0; rx += 2.6) {
-    cylinder(exteriorShellG, 0.025, 0.025, 0.94, [rx, LEFT_ROOF_Y + 0.47, Z_FRONT + 0.08], A.blackMetal, 5);
+  // Left Wing Stepped Crown Cornice + Glowing Night Parapet LED + Tempered Glass Infinity Railing (21.80m)!
+  box(exteriorShellG, [leftW + 0.28, 0.20, 1.05], [leftCX, LEFT_ROOF_Y - 0.04, Z_FRONT - 0.05], mats.taupeTrim);
+  box(exteriorShellG, [leftW + 0.16, 0.055, 0.07], [leftCX, LEFT_ROOF_Y - 0.16, Z_FRONT + 0.34], facadeGoldLedMat, { castShadow: false });
+  box(exteriorShellG, [11.1, 0.94, 0.06], [-7.45, LEFT_ROOF_Y + 0.47, Z_FRONT + 0.08], A.clearGlass, { castShadow: false });
+  rodBetween(exteriorShellG, [-13.0, LEFT_ROOF_Y + 0.96, Z_FRONT + 0.08], [-1.9, LEFT_ROOF_Y + 0.96, Z_FRONT + 0.08], 0.028, vm.antiqueGold, 8);
+  rodBetween(exteriorShellG, [-13.0, LEFT_ROOF_Y + 0.92, Z_BACK + 0.12], [-13.0, LEFT_ROOF_Y + 0.92, Z_FRONT + 0.08], 0.026, vm.antiqueGold, 6);
+  rodBetween(exteriorShellG, [-13.0, LEFT_ROOF_Y + 0.92, Z_BACK + 0.12], [-1.9, LEFT_ROOF_Y + 0.92, Z_BACK + 0.12], 0.026, vm.antiqueGold, 6);
+  for (let rx = -12.8; rx <= -2.0; rx += 2.16) {
+    cylinder(exteriorShellG, 0.024, 0.024, 0.96, [rx, LEFT_ROOF_Y + 0.48, Z_FRONT + 0.08], anodizedMullionMat, 8);
   }
 
   // CENTER ROUNDED FRONT FACADE CORE + RIGHT WING OUTER SHELL (30.0m DEEP, H = 24.40m)
@@ -956,43 +1362,96 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   box(exteriorShellG, [0.28, RIGHT_ROOF_Y - LEFT_ROOF_Y, 5.6], [-1.80, (LEFT_ROOF_Y + RIGHT_ROOF_Y) * 0.5, 4.8], mats.taupe);
   box(exteriorShellG, [0.28, RIGHT_ROOF_Y - LEFT_ROOF_Y, 19.8], [-1.80, (LEFT_ROOF_Y + RIGHT_ROOF_Y) * 0.5, -12.5], mats.taupe);
 
-  // Rounded front center nose (exact original landmark silhouette!)
-  const nose = new THREE.Mesh(new THREE.CylinderGeometry(1.82, 1.82, RIGHT_ROOF_Y, 18, 1, false, -Math.PI * 0.5, Math.PI), mats.taupe);
-  nose.position.set(0, RIGHT_ROOF_Y * 0.5, Z_FRONT - 0.95);
+  // Rounded front center nose (inset -0.05m under rooftop slab so top cap NEVER z-fights on Terrace-9!)
+  const noseH = RIGHT_ROOF_Y - 0.05;
+  const nose = new THREE.Mesh(new THREE.CylinderGeometry(1.82, 1.82, noseH, 28, 1, false, -Math.PI * 0.5, Math.PI), mats.taupe);
+  nose.position.set(0, noseH * 0.5, Z_FRONT - 0.95);
   exteriorShellG.add(nose);
-  box(exteriorShellG, [3.64, RIGHT_ROOF_Y, 0.35], [0, RIGHT_ROOF_Y * 0.5, Z_FRONT - 0.95], mats.taupe);
+  box(exteriorShellG, [3.64, noseH, 0.35], [0, noseH * 0.5, Z_FRONT - 0.95], mats.taupe);
+  for (const ry of [4.35, 9.05, 13.25, 17.45, 21.65, RIGHT_ROOF_Y - 0.25]) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(1.89, 1.89, 0.18, 28, 1, false, -Math.PI * 0.5, Math.PI), mats.taupeTrim);
+    band.position.set(0, ry, Z_FRONT - 0.95);
+    exteriorShellG.add(band);
+    const goldFil = new THREE.Mesh(new THREE.CylinderGeometry(1.91, 1.91, 0.055, 28, 1, false, -Math.PI * 0.5, Math.PI), vm.antiqueGold);
+    goldFil.position.set(0, ry + 0.09, Z_FRONT - 0.95);
+    exteriorShellG.add(goldFil);
+  }
+  // 3 Vertical Warm-Gold Architectural Night Facade Light Strips curving up the iconic rounded nose!
+  for (const ang of [-0.52, 0.0, 0.52]) {
+    const nx = Math.sin(ang) * 1.87;
+    const nz = (Z_FRONT - 0.95) + Math.cos(ang) * 1.87;
+    const fin = box(exteriorShellG, [0.06, 17.8, 0.07], [nx, 14.0, nz], anodizedMullionMat, { castShadow: false });
+    fin.rotation.y = ang;
+    const led = box(exteriorShellG, [0.038, 17.4, 0.03], [Math.sin(ang) * 1.905, 14.0, (Z_FRONT - 0.95) + Math.cos(ang) * 1.905], facadeGoldLedMat, { castShadow: false });
+    led.rotation.y = ang;
+  }
+  // Night-only soft golden architectural uplight cones grazing up the iconic rounded center nose!
+  for (const ry of [6.9, 15.6, 21.1]) {
+    const noseWash = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 4.8), facadeWashMat);
+    noseWash.position.set(0, ry, Z_FRONT + 0.94);
+    noseWash.userData.noMerge = true;
+    exteriorShellG.add(noseWash);
+  }
+  // Elevated backlit 4-star heritage crest medallion near top of rounded nose
+  box(exteriorShellG, [2.15, 0.58, 0.14], [0, 22.9, Z_FRONT + 0.92], vm.antiqueGold, { castShadow: false });
+  const crestFace = new THREE.Mesh(new THREE.PlaneGeometry(2.02, 0.48), crestStarsMat);
+  crestFace.position.set(0, 22.9, Z_FRONT + 1.00);
+  exteriorShellG.add(crestFace);
 
   // Exterior Side & Rear Hotel Windows along the newly expanded 30.0m East, West & Rear Facades!
   for (const wy of [6.6, 11.2, 15.4, 19.6]) {
-    // East & West side windows
     for (const wz of [-19.4, -15.4, -11.4, -7.4, -3.4, 1.4]) {
-      box(exteriorShellG, [0.08, 1.85, 2.35], [-13.20, wy, wz], recessedGreenWinMat, { castShadow: false });
+      box(exteriorShellG, [0.08, 1.85, 2.35], [-13.20, wy, wz], recessedGreenWinMat, { uvScale: 2.2, castShadow: false });
       box(exteriorShellG, [0.16, 0.14, 2.55], [-13.22, wy - 0.96, wz], mats.taupeShade, { castShadow: false });
-      box(exteriorShellG, [0.08, 1.85, 2.35], [13.20, wy, wz], blueCurtainMat, { castShadow: false });
+      box(exteriorShellG, [0.08, 1.85, 2.35], [13.20, wy, wz], blueCurtainMat, { uvScale: 4.2, castShadow: false });
       box(exteriorShellG, [0.16, 0.14, 2.55], [13.22, wy - 0.96, wz], mats.taupeShade, { castShadow: false });
     }
-    // Rear South windows
     for (const wx of [-10.0, -5.8, -1.6, 2.6, 6.8, 10.6]) {
-      box(exteriorShellG, [2.35, 1.85, 0.08], [wx, wy, Z_BACK - 0.02], recessedGreenWinMat, { castShadow: false });
+      box(exteriorShellG, [2.35, 1.85, 0.08], [wx, wy, Z_BACK - 0.02], recessedGreenWinMat, { uvScale: 2.2, castShadow: false });
       box(exteriorShellG, [2.55, 0.14, 0.16], [wx, wy - 0.96, Z_BACK - 0.04], mats.taupeShade, { castShadow: false });
     }
   }
 
-  // GROUND-LEVEL MONUMENT SIGN ON TERRACOTTA PLANTER BASE + FLAGPOLES + 4M TRIPO ARECA PALMS!
+  // GROUND-LEVEL MONUMENT SIGN (BRUSHED GOLD FRAME + BOXWOOD HEDGE + UPLIGHTS) + WAVING 3D FLAGS + 4M TRIPO PALMS!
   box(exteriorShellG, [6.2, 1.02, 0.72], [1.0, 0.67, Z_FRONT + 0.92], mats.terraBase);
   box(exteriorShellG, [6.36, 0.07, 0.84], [1.0, 1.19, Z_FRONT + 0.92], A.blackGranite);
-  box(exteriorShellG, [5.85, 2.12, 0.44], [1.0, 2.24, Z_FRONT + 0.90], A.blackGranite);
+  box(exteriorShellG, [6.40, 0.03, 0.88], [1.0, 1.24, Z_FRONT + 0.92], vm.antiqueGold);
+  // Trimmed ornamental boxwood border hedge & 3 warm ground uplight fixtures flanking monument base
+  box(exteriorShellG, [5.95, 0.30, 0.24], [1.0, 1.38, Z_FRONT + 1.20], hedgeMat, { castShadow: false });
+  for (const ux of [-1.2, 1.0, 3.2]) {
+    cylinder(exteriorShellG, 0.06, 0.07, 0.10, [ux, 1.28, Z_FRONT + 1.28], anodizedMullionMat, 8);
+    cylinder(exteriorShellG, 0.045, 0.045, 0.02, [ux, 1.335, Z_FRONT + 1.28], facadeGoldLedMat, 8);
+  }
+  box(exteriorShellG, [5.96, 2.22, 0.42], [1.0, 2.26, Z_FRONT + 0.89], vm.antiqueGold);
+  box(exteriorShellG, [5.85, 2.12, 0.44], [1.0, 2.26, Z_FRONT + 0.90], A.blackGranite);
   const monFace = new THREE.Mesh(new THREE.PlaneGeometry(5.60, 1.98), monumentMat);
-  monFace.position.set(1.0, 2.24, Z_FRONT + 1.14);
+  monFace.position.set(1.0, 2.26, Z_FRONT + 1.14);
   exteriorShellG.add(monFace);
+
+  // 3 Flagpoles w/ Waving 3D Bangladesh National Flag (center tallest) & Twin Hotel Castle Salam Heritage Flags!
+  // Positioned cleanly in front of the rounded nose (max z = Z_FRONT + 0.87) rising proudly above the monument plinth!
   for (let fi = 0; fi < 3; fi++) {
-    const fx = -1.65 + fi * 0.62;
-    const fBase = [fx, 0.16, Z_FRONT + 0.48];
-    const fTop = [fx, 6.25 + (fi === 1 ? 0.55 : 0), Z_FRONT + 0.72];
-    rodBetween(exteriorShellG, fBase, fTop, 0.028, curbWhiteMat, 8);
-    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), A.brassGold);
-    finial.position.set(fTop[0], fTop[1] + 0.04, fTop[2]);
+    const fx = -0.78 + fi * 0.86;
+    const topY = 6.35 + (fi === 1 ? 0.68 : 0);
+    const fBase = [fx, 3.32, Z_FRONT + 0.96];
+    const fTop = [fx, topY, Z_FRONT + 1.24];
+    rodBetween(exteriorShellG, fBase, fTop, 0.032, curbWhiteMat, 10);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), vm.antiqueGold);
+    finial.position.set(fTop[0], fTop[1] + 0.055, fTop[2]);
     exteriorShellG.add(finial);
+    const flagGeo = new THREE.PlaneGeometry(0.98, 0.60, 10, 4);
+    const fPos = flagGeo.attributes.position;
+    for (let vi = 0; vi < fPos.count; vi++) {
+      const lx = fPos.getX(vi) + 0.49; // 0 at pole .. 0.98 at tail
+      const wave = Math.sin(lx * 6.5 + fi * 1.4) * (0.085 * lx);
+      fPos.setZ(vi, wave);
+      fPos.setY(vi, fPos.getY(vi) - lx * lx * 0.08);
+    }
+    flagGeo.computeVertexNormals();
+    const flagMesh = new THREE.Mesh(flagGeo, fi === 1 ? flagBdMat : flagCsMat);
+    flagMesh.position.set(fTop[0] + 0.50, fTop[1] - 0.35, fTop[2] + 0.02);
+    flagMesh.rotation.y = 0.24;
+    exteriorShellG.add(flagMesh);
   }
   for (const [px, pz, h] of [[-2.05, Z_FRONT + 0.95, 4.15], [4.35, Z_FRONT + 0.95, 3.65]]) {
     const fb = createLushArecaPalm(A, { potHeight: 0.58, scale: 1.45 });
@@ -1004,200 +1463,136 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     });
   }
 
-  // Right Wing Front Curtain-Glass Atrium & Corner Shop (exact S13!)
+  // Right Wing Front Curtain-Glass Atrium + REAL 3D ANODIZED-BRONZE MULLION GRID + CROWN NIGHT LED!
   box(exteriorShellG, [0.76, RIGHT_ROOF_Y, 1.35], [2.15, RIGHT_ROOF_Y * 0.5, Z_FRONT + 0.12], mats.taupe);
+  // Vertical warm architectural graze LED strip along inner edge of the tall atrium pier
+  box(exteriorShellG, [0.05, RIGHT_ROOF_Y - 1.6, 0.05], [2.52, (RIGHT_ROOF_Y - 0.8) * 0.5, Z_FRONT + 0.68], facadeGoldLedMat, { castShadow: false });
   box(exteriorShellG, [rightW + 0.35, 1.48, 1.85], [rightCX, RIGHT_ROOF_Y - 0.74, Z_FRONT + 0.35], mats.taupe);
-  box(exteriorShellG, [7.2, 22.8, 0.20], [6.05, 11.55, Z_FRONT - 0.28], blueCurtainMat);
-  box(exteriorShellG, [0.20, 12.8, 3.2], [12.88, 16.8, Z_FRONT - 1.4], blueCurtainMat);
-  box(exteriorShellG, [3.6, 5.8, 0.20], [11.2, 14.1, Z_FRONT - 0.28], blueCurtainMat);
-  box(exteriorShellG, [3.6, 3.6, 0.20], [11.2, 21.8, Z_FRONT - 0.28], blueCurtainMat);
-  // Leave 5F corner balcony patio doorway (lx ∈ [9.6, 11.4], y ∈ [17.6, 20.1]) open with brass frame!
-  box(exteriorShellG, [1.5, 2.7, 0.16], [12.2, 18.95, Z_FRONT - 0.28], blueCurtainMat);
-  box(exteriorShellG, [1.85, 0.10, 0.16], [10.5, 20.15, Z_FRONT - 0.26], A.brassGold);
+  box(exteriorShellG, [rightW + 0.58, 0.22, 2.02], [rightCX, RIGHT_ROOF_Y - 0.02, Z_FRONT + 0.38], mats.taupeTrim);
+  box(exteriorShellG, [rightW + 0.28, 0.075, 0.08], [rightCX, RIGHT_ROOF_Y - 1.42, Z_FRONT + 1.26], facadeGoldLedMat, { castShadow: false });
+  box(exteriorShellG, [rightW + 0.36, 0.055, 0.08], [rightCX, RIGHT_ROOF_Y - 0.16, Z_FRONT + 1.32], vm.antiqueGold, { castShadow: false });
 
-  // Far-Right Corner Lower 3-Story Projecting Concrete Block + Crimson Retail Bay
+  box(exteriorShellG, [7.2, 22.8, 0.20], [6.05, 11.55, Z_FRONT - 0.28], blueCurtainMat, { uvScale: 7.4 });
+  // Real 3D projecting vertical & horizontal dark-bronze curtain-wall mullions across the giant 22.8m blue glass atrium!
+  for (let amx = 2.65; amx <= 9.55; amx += 1.36) {
+    box(exteriorShellG, [0.075, 22.8, 0.16], [amx, 11.55, Z_FRONT - 0.16], anodizedMullionMat, { castShadow: false });
+  }
+  for (const amy of [4.35, 9.05, 13.25, 17.45, 21.45]) {
+    box(exteriorShellG, [7.2, 0.28, 0.20], [6.05, amy, Z_FRONT - 0.15], anodizedMullionMat, { castShadow: false });
+    box(exteriorShellG, [7.1, 0.045, 0.22], [6.05, amy + 0.14, Z_FRONT - 0.14], vm.antiqueGold, { castShadow: false });
+  }
+  for (const amy of [2.2, 6.7, 11.1, 15.3, 19.4]) {
+    box(exteriorShellG, [7.2, 0.065, 0.14], [6.05, amy, Z_FRONT - 0.17], anodizedMullionMat, { castShadow: false });
+  }
+
+  box(exteriorShellG, [0.20, 12.8, 3.2], [12.88, 16.8, Z_FRONT - 1.4], blueCurtainMat, { uvScale: 6.4 });
+  box(exteriorShellG, [3.6, 5.8, 0.20], [11.2, 14.1, Z_FRONT - 0.28], blueCurtainMat, { uvScale: 6.0 });
+  box(exteriorShellG, [3.6, 3.6, 0.20], [11.2, 21.8, Z_FRONT - 0.28], blueCurtainMat, { uvScale: 6.0 });
+  box(exteriorShellG, [1.5, 2.7, 0.16], [12.2, 18.95, Z_FRONT - 0.28], blueCurtainMat, { uvScale: 4.5 });
+  // Sleek dark-bronze sliding glass door jambs + half-open tinted glass leaf for 5F walkable Presidential balcony!
+  box(exteriorShellG, [1.96, 0.10, 0.18], [10.48, 20.15, Z_FRONT - 0.26], vm.antiqueGold);
+  box(exteriorShellG, [0.09, 2.65, 0.18], [9.52, 18.88, Z_FRONT - 0.26], anodizedMullionMat);
+  box(exteriorShellG, [0.09, 2.65, 0.18], [11.44, 18.88, Z_FRONT - 0.26], anodizedMullionMat);
+  box(exteriorShellG, [0.96, 2.55, 0.05], [10.94, 18.85, Z_FRONT - 0.28], A.clearGlass, { castShadow: false });
+  box(exteriorShellG, [0.04, 2.55, 0.08], [10.48, 18.85, Z_FRONT - 0.26], anodizedMullionMat);
+
+  // Far-Right Corner Lower 3-Story Projecting Concrete Block + Illuminated Crimson Retail Bay!
   box(exteriorShellG, [4.25, 7.65, 2.35], [11.08, 7.38, Z_FRONT + 0.12], mats.taupe);
   box(exteriorShellG, [0.55, 3.60, 2.35], [9.22, 1.80, Z_FRONT + 0.12], mats.taupe);
   box(exteriorShellG, [0.55, 3.60, 2.35], [12.92, 1.80, Z_FRONT + 0.12], mats.taupe);
   box(exteriorShellG, [0.46, 2.60, 0.18], [9.46, 1.46, Z_FRONT + 1.24], crimsonShopMat);
   box(exteriorShellG, [0.46, 2.60, 0.18], [12.70, 1.46, Z_FRONT + 1.24], crimsonShopMat);
   box(exteriorShellG, [3.68, 0.24, 0.22], [11.08, 2.64, Z_FRONT + 1.24], crimsonShopMat);
-  box(exteriorShellG, [3.20, 2.45, 0.18], [11.08, 1.38, Z_FRONT + 0.72], A.darkGlass);
+  // Subtle warm illuminated storefront glass + anodized bronze vertical mullions
+  box(exteriorShellG, [3.16, 2.40, 0.08], [11.08, 1.38, Z_FRONT + 0.62], shopDisplayGlowMat, { castShadow: false });
+  box(exteriorShellG, [3.20, 2.45, 0.10], [11.08, 1.38, Z_FRONT + 0.80], A.clearGlass, { castShadow: false });
+  for (const smx of [9.95, 11.08, 12.20]) {
+    box(exteriorShellG, [0.055, 2.46, 0.12], [smx, 1.38, Z_FRONT + 0.82], anodizedMullionMat, { castShadow: false });
+  }
   const shopSign = new THREE.Mesh(new THREE.PlaneGeometry(3.75, 0.96), cornerShopMat);
   shopSign.position.set(11.08, 3.16, Z_FRONT + 1.32);
   exteriorShellG.add(shopSign);
   box(exteriorShellG, [4.38, 0.24, 2.48], [11.08, 11.25, Z_FRONT + 0.12], mats.taupeTrim);
+  box(exteriorShellG, [4.42, 0.05, 2.52], [11.08, 11.38, Z_FRONT + 0.12], vm.antiqueGold);
   for (const wy of [5.35, 8.75]) {
-    box(exteriorShellG, [1.55, 1.55, 0.16], [11.08, wy, Z_FRONT + 1.24], blueCurtainMat);
+    box(exteriorShellG, [1.55, 1.55, 0.16], [11.08, wy, Z_FRONT + 1.24], blueCurtainMat, { uvScale: 3.1 });
+    box(exteriorShellG, [1.62, 0.06, 0.20], [11.08, wy + 0.78, Z_FRONT + 1.26], anodizedMullionMat, { castShadow: false });
     box(exteriorShellG, [1.75, 0.16, 0.32], [11.08, wy - 0.82, Z_FRONT + 1.28], mats.taupeShade);
   }
 
-  // Upper 3 Cantilevered Corner Balconies (5F walkable flush at 17.60m!)
-  cylinder(exteriorShellG, 0.18, 0.18, 12.2, [12.75, 17.30, Z_FRONT + 1.02], mats.taupeTrim, 10);
+  // Upper 3 Cantilevered Corner Balconies: Tinted Glass Balustrades + Brushed Antique-Gold Handrails + Soffit LEDs!
+  cylinder(exteriorShellG, 0.19, 0.19, 12.2, [12.75, 17.30, Z_FRONT + 1.02], mats.taupeTrim, 14);
   for (const by of [13.20, 17.38, 21.15]) {
     box(exteriorShellG, [4.35, 0.44, 2.35], [11.05, by, Z_FRONT + 0.15], mats.taupe);
-    for (const ry of [0.48, 0.78, 1.08]) {
-      rodBetween(exteriorShellG, [8.92, by + ry, Z_FRONT + 1.26], [13.15, by + ry, Z_FRONT + 1.26], 0.022, A.chrome, 5);
-      rodBetween(exteriorShellG, [13.15, by + ry, Z_FRONT + 1.26], [13.15, by + ry, Z_FRONT - 0.95], 0.022, A.chrome, 5);
-    }
+    box(exteriorShellG, [4.40, 0.05, 2.40], [11.05, by + 0.22, Z_FRONT + 0.15], vm.antiqueGold);
+    // Warm recessed under-balcony night soffit accent strip
+    box(exteriorShellG, [3.85, 0.03, 0.05], [11.05, by - 0.23, Z_FRONT + 1.16], facadeGoldLedMat, { castShadow: false });
+    // Tempered architectural glass balustrade panels + brushed gold top rail
+    box(exteriorShellG, [4.22, 0.86, 0.05], [11.04, by + 0.65, Z_FRONT + 1.26], A.clearGlass, { castShadow: false });
+    box(exteriorShellG, [0.05, 0.86, 2.20], [13.15, by + 0.65, Z_FRONT + 0.16], A.clearGlass, { castShadow: false });
+    rodBetween(exteriorShellG, [8.92, by + 1.10, Z_FRONT + 1.26], [13.15, by + 1.10, Z_FRONT + 1.26], 0.028, vm.antiqueGold, 8);
+    rodBetween(exteriorShellG, [13.15, by + 1.10, Z_FRONT + 1.26], [13.15, by + 1.10, Z_FRONT - 0.95], 0.028, vm.antiqueGold, 8);
     for (const postX of [9.0, 11.05, 13.12]) {
-      cylinder(exteriorShellG, 0.024, 0.024, 0.88, [postX, by + 0.66, Z_FRONT + 1.26], A.chrome, 5);
+      cylinder(exteriorShellG, 0.026, 0.026, 0.88, [postX, by + 0.66, Z_FRONT + 1.26], anodizedMullionMat, 8);
     }
+    // Warm architectural outdoor balcony lantern & lush ornamental planter on every cantilevered corner balcony!
+    box(exteriorShellG, [0.14, 0.30, 0.12], [9.42, by + 1.85, Z_FRONT - 0.12], anodizedMullionMat, { castShadow: false });
+    box(exteriorShellG, [0.09, 0.22, 0.08], [9.42, by + 1.85, Z_FRONT - 0.09], facadeGoldLedMat, { castShadow: false });
+    box(exteriorShellG, [0.46, 0.44, 0.46], [9.38, by + 0.46, Z_FRONT + 0.82], vm.emperadorMarble);
+    box(exteriorShellG, [0.50, 0.04, 0.50], [9.38, by + 0.69, Z_FRONT + 0.82], vm.antiqueGold);
+    const shrub = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 6), hedgeMat);
+    shrub.scale.set(1.0, 1.35, 1.0);
+    shrub.position.set(9.38, by + 1.06, Z_FRONT + 0.82);
+    exteriorShellG.add(shrub);
   }
 
-  // Freestanding Open-Work Cursive Rooftop Skyline Sign
+  // Freestanding Open-Work Cursive Rooftop Skyline Sign w/ Brushed-Gold Base Plinth & Uplight Strip!
+  box(exteriorShellG, [8.95, 0.10, 0.22], [8.2, RIGHT_ROOF_Y + 0.05, Z_FRONT + 0.95], vm.antiqueGold);
+  box(exteriorShellG, [8.60, 0.04, 0.06], [8.2, RIGHT_ROOF_Y + 0.12, Z_FRONT + 1.04], facadeGoldLedMat, { castShadow: false });
   const roofSignPlane = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 1.95), roofScriptMat);
-  roofSignPlane.position.set(8.2, RIGHT_ROOF_Y + 0.98, Z_FRONT + 0.95);
+  roofSignPlane.position.set(8.2, RIGHT_ROOF_Y + 1.04, Z_FRONT + 0.95);
   exteriorShellG.add(roofSignPlane);
   for (const sx of [4.6, 8.2, 11.8]) {
-    rodBetween(exteriorShellG, [sx, RIGHT_ROOF_Y + 1.55, Z_FRONT + 0.92], [sx, RIGHT_ROOF_Y + 0.05, Z_FRONT - 0.45], 0.035, A.blackMetal, 5);
+    rodBetween(exteriorShellG, [sx, RIGHT_ROOF_Y + 1.60, Z_FRONT + 0.92], [sx, RIGHT_ROOF_Y + 0.05, Z_FRONT - 0.45], 0.035, anodizedMullionMat, 6);
   }
 
   // =========================================================================
-  // 2. CRYSTAL-CLEAR ELEVATOR SHAFT, WORKING SLIDING DOORS & ROOF PENTHOUSE
+  // 2. MODERN SMOKED BLACK-TITANIUM ELEVATOR, POCKET DOORS & ROOF PENTHOUSE
   // =========================================================================
-  // 3-sided full-height solid shaft enclosure (Left, Right, Rear — NEVER blocking the +Z front doorway!)
-  const shaftTop = RIGHT_ROOF_Y + 3.05;
-  box(exteriorShellG, [0.22, shaftTop, 2.65], [-1.22, shaftTop * 0.5, LIFT_LZ], mats.taupeShade);
-  box(exteriorShellG, [0.22, shaftTop, 2.65], [1.22, shaftTop * 0.5, LIFT_LZ], mats.taupeShade);
-  box(exteriorShellG, [2.66, shaftTop, 0.24], [0, shaftTop * 0.5, -7.32], mats.taupeShade);
-  // Rooftop Terracotta Elevator Penthouse over the shaft (open front doorway at lz = LIFT_DOOR_Z!)
-  box(exteriorShellG, [3.0, 3.05, 0.24], [0, RIGHT_ROOF_Y + 1.525, -7.40], mats.terracottaPavilion);
-  box(exteriorShellG, [0.24, 3.05, 2.85], [-1.42, RIGHT_ROOF_Y + 1.525, -6.02], mats.terracottaPavilion);
-  box(exteriorShellG, [0.24, 3.05, 2.85], [1.42, RIGHT_ROOF_Y + 1.525, -6.02], mats.terracottaPavilion);
-  box(exteriorShellG, [3.25, 0.28, 3.15], [0, RIGHT_ROOF_Y + 3.10, -6.02], mats.taupeTrim);
-  cylinder(exteriorShellG, 0.02, 0.03, 3.0, [-1.25, RIGHT_ROOF_Y + 4.6, -6.5], A.blackMetal, 5);
-
-  // Per-floor Open-Frame Granite Elevator Landings & Animated Chrome Double Doors (ZERO solid marble blocker!)
-  const landingDoors = [];
-  for (let i = 0; i < CASTLE_LIFT_STOPS.length; i++) {
-    const sy = CASTLE_LIFT_STOPS[i].y;
-    const fg = floorGroups[i];
-    const headerH = i === 5 ? 0.68 : 1.55;
-    // ONLY Left Jamb, Right Jamb & Top Header Lintel — center lx ∈ [-0.76, +0.76], y ∈ [sy, sy + 2.34] is 100% OPEN!
-    box(fg, [0.48, 2.36 + headerH, 0.24], [LIFT_LX - 1.00, sy + (2.36 + headerH) * 0.5, LIFT_DOOR_Z], A.blackGranite, { castShadow: false });
-    box(fg, [0.48, 2.36 + headerH, 0.24], [LIFT_LX + 1.00, sy + (2.36 + headerH) * 0.5, LIFT_DOOR_Z], A.blackGranite, { castShadow: false });
-    box(fg, [1.54, headerH, 0.24], [LIFT_LX, sy + 2.34 + headerH * 0.5, LIFT_DOOR_Z], A.blackGranite, { castShadow: false });
-    // Brushed-brass door sill threshold plate
-    box(fg, [1.56, 0.02, 0.30], [LIFT_LX, sy + 0.01, LIFT_DOOR_Z], A.brassGold, { castShadow: false });
-    // Illuminated brass call-button panel on right granite jamb
-    box(fg, [0.16, 0.32, 0.04], [LIFT_LX + 0.96, sy + 1.24, LIFT_DOOR_Z + 0.13], A.brassGold, { castShadow: false });
-    cylinder(fg, 0.026, 0.026, 0.02, [LIFT_LX + 0.96, sy + 1.29, LIFT_DOOR_Z + 0.16], A.warmCove, 8);
-    cylinder(fg, 0.026, 0.026, 0.02, [LIFT_LX + 0.96, sy + 1.19, LIFT_DOOR_Z + 0.16], A.warmCove, 8);
-    // Floor indicator plaque cleanly mounted on top lintel
-    const plaque = createRoomNumberPlaque(CASTLE_LIFT_STOPS[i].code, 'ELEVATOR', A);
-    plaque.position.set(LIFT_LX, sy + 2.62, LIFT_DOOR_Z + 0.14);
-    fg.add(plaque);
-
-    const doorL = new THREE.Mesh(new THREE.BoxGeometry(0.76, 2.32, 0.06), A.chrome);
-    doorL.position.set(LIFT_LX - 0.38, sy + 1.16, LIFT_DOOR_Z + 0.03);
-    const doorR = new THREE.Mesh(new THREE.BoxGeometry(0.76, 2.32, 0.06), A.chrome);
-    doorR.position.set(LIFT_LX + 0.38, sy + 1.16, LIFT_DOOR_Z + 0.03);
-    liftAnimG.add(doorL, doorR);
-    landingDoors.push({ y: sy, left: doorL, right: doorR });
-  }
-
-  // Animated Mirror-and-Walnut Illuminated Elevator Cabin
-  const cabinG = new THREE.Group();
-  cabinG.position.set(LIFT_LX, CASTLE_LIFT_STOPS[0].y, LIFT_LZ);
-  box(cabinG, [2.12, 0.14, 2.20], [0, -0.07, 0], A.lobbyDiamondMarble);
-  box(cabinG, [2.12, 2.52, 0.10], [0, 1.26, -1.06], A.darkWalnut);
-  box(cabinG, [1.45, 1.50, 0.03], [0, 1.46, -1.00], A.mirror);
-  rodBetween(cabinG, [-0.88, 0.96, -0.94], [0.88, 0.96, -0.94], 0.022, A.brassGold, 6);
-  box(cabinG, [0.10, 2.52, 2.20], [-1.01, 1.26, 0], A.darkWalnut);
-  box(cabinG, [0.10, 2.52, 2.20], [1.01, 1.26, 0], A.darkWalnut);
-  box(cabinG, [2.12, 0.12, 2.20], [0, 2.52, 0], A.ceilingWhite);
-  box(cabinG, [1.56, 0.04, 1.52], [0, 2.45, 0], A.warmCove);
-  box(cabinG, [0.20, 0.72, 0.04], [0.84, 1.25, 0.96], A.brassGold);
-  const cabinDoorL = new THREE.Mesh(new THREE.BoxGeometry(0.76, 2.30, 0.05), A.chrome);
-  cabinDoorL.position.set(-0.38, 1.15, 1.07);
-  const cabinDoorR = new THREE.Mesh(new THREE.BoxGeometry(0.76, 2.30, 0.05), A.chrome);
-  cabinDoorR.position.set(0.38, 1.15, 1.07);
-  cabinG.add(cabinDoorL, cabinDoorR);
-  liftAnimG.add(cabinG);
+  const liftVisuals = buildCastleSalamElevatorSystem({
+    exteriorShellG,
+    floorGroups,
+    liftAnimG,
+    mats,
+    stops: CASTLE_LIFT_STOPS,
+    LIFT_LX,
+    LIFT_LZ,
+    LIFT_DOOR_Z,
+    RIGHT_ROOF_Y,
+  });
+  const cabinG = liftVisuals.cabinG;
+  const elevAudio = createCastleElevatorAudio();
 
   // =========================================================================
-  // 3. ENCLOSED U-SHAPED SWITCHBACK CONCRETE & MARBLE STAIRWELL (GF -> RF!)
+  // 3. ARCHITECTURAL 6-FLIGHT SWITCHBACK CONCRETE & BLACK-GALAXY STAIRWELL
   // =========================================================================
-  const stairTopY = RIGHT_ROOF_Y + 3.05;
-  // 3 Full-Height Solid Outer Enclosure Walls (East, West, South/Rear) + Central Divider Spine
-  box(stairwellG, [0.22, stairTopY, 4.95], [STAIR_X0, stairTopY * 0.5, -7.20], A.wallCreamLight, { castShadow: false });
-  box(stairwellG, [0.22, stairTopY, 4.95], [STAIR_X1, stairTopY * 0.5, -7.20], A.wallCreamLight, { castShadow: false });
-  box(stairwellG, [3.82, stairTopY, 0.22], [STAIR_MID_X, stairTopY * 0.5, STAIR_REAR_Z], A.wallCreamLight, { castShadow: false });
-  // Central divider spine wall along the sloped run ONLY (lz ∈ [-8.42, -5.58], leaves both turnarounds wide open!)
-  box(stairwellG, [0.16, RIGHT_ROOF_Y + 0.95, 2.84], [STAIR_MID_X, (RIGHT_ROOF_Y + 0.95) * 0.5, -7.00], A.wallCreamLight, { castShadow: false });
-
-  // GF Right-Lane Underside Architectural Closure Wall (flush to spine & right wall — ZERO visible step gap on GF!)
-  box(stairwellG, [1.96, 4.00, 0.22], [4.50, LOBBY_Y + 2.00, STAIR_OPEN_Z], A.wainscotWall, { castShadow: false });
-  box(stairwellG, [0.16, 4.00, 0.88], [STAIR_MID_X, LOBBY_Y + 2.00, -5.20], A.wallCreamLight, { castShadow: false });
-  // Warm glowing architectural stairwell entry ceiling cove bar above Left Lane on every main floor
-  for (let i = 0; i < 5; i++) {
-    const sy = CASTLE_LIFT_STOPS[i].y;
-    box(stairwellG, [1.20, 0.06, 0.14], [2.70, sy + 3.45, -5.25], A.warmCove, { castShadow: false });
-  }
-
-  // Enclosed Mezzanine Front Turnaround Landing (y = 21.00m) + Solid Guard Wall across front (y = 20.6..24.4)
-  box(stairwellG, [3.56, 0.22, 1.05], [STAIR_MID_X, 21.00 - 0.11, -5.06], A.creamMarbleFloor, { castShadow: false });
-  box(stairwellG, [3.82, 3.80, 0.20], [STAIR_MID_X, 22.50, -4.56], A.wallCreamLight, { castShadow: false });
-
-  // Rooftop Terracotta Stairwell Penthouse (y = 24.40..27.45) with Open Walk-Out Doorway onto Terrace-9!
-  box(exteriorShellG, [3.95, 3.05, 0.24], [STAIR_MID_X, RIGHT_ROOF_Y + 1.525, STAIR_REAR_Z - 0.08], mats.terracottaPavilion);
-  box(exteriorShellG, [0.24, 3.05, 5.15], [STAIR_X0 - 0.08, RIGHT_ROOF_Y + 1.525, -7.20], mats.terracottaPavilion);
-  box(exteriorShellG, [0.24, 3.05, 5.15], [STAIR_X1 + 0.08, RIGHT_ROOF_Y + 1.525, -7.20], mats.terracottaPavilion);
-  box(exteriorShellG, [4.25, 0.28, 5.45], [STAIR_MID_X, RIGHT_ROOF_Y + 3.12, -7.20], mats.taupeTrim);
-  // RF Penthouse front threshold slab + chrome safety guardrail across Left Lane shaft drop-off
-  box(stairwellG, [3.56, 0.22, 0.96], [STAIR_MID_X, RIGHT_ROOF_Y - 0.11, -5.07], A.creamMarbleFloor, { castShadow: false });
-  rodBetween(stairwellG, [STAIR_X0 + 0.10, RIGHT_ROOF_Y + 0.96, STAIR_FRONT_RUN_Z], [STAIR_MID_X - 0.06, RIGHT_ROOF_Y + 0.96, STAIR_FRONT_RUN_Z], 0.028, A.chrome, 6);
-  rodBetween(stairwellG, [STAIR_X0 + 0.10, RIGHT_ROOF_Y + 0.50, STAIR_FRONT_RUN_Z], [STAIR_MID_X - 0.06, RIGHT_ROOF_Y + 0.50, STAIR_FRONT_RUN_Z], 0.022, A.chrome, 6);
-  cylinder(stairwellG, 0.024, 0.024, 0.96, [2.70, RIGHT_ROOF_Y + 0.48, STAIR_FRONT_RUN_Z], A.chrome, 6);
-  // Front stairwell signage on every floor
-  for (let i = 0; i < CASTLE_LIFT_STOPS.length; i++) {
-    const sy = CASTLE_LIFT_STOPS[i].y;
-    const stPlaque = createRoomNumberPlaque('STAIRS', `${CASTLE_LIFT_STOPS[i].code} · FIRE & GUEST STAIRWELL`, A);
-    stPlaque.position.set(STAIR_MID_X, sy + 2.55, STAIR_OPEN_Z + 0.14);
-    stairwellG.add(stPlaque);
-  }
-
-  // Build All 6 Smooth U-Shaped Switchback Marble Flights (10 steps per half-flight -> <= 20cm risers!)
-  for (let f = 0; f < STAIR_FLIGHTS.length; f++) {
-    const [y0, y1] = STAIR_FLIGHTS[f];
-    const yMid = (y0 + y1) * 0.5;
-    const stepsPerLane = 10;
-    const runLen = STAIR_FRONT_RUN_Z - STAIR_LAND_Z; // 2.90m
-    const stepD = runLen / stepsPerLane;             // 0.29m deep comfortable tread!
-    const stepH = (yMid - y0) / stepsPerLane;
-
-    // Flat floor threshold connecting foyer to stair run at y0 (on main floors)
-    if (f < 5) {
-      box(stairwellG, [3.54, 0.18, 0.80], [STAIR_MID_X, y0 - 0.09, -5.15], A.creamMarbleFloor, { castShadow: false });
-    }
-
-    // Half-Flight A (Left Lane lx = 2.70, climbing -Z from STAIR_FRONT_RUN_Z -> STAIR_LAND_Z, y0 -> yMid)
-    for (let s = 0; s < stepsPerLane; s++) {
-      const topY = y0 + (s + 1) * stepH;
-      const sz = STAIR_FRONT_RUN_Z - (s + 0.5) * stepD;
-      box(stairwellG, [1.62, stepH + 0.16, stepD + 0.04], [2.70, topY - (stepH + 0.16) * 0.5, sz], A.creamMarbleFloor, { castShadow: false });
-      box(stairwellG, [1.62, 0.016, 0.04], [2.70, topY + 0.004, sz + stepD * 0.46], A.brassGold, { castShadow: false });
-    }
-    // Handrail Left Lane
-    rodBetween(stairwellG, [1.98, y0 + 0.92, STAIR_FRONT_RUN_Z], [1.98, yMid + 0.92, STAIR_LAND_Z], 0.025, A.brassGold, 6);
-    rodBetween(stairwellG, [3.46, y0 + 0.92, STAIR_FRONT_RUN_Z], [3.46, yMid + 0.92, STAIR_LAND_Z], 0.025, A.brassGold, 6);
-
-    // Solid Rear Mid-Landing Slab at yMid (lx ∈ [1.84, 5.36], lz ∈ [-9.55, -8.45]) + warm stairwell wall sconce!
-    box(stairwellG, [3.54, 0.22, 1.15], [STAIR_MID_X, yMid - 0.11, -9.02], A.creamMarbleFloor, { castShadow: false });
-    box(stairwellG, [1.20, 0.08, 0.08], [STAIR_MID_X, yMid + 2.25, STAIR_REAR_Z + 0.16], A.warmCove, { castShadow: false });
-
-    // Half-Flight B (Right Lane lx = 4.50, climbing +Z from STAIR_LAND_Z -> STAIR_FRONT_RUN_Z, yMid -> y1)
-    for (let s = 0; s < stepsPerLane; s++) {
-      const topY = yMid + (s + 1) * stepH;
-      const sz = STAIR_LAND_Z + (s + 0.5) * stepD;
-      box(stairwellG, [1.62, stepH + 0.16, stepD + 0.04], [4.50, topY - (stepH + 0.16) * 0.5, sz], A.creamMarbleFloor, { castShadow: false });
-      box(stairwellG, [1.62, 0.016, 0.04], [4.50, topY + 0.004, sz - stepD * 0.46], A.brassGold, { castShadow: false });
-    }
-    // Handrail Right Lane
-    rodBetween(stairwellG, [3.74, yMid + 0.92, STAIR_LAND_Z], [3.74, y1 + 0.92, STAIR_FRONT_RUN_Z], 0.025, A.brassGold, 6);
-    rodBetween(stairwellG, [5.22, yMid + 0.92, STAIR_LAND_Z], [5.22, y1 + 0.92, STAIR_FRONT_RUN_Z], 0.025, A.brassGold, 6);
-  }
+  buildCastleSalamStairwell({
+    stairwellG,
+    exteriorShellG,
+    A,
+    mats,
+    stops: CASTLE_LIFT_STOPS,
+    STAIR_X0,
+    STAIR_MID_X,
+    STAIR_X1,
+    STAIR_REAR_Z,
+    STAIR_LAND_Z,
+    STAIR_FRONT_RUN_Z,
+    STAIR_OPEN_Z,
+    STAIR_FLIGHTS,
+    LOBBY_Y,
+    RIGHT_ROOF_Y,
+  });
 
   // =========================================================================
   // 4. BUILD ALL 6 EXPANSIVE 26.4m × 30.0m INTERIOR FLOORS + ROOFTOP TERRACE-9
@@ -1224,19 +1619,37 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   // Start async loading of all untouched Tripo 3D hero GLBs (Luxury King Beds, Chesterfield Sofas, Wingbacks & 4m Areca Palms!)
   tripoMgr.startLoading();
 
-  // Crystal-Clear Shimmering Turquoise Rooftop Pool Water Surface (unmerged so transparency + clearcoat shimmer!)
+  // Animated Shimmering Turquoise Rooftop Pool Water Surface + Submerged Scrolling Light-Caustics Layer!
+  const poolRippleNrm = makePoolRippleNormalTex();
+  const poolCausticsTex = makePoolCausticsTex();
+  const poolCausticsMat = new THREE.MeshBasicMaterial({
+    map: poolCausticsTex,
+    color: 0x7ef9ff,
+    transparent: true,
+    opacity: 0.48,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const poolCaustics = new THREE.Mesh(new THREE.PlaneGeometry(poolW - 0.12, poolD - 0.12), poolCausticsMat);
+  poolCaustics.rotation.x = -Math.PI * 0.5;
+  poolCaustics.position.set(poolCX, RIGHT_ROOF_Y + 0.145, poolCZ);
+  root.add(poolCaustics);
+
   const poolWaterMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0ea5c6,
-    emissive: 0x064e63,
-    emissiveIntensity: 0.16,
-    roughness: 0.04,
+    color: 0x10b8d8,
+    emissive: 0x0a7f9e,
+    emissiveIntensity: 0.30,
+    normalMap: poolRippleNrm,
+    normalScale: new THREE.Vector2(0.36, 0.36),
+    roughness: 0.05,
     metalness: 0.06,
     transparent: true,
-    opacity: 0.44,
+    opacity: 0.48,
     clearcoat: 1.0,
     clearcoatRoughness: 0.04,
-    envMapIntensity: 1.95,
+    envMapIntensity: 2.15,
   });
+  emissiveEntries.push({ mat: poolWaterMat, day: 0.24, night: 0.78 });
   const poolWater = new THREE.Mesh(new THREE.PlaneGeometry(poolW - 0.06, poolD - 0.06), poolWaterMat);
   poolWater.rotation.x = -Math.PI * 0.5;
   poolWater.position.set(poolCX, RIGHT_ROOF_Y + 0.365, poolCZ);
@@ -1254,10 +1667,11 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   root.updateMatrixWorld(true);
   const tagBucket = (grp, isShell) => {
     grp.traverse((obj) => {
+      if (obj.isReflector) return;
       if (!obj.isMesh || !obj.material) return;
       const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const mat of matList) {
-        if (!mat || seenMats.has(mat)) continue;
+        if (!mat || mat.isShaderMaterial || seenMats.has(mat)) continue;
         seenMats.add(mat);
         mat.userData._origNormalMap = mat.normalMap || null;
         mat.userData._origRoughnessMap = mat.roughnessMap || null;
@@ -1398,39 +1812,46 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   }
 
   function syncElevatorDoors() {
-    const slide = state.liftDoorOpen * 0.76;
-    cabinDoorL.position.x = -0.38 - slide;
-    cabinDoorR.position.x = 0.38 + slide;
-    for (let i = 0; i < landingDoors.length; i++) {
-      const ld = landingDoors[i];
-      const openHere = Math.abs(ld.y - state.liftY) <= 0.38 ? slide : 0;
-      ld.left.position.x = LIFT_LX - 0.38 - openHere;
-      ld.right.position.x = LIFT_LX + 0.38 + openHere;
-    }
+    liftVisuals.syncVisuals(state.liftY, state.liftDoorOpen, state.liftFloorIndex, state.liftDirection);
   }
   syncElevatorDoors();
 
   function goToFloor(targetIdx) {
     const idx = THREE.MathUtils.clamp(targetIdx | 0, 0, CASTLE_LIFT_STOPS.length - 1);
     state.liftTargetIndex = idx;
-    cabinG.position.y = state.liftY;
+    elevAudio.playButtonBeep();
     const targetY = CASTLE_LIFT_STOPS[idx].y;
     if (Math.abs(targetY - state.liftY) < 0.05) {
       state.liftFloorIndex = idx;
       state.liftPhase = 'opening';
       state.liftDirection = 0;
+      elevAudio.playDoorGlide(true);
+      syncElevatorDoors();
       return;
     }
     state.liftDirection = targetY > state.liftY ? 1 : -1;
-    state.liftPhase = state.liftDoorOpen > 0.08 ? 'closing' : 'moving';
+    if (state.liftDoorOpen > 0.08) {
+      state.liftPhase = 'closing';
+      elevAudio.playDoorGlide(false);
+    } else {
+      state.liftPhase = 'moving';
+      elevAudio.setMotorMoving(true);
+    }
+    syncElevatorDoors();
   }
 
   function openDoors() {
-    if (state.liftPhase === 'idle' || state.liftPhase === 'closing') state.liftPhase = 'opening';
+    if (state.liftPhase === 'idle' || state.liftPhase === 'closing') {
+      state.liftPhase = 'opening';
+      elevAudio.playDoorGlide(true);
+    }
   }
 
   function closeDoors() {
-    if (state.liftPhase === 'idle' || state.liftPhase === 'opening') state.liftPhase = 'closing';
+    if (state.liftPhase === 'idle' || state.liftPhase === 'opening') {
+      state.liftPhase = 'closing';
+      elevAudio.playDoorGlide(false);
+    }
   }
 
   function getPrompt(playerPos) {
@@ -1699,6 +2120,9 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     }
 
     tripoMgr.setQualityMode(q, softwareFast);
+    if (liftVisuals.cabinLight) {
+      liftVisuals.cabinLight.intensity = isLow ? 0 : (softwareFast ? 1.8 : 2.4);
+    }
 
     const castShad = !isLow && !softwareFast;
     for (let i = 0; i < shellMeshes.length; i++) {
@@ -1723,6 +2147,8 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
       const e = emissiveEntries[i];
       e.mat.emissiveIntensity = e.day + (e.night - e.day) * clamped;
     }
+    facadeWashMat.opacity = clamped * 0.44;
+    poolCausticsMat.opacity = 0.44 + clamped * 0.38;
   }
 
   function syncInteriorVisibility(playerPos) {
@@ -1789,11 +2215,18 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   function update(time, playerPos = null) {
     const dt = state.lastTime > 0 ? Math.min(0.05, Math.max(0.001, time - state.lastTime)) : 0.016;
     state.lastTime = time;
+    // Gentle animated ripple & underwater caustic shimmer across Terrace-9 rooftop pool!
+    if (poolRippleNrm && roofDetailG.visible) {
+      poolRippleNrm.offset.x = (time * 0.045) % 1;
+      poolRippleNrm.offset.y = (time * 0.032) % 1;
+      poolCausticsTex.offset.x = (-time * 0.030) % 1;
+      poolCausticsTex.offset.y = (time * 0.024) % 1;
+    }
     if (playerPos) syncInteriorVisibility(playerPos);
 
-    // Always keep visual cabin synced with logical state.liftY (even if snapped by selectLiftFloor!)
+    // Always keep visual cabin, hoist cables, LED display & doors synced with logical state.liftY!
     if (Math.abs(cabinG.position.y - state.liftY) > 0.002) {
-      cabinG.position.y = state.liftY;
+      syncElevatorDoors();
     }
 
     if (state.liftPhase === 'closing') {
@@ -1801,9 +2234,11 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
       syncElevatorDoors();
       if (state.liftDoorOpen <= 0.01) {
         state.liftDoorOpen = 0;
-        syncElevatorDoors();
         const tgtY = CASTLE_LIFT_STOPS[state.liftTargetIndex].y;
-        state.liftPhase = Math.abs(tgtY - state.liftY) > 0.03 ? 'moving' : 'idle';
+        const shouldMove = Math.abs(tgtY - state.liftY) > 0.03;
+        state.liftPhase = shouldMove ? 'moving' : 'idle';
+        elevAudio.setMotorMoving(shouldMove);
+        syncElevatorDoors();
       }
     } else if (state.liftPhase === 'moving') {
       const tgtY = CASTLE_LIFT_STOPS[state.liftTargetIndex].y;
@@ -1811,7 +2246,8 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
       const step = Math.sign(diff) * Math.min(Math.abs(diff), dt * 6.0);
       const prevY = state.liftY;
       state.liftY += step;
-      cabinG.position.y = state.liftY;
+      state.liftFloorIndex = nearestFloorIndex(state.liftY);
+      syncElevatorDoors();
       if (playerPos) {
         const { lx, lz } = castleSalamWorldToLocalXZ(playerPos.x, playerPos.z);
         if (Math.abs(lx - LIFT_LX) <= 1.22 && lz >= LIFT_LZ - 1.25 && lz <= LIFT_DOOR_Z + 0.10 && Math.abs((playerPos.y - 1.68) - prevY) <= 1.8) {
@@ -1820,10 +2256,13 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
       }
       if (Math.abs(tgtY - state.liftY) <= 0.02) {
         state.liftY = tgtY;
-        cabinG.position.y = tgtY;
         state.liftFloorIndex = state.liftTargetIndex;
         state.liftDirection = 0;
         state.liftPhase = 'opening';
+        elevAudio.setMotorMoving(false);
+        elevAudio.playArrivalChime();
+        elevAudio.playDoorGlide(true);
+        syncElevatorDoors();
       }
     } else if (state.liftPhase === 'opening') {
       state.liftDoorOpen = Math.min(1, state.liftDoorOpen + dt * 2.4);
@@ -1855,6 +2294,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   return {
     root,
     liftController,
+    liftVisuals,
     setQualityMode,
     setEnvironmentMap,
     setNightFactor,

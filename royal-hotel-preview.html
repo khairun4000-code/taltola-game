@@ -21,6 +21,9 @@
     #hud h1 { font-size: 16px; font-weight: 800; color: #facc15; margin-bottom: 4px; }
     #hud p { font-size: 12px; color: #cbd5e1; line-height: 1.45; margin-bottom: 10px; }
     .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .lift-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 8px; }
+    .lift-bar button { padding: 5px 4px; font-size: 11px; background: rgba(15, 23, 42, 0.92); border-color: rgba(250, 204, 21, 0.45); color: #fde047; }
+    .lift-bar button.active { background: #eab308; color: #0f172a; }
     button {
       cursor: pointer; border: 1px solid rgba(148, 163, 184, 0.35);
       background: rgba(30, 41, 59, 0.9); color: #f8fafc;
@@ -49,6 +52,10 @@
     <div class="btn-grid">
       <button id="btn-ext" class="active">বাইরের ভিউ</button>
       <button id="btn-lobby">গ্রাউন্ড লবি ও বুটিক</button>
+      <button id="btn-podium-stairs">পোডিয়াম সিঁড়ি ও লিফট</button>
+      <button id="btn-tower-lift">টাওয়ার লিফট লবি</button>
+      <button id="btn-lift-cabin">লিফট কেবিনের ভেতর</button>
+      <button id="btn-lift-demo">লিফট ডেমো: চালু</button>
       <button id="btn-rest">স্যাফায়ার রেস্তোরাঁ (২য়)</button>
       <button id="btn-conf">কনফারেন্স হল (১ম)</button>
       <button id="btn-banquet">ব্যাংকুয়েট হল (২য়)</button>
@@ -66,6 +73,13 @@
       <button id="btn-tod">আলো: গোল্ডেন আওয়ার</button>
       <button id="btn-reset-props">প্রপস রিসেট [R]</button>
     </div>
+    <div class="lift-bar" title="টাওয়ার লিফট চালান (সরাসরি ফ্লোরে যান)">
+      <button data-lift-stop="0" class="active">GF</button>
+      <button data-lift-stop="1">2F</button>
+      <button data-lift-stop="5">6F</button>
+      <button data-lift-stop="9">10F</button>
+      <button data-lift-stop="10">RF</button>
+    </div>
     <button id="btn-glb" class="primary">ডাউনলোড .GLB মডেল</button>
     <div id="status">লোড সম্পন্ন · PBR + IBL রিফ্লেকশন চালু</div>
     </div>
@@ -77,6 +91,7 @@
     import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
     import { createAtmosphericSkyAndPMREM } from './src/aaa-shaders.js';
     import { buildHotelRoyalStandalone3D } from './src/hotel-royal-standalone.js';
+    import { createElevatorAudioSynth } from './src/hotel-royal-vertical.js';
 
     const wrap = document.getElementById('canvas-wrap');
     const statusEl = document.getElementById('status');
@@ -124,36 +139,35 @@
     sunLight.shadow.normalBias = 0.025;
     scene.add(sunLight);
 
-    // Warm Interior Architectural Lighting across BOTH Podium & 10-Story Rear Tower
+    // Warm Interior Architectural Lighting across BOTH Podium & 10-Story Rear Tower (kept lean at 16 lights for fast 60 FPS!)
     const interiorLights = [
-      // Podium Ground, 2nd & 3rd
+      // Podium Ground, 2nd & 3rd + Stairwell Atrium
       [0, 3.2, 4.5, 0xfff3d6, 16, 22],
-      [-7.5, 3.2, -2.5, 0xffe8b8, 13, 16],
+      [-5.2, 3.2, -5.2, 0xffeec8, 14, 18],
       [7.5, 3.2, 2.0, 0xffe8b8, 13, 16],
-      [0, 7.0, 4.0, 0xfff0cc, 16, 22],
-      [0, 10.8, 4.8, 0xfff3d6, 14, 16],
-      // 10-Story Rear Tower Interiors (All 10 Walkable Floors!)
-      [-4.2, 3.2, -16.8, 0xffeec8, 18, 24],
-      [-4.2, 7.0, -16.8, 0xffeec8, 16, 24],
-      [-4.2, 10.6, -15.5, 0xfff2d2, 14, 20],
-      [0.2, 14.2, -23.5, 0xfff2d2, 16, 22],
-      [0.2, 17.6, -23.5, 0xfff2d2, 16, 22],
-      [-6.5, 21.1, -14.8, 0xfff0cc, 18, 22],
-      [0.2, 24.4, -23.5, 0xfff2d2, 16, 22],
-      [-1.0, 27.8, -23.5, 0xfff2d2, 16, 22],
-      [0.2, 31.2, -23.5, 0xfff2d2, 16, 22],
-      [-5.2, 34.7, -15.5, 0xffe9be, 18, 24],
-      // Restrained Warm 3000K Exterior Bulkhead Rooftop Lights (Natural Architectural Ambience)
-      [2.8, 13.8, -8.2, 0xffe4bd, 6, 14],
-      [-5.2, 13.6, 3.2, 0xffe6c4, 5, 14],
-      [-2.4, 37.9, -16.4, 0xffe2b5, 8, 16],
-      [-11.6, 37.6, -19.6, 0xffe4bd, 6, 14],
+      [-1.0, 7.0, -1.5, 0xfff0cc, 16, 22],
+      [-1.0, 10.6, -1.0, 0xfff3d6, 14, 18],
+      // 10-Story Rear Tower Interiors + Vertical Stair/Lift Core
+      [-5.5, 3.0, -19.5, 0xffeec8, 18, 24],
+      [-5.5, 6.8, -19.5, 0xffeec8, 16, 24],
+      [-5.5, 10.6, -19.5, 0xfff2d2, 14, 22],
+      [-2.0, 14.2, -23.5, 0xfff2d2, 16, 22],
+      [-2.0, 17.6, -23.5, 0xfff2d2, 16, 22],
+      [-6.5, 21.1, -16.8, 0xfff0cc, 18, 22],
+      [-2.0, 24.4, -23.5, 0xfff2d2, 16, 22],
+      [-2.0, 27.8, -23.5, 0xfff2d2, 16, 22],
+      [-2.0, 31.2, -23.5, 0xfff2d2, 16, 22],
+      [-6.5, 34.6, -18.5, 0xffe9be, 18, 24],
+      [-10.5, 37.6, -21.2, 0xffe4bd, 10, 16],
     ];
     for (const [x, y, z, col, intensity, dist] of interiorLights) {
       const pl = new THREE.PointLight(col, intensity, dist, 1.5);
       pl.position.set(x, y, z);
       scene.add(pl);
     }
+    // Gentle camera-attached architectural fill light when inspecting interiors/elevators/stairwells
+    const camInteriorFill = new THREE.PointLight(0xfff3dc, 0, 11, 1.6);
+    scene.add(camInteriorFill);
 
     const hotel = buildHotelRoyalStandalone3D();
     scene.add(hotel.root);
@@ -187,6 +201,9 @@
     const presets = {
       ext: { pos: [30, 17, 38], target: [-3, 11.5, -4], cut: false },
       lobby: { pos: [-2.2, 1.92, 2.4], target: [5.8, 1.52, -3.6], cut: false },
+      podiumStairs: { pos: [-4.9, 2.08, -1.6], target: [-3.6, 2.05, -8.8], cut: false },
+      towerLift: { pos: [-8.1, 1.88, -21.75], target: [-9.8, 1.48, -26.0], cut: false },
+      liftCabin: { pos: [-10.82, 1.60, -27.14], target: [-9.52, 1.38, -25.45], cut: false },
       rest: { pos: [-4.2, 5.85, -4.4], target: [0.8, 5.42, 4.2], cut: false },
       conf: { pos: [-9.4, 2.05, -18.0], target: [3.2, 1.55, -18.0], cut: false },
       banquet: { pos: [-12.6, 6.05, -12.0], target: [1.6, 5.45, -19.2], cut: false },
@@ -233,6 +250,68 @@
       statusEl.textContent = 'সব চেয়ার, ট্রলি ও বিলিয়ার্ডস বল আগের জায়গায় রিসেট হয়েছে!';
     };
     document.getElementById('btn-lobby').onclick = () => goPreset('lobby', 'btn-lobby');
+    document.getElementById('btn-podium-stairs').onclick = () => goPreset('podiumStairs', 'btn-podium-stairs');
+    document.getElementById('btn-tower-lift').onclick = () => goPreset('towerLift', 'btn-tower-lift');
+    document.getElementById('btn-lift-cabin').onclick = () => {
+      liftDemoActive = false;
+      btnLiftDemo.textContent = 'লিফট ডেমো: ফ্রি';
+      goPreset('liftCabin', 'btn-lift-cabin');
+      camera.position.y = previewLift.y + 1.35;
+      controls.target.y = previewLift.y + 1.13;
+      controls.update();
+    };
+    const LIFT_STOP_YS = [0.25, 4.05, 7.85, 11.65, 15.05, 18.45, 21.85, 25.25, 28.65, 32.05, 35.45];
+    const LIFT_STOP_NAMES = ['GF', '2F', '3F', '4F', '5F', '6F', '7F', '8F', '9F', '10F', 'RF'];
+    const previewLift = { y: 0.25, floorIdx: 0, targetIdx: 0, doorOpen: 1.0, phase: 'idle', dir: 0, rideCamera: false };
+    const previewAudio = createElevatorAudioSynth();
+    let liftDemoActive = true;
+    const btnLiftDemo = document.getElementById('btn-lift-demo');
+    btnLiftDemo.onclick = () => {
+      liftDemoActive = !liftDemoActive;
+      btnLiftDemo.textContent = liftDemoActive ? 'লিফট ডেমো: চালু' : 'লিফট ডেমো: খোলা';
+      if (!liftDemoActive) {
+        previewLift.phase = 'opening';
+        previewLift.rideCamera = false;
+        previewAudio.setMotorHum(false);
+        hotel.elevatorSystem?.sync(previewLift.y, 1.0, previewLift.floorIdx, 0, elapsed, 0.92, 0.25);
+        statusEl.textContent = 'লিফটের দরজা খোলা আছে — নিচের ফ্লোর বাটন বা ভেতরের 3D COP বাটনে ক্লিক করে লিফট চালান!';
+      } else {
+        statusEl.textContent = 'লাইভ 3D লিফট অ্যানিমেশন চলছে (Car 1 + স্বয়ংক্রিয় Car 2)';
+      }
+    };
+    function triggerPreviewLiftRide(idx, moveCameraInside = true) {
+      liftDemoActive = false;
+      btnLiftDemo.textContent = 'লিফট ডেমো: চালু';
+      for (const el of document.querySelectorAll('.lift-bar button')) {
+        el.classList.toggle('active', Number(el.dataset.liftStop) === idx);
+      }
+      previewAudio.playButtonBeep();
+      previewLift.targetIdx = idx;
+      previewLift.rideCamera = true;
+      if (moveCameraInside) {
+        camera.position.set(-10.72, previewLift.y + 1.38, -27.08);
+        controls.target.set(-9.55, previewLift.y + 1.24, -25.45);
+        controls.update();
+      }
+      if (idx === previewLift.floorIdx && Math.abs(previewLift.y - LIFT_STOP_YS[idx]) < 0.05) {
+        previewLift.phase = 'opening';
+        previewLift.dir = 0;
+        previewAudio.playDoorGlide(true);
+      } else {
+        previewLift.dir = idx > previewLift.floorIdx ? 1 : -1;
+        if (previewLift.doorOpen > 0.04) {
+          previewLift.phase = 'closing';
+          previewAudio.playDoorGlide(false);
+        } else {
+          previewLift.phase = 'moving';
+        }
+      }
+      statusEl.textContent = `লিফট ${LIFT_STOP_NAMES[idx] || idx} ফ্লোরে যাচ্ছে... (ভেতরের যেকোনো 3D বাটনেও ক্লিক করতে পারবেন!)`;
+    }
+    for (const b of document.querySelectorAll('.lift-bar button')) {
+      b.onclick = () => triggerPreviewLiftRide(Number(b.dataset.liftStop), true);
+    }
+    window.__setLiftDemoActive = (val) => { liftDemoActive = Boolean(val); };
     document.getElementById('btn-rest').onclick = () => goPreset('rest', 'btn-rest');
     document.getElementById('btn-conf').onclick = () => goPreset('conf', 'btn-conf');
     document.getElementById('btn-banquet').onclick = () => goPreset('banquet', 'btn-banquet');
@@ -311,6 +390,15 @@
       pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNDC, camera);
+      // 1) Check direct click on any 3D Car Operating Panel (COP) push-button inside the elevator cabin!
+      const copTargets = hotel.elevatorSystem?.copHitTargets || [];
+      if (copTargets.length > 0) {
+        const copHits = raycaster.intersectObjects(copTargets, false);
+        if (copHits.length > 0 && typeof copHits[0].object.userData?.copStopIdx === 'number') {
+          triggerPreviewLiftRide(copHits[0].object.userData.copStopIdx, false);
+          return;
+        }
+      }
       const hitKind = hotel.physics?.raycastInteract(raycaster, hotel.root, e.shiftKey || e.button === 2);
       if (hitKind) {
         statusEl.textContent = hitKind === 'billiards'
@@ -366,10 +454,99 @@
           hotel.spinFans[i].rotation.y = elapsed * 4.4 + i * 0.7;
         }
       }
+      if (hotel.elevatorSystem) {
+        if (liftDemoActive) {
+          const cyc = elapsed % 14.0;
+          let liftY = 0.25;
+          let doorOpen = 1.0;
+          let flIdx = 0;
+          let dir = 0;
+          if (cyc < 6.5) {
+            doorOpen = Math.min(1, cyc / 1.2);
+            liftY = 0.25; flIdx = 0; dir = 0;
+          } else if (cyc < 8.0) {
+            doorOpen = Math.max(0, 1 - (cyc - 6.5) / 1.4);
+            liftY = 0.25; flIdx = 0; dir = 1;
+          } else if (cyc < 10.6) {
+            doorOpen = 0;
+            const u = (cyc - 8.0) / 2.6;
+            liftY = 0.25 + (4.05 - 0.25) * (u * u * (3 - 2 * u));
+            flIdx = u > 0.5 ? 1 : 0; dir = 1;
+          } else if (cyc < 11.4) {
+            doorOpen = 0; liftY = 4.05; flIdx = 1; dir = 0;
+          } else {
+            doorOpen = 0;
+            const u = (cyc - 11.4) / 2.6;
+            liftY = 4.05 - (4.05 - 0.25) * (u * u * (3 - 2 * u));
+            flIdx = u < 0.5 ? 1 : 0; dir = -1;
+          }
+          const podOpen = 0.5 + 0.5 * Math.sin(elapsed * 0.75);
+          hotel.elevatorSystem.sync(liftY, doorOpen, flIdx, dir, elapsed, podOpen, 0.25);
+        } else {
+          // Interactive floor-ride state machine in Preview!
+          const prevY = previewLift.y;
+          if (previewLift.phase === 'closing') {
+            previewLift.doorOpen = Math.max(0, previewLift.doorOpen - 1.65 * dt);
+            if (previewLift.doorOpen <= 0.01) {
+              previewLift.doorOpen = 0;
+              previewLift.phase = previewLift.targetIdx !== previewLift.floorIdx ? 'moving' : 'idle';
+            }
+          } else if (previewLift.phase === 'moving') {
+            const targetY = LIFT_STOP_YS[previewLift.targetIdx];
+            const diff = targetY - previewLift.y;
+            const spd = 6.2;
+            if (Math.abs(diff) <= spd * dt) {
+              previewLift.y = targetY;
+              previewLift.floorIdx = previewLift.targetIdx;
+              previewLift.dir = 0;
+              previewLift.phase = 'opening';
+              previewAudio.setMotorHum(false);
+              previewAudio.playArrivalChime();
+              previewAudio.playDoorGlide(true);
+              statusEl.textContent = `লিফট ${LIFT_STOP_NAMES[previewLift.floorIdx] || ''} ফ্লোরে পৌঁছেছে — দরজা খুলছে!`;
+            } else {
+              previewAudio.setMotorHum(true);
+              previewLift.y += Math.sign(diff) * spd * dt;
+              let best = 0; let bestD = Infinity;
+              for (let i = 0; i < LIFT_STOP_YS.length; i++) {
+                const dd = Math.abs(LIFT_STOP_YS[i] - previewLift.y);
+                if (dd < bestD) { bestD = dd; best = i; }
+              }
+              previewLift.floorIdx = best;
+            }
+          } else if (previewLift.phase === 'opening') {
+            previewLift.doorOpen = Math.min(1, previewLift.doorOpen + 1.65 * dt);
+            if (previewLift.doorOpen >= 0.99) {
+              previewLift.doorOpen = 1;
+              previewLift.phase = 'idle';
+            }
+          }
+          const dyLift = previewLift.y - prevY;
+          if (previewLift.rideCamera && Math.abs(dyLift) > 1e-5) {
+            camera.position.y += dyLift;
+            controls.target.y += dyLift;
+          }
+          hotel.elevatorSystem.sync(previewLift.y, previewLift.doorOpen, previewLift.floorIdx, previewLift.dir, elapsed, 0.85, 0.25);
+        }
+      }
       controls.update();
+      const insideBuilding = (
+        camera.position.y < 38.6 &&
+        camera.position.x > -17.0 && camera.position.x < 12.5 &&
+        camera.position.z > -28.0 && camera.position.z < 14.5
+      );
+      camInteriorFill.intensity = insideBuilding ? 5.2 : 0;
+      camInteriorFill.position.copy(camera.position).addScaledVector(fwd, 0.45);
+      camInteriorFill.position.y += 0.35;
       skySystem.update(elapsed, camera.position);
       renderer.render(scene, camera);
     }
+    window.__captureFrameDataURL = () => {
+      controls.update();
+      renderer.render(scene, camera);
+      renderer.render(scene, camera);
+      return renderer.domElement.toDataURL('image/jpeg', 0.92);
+    };
     animate();
 
     window.addEventListener('resize', () => {

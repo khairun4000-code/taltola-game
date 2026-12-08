@@ -3,6 +3,11 @@ import { box, cylinder, rodBetween } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { createHotelRoyalPhysicsEngine } from './hotel-royal-physics.js';
 import {
+  upgradeVerticalPhotoTextures,
+  buildGrandPodiumStaircaseAndLift,
+  buildTowerCoreStairsAndWorkingLifts,
+} from './hotel-royal-vertical.js';
+import {
   setActiveHotelRoyalPhysics,
   getFurnitureTextures,
   upgradeFurniturePhotoTextures,
@@ -1308,6 +1313,7 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
   });
   upgradeFurniturePhotoTextures(loadRoyalTex, attachDerivedPBRMaps);
   upgradeRoofRealPhotoTextures(loadRoyalTex, attachDerivedPBRMaps);
+  upgradeVerticalPhotoTextures(loadRoyalTex, attachDerivedPBRMaps);
 
   if (inWorld) {
     // Checkered red-and-grey brick forecourt paver deck tucked cleanly behind Royal More sidewalk curb (zero overlap!)
@@ -1830,8 +1836,14 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
     box(interiorG, [8.2, 0.24, 6.2], [-8.0, fy - 0.12, -6.5], mats.marbleFloor, { uvScale: 2.5 });
     box(interiorG, [12.4, 0.24, 6.2], [5.8, fy - 0.12, -6.5], mats.marbleFloor, { uvScale: 3.0 });
     cylinder(interiorG, R_GLASS + 0.05, R_GLASS + 0.05, 0.21, [0, fy - 0.125, 0], mats.marbleFloor, 36);
-    // Crisp white hotel drywall ceilings across both rear rectangular & front curved podium zones!
-    box(interiorG, [23.6, 0.12, 9.6], [0, fy + 3.52, -4.9], mats.whiteWall);
+    // Crisp white hotel drywall ceilings — leave stairwell atrium (`x = -4.1..-0.4, z = -9.6..-3.6`) open on 2F (`fy === 4.05`)!
+    if (fy < 6.0) {
+      box(interiorG, [23.6, 0.12, 3.6], [0, fy + 3.52, -1.8], mats.whiteWall);
+      box(interiorG, [7.9, 0.12, 6.0], [-8.05, fy + 3.52, -6.6], mats.whiteWall);
+      box(interiorG, [12.2, 0.12, 6.0], [5.70, fy + 3.52, -6.6], mats.whiteWall);
+    } else {
+      box(interiorG, [23.6, 0.12, 9.6], [0, fy + 3.52, -4.9], mats.whiteWall);
+    }
     cylinder(interiorG, R_GLASS - 0.10, R_GLASS - 0.10, 0.12, [0, fy + 3.52, 0], mats.whiteWall, 36);
   }
 
@@ -2082,23 +2094,26 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
     box(interiorG, [15.8, 0.12, 0.06], [4.0, fyL + 0.06, -9.56], mats.mahogany);
   }
 
-  // 1) Smooth Warm Indirect-GI Drywall Main Ceiling + Framed Indoor-Reflective Mirror Soffit Band + Round Recessed Downlights!
-  box(interiorG, [23.6, 0.14, 9.6], [0, 3.82, -4.9], ftLobby.warmCeilingMat);
+  // 1) Smooth Warm Indirect-GI Drywall Main Ceiling (with true open stairwell atrium cutout `x = -4.1..-0.4, z = -9.6..-3.6`!) + Mirror Soffit Band!
+  box(interiorG, [23.6, 0.14, 3.6], [0, 3.82, -1.8], ftLobby.warmCeilingMat);
+  box(interiorG, [7.9, 0.14, 6.0], [-8.05, 3.82, -6.6], ftLobby.warmCeilingMat);
+  box(interiorG, [12.2, 0.14, 6.0], [5.70, 3.82, -6.6], ftLobby.warmCeilingMat);
   cylinder(interiorG, R_GLASS - 0.08, R_GLASS - 0.08, 0.12, [0, 3.81, 0], ftLobby.warmCeilingMat, 36);
-  // Curved reflective mirror soffit band over reception & central column bay (`step_32_shot_1.png`!)
-  box(interiorG, [15.8, 0.08, 5.6], [-3.8, 3.73, -1.2], mats.slateWall);
-  box(interiorG, [15.4, 0.06, 5.2], [-3.8, 3.71, -1.2], ftLobby.indoorMirrorMat);
+  // Curved reflective mirror soffit band over reception & central column bay (`step_32_shot_1.png`, clear of stairwell!)
+  box(interiorG, [15.8, 0.08, 5.0], [-3.8, 3.73, -0.8], mats.slateWall);
+  box(interiorG, [15.4, 0.06, 4.6], [-3.8, 3.71, -0.8], ftLobby.indoorMirrorMat);
   for (const dz of [-6.5, -2.5, 1.5, 5.5, 8.5]) {
     for (const dx of [-7.5, -3.5, 0.5, 4.5, 8.2]) {
       if (dz > 0 && Math.hypot(dx, dz) > 10.6) continue;
+      if (dz <= -3.5 && dx > -4.2 && dx < -0.2) continue;
       cylinder(interiorG, 0.14, 0.16, 0.03, [dx, 3.70, dz], mats.chrome, 12);
       cylinder(interiorG, 0.10, 0.10, 0.035, [dx, 3.695, dz], mats.ledWarm, 10);
     }
   }
 
-  // 2) Lobby Floor Pattern: Smooth Polished Curved Dark-Granite Perimeter Ribbon + Geometric Medallion + Blue Stripe + Square Inlays!
+  // 2) Lobby Floor Pattern: Smooth Polished Curved Dark-Granite Perimeter Ribbon (aligned to +Z curved front glass!) + Geometric Medallion + Blue Stripe + Square Inlays!
   const entryArc = new THREE.Mesh(
-    new THREE.RingGeometry(9.85, 11.82, 44, 1, -0.06, Math.PI + 0.12),
+    new THREE.RingGeometry(9.85, 11.82, 44, 1, Math.PI - 0.06, Math.PI + 0.12),
     lobbyBlackTileMat,
   );
   entryArc.rotation.x = -Math.PI * 0.5;
@@ -2266,51 +2281,8 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
   eastMosqueArt.rotation.y = -Math.PI * 0.5;
   interiorG.add(eastMosqueArt);
 
-  // Striped-Marble Cladded Podium Elevator Lobby Wall + Gold Pilasters + Digital Floor Indicator (eliminates grey concrete!)
-  for (const [eIdx, fy] of [0.25, 4.05, 7.85].entries()) {
-    box(interiorG, [4.05, 3.48, 0.06], [-6.25, fy + 1.74, -9.57], ftLobby.stripedMarbleMat);
-    box(interiorG, [4.05, 0.12, 0.08], [-6.25, fy + 0.06, -9.55], mats.mahogany);
-    for (const gx of [-8.18, -4.32]) {
-      box(interiorG, [0.10, 3.48, 0.09], [gx, fy + 1.74, -9.54], mats.goldTrim);
-    }
-    box(interiorG, [1.75, 2.45, 0.12], [-6.4, fy + 1.22, -9.52], mats.chrome);
-    box(interiorG, [1.85, 2.52, 0.08], [-6.4, fy + 1.26, -9.54], mats.goldTrim);
-    const elevMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 2.28), mats.elevDoor);
-    elevMesh.position.set(-6.4, fy + 1.15, -9.44);
-    interiorG.add(elevMesh);
-    const indLbl = makeSignPlateTex(eIdx === 0 ? 'GF  ▲' : `0${eIdx + 1}  ▲`, 'ELEVATOR', '#090d16', '#ef4444');
-    const indMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.56, 0.22),
-      new THREE.MeshStandardMaterial({ map: indLbl, emissive: 0xff4444, emissiveMap: indLbl, emissiveIntensity: 0.75 }),
-    );
-    indMesh.position.set(-6.4, fy + 2.72, -9.50);
-    interiorG.add(indMesh);
-    box(interiorG, [0.12, 0.28, 0.04], [-5.28, fy + 1.24, -9.51], mats.goldTrim);
-    box(interiorG, [1.85, 0.025, 1.15], [-6.4, fy + 0.015, -8.8], mats.redCarpet);
-  }
-
-  box(interiorG, [0.16, 11.2, 6.4], [-4.2, 5.8, -6.6], mats.hammeredGold);
-  const buildPodiumStairFlight = (yBot, yTop) => {
-    const yMid = (yBot + yTop) * 0.5;
-    const steps = 10;
-    for (let i = 0; i < steps; i++) {
-      const t = (i + 0.5) / steps;
-      const sz = THREE.MathUtils.lerp(-3.6, -8.2, t);
-      const sy = THREE.MathUtils.lerp(yBot, yMid, (i + 1) / steps);
-      box(interiorG, [1.75, 0.22, 0.48], [-3.2, sy - 0.11, sz], mats.blackGranite);
-    }
-    box(interiorG, [3.6, 0.22, 1.45], [-2.3, yMid - 0.11, -8.9], mats.blackGranite);
-    for (let i = 0; i < steps; i++) {
-      const t = (i + 0.5) / steps;
-      const sz = THREE.MathUtils.lerp(-8.2, -3.6, t);
-      const sy = THREE.MathUtils.lerp(yMid, yTop, (i + 1) / steps);
-      box(interiorG, [1.75, 0.22, 0.48], [-1.4, sy - 0.11, sz], mats.blackGranite);
-    }
-    rodBetween(interiorG, [-2.3, yBot + 0.92, -3.6], [-2.3, yMid + 0.92, -8.2], 0.035, mats.chrome);
-    rodBetween(interiorG, [-2.3, yMid + 0.92, -8.2], [-2.3, yTop + 0.92, -3.6], 0.035, mats.chrome);
-  };
-  buildPodiumStairFlight(0.25, 4.05);
-  buildPodiumStairFlight(4.05, 7.85);
+  // Upgraded Grand Podium 3D Reception Elevator (sliding stainless doors + LED indicator) & Architectural U-Staircase (GF -> 2F -> 3F)!
+  const podiumLift = buildGrandPodiumStaircaseAndLift(interiorG, mats, ftLobby);
 
   /* ==========================================================================
    * 4. 2ND FLOOR PODIUM (y = 4.05m): "SAPPHIRE" MULTI-CUISINE RESTAURANT
@@ -2323,23 +2295,34 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
    * ======================================================================== */
   const y1 = 4.05;
   const sapphireCoveGoldMat = new THREE.MeshStandardMaterial({ color: 0xc99c46, emissive: 0xb88628, emissiveIntensity: 0.22, roughness: 0.62 });
-  box(interiorG, [23.6, 0.14, 9.6], [0, y1 + 3.60, -4.9], ftLobby.warmCeilingMat);
+  // Split 2F ceiling cleanly around the open Podium Stairwell Atrium (`x = -4.1..-0.4, z = -9.6..-3.6`)!
+  box(interiorG, [23.6, 0.14, 3.6], [0, y1 + 3.60, -1.8], ftLobby.warmCeilingMat);
+  box(interiorG, [7.9, 0.14, 6.0], [-8.05, y1 + 3.60, -6.6], ftLobby.warmCeilingMat);
+  box(interiorG, [12.2, 0.14, 6.0], [5.70, y1 + 3.60, -6.6], ftLobby.warmCeilingMat);
   cylinder(interiorG, R_GLASS - 0.10, R_GLASS - 0.10, 0.10, [0, y1 + 3.56, 0], ftLobby.warmCeilingMat, 36);
-  // Dense 1.8m × 1.8m White Coffered Grid Ceiling + Recessed Warm Downlights (`1:1 step_89.png`!)
+  // Dense 1.8m × 1.8m White Coffered Grid Ceiling + Recessed Warm Downlights (trimmed cleanly clear of stairwell atrium!)
   for (let cx = -9.0; cx <= 9.1; cx += 1.8) {
     const maxZ = Math.sqrt(Math.max(4, 11.2 * 11.2 - cx * cx)) - 0.2;
-    const beamLen = maxZ - (-9.4);
-    const beamMidZ = (-9.4 + maxZ) * 0.5;
+    const minZ = (cx > -4.25 && cx < -0.35) ? -3.58 : -9.4;
+    const beamLen = maxZ - minZ;
+    const beamMidZ = (minZ + maxZ) * 0.5;
     box(interiorG, [0.18, 0.18, beamLen], [cx, y1 + 3.44, beamMidZ], mats.crispWhite);
   }
   for (let cz = -7.2; cz <= 9.2; cz += 1.8) {
     const halfW = cz <= 0 ? 11.2 : (Math.sqrt(Math.max(4, 11.2 * 11.2 - cz * cz)) - 0.2);
-    box(interiorG, [halfW * 2, 0.18, 0.18], [0, y1 + 3.44, cz], mats.crispWhite);
+    if (cz < -3.55) {
+      // Split beam into West (-11.2..-4.15) & East (-0.42..+11.2) around stairwell opening!
+      box(interiorG, [7.05, 0.18, 0.18], [-7.675, y1 + 3.44, cz], mats.crispWhite);
+      box(interiorG, [11.62, 0.18, 0.18], [5.39, y1 + 3.44, cz], mats.crispWhite);
+    } else {
+      box(interiorG, [halfW * 2, 0.18, 0.18], [0, y1 + 3.44, cz], mats.crispWhite);
+    }
   }
-  // Recessed Warm Chrome Downlights flush-visible inside every Coffered Grid Bay (`step_89.png`!)
+  // Recessed Warm Chrome Downlights flush-visible inside every Coffered Grid Bay (`step_89.png`, skip stairwell void!)
   for (let dx = -8.1; dx <= 8.2; dx += 1.8) {
     for (let dz = -6.3; dz <= 8.2; dz += 1.8) {
       if (dz > 0 && Math.hypot(dx, dz) > 10.4) continue;
+      if (dz < -3.5 && dx > -4.3 && dx < -0.3) continue;
       cylinder(interiorG, 0.14, 0.16, 0.03, [dx, y1 + 3.40, dz], mats.chrome, 12);
       cylinder(interiorG, 0.105, 0.105, 0.036, [dx, y1 + 3.382, dz], mats.ledWarm, 10);
     }
@@ -2634,22 +2617,33 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
   const towerFloorYs = [0.25, 4.05, 7.85, 11.65, 15.05, 18.45, 21.85, 25.25, 28.65, 32.05];
   const towerRoofY = 35.45;
 
-  // --- A) Hollow Floor Slabs (with stairwell cutout in Rear-Left: x = -16.0..-12.2, z = -27.6..-22.0) ---
+  // --- A) Hollow Floor Slabs (with BOTH Stairwell Cutout `x = -16.0..-12.2` AND True Hollow Dual Elevator Shaft `x = -11.4..-7.0, z = -27.7..-25.25`!) ---
   for (let f = 0; f < towerFloorYs.length; f++) {
     const fy = towerFloorYs[f];
     if (f === 0) {
       box(towerIntG, [twW - 0.2, 0.26, twD - 0.2], [twCX, fy - 0.13, twCZ], mats.marbleFloor, { uvScale: 6.5 });
     } else {
-      box(towerIntG, [twW - 0.2, 0.22, 12.2], [twCX, fy - 0.11, -15.9], mats.marbleFloor, { uvScale: 5.5 });
-      box(towerIntG, [17.8, 0.22, 5.8], [-3.2, fy - 0.11, -24.8], mats.marbleFloor, { uvScale: 4.0 });
+      // Front main slab (`z = -22.25 .. -9.8`)
+      box(towerIntG, [twW - 0.2, 0.22, 12.45], [twCX, fy - 0.11, -16.025], mats.marbleFloor, { uvScale: 5.5 });
+      // Rear-East slab east of dual elevator shaft (`x = -7.0 .. +5.7, z = -27.7 .. -22.25`)
+      box(towerIntG, [12.7, 0.22, 5.45], [-0.65, fy - 0.11, -24.975], mats.marbleFloor, { uvScale: 4.0 });
+      // Elevator lobby floor slab directly in front of shaft (`x = -12.2 .. -7.0, z = -25.25 .. -22.25`)
+      box(towerIntG, [5.2, 0.22, 3.00], [-9.60, fy - 0.11, -23.75], mats.marbleFloor, { uvScale: 3.0 });
+      // Structural bridge between stairwell and shaft (`x = -12.2 .. -11.4, z = -27.7 .. -25.25`)
+      box(towerIntG, [0.8, 0.22, 2.45], [-11.80, fy - 0.11, -26.475], mats.marbleFloor, { uvScale: 2.0 });
     }
     const nextY = f < towerFloorYs.length - 1 ? towerFloorYs[f + 1] : towerRoofY;
     const ceilY = f === towerFloorYs.length - 1 ? (nextY - 0.36) : (nextY - 0.24);
-    box(towerIntG, [twW - 0.1, 0.08, 12.5], [twCX, ceilY, -15.95], ftLobby.warmCeilingMat);
-    box(towerIntG, [18.0, 0.08, 5.9], [-3.1, ceilY, -24.85], ftLobby.warmCeilingMat);
+    box(towerIntG, [twW - 0.1, 0.08, 12.45], [twCX, ceilY, -16.025], ftLobby.warmCeilingMat);
+    box(towerIntG, [12.8, 0.08, 5.55], [-0.60, ceilY, -24.975], ftLobby.warmCeilingMat);
+    box(towerIntG, [5.2, 0.08, 3.05], [-9.60, ceilY, -23.75], ftLobby.warmCeilingMat);
+    box(towerIntG, [0.8, 0.08, 2.50], [-11.80, ceilY, -26.50], ftLobby.warmCeilingMat);
   }
-  box(towerShellG, [twW + 0.2, 0.30, 12.4], [twCX, towerRoofY - 0.15, -15.9], mats.roofTile, { uvScale: 3.4 });
-  box(towerShellG, [18.0, 0.30, 6.0], [-3.2, towerRoofY - 0.15, -24.8], mats.roofTile, { uvScale: 3.4 });
+  // Rooftop Slab with TRUE Hollow Dual Elevator Shaft Cutout & Walkable Penthouse Vestibule Marble Floor!
+  box(towerShellG, [twW + 0.2, 0.30, 12.60], [twCX, towerRoofY - 0.15, -16.00], mats.roofTile, { uvScale: 3.4 });
+  box(towerShellG, [12.9, 0.30, 5.55], [-0.55, towerRoofY - 0.15, -25.025], mats.roofTile, { uvScale: 3.4 });
+  box(towerIntG, [5.2, 0.30, 3.05], [-9.60, towerRoofY - 0.15, -23.75], mats.marbleFloor, { uvScale: 3.0 });
+  box(towerIntG, [0.8, 0.30, 2.55], [-11.80, towerRoofY - 0.15, -26.525], mats.marbleFloor, { uvScale: 2.0 });
 
   // --- B) Signature Off-White Front-Left Architectural Spine + Vertical Gold "HOTEL ROYAL" Signage ---
   box(towerShellG, [6.6, towerRoofY - 11.4, 0.44], [-12.9, (towerRoofY + 11.4) * 0.5, twZ1 + 0.12], mats.towerWhite, { uvScale: 2.5 });
@@ -2818,63 +2812,16 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
     }
   }
 
-  // --- D) TOWER VERTICAL CORE: 10-STORY WALKABLE GRANITE STAIRCASE + DOUBLE ELEVATORS ---
-  const buildTowerStairFlight = (yBot, yTop) => {
-    const yMid = (yBot + yTop) * 0.5;
-    const steps = 9;
-    for (let i = 0; i < steps; i++) {
-      const t = (i + 0.5) / steps;
-      const sz = THREE.MathUtils.lerp(-22.4, -26.2, t);
-      const sy = THREE.MathUtils.lerp(yBot, yMid, (i + 1) / steps);
-      box(towerIntG, [1.55, 0.20, 0.42], [-15.1, sy - 0.10, sz], mats.blackGranite);
-    }
-    box(towerIntG, [3.4, 0.20, 1.15], [-14.15, yMid - 0.10, -26.95], mats.blackGranite);
-    for (let i = 0; i < steps; i++) {
-      const t = (i + 0.5) / steps;
-      const sz = THREE.MathUtils.lerp(-26.2, -22.4, t);
-      const sy = THREE.MathUtils.lerp(yMid, yTop, (i + 1) / steps);
-      box(towerIntG, [1.55, 0.20, 0.42], [-13.2, sy - 0.10, sz], mats.blackGranite);
-    }
-    rodBetween(towerIntG, [-14.15, yBot + 0.88, -22.4], [-14.15, yMid + 0.88, -26.2], 0.032, mats.chrome);
-    rodBetween(towerIntG, [-14.15, yMid + 0.88, -26.2], [-14.15, yTop + 0.88, -22.4], 0.032, mats.chrome);
-  };
-  for (let f = 0; f < towerFloorYs.length; f++) {
-    const fy = towerFloorYs[f];
-    const nextY = f < towerFloorYs.length - 1 ? towerFloorYs[f + 1] : towerRoofY;
-    buildTowerStairFlight(fy, nextY);
-
-    const elevH = nextY - fy - 0.12;
-    box(towerIntG, [4.45, elevH, 0.07], [-9.2, fy + elevH * 0.5, twZ0 + 0.23], ftLobby.stripedMarbleMat);
-    for (const gx of [-11.38, -7.02]) {
-      box(towerIntG, [0.09, elevH, 0.09], [gx, fy + elevH * 0.5, twZ0 + 0.25], mats.goldTrim);
-    }
-    for (const ex of [-10.2, -8.2]) {
-      box(towerIntG, [1.65, 2.38, 0.12], [ex, fy + 1.19, twZ0 + 0.30], mats.chrome);
-      const eMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.40, 2.22), mats.elevDoor);
-      eMesh.position.set(ex, fy + 1.12, twZ0 + 0.38);
-      towerIntG.add(eMesh);
-    }
-    box(towerIntG, [3.8, 0.02, 1.2], [-9.2, fy + 0.015, twZ0 + 1.1], mats.redCarpet);
-    // Elevator Call Button Console, Granite Sand-Urn Ashtray Bin, Fire Hose Cabinet & Illuminated Green EXIT Sign!
-    box(towerIntG, [0.14, 0.32, 0.04], [-9.2, fy + 1.28, twZ0 + 0.36], mats.goldTrim);
-    cylinder(towerIntG, 0.14, 0.12, 0.62, [-11.35, fy + 0.31, twZ0 + 0.65], mats.blackGranite, 12);
-    cylinder(towerIntG, 0.145, 0.145, 0.04, [-11.35, fy + 0.63, twZ0 + 0.65], mats.goldTrim, 12);
-    const safetyKit = createCorridorSafetyKit(mats);
-    safetyKit.position.set(-6.6, fy, twZ0 + 0.28);
-    towerIntG.add(safetyKit);
-    const flPlateTex = makeSignPlateTex(`FLOOR ${String(f + 1).padStart(2, '0')}`, 'TOWER ELEVATORS', '#1e293b', '#facc15');
-    const flPlate = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.25, 0.34),
-      new THREE.MeshStandardMaterial({ map: flPlateTex, emissive: 0xffffff, emissiveMap: flPlateTex, emissiveIntensity: 0.45 }),
-    );
-    flPlate.position.set(-9.2, fy + 2.62, twZ0 + 0.38);
-    towerIntG.add(flPlate);
-
-    for (const lx of [-11.0, -5.2, 0.8]) {
-      const lCeilY = f === towerFloorYs.length - 1 ? (nextY - 0.42) : (nextY - 0.30);
-      box(towerIntG, [0.58, 0.05, 0.58], [lx, lCeilY, -19.2], mats.ledWhite);
-    }
-  }
+  // --- D) TOWER VERTICAL CORE: 10-STORY ARCHITECTURAL STAIRWELL + WORKING 3D 11-STOP DOUBLE ELEVATORS ---
+  const towerLift = buildTowerCoreStairsAndWorkingLifts(
+    towerIntG,
+    towerShellG,
+    mats,
+    ftLobby,
+    towerFloorYs,
+    towerRoofY,
+    twZ0,
+  );
 
   // --- E) SPACIOUS FLOOR-BY-FLOOR WALKABLE TOWER INTERIORS (2–3 FLATS PER FLOOR!) ---
 
@@ -3487,9 +3434,30 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
   addRoofDampPatch(towerIntG, -6.2, towerRoofY, -22.8, 3.6, 2.6, -0.15);
   addRoofDampPatch(towerIntG, 1.8, towerRoofY, -13.2, 3.8, 2.2, 0.18);
 
-  // Authentic RCC Lift Machine Room & Stairhead Penthouse ([-11.4, towerRoofY, -24.4], 9.2m × 6.4m)
-  box(towerShellG, [9.2, 3.4, 6.4], [-11.4, towerRoofY + 1.7, -24.4], mats.towerTaupe, { uvScale: 2.2 });
-  box(towerShellG, [9.36, 0.22, 6.56], [-11.4, towerRoofY + 0.11, -24.4], rmRoof.weatheredConc);
+  // Authentic HOLLOW Walkable RCC Lift Machine Room & Stairhead Penthouse Vestibule ([-11.4, towerRoofY, -24.4], 9.2m × 6.4m)
+  // Built as 4 hollow exterior walls + white interior lining + open walkable double doorway (`x = -12.75..-10.75, z = -21.2`)
+  // so riding Car 1 to `RF` or climbing all 10 stories of stairs delivers players directly into the vestibule and onto the roof!
+  box(towerShellG, [9.20, 3.40, 0.24], [-11.40, towerRoofY + 1.70, -27.48], mats.towerTaupe, { uvScale: 2.2 }); // North wall
+  box(towerShellG, [0.24, 3.40, 6.40], [-15.88, towerRoofY + 1.70, -24.40], mats.towerTaupe, { uvScale: 2.2 }); // West wall
+  box(towerShellG, [0.24, 3.40, 6.40], [-6.92, towerRoofY + 1.70, -24.40], mats.towerTaupe, { uvScale: 2.2 });  // East wall
+  // South front wall split around open rooftop double doorway (`x = -12.75 .. -10.75, y = 0 .. 2.24`)
+  box(towerShellG, [3.25, 3.40, 0.24], [-14.375, towerRoofY + 1.70, -21.32], mats.towerTaupe, { uvScale: 2.2 });
+  box(towerShellG, [3.95, 3.40, 0.24], [-8.775, towerRoofY + 1.70, -21.32], mats.towerTaupe, { uvScale: 2.2 });
+  box(towerShellG, [2.04, 1.16, 0.24], [-11.75, towerRoofY + 2.82, -21.32], mats.towerTaupe, { uvScale: 2.2 });
+  // Interior white plastered vestibule walls & ceiling soffit (all 4 sides!)
+  box(towerIntG, [8.80, 0.14, 6.00], [-11.40, towerRoofY + 3.30, -24.40], ftLobby.warmCeilingMat);
+  box(towerIntG, [8.80, 3.24, 0.05], [-11.40, towerRoofY + 1.62, -27.34], mats.whiteWall);
+  box(towerIntG, [0.05, 3.24, 6.00], [-15.72, towerRoofY + 1.62, -24.40], mats.whiteWall);
+  box(towerIntG, [0.05, 3.24, 6.00], [-7.08, towerRoofY + 1.62, -24.40], mats.whiteWall);
+  box(towerIntG, [3.05, 3.24, 0.05], [-14.27, towerRoofY + 1.62, -21.48], mats.whiteWall);
+  box(towerIntG, [3.75, 3.24, 0.05], [-8.87, towerRoofY + 1.62, -21.48], mats.whiteWall);
+  box(towerIntG, [8.80, 0.02, 1.05], [-11.40, towerRoofY + 0.01, -21.88], mats.marbleFloor, { uvScale: 3.0 });
+  // Exterior plinth base trim (split cleanly across doorway!) + RCC drip-edge chhajja roof slab & parapet
+  box(towerShellG, [9.36, 0.22, 0.26], [-11.40, towerRoofY + 0.11, -27.55], rmRoof.weatheredConc);
+  box(towerShellG, [0.26, 0.22, 6.56], [-15.95, towerRoofY + 0.11, -24.40], rmRoof.weatheredConc);
+  box(towerShellG, [0.26, 0.22, 6.56], [-6.85, towerRoofY + 0.11, -24.40], rmRoof.weatheredConc);
+  box(towerShellG, [3.33, 0.22, 0.26], [-14.42, towerRoofY + 0.11, -21.25], rmRoof.weatheredConc);
+  box(towerShellG, [4.03, 0.22, 0.26], [-8.73, towerRoofY + 0.11, -21.25], rmRoof.weatheredConc);
   box(towerShellG, [9.72, 0.22, 6.92], [-11.4, towerRoofY + 3.46, -24.4], rmRoof.copingConc); // Drip-edge RCC chhajja cornice!
   box(towerShellG, [9.32, 0.26, 0.22], [-11.4, towerRoofY + 3.68, -21.2], rmRoof.copingConc);
   box(towerShellG, [9.32, 0.26, 0.22], [-11.4, towerRoofY + 3.68, -27.6], rmRoof.copingConc);
@@ -3504,14 +3472,18 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
   eLouver.position.set(-6.735, towerRoofY + 2.25, -25.4);
   eLouver.rotation.y = Math.PI * 0.5;
   towerShellG.add(eLouver);
-  // Walkable Painted-Steel Rooftop Fire-Exit Double Access Door (x = -11.75, z = -21.16, open to 10F stairs!)
-  box(towerShellG, [2.06, 2.28, 0.14], [-11.75, towerRoofY + 1.14, -21.16], rmRoof.darkAlum);
-  for (const dx of [-12.20, -11.30]) {
-    box(towerShellG, [0.86, 2.16, 0.08], [dx, towerRoofY + 1.09, -21.13], rmRoof.galvDark);
-    box(towerShellG, [0.34, 0.68, 0.10], [dx, towerRoofY + 1.54, -21.12], rmRoof.skylightGlass);
-  }
-  for (const hx of [-11.86, -11.64]) {
-    box(towerShellG, [0.025, 0.24, 0.06], [hx, towerRoofY + 1.06, -21.06], rmRoof.rawStainless);
+  // Open Walkable Painted-Steel Rooftop Fire-Exit Double Access Doorway (`x = -12.75..-10.75`, leaves held open at 82°!)
+  box(towerShellG, [0.12, 2.26, 0.28], [-12.75, towerRoofY + 1.13, -21.30], rmRoof.darkAlum);
+  box(towerShellG, [0.12, 2.26, 0.28], [-10.75, towerRoofY + 1.13, -21.30], rmRoof.darkAlum);
+  box(towerShellG, [2.12, 0.12, 0.28], [-11.75, towerRoofY + 2.26, -21.30], rmRoof.darkAlum);
+  for (const [hingeX, dir] of [[-12.69, 1], [-10.81, -1]]) {
+    const dLeaf = new THREE.Group();
+    dLeaf.position.set(hingeX, towerRoofY, -21.22);
+    dLeaf.rotation.y = dir * 1.42; // Swung outward cleanly against vestibule wall so doorway is 100% passable!
+    box(dLeaf, [0.88, 2.16, 0.06], [dir * 0.44, 1.09, 0], rmRoof.galvDark);
+    box(dLeaf, [0.34, 0.68, 0.08], [dir * 0.44, 1.54, 0], rmRoof.skylightGlass);
+    box(dLeaf, [0.025, 0.24, 0.08], [dir * 0.78, 1.06, 0.04], rmRoof.rawStainless);
+    towerShellG.add(dLeaf);
   }
   box(towerShellG, [2.62, 0.14, 0.82], [-11.75, towerRoofY + 2.40, -20.80], rmRoof.weatheredConc); // RCC rain hood!
   box(towerShellG, [2.66, 0.035, 0.86], [-11.75, towerRoofY + 2.48, -20.80], rmRoof.galvSteel);
@@ -3605,6 +3577,33 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
     towerIntG.add(pot);
   }
 
+  const elevatorSystem = {
+    car1Cabin: towerLift.car1Cabin,
+    car2Cabin: towerLift.car2Cabin,
+    floorDoors: towerLift.floorDoors,
+    car2FloorDoors: towerLift.car2FloorDoors,
+    copHitTargets: towerLift.copHitTargets || [],
+    podiumDoorPairs: podiumLift.podiumDoorPairs,
+    sync(liftY, doorOpen, floorIndex, direction, time, podiumOpen = 0, podiumFloorY = 0.25, car2Override = null) {
+      towerLift.sync(
+        liftY,
+        doorOpen,
+        floorIndex,
+        direction,
+        time,
+        {
+          podiumDoorPairs: podiumLift.podiumDoorPairs,
+          podiumLed: podiumLift.podiumLed,
+          open: podiumOpen,
+          floorY: podiumFloorY,
+        },
+        car2Override,
+      );
+    },
+  };
+  // Initialize lift car on GF with sliding doors open so interior cabin is immediately inspectable
+  elevatorSystem.sync(0.25, 1.0, 0, 0, 0, 0, 0.25);
+
   _activeSpinFans = null;
   setActiveHotelRoyalPhysics(null);
   return {
@@ -3615,6 +3614,7 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
     towerIntG,
     spinFans,
     physics,
+    elevatorSystem,
     mats,
     setCutaway(enabled) {
       exteriorG.visible = !enabled;
