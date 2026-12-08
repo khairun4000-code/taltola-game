@@ -157,7 +157,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x18211e);
 scene.fog = new THREE.Fog(0xcfe0e6, 160, 480);
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.18, 1200);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.18, 1050);
 
 const TIME_ORDER = ['auto', 'daylight', 'golden', 'sunset', 'night'];
 let timeOfDayId = localStorage.getItem('taltola_time_of_day_v2') || 'auto';
@@ -192,7 +192,7 @@ function updateFxaaResolution() {
 function setupPostProcessing() {
   const initDpr = window.devicePixelRatio || 1;
   const initSamples = (renderer.capabilities.isWebGL2 && !isEarlySoftwareGpu)
-    ? (isDedicatedHardwareGpu ? 4 : (initDpr < 1.35 ? 2 : 0))
+    ? (isDedicatedHardwareGpu ? 2 : (initDpr < 1.35 ? 2 : 0))
     : 0;
   const initW = Math.max(1, window.innerWidth);
   const initH = Math.max(1, window.innerHeight);
@@ -3146,16 +3146,16 @@ function applyQuality(nextQuality) {
   // - Ultra 4K: true dedicated-GPU AAA showcase (crisp high-DPI 1.0x–1.08x, 2x Hardware MSAA HDR Bloom, 2560 soft C1 B-Spline shadows, 16x anisotropy & full clearcoat)
   const ratios = {
     low: Math.min(dpr, 1.0),
-    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.08)),
-    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.15)),
-    // Maximum GPU Ultra 4K clarity: 1.0..1.25x high-DPI + 4x Hardware MSAA + 3072 C1 B-Spline Shadows + 16x Anisotropy at 60+ FPS!
+    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.04)),
+    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.06)),
+    // Locked 60+ FPS on RTX laptops: crisp 1.0..1.08x + 2x Hardware MSAA + 2560 C1 B-Spline Shadows + 16x Anisotropy!
     ultra: softwareRendererDetected
       ? Math.max(1.0, Math.min(dpr, 1.0))
-      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), isDedicatedHardwareGpu ? 1.22 : 1.08)),
+      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.08)),
   };
   const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
-  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? (isDedicatedHardwareGpu ? 4096 : 3072) : 2048;
-  const highShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 2560 : 2048;
+  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 2560 : 2048;
+  const highShadowRes = 2048;
   const shadowSizes = { low: 1024, medium: 1536, high: highShadowRes, ultra: ultraShadowRes };
   const useShadows = shadowsOverride === 'on'
     ? true
@@ -3168,7 +3168,7 @@ function applyQuality(nextQuality) {
   renderer.toneMappingExposure = isUltra ? 1.07 : (isHigh ? 1.05 : 1.03);
   if (composer) {
     const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2)
-      ? (isDedicatedHardwareGpu ? 4 : (activeRatio < 1.35 ? 2 : 0))
+      ? (isDedicatedHardwareGpu ? 2 : (activeRatio < 1.35 ? 2 : 0))
       : 0;
     if (composer.renderTarget1 && composer.renderTarget1.samples !== wantSamples) {
       composer.renderTarget1.samples = wantSamples;
@@ -3199,9 +3199,9 @@ function applyQuality(nextQuality) {
 
   if (!inStudio) {
     const softFast = softwareRendererDetected && !urlForcedQuality && isLow;
-    scene.fog.near = softFast ? 180 : (isLow ? 220 : (quality === 'medium' ? 320 : (isUltra ? 480 : 380)));
-    scene.fog.far = softFast ? 420 : (isLow ? 480 : (quality === 'medium' ? 700 : (isUltra ? 1120 : 900)));
-    camera.far = softFast ? 460 : (isLow ? 520 : (quality === 'medium' ? 760 : (isUltra ? 1200 : 980)));
+    scene.fog.near = softFast ? 170 : (isLow ? 200 : (quality === 'medium' ? 280 : (isUltra ? 420 : 340)));
+    scene.fog.far = softFast ? 410 : (isLow ? 460 : (quality === 'medium' ? 640 : (isUltra ? 980 : 820)));
+    camera.far = softFast ? 450 : (isLow ? 500 : (quality === 'medium' ? 700 : (isUltra ? 1050 : 890)));
     camera.updateProjectionMatrix();
     environment?.setFogBounds?.(scene.fog.near, scene.fog.far);
   }

@@ -1633,7 +1633,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   }
 
   function setQualityMode(q = 'medium', softwareFast = false) {
-    const d = q === 'low' ? 250 : (q === 'medium' ? 350 : (q === 'high' ? 430 : 520));
+    const d = q === 'low' ? 340 : (q === 'medium' ? 440 : (q === 'high' ? 560 : 680));
     circuitHadisSlice.maxDistSq = d * d;
     circuitHouse.setQualityMode?.(q);
     circuitHouseMaidan.setQualityMode?.(q);

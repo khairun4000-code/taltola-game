@@ -3300,7 +3300,7 @@ export function buildSatrastaMoreDistrict(parent, m, _botanicalFoliage = null) {
   function setQualityMode(q = 'high', softwareFast = false) {
     currentQuality = q;
     currentSoftwareFast = Boolean(softwareFast);
-    const d = q === 'low' ? 275 : (q === 'medium' ? 320 : 375);
+    const d = q === 'low' ? 320 : (q === 'medium' ? 380 : 460);
     maxDistSq = d * d;
     const lowFast = q === 'low' || currentSoftwareFast;
 

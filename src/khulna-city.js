@@ -645,6 +645,49 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     }
   }
 
+  // Punch Mayur Canal opening under Gollamari Twin Arch Bridge (-1077.5, 290) so landMesh never buries the canal water!
+  {
+    const gmx = -1077.5;
+    const gmz = 290.0;
+    const gmRot = Math.atan2(-25.0, 130.0);
+    const gmCos = Math.cos(gmRot);
+    const gmSin = Math.sin(gmRot);
+    const gmHx = 46.2;
+    const gmHz = 12.1;
+    const gmLocalCorners = [
+      [-gmHx, -gmHz],
+      [gmHx, -gmHz],
+      [gmHx, gmHz],
+      [-gmHx, gmHz],
+    ];
+    const canalFlat = [];
+    const canalHole = new THREE.Path();
+    for (let i = 0; i < gmLocalCorners.length; i++) {
+      const [lx, lz] = gmLocalCorners[i];
+      const wx = gmx + lx * gmCos + lz * gmSin;
+      const wz = gmz - lx * gmSin + lz * gmCos;
+      canalFlat.push(wx, wz);
+      if (i === 0) canalHole.moveTo(wx, -wz);
+      else canalHole.lineTo(wx, -wz);
+    }
+    canalHole.closePath();
+    landShape.holes.push(canalHole);
+
+    const cShape = buildFlatPolygonShape(canalFlat);
+    if (cShape) {
+      const cBase = new THREE.ShapeGeometry(cShape);
+      cBase.rotateX(-Math.PI / 2);
+      const cGeo = subdivideWaterPolygonGeometry(cBase, canalFlat, 4.0, 4);
+      cBase.dispose();
+      const cm = new THREE.Mesh(cGeo, riverWaterMat);
+      cm.position.y = -1.48;
+      cm.receiveShadow = true;
+      cm.userData.waterMat = riverWaterMat;
+      waterMeshes.push(cm);
+      group.add(cm);
+    }
+  }
+
   const landGeo = new THREE.ShapeGeometry(landShape);
   landGeo.rotateX(-Math.PI / 2);
   const landMat = new THREE.MeshStandardMaterial({

@@ -444,7 +444,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       polygonOffsetUnits: polyFactor,
     });
     attachDerivedPBRMaps(mat, tex, { size: 512, strength: 2.1, roughBase: 0.86, normalScale: 0.68 });
-    applyAsphaltMicroDetailShader(mat, { mode: 'asphalt', bumpAmp: 0.14, cacheTag: `asph_${polyFactor}` });
+    applyAsphaltMicroDetailShader(mat, { mode: 'asphalt', bumpAmp: 0.14, cacheTag: 'asphalt' });
     applyRainWetSurfaceShader(mat, { darkScale: 0.52, puddleBias: 0.14, maxSpecularWet: 0.055, cacheTag: 'asphalt' });
     return mat;
   };

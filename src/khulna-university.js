@@ -662,11 +662,19 @@ export function buildKhulnaUniversityDistrict(parent, m = {}, botanicalFoliage =
     [-1198, 483.5, 6.2, 1.9], [-1256, 483.5, 6.4, 3.1],
     [-1258, 506.5, 6.2, 2.2], [-1246, 534.0, 5.8, 0.5],
   ];
+  let gateTriggered = false;
+  function ensureGateLoaded() {
+    if (gateTriggered) return;
+    gateTriggered = true;
+    loadArchitecturalGLB('./assets/ku_main_gate.glb', 'KU_Shaheed_Mir_Mugdho_Toron_GLB', [-1124.5, 0.0, 495.0], 0, 1.0, { shadowMin: 2.2 });
+  }
+  ensureGateLoaded();
+
   let glbsTriggered = false;
   function ensureGLBsLoaded() {
     if (glbsTriggered) return;
     glbsTriggered = true;
-    loadArchitecturalGLB('./assets/ku_main_gate.glb', 'KU_Shaheed_Mir_Mugdho_Toron_GLB', [-1124.5, 0.0, 495.0], 0, 1.0, { shadowMin: 2.2 });
+    ensureGateLoaded();
     loadArchitecturalGLB('./assets/ku_odommo_bangla.glb', 'KU_Odommo_Bangla_GLB', [-1180.0, 0.0, 495.0], 0, 1.0, { castAll: true });
     loadArchitecturalGLB('./assets/ku_white_hall.glb', 'KU_White_Residential_Hall_GLB', [-1314.0, 0.0, 444.0], 0, 1.0, { shadowMin: 3.2 });
     loadArchitecturalGLB('./assets/ku_white_mosque.glb', 'KU_White_Central_Mosque_GLB', [-1318.0, 0.0, 546.0], 0, 1.0, { shadowMin: 3.0 });
@@ -1697,7 +1705,7 @@ export function buildKhulnaUniversityDistrict(parent, m = {}, botanicalFoliage =
 
   mergeStaticMeshes(staticG);
 
-  const maxVisDistSq = 460 * 460;
+  const maxVisDistSq = 920 * 920;
 
   function resolveOBB(pos, radius, footY, b) {
     if (footY < b.minH || footY > b.maxH) return;

@@ -2516,9 +2516,9 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
   }
 
   const hajiSlice = makeSlice('KhulnaSlice_HajiMohsin', 0, 0, 195);
-  const rupshaSlice = makeSlice('KhulnaSlice_RupshaWaterfront', 1160, 320, 360);
-  const bridgeSlice = makeSlice('KhulnaSlice_KhanJahanAliBridge', 1430, 758, 920);
-  const villageSlice = makeSlice('KhulnaSlice_EastRupshaVillage', 1970, 758, 720);
+  const rupshaSlice = makeSlice('KhulnaSlice_RupshaWaterfront', 1160, 320, 780);
+  const bridgeSlice = makeSlice('KhulnaSlice_KhanJahanAliBridge', 1430, 758, 1500);
+  const villageSlice = makeSlice('KhulnaSlice_EastRupshaVillage', 1970, 758, 1150);
   const taltolaSlice = makeSlice('KhulnaSlice_TaltolaHouse', TALTOLA_HOUSE_OFFSET.x, TALTOLA_HOUSE_OFFSET.z, 255);
   const altapoleSlice = makeSlice('KhulnaSlice_AltapoleLane', 166, -408, 225);
   const circuitRoadsSlice = makeSlice('KhulnaSlice_CircuitStadiumRoads', -95, -735, 480);
@@ -2627,10 +2627,10 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
           addBox(bridgeSlice.staticG, [0.34, 0.86, 0.46], [xm, ym + 0.44, wallZ], bank.hazardBarrier, { rotZ: slopeZ });
         }
       }
-      // Support piers strictly underneath girder soffit (top = ym - 0.64, never poking through road asphalt!)
+      // Support piers welded solidly into girder soffit down to ground foundation (zero vertical gaps!)
       if (i % 3 === 1 && ym > 0.90) {
-        const pierH = Math.max(0.30, ym - 0.34);
-        const pierY = ym - 0.64 - pierH * 0.5;
+        const pierH = Math.max(0.45, ym - 0.12);
+        const pierY = ym - 0.36 - pierH * 0.5;
         for (const pzOff of [-Math.max(4.2, hw * 0.52), Math.max(4.2, hw * 0.52)]) {
           addBox(bridgeSlice.staticG, [1.85, pierH, 1.55], [xm, pierY, BRIDGE_Z + pzOff], m.concrete, { uvScale: 4.0 });
           addBox(bridgeSlice.staticG, [2.15, 0.45, 1.85], [xm, 0.22, BRIDGE_Z + pzOff], bank.dampPlinth);
