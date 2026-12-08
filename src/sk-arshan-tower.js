@@ -1734,9 +1734,13 @@ export function buildSkArshanTower(staticParent, dynamicParent, m, hm) {
         }
       }
 
-      // Ultra-fast per-floor occlusion culling: only draw the single floor interior the player is currently on!
+      // Keep lower glazed floors visible from Haji Mohsin Road in High/Ultra while culling hidden upper floors indoors
+      const distTowerSq = (playerPos.x + 11.5) ** 2 + (playerPos.z - 21.5) ** 2;
+      const streetGlazeVis = !isLow && !insideTower && distTowerSq < 105 * 105;
       for (const fl of floorInteriors) {
-        const shouldShowFloor = insideTower && Math.abs(footY - fl.y) <= 2.1;
+        const shouldShowFloor = insideTower
+          ? (Math.abs(footY - fl.y) <= 2.1)
+          : (streetGlazeVis && fl.y <= 13.5);
         if (fl.group.visible !== shouldShowFloor) {
           fl.group.visible = shouldShowFloor;
         }

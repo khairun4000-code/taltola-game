@@ -635,8 +635,8 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
   function refreshActiveChunks(px, pz, quality = 'high') {
     const cx = Math.floor(px / chunkSize);
     const cz = Math.floor(pz / chunkSize);
-    const rad = 1;
-    const maxR = (quality === 'low' || quality === 'medium') ? 195 : 240;
+    const rad = quality === 'ultra' ? 2 : 1;
+    const maxR = (quality === 'low' || quality === 'medium') ? 195 : (quality === 'ultra' ? 320 : 250);
     const key = `${cx},${cz},${maxR}`;
     if (key === lastChunkKey) return;
     lastChunkKey = key;

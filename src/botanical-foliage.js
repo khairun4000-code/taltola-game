@@ -204,7 +204,7 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
   function syncVisibility(playerPos = null) {
     if (playerPos) lastPlayerPos = playerPos;
     const isLow = qualityMode === 'low';
-    const visDist = isLow ? 195 : (qualityMode === 'medium' ? 245 : (qualityMode === 'high' ? 295 : 365));
+    const visDist = isLow ? 195 : (qualityMode === 'medium' ? 250 : (qualityMode === 'high' ? 320 : 425));
     const visDistSq = visDist * visDist;
     const trunkShadowDistSq = 56 * 56;
     const foliageShadowDistSq = 50 * 50;

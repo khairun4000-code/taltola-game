@@ -1340,15 +1340,16 @@ export function buildAltapoleHeadTower(parent, m) {
     // 6) Exterior & Per-floor Interior Visibility Culling (keeps 60-120 FPS!)
     const pFootY = playerPos ? (playerPos.y - 1.68) : 0;
     const distSq = playerPos ? ((playerPos.x - CX) ** 2 + (playerPos.z - CZ) ** 2) : 0;
-    const inTowerRange = !playerPos || distSq <= 170 * 170;
+    const inTowerRange = !playerPos || distSq <= (isLow ? 170 * 170 : 280 * 280);
     if (root.visible !== inTowerRange) root.visible = inTowerRange;
     if (!inTowerRange) return;
-    const nearInt = distSq < 54 * 54;
+    const nearInt = distSq < (isLow ? 54 * 54 : 118 * 118);
+    const streetVisSq = isLow ? (26 * 26) : (98 * 98);
     const curFl = nearestFloorIndex(pFootY);
     for (let k = 1; k <= 5; k++) {
       const grp = floorInteriorGroups[k];
       if (!grp) continue;
-      const want = nearInt && (Math.abs(curFl - k) <= 1 || distSq < 26 * 26);
+      const want = nearInt && (Math.abs(curFl - k) <= 1 || distSq < streetVisSq);
       if (grp.visible !== want) grp.visible = want;
     }
 

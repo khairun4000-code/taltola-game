@@ -247,8 +247,8 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
     const isMed = q === 'medium';
     const isUltra = q === 'ultra';
 
-    state.podiumIntDistSq = isLow ? (52 * 52) : (isMed ? (74 * 74) : (isUltra ? (125 * 125) : (95 * 95)));
-    state.towerIntDistSq = isLow ? (38 * 38) : (isMed ? (52 * 52) : (isUltra ? (85 * 85) : (64 * 64)));
+    state.podiumIntDistSq = isLow ? (56 * 56) : (isMed ? (84 * 84) : (isUltra ? (165 * 165) : (118 * 118)));
+    state.towerIntDistSq = isLow ? (38 * 38) : (isMed ? (56 * 56) : (isUltra ? (115 * 115) : (78 * 78)));
 
     const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
     const targetAniso = softwareFast

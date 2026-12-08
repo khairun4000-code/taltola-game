@@ -292,11 +292,17 @@ function setupPostProcessing() {
         vec3 lumaW = vec3(0.2126, 0.7152, 0.0722);
 
         float rawD = texture2D(tDepth, vUv).r;
-        float hasDepth = step(0.0005, rawD);
-        float linD = linearDepthMeters(rawD);
-        // Preserve volumetric sky dome & clouds (rawD ~ 1.0) AND everything inside 92m razor-sharp; smoothly defocus only far skyline (92m..320m)
-        float isSky = smoothstep(0.99986, 0.99999, rawD);
-        float farCoC = smoothstep(92.0, 320.0, linD) * (1.0 - isSky) * hasDepth * clamp(uUltra * 0.95, 0.25, 0.95);
+        // Neighborhood foreground depth dilation prevents depth-write-off glass/mullions/branches from leaking blurry background onto sharp foreground edges!
+        float dNearN = texture2D(tDepth, vUv + vec2(0.0, uTexel.y * 1.25)).r;
+        float dNearS = texture2D(tDepth, vUv - vec2(0.0, uTexel.y * 1.25)).r;
+        float dNearE = texture2D(tDepth, vUv + vec2(uTexel.x * 1.25, 0.0)).r;
+        float dNearW = texture2D(tDepth, vUv - vec2(uTexel.x * 1.25, 0.0)).r;
+        float stableD = min(rawD, min(min(dNearN, dNearS), min(dNearE, dNearW)));
+        float hasDepth = step(0.0005, stableD);
+        float linD = linearDepthMeters(stableD);
+        // Keep volumetric sky dome & clouds (rawD ~ 1.0) AND everything inside 140m 100% razor-sharp; gently defocus only true far horizon (140m..430m)
+        float isSky = smoothstep(0.99985, 0.99999, rawD);
+        float farCoC = smoothstep(140.0, 430.0, linD) * (1.0 - isSky) * hasDepth * clamp(uUltra * 0.95, 0.25, 0.95);
 
         vec3 cN = col;
         vec3 cS = col;
@@ -309,11 +315,11 @@ function setupPostProcessing() {
           cW = max(texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb, vec3(0.0));
         }
 
-        // 0A. True Multi-Ring 12-Tap Optical Horizon DoF Bokeh (smooth creamy far skyline with ZERO foreground/edge tearing!)
+        // 0A. Artifact-Free Sub-Texel-to-1.15px Continuous 12-Tap Optical Horizon Diffusion (ZERO mosaic dots, ZERO cutout halos, ZERO half-blurred streets!)
         vec3 dofCol = col;
         if (farCoC > 0.015) {
-          float radIn = mix(0.0, 0.90, farCoC);
-          float radOut = mix(0.0, 1.85, farCoC);
+          float radIn = mix(0.0, 0.55, farCoC);
+          float radOut = mix(0.0, 1.15, farCoC);
           vec2 stepIn = uTexel * radIn;
           vec2 stepOut = uTexel * radOut;
 
@@ -335,10 +341,10 @@ function setupPostProcessing() {
           float dU1 = texture2D(tDepth, u1).r;
           float dU2 = texture2D(tDepth, u2).r;
           float dU3 = texture2D(tDepth, u3).r;
-          float wu0 = smoothstep(74.0, 108.0, linearDepthMeters(dU0)) * (1.0 - smoothstep(0.99986, 0.99999, dU0)) * 0.95;
-          float wu1 = smoothstep(74.0, 108.0, linearDepthMeters(dU1)) * (1.0 - smoothstep(0.99986, 0.99999, dU1)) * 0.95;
-          float wu2 = smoothstep(74.0, 108.0, linearDepthMeters(dU2)) * (1.0 - smoothstep(0.99986, 0.99999, dU2)) * 0.95;
-          float wu3 = smoothstep(74.0, 108.0, linearDepthMeters(dU3)) * (1.0 - smoothstep(0.99986, 0.99999, dU3)) * 0.95;
+          float wu0 = smoothstep(115.0, 160.0, linearDepthMeters(dU0)) * (1.0 - smoothstep(0.99985, 0.99999, dU0)) * 0.95;
+          float wu1 = smoothstep(115.0, 160.0, linearDepthMeters(dU1)) * (1.0 - smoothstep(0.99985, 0.99999, dU1)) * 0.95;
+          float wu2 = smoothstep(115.0, 160.0, linearDepthMeters(dU2)) * (1.0 - smoothstep(0.99985, 0.99999, dU2)) * 0.95;
+          float wu3 = smoothstep(115.0, 160.0, linearDepthMeters(dU3)) * (1.0 - smoothstep(0.99985, 0.99999, dU3)) * 0.95;
 
           float r0 = texture2D(tDepth, k0).r;
           float r1 = texture2D(tDepth, k1).r;
@@ -349,16 +355,16 @@ function setupPostProcessing() {
           float r6 = texture2D(tDepth, k6).r;
           float r7 = texture2D(tDepth, k7).r;
 
-          float w0 = smoothstep(74.0, 108.0, linearDepthMeters(r0)) * (1.0 - smoothstep(0.99986, 0.99999, r0)) * 0.65;
-          float w1 = smoothstep(74.0, 108.0, linearDepthMeters(r1)) * (1.0 - smoothstep(0.99986, 0.99999, r1)) * 0.65;
-          float w2 = smoothstep(74.0, 108.0, linearDepthMeters(r2)) * (1.0 - smoothstep(0.99986, 0.99999, r2)) * 0.65;
-          float w3 = smoothstep(74.0, 108.0, linearDepthMeters(r3)) * (1.0 - smoothstep(0.99986, 0.99999, r3)) * 0.65;
-          float w4 = smoothstep(74.0, 108.0, linearDepthMeters(r4)) * (1.0 - smoothstep(0.99986, 0.99999, r4)) * 0.65;
-          float w5 = smoothstep(74.0, 108.0, linearDepthMeters(r5)) * (1.0 - smoothstep(0.99986, 0.99999, r5)) * 0.65;
-          float w6 = smoothstep(74.0, 108.0, linearDepthMeters(r6)) * (1.0 - smoothstep(0.99986, 0.99999, r6)) * 0.65;
-          float w7 = smoothstep(74.0, 108.0, linearDepthMeters(r7)) * (1.0 - smoothstep(0.99986, 0.99999, r7)) * 0.65;
+          float w0 = smoothstep(115.0, 160.0, linearDepthMeters(r0)) * (1.0 - smoothstep(0.99985, 0.99999, r0)) * 0.65;
+          float w1 = smoothstep(115.0, 160.0, linearDepthMeters(r1)) * (1.0 - smoothstep(0.99985, 0.99999, r1)) * 0.65;
+          float w2 = smoothstep(115.0, 160.0, linearDepthMeters(r2)) * (1.0 - smoothstep(0.99985, 0.99999, r2)) * 0.65;
+          float w3 = smoothstep(115.0, 160.0, linearDepthMeters(r3)) * (1.0 - smoothstep(0.99985, 0.99999, r3)) * 0.65;
+          float w4 = smoothstep(115.0, 160.0, linearDepthMeters(r4)) * (1.0 - smoothstep(0.99985, 0.99999, r4)) * 0.65;
+          float w5 = smoothstep(115.0, 160.0, linearDepthMeters(r5)) * (1.0 - smoothstep(0.99985, 0.99999, r5)) * 0.65;
+          float w6 = smoothstep(115.0, 160.0, linearDepthMeters(r6)) * (1.0 - smoothstep(0.99985, 0.99999, r6)) * 0.65;
+          float w7 = smoothstep(115.0, 160.0, linearDepthMeters(r7)) * (1.0 - smoothstep(0.99985, 0.99999, r7)) * 0.65;
 
-          vec3 dofAccum = col * 1.10
+          vec3 dofAccum = col * 1.15
             + max(texture2D(tDiffuse, u0).rgb, vec3(0.0)) * wu0
             + max(texture2D(tDiffuse, u1).rgb, vec3(0.0)) * wu1
             + max(texture2D(tDiffuse, u2).rgb, vec3(0.0)) * wu2
@@ -371,7 +377,7 @@ function setupPostProcessing() {
             + max(texture2D(tDiffuse, k5).rgb, vec3(0.0)) * w5
             + max(texture2D(tDiffuse, k6).rgb, vec3(0.0)) * w6
             + max(texture2D(tDiffuse, k7).rgb, vec3(0.0)) * w7;
-          float wSum = 1.10 + wu0 + wu1 + wu2 + wu3 + w0 + w1 + w2 + w3 + w4 + w5 + w6 + w7;
+          float wSum = 1.15 + wu0 + wu1 + wu2 + wu3 + w0 + w1 + w2 + w3 + w4 + w5 + w6 + w7;
           dofCol = dofAccum / max(wSum, 1.0);
         }
 
@@ -381,18 +387,20 @@ function setupPostProcessing() {
         float eL = dot(cE, lumaW);
         float wL = dot(cW, lumaW);
 
-        // 0B. Gentle Contrast-Adaptive Clarity (crisp near/midground detail, excluded on sky & far blurred horizon)
+        // 0B. Gentle Contrast-Adaptive Clarity (crisp near/midground 4K detail, excluded on sky & far horizon)
         float minL = min(lum, min(min(nL, sL), min(eL, wL)));
         float maxL = max(lum, max(max(nL, sL), max(eL, wL)));
         float casAmp = sqrt(clamp(min(minL, 2.0 - min(maxL, 2.0)) / max(maxL, 1e-4), 0.0, 1.0));
         float casWeight = -mix(0.045, 0.068, uUltra) * casAmp * (1.0 - farCoC * 0.95) * (1.0 - isSky);
         vec3 casOut = (col + (cN + cS + cE + cW) * casWeight) / max(1.0 + 4.0 * casWeight, 0.25);
-        col = mix(max(vec3(0.0), casOut), dofCol, farCoC * 0.88);
+        col = mix(max(vec3(0.0), casOut), dofCol, farCoC * 0.85);
         lum = dot(col, lumaW);
 
-        // 0C. GTA-V / UE5 Atmospheric Aerial Depth Perspective Haze (luminous depth separation across distant skyline)
-        float aerial = smoothstep(105.0, 390.0, linD) * (1.0 - isSky) * hasDepth * 0.16 * (1.0 - uNight * 0.50) * uUltra;
-        col = mix(col, max(uFogTint, vec3(0.04)), aerial);
+        // 0C. Unreal Engine 5 / GTA VI Dual-Scattering Aerial Perspective (luminous golden-blue air haze across far skyline)
+        float aerial = smoothstep(125.0, 450.0, linD) * (1.0 - isSky) * hasDepth * mix(0.09, 0.21, uUltra) * (1.0 - uNight * 0.52);
+        vec3 baseAir = max(uFogTint, vec3(0.04));
+        vec3 airScatter = mix(baseAir, baseAir * 0.88 + uSunTint * 0.16, 0.34 * (1.0 - uNight));
+        col = mix(col, airScatter, aerial);
         lum = dot(col, lumaW);
 
         // 1. Subtle Screen-Space Micro-Cavity Contact Grounding (silky natural crevice relief, zero grainy halos)
@@ -3190,10 +3198,10 @@ function applyQuality(nextQuality) {
     low: Math.min(dpr, 1.0),
     medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.04)),
     high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.06)),
-    // Locked 60+ FPS on RTX laptops: native crisp resolution (1.0..1.12x) + 2x MSAA + 3072 Shadow Map + 16x Anisotropy!
+    // Locked 60+ FPS on RTX laptops: native crisp resolution (1.0..1.15x) + 2x MSAA + 3072 Shadow Map + 16x Anisotropy!
     ultra: softwareRendererDetected
       ? Math.max(1.0, Math.min(dpr, 1.0))
-      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.12)),
+      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.15)),
   };
   const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
   const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? (isDedicatedHardwareGpu ? 3072 : 2560) : 2048;
@@ -3240,9 +3248,9 @@ function applyQuality(nextQuality) {
 
   if (!inStudio) {
     const softFast = softwareRendererDetected && !urlForcedQuality && isLow;
-    scene.fog.near = softFast ? 135 : (isLow ? 145 : (quality === 'medium' ? 185 : (isUltra ? 245 : 210)));
-    scene.fog.far = softFast ? 330 : (isLow ? 340 : (quality === 'medium' ? 430 : (isUltra ? 560 : 490)));
-    camera.far = softFast ? 375 : (isLow ? 390 : (quality === 'medium' ? 470 : (isUltra ? 620 : 540)));
+    scene.fog.near = softFast ? 135 : (isLow ? 145 : (quality === 'medium' ? 185 : (isUltra ? 285 : 225)));
+    scene.fog.far = softFast ? 330 : (isLow ? 340 : (quality === 'medium' ? 430 : (isUltra ? 620 : 510)));
+    camera.far = softFast ? 375 : (isLow ? 390 : (quality === 'medium' ? 470 : (isUltra ? 680 : 560)));
     camera.updateProjectionMatrix();
     environment?.setFogBounds?.(scene.fog.near, scene.fog.far);
   }
@@ -5977,8 +5985,10 @@ function syncSceneVisibility(force = false) {
   lastVisSyncZ = playerPos.z;
   const isLow = quality === 'low';
   const fyNow = playerPos.y - EYE_HEIGHT;
+  const isUltraVis = quality === 'ultra';
+  const isHighVis = quality === 'high';
   const distHouseSq = (playerPos.x - TALTOLA_HOUSE_OFFSET.x) ** 2 + (playerPos.z - TALTOLA_HOUSE_OFFSET.z) ** 2;
-  const nearTaltolaVis = distHouseSq < 215 * 215;
+  const nearTaltolaVis = distHouseSq < (isUltraVis ? 380 * 380 : (isHighVis ? 285 * 285 : 215 * 215));
   const deepInTowerUpper = fyNow >= 3.2 && playerPos.x < -5.8 && playerPos.z > 14.7;
   if (house?.group) {
     const wantHouse = nearTaltolaVis && !deepInTowerUpper;
@@ -5987,13 +5997,13 @@ function syncSceneVisibility(force = false) {
   const distHajiSq = playerPos.x * playerPos.x + playerPos.z * playerPos.z;
   const deepInTowerRoom = fyNow >= 3.2 && fyNow < 29.8 && playerPos.x < -7.0 && playerPos.z > 15.0;
   if (environment?.tower?.districtGroup) {
-    const wantHajiDistrict = distHajiSq < 215 * 215;
+    const wantHajiDistrict = distHajiSq < (isUltraVis ? 380 * 380 : (isHighVis ? 285 * 285 : 215 * 215));
     if (environment.tower.districtGroup.visible !== wantHajiDistrict) {
       environment.tower.districtGroup.visible = wantHajiDistrict;
     }
   }
   if (environment?.detailsGroup) {
-    const wantDetails = distHajiSq < 195 * 195 && !deepInTowerRoom;
+    const wantDetails = distHajiSq < (isUltraVis ? 340 * 340 : (isHighVis ? 260 * 260 : 195 * 195)) && !deepInTowerRoom;
     if (environment.detailsGroup.visible !== wantDetails) {
       environment.detailsGroup.visible = wantDetails;
     }
@@ -6009,20 +6019,21 @@ function syncSceneVisibility(force = false) {
     environment.tower.exteriorStaticGroup.visible = !inWindowlessTower;
   }
   if (environment?.roadBaseGroup) {
-    const wantRoadBase = distHajiSq < 195 * 195 && !inWindowlessTower;
+    const wantRoadBase = distHajiSq < (isUltraVis ? 340 * 340 : (isHighVis ? 260 * 260 : 195 * 195)) && !inWindowlessTower;
     if (environment.roadBaseGroup.visible !== wantRoadBase) {
       environment.roadBaseGroup.visible = wantRoadBase;
     }
   }
   if (environment?.farGroup) {
-    const wantFar = !inWindowlessTower && distHajiSq < 240 * 240;
+    const wantFar = !inWindowlessTower && distHajiSq < (isUltraVis ? 440 * 440 : (isHighVis ? 320 * 320 : 240 * 240));
     if (environment.farGroup.visible !== wantFar) {
       environment.farGroup.visible = wantFar;
     }
   }
-  const parkedCarVisSq = (quality === 'ultra' ? 185 : 145) ** 2;
-  const realShadowSq = (quality === 'ultra' ? 29 : (quality === 'high' ? 26 : (quality === 'medium' ? 20 : 12))) ** 2;
-  const proxyShadowSq = (quality === 'ultra' ? 46 : (quality === 'high' ? 40 : 28)) ** 2;
+  const parkedCarVisSq = (isUltraVis ? 265 : (isHighVis ? 195 : 145)) ** 2;
+  const cabinVisSq = (isUltraVis ? 95 : (isHighVis ? 60 : 38)) ** 2;
+  const realShadowSq = (isUltraVis ? 29 : (isHighVis ? 26 : (quality === 'medium' ? 20 : 12))) ** 2;
+  const proxyShadowSq = (isUltraVis ? 46 : (isHighVis ? 40 : 28)) ** 2;
   for (let i = 0; i < cars.length; i++) {
     const c = cars[i];
     if (!c) continue;
@@ -6031,9 +6042,9 @@ function syncSceneVisibility(force = false) {
     const dz = cPos.z - playerPos.z;
     const dSq = dx * dx + dz * dz;
     const isCheatSpawn = cheatSpawnedCars.includes(c);
-    const visLimitSq = isCheatSpawn ? ((quality === 'low' ? 200 : 320) ** 2) : parkedCarVisSq;
+    const visLimitSq = isCheatSpawn ? ((quality === 'low' ? 200 : 360) ** 2) : parkedCarVisSq;
     const wantVis = Boolean(c.state.driving) || c === garageShopCar || dSq < visLimitSq;
-    const wantCabinVis = Boolean(c.state.driving) || c === garageShopCar || dSq < (38 * 38);
+    const wantCabinVis = Boolean(c.state.driving) || c === garageShopCar || dSq < cabinVisSq;
     let shadowMode = false;
     if (c.state.driving || c === garageShopCar || dSq < realShadowSq) {
       shadowMode = 'real';

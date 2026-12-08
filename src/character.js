@@ -744,8 +744,8 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       contactShadowMesh.material.opacity = currentQuality === 'low' ? 0.56 : 0.25;
     }
     for (const entry of meshEntries) {
-      entry.mesh.castShadow = !entry.skipShadowCast;
-      entry.mesh.receiveShadow = true;
+      entry.mesh.castShadow = currentQuality !== 'low' && !entry.skipShadowCast;
+      entry.mesh.receiveShadow = !entry.noReceiveShadow;
       entry.mesh.material = entry.pbrMat;
     }
   }
@@ -864,13 +864,13 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       }
       if (isHeadMat) {
         if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.22;
-        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.24;
-        if ('roughness' in srcMat) srcMat.roughness = Math.max(0.58, srcMat.roughness ?? 0.68);
+        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.22;
+        if ('roughness' in srcMat) srcMat.roughness = Math.max(0.56, srcMat.roughness ?? 0.66);
         if (!srcMat.userData._heroHairPatched) {
           srcMat.userData._heroHairPatched = true;
           const prevCompile = srcMat.onBeforeCompile;
           const prevKey = srcMat.customProgramCacheKey?.() || '';
-          srcMat.customProgramCacheKey = () => `${prevKey}_herohair_v2`;
+          srcMat.customProgramCacheKey = () => `${prevKey}_heroHeadMeta_v3`;
           srcMat.onBeforeCompile = (shader, rendererRef) => {
             if (prevCompile) prevCompile(shader, rendererRef);
             shader.fragmentShader = shader.fragmentShader
@@ -878,27 +878,33 @@ export function createPlayerCharacter(scene, manager, options = {}) {
                 '#include <color_fragment>',
                 `#include <color_fragment>
                 float _hdLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-                float _hairMask = 1.0 - smoothstep(0.032, 0.088, _hdLuma);
-                diffuseColor.rgb *= mix(1.0, 0.90, _hairMask);`
+                float _hairMask = 1.0 - smoothstep(0.030, 0.082, _hdLuma);
+                diffuseColor.rgb *= mix(1.0, 0.92, _hairMask);`
               )
               .replace(
                 '#include <roughnessmap_fragment>',
                 `#include <roughnessmap_fragment>
-                // Matte dark hair + natural subtle skin smoothness without grey sky glare or crevice cracks
-                roughnessFactor = mix(clamp(roughnessFactor, 0.44, 0.72), max(roughnessFactor, 0.86), _hairMask);`
+                // MetaHuman dual-zone roughness: hydrated natural satin skin + rich matte black hair (zero grey sky washout or dry cracks!)
+                roughnessFactor = mix(clamp(roughnessFactor, 0.45, 0.68), max(roughnessFactor, 0.86), _hairMask);`
+              )
+              .replace(
+                '#include <emissivemap_fragment>',
+                `#include <emissivemap_fragment>
+                // Subtle warm dermal Subsurface Scattering (SSS) bounce keeps shaded facial contours lifelike & crack-free
+                totalEmissiveRadiance += diffuseColor.rgb * vec3(0.036, 0.014, 0.008) * (1.0 - _hairMask);`
               );
           };
         }
       }
       if ((isAlphaDetail || isEyeBall || isInnerMouth || isTeeth || isTongue) && 'envMapIntensity' in srcMat) {
-        srcMat.envMapIntensity = isInnerMouth ? 0.14 : isTongue ? 0.22 : isTeeth ? 0.30 : isEyeBall ? 0.92 : 0.18;
+        srcMat.envMapIntensity = isInnerMouth ? 0.14 : isTongue ? 0.22 : isTeeth ? 0.30 : isEyeBall ? 1.15 : 0.18;
       }
       if (isAlphaDetail) {
         if ('roughness' in srcMat) srcMat.roughness = Math.max(0.84, srcMat.roughness ?? 0.86);
         if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.20;
       }
       if (isEyeBall && typeof srcMat.roughness === 'number') {
-        srcMat.roughness = 0.12;
+        srcMat.roughness = 0.08;
       }
       if ((isTeeth || isTongue) && typeof srcMat.roughness === 'number') {
         srcMat.roughness = isTeeth ? 0.34 : 0.42;
@@ -907,8 +913,8 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         if (isKurtaBodyMat) {
           srcMat.normalScale.set(isPoliceAlt ? 0.72 : 0.44, isPoliceAlt ? 0.72 : 0.44);
         } else if (isHeadMat) {
-          // Match GLB's gentle 0.5 normalScale closely so face pores look silky without exaggerating UV seams or skin cracks
-          srcMat.normalScale.set(0.42, 0.42);
+          // Gentle 0.30 normalScale keeps silky skin pores & brow detail while eliminating WebP normal-map seam cracks!
+          srcMat.normalScale.set(0.30, 0.30);
         } else {
           srcMat.normalScale.set(0.75, 0.75);
         }
@@ -924,12 +930,29 @@ export function createPlayerCharacter(scene, manager, options = {}) {
 
       meshEntries.push({
         mesh: obj,
-        skipShadowCast: isFacialHair || isEyelash || isEyeBall || isInnerMouth || isTeeth || isTongue,
+        // Head mesh uses an inner skull shadow-caster proxy so outer face skin & hair NEVER self-shadow texel cracks onto themselves!
+        skipShadowCast: isHeadMat || isFacialHair || isEyelash || isEyeBall || isInnerMouth || isTeeth || isTongue,
         pbrMat: srcMat,
       });
     });
 
     headBone = findBoneBySuffix(model, 'Head');
+    if (headBone) {
+      const skullShadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+      const skullShadowProxy = new THREE.Mesh(new THREE.SphereGeometry(0.078, 16, 12), skullShadowMat);
+      skullShadowProxy.name = 'InnerSkullShadowProxy';
+      skullShadowProxy.position.set(0, 0.088, 0.005);
+      skullShadowProxy.castShadow = true;
+      skullShadowProxy.receiveShadow = false;
+      skullShadowProxy.frustumCulled = false;
+      headBone.add(skullShadowProxy);
+      meshEntries.push({
+        mesh: skullShadowProxy,
+        skipShadowCast: false,
+        noReceiveShadow: true,
+        pbrMat: skullShadowMat,
+      });
+    }
     neckBone = findBoneBySuffix(model, 'Neck');
     jawBone = findBoneBySuffix(model, 'Jaw');
     lLidTop = findBoneBySuffix(model, 'LeftOrbicularisTop');

@@ -1670,7 +1670,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     const isLow = q === 'low';
     const isMed = q === 'medium';
     const isUltra = q === 'ultra';
-    state.intDistSq = isLow ? (56 * 56) : (isMed ? (76 * 76) : (isUltra ? (120 * 120) : (96 * 96)));
+    state.intDistSq = isLow ? (58 * 58) : (isMed ? (84 * 84) : (isUltra ? (165 * 165) : (118 * 118)));
 
     const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
     const targetAniso = softwareFast

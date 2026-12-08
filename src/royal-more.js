@@ -6403,7 +6403,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
       const isLow = q === 'low';
       const isMed = q === 'medium';
       const isUltra = q === 'ultra';
-      const dist = isLow ? 235 : (isMed ? 280 : (isUltra ? 350 : 300));
+      const dist = isLow ? 235 : (isMed ? 285 : (isUltra ? 385 : 315));
       maxDistSq = dist * dist;
       const castShad = !isLow && !softwareFast;
       const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
