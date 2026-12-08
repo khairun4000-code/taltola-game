@@ -157,7 +157,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x18211e);
 scene.fog = new THREE.Fog(0xcfe0e6, 160, 480);
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.18, 620);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.18, 1200);
 
 const TIME_ORDER = ['auto', 'daylight', 'golden', 'sunset', 'night'];
 let timeOfDayId = localStorage.getItem('taltola_time_of_day_v2') || 'auto';
@@ -192,7 +192,7 @@ function updateFxaaResolution() {
 function setupPostProcessing() {
   const initDpr = window.devicePixelRatio || 1;
   const initSamples = (renderer.capabilities.isWebGL2 && !isEarlySoftwareGpu)
-    ? (isDedicatedHardwareGpu ? 2 : (initDpr < 1.35 ? 2 : 0))
+    ? (isDedicatedHardwareGpu ? 4 : (initDpr < 1.35 ? 2 : 0))
     : 0;
   const initW = Math.max(1, window.innerWidth);
   const initH = Math.max(1, window.innerHeight);
@@ -300,26 +300,15 @@ function setupPostProcessing() {
         float stableD = min(rawD, min(min(dNearN, dNearS), min(dNearE, dNearW)));
         float hasDepth = step(0.0005, stableD);
         float linD = linearDepthMeters(stableD);
-        // Keep volumetric sky dome & clouds (rawD ~ 1.0) AND everything inside 140m 100% razor-sharp; gently defocus only true far horizon (140m..430m)
+        // Keep volumetric sky dome & clouds (rawD ~ 1.0) AND all bridges/buildings inside 260m 100% razor-sharp; gently defocus only true far horizon (260m..760m)
         float isSky = smoothstep(0.99985, 0.99999, rawD);
-        float farCoC = smoothstep(140.0, 430.0, linD) * (1.0 - isSky) * hasDepth * clamp(uUltra * 0.95, 0.25, 0.95);
+        float farCoC = smoothstep(260.0, 760.0, linD) * (1.0 - isSky) * hasDepth * clamp(uUltra * 0.90, 0.20, 0.90);
 
-        vec3 cN = col;
-        vec3 cS = col;
-        vec3 cE = col;
-        vec3 cW = col;
-        if (isSky < 0.99 && farCoC < 0.85) {
-          cN = max(texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb, vec3(0.0));
-          cS = max(texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb, vec3(0.0));
-          cE = max(texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb, vec3(0.0));
-          cW = max(texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb, vec3(0.0));
-        }
-
-        // 0A. Artifact-Free Sub-Texel-to-1.20px Continuous 8-Tap Staggered Optical Horizon Diffusion (fast 60+ FPS, ZERO mosaic dots or halos!)
+        // 0A. Artifact-Free Sub-Texel-to-1.15px Continuous 8-Tap Staggered Optical Horizon Diffusion (fast 60+ FPS, ZERO mosaic dots or halos!)
         vec3 dofCol = col;
         if (farCoC > 0.018) {
-          float radIn = mix(0.0, 0.65, farCoC);
-          float radOut = mix(0.0, 1.20, farCoC);
+          float radIn = mix(0.0, 0.60, farCoC);
+          float radOut = mix(0.0, 1.15, farCoC);
           vec2 stepIn = uTexel * radIn;
           vec2 stepOut = uTexel * radOut;
 
@@ -337,19 +326,19 @@ function setupPostProcessing() {
           float dU1 = texture2D(tDepth, u1).r;
           float dU2 = texture2D(tDepth, u2).r;
           float dU3 = texture2D(tDepth, u3).r;
-          float wu0 = smoothstep(115.0, 160.0, linearDepthMeters(dU0)) * (1.0 - smoothstep(0.99985, 0.99999, dU0)) * 0.95;
-          float wu1 = smoothstep(115.0, 160.0, linearDepthMeters(dU1)) * (1.0 - smoothstep(0.99985, 0.99999, dU1)) * 0.95;
-          float wu2 = smoothstep(115.0, 160.0, linearDepthMeters(dU2)) * (1.0 - smoothstep(0.99985, 0.99999, dU2)) * 0.95;
-          float wu3 = smoothstep(115.0, 160.0, linearDepthMeters(dU3)) * (1.0 - smoothstep(0.99985, 0.99999, dU3)) * 0.95;
+          float wu0 = smoothstep(220.0, 300.0, linearDepthMeters(dU0)) * (1.0 - smoothstep(0.99985, 0.99999, dU0)) * 0.95;
+          float wu1 = smoothstep(220.0, 300.0, linearDepthMeters(dU1)) * (1.0 - smoothstep(0.99985, 0.99999, dU1)) * 0.95;
+          float wu2 = smoothstep(220.0, 300.0, linearDepthMeters(dU2)) * (1.0 - smoothstep(0.99985, 0.99999, dU2)) * 0.95;
+          float wu3 = smoothstep(220.0, 300.0, linearDepthMeters(dU3)) * (1.0 - smoothstep(0.99985, 0.99999, dU3)) * 0.95;
 
           float r0 = texture2D(tDepth, k0).r;
           float r1 = texture2D(tDepth, k1).r;
           float r2 = texture2D(tDepth, k2).r;
           float r3 = texture2D(tDepth, k3).r;
-          float w0 = smoothstep(115.0, 160.0, linearDepthMeters(r0)) * (1.0 - smoothstep(0.99985, 0.99999, r0)) * 0.72;
-          float w1 = smoothstep(115.0, 160.0, linearDepthMeters(r1)) * (1.0 - smoothstep(0.99985, 0.99999, r1)) * 0.72;
-          float w2 = smoothstep(115.0, 160.0, linearDepthMeters(r2)) * (1.0 - smoothstep(0.99985, 0.99999, r2)) * 0.72;
-          float w3 = smoothstep(115.0, 160.0, linearDepthMeters(r3)) * (1.0 - smoothstep(0.99985, 0.99999, r3)) * 0.72;
+          float w0 = smoothstep(220.0, 300.0, linearDepthMeters(r0)) * (1.0 - smoothstep(0.99985, 0.99999, r0)) * 0.72;
+          float w1 = smoothstep(220.0, 300.0, linearDepthMeters(r1)) * (1.0 - smoothstep(0.99985, 0.99999, r1)) * 0.72;
+          float w2 = smoothstep(220.0, 300.0, linearDepthMeters(r2)) * (1.0 - smoothstep(0.99985, 0.99999, r2)) * 0.72;
+          float w3 = smoothstep(220.0, 300.0, linearDepthMeters(r3)) * (1.0 - smoothstep(0.99985, 0.99999, r3)) * 0.72;
 
           vec3 dofAccum = col * 1.15
             + max(texture2D(tDiffuse, u0).rgb, vec3(0.0)) * wu0
@@ -364,32 +353,15 @@ function setupPostProcessing() {
           dofCol = dofAccum / max(wSum, 1.0);
         }
 
+        // Smooth blend toward distant optical diffusion (zero aggressive screen-space CAS/cavity moiré flickering when walking!)
+        col = mix(col, dofCol, farCoC * 0.85);
         float lum = dot(col, lumaW);
-        float nL = dot(cN, lumaW);
-        float sL = dot(cS, lumaW);
-        float eL = dot(cE, lumaW);
-        float wL = dot(cW, lumaW);
-
-        // 0B. Gentle Contrast-Adaptive Clarity (crisp near/midground 4K detail, excluded on sky & far horizon)
-        float minL = min(lum, min(min(nL, sL), min(eL, wL)));
-        float maxL = max(lum, max(max(nL, sL), max(eL, wL)));
-        float casAmp = sqrt(clamp(min(minL, 2.0 - min(maxL, 2.0)) / max(maxL, 1e-4), 0.0, 1.0));
-        float casWeight = -mix(0.045, 0.068, uUltra) * casAmp * (1.0 - farCoC * 0.95) * (1.0 - isSky);
-        vec3 casOut = (col + (cN + cS + cE + cW) * casWeight) / max(1.0 + 4.0 * casWeight, 0.25);
-        col = mix(max(vec3(0.0), casOut), dofCol, farCoC * 0.85);
-        lum = dot(col, lumaW);
 
         // 0C. Unreal Engine 5 / GTA VI Dual-Scattering Aerial Perspective (luminous golden-blue air haze across far skyline)
-        float aerial = smoothstep(125.0, 450.0, linD) * (1.0 - isSky) * hasDepth * mix(0.09, 0.21, uUltra) * (1.0 - uNight * 0.52);
+        float aerial = smoothstep(220.0, 780.0, linD) * (1.0 - isSky) * hasDepth * mix(0.08, 0.18, uUltra) * (1.0 - uNight * 0.52);
         vec3 baseAir = max(uFogTint, vec3(0.04));
         vec3 airScatter = mix(baseAir, baseAir * 0.88 + uSunTint * 0.16, 0.34 * (1.0 - uNight));
         col = mix(col, airScatter, aerial);
-        lum = dot(col, lumaW);
-
-        // 1. Subtle Screen-Space Micro-Cavity Contact Grounding (silky natural crevice relief, zero grainy halos)
-        float avgNeigh = 0.25 * (nL + sL + eL + wL);
-        float cavity = clamp((avgNeigh - lum) * 1.05, 0.0, 0.065) * (1.0 - smoothstep(0.55, 1.10, lum)) * (1.0 - farCoC * 0.85) * (1.0 - isSky);
-        col *= (1.0 - cavity * mix(0.16, 0.26, uUltra));
         lum = dot(col, lumaW);
 
         // 2. Photographic Filmic Contrast + Natural Highlight Shoulder (eliminates cartoon crush!)
@@ -3083,30 +3055,26 @@ function setUltraFastPerf(enabled) {
   }
 }
 
-let smoothShadowLeadX = 0;
-let smoothShadowLeadZ = 0;
 function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynamic = false) {
   if (!sun || inStudio) return;
-  const radius = quality === 'ultra' ? 23 : (quality === 'high' ? 24 : (quality === 'medium' ? 21 : 18));
+  const radius = quality === 'ultra' ? 18 : (quality === 'high' ? 21 : (quality === 'medium' ? 21 : 18));
   const mapSize = sun.shadow.mapSize.x || 2048;
   const texel = (radius * 2) / mapSize;
 
-  // Smoothly biased frustum center ahead of camera look direction for crisp shadows everywhere without turn-pan jumping
+  // Deterministic forward bias snapped strictly to light-space texels (eliminates shadow crawling/flickering when walking!)
   let wantLX = 0;
   let wantLZ = 0;
   if (!garageShopOpen) {
     camera.getWorldDirection(_shadowCamDir);
     const hLen = Math.hypot(_shadowCamDir.x, _shadowCamDir.z);
     if (hLen > 0.05) {
-      const fwdLead = radius * 0.25;
+      const fwdLead = radius * 0.26;
       wantLX = (_shadowCamDir.x / hLen) * fwdLead;
       wantLZ = (_shadowCamDir.z / hLen) * fwdLead;
     }
   }
-  smoothShadowLeadX += (wantLX - smoothShadowLeadX) * 0.14;
-  smoothShadowLeadZ += (wantLZ - smoothShadowLeadZ) * 0.14;
-  const targetX = focusPos.x + smoothShadowLeadX;
-  const targetZ = focusPos.z + smoothShadowLeadZ;
+  const targetX = focusPos.x + wantLX;
+  const targetZ = focusPos.z + wantLZ;
 
   // Exact light-space orthogonal texel snapping using clamped sun offset so shadows NEVER shimmer, crawl, or drift!
   const preset = skySystem?.getActivePreset?.() || TIME_OF_DAY_PRESETS.golden;
@@ -3137,9 +3105,8 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
   const isMovingNow = isActivelyDriving || isWalkingMove || forceDynamic;
 
   const anchorMoved = Math.abs(snapX - lastSunAnchorX) > 1e-4 || Math.abs(snapZ - lastSunAnchorZ) > 1e-4;
-  // Update shadows smoothly at 60Hz+ (15ms) while moving, and 42ms while idle so wind-swaying tree shadows look fluid at 60+ FPS!
   const shadowCadenceMs = isMovingNow
-    ? (softwareRendererDetected ? 24 : 15)
+    ? (softwareRendererDetected ? 24 : 0)
     : (quality === 'low' ? 99999 : (quality === 'ultra' ? (softwareRendererDetected ? 55 : 42) : (quality === 'high' ? 52 : 130)));
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
 
@@ -3179,16 +3146,17 @@ function applyQuality(nextQuality) {
   // - Ultra 4K: true dedicated-GPU AAA showcase (crisp high-DPI 1.0x–1.08x, 2x Hardware MSAA HDR Bloom, 2560 soft C1 B-Spline shadows, 16x anisotropy & full clearcoat)
   const ratios = {
     low: Math.min(dpr, 1.0),
-    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.04)),
-    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.06)),
-    // Locked 60+ FPS on RTX laptops: native crisp resolution (1.0..1.06x) + 2x MSAA + 2560 C1 B-Spline Shadows + 16x Anisotropy!
+    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.08)),
+    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.15)),
+    // Maximum GPU Ultra 4K clarity: 1.0..1.25x high-DPI + 4x Hardware MSAA + 3072 C1 B-Spline Shadows + 16x Anisotropy at 60+ FPS!
     ultra: softwareRendererDetected
       ? Math.max(1.0, Math.min(dpr, 1.0))
-      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.06)),
+      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), isDedicatedHardwareGpu ? 1.22 : 1.08)),
   };
   const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
-  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 2560 : 2048;
-  const shadowSizes = { low: 1024, medium: 1536, high: 2048, ultra: ultraShadowRes };
+  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? (isDedicatedHardwareGpu ? 4096 : 3072) : 2048;
+  const highShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 2560 : 2048;
+  const shadowSizes = { low: 1024, medium: 1536, high: highShadowRes, ultra: ultraShadowRes };
   const useShadows = shadowsOverride === 'on'
     ? true
     : (shadowsOverride === 'off' ? false : !isLow);
@@ -3200,7 +3168,7 @@ function applyQuality(nextQuality) {
   renderer.toneMappingExposure = isUltra ? 1.07 : (isHigh ? 1.05 : 1.03);
   if (composer) {
     const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2)
-      ? (isDedicatedHardwareGpu ? 2 : (activeRatio < 1.35 ? 2 : 0))
+      ? (isDedicatedHardwareGpu ? 4 : (activeRatio < 1.35 ? 2 : 0))
       : 0;
     if (composer.renderTarget1 && composer.renderTarget1.samples !== wantSamples) {
       composer.renderTarget1.samples = wantSamples;
@@ -3231,9 +3199,9 @@ function applyQuality(nextQuality) {
 
   if (!inStudio) {
     const softFast = softwareRendererDetected && !urlForcedQuality && isLow;
-    scene.fog.near = softFast ? 135 : (isLow ? 145 : (quality === 'medium' ? 185 : (isUltra ? 285 : 225)));
-    scene.fog.far = softFast ? 330 : (isLow ? 340 : (quality === 'medium' ? 430 : (isUltra ? 620 : 510)));
-    camera.far = softFast ? 375 : (isLow ? 390 : (quality === 'medium' ? 470 : (isUltra ? 680 : 560)));
+    scene.fog.near = softFast ? 180 : (isLow ? 220 : (quality === 'medium' ? 320 : (isUltra ? 480 : 380)));
+    scene.fog.far = softFast ? 420 : (isLow ? 480 : (quality === 'medium' ? 700 : (isUltra ? 1120 : 900)));
+    camera.far = softFast ? 460 : (isLow ? 520 : (quality === 'medium' ? 760 : (isUltra ? 1200 : 980)));
     camera.updateProjectionMatrix();
     environment?.setFogBounds?.(scene.fog.near, scene.fog.far);
   }
@@ -3264,7 +3232,7 @@ function applyQuality(nextQuality) {
     sun.castShadow = useShadows;
     if (useShadows) {
       const size = shadowSizes[quality] || 2048;
-      const radius = isUltra ? 23 : (isHigh ? 24 : (quality === 'medium' ? 21 : 18));
+      const radius = isUltra ? 18 : (isHigh ? 21 : (quality === 'medium' ? 21 : 18));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
@@ -3280,9 +3248,9 @@ function applyQuality(nextQuality) {
           sun.shadow.map = null;
         }
       }
-      sun.shadow.radius = isUltra ? 2.0 : (quality === 'high' ? 1.85 : 1.45);
-      sun.shadow.bias = isUltra ? -0.00022 : -0.00026;
-      sun.shadow.normalBias = isUltra ? 0.022 : (quality === 'high' ? 0.026 : 0.032);
+      sun.shadow.radius = isUltra ? 3.0 : (quality === 'high' ? 2.35 : 1.55);
+      sun.shadow.bias = isUltra ? -0.00014 : -0.00020;
+      sun.shadow.normalBias = isUltra ? 0.009 : (quality === 'high' ? 0.015 : 0.024);
       renderer.shadowMap.needsUpdate = true;
       lastShadowUpdateAt = 0;
     }

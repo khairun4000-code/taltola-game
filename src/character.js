@@ -745,7 +745,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     currentQuality = quality || 'high';
     // Keep hero & partner characters 100% crisp with full PBR maps, shadows, and clean filtering on EVERY quality tier!
     if (contactShadowMesh.material) {
-      contactShadowMesh.material.opacity = currentQuality === 'low' ? 0.56 : 0.25;
+      contactShadowMesh.material.opacity = currentQuality === 'low' ? 0.52 : 0.28;
     }
     for (const entry of meshEntries) {
       entry.mesh.castShadow = currentQuality !== 'low' && !entry.skipShadowCast;
@@ -861,22 +861,6 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       if (srcMat.normalMap) {
         srcMat.normalMap.anisotropy = 16;
         srcMat.normalMap.needsUpdate = true;
-        // Compute true per-vertex MikkTSpace tangents so screen-space dFdx(vUv) NEVER creates crack lines along UV island seams!
-        if (
-          obj.geometry
-          && !obj.geometry.attributes.tangent
-          && obj.geometry.index
-          && obj.geometry.attributes.position
-          && obj.geometry.attributes.normal
-          && obj.geometry.attributes.uv
-        ) {
-          try {
-            obj.geometry.computeTangents();
-            if (obj.geometry.attributes.tangent) {
-              srcMat.vertexTangents = true;
-            }
-          } catch {}
-        }
       }
       if (srcMat.roughnessMap) {
         srcMat.roughnessMap.anisotropy = 16;
@@ -884,37 +868,8 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       }
       if (isHeadMat) {
         if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.22;
-        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.22;
-        if ('roughness' in srcMat) srcMat.roughness = Math.max(0.56, srcMat.roughness ?? 0.66);
-        if (!srcMat.userData._heroHairPatched) {
-          srcMat.userData._heroHairPatched = true;
-          const prevCompile = srcMat.onBeforeCompile;
-          const prevKey = srcMat.customProgramCacheKey?.() || '';
-          srcMat.customProgramCacheKey = () => `${prevKey}_heroHeadMeta_v3`;
-          srcMat.onBeforeCompile = (shader, rendererRef) => {
-            if (prevCompile) prevCompile(shader, rendererRef);
-            shader.fragmentShader = shader.fragmentShader
-              .replace(
-                '#include <color_fragment>',
-                `#include <color_fragment>
-                float _hdLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-                float _hairMask = 1.0 - smoothstep(0.030, 0.082, _hdLuma);
-                diffuseColor.rgb *= mix(1.0, 0.92, _hairMask);`
-              )
-              .replace(
-                '#include <roughnessmap_fragment>',
-                `#include <roughnessmap_fragment>
-                // MetaHuman dual-zone roughness: hydrated natural satin skin + rich matte black hair (zero grey sky washout or dry cracks!)
-                roughnessFactor = mix(clamp(roughnessFactor, 0.45, 0.68), max(roughnessFactor, 0.86), _hairMask);`
-              )
-              .replace(
-                '#include <emissivemap_fragment>',
-                `#include <emissivemap_fragment>
-                // Subtle warm dermal Subsurface Scattering (SSS) bounce keeps shaded facial contours lifelike & crack-free
-                totalEmissiveRadiance += diffuseColor.rgb * vec3(0.036, 0.014, 0.008) * (1.0 - _hairMask);`
-              );
-          };
-        }
+        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.18;
+        if ('roughness' in srcMat) srcMat.roughness = Math.max(0.64, srcMat.roughness ?? 0.68);
       }
       if ((isAlphaDetail || isEyeBall || isInnerMouth || isTeeth || isTongue) && 'envMapIntensity' in srcMat) {
         srcMat.envMapIntensity = isInnerMouth ? 0.14 : isTongue ? 0.22 : isTeeth ? 0.30 : isEyeBall ? 1.15 : 0.18;
@@ -933,8 +888,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         if (isKurtaBodyMat) {
           srcMat.normalScale.set(isPoliceAlt ? 0.72 : 0.44, isPoliceAlt ? 0.72 : 0.44);
         } else if (isHeadMat) {
-          // Gentle 0.30 normalScale keeps silky skin pores & brow detail while eliminating WebP normal-map seam cracks!
-          srcMat.normalScale.set(0.30, 0.30);
+          srcMat.normalScale.set(0.26, 0.26);
         } else {
           srcMat.normalScale.set(0.75, 0.75);
         }
@@ -950,29 +904,12 @@ export function createPlayerCharacter(scene, manager, options = {}) {
 
       meshEntries.push({
         mesh: obj,
-        // Head mesh uses an inner skull shadow-caster proxy so outer face skin & hair NEVER self-shadow texel cracks onto themselves!
-        skipShadowCast: isHeadMat || isFacialHair || isEyelash || isEyeBall || isInnerMouth || isTeeth || isTongue,
+        skipShadowCast: isFacialHair || isEyelash || isEyeBall || isInnerMouth || isTeeth || isTongue,
         pbrMat: srcMat,
       });
     });
 
     headBone = findBoneBySuffix(model, 'Head');
-    if (headBone) {
-      const skullShadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-      const skullShadowProxy = new THREE.Mesh(new THREE.SphereGeometry(0.078, 16, 12), skullShadowMat);
-      skullShadowProxy.name = 'InnerSkullShadowProxy';
-      skullShadowProxy.position.set(0, 0.088, 0.005);
-      skullShadowProxy.castShadow = true;
-      skullShadowProxy.receiveShadow = false;
-      skullShadowProxy.frustumCulled = false;
-      headBone.add(skullShadowProxy);
-      meshEntries.push({
-        mesh: skullShadowProxy,
-        skipShadowCast: false,
-        noReceiveShadow: true,
-        pbrMat: skullShadowMat,
-      });
-    }
     neckBone = findBoneBySuffix(model, 'Neck');
     jawBone = findBoneBySuffix(model, 'Jaw');
     lLidTop = findBoneBySuffix(model, 'LeftOrbicularisTop');
@@ -2144,7 +2081,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
 
   const _cwRimUp = new THREE.Vector3();
 
-  // Compute exact wrist anchor & palm axes so BOTH Sabit & Huzzatullah cradle the 10-and-2 rim naturally without wrist kink
+  // Compute exact wrist anchor & palm axes so BOTH Sabit & Huzzatullah cradle the 10-and-2 rim cleanly with knuckles visible
   function computeSteeringWheelHandTargets(gripPos, wheelCenter, wheelAxis, outWrist, isLeft = true) {
     if (wheelAxis && wheelAxis.lengthSq() > 0.2) {
       _cwShaft.copy(wheelAxis).normalize();
@@ -2162,20 +2099,21 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (!isLeft) _cwRimUp.negate();
 
     const palmSpan = isLeft ? leftPalmSpan : rightPalmSpan;
-    // Ergonomic 10-and-2 wrap: palm extends forward + gently inward + up along rim so forearm/wrist/hand align in one smooth line
-    _hgY.copy(_cwShaft).addScaledVector(_cwRad, -0.14).addScaledVector(_cwRimUp, 0.16).normalize();
-    _hgZ.copy(_cwRad).addScaledVector(_cwRimUp, 0.22).addScaledVector(_cwShaft, -0.18).normalize();
+    // Balanced 10-and-2 wrap: wrist stays compact behind rim, knuckles crown the driver-top outer edge, back of hand rolled gently toward eyes
+    _hgY.copy(_cwShaft).addScaledVector(_cwRad, -0.08).addScaledVector(_cwRimUp, 0.06).normalize();
+    _hgZ.copy(_cwRad).multiplyScalar(0.86).addScaledVector(_cwRimUp, 0.42).addScaledVector(_cwShaft, -0.18).normalize();
     _hgX.crossVectors(_hgY, _hgZ).normalize();
     _hgZ.crossVectors(_hgX, _hgY).normalize();
     if (outWrist) {
       outWrist.copy(gripPos)
-        .addScaledVector(_cwRad, 0.015)
-        .addScaledVector(_cwShaft, 0.010)
+        .addScaledVector(_cwRad, 0.014)
+        .addScaledVector(_cwRimUp, 0.005)
+        .addScaledVector(_cwShaft, -0.010)
         .addScaledVector(_hgY, -(palmSpan * 0.94));
     }
   }
 
-  // Orient Mixamo hand palm radially INWARD onto the steering wheel rim with thumb wrapping along the driver-side inner lip
+  // Orient Mixamo hand over the steering wheel rim with thumb resting smoothly along the inner-top rim edge
   function orientHandOnSteeringWheel(handBone, gripPos, wheelCenter, isLeft, wheelAxis = null) {
     if (!handBone || !handBone.parent || !gripPos || !wheelCenter) return;
     handBone.parent.updateWorldMatrix(true, false);
@@ -2193,7 +2131,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     handBone.parent.getWorldQuaternion(_hgParentQ);
     handBone.quaternion.copy(_hgParentQ).invert().multiply(_hgWorldQ);
 
-    // Rest thumb smoothly along the driver-facing inner-top leather edge of the steering rim
+    // Rest thumb naturally along the driver-facing inner-top leather curve of the steering rim
     const th1 = isLeft ? leftThumb1 : rightThumb1;
     const th2 = isLeft ? leftThumb2 : rightThumb2;
     const th3 = isLeft ? leftThumb3 : rightThumb3;
@@ -2202,14 +2140,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       const spanScale = (isLeft ? leftPalmSpan : rightPalmSpan) / 0.102;
       const thumbScale = Math.min(0.86, 0.86 / Math.max(1.0, spanScale * 0.84));
       th1.scale.setScalar(thumbScale);
-      const thumbSpan = Math.min(1.16, spanScale);
-      _cwTan.copy(_cwRimUp);
-      _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.016 * thumbSpan).addScaledVector(_cwShaft, -0.025).addScaledVector(_cwRad, -0.008);
+      const thumbSpan = Math.min(1.14, spanScale);
+      _cwTan.copy(_cwRimUp).multiplyScalar(0.85).addScaledVector(_cwRad, -0.45).normalize();
+      _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.015 * thumbSpan).addScaledVector(_cwShaft, -0.025).addScaledVector(_cwRad, -0.007);
       aimBoneTowardWorldPoint(th1, th2, _thumbTgt, 0.84);
-      _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.034 * thumbSpan).addScaledVector(_cwShaft, -0.020).addScaledVector(_cwRad, -0.013);
+      _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.032 * thumbSpan).addScaledVector(_cwShaft, -0.018).addScaledVector(_cwRad, -0.012);
       aimBoneTowardWorldPoint(th2, th3, _thumbTgt, 0.84);
       if (th4) {
-        _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.048 * thumbSpan).addScaledVector(_cwShaft, -0.014).addScaledVector(_cwRad, -0.015);
+        _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.045 * thumbSpan).addScaledVector(_cwShaft, -0.011).addScaledVector(_cwRad, -0.014);
         aimBoneTowardWorldPoint(th3, th4, _thumbTgt, 0.84);
       }
     }
@@ -3871,7 +3809,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       && state.emote !== 'sit'
     );
     if (contactShadowMesh.visible && contactShadowMesh.material) {
-      contactShadowMesh.material.opacity = currentQuality === 'low' ? 0.56 : 0.25;
+      contactShadowMesh.material.opacity = currentQuality === 'low' ? 0.52 : 0.28;
     }
 
     if (!inStudio && position && Number.isFinite(position.x) && Number.isFinite(position.y) && Number.isFinite(position.z)) {

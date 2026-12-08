@@ -52,19 +52,21 @@ export function installUltraSmoothShadows() {
 
 \t\t\tfloat coreShadow = r0 * wy.x + r1 * wy.y + r2 * wy.z;
 \t\t\tshadow = coreShadow;
-\t\t\tif ( coreShadow > 0.012 && coreShadow < 0.988 ) {
-\t\t\t\tfloat pSpan = clamp( shadowRadius * 0.92, 1.35, 2.25 );
+\t\t\tif ( coreShadow > 0.004 && coreShadow < 0.996 ) {
+\t\t\t\tfloat pSpan = clamp( shadowRadius * 1.15, 1.55, 3.60 );
 \t\t\t\tvec2 dA = texelSize * pSpan;
-\t\t\t\tvec2 dB = texelSize * ( pSpan * 1.15 );
+\t\t\t\tvec2 dB = texelSize * ( pSpan * 1.35 );
 \t\t\t\tfloat penumbra = (
 \t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2( -dA.x, -dA.y ), zRef ) +
 \t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2(  dA.x, -dA.y ), zRef ) +
 \t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2( -dA.x,  dA.y ), zRef ) +
 \t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2(  dA.x,  dA.y ), zRef ) +
 \t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2(  dB.x,  0.0 ), zRef ) +
-\t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2( -dB.x,  0.0 ), zRef )
-\t\t\t\t) * ( 1.0 / 6.0 );
-\t\t\t\tshadow = mix( coreShadow, penumbra, 0.30 );
+\t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2( -dB.x,  0.0 ), zRef ) +
+\t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2(  0.0,  dB.y ), zRef ) +
+\t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2(  0.0, -dB.y ), zRef )
+\t\t\t\t) * 0.125;
+\t\t\t\tshadow = mix( coreShadow, penumbra, 0.50 );
 \t\t\t}
 
 \t\t`;
@@ -1423,7 +1425,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
       // Single-cycle hardware-filtered 4-channel Perlin-Worley volumetric cumulus density lookup (100% branchless for Windows D3D11 HLSL!)
       // Remaps macro billow field with a power curve so white_clouds yields 55–62% clear cerulean sky gaps & 38–45% bold snowy 3D towers!
       float sampleCumulusDensityFast(vec2 worldUv, float hFrac, float coverage, float stormCover, float timeSec) {
-        vec2 morph = vec2(timeSec * 0.00024, -timeSec * 0.00015);
+        vec2 morph = vec2(timeSec * 0.000055, -timeSec * 0.000035);
         vec4 nMacro = texture2D(uCloudNoiseTex, worldUv * 0.21 + morph);
         vec4 nDetail = texture2D(uCloudNoiseTex, worldUv * 0.88 - morph * 1.5 + vec2(hFrac * 0.10, -hFrac * 0.07));
 
@@ -1549,7 +1551,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
 
         // 4. Multi-Altitude Volumetric Cloudscape (100% Unconditional D3D11-Safe Texture Sampling + Street-Level Horizon Cumulus Towers!)
         float horizonPerspectiveFade = smoothstep(0.005, 0.046, d.y);
-        vec2 windMain = vec2(uTime * 0.0022, uTime * 0.0009);
+        vec2 windMain = vec2(uTime * 0.00042, uTime * 0.00017);
 
         // Deck A (High Cirrus Uncinus wisps)
         vec2 cirrusPos = projectSkyShell(d, 0.52, 4.2) * 0.46 + windMain * 0.38;
@@ -1649,7 +1651,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         }
 
         // 5. Unrolled 3-Tap Cloud-Occluded Volumetric God-Rays (100% D3D11-safe unconditional fetches!)
-        vec2 morphGod = vec2(uTime * 0.00028, -uTime * 0.00018);
+        vec2 morphGod = vec2(uTime * 0.00006, -uTime * 0.00004);
         vec3 rayDir1 = normalize(mix(d, sunNorm, (1.0 + jitter * 0.4) / 4.0 * 0.65));
         vec3 rayDir2 = normalize(mix(d, sunNorm, (2.0 + jitter * 0.4) / 4.0 * 0.65));
         vec3 rayDir3 = normalize(mix(d, sunNorm, (3.0 + jitter * 0.4) / 4.0 * 0.65));
