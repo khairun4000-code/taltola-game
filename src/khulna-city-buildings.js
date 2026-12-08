@@ -595,25 +595,320 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
   let lastPlayerZ = 0;
   let lastKitSyncKey = '';
 
+  const trimKitTex = (() => {
+    const S = 512;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    const rnd = seeded(7719);
+    // Neutral off-white architectural concrete/stucco base so vertexColors tint cleanly without darkening!
+    ctx.fillStyle = '#EAECEF';
+    ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 4200; i++) {
+      const v = 214 + Math.floor(rnd() * 38);
+      ctx.fillStyle = `rgba(${v},${v},${v + 2},0.22)`;
+      ctx.fillRect(rnd() * S, rnd() * S, 1.5 + rnd() * 3.5, 1.5 + rnd() * 3.5);
+    }
+    // Subtle architectural formwork joints & monsoon drip streaks
+    ctx.strokeStyle = 'rgba(70, 76, 84, 0.14)';
+    ctx.lineWidth = 1.5;
+    for (let y = 64; y < S; y += 64) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(S, y); ctx.stroke();
+    }
+    for (let s = 0; s < 36; s++) {
+      const sx = rnd() * S;
+      const sy = rnd() * S * 0.6;
+      const sh = 24 + rnd() * 75;
+      const g = ctx.createLinearGradient(0, sy, 0, sy + sh);
+      g.addColorStop(0, 'rgba(48, 52, 46, 0.13)');
+      g.addColorStop(1, 'rgba(48, 52, 46, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx, sy, 2 + rnd() * 6, sh);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 16;
+    return t;
+  })();
+
   const trimKitMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.72,
-    metalness: 0.16,
+    map: trimKitTex,
+    roughness: 0.78,
+    metalness: 0.10,
     envMap: initEnvTex,
-    envMapIntensity: 0.55,
+    envMapIntensity: 0.52,
     vertexColors: true,
   });
+  attachDerivedPBRMaps(trimKitMat, trimKitTex, { strength: 1.75, roughBase: 0.78, roughSpread: 0.18, normalScale: 0.48, size: 512 });
   kitAllMats.push(trimKitMat);
 
-  function toVertexColoredTrimGeo(srcGeo, srcMat) {
+  function ensureArchitecturalBoxUVs(geo, tileW = 4.0, tileH = 4.0) {
+    if (!geo.getAttribute('normal')) geo.computeVertexNormals();
+    if (geo.getAttribute('uv')) return geo;
+    const pos = geo.getAttribute('position');
+    const nrm = geo.getAttribute('normal');
+    const uvs = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i);
+      const py = pos.getY(i);
+      const pz = pos.getZ(i);
+      const ax = Math.abs(nrm.getX(i));
+      const ay = Math.abs(nrm.getY(i));
+      const az = Math.abs(nrm.getZ(i));
+      if (ay >= ax && ay >= az) {
+        uvs[i * 2] = px / tileW;
+        uvs[i * 2 + 1] = pz / tileH;
+      } else if (ax >= az) {
+        uvs[i * 2] = pz / tileW;
+        uvs[i * 2 + 1] = py / tileH;
+      } else {
+        uvs[i * 2] = px / tileW;
+        uvs[i * 2 + 1] = py / tileH;
+      }
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    return geo;
+  }
+
+  function createKitStuccoTexture(baseHex = '#f4efe6', seedVal = 3101) {
+    const S = 512;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    const rnd = seeded(seedVal);
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, S, S);
+    // Layered tropical plaster trowel variation & soft limewash clouds
+    for (let i = 0; i < 34; i++) {
+      const px = rnd() * S;
+      const py = rnd() * S;
+      const rad = 28 + rnd() * 72;
+      const gr = ctx.createRadialGradient(px, py, 2, px, py, rad);
+      gr.addColorStop(0, rnd() > 0.48 ? 'rgba(36, 30, 24, 0.065)' : 'rgba(255, 252, 246, 0.06)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gr;
+      ctx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    }
+    // Fine cement-sand plaster micro-grain
+    for (let i = 0; i < 5200; i++) {
+      ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.055)' : `rgba(34,28,22,${0.035 + rnd() * 0.05})`;
+      const sz = 1.1 + rnd() * 2.4;
+      ctx.fillRect(rnd() * S, rnd() * S, sz, sz);
+    }
+    // Subtle floor-band reveal & tropical monsoon rain streaks
+    for (let y = 128; y < S; y += 128) {
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(0, y - 3, S, 2.5);
+      ctx.fillStyle = 'rgba(42,36,28,0.14)';
+      ctx.fillRect(0, y, S, 2.5);
+    }
+    for (let s = 0; s < 44; s++) {
+      const sx = rnd() * S;
+      const sy = rnd() * S * 0.55;
+      const sh = 32 + rnd() * 110;
+      const g = ctx.createLinearGradient(0, sy, 0, sy + sh);
+      g.addColorStop(0, 'rgba(38, 42, 32, 0.12)');
+      g.addColorStop(1, 'rgba(38, 42, 32, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx, sy, 2 + rnd() * 6, sh);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 16;
+    return tex;
+  }
+
+  function createKitBrickTexture() {
+    const S = 512;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    const rnd = seeded(1971);
+    // Sandy Bangladeshi lime-cement mortar bed
+    ctx.fillStyle = '#c4b6a4';
+    ctx.fillRect(0, 0, S, S);
+    const rows = 20;
+    const cols = 8;
+    const bh = S / rows;
+    const bw = S / cols;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * (bw * 0.5);
+      for (let col = -1; col <= cols; col++) {
+        const bx = col * bw + off;
+        const by = r * bh;
+        const R = 166 + Math.floor(rnd() * 38 - 16);
+        const G = 74 + Math.floor(rnd() * 24 - 10);
+        const B = 54 + Math.floor(rnd() * 18 - 8);
+        ctx.fillStyle = `rgb(${R},${G},${B})`;
+        ctx.fillRect(bx + 2.2, by + 2.2, bw - 4.4, bh - 4.4);
+        ctx.fillStyle = 'rgba(255,235,218,0.16)';
+        ctx.fillRect(bx + 2.5, by + 2.5, bw - 5, 2.4);
+        ctx.fillStyle = 'rgba(38,14,8,0.22)';
+        ctx.fillRect(bx + 2.5, by + bh - 4.6, bw - 5, 2.4);
+        if (rnd() < 0.14) {
+          ctx.fillStyle = 'rgba(240,234,224,0.14)';
+          ctx.fillRect(bx + 6, by + 5, bw * 0.55, bh * 0.45);
+        }
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 16;
+    return tex;
+  }
+
+  function createKitShutterTexture() {
+    const S = 512;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#737d8a';
+    ctx.fillRect(0, 0, S, S);
+    for (let y = 0; y < S; y += 14) {
+      const g = ctx.createLinearGradient(0, y, 0, y + 14);
+      g.addColorStop(0, '#3e4652');
+      g.addColorStop(0.28, '#abb5c2');
+      g.addColorStop(0.62, '#7d8794');
+      g.addColorStop(1, '#2f3640');
+      ctx.fillStyle = g;
+      ctx.fillRect(12, y, S - 24, 14);
+    }
+    // Side vertical guide tracks & central lock bar with padlock latches
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, 0, 14, S);
+    ctx.fillRect(S - 14, 0, 14, S);
+    ctx.fillRect(12, S - 36, S - 24, 18);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(S * 0.28 - 10, S - 42, 20, 26);
+    ctx.fillRect(S * 0.72 - 10, S - 42, 20, 26);
+    const splash = ctx.createLinearGradient(0, S - 110, 0, S);
+    splash.addColorStop(0, 'rgba(58,48,38,0)');
+    splash.addColorStop(1, 'rgba(58,48,38,0.38)');
+    ctx.fillStyle = splash;
+    ctx.fillRect(0, S - 110, S, 110);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 16;
+    return tex;
+  }
+
+  function createKitTinTexture() {
+    const S = 512;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    const rnd = seeded(6151);
+    for (let x = 0; x < S; x += 16) {
+      const g = ctx.createLinearGradient(x, 0, x + 16, 0);
+      g.addColorStop(0, '#69727c');
+      g.addColorStop(0.32, '#cfd6df');
+      g.addColorStop(0.66, '#96a0ab');
+      g.addColorStop(1, '#586069');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, 0, 16, S);
+    }
+    for (let y = 128; y < S; y += 128) {
+      ctx.fillStyle = 'rgba(30,35,42,0.38)';
+      ctx.fillRect(0, y, S, 3);
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
+      ctx.fillRect(0, y + 3, S, 2);
+    }
+    for (let i = 0; i < 48; i++) {
+      ctx.fillStyle = `rgba(128, 66, 36, ${0.08 + rnd() * 0.15})`;
+      ctx.fillRect(rnd() * S, rnd() * S, 6 + rnd() * 18, 12 + rnd() * 38);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 16;
+    return tex;
+  }
+
+  function createKitWindowPaneMaps() {
+    const S = 512;
+    const diffC = document.createElement('canvas');
+    diffC.width = S;
+    diffC.height = S;
+    const dCtx = diffC.getContext('2d');
+    const roughC = document.createElement('canvas');
+    roughC.width = S;
+    roughC.height = S;
+    const rCtx = roughC.getContext('2d');
+
+    // Deep tinted reflective Bangladeshi Thai-aluminum sliding glass + center casement mullion + security grille bars
+    const g = dCtx.createLinearGradient(0, 0, S * 0.75, S);
+    g.addColorStop(0, '#0f2838');
+    g.addColorStop(0.5, '#1b4760');
+    g.addColorStop(1, '#0c202e');
+    dCtx.fillStyle = g;
+    dCtx.fillRect(0, 0, S, S);
+
+    // Smooth mirror glass roughness (0.05) across glass area
+    rCtx.fillStyle = '#0d0d0d';
+    rCtx.fillRect(0, 0, S, S);
+
+    // Subtle interior curtain/sheer edge folds inside window panes
+    dCtx.fillStyle = 'rgba(218, 204, 182, 0.14)';
+    dCtx.fillRect(16, 14, 58, S - 28);
+    dCtx.fillRect(S - 74, 14, 58, S - 28);
+
+    // Horizontal Thai security grille rods
+    dCtx.strokeStyle = 'rgba(203, 213, 225, 0.30)';
+    dCtx.lineWidth = 3;
+    for (let y = 56; y < S - 36; y += 56) {
+      dCtx.beginPath(); dCtx.moveTo(12, y); dCtx.lineTo(S - 12, y); dCtx.stroke();
+    }
+
+    // Outer & sliding center anodized aluminum sub-frame (matte roughness so mullions stay crisp dark at night!)
+    dCtx.strokeStyle = '#cbd5e1';
+    dCtx.lineWidth = 16;
+    dCtx.strokeRect(8, 8, S - 16, S - 16);
+    dCtx.fillStyle = '#cbd5e1';
+    dCtx.fillRect(S * 0.5 - 6, 8, 12, S - 16);
+    dCtx.fillStyle = '#334155';
+    dCtx.fillRect(S * 0.5 - 2, 8, 4, S - 16);
+
+    rCtx.strokeStyle = '#a8a8a8';
+    rCtx.lineWidth = 20;
+    rCtx.strokeRect(8, 8, S - 16, S - 16);
+    rCtx.fillStyle = '#a8a8a8';
+    rCtx.fillRect(S * 0.5 - 8, 8, 16, S - 16);
+
+    const map = new THREE.CanvasTexture(diffC);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.anisotropy = 16;
+
+    const roughnessMap = new THREE.CanvasTexture(roughC);
+    roughnessMap.colorSpace = THREE.NoColorSpace;
+    roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+    roughnessMap.anisotropy = 8;
+
+    return { map, roughnessMap };
+  }
+
+  function toVertexColoredTrimGeo(srcGeo, srcMatOrHex) {
     const raw = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
-    if (!raw.getAttribute('normal')) raw.computeVertexNormals();
+    ensureArchitecturalBoxUVs(raw, 3.6, 3.6);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', raw.getAttribute('position').clone());
     g.setAttribute('normal', raw.getAttribute('normal').clone());
+    g.setAttribute('uv', raw.getAttribute('uv').clone());
     const count = g.getAttribute('position').count;
     const cols = new Float32Array(count * 3);
-    const c = srcMat?.color || new THREE.Color(0xdbe1e8);
+    const c = (typeof srcMatOrHex === 'number')
+      ? new THREE.Color(srcMatOrHex)
+      : (srcMatOrHex?.color || new THREE.Color(0xdbe1e8));
     for (let i = 0; i < count; i++) {
       cols[i * 3] = c.r;
       cols[i * 3 + 1] = c.g;
@@ -622,6 +917,108 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     raw.dispose();
     return g;
+  }
+
+  function pushKitTrimBox(list, sx, sy, sz, cx, cy, cz, hex) {
+    const boxG = new THREE.BoxGeometry(sx, sy, sz);
+    boxG.translate(cx, cy, cz);
+    list.push(toVertexColoredTrimGeo(boxG, hex));
+    boxG.dispose();
+  }
+
+  function pushKitSplitAc(list, cx, cy, cz, faceAxis = 'z', sign = -1) {
+    // Realistic Bangladeshi Split-AC outdoor condenser unit + fan grille + steel wall brackets
+    if (faceAxis === 'z') {
+      pushKitTrimBox(list, 0.84, 0.56, 0.30, cx, cy, cz + sign * 0.16, 0xf1f5f9);
+      pushKitTrimBox(list, 0.44, 0.42, 0.04, cx - 0.14, cy, cz + sign * 0.32, 0x1e293b);
+      pushKitTrimBox(list, 0.20, 0.38, 0.03, cx + 0.24, cy, cz + sign * 0.32, 0xcbd5e1);
+      pushKitTrimBox(list, 0.06, 0.22, 0.32, cx - 0.30, cy - 0.32, cz + sign * 0.15, 0x475569);
+      pushKitTrimBox(list, 0.06, 0.22, 0.32, cx + 0.30, cy - 0.32, cz + sign * 0.15, 0x475569);
+    } else {
+      pushKitTrimBox(list, 0.30, 0.56, 0.84, cx + sign * 0.16, cy, cz, 0xf1f5f9);
+      pushKitTrimBox(list, 0.04, 0.42, 0.44, cx + sign * 0.32, cy, cz - 0.14, 0x1e293b);
+      pushKitTrimBox(list, 0.03, 0.38, 0.20, cx + sign * 0.32, cy, cz + 0.24, 0xcbd5e1);
+      pushKitTrimBox(list, 0.32, 0.22, 0.06, cx + sign * 0.15, cy - 0.32, cz - 0.30, 0x475569);
+      pushKitTrimBox(list, 0.32, 0.22, 0.06, cx + sign * 0.15, cy - 0.32, cz + 0.30, 0x475569);
+    }
+  }
+
+  function addKitArchitecturalDetailing(protoName, trimSubGeos) {
+    // 1. Deep Grounded Weathered Concrete Foundation Skirt (y = -0.52..0.02) + Front Tiled Entrance Step
+    //    Seals 100% of floating gaps over y=-0.09 city grass and sloped expressway terrain!
+    if (protoName === 'Khulna_Tin_Shop_1Story') {
+      pushKitTrimBox(trimSubGeos, 10.50, 0.54, 7.50, 0, -0.26, 0, 0x6b706b);
+      pushKitTrimBox(trimSubGeos, 9.20, 0.14, 0.65, 0, 0.06, -4.02, 0x9ca3af);
+      return;
+    }
+    if (protoName === 'Khulna_Heritage_House_3Story') {
+      pushKitTrimBox(trimSubGeos, 11.92, 0.56, 10.12, 0, -0.27, 0, 0x625a52);
+      pushKitTrimBox(trimSubGeos, 3.40, 0.18, 0.92, 0, 0.08, -5.44, 0xd6cfc2);
+      // Classical heritage white cornice moldings, corner quoins/pilasters & PVC rainwater pipe
+      for (const fy of [3.34, 6.62, 9.88]) {
+        pushKitTrimBox(trimSubGeos, 11.86, 0.16, 9.96, 0, fy, 0, 0xf5f0e6);
+      }
+      for (const sx of [-5.74, 5.74]) {
+        for (const sz of [-4.84, 4.84]) {
+          pushKitTrimBox(trimSubGeos, 0.28, 9.90, 0.28, sx, 4.96, sz, 0xf2ece0);
+        }
+      }
+      pushKitTrimBox(trimSubGeos, 0.11, 10.2, 0.11, -5.45, 5.1, 4.89, 0xcbd5e1);
+      pushKitSplitAc(trimSubGeos, 5.72, 5.45, -1.6, 'x', 1);
+      // Terracotta balcony planter boxes on 2F & 3F verandas
+      pushKitTrimBox(trimSubGeos, 1.35, 0.26, 0.28, 0, 3.78, -5.56, 0x9c4a2d);
+      pushKitTrimBox(trimSubGeos, 1.25, 0.18, 0.22, 0, 3.96, -5.56, 0x2f6b32);
+      return;
+    }
+
+    // Standard 12m x 10m multi-story Khulna footprints (Apt_5Story, Shop_Plaza_4Story, BSN_Hotel_2Story, Corner_Tower_6Story)
+    pushKitTrimBox(trimSubGeos, 12.52, 0.56, 10.52, 0, -0.27, 0, 0x5c6268);
+    pushKitTrimBox(trimSubGeos, 4.80, 0.18, 0.88, -2.4, 0.08, -5.58, 0xcbd5e1);
+
+    if (protoName === 'Khulna_Apt_5Story') {
+      // Corner vertical architectural pilasters, floor drip bands, Split-AC condensers, balcony planters & downspout pipes
+      for (const sx of [-6.06, 6.06]) {
+        for (const sz of [-5.06, 5.06]) {
+          pushKitTrimBox(trimSubGeos, 0.26, 16.40, 0.26, sx, 8.20, sz, 0xeef2f6);
+        }
+      }
+      for (const fy of [3.55, 6.75, 9.95, 13.15, 16.32]) {
+        pushKitTrimBox(trimSubGeos, 12.28, 0.14, 10.28, 0, fy, 0, 0xf1f5f9);
+      }
+      pushKitSplitAc(trimSubGeos, 1.85, 8.35, -5.02, 'z', -1);
+      pushKitSplitAc(trimSubGeos, -5.35, 11.55, -5.02, 'z', -1);
+      pushKitSplitAc(trimSubGeos, 6.02, 8.35, 1.4, 'x', 1);
+      pushKitSplitAc(trimSubGeos, 6.02, 14.70, -1.8, 'x', 1);
+      pushKitTrimBox(trimSubGeos, 0.11, 16.4, 0.11, -5.60, 8.2, 5.08, 0xcbd5e1);
+      pushKitTrimBox(trimSubGeos, 1.55, 0.24, 0.26, -2.40, 10.22, -5.82, 0x9c4a2d);
+      pushKitTrimBox(trimSubGeos, 1.42, 0.18, 0.20, -2.40, 10.40, -5.82, 0x2f6b32);
+    } else if (protoName === 'Khulna_Shop_Plaza_4Story') {
+      for (const sx of [-6.10, 6.10]) {
+        for (const sz of [-5.10, 5.10]) {
+          pushKitTrimBox(trimSubGeos, 0.24, 13.70, 0.24, sx, 6.85, sz, 0xeef2f6);
+        }
+      }
+      pushKitSplitAc(trimSubGeos, 1.85, 6.10, -5.08, 'z', -1);
+      pushKitSplitAc(trimSubGeos, -1.85, 9.35, -5.08, 'z', -1);
+      pushKitSplitAc(trimSubGeos, 6.06, 9.35, 0.8, 'x', 1);
+      pushKitTrimBox(trimSubGeos, 0.11, 13.7, 0.11, -5.65, 6.85, 5.13, 0xcbd5e1);
+    } else if (protoName === 'Khulna_Corner_Tower_6Story') {
+      // Sculptural ACP vertical mullions, ground-floor granite portal frame & rooftop coping + AC bank
+      for (const mx of [-3.85, -1.92, 0.0, 1.92, 3.85]) {
+        pushKitTrimBox(trimSubGeos, 0.20, 19.8, 0.18, mx, 10.1, -4.82, 0xdbe3ec);
+        pushKitTrimBox(trimSubGeos, 0.20, 19.8, 0.18, mx, 10.1, 4.82, 0xdbe3ec);
+      }
+      for (const mz of [-2.4, 0.0, 2.4]) {
+        pushKitTrimBox(trimSubGeos, 0.18, 19.8, 0.20, -5.82, 10.1, mz, 0xdbe3ec);
+        pushKitTrimBox(trimSubGeos, 0.18, 19.8, 0.20, 5.82, 10.1, mz, 0xdbe3ec);
+      }
+      pushKitTrimBox(trimSubGeos, 5.40, 0.34, 0.62, 0, 3.45, -5.18, 0x1e293b);
+      pushKitSplitAc(trimSubGeos, 6.08, 8.4, 3.6, 'x', 1);
+      pushKitSplitAc(trimSubGeos, 6.08, 15.0, 3.6, 'x', 1);
+    } else if (protoName === 'Khulna_BSN_Hotel_2Story') {
+      pushKitSplitAc(trimSubGeos, 6.02, 5.2, -1.5, 'x', 1);
+      pushKitTrimBox(trimSubGeos, 0.10, 7.2, 0.10, -5.55, 3.6, 5.08, 0xcbd5e1);
+    }
   }
 
   function initGlobalKitPools() {
@@ -772,6 +1169,54 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     }
   }
 
+  const kitStuccoWhiteTex = createKitStuccoTexture('#f5f1e8', 3101);
+  const kitStuccoPinkTex = createKitStuccoTexture('#f2dce1', 3209);
+  const kitBrickTex = createKitBrickTexture();
+  const kitShutterTex = createKitShutterTexture();
+  const kitTinTex = createKitTinTexture();
+  const kitWinPaneMaps = createKitWindowPaneMaps();
+  const kitWindowGlassMat = new THREE.MeshStandardMaterial({
+    name: 'Kit_Glass_Upgraded',
+    color: 0xffffff,
+    map: kitWinPaneMaps.map,
+    roughnessMap: kitWinPaneMaps.roughnessMap,
+    roughness: 1.0,
+    metalness: 0.14,
+    envMap: initEnvTex,
+    envMapIntensity: 1.90,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  upgradeReflectiveBuildingFacade(kitWindowGlassMat, skyUniforms, {
+    roomWidth: 2.25,
+    roomHeight: 3.18,
+    roomDepth: 2.85,
+    glassMetalness: 0.30,
+  });
+  kitAllMats.push(kitWindowGlassMat);
+
+  const kitCurtainGlassMat = new THREE.MeshStandardMaterial({
+    name: 'Kit_Glass_CurtainTower',
+    color: 0xffffff,
+    map: curtainMaps.map,
+    roughnessMap: curtainMaps.roughnessMap,
+    roughness: 1.0,
+    metalness: 0.14,
+    envMap: initEnvTex,
+    envMapIntensity: 2.05,
+  });
+  attachDerivedPBRMaps(kitCurtainGlassMat, curtainMaps.map, { strength: 1.35, roughBase: 0.38, normalScale: 0.38 });
+  kitCurtainGlassMat.roughnessMap = curtainMaps.roughnessMap;
+  kitCurtainGlassMat.userData.pbrRoughnessMap = curtainMaps.roughnessMap;
+  upgradeReflectiveBuildingFacade(kitCurtainGlassMat, skyUniforms, {
+    roomWidth: 3.25,
+    roomHeight: 3.30,
+    roomDepth: 3.35,
+    glassMetalness: 0.42,
+  });
+  kitAllMats.push(kitCurtainGlassMat);
+
   const kitLoader = createConfiguredGLTFLoader();
   kitLoader.load(
     './assets/khulna_buildings_kit.glb',
@@ -779,21 +1224,60 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
       const extracted = {};
       const matCloneCache = new Map();
       const useEnv = activeQualityMode !== 'low' && !activeSoftwareFast;
-      const getSharedKitMat = (srcMat) => {
+      const getSharedKitMat = (srcMat, protoName = '') => {
         if (!srcMat) return trimMat;
+        const mName = srcMat.name || '';
+        if (mName.includes('Glass')) {
+          return protoName === 'Khulna_Corner_Tower_6Story' ? kitCurtainGlassMat : kitWindowGlassMat;
+        }
         if (matCloneCache.has(srcMat)) return matCloneCache.get(srcMat);
         const m = srcMat.clone();
-        const mName = m.name || '';
-        const isGlass = mName.includes('Glass');
-        if (isGlass) {
-          m.roughness = 0.06;
-          m.metalness = 0.28;
-          m.envMap = useEnv ? (skySystem?.getEnvTexture?.() || initEnvTex) : null;
-          m.envMapIntensity = useEnv ? 1.85 : 0.0;
-        } else {
-          m.envMap = useEnv ? (skySystem?.getEnvTexture?.() || initEnvTex) : null;
-          m.envMapIntensity = useEnv ? 0.50 : 0.0;
+        m.envMap = useEnv ? (skySystem?.getEnvTexture?.() || initEnvTex) : null;
+        m.envMapIntensity = useEnv ? 0.46 : 0.0;
+
+        if (mName.includes('Kit_Plaster')) {
+          m.map = kitStuccoWhiteTex;
+          m.color.setHex(0xffffff);
+          m.roughness = 0.84;
+          attachDerivedPBRMaps(m, kitStuccoWhiteTex, { strength: 1.9, roughBase: 0.84, roughSpread: 0.18, normalScale: 0.56, size: 512 });
+        } else if (mName.includes('Kit_BSNPink')) {
+          m.map = kitStuccoPinkTex;
+          m.color.setHex(0xffffff);
+          m.roughness = 0.82;
+          attachDerivedPBRMaps(m, kitStuccoPinkTex, { strength: 1.85, roughBase: 0.82, roughSpread: 0.18, normalScale: 0.54, size: 512 });
+        } else if (mName.includes('Kit_Brick')) {
+          m.map = kitBrickTex;
+          m.color.setHex(0xffffff);
+          m.roughness = 0.85;
+          attachDerivedPBRMaps(m, kitBrickTex, { strength: 2.6, roughBase: 0.85, roughSpread: 0.22, normalScale: 0.82, size: 512 });
+        } else if (mName.includes('Kit_Shutter')) {
+          m.map = kitShutterTex;
+          m.color.setHex(0xffffff);
+          m.roughness = 0.48;
+          m.metalness = 0.38;
+          m.envMapIntensity = useEnv ? 0.85 : 0.0;
+          attachDerivedPBRMaps(m, kitShutterTex, { strength: 2.2, roughBase: 0.48, roughSpread: 0.20, normalScale: 0.68, size: 512 });
+        } else if (mName.includes('Kit_Tin')) {
+          m.map = kitTinTex;
+          m.color.setHex(0xffffff);
+          m.roughness = 0.46;
+          m.metalness = 0.44;
+          m.envMapIntensity = useEnv ? 0.92 : 0.0;
+          attachDerivedPBRMaps(m, kitTinTex, { strength: 2.3, roughBase: 0.46, roughSpread: 0.20, normalScale: 0.72, size: 512 });
+        } else if (mName.includes('Kit_Sign')) {
+          if (m.map) {
+            m.map.anisotropy = 16;
+            m.map.needsUpdate = true;
+          }
+          m.polygonOffset = true;
+          m.polygonOffsetFactor = -1;
+          m.polygonOffsetUnits = -1;
+        } else if (m.map) {
+          m.map.anisotropy = 16;
+          m.map.needsUpdate = true;
+          attachDerivedPBRMaps(m, m.map, { strength: 1.7, roughBase: m.roughness ?? 0.8, normalScale: 0.50 });
         }
+
         if (m.emissive && m.emissiveIntensity > 0) {
           m.userData._baseEmissive = m.emissiveIntensity;
           kitEmissiveMats.push(m);
@@ -827,20 +1311,67 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
           if (TRIM_MERGE_NAMES.has(mName) && !srcMat?.map) {
             const g = toVertexColoredTrimGeo(child.geometry, srcMat);
             g.applyMatrix4(rel);
+            // Eliminate Z-fighting where Kit_Steel window frames sat 3cm behind Kit_Glass panes (-5.07 vs -5.10 / -5.13 vs -5.16)!
+            if (mName === 'Kit_Steel' && (protoName === 'Khulna_Apt_5Story' || protoName === 'Khulna_Shop_Plaza_4Story' || protoName === 'Khulna_BSN_Hotel_2Story')) {
+              const pAttr = g.getAttribute('position');
+              for (let vi = 0; vi < pAttr.count; vi++) {
+                const vz = pAttr.getZ(vi);
+                if (vz < -4.92 && vz > -5.25) pAttr.setZ(vi, vz - 0.055);
+              }
+              pAttr.needsUpdate = true;
+            }
             trimSubGeos.push(g);
             return;
           }
           const geo = child.geometry.clone();
           geo.applyMatrix4(rel);
-          const tintable = mName.includes('Kit_Plaster') || mName.includes('Kit_BSNPink');
+
+          // Fix coplanar Z-fighting & buried meshes across kit prototypes:
+          if (protoName === 'Khulna_Heritage_House_3Story') {
+            if (mName === 'Kit_Plaster') {
+              const pAttr = geo.getAttribute('position');
+              for (let vi = 0; vi < pAttr.count; vi++) {
+                const vx = pAttr.getX(vi);
+                const vy = pAttr.getY(vi);
+                const vz = pAttr.getZ(vi);
+                // Inset roof slab slightly (±5.82/±4.92 -> ±5.795/±4.895) so Kit_Brick parapets never z-fight at y=9.92..10.00!
+                if (vy >= 9.80) {
+                  if (Math.abs(vx) > 5.75) pAttr.setX(vi, Math.sign(vx) * 5.795);
+                  if (Math.abs(vz) > 4.85) pAttr.setZ(vi, Math.sign(vz) * 4.895);
+                } else if (vz < -4.74 && vz > -4.90) {
+                  // Push white heritage window frames cleanly proud of Kit_Glass (-4.90)
+                  pAttr.setZ(vi, vz - 0.055);
+                }
+              }
+              pAttr.needsUpdate = true;
+            }
+          } else if (protoName === 'Khulna_Shop_Plaza_4Story' && mName === 'Kit_Shutter') {
+            // Bring ground-floor steel rolling shutter proud of Kit_Glass (-5.16) so it isn't buried inside the shop!
+            geo.translate(0, 0, -0.165);
+          }
+
           const isGlass = mName.includes('Glass');
+          if (isGlass) {
+            // World-meter UV tiling: 13.0m x 13.2m for 4x4 curtain-wall grid, or ~2.0m x 1.6m per apartment window pane!
+            const uSpan = protoName === 'Khulna_Corner_Tower_6Story' ? 13.0 : 2.05;
+            const vSpan = protoName === 'Khulna_Corner_Tower_6Story' ? 13.2 : 1.65;
+            ensureArchitecturalBoxUVs(geo, uSpan, vSpan);
+          } else {
+            ensureArchitecturalBoxUVs(geo, 3.8, 3.8);
+          }
+
+          const tintable = mName.includes('Kit_Plaster') || mName.includes('Kit_BSNPink');
           parts.push({
             geometry: geo,
-            material: getSharedKitMat(srcMat),
+            material: getSharedKitMat(srcMat, protoName),
             tintable,
             isGlass,
           });
         });
+
+        // Add grounded foundation plinths, entrance steps, split-AC condensers, pilasters, cornices & downspouts!
+        addKitArchitecturalDetailing(protoName, trimSubGeos);
+
         if (trimSubGeos.length) {
           const mergedTrim = mergeGeometries(trimSubGeos, false);
           for (let i = 0; i < trimSubGeos.length; i++) trimSubGeos[i].dispose();
@@ -1196,8 +1727,16 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
         sy = THREE.MathUtils.clamp((floors * 3.22) / spec.baseH, 0.72, 1.48);
       }
 
-      const terrainY = getExpresswayTerrainY(bx, bz);
-      const groundOffsetY = terrainY < -0.05 ? terrainY - 0.06 : 0;
+      const hwFoot = (spec.baseW * sx) * 0.48;
+      const hdFoot = (spec.baseD * sz) * 0.48;
+      const tC = getExpresswayTerrainY(bx, bz);
+      const t1 = getExpresswayTerrainY(bx - hwFoot, bz - hdFoot);
+      const t2 = getExpresswayTerrainY(bx + hwFoot, bz - hdFoot);
+      const t3 = getExpresswayTerrainY(bx - hwFoot, bz + hdFoot);
+      const t4 = getExpresswayTerrainY(bx + hwFoot, bz + hdFoot);
+      const maxTerrY = Math.max(tC, t1, t2, t3, t4);
+      // Plant building base flush into Khulna landMesh (y = -0.09) while our -0.52m foundation skirt seals any embankment slope!
+      const groundOffsetY = maxTerrY < -0.02 ? maxTerrY - 0.08 : -0.08;
       _pos.set(bx, groundOffsetY, bz);
       _quat.setFromAxisAngle(_axisY, rot);
       _scale.set(sx, sy, sz);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box as suBox } from './scene-utils.js';
+import { attachDerivedPBRMaps } from './aaa-shaders.js';
 
 function createSeeded(seed = 4242) {
   let s = seed >>> 0;
@@ -114,49 +115,103 @@ function makeVillageSignTexture(title, sub, bg, fg, accent) {
   return tex;
 }
 
+function makeVillageBrickTexture(seed = 319) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const rng = createSeeded(seed);
+  ctx.fillStyle = '#bfb1a0';
+  ctx.fillRect(0, 0, 256, 256);
+  const rows = 12;
+  const cols = 5;
+  const bh = 256 / rows;
+  const bw = 256 / cols;
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * (bw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      const R = 160 + Math.floor(rng() * 32 - 14);
+      const G = 70 + Math.floor(rng() * 20 - 10);
+      const B = 52 + Math.floor(rng() * 16 - 8);
+      ctx.fillStyle = `rgb(${R},${G},${B})`;
+      ctx.fillRect(col * bw + off + 1.8, r * bh + 1.8, bw - 3.6, bh - 3.6);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2.2, 2.2);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeVillageStuccoTexture(baseHex, seed = 419) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const rng = createSeeded(seed);
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1800; i++) {
+    ctx.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(38,30,22,0.07)';
+    ctx.fillRect(rng() * 256, rng() * 256, 1.5 + rng() * 3.5, 1.5 + rng() * 3.5);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  tex.anisotropy = 8;
+  return tex;
+}
+
 function createVillageMaterials() {
-  const tinSilver = new THREE.MeshStandardMaterial({
-    map: makeCorrugatedTinTexture('#cfd6df', '#8b5a3c', '#94a3b8', 11),
-    roughness: 0.42,
-    metalness: 0.62,
-  });
-  const tinBlue = new THREE.MeshStandardMaterial({
-    map: makeCorrugatedTinTexture('#27619a', '#6e4c36', '#dbeafe', 23),
-    roughness: 0.45,
-    metalness: 0.48,
-  });
-  const tinGreen = new THREE.MeshStandardMaterial({
-    map: makeCorrugatedTinTexture('#1f6e49', '#6e472b', '#dcfce7', 37),
-    roughness: 0.46,
-    metalness: 0.45,
-  });
-  const tinOxideRed = new THREE.MeshStandardMaterial({
-    map: makeCorrugatedTinTexture('#8c352b', '#52221c', '#fee2e2', 53),
-    roughness: 0.56,
-    metalness: 0.36,
-  });
-  const wallTinLight = new THREE.MeshStandardMaterial({
-    map: makeCorrugatedTinTexture('#dbe2ea', '#9c6f52', '#475569', 61),
-    roughness: 0.52,
-    metalness: 0.46,
-  });
+  const makeTinMat = (baseH, rustH, accH, sd, rough, metal) => {
+    const t = makeCorrugatedTinTexture(baseH, rustH, accH, sd);
+    t.anisotropy = 8;
+    const mat = new THREE.MeshStandardMaterial({ map: t, roughness: rough, metalness: metal });
+    attachDerivedPBRMaps(mat, t, { strength: 2.2, roughBase: rough, normalScale: 0.68 });
+    return mat;
+  };
+  const tinSilver = makeTinMat('#cfd6df', '#8b5a3c', '#94a3b8', 11, 0.42, 0.62);
+  const tinBlue = makeTinMat('#27619a', '#6e4c36', '#dbeafe', 23, 0.45, 0.48);
+  const tinGreen = makeTinMat('#1f6e49', '#6e472b', '#dcfce7', 37, 0.46, 0.45);
+  const tinOxideRed = makeTinMat('#8c352b', '#52221c', '#fee2e2', 53, 0.56, 0.36);
+  const wallTinLight = makeTinMat('#dbe2ea', '#9c6f52', '#475569', 61, 0.52, 0.46);
+
+  const bambooTex = makeBambooWallTexture(83);
+  bambooTex.anisotropy = 8;
   const bambooMat = new THREE.MeshStandardMaterial({
-    map: makeBambooWallTexture(83),
-    roughness: 0.90,
+    map: bambooTex,
+    roughness: 0.88,
     metalness: 0.02,
   });
-  const mudPlinth = new THREE.MeshStandardMaterial({ color: 0x9b7e5c, roughness: 0.94, metalness: 0.02 });
-  const redBrick = new THREE.MeshStandardMaterial({ color: 0xa24634, roughness: 0.88, metalness: 0.03 });
-  const limeWhite = new THREE.MeshStandardMaterial({ color: 0xeee9df, roughness: 0.84, metalness: 0.02 });
+  attachDerivedPBRMaps(bambooMat, bambooTex, { strength: 2.4, roughBase: 0.88, normalScale: 0.76 });
+
+  const mudTex = makeVillageStuccoTexture('#9b7e5c', 511);
+  const mudPlinth = new THREE.MeshStandardMaterial({ map: mudTex, roughness: 0.94, metalness: 0.02 });
+  attachDerivedPBRMaps(mudPlinth, mudTex, { strength: 2.2, roughBase: 0.94, normalScale: 0.72 });
+
+  const vBrickTex = makeVillageBrickTexture(319);
+  const redBrick = new THREE.MeshStandardMaterial({ map: vBrickTex, roughness: 0.86, metalness: 0.03 });
+  attachDerivedPBRMaps(redBrick, vBrickTex, { strength: 2.5, roughBase: 0.86, normalScale: 0.80 });
+
+  const limeTex = makeVillageStuccoTexture('#eee9df', 617);
+  const limeWhite = new THREE.MeshStandardMaterial({ map: limeTex, roughness: 0.84, metalness: 0.02 });
+  attachDerivedPBRMaps(limeWhite, limeTex, { strength: 1.85, roughBase: 0.84, normalScale: 0.58 });
+
   const timberDark = new THREE.MeshStandardMaterial({ color: 0x4b2e1b, roughness: 0.82, metalness: 0.04 });
   const shutterBlue = new THREE.MeshStandardMaterial({ color: 0x1e4e79, roughness: 0.65, metalness: 0.14 });
   const shutterGreen = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.68, metalness: 0.12 });
   const galvanizedTrim = new THREE.MeshStandardMaterial({ color: 0xb8c2cf, roughness: 0.36, metalness: 0.72 });
   const paddyGreen = new THREE.MeshStandardMaterial({ color: 0x4f9333, roughness: 0.94, metalness: 0.02 });
   const paddyGold = new THREE.MeshStandardMaterial({ color: 0xa89438, roughness: 0.92, metalness: 0.02 });
-  const thatchStraw = new THREE.MeshStandardMaterial({ color: 0xc29e54, roughness: 0.95, metalness: 0.02 });
-  const earthenPath = new THREE.MeshStandardMaterial({ color: 0x9a805f, roughness: 0.96, metalness: 0.01 });
-  const brickHBB = new THREE.MeshStandardMaterial({ color: 0x9c4d3b, roughness: 0.90, metalness: 0.03 });
+  const thatchTex = makeVillageStuccoTexture('#c29e54', 733);
+  const thatchStraw = new THREE.MeshStandardMaterial({ map: thatchTex, roughness: 0.95, metalness: 0.02 });
+  attachDerivedPBRMaps(thatchStraw, thatchTex, { strength: 2.4, roughBase: 0.95, normalScale: 0.76 });
+  const earthenPath = new THREE.MeshStandardMaterial({ map: mudTex, roughness: 0.96, metalness: 0.01 });
+  const brickHBB = new THREE.MeshStandardMaterial({ map: vBrickTex, roughness: 0.90, metalness: 0.03 });
+  attachDerivedPBRMaps(brickHBB, vBrickTex, { strength: 2.5, roughBase: 0.90, normalScale: 0.80 });
   const steelDark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.52, metalness: 0.58 });
   const warmBulb = new THREE.MeshStandardMaterial({
     color: 0xfff5d6,

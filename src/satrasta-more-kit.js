@@ -1754,20 +1754,17 @@ export function addSignBox(dynamicG, bank, opts, pos, rotY, w, h) {
   const aspectH = opts.height || 160;
   const aspectW = Math.min(1360, Math.max(384, Math.round((w / Math.max(0.35, h)) * aspectH)));
   const tex = makeLightBoxTexture({ ...opts, width: aspectW, height: aspectH });
+  tex.anisotropy = 8;
   const mat = new THREE.MeshStandardMaterial({
     map: tex,
     emissive: 0xfff8e8,
     emissiveMap: tex,
     emissiveIntensity: 0.10,
-    roughness: opts.flex ? 0.48 : 0.34,
+    roughness: opts.flex ? 0.46 : 0.30,
     metalness: opts.flex ? 0.06 : 0.16,
     side: THREE.DoubleSide,
   });
-  attachDerivedPBRMaps(mat, tex, { strength: 1.5, roughBase: opts.flex ? 0.48 : 0.34, normalScale: 0.38 });
-  mat.userData._origNormalMap = mat.normalMap || null;
-  mat.userData._origRoughnessMap = mat.roughnessMap || null;
-  bank.pbrMats.push(mat);
-  bank.emissiveList.push({ mat, day: 0.08, night: 1.42 });
+  bank.emissiveList.push({ mat, day: 0.08, night: 1.36 });
 
   const grp = new THREE.Group();
   grp.position.set(pos[0], pos[1], pos[2]);

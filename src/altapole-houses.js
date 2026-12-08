@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
+import { attachDerivedPBRMaps } from './aaa-shaders.js';
 
 function resolveCircleAABB(pos, radius, minX, maxX, minZ, maxZ) {
   const closestX = THREE.MathUtils.clamp(pos.x, minX, maxX);
@@ -246,14 +247,59 @@ export function buildAltapoleEnterableHouses(parent, m, helpers = {}) {
     staticColliders.push({ minX, maxX, minZ, maxZ, maxY });
   };
 
-  // Shared custom authentic Altapole Lane materials
-  const skyBlueWall = new THREE.MeshStandardMaterial({ color: 0x4b87c8, roughness: 0.72 });
-  const royalBlueDoor = new THREE.MeshStandardMaterial({ color: 0x2554a6, roughness: 0.62 });
-  const tealMeshGate = new THREE.MeshStandardMaterial({ color: 0x2a7b6f, roughness: 0.55, metalness: 0.50 });
-  const ispGreenShutter = new THREE.MeshStandardMaterial({ map: makeShutterTexture('#15803d'), roughness: 0.42, metalness: 0.52 });
-  const ispRedTrim = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.65 });
+  function makeAltapoleStuccoTex(baseHex, seedVal = 811) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    let s = seedVal >>> 0;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 3400; i++) {
+      ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.055)' : 'rgba(22,26,34,0.055)';
+      ctx.fillRect(rnd() * 512, rnd() * 512, 1.5 + rnd() * 3.5, 1.5 + rnd() * 3.5);
+    }
+    for (let k = 0; k < 28; k++) {
+      const sx = rnd() * 512;
+      const sh = 36 + rnd() * 115;
+      const g = ctx.createLinearGradient(0, 0, 0, sh);
+      g.addColorStop(0, 'rgba(24,30,26,0.15)');
+      g.addColorStop(1, 'rgba(24,30,26,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx, 0, 2.5 + rnd() * 7, sh);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2.2, 2.2);
+    t.anisotropy = 8;
+    return t;
+  }
+
+  // Shared custom authentic Altapole Lane PBR materials
+  const skyBlueTex = makeAltapoleStuccoTex('#4b87c8', 811);
+  const skyBlueWall = new THREE.MeshStandardMaterial({ map: skyBlueTex, roughness: 0.76 });
+  attachDerivedPBRMaps(skyBlueWall, skyBlueTex, { strength: 1.9, roughBase: 0.76, normalScale: 0.58, size: 512 });
+
+  const royalBlueDoor = new THREE.MeshStandardMaterial({ color: 0x2554a6, roughness: 0.58 });
+  const tealMeshGate = new THREE.MeshStandardMaterial({ color: 0x2a7b6f, roughness: 0.52, metalness: 0.52 });
+
+  const greenShutTex = makeShutterTexture('#15803d');
+  greenShutTex.anisotropy = 8;
+  const ispGreenShutter = new THREE.MeshStandardMaterial({ map: greenShutTex, roughness: 0.42, metalness: 0.52 });
+  attachDerivedPBRMaps(ispGreenShutter, greenShutTex, { strength: 2.2, roughBase: 0.42, normalScale: 0.68 });
+
+  const redTrimTex = makeAltapoleStuccoTex('#b91c1c', 917);
+  const ispRedTrim = new THREE.MeshStandardMaterial({ map: redTrimTex, roughness: 0.68 });
+  attachDerivedPBRMaps(ispRedTrim, redTrimTex, { strength: 1.7, roughBase: 0.68, normalScale: 0.50, size: 512 });
+
   const ispYellowBand = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.38 });
-  const tinRustMat = new THREE.MeshStandardMaterial({ map: makeShutterTexture('#7a4834'), roughness: 0.70, metalness: 0.35 });
+
+  const tinRustTex = makeShutterTexture('#7a4834');
+  tinRustTex.anisotropy = 8;
+  const tinRustMat = new THREE.MeshStandardMaterial({ map: tinRustTex, roughness: 0.68, metalness: 0.36 });
+  attachDerivedPBRMaps(tinRustMat, tinRustTex, { strength: 2.3, roughBase: 0.68, normalScale: 0.72 });
   const blackboardMat = new THREE.MeshStandardMaterial({ map: makeBlackboardTexture(), roughness: 0.78 });
   const teaGreenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45 });
   const teaRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });

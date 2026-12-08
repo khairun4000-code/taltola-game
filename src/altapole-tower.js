@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
+import { attachDerivedPBRMaps } from './aaa-shaders.js';
 
 function resolveCircleAABB(pos, radius, minX, maxX, minZ, maxZ) {
   const closestX = THREE.MathUtils.clamp(pos.x, minX, maxX);
@@ -207,12 +208,64 @@ export function buildAltapoleHeadTower(parent, m) {
   const PED_MIN_Z = -507.60;
   const PED_MAX_Z = -506.00;
 
-  // Authentic 29 Upper Jessore Rd Google Street View exterior (North = mint leaf-green, East/West/South = chocolate brown!)
-  const mintFrontWall = new THREE.MeshStandardMaterial({ color: 0x77c982, roughness: 0.68 });
-  const brownWall = new THREE.MeshStandardMaterial({ color: 0x4a3228, roughness: 0.76 }); // Real East/Altapole Lane chocolate-brown side wall
-  const mintAccent = new THREE.MeshStandardMaterial({ color: 0x62b870, roughness: 0.64 });
-  const redBrickFace = new THREE.MeshStandardMaterial({ map: makeTerracottaTileWallTexture(), roughness: 0.62 });
-  const checkeredRampMat = new THREE.MeshStandardMaterial({ map: makeCheckeredRampTexture(), roughness: 0.72 });
+  function makeTowerStuccoTex(baseHex, seedVal = 509) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    let s = seedVal >>> 0;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 3600; i++) {
+      ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(24,20,16,0.05)';
+      ctx.fillRect(rnd() * 512, rnd() * 512, 1.5 + rnd() * 3.5, 1.5 + rnd() * 3.5);
+    }
+    for (let y = 128; y < 512; y += 128) {
+      ctx.fillStyle = 'rgba(255,255,255,0.11)';
+      ctx.fillRect(0, y - 2, 512, 2);
+      ctx.fillStyle = 'rgba(20,18,16,0.14)';
+      ctx.fillRect(0, y, 512, 2);
+    }
+    for (let k = 0; k < 30; k++) {
+      const sx = rnd() * 512;
+      const sh = 36 + rnd() * 110;
+      const g = ctx.createLinearGradient(0, 0, 0, sh);
+      g.addColorStop(0, 'rgba(24,28,22,0.14)');
+      g.addColorStop(1, 'rgba(24,28,22,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx, 0, 2.5 + rnd() * 7, sh);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2.4, 2.4);
+    t.anisotropy = 8;
+    return t;
+  }
+
+  // Authentic 29 Upper Jessore Rd Google Street View exterior (North = mint leaf-green stucco, East/West/South = chocolate brown stucco!)
+  const mintTex = makeTowerStuccoTex('#77c982', 509);
+  const mintFrontWall = new THREE.MeshStandardMaterial({ map: mintTex, roughness: 0.72 });
+  attachDerivedPBRMaps(mintFrontWall, mintTex, { strength: 1.85, roughBase: 0.72, normalScale: 0.56, size: 512 });
+
+  const brownTex = makeTowerStuccoTex('#4f362b', 613);
+  const brownWall = new THREE.MeshStandardMaterial({ map: brownTex, roughness: 0.78 });
+  attachDerivedPBRMaps(brownWall, brownTex, { strength: 1.95, roughBase: 0.78, normalScale: 0.60, size: 512 });
+
+  const mintAccentTex = makeTowerStuccoTex('#62b870', 719);
+  const mintAccent = new THREE.MeshStandardMaterial({ map: mintAccentTex, roughness: 0.68 });
+  attachDerivedPBRMaps(mintAccent, mintAccentTex, { strength: 1.75, roughBase: 0.68, normalScale: 0.52, size: 512 });
+
+  const terraWallTex = makeTerracottaTileWallTexture();
+  terraWallTex.anisotropy = 8;
+  const redBrickFace = new THREE.MeshStandardMaterial({ map: terraWallTex, roughness: 0.60 });
+  attachDerivedPBRMaps(redBrickFace, terraWallTex, { strength: 2.3, roughBase: 0.60, normalScale: 0.74, size: 512 });
+
+  const rampTex = makeCheckeredRampTexture();
+  rampTex.anisotropy = 8;
+  const checkeredRampMat = new THREE.MeshStandardMaterial({ map: rampTex, roughness: 0.70 });
+  attachDerivedPBRMaps(checkeredRampMat, rampTex, { strength: 2.0, roughBase: 0.70, normalScale: 0.66, size: 512 });
   const whiteBand = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.40 });
   const thaiFrameMat = new THREE.MeshStandardMaterial({ color: 0xdce3ec, roughness: 0.22, metalness: 0.85 });
   const thaiGlassMat = new THREE.MeshPhysicalMaterial({
@@ -241,7 +294,10 @@ export function buildAltapoleHeadTower(parent, m) {
     emissiveIntensity: 0.18,
   });
   const shrubFoliageMat = new THREE.MeshStandardMaterial({ color: 0x2d6a32, roughness: 0.82 });
-  const garageFloorMat = new THREE.MeshStandardMaterial({ map: makeParkingFloorTexture(), roughness: 0.86 });
+  const parkFloorTex = makeParkingFloorTexture();
+  parkFloorTex.anisotropy = 8;
+  const garageFloorMat = new THREE.MeshStandardMaterial({ map: parkFloorTex, roughness: 0.84 });
+  attachDerivedPBRMaps(garageFloorMat, parkFloorTex, { strength: 2.1, roughBase: 0.84, normalScale: 0.68, size: 512 });
   const yellowPaintMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 });
   const gateSteelMat = new THREE.MeshStandardMaterial({ color: 0x7d8792, roughness: 0.34, metalness: 0.78 });
   const gateDarkAccent = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.42, metalness: 0.72 });
