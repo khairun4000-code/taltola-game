@@ -2142,7 +2142,9 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     foreBone.updateMatrixWorld(true);
   }
 
-  // Compute exact wrist anchor & palm axes so BOTH Sabit & Huzzatullah cradle the wheel rim squarely inside their palm pocket
+  const _cwRimUp = new THREE.Vector3();
+
+  // Compute exact wrist anchor & palm axes so BOTH Sabit & Huzzatullah cradle the 10-and-2 rim naturally without wrist kink
   function computeSteeringWheelHandTargets(gripPos, wheelCenter, wheelAxis, outWrist, isLeft = true) {
     if (wheelAxis && wheelAxis.lengthSq() > 0.2) {
       _cwShaft.copy(wheelAxis).normalize();
@@ -2156,20 +2158,24 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     } else {
       _cwRad.normalize();
     }
+    _cwRimUp.crossVectors(_cwShaft, _cwRad).normalize();
+    if (!isLeft) _cwRimUp.negate();
+
     const palmSpan = isLeft ? leftPalmSpan : rightPalmSpan;
-    _hgY.copy(_cwShaft).addScaledVector(_cwRad, -0.06).normalize();
-    _hgZ.copy(_cwRad).addScaledVector(_cwShaft, 0.16).normalize();
+    // Ergonomic 10-and-2 wrap: palm extends forward + gently inward + up along rim so forearm/wrist/hand align in one smooth line
+    _hgY.copy(_cwShaft).addScaledVector(_cwRad, -0.14).addScaledVector(_cwRimUp, 0.16).normalize();
+    _hgZ.copy(_cwRad).addScaledVector(_cwRimUp, 0.22).addScaledVector(_cwShaft, -0.18).normalize();
     _hgX.crossVectors(_hgY, _hgZ).normalize();
     _hgZ.crossVectors(_hgX, _hgY).normalize();
     if (outWrist) {
       outWrist.copy(gripPos)
         .addScaledVector(_cwRad, 0.015)
-        .addScaledVector(_cwShaft, 0.005)
-        .addScaledVector(_hgY, -(palmSpan * 0.95));
+        .addScaledVector(_cwShaft, 0.010)
+        .addScaledVector(_hgY, -(palmSpan * 0.94));
     }
   }
 
-  // Orient Mixamo hand palm radially INWARD onto the steering wheel rim with thumb wrapping along the driver-side rim edge
+  // Orient Mixamo hand palm radially INWARD onto the steering wheel rim with thumb wrapping along the driver-side inner lip
   function orientHandOnSteeringWheel(handBone, gripPos, wheelCenter, isLeft, wheelAxis = null) {
     if (!handBone || !handBone.parent || !gripPos || !wheelCenter) return;
     handBone.parent.updateWorldMatrix(true, false);
@@ -2194,18 +2200,17 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const th4 = isLeft ? leftThumb4 : rightThumb4;
     if (th1 && th2 && th3) {
       const spanScale = (isLeft ? leftPalmSpan : rightPalmSpan) / 0.102;
-      const thumbScale = Math.min(0.88, 0.88 / Math.max(1.0, spanScale * 0.82));
+      const thumbScale = Math.min(0.86, 0.86 / Math.max(1.0, spanScale * 0.84));
       th1.scale.setScalar(thumbScale);
-      const thumbSpan = Math.min(1.22, spanScale);
-      // For left hand (+_hgX = upward thumb direction), for right hand (-_hgX = upward thumb direction)
-      _cwTan.copy(_hgX).multiplyScalar(isLeft ? 1 : -1);
-      _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.018 * thumbSpan).addScaledVector(_cwShaft, -0.028).addScaledVector(_cwRad, -0.007);
-      aimBoneTowardWorldPoint(th1, th2, _thumbTgt, 0.86);
-      _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.036 * thumbSpan).addScaledVector(_cwShaft, -0.021).addScaledVector(_cwRad, -0.013);
-      aimBoneTowardWorldPoint(th2, th3, _thumbTgt, 0.86);
+      const thumbSpan = Math.min(1.16, spanScale);
+      _cwTan.copy(_cwRimUp);
+      _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.016 * thumbSpan).addScaledVector(_cwShaft, -0.025).addScaledVector(_cwRad, -0.008);
+      aimBoneTowardWorldPoint(th1, th2, _thumbTgt, 0.84);
+      _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.034 * thumbSpan).addScaledVector(_cwShaft, -0.020).addScaledVector(_cwRad, -0.013);
+      aimBoneTowardWorldPoint(th2, th3, _thumbTgt, 0.84);
       if (th4) {
-        _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.050 * thumbSpan).addScaledVector(_cwShaft, -0.015).addScaledVector(_cwRad, -0.015);
-        aimBoneTowardWorldPoint(th3, th4, _thumbTgt, 0.86);
+        _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.048 * thumbSpan).addScaledVector(_cwShaft, -0.014).addScaledVector(_cwRad, -0.015);
+        aimBoneTowardWorldPoint(th3, th4, _thumbTgt, 0.84);
       }
     }
   }
@@ -2584,24 +2589,24 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         const wheelTiltFactorR = THREE.MathUtils.clamp((a.gripR.y - a.wheelCenter.y) * 1.4, -0.22, 0.22);
 
         ikPole.copy(a.seat)
-          .addScaledVector(ikFwd, 0.14 + Math.max(0, wheelTiltFactorL) * 0.18)
-          .addScaledVector(ikRight, 0.50);
-        ikPole.y += -0.08 + wheelTiltFactorL * 0.38;
+          .addScaledVector(ikFwd, 0.18 + Math.max(0, wheelTiltFactorL) * 0.16)
+          .addScaledVector(ikRight, 0.34);
+        ikPole.y += -0.10 + wheelTiltFactorL * 0.38;
         solveTwoBoneIK(leftArm, leftForeArm, leftHand, _cwWristL, ikPole, true);
 
         ikPole.copy(a.seat)
-          .addScaledVector(ikFwd, 0.14 + Math.max(0, wheelTiltFactorR) * 0.18)
-          .addScaledVector(ikRight, -0.50);
-        ikPole.y += -0.08 + wheelTiltFactorR * 0.38;
+          .addScaledVector(ikFwd, 0.18 + Math.max(0, wheelTiltFactorR) * 0.16)
+          .addScaledVector(ikRight, -0.34);
+        ikPole.y += -0.10 + wheelTiltFactorR * 0.38;
         solveTwoBoneIK(rightArm, rightForeArm, rightHand, _cwWristR, ikPole, true);
 
         if (hasLeftForeArmBack) {
           computeSteeringWheelHandTargets(a.gripL, a.wheelCenter, a.wheelAxis, null, true);
-          alignForearmTwistToHand(leftForeArm, leftHand, _hgZ, leftForeArmBackLocal, 0.82);
+          alignForearmTwistToHand(leftForeArm, leftHand, _hgZ, leftForeArmBackLocal, 0.90);
         }
         if (hasRightForeArmBack) {
           computeSteeringWheelHandTargets(a.gripR, a.wheelCenter, a.wheelAxis, null, false);
-          alignForearmTwistToHand(rightForeArm, rightHand, _hgZ, rightForeArmBackLocal, 0.82);
+          alignForearmTwistToHand(rightForeArm, rightHand, _hgZ, rightForeArmBackLocal, 0.90);
         }
         applyClenchedFingersOnly(true);
         orientHandOnSteeringWheel(leftHand, a.gripL, a.wheelCenter, true, a.wheelAxis);
