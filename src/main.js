@@ -315,27 +315,23 @@ function setupPostProcessing() {
           cW = max(texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb, vec3(0.0));
         }
 
-        // 0A. Artifact-Free Sub-Texel-to-1.15px Continuous 12-Tap Optical Horizon Diffusion (ZERO mosaic dots, ZERO cutout halos, ZERO half-blurred streets!)
+        // 0A. Artifact-Free Sub-Texel-to-1.20px Continuous 8-Tap Staggered Optical Horizon Diffusion (fast 60+ FPS, ZERO mosaic dots or halos!)
         vec3 dofCol = col;
-        if (farCoC > 0.015) {
-          float radIn = mix(0.0, 0.55, farCoC);
-          float radOut = mix(0.0, 1.15, farCoC);
+        if (farCoC > 0.018) {
+          float radIn = mix(0.0, 0.65, farCoC);
+          float radOut = mix(0.0, 1.20, farCoC);
           vec2 stepIn = uTexel * radIn;
           vec2 stepOut = uTexel * radOut;
 
-          vec2 u0 = vUv + vec2( 0.707,  0.707) * stepIn;
-          vec2 u1 = vUv + vec2(-0.707,  0.707) * stepIn;
-          vec2 u2 = vUv + vec2(-0.707, -0.707) * stepIn;
-          vec2 u3 = vUv + vec2( 0.707, -0.707) * stepIn;
+          vec2 u0 = vUv + vec2( 1.0,  0.0) * stepIn;
+          vec2 u1 = vUv + vec2(-1.0,  0.0) * stepIn;
+          vec2 u2 = vUv + vec2( 0.0,  1.0) * stepIn;
+          vec2 u3 = vUv + vec2( 0.0, -1.0) * stepIn;
 
-          vec2 k0 = vUv + vec2( 1.000,  0.000) * stepOut;
-          vec2 k1 = vUv + vec2( 0.707,  0.707) * stepOut;
-          vec2 k2 = vUv + vec2( 0.000,  1.000) * stepOut;
-          vec2 k3 = vUv + vec2(-0.707,  0.707) * stepOut;
-          vec2 k4 = vUv + vec2(-1.000,  0.000) * stepOut;
-          vec2 k5 = vUv + vec2(-0.707, -0.707) * stepOut;
-          vec2 k6 = vUv + vec2( 0.000, -1.000) * stepOut;
-          vec2 k7 = vUv + vec2( 0.707, -0.707) * stepOut;
+          vec2 k0 = vUv + vec2( 0.707,  0.707) * stepOut;
+          vec2 k1 = vUv + vec2(-0.707,  0.707) * stepOut;
+          vec2 k2 = vUv + vec2(-0.707, -0.707) * stepOut;
+          vec2 k3 = vUv + vec2( 0.707, -0.707) * stepOut;
 
           float dU0 = texture2D(tDepth, u0).r;
           float dU1 = texture2D(tDepth, u1).r;
@@ -350,19 +346,10 @@ function setupPostProcessing() {
           float r1 = texture2D(tDepth, k1).r;
           float r2 = texture2D(tDepth, k2).r;
           float r3 = texture2D(tDepth, k3).r;
-          float r4 = texture2D(tDepth, k4).r;
-          float r5 = texture2D(tDepth, k5).r;
-          float r6 = texture2D(tDepth, k6).r;
-          float r7 = texture2D(tDepth, k7).r;
-
-          float w0 = smoothstep(115.0, 160.0, linearDepthMeters(r0)) * (1.0 - smoothstep(0.99985, 0.99999, r0)) * 0.65;
-          float w1 = smoothstep(115.0, 160.0, linearDepthMeters(r1)) * (1.0 - smoothstep(0.99985, 0.99999, r1)) * 0.65;
-          float w2 = smoothstep(115.0, 160.0, linearDepthMeters(r2)) * (1.0 - smoothstep(0.99985, 0.99999, r2)) * 0.65;
-          float w3 = smoothstep(115.0, 160.0, linearDepthMeters(r3)) * (1.0 - smoothstep(0.99985, 0.99999, r3)) * 0.65;
-          float w4 = smoothstep(115.0, 160.0, linearDepthMeters(r4)) * (1.0 - smoothstep(0.99985, 0.99999, r4)) * 0.65;
-          float w5 = smoothstep(115.0, 160.0, linearDepthMeters(r5)) * (1.0 - smoothstep(0.99985, 0.99999, r5)) * 0.65;
-          float w6 = smoothstep(115.0, 160.0, linearDepthMeters(r6)) * (1.0 - smoothstep(0.99985, 0.99999, r6)) * 0.65;
-          float w7 = smoothstep(115.0, 160.0, linearDepthMeters(r7)) * (1.0 - smoothstep(0.99985, 0.99999, r7)) * 0.65;
+          float w0 = smoothstep(115.0, 160.0, linearDepthMeters(r0)) * (1.0 - smoothstep(0.99985, 0.99999, r0)) * 0.72;
+          float w1 = smoothstep(115.0, 160.0, linearDepthMeters(r1)) * (1.0 - smoothstep(0.99985, 0.99999, r1)) * 0.72;
+          float w2 = smoothstep(115.0, 160.0, linearDepthMeters(r2)) * (1.0 - smoothstep(0.99985, 0.99999, r2)) * 0.72;
+          float w3 = smoothstep(115.0, 160.0, linearDepthMeters(r3)) * (1.0 - smoothstep(0.99985, 0.99999, r3)) * 0.72;
 
           vec3 dofAccum = col * 1.15
             + max(texture2D(tDiffuse, u0).rgb, vec3(0.0)) * wu0
@@ -372,12 +359,8 @@ function setupPostProcessing() {
             + max(texture2D(tDiffuse, k0).rgb, vec3(0.0)) * w0
             + max(texture2D(tDiffuse, k1).rgb, vec3(0.0)) * w1
             + max(texture2D(tDiffuse, k2).rgb, vec3(0.0)) * w2
-            + max(texture2D(tDiffuse, k3).rgb, vec3(0.0)) * w3
-            + max(texture2D(tDiffuse, k4).rgb, vec3(0.0)) * w4
-            + max(texture2D(tDiffuse, k5).rgb, vec3(0.0)) * w5
-            + max(texture2D(tDiffuse, k6).rgb, vec3(0.0)) * w6
-            + max(texture2D(tDiffuse, k7).rgb, vec3(0.0)) * w7;
-          float wSum = 1.15 + wu0 + wu1 + wu2 + wu3 + w0 + w1 + w2 + w3 + w4 + w5 + w6 + w7;
+            + max(texture2D(tDiffuse, k3).rgb, vec3(0.0)) * w3;
+          float wSum = 1.15 + wu0 + wu1 + wu2 + wu3 + w0 + w1 + w2 + w3;
           dofCol = dofAccum / max(wSum, 1.0);
         }
 
@@ -3198,10 +3181,10 @@ function applyQuality(nextQuality) {
     low: Math.min(dpr, 1.0),
     medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.04)),
     high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.06)),
-    // Locked 60+ FPS on RTX laptops: native crisp resolution (1.0..1.10x) + 2x MSAA + 2560 C1 B-Spline Shadows + 16x Anisotropy!
+    // Locked 60+ FPS on RTX laptops: native crisp resolution (1.0..1.06x) + 2x MSAA + 2560 C1 B-Spline Shadows + 16x Anisotropy!
     ultra: softwareRendererDetected
       ? Math.max(1.0, Math.min(dpr, 1.0))
-      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.10)),
+      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.06)),
   };
   const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
   const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 2560 : 2048;
@@ -3230,8 +3213,8 @@ function applyQuality(nextQuality) {
     composer.setPixelRatio(activeRatio);
     composer.setSize(window.innerWidth, window.innerHeight);
     bloomPass?.setSize?.(
-      Math.max(isUltra ? 320 : 260, Math.floor(window.innerWidth * (isUltra ? 0.28 : 0.24))),
-      Math.max(isUltra ? 180 : 146, Math.floor(window.innerHeight * (isUltra ? 0.28 : 0.24)))
+      Math.max(isUltra ? 280 : 240, Math.floor(window.innerWidth * (isUltra ? 0.24 : 0.22))),
+      Math.max(isUltra ? 158 : 135, Math.floor(window.innerHeight * (isUltra ? 0.24 : 0.22)))
     );
     updateFxaaResolution();
   }
@@ -6030,8 +6013,8 @@ function syncSceneVisibility(force = false) {
       environment.farGroup.visible = wantFar;
     }
   }
-  const parkedCarVisSq = (isUltraVis ? 265 : (isHighVis ? 195 : 145)) ** 2;
-  const cabinVisSq = (isUltraVis ? 95 : (isHighVis ? 60 : 38)) ** 2;
+  const parkedCarVisSq = (isUltraVis ? 245 : (isHighVis ? 190 : 145)) ** 2;
+  const cabinVisSq = (isUltraVis ? 68 : (isHighVis ? 52 : 36)) ** 2;
   const realShadowSq = (isUltraVis ? 29 : (isHighVis ? 26 : (quality === 'medium' ? 20 : 12))) ** 2;
   const proxyShadowSq = (isUltraVis ? 46 : (isHighVis ? 40 : 28)) ** 2;
   for (let i = 0; i < cars.length; i++) {

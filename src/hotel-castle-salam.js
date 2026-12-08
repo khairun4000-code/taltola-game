@@ -1763,8 +1763,12 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
       const show = inside
         ? (Math.abs(i - activeIdx) <= 1 || i === 5)
         : (i === 0 || i === 1 || i === 5);
+      // Keep structural floor illumination & architecture visible across 165m, while batch-culling tiny dense Tripo room props beyond 76m outdoors!
+      const showHero = inside
+        ? show
+        : (((i === 0 || i === 1) && distSq <= 76 * 76) || (i === 5 && footY > 10.0));
       if (floorGroups[i].visible !== show) floorGroups[i].visible = show;
-      if (floorHeroGroups[i].visible !== show) floorHeroGroups[i].visible = show;
+      if (floorHeroGroups[i].visible !== showHero) floorHeroGroups[i].visible = showHero;
     }
 
     const wantLightFloor = (inside && state.qualityMode !== 'low') ? activeIdx : (distSq < 24 * 24 ? 0 : -1);
