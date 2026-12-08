@@ -774,7 +774,7 @@ export function buildGollamariBazarDistrict(parentGroup) {
   mergeStaticMeshes(northBankG);
   mergeStaticMeshes(southBankG);
 
-  const maxVisDistSq = 430 * 430;
+  const maxVisDistSq = 760 * 760;
   function syncVisibility(playerPos) {
     if (!playerPos) return;
     const dx = playerPos.x - BX;

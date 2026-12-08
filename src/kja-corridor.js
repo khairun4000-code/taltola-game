@@ -752,7 +752,7 @@ function addFootpathsAlongPolyline(staticG, bank, pts, roadHalfW, walkW, clearan
           z0: z0 + dz * (s / steps) + nz * side * fpOff,
           x1: x0 + dx * ((s + 1) / steps) + nx * side * fpOff,
           z1: z0 + dz * ((s + 1) / steps) + nz * side * fpOff,
-          halfW: walkW * 0.5 + 0.25,
+          halfW: walkW * 0.5 + 0.06,
         });
       }
     }

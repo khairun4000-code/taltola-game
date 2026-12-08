@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
-import { attachDerivedPBRMaps } from './aaa-shaders.js';
+import { attachDerivedPBRMaps, createPhotorealEarthTexture, applyRealisticTerrainShader } from './aaa-shaders.js';
 import {
   buildKhulnaModelMosque3D,
   getModelMosqueGroundHeight,
@@ -684,37 +684,24 @@ function createAliaMaterialBank(m) {
     metalness: 0.02,
   });
 
-  // High-detail vibrant Durba grass lawn ground texture so the entire field is lush green turf
-  const durbaCanvas = document.createElement('canvas');
-  durbaCanvas.width = 512;
-  durbaCanvas.height = 512;
-  const dctx = durbaCanvas.getContext('2d');
-  const drnd = seeded(19529);
-  dctx.fillStyle = '#3d7424';
-  dctx.fillRect(0, 0, 512, 512);
-  const turfColors = ['#4d8a2c', '#35681d', '#5c9c36', '#468028', '#68ab3f', '#2d5918'];
-  for (let i = 0; i < 18000; i++) {
-    dctx.strokeStyle = turfColors[Math.floor(drnd() * turfColors.length)];
-    dctx.lineWidth = 1.0 + drnd() * 1.4;
-    const bx = drnd() * 512;
-    const by = drnd() * 512;
-    const ang = (drnd() - 0.5) * 2.2 - Math.PI * 0.5;
-    const len = 4 + drnd() * 9;
-    dctx.beginPath();
-    dctx.moveTo(bx, by);
-    dctx.lineTo(bx + Math.cos(ang) * len, by + Math.sin(ang) * len);
-    dctx.stroke();
-  }
-  const durbaTurfTex = new THREE.CanvasTexture(durbaCanvas);
-  durbaTurfTex.colorSpace = THREE.SRGBColorSpace;
-  durbaTurfTex.wrapS = durbaTurfTex.wrapT = THREE.RepeatWrapping;
-  durbaTurfTex.anisotropy = 8;
+  const durbaTurfTex = createPhotorealEarthTexture('durba_turf', 16);
   const durbaTurfMat = new THREE.MeshStandardMaterial({
     map: durbaTurfTex,
     roughness: 0.88,
     metalness: 0.0,
+    envMapIntensity: 0.24,
   });
-  attachDerivedPBRMaps(durbaTurfMat, durbaTurfTex, { strength: 1.5, roughBase: 0.88, normalScale: 0.55 });
+  attachDerivedPBRMaps(durbaTurfMat, durbaTurfTex, { strength: 2.3, roughBase: 0.88, roughSpread: 0.22, normalScale: 0.72, size: 512 });
+  applyRealisticTerrainShader(durbaTurfMat, { mode: 'grass', bumpAmp: 0.26, cacheTag: 'alia_grass' });
+  const soilBedTexAlia = createPhotorealEarthTexture('soil_bed', 16);
+  const aliaSoilBedMat = new THREE.MeshStandardMaterial({
+    map: soilBedTexAlia,
+    roughness: 0.92,
+    metalness: 0.01,
+    envMapIntensity: 0.22,
+  });
+  attachDerivedPBRMaps(aliaSoilBedMat, soilBedTexAlia, { strength: 2.5, roughBase: 0.92, roughSpread: 0.22, normalScale: 0.82, size: 512 });
+  applyRealisticTerrainShader(aliaSoilBedMat, { mode: 'soil', bumpAmp: 0.30, cacheTag: 'alia_soil' });
 
   const bank = {
     porticoBrick: porticoBrickMat,
@@ -759,7 +746,7 @@ function createAliaMaterialBank(m) {
     flowerGold: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.82 }),
     moss: m.moss || new THREE.MeshStandardMaterial({ color: 0x2e6f3e, roughness: 0.90 }),
     grassTurf: durbaTurfMat,
-    soilBed: new THREE.MeshStandardMaterial({ color: 0x261d14, roughness: 0.99 }),
+    soilBed: aliaSoilBedMat,
     chalkLine: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.92 }),
     awningBlue: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.62 }),
     acMat: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.34 }),
@@ -1631,7 +1618,7 @@ function resolveCircleAABB(pos, radius, minX, maxX, minZ, maxZ) {
   }
 }
 
-export function buildAliaMadrasahDistrict(parent, m, waterHub = null) {
+export function buildAliaMadrasahDistrict(parent, m, waterHub = null, botanicalFoliage = null) {
   const root = new THREE.Group();
   root.name = 'KhulnaLandmark_Alia';
   const staticG = new THREE.Group();
@@ -1714,7 +1701,7 @@ export function buildAliaMadrasahDistrict(parent, m, waterHub = null) {
 
   // 5) Central Pond Brick Ghat + High-Graphics Campus Roads + SW Main Gate + Darwan Post + Walkable Etimkhana
   buildMainGateAndPondGhat(staticG, dynamicG, bank);
-  const blockout = buildAliaCampusBlockoutAndRoads(staticG, dynamicG, bank, waterHub);
+  const blockout = buildAliaCampusBlockoutAndRoads(staticG, dynamicG, bank, waterHub, botanicalFoliage);
   const mainGate = blockout.swMainGate;
   let gateTarget = 1;
   let gateRatio = 1;

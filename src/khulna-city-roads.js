@@ -3,6 +3,7 @@ import {
   attachDerivedPBRMaps,
   createUnifiedDryAsphaltTexture,
   applyRainWetSurfaceShader,
+  applyAsphaltMicroDetailShader,
 } from './aaa-shaders.js';
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
@@ -182,9 +183,9 @@ function createCircuitGradeAsphaltTex(mode = 'major', maxAniso = 8) {
  * Generates 1024x1024 Interlocking Diagonal Red / Cream / Grey Hexagonal Sidewalk Pavers
  * matching Khulna Circuit House & Circuit House Maidan (`gen_hex_pavers` in generate_textures.py)!
  */
-export function createHexPaverSidewalkTex(maxAniso = 8) {
-  const W = 512;
-  const H = 512;
+export function createHexPaverSidewalkTex(maxAniso = 16) {
+  const W = 1024;
+  const H = 1024;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -208,6 +209,8 @@ export function createHexPaverSidewalkTex(maxAniso = 8) {
       let secondD = 1e9;
       let bestCid = 0;
       let bestRid = 0;
+      let bestDx = 0;
+      let bestDy = 0;
 
       for (let dr = -1; dr <= 1; dr++) {
         const rr = baseR + dr;
@@ -216,8 +219,10 @@ export function createHexPaverSidewalkTex(maxAniso = 8) {
           const cc = baseC + dc;
           const cx = cc + 0.5 + odd;
           const cy = rr + 0.5;
-          const dx = Math.abs(gx - cx);
-          const dy = Math.abs(gy - cy) * 0.8660254;
+          const sdx = gx - cx;
+          const sdy = (gy - cy) * 0.8660254;
+          const dx = Math.abs(sdx);
+          const dy = Math.abs(sdy);
           // True hexagonal norm
           const dHex = Math.max(dx, dx * 0.5 + dy);
           if (dHex < bestD) {
@@ -225,6 +230,8 @@ export function createHexPaverSidewalkTex(maxAniso = 8) {
             bestD = dHex;
             bestCid = ((cc % cols) + cols) % cols;
             bestRid = ((rr % rows) + rows) % rows;
+            bestDx = sdx;
+            bestDy = sdy;
           } else if (dHex < secondD) {
             secondD = dHex;
           }
@@ -232,22 +239,25 @@ export function createHexPaverSidewalkTex(maxAniso = 8) {
       }
 
       const edge = secondD - bestD;
-      const mortar = Math.max(0, Math.min(1, (0.065 - edge) / 0.042));
+      const mortar = Math.max(0, Math.min(1, (0.064 - edge) / 0.040));
+      // Crisp 3D chamfered concrete paver bevel highlight on sunlit inner rim
+      const bevelBand = edge >= 0.040 && edge <= 0.115 ? ((0.115 - edge) / 0.075) : 0.0;
+      const bevelLit = bevelBand * (-bestDx * 0.55 - bestDy * 0.55) * 0.12;
 
       // Diagonal chevron bands of Terracotta-Red, Warm Cream-Beige, and Slate-Grey!
       const diag = (bestCid + bestRid) % 6;
-      const cellJit = (((bestCid * 73 + bestRid * 179) % 31) / 31.0 - 0.5) * 0.065;
+      const cellJit = (((bestCid * 73 + bestRid * 179) % 31) / 31.0 - 0.5) * 0.068;
       let fh = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0;
       fh = Math.imul(fh ^ (fh >>> 13), 1274126177);
-      const fine = (((fh ^ (fh >>> 16)) >>> 0) / 4294967296 - 0.5) * 0.045;
+      const fine = (((fh ^ (fh >>> 16)) >>> 0) / 4294967296 - 0.5) * 0.048;
 
-      let r = (diag < 2 ? 0.68 : (diag < 4 ? 0.81 : 0.55)) + cellJit + fine;
-      let g = (diag < 2 ? 0.35 : (diag < 4 ? 0.77 : 0.56)) + cellJit + fine;
-      let b = (diag < 2 ? 0.31 : (diag < 4 ? 0.70 : 0.57)) + cellJit + fine;
+      let r = (diag < 2 ? 0.69 : (diag < 4 ? 0.82 : 0.55)) + cellJit + fine + bevelLit;
+      let g = (diag < 2 ? 0.35 : (diag < 4 ? 0.78 : 0.56)) + cellJit + fine + bevelLit;
+      let b = (diag < 2 ? 0.31 : (diag < 4 ? 0.71 : 0.58)) + cellJit + fine + bevelLit;
 
-      r = r * (1.0 - mortar) + 0.23 * mortar;
-      g = g * (1.0 - mortar) + 0.22 * mortar;
-      b = b * (1.0 - mortar) + 0.21 * mortar;
+      r = r * (1.0 - mortar) + 0.21 * mortar;
+      g = g * (1.0 - mortar) + 0.20 * mortar;
+      b = b * (1.0 - mortar) + 0.19 * mortar;
 
       const idx = (y * W + x) * 4;
       data[idx] = Math.max(0, Math.min(255, (r * 255) | 0));
@@ -421,33 +431,37 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
   const curbStripedTex = createStripedCurbTex(maxAniso);
   const drainGrateTex = createDrainGrateTex();
 
-  const makeAsphaltMat = (tex) => {
+  const makeAsphaltMat = (tex, polyFactor = 0) => {
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: tex,
       roughness: 0.86,
       metalness: 0.01,
       envMap: envTex,
-      envMapIntensity: 0.24,
+      envMapIntensity: 0.26,
+      polygonOffset: polyFactor !== 0,
+      polygonOffsetFactor: polyFactor,
+      polygonOffsetUnits: polyFactor,
     });
-    attachDerivedPBRMaps(mat, tex, { strength: 1.9, roughBase: 0.86, normalScale: 0.58 });
+    attachDerivedPBRMaps(mat, tex, { size: 512, strength: 2.1, roughBase: 0.86, normalScale: 0.68 });
+    applyAsphaltMicroDetailShader(mat, { mode: 'asphalt', bumpAmp: 0.14, cacheTag: 'asphalt' });
     applyRainWetSurfaceShader(mat, { darkScale: 0.52, puddleBias: 0.14, maxSpecularWet: 0.055, cacheTag: 'asphalt' });
     return mat;
   };
 
-  const roadExpressMat = makeAsphaltMat(expressTex);
-  const roadMajorMat = makeAsphaltMat(majorTex);
-  const roadMidMat = makeAsphaltMat(midTex);
-  const roadLaneMat = makeAsphaltMat(laneTex);
-  const junctionApronMat = makeAsphaltMat(apronTex);
+  const roadExpressMat = makeAsphaltMat(expressTex, -2);
+  const roadMajorMat = makeAsphaltMat(majorTex, -1);
+  const roadMidMat = makeAsphaltMat(midTex, 1);
+  const roadLaneMat = makeAsphaltMat(laneTex, 3);
+  const junctionApronMat = makeAsphaltMat(apronTex, -3);
 
   const zebraMat = new THREE.MeshStandardMaterial({
     color: 0xeae8e1,
     roughness: 0.72,
     metalness: 0.02,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
   });
 
   const hexPaverMat = new THREE.MeshStandardMaterial({
@@ -457,8 +471,12 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     metalness: 0.02,
     envMap: envTex,
     envMapIntensity: 0.45,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
-  attachDerivedPBRMaps(hexPaverMat, hexPaverTex, { strength: 2.1, roughBase: 0.80, normalScale: 0.62 });
+  attachDerivedPBRMaps(hexPaverMat, hexPaverTex, { size: 512, strength: 2.3, roughBase: 0.80, normalScale: 0.74 });
+  applyAsphaltMicroDetailShader(hexPaverMat, { mode: 'paver', bumpAmp: 0.17, cacheTag: 'paver' });
   applyRainWetSurfaceShader(hexPaverMat, { darkScale: 0.62, puddleBias: 0.06, maxSpecularWet: 0.075, cacheTag: 'paver' });
 
   const curbStripedMat = new THREE.MeshStandardMaterial({
@@ -468,8 +486,11 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     metalness: 0.04,
     envMap: envTex,
     envMapIntensity: 0.48,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
-  attachDerivedPBRMaps(curbStripedMat, curbStripedTex, { strength: 1.6, roughBase: 0.72, normalScale: 0.45 });
+  attachDerivedPBRMaps(curbStripedMat, curbStripedTex, { size: 512, strength: 1.8, roughBase: 0.72, normalScale: 0.52 });
 
   const brickMedianTex = createBrickMedianTexture(maxAniso);
   const brickMedianMat = new THREE.MeshStandardMaterial({
@@ -544,12 +565,20 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     entry.yaws.push(yaw);
   };
 
+  const getRoadTierBaseY = (r) => {
+    if ((r.n || '').includes('Express Highway')) return 0.010;
+    if (r.t <= 1) return 0.003;
+    if (r.t === 2 || r.t === 3) return -0.003;
+    return -0.009;
+  };
+
   for (let rIdx = 0; rIdx < worldData.roads.length; rIdx++) {
     const r = worldData.roads[rIdx];
     const pts = r.p;
     if (!pts || pts.length < 4) continue;
     if (r.n === 'Alia Madrasah Approach Road') continue;
     const halfW = (r.w || 6.0) * 0.5;
+    const roadSurfaceY = getRoadTierBaseY(r) + (rIdx % 5) * 0.0008;
 
     for (let i = 0; i < pts.length - 2; i += 2) {
       const ax = pts[i];
@@ -565,7 +594,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       const c1x = Math.floor((Math.max(ax, bx) + pad) / cellSize);
       const c0z = Math.floor((Math.min(az, bz) - pad) / cellSize);
       const c1z = Math.floor((Math.max(az, bz) + pad) / cellSize);
-      const seg = { rIdx, segIdx: i >> 1, ax, az, bx, bz, halfW, tier: r.t };
+      const seg = { rIdx, segIdx: i >> 1, ax, az, bx, bz, halfW, tier: r.t, roadY: roadSurfaceY };
       for (let gx = c0x; gx <= c1x; gx++) {
         for (let gz = c0z; gz <= c1z; gz++) {
           const gk = `${gx},${gz}`;
@@ -633,6 +662,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     // 2. Existing Circuit House & Judge Court compound & entrance aprons along K.D. Ghosh Rd
     if (x >= 82 && x <= 145 && z >= -716 && z <= -642) return true;
     if (x >= 145 && x <= 206 && z >= -728 && z <= -622) return true;
+    // 2b. Khulna Zilla School 1:1 Campus & Back Road K.D. Ghos Rd (custom Herringbone Paver Footpaths & Striped Curbs!)
+    if (x >= 318 && x <= 518 && z >= -678 && z <= -520) return true;
     // 3. Khulna District Stadium
     if (((x - 78.0) / 88.0) ** 2 + ((z + 834.0) / 99.0) ** 2 <= 1.0) return true;
     // 4. Shaheed Hadis Park compound + its existing north-side brick footpath
@@ -723,7 +754,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       const pts = r.p;
       if (!pts || pts.length < 4) continue;
       const halfW = (r.w || 6.0) * 0.5;
-      const roadY = yBase + (rIdx % 5) * 0.00028;
+      const roadY = yBase + (rIdx % 5) * 0.0008;
       let runV = 0;
 
       for (let i = 0; i < pts.length - 2; i += 2) {
@@ -754,15 +785,15 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
         idx.push(vCount, vCount + 1, vCount + 2, vCount, vCount + 2, vCount + 3);
         vCount += 4;
 
-        if (i > 0) addDiscCap(x0, z0, halfW * 0.98, roadY - 0.0006, 10);
+        if (i > 0) addDiscCap(x0, z0, halfW * 0.98, roadY - 0.0008, 10);
       }
       if (!isInsideCustomRoadZone(pts[0], pts[1], r.n)) {
-        addDiscCap(pts[0], pts[1], halfW * 0.98, roadY - 0.0006, 10);
+        addDiscCap(pts[0], pts[1], halfW * 0.98, roadY - 0.0008, 10);
       }
       const lx = pts[pts.length - 2];
       const lz = pts[pts.length - 1];
       if (!isInsideCustomRoadZone(lx, lz, r.n)) {
-        addDiscCap(lx, lz, halfW * 0.98, roadY - 0.0006, 10);
+        addDiscCap(lx, lz, halfW * 0.98, roadY - 0.0008, 10);
       }
     }
 
@@ -822,7 +853,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       // Smooth circular pitch-asphalt junction apron so crossing centerlines blend cleanly like real Khulna more/junctions!
       const rad = node.maxHalfW * 1.12;
       junctionDiscs.push({ x: node.x, z: node.z, r: rad + 0.85 });
-      const ay = 0.0042;
+      const ay = 0.018;
       const segs = 14;
       const centerIdx = aBase;
       apronPos.push(node.x, ay, node.z);
@@ -859,14 +890,14 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             const off = (k - (stripeCount - 1) * 0.5) * 0.92;
             zBase = pushFlatQuad(
               zebraPos, zebraNorm, zebraUv, zebraIdx, zBase,
-              zx + perpX * off, zz + perpZ * off, 0.0055,
+              zx + perpX * off, zz + perpZ * off, 0.021,
               0.46, 2.35, yaw
             );
           }
           // White stop bar 2.1m before zebra crosswalk
           zBase = pushFlatQuad(
             zebraPos, zebraNorm, zebraUv, zebraIdx, zBase,
-            zx - dirX * 2.1, zz - dirZ * 2.1, 0.0055,
+            zx - dirX * 2.1, zz - dirZ * 2.1, 0.021,
             roadW * 0.46, 0.34, yaw
           );
           zebraZones.push({
@@ -940,6 +971,31 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     return false;
   }
 
+  // Exact O(1) spatial registry for ONLY actually-emitted 3D sidewalks & curbs (prevents floating over gaps/Expressway shoulders!)
+  const builtSidewalkGrid = new Map();
+  const builtSwCell = 16;
+  function registerBuiltSidewalkBox(cx, cz, width, length, dirX, dirZ, outX, outZ, topY) {
+    const hw = width * 0.5;
+    const hl = length * 0.5;
+    const pad = Math.hypot(hw, hl) + 0.5;
+    const x0 = Math.floor((cx - pad) / builtSwCell);
+    const x1 = Math.floor((cx + pad) / builtSwCell);
+    const z0 = Math.floor((cz - pad) / builtSwCell);
+    const z1 = Math.floor((cz + pad) / builtSwCell);
+    const rec = { cx, cz, hw, hl, outX, outZ, dirX, dirZ, topY };
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let gz = z0; gz <= z1; gz++) {
+        const gk = `${gx},${gz}`;
+        let arr = builtSidewalkGrid.get(gk);
+        if (!arr) {
+          arr = [];
+          builtSidewalkGrid.set(gk, arr);
+        }
+        arr.push(rec);
+      }
+    }
+  }
+
   function build3DSidewalksAndCurbs(zebraZones, junctionDiscs) {
     const fpPos = [];
     const fpNorm = [];
@@ -979,6 +1035,35 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     };
 
     let drainCounter = 0;
+    const placedSidewalkGrid = new Map();
+    const swCell = 2.0;
+    const canPlaceSidewalkAt = (sx, sz, selfKey) => {
+      const gx = Math.floor(sx / swCell);
+      const gz = Math.floor(sz / swCell);
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oz = -1; oz <= 1; oz++) {
+          const bucket = placedSidewalkGrid.get(`${gx + ox},${gz + oz}`);
+          if (!bucket) continue;
+          for (let bi = 0; bi < bucket.length; bi++) {
+            const ent = bucket[bi];
+            if (ent.k === selfKey) continue;
+            const dx = sx - ent.x;
+            const dz = sz - ent.z;
+            if (dx * dx + dz * dz < 1.35 * 1.35) return false;
+          }
+        }
+      }
+      return true;
+    };
+    const markPlacedSidewalkAt = (sx, sz, selfKey) => {
+      const key = `${Math.floor(sx / swCell)},${Math.floor(sz / swCell)}`;
+      let bucket = placedSidewalkGrid.get(key);
+      if (!bucket) {
+        bucket = [];
+        placedSidewalkGrid.set(key, bucket);
+      }
+      bucket.push({ x: sx, z: sz, k: selfKey });
+    };
 
     for (let rIdx = 0; rIdx < worldData.roads.length; rIdx++) {
       const r = worldData.roads[rIdx];
@@ -992,6 +1077,10 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       const fpWidth = r.t <= 1 ? 2.15 : (r.t === 2 ? 1.75 : 1.40);
 
       for (const side of [-1, 1]) {
+        const selfSwKey = rIdx * 2 + (side > 0 ? 1 : 0);
+        const yStagger = ((rIdx * 7 + (side > 0 ? 3 : 0)) % 9) * 0.0014;
+        const fpTopY = FOOTPATH_TOP_Y + yStagger;
+        const curbTopY = FOOTPATH_TOP_Y + yStagger + 0.012;
         let runDist = 0;
         for (let i = 0; i < pts.length - 2; i += 2) {
           const x0 = pts[i];
@@ -1021,28 +1110,33 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
             const mx = x0 + dx * tm;
             const mz = z0 + dz * tm;
-            let stepBlocked = false;
-            for (const tc of [t0, tm, t1]) {
-              const cx = x0 + dx * tc;
-              const cz = z0 + dz * tc;
-              for (const offD of [roadHalfW + CURB_W * 0.5, roadHalfW + CURB_W + fpWidth * 0.45, roadHalfW + CURB_W + fpWidth * 0.88]) {
-                const tx = cx + outX * offD;
-                const tz = cz + outZ * offD;
-                if (
-                  isInsideCustomSidewalkZone(tx, tz)
-                  || isPointInOtherRoadCarriageway(tx, tz, rIdx, 0.72, selfSegIdx)
-                  || isPointInJunctionOrZebra(tx, tz, zebraZones, junctionDiscs)
-                ) {
-                  stepBlocked = true;
-                  break;
+            const swMidX = mx + outX * (roadHalfW + CURB_W + fpWidth * 0.48);
+            const swMidZ = mz + outZ * (roadHalfW + CURB_W + fpWidth * 0.48);
+            let stepBlocked = !canPlaceSidewalkAt(swMidX, swMidZ, selfSwKey);
+            if (!stepBlocked) {
+              for (const tc of [t0, tm, t1]) {
+                const cx = x0 + dx * tc;
+                const cz = z0 + dz * tc;
+                for (const offD of [roadHalfW + CURB_W * 0.5, roadHalfW + CURB_W + fpWidth * 0.45, roadHalfW + CURB_W + fpWidth * 0.88]) {
+                  const tx = cx + outX * offD;
+                  const tz = cz + outZ * offD;
+                  if (
+                    isInsideCustomSidewalkZone(tx, tz)
+                    || isPointInOtherRoadCarriageway(tx, tz, rIdx, 0.98, selfSegIdx)
+                    || isPointInJunctionOrZebra(tx, tz, zebraZones, junctionDiscs)
+                  ) {
+                    stepBlocked = true;
+                    break;
+                  }
                 }
+                if (stepBlocked) break;
               }
-              if (stepBlocked) break;
             }
             if (stepBlocked) {
               runDist += stepLen;
               continue;
             }
+            markPlacedSidewalkAt(swMidX, swMidZ, selfSwKey);
 
             const sx0 = x0 + dx * t0;
             const sz0 = z0 + dz * t0;
@@ -1080,42 +1174,50 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
               if (side === 1) {
                 rmBase = pushQuad3D(
                   rmPos, rmNorm, rmUv, rmIdx, rmBase,
-                  [ci0x, 0.004, ci0z], [ri0x, FOOTPATH_TOP_Y, ri0z],
-                  [ri1x, FOOTPATH_TOP_Y, ri1z], [ci1x, 0.004, ci1z],
+                  [ci0x, 0.004, ci0z], [ri0x, fpTopY, ri0z],
+                  [ri1x, fpTopY, ri1z], [ci1x, 0.004, ci1z],
                   -outX * 0.2, 0.98, -outZ * 0.2, 0, 0, 1, stepLen * 0.5
                 );
                 fpBase = pushQuad3D(
                   fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                  [ri0x, FOOTPATH_TOP_Y, ri0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
-                  [fo1x, FOOTPATH_TOP_Y, fo1z], [ri1x, FOOTPATH_TOP_Y, ri1z],
+                  [ri0x, fpTopY, ri0z], [fo0x, fpTopY, fo0z],
+                  [fo1x, fpTopY, fo1z], [ri1x, fpTopY, ri1z],
                   0, 1, 0, 0, runDist * 0.42, (fpWidth - rampDepth + CURB_W) * 0.42, (runDist + stepLen) * 0.42
                 );
                 fpBase = pushQuad3D(
                   fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                  [fo0x, FOOTPATH_TOP_Y, fo0z], [fo0x, -0.08, fo0z],
-                  [fo1x, -0.08, fo1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
+                  [fo0x, fpTopY, fo0z], [fo0x, -0.08, fo0z],
+                  [fo1x, -0.08, fo1z], [fo1x, fpTopY, fo1z],
                   outX, 0, outZ, 0, runDist * 0.42, 0.12, (runDist + stepLen) * 0.42
                 );
               } else {
                 rmBase = pushQuad3D(
                   rmPos, rmNorm, rmUv, rmIdx, rmBase,
-                  [ri0x, FOOTPATH_TOP_Y, ri0z], [ci0x, 0.004, ci0z],
-                  [ci1x, 0.004, ci1z], [ri1x, FOOTPATH_TOP_Y, ri1z],
+                  [ri0x, fpTopY, ri0z], [ci0x, 0.004, ci0z],
+                  [ci1x, 0.004, ci1z], [ri1x, fpTopY, ri1z],
                   -outX * 0.2, 0.98, -outZ * 0.2, 0, 0, 1, stepLen * 0.5
                 );
                 fpBase = pushQuad3D(
                   fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                  [fo0x, FOOTPATH_TOP_Y, fo0z], [ri0x, FOOTPATH_TOP_Y, ri0z],
-                  [ri1x, FOOTPATH_TOP_Y, ri1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
+                  [fo0x, fpTopY, fo0z], [ri0x, fpTopY, ri0z],
+                  [ri1x, fpTopY, ri1z], [fo1x, fpTopY, fo1z],
                   0, 1, 0, 0, runDist * 0.42, (fpWidth - rampDepth + CURB_W) * 0.42, (runDist + stepLen) * 0.42
                 );
                 fpBase = pushQuad3D(
                   fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                  [fo1x, FOOTPATH_TOP_Y, fo1z], [fo1x, -0.08, fo1z],
-                  [fo0x, -0.08, fo0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
+                  [fo1x, fpTopY, fo1z], [fo1x, -0.08, fo1z],
+                  [fo0x, -0.08, fo0z], [fo0x, fpTopY, fo0z],
                   outX, 0, outZ, 0, (runDist + stepLen) * 0.42, 0.12, runDist * 0.42
                 );
               }
+              registerBuiltSidewalkBox(
+                mx + outX * (roadHalfW + rampDepth + (fpWidth + CURB_W - rampDepth) * 0.5),
+                mz + outZ * (roadHalfW + rampDepth + (fpWidth + CURB_W - rampDepth) * 0.5),
+                Math.max(0.1, fpWidth + CURB_W - rampDepth),
+                stepLen + 0.08,
+                dirX, dirZ, outX, outZ,
+                fpTopY
+              );
               registerCurbZone({
                 isRamp: true,
                 cx: mx + outX * (roadHalfW + rampDepth * 0.5),
@@ -1128,6 +1230,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
                 outZ,
                 halfL: stepLen * 0.5 + 0.08,
                 rampDepth,
+                topY: fpTopY,
               });
             } else {
               // Ensure outward CCW winding regardless of side = -1 or +1
@@ -1135,58 +1238,74 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
                 // 1) Curb Top Face
                 cbBase = pushQuad3D(
                   cbPos, cbNorm, cbUv, cbIdx, cbBase,
-                  [ci0x, CURB_TOP_Y, ci0z], [co0x, CURB_TOP_Y, co0z],
-                  [co1x, CURB_TOP_Y, co1z], [ci1x, CURB_TOP_Y, ci1z],
+                  [ci0x, curbTopY, ci0z], [co0x, curbTopY, co0z],
+                  [co1x, curbTopY, co1z], [ci1x, curbTopY, ci1z],
                   0, 1, 0, 0, cv0, 1, cv1
                 );
                 // 2) Curb Road-Facing Vertical Riser
                 cbBase = pushQuad3D(
                   cbPos, cbNorm, cbUv, cbIdx, cbBase,
-                  [ci0x, -0.02, ci0z], [ci0x, CURB_TOP_Y, ci0z],
-                  [ci1x, CURB_TOP_Y, ci1z], [ci1x, -0.02, ci1z],
+                  [ci0x, -0.02, ci0z], [ci0x, curbTopY, ci0z],
+                  [ci1x, curbTopY, ci1z], [ci1x, -0.02, ci1z],
                   -outX, 0, -outZ, 0, cv0, 1, cv1
                 );
                 // 3) Hex-Paver Sidewalk Top Face
                 fpBase = pushQuad3D(
                   fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                  [co0x, FOOTPATH_TOP_Y, co0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
-                  [fo1x, FOOTPATH_TOP_Y, fo1z], [co1x, FOOTPATH_TOP_Y, co1z],
+                  [co0x, fpTopY, co0z], [fo0x, fpTopY, fo0z],
+                  [fo1x, fpTopY, fo1z], [co1x, fpTopY, co1z],
                   0, 1, 0, 0, runDist * 0.42, fpWidth * 0.42, (runDist + stepLen) * 0.42
                 );
                 // 4) Hex-Paver Outer Skirt (prevents floating gap on outer terrain!)
                 fpBase = pushQuad3D(
                   fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                  [fo0x, FOOTPATH_TOP_Y, fo0z], [fo0x, -0.08, fo0z],
-                  [fo1x, -0.08, fo1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
+                  [fo0x, fpTopY, fo0z], [fo0x, -0.08, fo0z],
+                  [fo1x, -0.08, fo1z], [fo1x, fpTopY, fo1z],
                   outX, 0, outZ, 0, runDist * 0.42, 0.12, (runDist + stepLen) * 0.42
                 );
               } else {
                 // Reversed vertex order for side === -1 so face normals stay +Y / outward!
                 cbBase = pushQuad3D(
                   cbPos, cbNorm, cbUv, cbIdx, cbBase,
-                  [co0x, CURB_TOP_Y, co0z], [ci0x, CURB_TOP_Y, ci0z],
-                  [ci1x, CURB_TOP_Y, ci1z], [co1x, CURB_TOP_Y, co1z],
+                  [co0x, curbTopY, co0z], [ci0x, curbTopY, ci0z],
+                  [ci1x, curbTopY, ci1z], [co1x, curbTopY, co1z],
                   0, 1, 0, 0, cv0, 1, cv1
                 );
                 cbBase = pushQuad3D(
                   cbPos, cbNorm, cbUv, cbIdx, cbBase,
-                  [ci1x, -0.02, ci1z], [ci1x, CURB_TOP_Y, ci1z],
-                  [ci0x, CURB_TOP_Y, ci0z], [ci0x, -0.02, ci0z],
+                  [ci1x, -0.02, ci1z], [ci1x, curbTopY, ci1z],
+                  [ci0x, curbTopY, ci0z], [ci0x, -0.02, ci0z],
                   -outX, 0, -outZ, 0, cv1, 1, cv0
                 );
                 fpBase = pushQuad3D(
                   fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                  [fo0x, FOOTPATH_TOP_Y, fo0z], [co0x, FOOTPATH_TOP_Y, co0z],
-                  [co1x, FOOTPATH_TOP_Y, co1z], [fo1x, FOOTPATH_TOP_Y, fo1z],
+                  [fo0x, fpTopY, fo0z], [co0x, fpTopY, co0z],
+                  [co1x, fpTopY, co1z], [fo1x, fpTopY, fo1z],
                   0, 1, 0, 0, runDist * 0.42, fpWidth * 0.42, (runDist + stepLen) * 0.42
                 );
                 fpBase = pushQuad3D(
                   fpPos, fpNorm, fpUv, fpIdx, fpBase,
-                  [fo1x, FOOTPATH_TOP_Y, fo1z], [fo1x, -0.08, fo1z],
-                  [fo0x, -0.08, fo0z], [fo0x, FOOTPATH_TOP_Y, fo0z],
+                  [fo1x, fpTopY, fo1z], [fo1x, -0.08, fo1z],
+                  [fo0x, -0.08, fo0z], [fo0x, fpTopY, fo0z],
                   outX, 0, outZ, 0, (runDist + stepLen) * 0.42, 0.12, runDist * 0.42
                 );
               }
+              registerBuiltSidewalkBox(
+                mx + outX * (roadHalfW + CURB_W * 0.5),
+                mz + outZ * (roadHalfW + CURB_W * 0.5),
+                CURB_W + 0.02,
+                stepLen + 0.06,
+                dirX, dirZ, outX, outZ,
+                curbTopY
+              );
+              registerBuiltSidewalkBox(
+                mx + outX * (roadHalfW + CURB_W + fpWidth * 0.5),
+                mz + outZ * (roadHalfW + CURB_W + fpWidth * 0.5),
+                fpWidth,
+                stepLen + 0.08,
+                dirX, dirZ, outX, outZ,
+                fpTopY
+              );
               registerCurbZone({
                 isRamp: false,
                 cx: mx + outX * (roadHalfW + CURB_W * 0.5),
@@ -1770,10 +1889,10 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     };
   }
 
-  const expressGeo = buildRibbonRoadGeo((r) => (r.n || '').includes('Express Highway'), 0.0014, 14.0);
-  const majorGeo = buildRibbonRoadGeo((r) => r.t <= 1 && !(r.n || '').includes('Express Highway'), 0.001, 12.5);
-  const midGeo = buildRibbonRoadGeo((r) => r.t === 2 || r.t === 3, 0.0, 11.0);
-  const laneGeo = buildRibbonRoadGeo((r) => r.t >= 4, -0.001, 9.0);
+  const expressGeo = buildRibbonRoadGeo((r) => (r.n || '').includes('Express Highway'), 0.010, 14.0);
+  const majorGeo = buildRibbonRoadGeo((r) => r.t <= 1 && !(r.n || '').includes('Express Highway'), 0.003, 12.5);
+  const midGeo = buildRibbonRoadGeo((r) => r.t === 2 || r.t === 3, -0.003, 11.0);
+  const laneGeo = buildRibbonRoadGeo((r) => r.t >= 4, -0.009, 9.0);
   const { apronGeo, zebraGeo, zebraZones, junctionDiscs } = buildIntersectionsAndCrosswalks();
   const { footpathGeo, curbGeo, drainGeo, rampGeo } = build3DSidewalksAndCurbs(zebraZones, junctionDiscs);
   const rampApronMat = new THREE.MeshStandardMaterial({
@@ -1967,42 +2086,36 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     return hit;
   }
 
-  // Solid raised-curb collision for 4-wheelers:
-  // - Cars, SUVs, trucks, buses & CNGs cannot climb 22cm curbs except through sloped driveway ramps!
-  // - Motorcycles, bicycles & walking pedestrians CAN climb onto sidewalks freely.
-  function applyCurbCollisions(pos, radius, footY = 0, isVehicle = false, isTwoWheeler = false) {
-    if (!pos || !isVehicle || isTwoWheeler || footY >= 0.15 || curbColSegments.length === 0) return false;
-    const gx = Math.floor(pos.x / curbColCellSize);
-    const gz = Math.floor(pos.z / curbColCellSize);
-    let hit = false;
+  // Footpaths & roadside curbs are freely mountable (GTA V style):
+  // Vehicles roll smoothly up onto 27cm footpaths with per-wheel suspension travel instead of hitting a wall.
+  function applyCurbCollisions(_pos, _radius, _footY = 0, _isVehicle = false, _isTwoWheeler = false) {
+    return false;
+  }
+
+  function isOnExpressMedian(px, pz) {
+    if (expressMedianBoxes.length === 0) return false;
+    const gxM = Math.floor(px / medianCellSize);
+    const gzM = Math.floor(pz / medianCellSize);
     for (let dxC = -1; dxC <= 1; dxC++) {
       for (let dzC = -1; dzC <= 1; dzC++) {
-        const list = curbColGrid.get(`${gx + dxC},${gz + dzC}`);
-        if (!list) continue;
-        for (let i = 0; i < list.length; i++) {
-          const s = list[i];
-          if (s.isRamp) continue;
-          const dx = pos.x - s.cx;
-          const dz = pos.z - s.cz;
-          const along = dx * s.dirX + dz * s.dirZ;
-          if (Math.abs(along) > s.halfL) continue;
-          const across = dx * s.outX + dz * s.outZ;
-          const minAcross = -(s.halfW + radius);
-          if (across > minAcross && across < s.halfW + 0.35) {
-            const pushBack = across - minAcross;
-            pos.x -= s.outX * pushBack;
-            pos.z -= s.outZ * pushBack;
-            hit = true;
+        const listM = medianColGrid.get(`${gxM + dxC},${gzM + dzC}`);
+        if (!listM) continue;
+        for (let i = 0; i < listM.length; i++) {
+          const b = listM[i];
+          const dx = px - b.cx;
+          const dz = pz - b.cz;
+          if (Math.abs(dx * b.dirX + dz * b.dirZ) <= b.halfL && Math.abs(dx * b.perpX + dz * b.perpZ) <= b.halfW) {
+            return true;
           }
         }
       }
     }
-    return hit;
+    return false;
   }
 
-  // Fast O(1) spatial footpath ground height query so walking & driving onto citywide hex-paver sidewalks feels 100% physical!
-  function getGroundHeight(pos) {
-    if (!pos) return 0;
+  // Fast O(1) spatial footpath & carriageway ground height query (matches ONLY actually-built 3D sidewalks, ramps & road Ys!)
+  function getGroundHeight(pos, returnNullWhenOffRoad = false) {
+    if (!pos) return returnNullWhenOffRoad ? null : 0;
     const px = pos.x;
     const pz = pos.z;
     // Allow jumping players (footY >= 0.56) to land/vault across top of the 0.84m brick median,
@@ -2025,9 +2138,31 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
         }
       }
     }
-    if (isInsideCustomSidewalkZone(px, pz) || isPointInJunctionOrZebra(px, pz, zebraZones, junctionDiscs)) return 0;
 
-    // Smoothly interpolate sloped driveway/shop entrance ramps so feet & wheels never float or snap
+    // 1. Check asphalt carriageways FIRST so standing on ANY road stays 100% flush with that road's exact Y!
+    const gx = Math.floor(px / cellSize);
+    const gz = Math.floor(pz / cellSize);
+    const list = roadSegGrid.get(`${gx},${gz}`);
+    let onRoad = false;
+    let bestRoadY = -999;
+    if (list) {
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        if (pointToSegDistSq(px, pz, s.ax, s.az, s.bx, s.bz) <= s.halfW * s.halfW) {
+          onRoad = true;
+          if ((s.roadY ?? 0) > bestRoadY) bestRoadY = (s.roadY ?? 0);
+        }
+      }
+    }
+    if (onRoad) {
+      return isPointInJunctionOrZebra(px, pz, zebraZones, junctionDiscs) ? Math.max(bestRoadY, 0.018) : bestRoadY;
+    }
+
+    if (isInsideCustomSidewalkZone(px, pz) || isPointInJunctionOrZebra(px, pz, zebraZones, junctionDiscs)) {
+      return returnNullWhenOffRoad ? null : 0;
+    }
+
+    // 2. Smoothly interpolate sloped driveway/shop entrance ramps so feet & wheels never float or snap
     if (sidewalkRampZones.length > 0) {
       const gxR = Math.floor(px / curbColCellSize);
       const gzR = Math.floor(pz / curbColCellSize);
@@ -2044,38 +2179,33 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
             if (Math.abs(along) > r.halfL) continue;
             const dIn = dx * r.outX + dz * r.outZ;
             if (dIn >= 0 && dIn <= r.rampDepth) {
-              return (dIn / r.rampDepth) * FOOTPATH_TOP_Y;
+              return (dIn / r.rampDepth) * (r.topY ?? FOOTPATH_TOP_Y);
             }
           }
         }
       }
     }
 
-    const gx = Math.floor(px / cellSize);
-    const gz = Math.floor(pz / cellSize);
-    const list = roadSegGrid.get(`${gx},${gz}`);
-    if (!list) return 0;
-
-    // First check if point is on any asphalt carriageway -> stay flush at y = 0!
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i];
-      if (pointToSegDistSq(px, pz, s.ax, s.az, s.bx, s.bz) <= s.halfW * s.halfW) {
-        return 0;
+    // 3. Query ONLY actually-emitted 3D sidewalks & curbs in builtSidewalkGrid (exact visual topY!)
+    const sgx = Math.floor(px / builtSwCell);
+    const sgz = Math.floor(pz / builtSwCell);
+    const swList = builtSidewalkGrid.get(`${sgx},${sgz}`);
+    let bestSwY = null;
+    if (swList) {
+      for (let i = 0; i < swList.length; i++) {
+        const sw = swList[i];
+        const dx = px - sw.cx;
+        const dz = pz - sw.cz;
+        const wLocal = dx * sw.outX + dz * sw.outZ;
+        const lLocal = dx * sw.dirX + dz * sw.dirZ;
+        if (Math.abs(wLocal) <= sw.hw && Math.abs(lLocal) <= sw.hl) {
+          if (bestSwY === null || sw.topY > bestSwY) bestSwY = sw.topY;
+        }
       }
     }
+    if (bestSwY !== null) return bestSwY;
 
-    // Otherwise check if point stands on a raised 3D curb or hex-paver footpath along a tier <= 3 street!
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i];
-      if (s.tier > 3) continue;
-      const fpW = s.tier <= 1 ? 2.15 : (s.tier === 2 ? 1.75 : 1.40);
-      const maxOuter = s.halfW + CURB_W + fpW;
-      const dSq = pointToSegDistSq(px, pz, s.ax, s.az, s.bx, s.bz);
-      if (dSq > s.halfW * s.halfW && dSq <= maxOuter * maxOuter) {
-        return FOOTPATH_TOP_Y;
-      }
-    }
-    return 0;
+    return returnNullWhenOffRoad ? null : 0;
   }
 
     let lastShadowX = null;
@@ -2142,6 +2272,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
 
   return {
     getGroundHeight,
+    isOnExpressMedian,
     applyMedianCollisions,
     applyCurbCollisions,
     setQualityMode,

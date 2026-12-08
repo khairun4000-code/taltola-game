@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { box, cylinder, rodBetween } from './scene-utils.js';
-import { attachDerivedPBRMaps } from './aaa-shaders.js';
+import { attachDerivedPBRMaps, createPhotorealEarthTexture, applyRealisticTerrainShader } from './aaa-shaders.js';
 
 /**
  * SATRASTA MORE PHOTOREALISTIC ARCHITECTURAL & STOREFRONT KIT (1:1 ROYAL-MORE PARITY+)
@@ -254,39 +254,7 @@ function makeWeatheredRoadPaintTex(baseHex = '#dcdad2', seedVal = 4111) {
 }
 
 function makeMedianSoilBedTex() {
-  const S = 512;
-  const c = document.createElement('canvas');
-  c.width = S;
-  c.height = S;
-  const ctx = c.getContext('2d');
-  const rnd = seeded(5173);
-
-  ctx.fillStyle = '#3f3528';
-  ctx.fillRect(0, 0, S, S);
-  for (let i = 0; i < 85; i++) {
-    const x = rnd() * S;
-    const y = rnd() * S;
-    const rad = 16 + rnd() * 52;
-    const g = ctx.createRadialGradient(x, y, 2, x, y, rad);
-    const pick = rnd();
-    const col = pick > 0.60 ? 'rgba(38,62,28,0.52)' : (pick > 0.28 ? 'rgba(84,70,52,0.44)' : 'rgba(24,19,14,0.54)');
-    g.addColorStop(0, col);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-  }
-  for (let i = 0; i < 9500; i++) {
-    const x = rnd() * S;
-    const y = rnd() * S;
-    const r = rnd();
-    ctx.fillStyle = r > 0.70 ? 'rgba(44,68,32,0.46)' : (r > 0.36 ? 'rgba(104,88,66,0.38)' : 'rgba(22,18,13,0.52)');
-    ctx.fillRect(x, y, 1.4 + rnd() * 3.0, 1.4 + rnd() * 3.0);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
-  return tex;
+  return createPhotorealEarthTexture('soil_bed', 16);
 }
 
 function makeCurbStripeTexture(c1 = '#232529', c2 = '#d49b24') {
@@ -1180,8 +1148,9 @@ export function createSatrastaKit(m) {
 
   // 3) Soil Bed & Painted Curbs
   const soilBedTex = makeMedianSoilBedTex();
-  const soilBedMat = new THREE.MeshStandardMaterial({ map: soilBedTex, roughness: 0.94, metalness: 0.01 });
-  attachDerivedPBRMaps(soilBedMat, soilBedTex, { strength: 2.2, roughBase: 0.94, normalScale: 0.66 });
+  const soilBedMat = new THREE.MeshStandardMaterial({ map: soilBedTex, roughness: 0.90, metalness: 0.01, envMapIntensity: 0.24 });
+  attachDerivedPBRMaps(soilBedMat, soilBedTex, { strength: 2.6, roughBase: 0.90, roughSpread: 0.24, normalScale: 0.88, size: 512 });
+  applyRealisticTerrainShader(soilBedMat, { mode: 'soil', bumpAmp: 0.32, cacheTag: 'sat_soil' });
   soilBedMat.userData._origNormalMap = soilBedMat.normalMap || null;
   soilBedMat.userData._origRoughnessMap = soilBedMat.roughnessMap || null;
   pbrMats.push(soilBedMat);

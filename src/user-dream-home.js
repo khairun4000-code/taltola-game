@@ -1955,13 +1955,14 @@ export function createUserDreamHome(parent, shared, cfg = {}) {
     }
 
     const distSq = playerPos ? ((playerPos.x - cx) ** 2 + (playerPos.z - cz) ** 2) : 0;
-    const nearInt = distSq < 54 * 54;
+    const nearInt = distSq < (isLow ? 54 * 54 : 118 * 118);
     const pFootY = playerPos ? (playerPos.y - 1.68) : 0;
     const curFl = nearestFloorIndex(pFootY);
+    const streetVisSq = isLow ? (22 * 22) : (98 * 98);
     for (let k = 0; k < floors; k++) {
       const grp = floorInteriorGroups[k];
       const dGrp = floorDynamicGroups[k];
-      const want = nearInt && (k === 0 || Math.abs(curFl - k) <= 1 || distSq < 22 * 22);
+      const want = nearInt && (k === 0 || Math.abs(curFl - k) <= 1 || distSq < streetVisSq);
       if (grp && grp.visible !== want) grp.visible = want;
       if (dGrp && dGrp.visible !== want) dGrp.visible = want;
     }

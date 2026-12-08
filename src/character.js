@@ -226,11 +226,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   cCtx.fillRect(0, 0, 64, 64);
   const cTex = new THREE.CanvasTexture(cCanvas);
   const contactShadowMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.82, 0.82),
-    new THREE.MeshBasicMaterial({ map: cTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    new THREE.PlaneGeometry(0.68, 0.68),
+    new THREE.MeshBasicMaterial({ map: cTex, transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
   );
   contactShadowMesh.rotation.x = -Math.PI / 2;
-  contactShadowMesh.position.y = 0.0055;
+  contactShadowMesh.position.y = 0.003;
+  contactShadowMesh.renderOrder = 2;
+  contactShadowMesh.castShadow = false;
+  contactShadowMesh.receiveShadow = false;
   contactShadowMesh.visible = false;
   root.add(contactShadowMesh);
 
@@ -410,11 +413,17 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   const restRightArmQ = new THREE.Quaternion();
   const restRightForeArmQ = new THREE.Quaternion();
   const restRightHandQ = new THREE.Quaternion();
+  let leftPalmSpan = 0.102;
+  let rightPalmSpan = 0.102;
   const fingerGripEntries = [];
   const leftHandLocalBasisInv = new THREE.Matrix4();
   const rightHandLocalBasisInv = new THREE.Matrix4();
+  const leftForeArmBackLocal = new THREE.Vector3(0, 0, 1);
+  const rightForeArmBackLocal = new THREE.Vector3(0, 0, 1);
   let hasLeftHandBasis = false;
   let hasRightHandBasis = false;
+  let hasLeftForeArmBack = false;
+  let hasRightForeArmBack = false;
 
   const actions = {};
   const meshEntries = [];
@@ -658,27 +667,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   }
 
   function playCombatVoice({ force = false } = {}) {
-    if (state.sacredSilence) return false;
-    const now = performance.now();
-    if (!force && now < fightVoiceCooldownUntil) return false;
-    if (!VOICE_BUS.canSpeak(options.id, { interruptSelf: false })) return false;
-    const isSabit = options.id !== 'kurta_blue';
-    const pool = isSabit
-      ? (VOICE_CLIPS.sabitPanicFight || [])
-      : (VOICE_CLIPS.huzzatullahFight || []);
-    if (!pool.length) return false;
-    const urls = pool[fightVoiceIdx++ % pool.length];
-    const expr = isSabit ? 'surprised' : 'angry';
-    fightVoiceCooldownUntil = now + 4500;
-    setExpression(expr);
-    playVoiceClip(urls, {
-      expression: expr,
-      volume: 1.0,
-      onEnd: () => {
-        if (state.expression === expr) setExpression('normal');
-      },
-    });
-    return true;
+    return false;
   }
 
   function isVoicePlaying() {
@@ -755,10 +744,12 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   function applyMeshQuality(quality) {
     currentQuality = quality || 'high';
     // Keep hero & partner characters 100% crisp with full PBR maps, shadows, and clean filtering on EVERY quality tier!
-    contactShadowMesh.visible = false;
+    if (contactShadowMesh.material) {
+      contactShadowMesh.material.opacity = currentQuality === 'low' ? 0.52 : 0.28;
+    }
     for (const entry of meshEntries) {
-      entry.mesh.castShadow = !entry.skipShadowCast;
-      entry.mesh.receiveShadow = true;
+      entry.mesh.castShadow = currentQuality !== 'low' && !entry.skipShadowCast;
+      entry.mesh.receiveShadow = !entry.noReceiveShadow;
       entry.mesh.material = entry.pbrMat;
     }
   }
@@ -841,22 +832,24 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       const isTeeth = matName.includes('teeth');
       const isTongue = matName.includes('tongue');
 
+      const isHeadMat = matName.includes('head') || matName.includes('face') || matName.includes('skin_head');
+      const isKurtaBodyMat = !isHeadMat && !isAlphaDetail && !isEyelash && !isEyeBall && !isInnerMouth && !isTeeth && !isTongue && (isTripoHero || matName.includes('panjabi') || matName.includes('kurta'));
+
       srcMat.transparent = false;
       srcMat.depthWrite = true;
-      srcMat.alphaTest = isHair ? 0.34 : isFacialHair ? 0.20 : 0;
-      // DoubleSide keeps open-hem panjabi & lashes solid; FrontSide shadowSide prevents thin fingers/hands from self-shadowing black!
+      srcMat.alphaTest = isHair ? 0.22 : isFacialHair ? 0.18 : 0;
+      // Preserve DoubleSide on head/hair meshes (GLBs use doubleSided geometry — FrontSide cracks inverted face/eye/lip triangles!)
       srcMat.side = (isTeeth || isTongue || isEyeBall) ? THREE.FrontSide : THREE.DoubleSide;
       srcMat.shadowSide = THREE.FrontSide;
-      const isHeadMat = matName.includes('head') || matName.includes('face') || matName.includes('skin_head');
-      const isKurtaBodyMat = isTripoHero && !isHeadMat && !isAlphaDetail && !isEyelash && !isEyeBall && !isInnerMouth && !isTeeth && !isTongue;
       if (isTripoHero && 'metalness' in srcMat) {
         srcMat.metalness = 0.0;
       }
       if (isKurtaBodyMat) {
-        // Keep clean textile fabric detail on Tripo models while eliminating metallic palm artifacts
+        // Keep clean textile fabric detail on Panjabi/Kurta models while eliminating metallic sheen artifacts
         if ('metalnessMap' in srcMat) srcMat.metalnessMap = null;
-        if ('roughness' in srcMat) srcMat.roughness = Math.max(0.68, srcMat.roughness ?? 0.74);
-        if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.45;
+        if ('roughness' in srcMat) srcMat.roughness = Math.max(0.76, srcMat.roughness ?? 0.80);
+        if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.28;
+        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.24;
       }
       obj.userData._isCharacterMesh = true;
       if (srcMat.map) {
@@ -873,23 +866,35 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         srcMat.roughnessMap.anisotropy = 16;
         srcMat.roughnessMap.needsUpdate = true;
       }
+      if (isHeadMat) {
+        if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.22;
+        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.18;
+        if ('roughness' in srcMat) srcMat.roughness = Math.max(0.64, srcMat.roughness ?? 0.68);
+      }
       if ((isAlphaDetail || isEyeBall || isInnerMouth || isTeeth || isTongue) && 'envMapIntensity' in srcMat) {
-        srcMat.envMapIntensity = isInnerMouth ? 0.16 : isTongue ? 0.24 : isTeeth ? 0.32 : isEyeBall ? 0.95 : 0.62;
+        srcMat.envMapIntensity = isInnerMouth ? 0.14 : isTongue ? 0.22 : isTeeth ? 0.30 : isEyeBall ? 1.15 : 0.18;
+      }
+      if (isAlphaDetail) {
+        if ('roughness' in srcMat) srcMat.roughness = Math.max(0.84, srcMat.roughness ?? 0.86);
+        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.20;
       }
       if (isEyeBall && typeof srcMat.roughness === 'number') {
-        srcMat.roughness = 0.12;
+        srcMat.roughness = 0.08;
       }
       if ((isTeeth || isTongue) && typeof srcMat.roughness === 'number') {
         srcMat.roughness = isTeeth ? 0.34 : 0.42;
       }
       if ('normalScale' in srcMat && srcMat.normalScale) {
         if (isKurtaBodyMat) {
-          srcMat.normalScale.set(isPoliceAlt ? 0.72 : 0.45, isPoliceAlt ? 0.72 : 0.45);
-        } else if (isTripoHero && isHeadMat) {
-          srcMat.normalScale.set(0.65, 0.65);
+          srcMat.normalScale.set(isPoliceAlt ? 0.72 : 0.44, isPoliceAlt ? 0.72 : 0.44);
+        } else if (isHeadMat) {
+          srcMat.normalScale.set(0.26, 0.26);
         } else {
-          srcMat.normalScale.set(0.85, 0.85);
+          srcMat.normalScale.set(0.75, 0.75);
         }
+      }
+      if (options.faceStyle?.hairTint && (isHair || isFacialHair) && srcMat.color) {
+        srcMat.color.lerp(new THREE.Color(options.faceStyle.hairTint), 0.75);
       }
       srcMat.needsUpdate = true;
 
@@ -1001,6 +1006,84 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (spine2Bone) restSpine2Q.copy(spine2Bone.quaternion);
     if (neckBone) restNeckQ.copy(neckBone.quaternion);
     if (headBone) restHeadQ.copy(headBone.quaternion);
+    if (headBone && options.faceStyle && (options.faceStyle.glasses || options.faceStyle.mustache)) {
+      root.updateMatrixWorld(true);
+      const facePropGroup = new THREE.Group();
+      facePropGroup.name = 'PoliceFaceAccessoryProps';
+      const headWorldPos = new THREE.Vector3();
+      headBone.getWorldPosition(headWorldPos);
+      // Compute headBone local basis matching character-facing (+Z in root) and lateral (+X right/left)
+      const rootFwdWorld = new THREE.Vector3(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+      const rootRightWorld = new THREE.Vector3(1, 0, 0).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+      const rootUpWorld = new THREE.Vector3(0, 1, 0).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+
+      let eyeCenterWorld = headWorldPos.clone().addScaledVector(rootUpWorld, 0.055).addScaledVector(rootFwdWorld, 0.095);
+      let eyeSpan = 0.068;
+      if (lLidTop && rLidTop) {
+        const wL = new THREE.Vector3();
+        const wR = new THREE.Vector3();
+        lLidTop.getWorldPosition(wL);
+        rLidTop.getWorldPosition(wR);
+        eyeSpan = THREE.MathUtils.clamp(wL.distanceTo(wR), 0.052, 0.095);
+        eyeCenterWorld.lerpVectors(wL, wR, 0.5).addScaledVector(rootUpWorld, -0.004).addScaledVector(rootFwdWorld, 0.012);
+      }
+      const pOrigin = headBone.worldToLocal(eyeCenterWorld.clone());
+      const pRight = headBone.worldToLocal(eyeCenterWorld.clone().addScaledVector(rootRightWorld, 1.0)).sub(pOrigin);
+      const pUp = headBone.worldToLocal(eyeCenterWorld.clone().addScaledVector(rootUpWorld, 1.0)).sub(pOrigin);
+      const pFwd = headBone.worldToLocal(eyeCenterWorld.clone().addScaledVector(rootFwdWorld, 1.0)).sub(pOrigin);
+      const localUnitPerMeter = pRight.length() || 1.0;
+      const basisMat = new THREE.Matrix4().makeBasis(pRight.clone().normalize(), pUp.clone().normalize(), pFwd.clone().normalize());
+      facePropGroup.position.copy(pOrigin);
+      facePropGroup.quaternion.setFromRotationMatrix(basisMat);
+      facePropGroup.scale.setScalar(localUnitPerMeter);
+
+      if (options.faceStyle.glasses) {
+        const isAviator = options.faceStyle.glasses === 'aviator';
+        const frameMat = new THREE.MeshStandardMaterial({
+          color: isAviator ? 0xd4af37 : 0x16181c,
+          metalness: isAviator ? 0.85 : 0.35,
+          roughness: isAviator ? 0.28 : 0.48,
+        });
+        const lensMat = new THREE.MeshStandardMaterial({
+          color: isAviator ? 0x101820 : 0x090b0f,
+          metalness: 0.72,
+          roughness: 0.14,
+        });
+        const halfEye = eyeSpan * 0.5;
+        const lensW = isAviator ? 0.046 : 0.044;
+        const lensH = isAviator ? 0.036 : 0.026;
+        for (const side of [-1, 1]) {
+          const lens = new THREE.Mesh(new THREE.BoxGeometry(lensW, lensH, 0.008), lensMat);
+          lens.position.set(side * halfEye, -0.002, 0.014);
+          facePropGroup.add(lens);
+          const rim = new THREE.Mesh(new THREE.BoxGeometry(lensW + 0.005, lensH + 0.005, 0.005), frameMat);
+          rim.position.set(side * halfEye, -0.002, 0.012);
+          facePropGroup.add(rim);
+          const temple = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.095), frameMat);
+          temple.position.set(side * (halfEye + lensW * 0.48), 0.004, -0.034);
+          facePropGroup.add(temple);
+        }
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(eyeSpan - lensW * 0.55, 0.004, 0.005), frameMat);
+        bridge.position.set(0, 0.005, 0.014);
+        facePropGroup.add(bridge);
+      }
+
+      if (options.faceStyle.mustache) {
+        const mStyle = options.faceStyle.mustache;
+        const hairColor = mStyle === 'salt_pepper' ? 0x56524e : 0x171311;
+        const stacheMat = new THREE.MeshStandardMaterial({
+          color: hairColor,
+          roughness: 0.86,
+          metalness: 0.0,
+        });
+        const width = mStyle === 'chevron' ? 0.056 : 0.048;
+        const height = mStyle === 'chevron' ? 0.014 : 0.010;
+        const stache = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.016), stacheMat);
+        stache.position.set(0, -0.050, 0.014);
+        facePropGroup.add(stache);
+      }
+      headBone.add(facePropGroup);
+    }
     if (leftUpLeg) restLeftUpLegQ.copy(leftUpLeg.quaternion);
     if (leftLeg) restLeftLegQ.copy(leftLeg.quaternion);
     if (leftFoot) restLeftFootQ.copy(leftFoot.quaternion);
@@ -1016,30 +1099,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (rightForeArm) restRightForeArmQ.copy(rightForeArm.quaternion);
     if (rightHand) restRightHandQ.copy(rightHand.quaternion);
 
-    // Snapshot all finger & thumb bones so hands wrap tightly around handlebar grips & thumbs rest naturally on switch buttons!
+    // Snapshot all finger & thumb bones and compute true anatomical per-bone flexion axes into the palm
+    // so BOTH Left and Right hands curl symmetrically into cylindrical grips on ALL character skeletons!
     fingerGripEntries.length = 0;
     phoneGripFingersR.length = 0;
     const fingerNames = ['Index', 'Middle', 'Ring', 'Pinky'];
+    const handRootRef = leftHand || rightHand;
+    if (handRootRef) root.updateMatrixWorld(true);
     for (const side of ['Left', 'Right']) {
-      const sign = side === 'Left' ? -1 : 1;
-      for (const fName of fingerNames) {
-        for (let seg = 1; seg <= 3; seg++) {
-          const b = findBoneBySuffix(model, `${side}Hand${fName}${seg}`);
-          if (b) {
-            const curl = seg === 1 ? 1.02 : (seg === 2 ? 1.28 : 0.88);
-            fingerGripEntries.push({ bone: b, restQ: b.quaternion.clone(), axis: 'x', angle: sign * curl });
-            if (side === 'Right') {
-              // Mixamo Idle fingers are already pre-curved into the palm (-Z = -0.047m);
-              // slightly open seg 1 (-0.28) so fingers cradle cleanly BEHIND the Burgundy rear glass,
-              // and gently hook seg 2/3 around the left edge so ZERO fingers clip through the phone or screen!
-              const pCurl = fName === 'Pinky'
-                ? (seg === 1 ? -0.14 : (seg === 2 ? 0.14 : 0.18))
-                : (seg === 1 ? -0.28 : (seg === 2 ? 0.08 : 0.16));
-              phoneGripFingersR.push({ bone: b, restQ: b.quaternion.clone(), angle: pCurl });
-            }
-          }
-        }
-      }
       const th1 = findBoneBySuffix(model, `${side}HandThumb1`);
       const th2 = findBoneBySuffix(model, `${side}HandThumb2`);
       const th3 = findBoneBySuffix(model, `${side}HandThumb3`);
@@ -1064,17 +1131,45 @@ export function createPlayerCharacter(scene, manager, options = {}) {
 
       // Measure exact orthonormal anatomical local basis of LeftHand & RightHand from child knuckle bones
       // (eliminates Mixamo RightHand ~52 deg axial twist so BOTH hands sit 100% flat & symmetric on handlebar grips & iPhone!)
+      const handBone = side === 'Left' ? leftHand : rightHand;
       const idx1 = findBoneBySuffix(model, `${side}HandIndex1`);
       const mid1 = findBoneBySuffix(model, `${side}HandMiddle1`);
       const pky1 = findBoneBySuffix(model, `${side}HandPinky1`);
+      let handPalmCurlAxis = new THREE.Vector3(side === 'Left' ? -1 : 1, 0, 0);
       if (idx1 && mid1 && pky1) {
+        if (handBone) {
+          const hw = new THREE.Vector3();
+          const mw = new THREE.Vector3();
+          const iw = new THREE.Vector3();
+          handBone.getWorldPosition(hw);
+          mid1.getWorldPosition(mw);
+          idx1.getWorldPosition(iw);
+          const measuredSpan = hw.distanceTo(mw.lerp(iw, 0.5));
+          if (measuredSpan > 0.05 && measuredSpan < 0.25) {
+            if (side === 'Left') leftPalmSpan = measuredSpan;
+            else rightPalmSpan = measuredSpan;
+          }
+        }
         const lFwd = mid1.position.clone().normalize();
         const lThumb = new THREE.Vector3().subVectors(idx1.position, pky1.position);
         lThumb.addScaledVector(lFwd, -lThumb.dot(lFwd)).normalize();
         const lX = side === 'Left' ? lThumb.clone() : lThumb.clone().negate();
         const lBack = new THREE.Vector3().crossVectors(lX, lFwd).normalize();
         lX.crossVectors(lFwd, lBack).normalize();
+        handPalmCurlAxis.copy(lX).negate().normalize();
         const basisM = new THREE.Matrix4().makeBasis(lX, lFwd, lBack);
+        const foreBone = side === 'Left' ? leftForeArm : rightForeArm;
+        if (handBone && foreBone && handBone.matrixWorld && foreBone.matrixWorld) {
+          const foreToHand = new THREE.Matrix4().copy(foreBone.matrixWorld).invert().multiply(handBone.matrixWorld);
+          const foreBack = lBack.clone().transformDirection(foreToHand).normalize();
+          if (side === 'Left') {
+            leftForeArmBackLocal.copy(foreBack);
+            hasLeftForeArmBack = true;
+          } else {
+            rightForeArmBackLocal.copy(foreBack);
+            hasRightForeArmBack = true;
+          }
+        }
         if (side === 'Left') {
           leftHandLocalBasisInv.copy(basisM).transpose();
           hasLeftHandBasis = true;
@@ -1100,6 +1195,36 @@ export function createPlayerCharacter(scene, manager, options = {}) {
             const invS = 1 / Math.max(0.2, handWorldScale.y || 1);
             phonePalmFrame.quaternion.setFromRotationMatrix(basisM);
             phonePalmFrame.scale.setScalar(invS);
+          }
+        }
+      }
+
+      const sign = side === 'Left' ? -1 : 1;
+      for (const fName of fingerNames) {
+        for (let seg = 1; seg <= 3; seg++) {
+          const b = findBoneBySuffix(model, `${side}Hand${fName}${seg}`);
+          if (b) {
+            const curl = seg === 1 ? 0.42 : (seg === 2 ? 0.72 : 0.55);
+            const fFactor = fName === 'Pinky' ? 0.88 : (fName === 'Ring' ? 0.94 : 1.0);
+            const wheelCurl = (seg === 1 ? 0.56 : (seg === 2 ? 0.92 : 0.68)) * fFactor;
+            let gripDeltaQ;
+            let wheelGripDeltaQ;
+            if (handBone && b.matrixWorld && handBone.matrixWorld) {
+              const handToBone = new THREE.Matrix4().copy(b.matrixWorld).invert().multiply(handBone.matrixWorld);
+              const localCurlAxis = handPalmCurlAxis.clone().transformDirection(handToBone).normalize();
+              gripDeltaQ = new THREE.Quaternion().setFromAxisAngle(localCurlAxis, curl);
+              wheelGripDeltaQ = new THREE.Quaternion().setFromAxisAngle(localCurlAxis, wheelCurl);
+            } else {
+              gripDeltaQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(sign * curl, 0, 0));
+              wheelGripDeltaQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(sign * wheelCurl, 0, 0));
+            }
+            fingerGripEntries.push({ bone: b, restQ: b.quaternion.clone(), gripDeltaQ, wheelGripDeltaQ });
+            if (side === 'Right') {
+              const pCurl = fName === 'Pinky'
+                ? (seg === 1 ? -0.14 : (seg === 2 ? 0.14 : 0.18))
+                : (seg === 1 ? -0.28 : (seg === 2 ? 0.08 : 0.16));
+              phoneGripFingersR.push({ bone: b, restQ: b.quaternion.clone(), angle: pCurl });
+            }
           }
         }
       }
@@ -1204,7 +1329,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         }
       }
     });
-    const ROAD_FLUSH_CLEARANCE = 0.007; // Keeps shoe soles flush ON TOP of +0.002..+0.004m road asphalt & junction pads (zero sinking, zero floating!)
+    const ROAD_FLUSH_CLEARANCE = 0.0025; // Keeps shoe soles flush ON TOP of road asphalt without floating gap above shadow!
     if (Number.isFinite(trueMinY) && Math.abs(trueMinY) < 0.55) {
       baseGroundY = -trueMinY + ROAD_FLUSH_CLEARANCE;
       modelHolder.position.y = baseGroundY;
@@ -1894,10 +2019,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     // Curl the 4 main gripping fingers cleanly around the rubber grip sleeve
     for (let i = 0; i < fingerGripEntries.length; i++) {
       const f = fingerGripEntries[i];
-      if (f.axis === 'z') eulerTemp.set(0, 0, f.angle);
-      else eulerTemp.set(f.angle, 0, 0);
-      qTempA.setFromEuler(eulerTemp);
-      f.bone.quaternion.copy(f.restQ).multiply(qTempA);
+      if (f.gripDeltaQ) {
+        f.bone.quaternion.copy(f.restQ).multiply(f.gripDeltaQ);
+      } else {
+        if (f.axis === 'z') eulerTemp.set(0, 0, f.angle);
+        else eulerTemp.set(f.angle, 0, 0);
+        qTempA.setFromEuler(eulerTemp);
+        f.bone.quaternion.copy(f.restQ).multiply(qTempA);
+      }
     }
 
     // Rest BOTH compact thumbs naturally inward on TOP of the lower switch horn / start button!
@@ -1914,27 +2043,83 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   const _cwShaft = new THREE.Vector3();
   const _cwWristL = new THREE.Vector3();
   const _cwWristR = new THREE.Vector3();
+  const _cwTan = new THREE.Vector3();
 
-  // Orient Mixamo hand palm radially INWARD onto the steering wheel rim with thumb sliding UP along the turning rim
-  function orientHandOnSteeringWheel(handBone, gripPos, wheelCenter, isLeft) {
+  const _faPos = new THREE.Vector3();
+  const _faHandPos = new THREE.Vector3();
+  const _faDir = new THREE.Vector3();
+  const _faCurBack = new THREE.Vector3();
+  const _faTgtBack = new THREE.Vector3();
+  const _faTwistQ = new THREE.Quaternion();
+  const _faCurQ = new THREE.Quaternion();
+  const _faParentQ = new THREE.Quaternion();
+  const _faIdentQ = new THREE.Quaternion();
+
+  function alignForearmTwistToHand(foreBone, handBone, targetBackW, foreBackLocal, blend = 0.82) {
+    if (!foreBone || !handBone || !foreBone.parent) return;
+    foreBone.parent.updateWorldMatrix(true, false);
+    foreBone.updateMatrixWorld(true);
+    foreBone.getWorldPosition(_faPos);
+    handBone.getWorldPosition(_faHandPos);
+    _faDir.subVectors(_faHandPos, _faPos);
+    if (_faDir.lengthSq() < 1e-6) return;
+    _faDir.normalize();
+    _faCurBack.copy(foreBackLocal).transformDirection(foreBone.matrixWorld);
+    _faCurBack.addScaledVector(_faDir, -_faCurBack.dot(_faDir));
+    _faTgtBack.copy(targetBackW).addScaledVector(_faDir, -targetBackW.dot(_faDir));
+    if (_faCurBack.lengthSq() < 1e-6 || _faTgtBack.lengthSq() < 1e-6) return;
+    _faCurBack.normalize();
+    _faTgtBack.normalize();
+    _faTwistQ.setFromUnitVectors(_faCurBack, _faTgtBack);
+    if (blend < 0.999) _faTwistQ.slerp(_faIdentQ, 1 - blend);
+    foreBone.parent.getWorldQuaternion(_faParentQ);
+    foreBone.getWorldQuaternion(_faCurQ);
+    _faCurQ.premultiply(_faTwistQ);
+    foreBone.quaternion.copy(_faParentQ).invert().multiply(_faCurQ);
+    foreBone.updateMatrixWorld(true);
+  }
+
+  const _cwRimUp = new THREE.Vector3();
+
+  // Compute wrist & palm axes matching natural driving posture: forearms angle upward from below, back of hand faces driver/outer, palm hugs rim
+  function computeSteeringWheelHandTargets(gripPos, wheelCenter, wheelAxis, outWrist, isLeft = true) {
+    if (wheelAxis && wheelAxis.lengthSq() > 0.2) {
+      _cwShaft.copy(wheelAxis).normalize();
+    } else {
+      _cwShaft.copy(ikFwd).addScaledVector(ikUp, 0.36).normalize();
+    }
+    _cwRad.subVectors(gripPos, wheelCenter);
+    _cwRad.addScaledVector(_cwShaft, -_cwRad.dot(_cwShaft));
+    if (_cwRad.lengthSq() < 1e-6) {
+      _cwRad.copy(ikRight);
+    } else {
+      _cwRad.normalize();
+    }
+    _cwRimUp.crossVectors(_cwShaft, _cwRad).normalize();
+    if (!isLeft) _cwRimUp.negate();
+
+    const palmSpan = isLeft ? leftPalmSpan : rightPalmSpan;
+    // Diagonal upward approach (~42 deg up along rim + forward): wrist enters from below-behind, knuckles hug outer rim, fingers tuck behind tube
+    _hgY.copy(_cwShaft).multiplyScalar(0.74).addScaledVector(_cwRimUp, 0.64).addScaledVector(_cwRad, -0.10).normalize();
+    _hgZ.copy(_cwRad).multiplyScalar(0.88).addScaledVector(_cwShaft, -0.24).addScaledVector(_cwRimUp, 0.24).normalize();
+    _hgX.crossVectors(_hgY, _hgZ).normalize();
+    _hgZ.crossVectors(_hgX, _hgY).normalize();
+    if (outWrist) {
+      outWrist.copy(gripPos)
+        .addScaledVector(_cwRad, 0.009)
+        .addScaledVector(_cwShaft, -0.006)
+        .addScaledVector(_cwRimUp, 0.004)
+        .addScaledVector(_hgY, -(palmSpan * 0.94));
+    }
+  }
+
+  // Orient Mixamo hand naturally along the rim with thumb resting neatly on the driver-facing inner thumb bolster
+  function orientHandOnSteeringWheel(handBone, gripPos, wheelCenter, isLeft, wheelAxis = null) {
     if (!handBone || !handBone.parent || !gripPos || !wheelCenter) return;
     handBone.parent.updateWorldMatrix(true, false);
     handBone.updateMatrixWorld(false);
 
-    _cwShaft.copy(ikFwd).addScaledVector(ikUp, 0.36).normalize();
-    _cwRad.subVectors(gripPos, wheelCenter);
-    _cwRad.addScaledVector(_cwShaft, -_cwRad.dot(_cwShaft));
-    if (_cwRad.lengthSq() < 1e-6) {
-      _cwRad.copy(ikRight).multiplyScalar(isLeft ? 1 : -1);
-    } else {
-      _cwRad.normalize();
-    }
-
-    // Back of hand faces radially outward; fingers curl forward into rim; thumb lies tangent along rim
-    _hgZ.copy(_cwRad);
-    _hgY.copy(_cwShaft).addScaledVector(_cwRad, -0.26).normalize();
-    _hgX.crossVectors(_hgY, _hgZ).normalize();
-    _hgZ.crossVectors(_hgX, _hgY).normalize();
+    computeSteeringWheelHandTargets(gripPos, wheelCenter, wheelAxis, null, isLeft);
 
     _hgMat.makeBasis(_hgX, _hgY, _hgZ);
     if (isLeft && hasLeftHandBasis) {
@@ -1945,15 +2130,41 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     _hgWorldQ.setFromRotationMatrix(_hgMat);
     handBone.parent.getWorldQuaternion(_hgParentQ);
     handBone.quaternion.copy(_hgParentQ).invert().multiply(_hgWorldQ);
+
+    // Rest thumb neatly on the front-inner thumb bolster facing the driver (pointing gently inward-up along rim curve)
+    const th1 = isLeft ? leftThumb1 : rightThumb1;
+    const th2 = isLeft ? leftThumb2 : rightThumb2;
+    const th3 = isLeft ? leftThumb3 : rightThumb3;
+    const th4 = isLeft ? leftThumb4 : rightThumb4;
+    if (th1 && th2 && th3) {
+      const spanScale = (isLeft ? leftPalmSpan : rightPalmSpan) / 0.102;
+      const thumbScale = Math.min(0.84, 0.84 / Math.max(1.0, spanScale * 0.86));
+      th1.scale.setScalar(thumbScale);
+      const thumbSpan = Math.min(1.12, spanScale);
+      _cwTan.copy(_cwRimUp).multiplyScalar(0.76).addScaledVector(_cwRad, -0.62).normalize();
+      _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.014 * thumbSpan).addScaledVector(_cwShaft, -0.022).addScaledVector(_cwRimUp, 0.004);
+      aimBoneTowardWorldPoint(th1, th2, _thumbTgt, 0.85);
+      _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.028 * thumbSpan).addScaledVector(_cwShaft, -0.017).addScaledVector(_cwRad, -0.006);
+      aimBoneTowardWorldPoint(th2, th3, _thumbTgt, 0.85);
+      if (th4) {
+        _thumbTgt.copy(gripPos).addScaledVector(_cwTan, 0.040 * thumbSpan).addScaledVector(_cwShaft, -0.011).addScaledVector(_cwRad, -0.011);
+        aimBoneTowardWorldPoint(th3, th4, _thumbTgt, 0.85);
+      }
+    }
   }
 
-  function applyClenchedFingersOnly() {
+  function applyClenchedFingersOnly(forWheel = false) {
     for (let i = 0; i < fingerGripEntries.length; i++) {
       const f = fingerGripEntries[i];
-      if (f.axis === 'z') eulerTemp.set(0, 0, f.angle);
-      else eulerTemp.set(f.angle, 0, 0);
-      qTempA.setFromEuler(eulerTemp);
-      f.bone.quaternion.copy(f.restQ).multiply(qTempA);
+      const dq = (forWheel && f.wheelGripDeltaQ) ? f.wheelGripDeltaQ : f.gripDeltaQ;
+      if (dq) {
+        f.bone.quaternion.copy(f.restQ).multiply(dq);
+      } else {
+        if (f.axis === 'z') eulerTemp.set(0, 0, f.angle);
+        else eulerTemp.set(f.angle, 0, 0);
+        qTempA.setFromEuler(eulerTemp);
+        f.bone.quaternion.copy(f.restQ).multiply(qTempA);
+      }
     }
   }
 
@@ -2021,9 +2232,9 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (!gripL || !gripR || !leftArm || !leftForeArm || !leftHand || !rightArm || !rightForeArm || !rightHand) return { extraFwd: 0, extraYaw: 0 };
     computeHandlebarBasis(gripL, gripR);
 
-    // Position wrists cleanly over the rubber grips (+3.4cm above bar, -2.8cm behind bar, 1.4cm outward) rotated with the turned handlebar
-    _gripTgtL.copy(gripL).addScaledVector(_barFwd, -0.028).addScaledVector(_barUp, 0.034).addScaledVector(_barAxis, -0.014);
-    _gripTgtR.copy(gripR).addScaledVector(_barFwd, -0.028).addScaledVector(_barUp, 0.034).addScaledVector(_barAxis, 0.014);
+    // Position wrists cleanly over the rubber grips (-7.3cm behind bar, +4.5cm above bar, 1.4cm outward) so curled finger pocket wraps dead-center around the grip tube!
+    _gripTgtL.copy(gripL).addScaledVector(_barFwd, -0.073).addScaledVector(_barUp, 0.045).addScaledVector(_barAxis, -0.014);
+    _gripTgtR.copy(gripR).addScaledVector(_barFwd, -0.073).addScaledVector(_barUp, 0.045).addScaledVector(_barAxis, 0.014);
 
     const getArmLength = (u, l, e) => {
       u.updateWorldMatrix(false, true);
@@ -2284,32 +2495,60 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     ikPole.y += 0.18;
     solveTwoBoneIK(rightUpLeg, rightLeg, rightFoot, a.footR, ikPole);
 
-    // 5. 2-Bone IK locking Left & Right wrists + palms onto the live rotating steering wheel (or CNG handlebar!)
+    // 5. 2-Bone IK locking Left & Right wrists + palms + thumbs onto the live rotating steering wheel (or CNG handlebar!)
     if (a.gripL && a.gripR) {
       const useWheel = Boolean(a.wheelCenter && !a.isHandlebar);
       if (useWheel) {
-        _cwShaft.copy(ikFwd).addScaledVector(ikUp, 0.36).normalize();
-        _cwRad.subVectors(a.gripL, a.wheelCenter);
-        _cwRad.addScaledVector(_cwShaft, -_cwRad.dot(_cwShaft));
-        if (_cwRad.lengthSq() > 1e-6) _cwRad.normalize();
-        _cwWristL.copy(a.gripL).addScaledVector(_cwShaft, -0.036).addScaledVector(_cwRad, 0.012);
+        computeSteeringWheelHandTargets(a.gripL, a.wheelCenter, a.wheelAxis, _cwWristL, true);
+        computeSteeringWheelHandTargets(a.gripR, a.wheelCenter, a.wheelAxis, _cwWristR, false);
 
-        _cwRad.subVectors(a.gripR, a.wheelCenter);
-        _cwRad.addScaledVector(_cwShaft, -_cwRad.dot(_cwShaft));
-        if (_cwRad.lengthSq() > 1e-6) _cwRad.normalize();
-        _cwWristR.copy(a.gripR).addScaledVector(_cwShaft, -0.036).addScaledVector(_cwRad, 0.012);
+        // Gentle clavicle follow near full lock so arms reach comfortably across 75-degree turns
+        if (leftArm && leftForeArm && leftHand && rightArm && rightForeArm && rightHand) {
+          root.updateMatrixWorld(true);
+          leftArm.getWorldPosition(_armShL);
+          leftForeArm.getWorldPosition(_armReachCheckB);
+          leftHand.getWorldPosition(_armReachCheckC);
+          const armLenL = _armShL.distanceTo(_armReachCheckB) + _armReachCheckB.distanceTo(_armReachCheckC);
+          const dL0 = _armShL.distanceTo(_cwWristL);
+          if (leftShoulder && dL0 > armLenL * 0.94) {
+            aimBoneTowardWorldPoint(leftShoulder, leftArm, _cwWristL, THREE.MathUtils.clamp((dL0 - armLenL * 0.94) / Math.max(0.05, armLenL * 0.24), 0, 0.22));
+          }
+          rightArm.getWorldPosition(_armShR);
+          rightForeArm.getWorldPosition(_armReachCheckB);
+          rightHand.getWorldPosition(_armReachCheckC);
+          const armLenR = _armShR.distanceTo(_armReachCheckB) + _armReachCheckB.distanceTo(_armReachCheckC);
+          const dR0 = _armShR.distanceTo(_cwWristR);
+          if (rightShoulder && dR0 > armLenR * 0.94) {
+            aimBoneTowardWorldPoint(rightShoulder, rightArm, _cwWristR, THREE.MathUtils.clamp((dR0 - armLenR * 0.94) / Math.max(0.05, armLenR * 0.24), 0, 0.22));
+          }
+        }
 
-        ikPole.copy(a.seat).addScaledVector(ikFwd, 0.14).addScaledVector(ikRight, 0.54);
-        ikPole.y -= 0.08;
-        solveTwoBoneIK(leftArm, leftForeArm, leftHand, _cwWristL, ikPole);
+        const wheelTiltFactorL = THREE.MathUtils.clamp((a.gripL.y - a.wheelCenter.y) * 1.4, -0.22, 0.22);
+        const wheelTiltFactorR = THREE.MathUtils.clamp((a.gripR.y - a.wheelCenter.y) * 1.4, -0.22, 0.22);
 
-        ikPole.copy(a.seat).addScaledVector(ikFwd, 0.14).addScaledVector(ikRight, -0.54);
-        ikPole.y -= 0.08;
-        solveTwoBoneIK(rightArm, rightForeArm, rightHand, _cwWristR, ikPole);
+        ikPole.copy(a.seat)
+          .addScaledVector(ikFwd, 0.10 + Math.max(0, wheelTiltFactorL) * 0.16)
+          .addScaledVector(ikRight, 0.36);
+        ikPole.y += -0.18 + wheelTiltFactorL * 0.38;
+        solveTwoBoneIK(leftArm, leftForeArm, leftHand, _cwWristL, ikPole, true);
 
-        orientHandOnSteeringWheel(leftHand, a.gripL, a.wheelCenter, true);
-        orientHandOnSteeringWheel(rightHand, a.gripR, a.wheelCenter, false);
-        applyClenchedFingersOnly();
+        ikPole.copy(a.seat)
+          .addScaledVector(ikFwd, 0.10 + Math.max(0, wheelTiltFactorR) * 0.16)
+          .addScaledVector(ikRight, -0.36);
+        ikPole.y += -0.18 + wheelTiltFactorR * 0.38;
+        solveTwoBoneIK(rightArm, rightForeArm, rightHand, _cwWristR, ikPole, true);
+
+        if (hasLeftForeArmBack) {
+          computeSteeringWheelHandTargets(a.gripL, a.wheelCenter, a.wheelAxis, null, true);
+          alignForearmTwistToHand(leftForeArm, leftHand, _hgZ, leftForeArmBackLocal, 0.90);
+        }
+        if (hasRightForeArmBack) {
+          computeSteeringWheelHandTargets(a.gripR, a.wheelCenter, a.wheelAxis, null, false);
+          alignForearmTwistToHand(rightForeArm, rightHand, _hgZ, rightForeArmBackLocal, 0.90);
+        }
+        applyClenchedFingersOnly(true);
+        orientHandOnSteeringWheel(leftHand, a.gripL, a.wheelCenter, true, a.wheelAxis);
+        orientHandOnSteeringWheel(rightHand, a.gripR, a.wheelCenter, false, a.wheelAxis);
       } else {
         // Handlebar grip (CNG): lock both palms onto turned handlebar grips with clavicle follow & compact thumbs
         solveBikeHandlebarArms(a.gripL, a.gripR, a.seat, h, 0.06, 0, {
@@ -3556,10 +3795,9 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     const isVehicleAnim = Boolean(vehicleAnim && vehicleAnim.type);
     const shouldShow = !hideMesh && (inStudio || isRidingRickshaw || isRidingBike || isDrivingCar || isLedgeHanging || isVehicleAnim || state.cameraMode !== 'first');
     root.visible = shouldShow;
-    // Only show Low-quality ground contact shadow when standing/walking on solid ground (flush beneath shoe soles, NEVER cutting through shoes!)
+    // Grounded soft underfoot contact AO so feet stay locked to asphalt across day, dusk, night & indoor shade
     contactShadowMesh.visible = Boolean(
       shouldShow
-      && currentQuality === 'low'
       && grounded
       && !isSwimming
       && !inStudio
@@ -3568,7 +3806,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       && !isDrivingCar
       && !isLedgeHanging
       && !isVehicleAnim
+      && state.emote !== 'sit'
     );
+    if (contactShadowMesh.visible && contactShadowMesh.material) {
+      contactShadowMesh.material.opacity = currentQuality === 'low' ? 0.52 : 0.28;
+    }
 
     if (!inStudio && position && Number.isFinite(position.x) && Number.isFinite(position.y) && Number.isFinite(position.z)) {
       root.position.set(position.x, position.y - PLAYER_EYE_HEIGHT, position.z);
@@ -3820,9 +4062,9 @@ export function createPlayerCharacter(scene, manager, options = {}) {
             minSoleY = minToeSoleY;
           }
         }
-        const roadFloorY = root.position.y + 0.0068;
+        const roadFloorY = root.position.y + 0.0025;
         if (Number.isFinite(minSoleY) && minSoleY < roadFloorY) {
-          const neededLift = THREE.MathUtils.clamp(roadFloorY - minSoleY, 0, 0.14);
+          const neededLift = THREE.MathUtils.clamp(roadFloorY - minSoleY, 0, 0.048);
           // Instant upward protection (never sinks a single frame), smooth downward release (zero bobbing/jitter!)
           soleLiftOffset = neededLift >= soleLiftOffset
             ? neededLift

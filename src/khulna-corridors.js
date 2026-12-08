@@ -693,7 +693,7 @@ function createCorridorBank() {
   };
 
   const mkPitchMat = (mode = 'plain', polyFactor = -2) => {
-    const tex = createUnifiedDryAsphaltTexture(mode, 8);
+    const tex = createUnifiedDryAsphaltTexture(mode, 16);
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
       roughness: 0.86,
@@ -703,7 +703,7 @@ function createCorridorBank() {
       polygonOffsetFactor: polyFactor,
       polygonOffsetUnits: polyFactor,
     });
-    attachDerivedPBRMaps(mat, tex, { size: 512, strength: 1.9, roughBase: 0.86, normalScale: 0.58 });
+    attachDerivedPBRMaps(mat, tex, { size: 512, strength: 2.1, roughBase: 0.86, normalScale: 0.66 });
     return mat;
   };
 
@@ -714,10 +714,18 @@ function createCorridorBank() {
   const pitchJunctionMat = mkPitchMat('plain', -3);
   pitchJunctionMat.map.repeat.set(3.5, 3.5);
 
-  const redBrickFootpathTex = createHexPaverSidewalkTex(8);
+  const redBrickFootpathTex = createHexPaverSidewalkTex(16);
   redBrickFootpathTex.repeat.set(2.0, 2.0);
-  const redBrickFootpathMat = new THREE.MeshStandardMaterial({ map: redBrickFootpathTex, roughness: 0.84, metalness: 0.02, envMapIntensity: 0.45 });
-  attachDerivedPBRMaps(redBrickFootpathMat, redBrickFootpathTex, { size: 512, strength: 2.6, roughBase: 0.84, normalScale: 0.76 });
+  const redBrickFootpathMat = new THREE.MeshStandardMaterial({
+    map: redBrickFootpathTex,
+    roughness: 0.82,
+    metalness: 0.02,
+    envMapIntensity: 0.45,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  attachDerivedPBRMaps(redBrickFootpathMat, redBrickFootpathTex, { size: 512, strength: 2.6, roughBase: 0.82, normalScale: 0.78 });
 
   const revetTex = makeRiverRevetmentTexture();
   const riverRevetMat = new THREE.MeshStandardMaterial({ map: revetTex, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.45 });
@@ -796,12 +804,12 @@ function addIlluminatedSign(dynamicG, bank, opts, pos, rotY, w, h) {
     map: tex,
     emissive: 0xffffff,
     emissiveMap: tex,
-    emissiveIntensity: 0.42,
-    roughness: 0.28,
-    metalness: 0.08,
+    emissiveIntensity: 0.22,
+    roughness: 0.64,
+    metalness: 0.03,
     side: THREE.DoubleSide,
   });
-  bank.emissiveMaterials.push({ mat, day: 0.36, night: 1.45 });
+  bank.emissiveMaterials.push({ mat, day: 0.20, night: 1.38 });
   const signGroup = new THREE.Group();
   signGroup.position.set(pos[0], pos[1], pos[2]);
   signGroup.rotation.y = rotY;
@@ -854,8 +862,56 @@ function addUtilityPoleAndLamp(staticG, dynamicG, bank, px, pz, armDirX = 1, has
   if (wireTargets) wireTargets.push([px, 8.75, pz]);
 }
 
+/** Spatial registry of walkable corridor sidewalks, curbs & platforms (so feet NEVER sink or float!) */
+const _corridorSwGrid = new Map();
+const _CORRIDOR_SW_CELL = 18;
+function _resetCorridorWalkables() {
+  _corridorSwGrid.clear();
+}
+function _regCorridorSlab(cx, cz, width, depth, rotY = 0, topY = 0.22) {
+  const hx = width * 0.5;
+  const hz = depth * 0.5;
+  const cos = Math.cos(rotY);
+  const sin = Math.sin(rotY);
+  const pad = Math.hypot(hx, hz) + 0.25;
+  const x0 = Math.floor((cx - pad) / _CORRIDOR_SW_CELL);
+  const x1 = Math.floor((cx + pad) / _CORRIDOR_SW_CELL);
+  const z0 = Math.floor((cz - pad) / _CORRIDOR_SW_CELL);
+  const z1 = Math.floor((cz + pad) / _CORRIDOR_SW_CELL);
+  const rec = { cx, cz, hx, hz, cos, sin, topY };
+  for (let gx = x0; gx <= x1; gx++) {
+    for (let gz = z0; gz <= z1; gz++) {
+      const k = `${gx},${gz}`;
+      let arr = _corridorSwGrid.get(k);
+      if (!arr) {
+        arr = [];
+        _corridorSwGrid.set(k, arr);
+      }
+      arr.push(rec);
+    }
+  }
+}
+function _queryCorridorSlabY(px, pz) {
+  const gx = Math.floor(px / _CORRIDOR_SW_CELL);
+  const gz = Math.floor(pz / _CORRIDOR_SW_CELL);
+  const list = _corridorSwGrid.get(`${gx},${gz}`);
+  if (!list) return 0;
+  let best = 0;
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
+    const dx = px - s.cx;
+    const dz = pz - s.cz;
+    const lx = dx * s.cos - dz * s.sin;
+    const lz = dx * s.sin + dz * s.cos;
+    if (Math.abs(lx) <= s.hx && Math.abs(lz) <= s.hz && s.topY > best) {
+      best = s.topY;
+    }
+  }
+  return best;
+}
+
 /** Smooth continuous paved strip connecting segments cleanly across road centerlines */
-function buildPavedSegmentRoad(staticG, pts, width, y, mat, uvScale = 5.5) {
+function buildPavedSegmentRoad(staticG, pts, width, y, mat, uvScale = 5.5, walkableTopY = null) {
   for (let i = 0; i < pts.length - 1; i++) {
     const [x0, z0] = pts[i];
     const [x1, z1] = pts[i + 1];
@@ -863,11 +919,17 @@ function buildPavedSegmentRoad(staticG, pts, width, y, mat, uvScale = 5.5) {
     const dz = z1 - z0;
     const len = Math.hypot(dx, dz) + 0.9;
     const yaw = Math.atan2(dx, dz);
-    addBox(staticG, [width, 0.05, len], [(x0 + x1) * 0.5, y + (i % 2) * 0.0014, (z0 + z1) * 0.5], mat, {
+    const segY = y + (i % 5) * 0.0022;
+    const cx = (x0 + x1) * 0.5;
+    const cz = (z0 + z1) * 0.5;
+    addBox(staticG, [width, 0.05, len], [cx, segY, cz], mat, {
       rotY: yaw,
       castShadow: false,
       uvScale,
     });
+    if (walkableTopY !== null) {
+      _regCorridorSlab(cx, cz, width, len, yaw, segY + 0.025);
+    }
   }
 }
 
@@ -1013,12 +1075,13 @@ function buildHajiMohsinCorridor(staticG, dynamicG, bank, m, helpers, treesG = s
   for (const side of [-1, 1]) {
     const northSw = northRoadPts.map(([x, z]) => [x + side * 2.88, z]);
     const southSw = southSwPts.map(([x, z]) => [x + side * 2.88, z]);
-    buildPavedSegmentRoad(staticG, northSw, 1.45, 0.145, m.brick, 2.2);
-    buildPavedSegmentRoad(staticG, southSw, 1.45, 0.145, m.brick, 2.2);
+    buildPavedSegmentRoad(staticG, northSw, 1.45, 0.145, m.brick, 2.2, 0.17);
+    buildPavedSegmentRoad(staticG, southSw, 1.45, 0.145, m.brick, 2.2, 0.17);
   }
 
   // East sidewalk connecting z = -38.5 .. +7.35 seamlessly into existing hero East sidewalk (z = 7.35+)
   addBox(staticG, [1.45, 0.25, 46.2], [2.75, 0.125, -15.6], m.brick, { uvScale: 2.2 });
+  _regCorridorSlab(2.75, -15.6, 1.45, 46.2, 0, 0.25);
 
   // 4) Continuous Electric Poles, Transformers, Streetlamps & Overhead Wire Bundles (z = -128..+128)
   const eastWires = [];
@@ -1133,6 +1196,7 @@ function buildRupshaWaterfrontCorridor(staticG, dynamicG, bank, m, helpers) {
     const inOpening = (midZ > 18 && midZ < 48) || (midZ > 635 && midZ < 658);
     if (!inOpening) {
       addBox(staticG, [1.8, 0.24, segLen], [midX - 2.4, 0.08, midZ], m.brick, { rotY: yaw, uvScale: 2.2 });
+      _regCorridorSlab(midX - 2.4, midZ, 1.8, segLen, yaw, 0.20);
       addBox(staticG, [0.42, 0.68, segLen * 0.94], [midX - 1.55, 0.44, midZ], bank.hazardBarrier, { rotY: yaw });
     }
     if (z % 36 === 0) {
@@ -1157,6 +1221,7 @@ function buildRupshaWaterfrontCorridor(staticG, dynamicG, bank, m, helpers) {
   addBox(staticG, [46, 0.14, 48], [ghatBankX - 24, -0.068, 34], m.concrete, { castShadow: false, uvScale: 3.2 });
   // Passenger Waiting & Ticket Shed with pitched teal tin roof
   addBox(staticG, [8.5, 0.18, 18.0], [ghatBankX - 20, 0.16, 34], m.brick, { uvScale: 2.2 });
+  _regCorridorSlab(ghatBankX - 20, 34, 8.5, 18.0, 0, 0.25);
   addBox(staticG, [9.4, 0.16, 19.2], [ghatBankX - 20, 3.65, 34], bank.tinBlue, { rotZ: -0.08, uvScale: 2.2 });
   for (const pz of [26, 34, 42]) {
     for (const px of [ghatBankX - 24, ghatBankX - 16]) {
@@ -1249,6 +1314,7 @@ function buildRupshaWaterfrontCorridor(staticG, dynamicG, bank, m, helpers) {
   // Broad paved marshalling yard spanning both sides of Ferry Approach Rd (flush at y = 0.001)
   addBox(staticG, [104, 0.08, 62], [1188, -0.039, 646], m.road, { castShadow: false, uvScale: 5.5 });
   addBox(staticG, [28, 0.24, 34], [ferryBankX - 10, 0.14, 646], m.concrete, { uvScale: 3.0 });
+  _regCorridorSlab(ferryBankX - 10, 646, 28, 34, 0, 0.26);
   // Painted Ferry Boarding Queue Lane Stripes & Safety Bollards on Terminal Apron
   for (const lz of [640.5, 646.0, 651.5]) {
     for (let lx = 1196; lx <= 1230; lx += 5.5) {
@@ -1262,6 +1328,7 @@ function buildRupshaWaterfrontCorridor(staticG, dynamicG, bank, m, helpers) {
   }
   // Ferry Passenger Waiting Pavilion & Ghat Tea Kiosk along South Terminal Edge (x = 1206, z = 665)
   addBox(staticG, [18.0, 0.22, 6.4], [1208.0, 0.11, 665.0], m.brick, { uvScale: 2.2 });
+  _regCorridorSlab(1208.0, 665.0, 18.0, 6.4, 0, 0.22);
   addBox(staticG, [19.0, 0.16, 7.2], [1208.0, 3.35, 665.0], bank.tinBlue, { rotX: 0.08, uvScale: 2.2 });
   for (const px of [1200, 1208, 1216]) {
     for (const pz of [662.2, 667.8]) {
@@ -1433,22 +1500,30 @@ function buildTaltolaNeighborhoodCorridor(staticG, dynamicG, bank, m, helpers, t
 
   // Concrete gate entry bridge slab over East drain right in front of Taltola House main gate
   addBox(staticG, [1.0, 0.14, 4.75], [ox + 2.34, 0.012, oz], m.concrete);
+  _regCorridorSlab(ox + 2.34, oz, 1.0, 4.75, 0, 0.082);
 
   // West concrete drain crossing slabs
   for (const zOff of [-31, -18, 12, 27]) {
     addBox(staticG, [0.56, 0.09, 1.1], [ox - 2.36, -0.018, oz + zOff], m.concrete);
+    _regCorridorSlab(ox - 2.36, oz + zOff, 0.56, 1.1, 0, 0.027);
   }
 
   // Unified hex-paver footpaths outside the open drains (East leaves gate opening at z=971..979)
   addBox(staticG, [1.05, 0.10, 35.5], [ox + 3.22, 0.01, oz - 21.25], bank.redBrickFootpath, { uvScale: 2.2 });
+  _regCorridorSlab(ox + 3.22, oz - 21.25, 1.05, 35.5, 0, 0.06);
   addBox(staticG, [1.05, 0.10, 35.5], [ox + 3.22, 0.01, oz + 21.25], bank.redBrickFootpath, { uvScale: 2.2 });
+  _regCorridorSlab(ox + 3.22, oz + 21.25, 1.05, 35.5, 0, 0.06);
   addBox(staticG, [1.35, 0.10, 74.0], [ox - 3.35, 0.01, oz], bank.redBrickFootpath, { uvScale: 2.2 });
+  _regCorridorSlab(ox - 3.35, oz, 1.35, 74.0, 0, 0.06);
 
-  // Green tropical roadside verges, tea-garden lawn & shaded compound plots (stops clear of Bhai Bhai Garage at oz+10.7..21.3)
-  addBox(staticG, [9.2, 0.08, 17.25], [ox - 9.0, 0.015, oz + 1.575], m.grass, { castShadow: false, uvScale: 2.6 });
-  addBox(staticG, [4.0, 0.08, 12.0], [ox + 4.8, 0.015, oz - 9.5], m.grass, { castShadow: false, uvScale: 2.2 });
-  addBox(staticG, [4.6, 0.08, 7.6], [ox + 5.2, 0.015, oz + 10.6], m.grass, { castShadow: false, uvScale: 2.2 });
-  addBox(staticG, [7.2, 0.08, 10.5], [ox - 7.8, 0.015, oz + 38.5], m.grass, { castShadow: false, uvScale: 2.5 });
+  // Green tropical roadside verges, tea-garden lawn & shaded compound plots framed with clean garden curb borders
+  addBox(staticG, [9.2, 0.06, 17.25], [ox - 9.0, -0.02, oz + 1.575], m.grass, { castShadow: false, uvScale: 3.0 });
+  addBox(staticG, [0.16, 0.08, 17.40], [ox - 13.62, -0.01, oz + 1.575], m.concrete, { castShadow: false });
+  addBox(staticG, [9.36, 0.08, 0.16], [ox - 9.0, -0.01, oz - 7.06], m.concrete, { castShadow: false });
+  addBox(staticG, [9.36, 0.08, 0.16], [ox - 9.0, -0.01, oz + 10.22], m.concrete, { castShadow: false });
+  addBox(staticG, [4.0, 0.06, 12.0], [ox + 4.8, -0.02, oz - 9.5], m.grass, { castShadow: false, uvScale: 2.6 });
+  addBox(staticG, [4.6, 0.06, 7.6], [ox + 5.2, -0.02, oz + 10.6], m.grass, { castShadow: false, uvScale: 2.6 });
+  addBox(staticG, [7.2, 0.06, 10.5], [ox - 7.8, -0.02, oz + 38.5], m.grass, { castShadow: false, uvScale: 2.8 });
 
   // Populate Taltola House lawns & roadside verges with the new 3D Durba Grass Model (durba_grass_3d.glb)
   const durbaLoader = createConfiguredGLTFLoader();
@@ -1614,10 +1689,18 @@ function buildTaltolaNeighborhoodCorridor(staticG, dynamicG, bank, m, helpers, t
   helpers.addPalm?.(dynamicG, ox - 3.6, 0, oz - 6.0, 6.8, 0.4, 0.35);
   helpers.addPalm?.(dynamicG, ox + 3.8, 0, oz - 12.2, 7.2, -0.3, 0.4);
   helpers.addPalm?.(dynamicG, ox - 4.4, 0, oz + 35.2, 7.0, 0.35, 0.25);
-  helpers.addBroadleafTree?.(treesG, ox - 5.1, 0, oz + 26.8, 1.0, 771);
-  helpers.addBroadleafTree?.(treesG, ox - 7.6, 0, oz + 1.8, 0.92, 783);
-  helpers.addBroadleafTree?.(treesG, ox - 6.6, 0, oz - 27.5, 0.95, 797);
-  helpers.addBroadleafTree?.(treesG, ox + 4.1, 0, oz + 35.8, 0.96, 809);
+  const shadeTreeSpots = [
+    [ox - 5.1, oz + 26.8, 1.0, 771],
+    [ox - 7.6, oz + 1.8, 0.92, 783],
+    [ox - 6.6, oz - 27.5, 0.95, 797],
+    [ox + 4.1, oz + 35.8, 0.96, 809],
+  ];
+  for (const [tx, tz, tScale, tSeed] of shadeTreeSpots) {
+    helpers.addBroadleafTree?.(treesG, tx, 0, tz, tScale, tSeed);
+    // Molded Khulna City brick-and-concrete tree planter ring around each street tree trunk
+    addCyl(staticG, 0.62, 0.68, 0.18, [tx, 0.08, tz], bank.brickRed, 10);
+    addCyl(staticG, 0.64, 0.64, 0.04, [tx, 0.18, tz], bank.concreteLight, 10);
+  }
 }
 
 /**
@@ -1802,8 +1885,10 @@ function buildAltapoleLaneCorridor(staticG, dynamicG, bank, m, helpers, treesG =
       const len = Math.hypot(x1 - x0, z1 - z0) + 0.45;
       const yaw = Math.atan2(x1 - x0, z1 - z0);
       addBox(staticG, [1.75, 0.22, len], [(x0 + x1) * 0.5, 0.11, (z0 + z1) * 0.5], bank.redBrickFootpath, { rotY: yaw, uvScale: 2.0 });
+      _regCorridorSlab((x0 + x1) * 0.5, (z0 + z1) * 0.5, 1.75, len, yaw, 0.22);
       const curbOff = -side * 0.86;
       addBox(staticG, [0.16, 0.235, len], [(x0 + x1) * 0.5 + curbOff, 0.1175, (z0 + z1) * 0.5], bank.creamTrim, { rotY: yaw });
+      _regCorridorSlab((x0 + x1) * 0.5 + curbOff, (z0 + z1) * 0.5, 0.16, len, yaw, 0.235);
     }
   }
 
@@ -2019,7 +2104,9 @@ function buildAltapoleLaneCorridor(staticG, dynamicG, bank, m, helpers, treesG =
       const swZ = alleyZ + sDir * 2.25;
       const curbZ = alleyZ + sDir * 1.64;
       addBox(staticG, [alleyLen - 1.6, 0.22, 1.28], [alleyCx + 0.9, 0.11, swZ], bank.redBrickFootpath, { uvScale: 2.0 });
+      _regCorridorSlab(alleyCx + 0.9, swZ, alleyLen - 1.6, 1.28, 0, 0.22);
       addBox(staticG, [alleyLen - 1.6, 0.235, 0.14], [alleyCx + 0.9, 0.1175, curbZ], bank.creamTrim);
+      _regCorridorSlab(alleyCx + 0.9, curbZ, alleyLen - 1.6, 0.14, 0, 0.235);
     }
     // Narrow mossy concrete side drain along North edge
     addBox(staticG, [alleyLen - 1.4, 0.07, 0.34], [alleyCx + 0.8, 0.02, alleyZ - 1.48], drainDarkMat, { castShadow: false });
@@ -2208,7 +2295,7 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
     for (let rIdx = 0; rIdx < circuitRoadSpecs.length; rIdx++) {
       if (rIdx === selfIdx) continue;
       const other = circuitRoadSpecs[rIdx];
-      const req = other.w * 0.5 + 0.55;
+      const req = other.w * 0.5 + 1.05;
       for (let k = 0; k < other.pts.length - 1; k++) {
         if (ptSegDist(px, pz, other.pts[k][0], other.pts[k][1], other.pts[k + 1][0], other.pts[k + 1][1]) < req) {
           return true;
@@ -2218,10 +2305,11 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
     return false;
   };
 
+  const circuitSidewalkPlaced = [];
   function buildPitchStyledRoad(selfIdx, pts, roadWidth = 6.2, { withPoles = true, poleSide = 1, poleStep = 38, skipSidewalkZRange = null, skipSidewalkXRange = null } = {}) {
-    // 1) Continuous mitered Circuit-Maidan & Bridge-matched dry asphalt carriageway with matched edge & center lane markings!
+    // 1) Continuous mitered Circuit-Maidan & Bridge-matched dry asphalt carriageway with clean non-coplanar Y per road!
     const roadRibbonMat = roadWidth >= 6.4 ? bank.pitchMajorRibbon : bank.pitchMidRibbon;
-    addPitchRoadAlongPolyline(staticG, pts, roadWidth * 0.5, roadRibbonMat, 0.002, true);
+    addPitchRoadAlongPolyline(staticG, pts, roadWidth * 0.5, roadRibbonMat, 0.002 + (selfIdx % 6) * 0.0016, true);
 
     const poleCoords = [];
     let accumPole = poleStep * 0.4;
@@ -2257,10 +2345,14 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
         );
         if (inSkipZone) continue;
 
-        const segH = 0.27 + ((i + s) % 2) * 0.002;
         for (const side of [-1, 1]) {
-          let blocked = false;
+          const segH = 0.266 + ((selfIdx * 5 + (side > 0 ? 2 : 0) + (i + s)) % 7) * 0.0022;
+          const swMidX = mx + nx * side * swOffset;
+          const swMidZ = mz + nz * side * swOffset;
+          const swKey = `${selfIdx}_${side}`;
+          let blocked = circuitSidewalkPlaced.some((p) => p.k !== swKey && Math.hypot(swMidX - p.x, swMidZ - p.z) < 1.35);
           for (const tc of [t0, tm, t1]) {
+            if (blocked) break;
             const px = x0 + dx * tc;
             const pz = z0 + dz * tc;
             for (const testOff of [curbOffset, swOffset, roadWidth * 0.5 + 1.48]) {
@@ -2269,17 +2361,18 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
                 break;
               }
             }
-            if (blocked) break;
           }
           if (blocked) continue;
+          circuitSidewalkPlaced.push({ x: swMidX, z: swMidZ, k: swKey });
 
           addBox(
             staticG,
             [1.42, segH, subLen + 0.16],
-            [mx + nx * side * swOffset, segH * 0.5, mz + nz * side * swOffset],
+            [swMidX, segH * 0.5, swMidZ],
             bank.redBrickFootpath,
             { rotY: yaw, castShadow: false, uvScale: 1.8 }
           );
+          _regCorridorSlab(swMidX, swMidZ, 1.42, subLen + 0.12, yaw, segH);
           addBox(
             staticG,
             [0.16, segH + 0.02, subLen + 0.18],
@@ -2287,6 +2380,7 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
             bank.creamTrim,
             { rotY: yaw, castShadow: false }
           );
+          _regCorridorSlab(mx + nx * side * curbOffset, mz + nz * side * curbOffset, 0.16, subLen + 0.12, yaw, segH + 0.02);
         }
       }
 
@@ -2403,6 +2497,7 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
  * 5) Hadis Park, Stadium, Boro Maath, Circuit House & Judge Court Taltola-Style Pitch Road Network
  */
 export function buildKhulnaCorridors(parent, m, helpers = {}) {
+  _resetCorridorWalkables();
   const group = new THREE.Group();
   group.name = 'KhulnaAAACorridors';
   parent.add(group);
@@ -2421,9 +2516,9 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
   }
 
   const hajiSlice = makeSlice('KhulnaSlice_HajiMohsin', 0, 0, 195);
-  const rupshaSlice = makeSlice('KhulnaSlice_RupshaWaterfront', 1160, 320, 360);
-  const bridgeSlice = makeSlice('KhulnaSlice_KhanJahanAliBridge', 1430, 758, 920);
-  const villageSlice = makeSlice('KhulnaSlice_EastRupshaVillage', 1970, 758, 720);
+  const rupshaSlice = makeSlice('KhulnaSlice_RupshaWaterfront', 1160, 320, 780);
+  const bridgeSlice = makeSlice('KhulnaSlice_KhanJahanAliBridge', 1430, 758, 1500);
+  const villageSlice = makeSlice('KhulnaSlice_EastRupshaVillage', 1970, 758, 1150);
   const taltolaSlice = makeSlice('KhulnaSlice_TaltolaHouse', TALTOLA_HOUSE_OFFSET.x, TALTOLA_HOUSE_OFFSET.z, 255);
   const altapoleSlice = makeSlice('KhulnaSlice_AltapoleLane', 166, -408, 225);
   const circuitRoadsSlice = makeSlice('KhulnaSlice_CircuitStadiumRoads', -95, -735, 480);
@@ -2532,10 +2627,10 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
           addBox(bridgeSlice.staticG, [0.34, 0.86, 0.46], [xm, ym + 0.44, wallZ], bank.hazardBarrier, { rotZ: slopeZ });
         }
       }
-      // Support piers strictly underneath girder soffit (top = ym - 0.64, never poking through road asphalt!)
+      // Support piers welded solidly into girder soffit down to ground foundation (zero vertical gaps!)
       if (i % 3 === 1 && ym > 0.90) {
-        const pierH = Math.max(0.30, ym - 0.34);
-        const pierY = ym - 0.64 - pierH * 0.5;
+        const pierH = Math.max(0.45, ym - 0.12);
+        const pierY = ym - 0.36 - pierH * 0.5;
         for (const pzOff of [-Math.max(4.2, hw * 0.52), Math.max(4.2, hw * 0.52)]) {
           addBox(bridgeSlice.staticG, [1.85, pierH, 1.55], [xm, pierY, BRIDGE_Z + pzOff], m.concrete, { uvScale: 4.0 });
           addBox(bridgeSlice.staticG, [2.15, 0.45, 1.85], [xm, 0.22, BRIDGE_Z + pzOff], bank.dampPlinth);
@@ -2714,7 +2809,7 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
         return baseDeckY;
       }
     }
-    return 0;
+    return _queryCorridorSlabY(pos.x, pos.z);
   }
 
   function resolveAABBCollider(pos, radius, x0, x1, z0, z1) {

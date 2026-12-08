@@ -1334,9 +1334,10 @@ export function buildAltapoleEnterableHouses(parent, m, helpers = {}) {
       }
 
       if (playerPos) {
+        const mult = isLow ? 1.0 : 6.25;
         for (const ig of interiorGroups) {
           const dSq = (playerPos.x - ig.cx) ** 2 + (playerPos.z - ig.cz) ** 2;
-          const want = dSq <= ig.maxDistSq;
+          const want = dSq <= ig.maxDistSq * mult;
           if (ig.group.visible !== want) ig.group.visible = want;
         }
       }

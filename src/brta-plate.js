@@ -399,6 +399,17 @@ function getSharedPlateGeos(w, h) {
   return entry;
 }
 
+// Shared blank aluminum textures reused across all stock fleet plates (zero startup normal-map CPU spikes!)
+const _blankTextureCache = new Map();
+function getOrCreateBlankBrtaTextures(singleLine = false) {
+  const key = singleLine ? '1L' : '2L';
+  if (_blankTextureCache.has(key)) return _blankTextureCache.get(key);
+  const built = createEmbossedBrtaTextures({ ...createDefaultPlateSpec(), mode: 'blank' }, { singleLine });
+  built.isSharedBlank = true;
+  _blankTextureCache.set(key, built);
+  return built;
+}
+
 export function createBrta3DPlateAssembly({ width = 0.31, height = 0.155, singleLine = false, initialSpec = null } = {}) {
   const group = new THREE.Group();
   group.name = 'BRTA3DPlateAssembly';
@@ -441,7 +452,9 @@ export function createBrta3DPlateAssembly({ width = 0.31, height = 0.155, single
     if (!force && key === lastKey) return;
     lastKey = key;
 
-    const nextTex = createEmbossedBrtaTextures(currentSpec, { singleLine });
+    const nextTex = currentSpec.mode === 'blank'
+      ? getOrCreateBlankBrtaTextures(singleLine)
+      : createEmbossedBrtaTextures(currentSpec, { singleLine });
     const prev = currentTextures;
     currentTextures = nextTex;
 
@@ -473,7 +486,7 @@ export function createBrta3DPlateAssembly({ width = 0.31, height = 0.155, single
     }
     rimMat.needsUpdate = true;
 
-    if (prev) {
+    if (prev && !prev.isSharedBlank) {
       prev.map?.dispose?.();
       prev.normalMap?.dispose?.();
       prev.roughnessMap?.dispose?.();
@@ -482,7 +495,9 @@ export function createBrta3DPlateAssembly({ width = 0.31, height = 0.155, single
 
   applySpec(currentSpec, true);
 
-  const unbindFonts = onBrtaFontsReady(() => applySpec(currentSpec, true));
+  const unbindFonts = onBrtaFontsReady(() => {
+    if (currentSpec.mode !== 'blank') applySpec(currentSpec, true);
+  });
 
   return {
     group,
@@ -490,12 +505,12 @@ export function createBrta3DPlateAssembly({ width = 0.31, height = 0.155, single
     applySpec,
     dispose() {
       unbindFonts?.();
-      if (currentTextures) {
+      if (currentTextures && !currentTextures.isSharedBlank) {
         currentTextures.map?.dispose?.();
         currentTextures.normalMap?.dispose?.();
         currentTextures.roughnessMap?.dispose?.();
-        currentTextures = null;
       }
+      currentTextures = null;
     },
   };
 }

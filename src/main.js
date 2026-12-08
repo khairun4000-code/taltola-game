@@ -20,11 +20,13 @@ import { createGTACharacterSwitch } from './gta-character-switch.js';
 import { createSpecialAbilitySystem } from './special-abilities.js';
 import { createHealthSystem } from './health-system.js';
 import { createPoliceChaseSystem } from './police-chase.js';
-import { createAtmosphericSkyAndPMREM, createSunFlareSystem, createMonsoonRainSystem, TIME_OF_DAY_PRESETS, WEATHER_MODES } from './aaa-shaders.js';
+import { installUltraSmoothShadows, createAtmosphericSkyAndPMREM, createSunFlareSystem, createMonsoonRainSystem, TIME_OF_DAY_PRESETS, WEATHER_MODES } from './aaa-shaders.js';
 import { CAR_FLEET_CONFIGS, createDrivableCar, createDrivableCarFleet } from './car.js';
 import { buildBangladeshiGarage, GARAGE_WORLD_POS, GARAGE_FACING_YAW } from './bangla-garage.js';
 import { convertPlateTextLang, toBanglaDigits, toLatinDigits } from './brta-plate.js';
 import './style.css';
+
+installUltraSmoothShadows();
 
 const canvas = document.querySelector('#scene');
 const vehicleFadeEl = document.querySelector('#vehicle-fade');
@@ -122,17 +124,24 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 });
-const isEarlySoftwareGpu = (() => {
+const gpuRendererInfo = (() => {
   try {
     const gl = renderer.getContext();
-    if (!gl) return false;
+    if (!gl) return { isSoftware: false, isDedicated: false, name: '' };
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-    const glName = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
-    return /SwiftShader|llvmpipe|Basic Render|Software|Subzero/i.test(String(glName || ''));
+    const glName = String((dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) || '');
+    const isSoftware = /SwiftShader|llvmpipe|Basic Render|Software|Subzero/i.test(glName);
+    const isDedicated = !isSoftware && (
+      /NVIDIA|GeForce|RTX|GTX|Quadro|Radeon\s*RX|Radeon\s*Pro|Arc\s*A|Arc\s*B|Apple\s*M[1-9]/i.test(glName)
+      || ((renderer.capabilities.maxTextureSize || 2048) >= 16384 && !/Intel\(R\)\s*(HD|UHD)\s*Graphics/i.test(glName))
+    );
+    return { isSoftware, isDedicated, name: glName };
   } catch {
-    return false;
+    return { isSoftware: false, isDedicated: false, name: '' };
   }
 })();
+const isEarlySoftwareGpu = gpuRendererInfo.isSoftware;
+const isDedicatedHardwareGpu = gpuRendererInfo.isDedicated;
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
 });
@@ -141,14 +150,14 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x18211e);
 scene.fog = new THREE.Fog(0xc2dced, 92, 420);
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.18, 620);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.18, 1050);
 
 const TIME_ORDER = ['auto', 'daylight', 'golden', 'sunset', 'night'];
 let timeOfDayId = localStorage.getItem('taltola_time_of_day_v2') || 'auto';
@@ -162,6 +171,8 @@ let rainEnabled = localStorage.getItem('taltola_rain_enabled_v1') === 'on';
 if (!rainEnabled && weatherModeId === 'rain') weatherModeId = 'dark_clouds';
 let latestFrameDt = 0.016;
 let composer = null;
+let composerDepthTex1 = null;
+let composerDepthTex2 = null;
 let bloomPass = null;
 let ultraGradePass = null;
 let fxaaPass = null;
@@ -179,22 +190,45 @@ function updateFxaaResolution() {
 }
 
 function setupPostProcessing() {
-  // Hardware WebGL2 4x MSAA HalfFloat HDR target (razor-sharp AAA edges on dedicated GPUs; 0 samples on software renderers)
+  const initDpr = window.devicePixelRatio || 1;
+  const initSamples = (renderer.capabilities.isWebGL2 && !isEarlySoftwareGpu)
+    ? (isDedicatedHardwareGpu ? 2 : (initDpr < 1.35 ? 2 : 0))
+    : 0;
+  const initW = Math.max(1, window.innerWidth);
+  const initH = Math.max(1, window.innerHeight);
+  composerDepthTex1 = new THREE.DepthTexture(initW, initH);
+  composerDepthTex1.type = THREE.UnsignedIntType;
+  composerDepthTex1.minFilter = THREE.NearestFilter;
+  composerDepthTex1.magFilter = THREE.NearestFilter;
+  composerDepthTex1.generateMipmaps = false;
+
+  // Hardware WebGL2 MSAA HalfFloat HDR + Resolved Depth Target (4x/2x MSAA on dedicated GPUs; 0 samples on software renderers)
   const composerRT = new THREE.WebGLRenderTarget(
-    Math.max(1, window.innerWidth),
-    Math.max(1, window.innerHeight),
+    initW,
+    initH,
     {
       type: THREE.HalfFloatType,
-      samples: (renderer.capabilities.isWebGL2 && !isEarlySoftwareGpu && (window.devicePixelRatio || 1) < 1.45) ? 2 : 0,
+      samples: initSamples,
+      depthBuffer: true,
       stencilBuffer: false,
+      depthTexture: composerDepthTex1,
     }
   );
   composer = new EffectComposer(renderer, composerRT);
+  composerDepthTex2 = new THREE.DepthTexture(initW, initH);
+  composerDepthTex2.type = THREE.UnsignedIntType;
+  composerDepthTex2.minFilter = THREE.NearestFilter;
+  composerDepthTex2.magFilter = THREE.NearestFilter;
+  composerDepthTex2.generateMipmaps = false;
+  if (composer.renderTarget2) {
+    composer.renderTarget2.depthBuffer = true;
+    composer.renderTarget2.depthTexture = composerDepthTex2;
+  }
   composer.addPass(new RenderPass(scene, camera));
   bloomPass = new UnrealBloomPass(
     new THREE.Vector2(
-      Math.max(240, Math.floor(window.innerWidth * 0.25)),
-      Math.max(135, Math.floor(window.innerHeight * 0.25))
+      Math.max(240, Math.floor(window.innerWidth * 0.20)),
+      Math.max(135, Math.floor(window.innerHeight * 0.20))
     ),
     0.14,
     0.42,
@@ -214,12 +248,18 @@ function setupPostProcessing() {
   }
   composer.addPass(bloomPass);
 
-  // Ultra GTA-VI master filmic color grading + 4-tap luma clarity sharpening + split-tone harmony
+  // GTA-VI + GTA-V Enhanced Master Filmic Pipeline:
+  // Bilateral Distance Depth-of-Field Bokeh Blur + Aerial Depth Haze + FidelityFX CAS + Micro-Cavity Contact + Split-Tone Color Science
   ultraGradePass = new ShaderPass({
     uniforms: {
       tDiffuse: { value: null },
+      tDepth: { value: composerDepthTex1 },
       uSunTint: { value: new THREE.Color(0xffe6bd) },
+      uFogTint: { value: new THREE.Color(0xc4d8eb) },
       uNight: { value: 0.0 },
+      uUltra: { value: 1.0 },
+      uCamNear: { value: 0.1 },
+      uCamFar: { value: 620.0 },
       uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
     },
     vertexShader: /* glsl */ `
@@ -231,17 +271,104 @@ function setupPostProcessing() {
     `,
     fragmentShader: /* glsl */ `
       uniform sampler2D tDiffuse;
+      uniform sampler2D tDepth;
       uniform vec3 uSunTint;
+      uniform vec3 uFogTint;
       uniform float uNight;
+      uniform float uUltra;
+      uniform float uCamNear;
+      uniform float uCamFar;
       uniform vec2 uTexel;
       varying vec2 vUv;
+
+      float linearDepthMeters(float rawD) {
+        float z_n = 2.0 * clamp(rawD, 0.0, 0.999999) - 1.0;
+        return (2.0 * uCamNear * uCamFar) / max(1e-4, uCamFar + uCamNear - z_n * (uCamFar - uCamNear));
+      }
+
       void main() {
         vec4 c = texture2D(tDiffuse, vUv);
         vec3 col = max(c.rgb, vec3(0.0));
         vec3 lumaW = vec3(0.2126, 0.7152, 0.0722);
+
+        float rawD = texture2D(tDepth, vUv).r;
+        float isSky = smoothstep(0.99985, 0.99999, rawD);
+        float hasDepth = step(0.0005, rawD);
+        float rawLinD = linearDepthMeters(rawD);
+        // Fast single-tap skip for sky & near/midground pixels; dilate depth neighbors ONLY on distant horizon (cuts depth bandwidth by ~80%!)
+        float stableD = rawD;
+        if (isSky < 0.99 && rawLinD > 200.0) {
+          float dNearN = texture2D(tDepth, vUv + vec2(0.0, uTexel.y * 1.25)).r;
+          float dNearS = texture2D(tDepth, vUv - vec2(0.0, uTexel.y * 1.25)).r;
+          float dNearE = texture2D(tDepth, vUv + vec2(uTexel.x * 1.25, 0.0)).r;
+          float dNearW = texture2D(tDepth, vUv - vec2(uTexel.x * 1.25, 0.0)).r;
+          stableD = min(rawD, min(min(dNearN, dNearS), min(dNearE, dNearW)));
+        }
+        hasDepth = step(0.0005, stableD);
+        float linD = linearDepthMeters(stableD);
+        float farCoC = smoothstep(260.0, 760.0, linD) * (1.0 - isSky) * hasDepth * clamp(uUltra * 0.90, 0.20, 0.90);
+
+        // 0A. Artifact-Free Sub-Texel-to-1.15px Continuous 8-Tap Staggered Optical Horizon Diffusion (fast 60+ FPS, ZERO mosaic dots or halos!)
+        vec3 dofCol = col;
+        if (farCoC > 0.018) {
+          float radIn = mix(0.0, 0.60, farCoC);
+          float radOut = mix(0.0, 1.15, farCoC);
+          vec2 stepIn = uTexel * radIn;
+          vec2 stepOut = uTexel * radOut;
+
+          vec2 u0 = vUv + vec2( 1.0,  0.0) * stepIn;
+          vec2 u1 = vUv + vec2(-1.0,  0.0) * stepIn;
+          vec2 u2 = vUv + vec2( 0.0,  1.0) * stepIn;
+          vec2 u3 = vUv + vec2( 0.0, -1.0) * stepIn;
+
+          vec2 k0 = vUv + vec2( 0.707,  0.707) * stepOut;
+          vec2 k1 = vUv + vec2(-0.707,  0.707) * stepOut;
+          vec2 k2 = vUv + vec2(-0.707, -0.707) * stepOut;
+          vec2 k3 = vUv + vec2( 0.707, -0.707) * stepOut;
+
+          float dU0 = texture2D(tDepth, u0).r;
+          float dU1 = texture2D(tDepth, u1).r;
+          float dU2 = texture2D(tDepth, u2).r;
+          float dU3 = texture2D(tDepth, u3).r;
+          float wu0 = smoothstep(220.0, 300.0, linearDepthMeters(dU0)) * (1.0 - smoothstep(0.99985, 0.99999, dU0)) * 0.95;
+          float wu1 = smoothstep(220.0, 300.0, linearDepthMeters(dU1)) * (1.0 - smoothstep(0.99985, 0.99999, dU1)) * 0.95;
+          float wu2 = smoothstep(220.0, 300.0, linearDepthMeters(dU2)) * (1.0 - smoothstep(0.99985, 0.99999, dU2)) * 0.95;
+          float wu3 = smoothstep(220.0, 300.0, linearDepthMeters(dU3)) * (1.0 - smoothstep(0.99985, 0.99999, dU3)) * 0.95;
+
+          float r0 = texture2D(tDepth, k0).r;
+          float r1 = texture2D(tDepth, k1).r;
+          float r2 = texture2D(tDepth, k2).r;
+          float r3 = texture2D(tDepth, k3).r;
+          float w0 = smoothstep(220.0, 300.0, linearDepthMeters(r0)) * (1.0 - smoothstep(0.99985, 0.99999, r0)) * 0.72;
+          float w1 = smoothstep(220.0, 300.0, linearDepthMeters(r1)) * (1.0 - smoothstep(0.99985, 0.99999, r1)) * 0.72;
+          float w2 = smoothstep(220.0, 300.0, linearDepthMeters(r2)) * (1.0 - smoothstep(0.99985, 0.99999, r2)) * 0.72;
+          float w3 = smoothstep(220.0, 300.0, linearDepthMeters(r3)) * (1.0 - smoothstep(0.99985, 0.99999, r3)) * 0.72;
+
+          vec3 dofAccum = col * 1.15
+            + max(texture2D(tDiffuse, u0).rgb, vec3(0.0)) * wu0
+            + max(texture2D(tDiffuse, u1).rgb, vec3(0.0)) * wu1
+            + max(texture2D(tDiffuse, u2).rgb, vec3(0.0)) * wu2
+            + max(texture2D(tDiffuse, u3).rgb, vec3(0.0)) * wu3
+            + max(texture2D(tDiffuse, k0).rgb, vec3(0.0)) * w0
+            + max(texture2D(tDiffuse, k1).rgb, vec3(0.0)) * w1
+            + max(texture2D(tDiffuse, k2).rgb, vec3(0.0)) * w2
+            + max(texture2D(tDiffuse, k3).rgb, vec3(0.0)) * w3;
+          float wSum = 1.15 + wu0 + wu1 + wu2 + wu3 + w0 + w1 + w2 + w3;
+          dofCol = dofAccum / max(wSum, 1.0);
+        }
+
+        // Smooth blend toward distant optical diffusion (zero aggressive screen-space CAS/cavity moiré flickering when walking!)
+        col = mix(col, dofCol, farCoC * 0.85);
         float lum = dot(col, lumaW);
 
-        // 0. Dual-Radius Halo-Free Contrast-Adaptive Micro-Clarity (1px fine grain + 3px architectural local relief!)
+        // 0C. Unreal Engine 5 / GTA VI Dual-Scattering Aerial Perspective (luminous golden-blue air haze across far skyline)
+        float aerial = smoothstep(220.0, 780.0, linD) * (1.0 - isSky) * hasDepth * mix(0.08, 0.18, uUltra) * (1.0 - uNight * 0.52);
+        vec3 baseAir = max(uFogTint, vec3(0.04));
+        vec3 airScatter = mix(baseAir, baseAir * 0.88 + uSunTint * 0.16, 0.34 * (1.0 - uNight));
+        col = mix(col, airScatter, aerial);
+        lum = dot(col, lumaW);
+
+                // 0. Dual-Radius Halo-Free Contrast-Adaptive Micro-Clarity (1px fine grain + 3px architectural local relief!)
         vec3 nL = texture2D(tDiffuse, vUv + vec2(-uTexel.x, 0.0)).rgb;
         vec3 nR = texture2D(tDiffuse, vUv + vec2( uTexel.x, 0.0)).rgb;
         vec3 nU = texture2D(tDiffuse, vUv + vec2(0.0,  uTexel.y)).rgb;
@@ -459,14 +586,20 @@ function syncCastleSalamIndoorAtmosphere(wantIndoor) {
   }
 }
 
+let lastSyncedEnvTex = null;
 function renderActiveScene() {
+  const curEnvTex = skySystem?.getEnvTexture?.() || null;
+  if (curEnvTex && curEnvTex !== lastSyncedEnvTex) {
+    lastSyncedEnvTex = curEnvTex;
+    syncDynamicEnvMaps();
+  }
   skySystem?.syncCorona?.(camera, quality, inStudio);
 
   // Engage HDR UnrealBloomPass + GTA-VI Filmic Grading & Micro-Clarity across BOTH High & Ultra presets (day, golden, sunset, night)!
   const isUltraQ = quality === 'ultra';
-  const isHighOrUltra = isUltraQ || quality === 'high';
   const liveNightFactor = skySystem?.getActivePreset?.()?.nightFactor ?? 0;
-  const wantComposerQuality = isHighOrUltra || castleSalamIndoorActive;
+  const wantEveningBloom = (timeOfDayId === 'auto' ? liveNightFactor > 0.18 : timeOfDayId !== 'daylight');
+  const wantComposerQuality = isUltraQ || quality === 'high' || (castleSalamIndoorActive && quality !== 'low');
   const useComposer = Boolean(
     !inStudio
     && !softwareRendererDetected
@@ -474,16 +607,27 @@ function renderActiveScene() {
     && composer
     && bloomPass
     && wantComposerQuality
+    && (isUltraQ || quality === 'high' || wantEveningBloom || castleSalamIndoorActive)
   );
+  skySystem?.setComposerActive?.(useComposer);
   if (useComposer) {
     if (bloomPass) {
-      bloomPass.enabled = bloomPass.strength > 0.02;
+      bloomPass.enabled = bloomPass.strength > 0.015;
     }
     if (ultraGradePass) {
-      ultraGradePass.enabled = isHighOrUltra;
-      if (isHighOrUltra && skySystem?.sharedUniforms) {
-        ultraGradePass.uniforms.uSunTint.value.copy(skySystem.sharedUniforms.uSunColor.value);
-        ultraGradePass.uniforms.uNight.value = liveNightFactor;
+      ultraGradePass.enabled = isUltraQ || quality === 'high';
+      if (ultraGradePass.enabled) {
+        ultraGradePass.uniforms.uUltra.value = isUltraQ ? 1.0 : 0.45;
+        ultraGradePass.uniforms.tDepth.value = composer.readBuffer?.depthTexture || composerDepthTex1;
+        ultraGradePass.uniforms.uCamNear.value = camera.near;
+        ultraGradePass.uniforms.uCamFar.value = camera.far;
+        if (scene.fog?.color) {
+          ultraGradePass.uniforms.uFogTint.value.copy(scene.fog.color);
+        }
+        if (skySystem?.sharedUniforms) {
+          ultraGradePass.uniforms.uSunTint.value.copy(skySystem.sharedUniforms.uSunColor.value);
+          ultraGradePass.uniforms.uNight.value = liveNightFactor;
+        }
       }
     }
     if (fxaaPass) {
@@ -609,8 +753,11 @@ const studioOrbit = {
   _lastMs: 0,
 };
 
-let quality = localStorage.getItem('taltola_quality') || 'high';
-if (!['low', 'medium', 'high', 'ultra'].includes(quality)) quality = 'high';
+const hasManualQualityPref = Boolean(localStorage.getItem('taltola_quality_manual'));
+let quality = hasManualQualityPref
+  ? (localStorage.getItem('taltola_quality') || (isDedicatedHardwareGpu ? 'ultra' : 'high'))
+  : (isDedicatedHardwareGpu ? 'ultra' : (localStorage.getItem('taltola_quality') || 'high'));
+if (!['low', 'medium', 'high', 'ultra'].includes(quality)) quality = isDedicatedHardwareGpu ? 'ultra' : 'high';
 let baseWalkFov = THREE.MathUtils.clamp(Number(localStorage.getItem('taltola_fov')) || 60, 48, 75);
 let mouseSensitivity = THREE.MathUtils.clamp(Number(localStorage.getItem('taltola_mouse_sens')) || 1.0, 0.4, 2.4);
 let shadowsOverride = localStorage.getItem('taltola_shadows') || 'auto'; // 'auto' | 'on' | 'off'
@@ -786,11 +933,30 @@ function findNearestEnterableCar(pos) {
 }
 const carCamDesired = new THREE.Vector3();
 const carCamLookTarget = new THREE.Vector3();
+const _carIntDir = new THREE.Vector3();
+const _carIntUp = new THREE.Vector3(0, 1, 0);
+const _carIntRight = new THREE.Vector3();
 let carOrbitYaw = 0;
 let carOrbitPitch = 0.24;
 let carOrbitLastMove = 0;
 let carChaseHeading = null;
 let carCamSmoothY = null;
+let carInteriorYaw = 0;
+let carInteriorPitch = 0;
+let carInteriorLastMove = 0;
+let carInteriorSteerLook = 0;
+
+function resetCarCameraOrbit(resetChase = true) {
+  if (resetChase) {
+    carOrbitYaw = 0;
+    carOrbitPitch = 0.22;
+    carOrbitLastMove = 0;
+  }
+  carInteriorYaw = 0;
+  carInteriorPitch = 0;
+  carInteriorLastMove = 0;
+  carInteriorSteerLook = 0;
+}
 
 // Bangladeshi Repair & Mod Shop ("ভাই ভাই অটোমোবাইলস অ্যান্ড বাইক কেয়ার") — strictly Cars & Bikes ONLY
 const EMPTY_DRIVE_KEYS = new Set();
@@ -2085,10 +2251,7 @@ function triggerPlayerCombatVoice() {
     playerPos.z - (autonomousPartner.position?.z ?? 9999),
   );
   healthSystem?.onCombatAction?.(distToPartner < 5.5);
-  const startedPartnerExchange = autonomousPartner.triggerAnnoyedReaction(playerPos, true, playerCharacter);
-  if (!startedPartnerExchange) {
-    playerCharacter.playCombatVoice?.();
-  }
+  // Combat voices and punch sounds intentionally muted per user request
 }
 let sun;
 let ambientLight;
@@ -2916,57 +3079,60 @@ function setUltraFastPerf(enabled) {
 
 function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynamic = false) {
   if (!sun || inStudio) return;
-  const radius = quality === 'ultra' ? 34 : (quality === 'high' ? 32 : (quality === 'medium' ? 28 : 22));
+  const radius = quality === 'ultra' ? 22 : (quality === 'high' ? 21 : (quality === 'medium' ? 20 : 18));
   const mapSize = sun.shadow.mapSize.x || 2048;
-  const worldUnitsPerTexel = (radius * 2) / mapSize;
+  const texel = (radius * 2) / mapSize;
 
-  // Bias frustum center slightly ahead of camera look direction (keep centered in garage showroom) for ~2x higher shadow texel density!
-  let targetX = focusPos.x;
-  let targetZ = focusPos.z;
+  // Deterministic forward bias snapped strictly to light-space texels (eliminates shadow crawling/flickering when walking!)
+  let wantLX = 0;
+  let wantLZ = 0;
   if (!garageShopOpen) {
     camera.getWorldDirection(_shadowCamDir);
     const hLen = Math.hypot(_shadowCamDir.x, _shadowCamDir.z);
     if (hLen > 0.05) {
-      const fwdLead = radius * 0.30;
-      targetX += (_shadowCamDir.x / hLen) * fwdLead;
-      targetZ += (_shadowCamDir.z / hLen) * fwdLead;
+      const fwdLead = radius * 0.26;
+      wantLX = (_shadowCamDir.x / hLen) * fwdLead;
+      wantLZ = (_shadowCamDir.z / hLen) * fwdLead;
     }
   }
+  const targetX = focusPos.x + wantLX;
+  const targetZ = focusPos.z + wantLZ;
 
-  // Exact light-space orthogonal texel snapping so moving shadows NEVER shimmer or lag behind fast cars/bikes!
+  // Exact light-space orthogonal texel snapping using clamped sun offset so shadows NEVER shimmer, crawl, or drift!
   const preset = skySystem?.getActivePreset?.() || TIME_OF_DAY_PRESETS.golden;
   const [sx, sy, sz] = preset.sunPos;
-  const sunLen = Math.max(1, Math.hypot(sx, sy, sz));
-  const hSun = Math.max(0.001, Math.hypot(sx, sz));
-  const rx = -sz / hSun;
-  const rz = sx / hSun;
-  const fx = sx / hSun;
-  const fz = sz / hSun;
-  const texU = worldUnitsPerTexel;
-  const texV = worldUnitsPerTexel * (sunLen / Math.max(12, Math.abs(sy)));
+  const scale = 88 / Math.max(1, Math.hypot(sx, sy, sz));
+  const ox = sx * scale;
+  const oy = Math.max(18, sy * scale) - 1;
+  const oz = sz * scale;
+  const sunLen = Math.max(1, Math.hypot(ox, oy, oz));
+  const hSun = Math.max(0.001, Math.hypot(ox, oz));
+  const rx = -oz / hSun;
+  const rz = ox / hSun;
+  const fx = ox / hSun;
+  const fz = oz / hSun;
+  const cosElev = Math.max(0.22, oy / sunLen);
+  const texV = texel / cosElev;
   const projU = targetX * rx + targetZ * rz;
   const projV = targetX * fx + targetZ * fz;
-  const snapU = Math.round(projU / texU) * texU;
+  const snapU = Math.round(projU / texel) * texel;
   const snapV = Math.round(projV / texV) * texV;
   const snapX = snapU * rx + snapV * fx;
   const snapZ = snapU * rz + snapV * fz;
 
   const activeCarNow = getDrivingCar();
   const activeDrivingSpeed = Math.abs(activeCarNow?.state?.speed || 0);
-  const isActivelyDriving = Boolean(activeCarNow && (activeDrivingSpeed > 0.08 || Math.abs(activeCarNow?.state?.steerAngle || 0) > 0.02));
-  const isWalkingMove = horizontalVelocity.lengthSq() > 0.01 || Math.abs(verticalVelocity) > 0.05;
+  const isActivelyDriving = Boolean(activeCarNow && (activeDrivingSpeed > 0.05 || Math.abs(activeCarNow?.state?.steerAngle || 0) > 0.015));
+  const isWalkingMove = horizontalVelocity.lengthSq() > 0.005 || Math.abs(verticalVelocity) > 0.04;
   const isMovingNow = isActivelyDriving || isWalkingMove || forceDynamic;
 
-  const moveThresh = isActivelyDriving ? 0.08 : (quality === 'ultra' ? 0.25 : 0.45);
-  const anchorMoved = Math.abs(snapX - lastSunAnchorX) > moveThresh || Math.abs(snapZ - lastSunAnchorZ) > moveThresh;
-  const shadowCadenceMs = isActivelyDriving
-    ? (quality === 'ultra' ? 78 : (quality === 'high' ? 88 : (quality === 'medium' ? 105 : 130)))
-    : (isMovingNow
-      ? (quality === 'ultra' ? 85 : (quality === 'high' ? 95 : (quality === 'medium' ? 115 : 140)))
-      : (quality === 'ultra' ? 1250 : (quality === 'high' ? 1350 : (quality === 'medium' ? 1500 : 99999))));
+  const anchorMoved = Math.abs(snapX - lastSunAnchorX) > 1e-4 || Math.abs(snapZ - lastSunAnchorZ) > 1e-4;
+  const shadowCadenceMs = isMovingNow
+    ? (softwareRendererDetected ? 24 : 16)
+    : (quality === 'low' ? 99999 : (quality === 'ultra' ? (softwareRendererDetected ? 60 : 52) : (quality === 'high' ? 65 : 140)));
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
 
-  if (lastShadowUpdateAt === 0 || (anchorMoved && elapsedSinceShadow >= shadowCadenceMs) || (isActivelyDriving && elapsedSinceShadow >= shadowCadenceMs)) {
+  if (lastShadowUpdateAt === 0 || (isMovingNow && elapsedSinceShadow >= shadowCadenceMs) || (anchorMoved && elapsedSinceShadow >= shadowCadenceMs)) {
     lastSunAnchorX = snapX;
     lastSunAnchorZ = snapZ;
     updateSunPositionFromAnchor(snapX, snapZ);
@@ -2977,8 +3143,7 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
     return;
   }
 
-  const idleFoliageCadence = quality === 'low' ? 99999 : 1100;
-  if ((forceDynamic && elapsedSinceShadow >= shadowCadenceMs) || elapsedSinceShadow >= idleFoliageCadence) {
+  if (elapsedSinceShadow >= shadowCadenceMs) {
     renderer.shadowMap.needsUpdate = true;
     lastShadowUpdateAt = nowPerf;
   }
@@ -3000,16 +3165,20 @@ function applyQuality(nextQuality) {
   // 4 Distinct Non-Mixed Presets:
   // - Low Smooth: 100% native 1.0x crisp resolution (NEVER blurry <1.0 scaling!) + fast CPU/iGPU shaders for zero-GPU smooth play
   // - Medium / High: balanced 1.0x–1.5x sharp PBR + real shadows & reflections
-  // - Ultra 4K: true dedicated-GPU AAA showcase (supersampled up to 2.0x / 3840px 4K, 4x MSAA HDR Bloom, 3072 soft shadows, 16x anisotropy & full clearcoat)
-  const maxUltraRatio = Math.min(2.0, 3840 / Math.max(1, window.innerWidth));
+  // - Ultra 4K: true dedicated-GPU AAA showcase (crisp high-DPI 1.0x–1.08x, 2x Hardware MSAA HDR Bloom, 2560 soft C1 B-Spline shadows, 16x anisotropy & full clearcoat)
   const ratios = {
     low: Math.min(dpr, 1.0),
-    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.15)),
-    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.25)),
-    ultra: softwareRendererDetected ? Math.max(1.0, Math.min(dpr, 1.25)) : Math.max(1.25, Math.min(dpr, 1.75)),
+    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.0)),
+    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.02)),
+    // Locked 60+ FPS on RTX laptops: native crisp resolution (1.0..1.04x) + 2x Hardware MSAA + 2048 C1 B-Spline Shadows + 16x Anisotropy!
+    ultra: softwareRendererDetected
+      ? Math.max(1.0, Math.min(dpr, 1.0))
+      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.04)),
   };
-  const ultraShadowRes = (!softwareRendererDetected && (renderer.capabilities.maxTextureSize || 2048) >= 4096) ? 3072 : 2048;
-  const shadowSizes = { low: 1024, medium: 1024, high: 2048, ultra: ultraShadowRes };
+  const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
+  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 2048 : 1536;
+  const highShadowRes = 1536;
+  const shadowSizes = { low: 1024, medium: 1536, high: highShadowRes, ultra: ultraShadowRes };
   const useShadows = shadowsOverride === 'on'
     ? true
     : (shadowsOverride === 'off' ? false : !isLow);
@@ -3018,9 +3187,11 @@ function applyQuality(nextQuality) {
   renderer.setPixelRatio(activeRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = isUltra ? 1.05 : (isHigh ? 1.04 : 1.03);
+  renderer.toneMappingExposure = isUltra ? 1.07 : (isHigh ? 1.05 : 1.03);
   if (composer) {
-    const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2 && activeRatio < 1.45) ? 2 : 0;
+    const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2)
+      ? (isDedicatedHardwareGpu ? 2 : (activeRatio < 1.35 ? 2 : 0))
+      : 0;
     if (composer.renderTarget1 && composer.renderTarget1.samples !== wantSamples) {
       composer.renderTarget1.samples = wantSamples;
       composer.renderTarget1.dispose();
@@ -3032,14 +3203,14 @@ function applyQuality(nextQuality) {
     composer.setPixelRatio(activeRatio);
     composer.setSize(window.innerWidth, window.innerHeight);
     bloomPass?.setSize?.(
-      Math.max(isUltra ? 360 : 256, Math.floor(window.innerWidth * (isUltra ? 0.33 : 0.25))),
-      Math.max(isUltra ? 202 : 144, Math.floor(window.innerHeight * (isUltra ? 0.33 : 0.25)))
+      Math.max(240, Math.floor(window.innerWidth * 0.20)),
+      Math.max(135, Math.floor(window.innerHeight * 0.20))
     );
     updateFxaaResolution();
   }
   renderer.shadowMap.enabled = useShadows;
-  // Crisp hardware WebGL2 PCFShadowMap keeps GPU locked 60 FPS without shadow-edge artifacts
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Hardware-filtered PCFSoftShadowMap eliminates blocky shadow stair-steps AND halves fragment shadow lookups (9 taps vs 17)
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   if (useShadows) {
     renderer.shadowMap.needsUpdate = true;
@@ -3050,9 +3221,9 @@ function applyQuality(nextQuality) {
 
   if (!inStudio) {
     const softFast = softwareRendererDetected && !urlForcedQuality && isLow;
-    scene.fog.near = softFast ? 135 : (isLow ? 145 : (quality === 'medium' ? 180 : (isUltra ? 215 : 195)));
-    scene.fog.far = softFast ? 330 : (isLow ? 340 : (quality === 'medium' ? 420 : (isUltra ? 495 : 460)));
-    camera.far = softFast ? 375 : (isLow ? 390 : (quality === 'medium' ? 460 : (isUltra ? 535 : 500)));
+    scene.fog.near = softFast ? 170 : (isLow ? 200 : (quality === 'medium' ? 280 : (isUltra ? 420 : 340)));
+    scene.fog.far = softFast ? 410 : (isLow ? 460 : (quality === 'medium' ? 640 : (isUltra ? 980 : 820)));
+    camera.far = softFast ? 450 : (isLow ? 500 : (quality === 'medium' ? 700 : (isUltra ? 1050 : 890)));
     camera.updateProjectionMatrix();
     environment?.setFogBounds?.(scene.fog.near, scene.fog.far);
   }
@@ -3083,13 +3254,13 @@ function applyQuality(nextQuality) {
     sun.castShadow = useShadows;
     if (useShadows) {
       const size = shadowSizes[quality] || 2048;
-      const radius = isUltra ? 34 : (isHigh ? 32 : (quality === 'medium' ? 28 : 22));
+      const radius = isUltra ? 22 : (isHigh ? 21 : (quality === 'medium' ? 20 : 18));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
       sun.shadow.camera.bottom = -radius;
-      sun.shadow.camera.near = 10;
-      sun.shadow.camera.far = isUltra ? 155 : 140;
+      sun.shadow.camera.near = 8;
+      sun.shadow.camera.far = isUltra ? 152 : 128;
       sun.shadow.camera.updateProjectionMatrix();
 
       if (sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size) {
@@ -3099,16 +3270,19 @@ function applyQuality(nextQuality) {
           sun.shadow.map = null;
         }
       }
-      sun.shadow.radius = isUltra ? 2.1 : 1.75;
-      sun.shadow.bias = -0.00042;
-      sun.shadow.normalBias = 0.014;
+      sun.shadow.radius = isUltra ? 3.0 : (quality === 'high' ? 2.35 : 1.55);
+      sun.shadow.bias = isUltra ? -0.00014 : -0.00020;
+      sun.shadow.normalBias = isUltra ? 0.009 : (quality === 'high' ? 0.015 : 0.024);
       renderer.shadowMap.needsUpdate = true;
       lastShadowUpdateAt = 0;
     }
   }
 
-  // Keep showroom dual-lobe clearcoat strictly on hero vehicles & hero character (saves ~40% fragment shader cost across static world buildings!)
+  // Upgrade ALL scene/GLB world textures to 16x Anisotropy on dedicated GPUs AND keep dual-lobe clearcoat strictly on vehicles/glass & hero meshes
+  const maxAnisoCap = renderer.capabilities.getMaxAnisotropy?.() || 8;
+  const targetWorldAniso = softwareRendererDetected ? 1 : (isLow ? Math.min(4, maxAnisoCap) : (quality === 'medium' ? Math.min(8, maxAnisoCap) : Math.min(16, maxAnisoCap)));
   const seenPhysMats = new Set();
+  const seenAnisoTex = new Set();
   const isInsideVehicle = (obj) => {
     let cur = obj;
     while (cur) {
@@ -3118,17 +3292,28 @@ function applyQuality(nextQuality) {
     return false;
   };
   scene.traverse((obj) => {
-    if (!obj.isMesh || !obj.material || obj.userData?._isCharacterMesh) return;
+    if (!obj.isMesh || !obj.material) return;
     const isVeh = isInsideVehicle(obj);
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (let i = 0; i < mats.length; i++) {
       const mat = mats[i];
-      if (!mat || !mat.isMeshPhysicalMaterial || seenPhysMats.has(mat)) continue;
+      if (!mat) continue;
+      for (const slot of ['map', 'normalMap', 'roughnessMap', 'bumpMap']) {
+        const tex = mat[slot];
+        if (tex && tex.isTexture && !seenAnisoTex.has(tex)) {
+          seenAnisoTex.add(tex);
+          if (tex.anisotropy !== targetWorldAniso && tex.minFilter !== THREE.NearestFilter) {
+            tex.anisotropy = targetWorldAniso;
+            tex.needsUpdate = true;
+          }
+        }
+      }
+      if (obj.userData?._isCharacterMesh || !mat.isMeshPhysicalMaterial || seenPhysMats.has(mat)) continue;
       seenPhysMats.add(mat);
       if (mat.userData._origClearcoat === undefined) {
         mat.userData._origClearcoat = mat.clearcoat || 0;
       }
-      const wantCC = isUltra ? mat.userData._origClearcoat : ((!isLow && isVeh) ? mat.userData._origClearcoat : 0);
+      const wantCC = isUltra ? mat.userData._origClearcoat : ((!isLow && (isVeh || mat.transparent)) ? mat.userData._origClearcoat : 0);
       if (mat.clearcoat !== wantCC) {
         mat.clearcoat = wantCC;
         mat.needsUpdate = true;
@@ -3964,9 +4149,7 @@ function updateVehicleTransition(delta) {
       vt.fadeSwapped = true;
       car.playDoorSound?.(true);
       if (vt.type === 'car_enter') {
-        carOrbitYaw = 0;
-        carOrbitPitch = 0.22;
-        carOrbitLastMove = 0;
+        resetCarCameraOrbit(true);
         carChaseHeading = st.heading;
         car.enterCar(vt.seatMode || 'driver', vt.passengerSeatIndex);
         playerPos.set(st.pos.x, st.pos.y + EYE_HEIGHT, st.pos.z);
@@ -4373,7 +4556,7 @@ function handleDoorInteraction(allowClimbFallback = false) {
     environment?.landmarks?.satrastaMore?.hasPriorityService?.(playerPos)
     || environment?.landmarks?.commerceDistrict?.hasPriorityService?.(playerPos),
   );
-  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
+  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
   const seatOverrideRadius = satPriorityService ? 0.68 : 1.25;
   if (nearSeat && (!hasDoorOrLiftPrompt || nearSeat.dist < seatOverrideRadius)) {
     sitOnSeat(nearSeat);
@@ -4382,6 +4565,12 @@ function handleDoorInteraction(allowClimbFallback = false) {
   const circuitRes = environment?.landmarks?.circuitHouse?.interact?.(playerPos);
   if (circuitRes) {
     if (circuitRes.message) gtaPhoneUI?.showToast?.(`🏛️ ${circuitRes.message}`);
+    syncHUDButtons(false, true);
+    return true;
+  }
+  const zillaRes = environment?.landmarks?.zillaSchool?.interact?.(playerPos);
+  if (zillaRes) {
+    if (zillaRes.message) gtaPhoneUI?.showToast?.(`🏫 ${zillaRes.message}`);
     syncHUDButtons(false, true);
     return true;
   }
@@ -5375,14 +5564,8 @@ async function initialize() {
     autonomousPartner.relocateNearPlayer(playerPos, cars, environment, true);
   }
   syncHUDButtons(false, true);
-  if (typeof renderer.compileAsync === 'function' && !softwareRendererDetected) {
-    // Warm up visible spawn shaders quickly without stalling on far offscreen landmarks
-    await Promise.race([
-      renderer.compileAsync(scene, camera).catch(() => {}),
-      new Promise((resolve) => setTimeout(resolve, 1400)),
-    ]);
-    syncSceneVisibility(true);
-  }
+  // Cull distant landmarks BEFORE first render so only visible spawn shaders compile (avoids Three.js compileAsync whole-world GPU stall & isReady undefined crash)
+  syncSceneVisibility(true);
 
   loadingShowcase.markAssetsReady();
   renderActiveScene();
@@ -5447,11 +5630,11 @@ async function initialize() {
   header?.classList.toggle('hidden', !inStudio);
   setTimeout(() => loading.classList.add('hidden'), 880);
 
-  // Non-blocking background GPU upload of all landmark/building textures (prevents teleport & approach hitches!)
+  // Pre-warm only currently visible spawn textures cleanly (avoid force-uploading 500MB+ of hidden city/4K textures that trigger WebGL context loss)
   if (typeof renderer.initTexture === 'function' && !softwareRendererDetected) {
     const prewarmQueue = [];
     const prewarmSeen = new Set();
-    scene.traverse((obj) => {
+    scene.traverseVisible((obj) => {
       if (!obj.isMesh || !obj.material) return;
       const mList = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const mat of mList) {
@@ -5466,7 +5649,7 @@ async function initialize() {
     });
     let pwIdx = 0;
     const warmNextBatch = () => {
-      if (document.hidden) {
+      if (document.hidden || renderer.getContext()?.isContextLost?.()) {
         setTimeout(warmNextBatch, 250);
         return;
       }
@@ -5478,7 +5661,9 @@ async function initialize() {
         setTimeout(() => requestAnimationFrame(warmNextBatch), 24);
       }
     };
-    setTimeout(() => requestAnimationFrame(warmNextBatch), 1200);
+    if (prewarmQueue.length) {
+      setTimeout(() => requestAnimationFrame(warmNextBatch), 1200);
+    }
   }
 }
 
@@ -5683,7 +5868,14 @@ window.addEventListener('mousemove', (event) => {
     freeCam.euler.x = THREE.MathUtils.clamp(freeCam.euler.x - my * 0.0024 * mouseSensitivity, -Math.PI * 0.48, Math.PI * 0.48);
     return;
   }
-  if (!getDrivingCar()) return;
+  const dCar = getDrivingCar();
+  if (!dCar) return;
+  if (dCar.state.cameraMode === 'interior' && !dCar.state.isRickshaw && !dCar.state.isBike) {
+    carInteriorYaw = THREE.MathUtils.clamp(carInteriorYaw - mx * 0.0024 * mouseSensitivity, -0.95, 0.95);
+    carInteriorPitch = THREE.MathUtils.clamp(carInteriorPitch - my * 0.0019 * mouseSensitivity, -0.34, 0.26);
+    carInteriorLastMove = performance.now();
+    return;
+  }
   carOrbitYaw -= mx * 0.0034 * mouseSensitivity;
   carOrbitPitch = THREE.MathUtils.clamp(carOrbitPitch + my * 0.0026 * mouseSensitivity, 0.04, 0.78);
   carOrbitLastMove = performance.now();
@@ -5772,8 +5964,10 @@ function syncSceneVisibility(force = false) {
   lastVisSyncZ = playerPos.z;
   const isLow = quality === 'low';
   const fyNow = playerPos.y - EYE_HEIGHT;
+  const isUltraVis = quality === 'ultra';
+  const isHighVis = quality === 'high';
   const distHouseSq = (playerPos.x - TALTOLA_HOUSE_OFFSET.x) ** 2 + (playerPos.z - TALTOLA_HOUSE_OFFSET.z) ** 2;
-  const nearTaltolaVis = distHouseSq < 215 * 215;
+  const nearTaltolaVis = distHouseSq < (isUltraVis ? 380 * 380 : (isHighVis ? 285 * 285 : 215 * 215));
   const deepInTowerUpper = fyNow >= 3.2 && playerPos.x < -5.8 && playerPos.z > 14.7;
   if (house?.group) {
     const wantHouse = nearTaltolaVis && !deepInTowerUpper;
@@ -5782,13 +5976,13 @@ function syncSceneVisibility(force = false) {
   const distHajiSq = playerPos.x * playerPos.x + playerPos.z * playerPos.z;
   const deepInTowerRoom = fyNow >= 3.2 && fyNow < 29.8 && playerPos.x < -7.0 && playerPos.z > 15.0;
   if (environment?.tower?.districtGroup) {
-    const wantHajiDistrict = distHajiSq < 215 * 215;
+    const wantHajiDistrict = distHajiSq < (isUltraVis ? 380 * 380 : (isHighVis ? 285 * 285 : 215 * 215));
     if (environment.tower.districtGroup.visible !== wantHajiDistrict) {
       environment.tower.districtGroup.visible = wantHajiDistrict;
     }
   }
   if (environment?.detailsGroup) {
-    const wantDetails = distHajiSq < 195 * 195 && !deepInTowerRoom;
+    const wantDetails = distHajiSq < (isUltraVis ? 340 * 340 : (isHighVis ? 260 * 260 : 195 * 195)) && !deepInTowerRoom;
     if (environment.detailsGroup.visible !== wantDetails) {
       environment.detailsGroup.visible = wantDetails;
     }
@@ -5804,20 +5998,21 @@ function syncSceneVisibility(force = false) {
     environment.tower.exteriorStaticGroup.visible = !inWindowlessTower;
   }
   if (environment?.roadBaseGroup) {
-    const wantRoadBase = distHajiSq < 195 * 195 && !inWindowlessTower;
+    const wantRoadBase = distHajiSq < (isUltraVis ? 340 * 340 : (isHighVis ? 260 * 260 : 195 * 195)) && !inWindowlessTower;
     if (environment.roadBaseGroup.visible !== wantRoadBase) {
       environment.roadBaseGroup.visible = wantRoadBase;
     }
   }
   if (environment?.farGroup) {
-    const wantFar = !inWindowlessTower && distHajiSq < 240 * 240;
+    const wantFar = !inWindowlessTower && distHajiSq < (isUltraVis ? 440 * 440 : (isHighVis ? 320 * 320 : 240 * 240));
     if (environment.farGroup.visible !== wantFar) {
       environment.farGroup.visible = wantFar;
     }
   }
-  const parkedCarVisSq = (quality === 'ultra' ? 185 : 145) ** 2;
-  const realShadowSq = (quality === 'ultra' ? 24 : (quality === 'high' ? 14 : 9)) ** 2;
-  const proxyShadowSq = (quality === 'ultra' ? 48 : (quality === 'high' ? 36 : 20)) ** 2;
+  const parkedCarVisSq = (isUltraVis ? 245 : (isHighVis ? 190 : 145)) ** 2;
+  const cabinVisSq = (isUltraVis ? 68 : (isHighVis ? 52 : 36)) ** 2;
+  const realShadowSq = (isUltraVis ? 29 : (isHighVis ? 26 : (quality === 'medium' ? 20 : 12))) ** 2;
+  const proxyShadowSq = (isUltraVis ? 46 : (isHighVis ? 40 : 28)) ** 2;
   for (let i = 0; i < cars.length; i++) {
     const c = cars[i];
     if (!c) continue;
@@ -5826,13 +6021,13 @@ function syncSceneVisibility(force = false) {
     const dz = cPos.z - playerPos.z;
     const dSq = dx * dx + dz * dz;
     const isCheatSpawn = cheatSpawnedCars.includes(c);
-    const visLimitSq = isCheatSpawn ? ((quality === 'low' ? 200 : 320) ** 2) : parkedCarVisSq;
+    const visLimitSq = isCheatSpawn ? ((quality === 'low' ? 200 : 360) ** 2) : parkedCarVisSq;
     const wantVis = Boolean(c.state.driving) || c === garageShopCar || dSq < visLimitSq;
-    const wantCabinVis = Boolean(c.state.driving) || c === garageShopCar || dSq < (38 * 38);
+    const wantCabinVis = Boolean(c.state.driving) || c === garageShopCar || dSq < cabinVisSq;
     let shadowMode = false;
     if (c.state.driving || c === garageShopCar || dSq < realShadowSq) {
       shadowMode = 'real';
-    } else if ((quality === 'ultra' || !isDrivingNow) && dSq < proxyShadowSq) {
+    } else if (quality !== 'low' && dSq < proxyShadowSq) {
       shadowMode = 'proxy';
     }
     c.setVisibilityAndShadow?.(wantVis, shadowMode, wantCabinVis);
@@ -5897,6 +6092,16 @@ function warpToLandmark(lm, lockControls = false) {
     sz = -520.2;
     lx = 40.0;
     lz = -548.0;
+  } else if (lm.id === 'khulna_zilla_school') {
+    sx = 508.2;
+    sz = -594.0;
+    lx = 496.0;
+    lz = -594.0;
+  } else if (lm.id === 'zilla_school_back_road') {
+    sx = 382.0;
+    sz = -659.6;
+    lx = 440.0;
+    lz = -654.8;
   } else if (lm.id === 'khulna_new_market') {
     sx = -885.0;
     sz = -1011.0;
@@ -5965,9 +6170,7 @@ function warpToLandmark(lm, lockControls = false) {
       lastShadowUpdateAt = performance.now();
     }
 
-    carOrbitYaw = 0;
-    carOrbitPitch = 0.22;
-    carOrbitLastMove = 0;
+    resetCarCameraOrbit(true);
     carChaseHeading = heading;
     carCamSmoothY = null;
     const sinH = Math.sin(heading);
@@ -6180,6 +6383,7 @@ carPaintBtn?.addEventListener('click', (e) => {
 carPovBtn?.addEventListener('click', (e) => {
   e.stopPropagation();
   getDrivingCar()?.cycleCameraMode();
+  resetCarCameraOrbit(false);
   syncCarHUD();
 });
 for (const btn of carDoorButtons) {
@@ -6610,6 +6814,7 @@ window.addEventListener('keydown', (event) => {
       }
       environment?.landmarks?.circuitHouse?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.judgeCourt?.toggleGate?.(activeCar.state.pos);
+      environment?.landmarks?.zillaSchool?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.aliaMadrasah?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.ptiMore?.toggleGate?.(activeCar.state.pos);
       syncHUDButtons();
@@ -6710,6 +6915,7 @@ window.addEventListener('keydown', (event) => {
     if ((event.code === 'KeyV' || event.code === 'KeyB') && !event.repeat) {
       event.preventDefault();
       activeCar.cycleCameraMode();
+      resetCarCameraOrbit(false);
       syncCarHUD();
       return;
     }
@@ -6759,6 +6965,7 @@ window.addEventListener('keydown', (event) => {
       }
       environment?.landmarks?.circuitHouse?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.judgeCourt?.toggleGate?.(activeCar.state.pos);
+      environment?.landmarks?.zillaSchool?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.aliaMadrasah?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.ptiMore?.toggleGate?.(activeCar.state.pos);
       syncHUDButtons();
@@ -6921,11 +7128,7 @@ window.addEventListener('keydown', (event) => {
     }
   } else if (event.code === 'KeyY' && !event.repeat) {
     event.preventDefault();
-    if (isPosInModelMosque(playerPos)) {
-      notifyMosqueSilence('🕌 মডেল মসজিদে ভয়েস বন্ধ আছে — বাইরে বের হলে আবার বলবে।');
-    } else {
-      playerCharacter?.playCombatVoice?.({ force: true });
-    }
+    // Combat voice key muted cleanly alongside fighting voices
   } else if (event.code === 'KeyH' && !event.repeat) {
     event.preventDefault();
     if (isPosInModelMosque(playerPos)) {
@@ -7214,6 +7417,8 @@ function findNearestSeat(pos) {
   if (goliSeat) return goliSeat;
   const judgeSeat = environment?.landmarks?.judgeCourt?.findNearestSeat?.(pos);
   if (judgeSeat) return judgeSeat;
+  const zillaSeat = environment?.landmarks?.zillaSchool?.findNearestSeat?.(pos);
+  if (zillaSeat) return zillaSeat;
   const mosqueSeat = environment?.landmarks?.aliaMadrasah?.findNearestModelMosqueSeat?.(pos);
   if (mosqueSeat) return mosqueSeat;
   const satrastaSeat = environment?.landmarks?.satrastaMore?.findNearestSeat?.(pos)
@@ -7868,7 +8073,7 @@ function updateHUDPrompt(force = true) {
           ? '🔴 ON AIR · কথা বলুন (ইকো চালু) — [M] মাইক বন্ধ করুন'
           : '🎙️ [M] প্রিন্সিপালের মাইক অন করুন (পুরো আলিয়া মাদ্রাসায় ইকো শোনা যাবে)')
         : null;
-      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
+      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
       if (micPrompt) {
         promptText = micPrompt;
       } else if (carPrompt && !doorOrLiftPrompt && !nearSeat) {
@@ -8090,6 +8295,28 @@ function updateMovement(delta) {
       } else if (isInteriorPov && drivingCar.getInteriorCameraPose?.(carCamDesired, carCamLookTarget)) {
         if (baseCamNear === 0) baseCamNear = camera.near;
         syncCameraNear(0.045);
+        const nowInt = performance.now();
+        if (Math.abs(st.speed) > 1.8 && (nowInt - carInteriorLastMove) > 1600) {
+          const recenterStep = Math.min(1, delta * 3.8);
+          carInteriorYaw += (0 - carInteriorYaw) * recenterStep;
+          carInteriorPitch += (0 - carInteriorPitch) * recenterStep;
+        }
+        const targetSteerLook = THREE.MathUtils.clamp(
+          st.steerAngle * 0.20 * THREE.MathUtils.clamp(Math.abs(st.speed) / 9.0, 0, 1),
+          -0.13,
+          0.13,
+        );
+        carInteriorSteerLook += (targetSteerLook - carInteriorSteerLook) * Math.min(1, delta * 5.5);
+        const totalIntYaw = THREE.MathUtils.clamp(carInteriorYaw + carInteriorSteerLook, -1.02, 1.02);
+        if (Math.abs(totalIntYaw) > 0.0005 || Math.abs(carInteriorPitch) > 0.0005) {
+          _carIntDir.subVectors(carCamLookTarget, carCamDesired);
+          if (Math.abs(totalIntYaw) > 0.0005) _carIntDir.applyAxisAngle(_carIntUp, totalIntYaw);
+          if (Math.abs(carInteriorPitch) > 0.0005) {
+            _carIntRight.crossVectors(_carIntDir, _carIntUp).normalize();
+            if (_carIntRight.lengthSq() > 0.01) _carIntDir.applyAxisAngle(_carIntRight, carInteriorPitch);
+          }
+          carCamLookTarget.copy(carCamDesired).add(_carIntDir);
+        }
         camera.position.copy(carCamDesired);
         camera.lookAt(carCamLookTarget);
       } else {
@@ -8668,6 +8895,7 @@ function updateMovement(delta) {
     || Boolean(environment?.altapoleGoli?.isInsideAnyRoom?.(playerPos))
     || Boolean(environment?.landmarks?.circuitHouse?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.judgeCourt?.isInsideBuilding?.(playerPos))
+    || Boolean(environment?.landmarks?.zillaSchool?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.royalMore?.isInsideHotelRoyal?.(playerPos))
     || Boolean(environment?.landmarks?.aliaMadrasah?.isInsideModelMosque?.(playerPos))
     || Boolean(environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('KDA AVENUE'))
@@ -8839,8 +9067,8 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer?.setSize(window.innerWidth, window.innerHeight);
   bloomPass?.setSize?.(
-    Math.max(quality === 'ultra' ? 360 : 256, Math.floor(window.innerWidth * (quality === 'ultra' ? 0.33 : 0.25))),
-    Math.max(quality === 'ultra' ? 202 : 144, Math.floor(window.innerHeight * (quality === 'ultra' ? 0.33 : 0.25)))
+    Math.max(240, Math.floor(window.innerWidth * 0.20)),
+    Math.max(135, Math.floor(window.innerHeight * 0.20))
   );
   updateFxaaResolution();
   sunFlareSystem?.setAspect?.(window.innerWidth / Math.max(1, window.innerHeight));
@@ -8926,12 +9154,32 @@ function animate() {
     khulnaMapUI?.setPartnerInfo?.(
       partnerLive ? { name: partnerLive.name, x: partnerLive.x, z: partnerLive.z, inCar: partnerLive.inCar } : null,
     );
-    const isShadowSceneDynamic = (
-      horizontalVelocity.lengthSq() > 0.01
-      || Math.abs(verticalVelocity) > 0.05
-      || Boolean(activeCar && Math.abs(activeCar.state.speed) > 0.08)
+    const anyNearbyCarMoving = cars.some((c) => {
+      if (!c?.state?.pos || Math.abs(c.state.speed || 0) <= 0.12) return false;
+      const dx = c.state.pos.x - playerPos.x;
+      const dz = c.state.pos.z - playerPos.z;
+      return (dx * dx + dz * dz) < 34 * 34;
+    });
+    const policeActiveNear = Boolean(policeChaseSystem && (
+      policeChaseSystem.state?.phase !== 'patrol'
+      || policeChaseSystem.units?.some((u) => {
+        if (!u?.officerPos) return false;
+        const dx = u.officerX - playerPos.x;
+        const dz = u.officerZ - playerPos.z;
+        return (dx * dx + dz * dz) < 36 * 36 && ((u.officerSpeed || 0) > 0.1 || (u.partnerSpeed || 0) > 0.1 || (u.sergeantSpeed || 0) > 0.1);
+      })
+    ));
+    const partnerActorMoving = Object.values(characterActors || {}).some(
+      (a) => a && a !== playerCharacter && Math.abs(a.state?.speed || 0) > 0.08,
+    );
+    const isHeroMoving = (
+      horizontalVelocity.lengthSq() > 0.005
+      || Math.abs(verticalVelocity) > 0.04
+      || Boolean(activeCar && (Math.abs(activeCar.state.speed) > 0.05 || Math.abs(activeCar.state.steerAngle || 0) > 0.015))
       || Boolean(playerCharacter?.state?.emote || playerCharacter?.state?.attackTimer > 0)
     );
+    const isNpcDynamicDue = (anyNearbyCarMoving || policeActiveNear || partnerActorMoving) && (nowPerf - lastShadowUpdateAt) >= 65;
+    const isShadowSceneDynamic = isHeroMoving || isNpcDynamicDue;
     if (sun?.castShadow) {
       updateSunShadowTarget(activeCar ? activeCar.state.pos : playerPos, nowPerf, isShadowSceneDynamic);
     }

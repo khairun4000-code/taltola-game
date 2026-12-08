@@ -17,6 +17,8 @@ import {
   createRupshaRiverShader,
   upgradeWetAsphaltMaterial,
   applyRainWetSurfaceShader,
+  createPhotorealEarthTexture,
+  applyRealisticTerrainShader,
 } from './aaa-shaders.js';
 import { subdivideWaterPolygonGeometry } from './hyper-water.js';
 
@@ -36,7 +38,7 @@ function seeded(seed) {
  * Returns { highRiseTex, lowRiseTex, roadTex, waterTex, pitchTex }.
  */
 function createCityTextures(renderer) {
-  const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+  const maxAniso = Math.min(16, renderer?.capabilities?.getMaxAnisotropy?.() || 8);
 
   function buildFacadeTexPair(cols, rows, isLowRise) {
     const S = 512;
@@ -108,16 +110,27 @@ function createCityTextures(renderer) {
 
         const lit = rnd() > 0.34;
         const warmLight = rnd() > 0.30;
-        const grad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+        const grad = ctx.createLinearGradient(wx, wy, wx + ww * 0.45, wy + wh);
         if (lit) {
-          grad.addColorStop(0, warmLight ? '#5a503a' : '#3d5668');
-          grad.addColorStop(1, '#1d2730');
+          grad.addColorStop(0, warmLight ? '#9e8e74' : '#6c92ad');
+          grad.addColorStop(0.45, warmLight ? '#645c4c' : '#4a6b84');
+          grad.addColorStop(1, '#2b3b49');
         } else {
-          grad.addColorStop(0, '#1e2c38');
-          grad.addColorStop(1, '#111920');
+          grad.addColorStop(0, '#5a809c');
+          grad.addColorStop(0.5, '#3b576e');
+          grad.addColorStop(1, '#243544');
         }
         ctx.fillStyle = grad;
         ctx.fillRect(wx, wy, ww, wh);
+        // Subtle sky reflection streak across pane
+        ctx.fillStyle = 'rgba(220, 238, 252, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(wx + 2, wy + 2);
+        ctx.lineTo(wx + ww * 0.56, wy + 2);
+        ctx.lineTo(wx + ww * 0.22, wy + wh - 2);
+        ctx.lineTo(wx + 2, wy + wh - 2);
+        ctx.closePath();
+        ctx.fill();
 
         ctx.fillStyle = warmLight ? 'rgba(196, 152, 112, 0.32)' : 'rgba(120, 158, 182, 0.28)';
         ctx.fillRect(wx + 2, wy + 2, ww * 0.16, wh - 4);
@@ -164,7 +177,7 @@ function createCityTextures(renderer) {
     return { mapTex, emissiveTex };
   }
 
-  const aniso = renderer ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 4;
+  const aniso = renderer ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
 
   function buildRoadTexture({
     baseHex,
@@ -245,105 +258,13 @@ function createCityTextures(renderer) {
   }
 
   function buildLandTex() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    const rnd = seeded(4319);
-    // Warm tropical Bengal mossy earth & courtyard soil base (prevents flat concrete grey horizon)
-    ctx.fillStyle = '#6f7954';
-    ctx.fillRect(0, 0, 512, 512);
-
-    // Macro organic vegetation, monsoon moss & warm clay plot variations (stays visible at distance!)
-    for (let i = 0; i < 140; i++) {
-      const x = rnd() * 512;
-      const y = rnd() * 512;
-      const r = 18 + rnd() * 42;
-      const tone = rnd();
-      const col = tone < 0.44
-        ? 'rgba(72, 108, 52, 0.30)'
-        : (tone < 0.78 ? 'rgba(132, 112, 82, 0.26)' : 'rgba(58, 72, 44, 0.26)');
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Subtle Khulna neighborhood plot & courtyard paving subdivisions
-    ctx.strokeStyle = 'rgba(84, 76, 62, 0.22)';
-    ctx.lineWidth = 3;
-    for (let g = 64; g < 512; g += 128) {
-      ctx.beginPath();
-      ctx.moveTo(0, g);
-      ctx.lineTo(512, g);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(g, 0);
-      ctx.lineTo(g, 512);
-      ctx.stroke();
-    }
-
-    // Medium grass clusters & brick-earth grit
-    for (let i = 0; i < 2400; i++) {
-      const x = rnd() * 512;
-      const y = rnd() * 512;
-      const w = 2.0 + rnd() * 5.0;
-      const tone = rnd();
-      ctx.fillStyle = tone < 0.42
-        ? 'rgba(86, 124, 62, 0.24)'
-        : (tone < 0.74 ? 'rgba(124, 104, 78, 0.24)' : 'rgba(156, 146, 118, 0.18)');
-      ctx.fillRect(x, y, w, w);
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(0.055, 0.055);
-    tex.anisotropy = aniso;
+    const tex = createPhotorealEarthTexture('land_soil', aniso);
+    tex.repeat.set(0.085, 0.085);
     return tex;
   }
 
   function buildGrassTex() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    const rnd = seeded(6113);
-    ctx.fillStyle = '#4f7a3c';
-    ctx.fillRect(0, 0, 512, 512);
-
-    // Broad manicured lawn stripes + organic turf variation
-    for (let s = 0; s < 8; s++) {
-      ctx.fillStyle = s % 2 === 0 ? 'rgba(92, 134, 66, 0.20)' : 'rgba(54, 88, 42, 0.18)';
-      ctx.fillRect(s * 64, 0, 64, 512);
-    }
-    for (let i = 0; i < 420; i++) {
-      const gx = rnd() * 512;
-      const gy = rnd() * 512;
-      const r = 12 + rnd() * 34;
-      const g = ctx.createRadialGradient(gx, gy, 1, gx, gy, r);
-      const warm = rnd() > 0.42;
-      g.addColorStop(0, warm ? 'rgba(104, 132, 68, 0.22)' : 'rgba(62, 92, 46, 0.24)');
-      g.addColorStop(1, 'rgba(79, 122, 60, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
-    }
-    // Crisp Bermuda grass blades + dry soil flecks
-    for (let i = 0; i < 4200; i++) {
-      const x = rnd() * 512;
-      const y = rnd() * 512;
-      const pick = rnd();
-      ctx.fillStyle = pick < 0.44
-        ? 'rgba(128, 166, 86, 0.34)'
-        : (pick < 0.82 ? 'rgba(58, 92, 42, 0.34)' : 'rgba(132, 114, 78, 0.28)');
-      ctx.fillRect(x, y, 1.5 + rnd() * 2.2, 2.5 + rnd() * 5.0);
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = aniso;
-    return tex;
+    return createPhotorealEarthTexture('durba_turf', aniso);
   }
 
   function buildWaterTex() {
@@ -724,19 +645,62 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     }
   }
 
+  // Punch Mayur Canal opening under Gollamari Twin Arch Bridge (-1077.5, 290) so landMesh never buries the canal water!
+  {
+    const gmx = -1077.5;
+    const gmz = 290.0;
+    const gmRot = Math.atan2(-25.0, 130.0);
+    const gmCos = Math.cos(gmRot);
+    const gmSin = Math.sin(gmRot);
+    const gmHx = 46.2;
+    const gmHz = 12.1;
+    const gmLocalCorners = [
+      [-gmHx, -gmHz],
+      [gmHx, -gmHz],
+      [gmHx, gmHz],
+      [-gmHx, gmHz],
+    ];
+    const canalFlat = [];
+    const canalHole = new THREE.Path();
+    for (let i = 0; i < gmLocalCorners.length; i++) {
+      const [lx, lz] = gmLocalCorners[i];
+      const wx = gmx + lx * gmCos + lz * gmSin;
+      const wz = gmz - lx * gmSin + lz * gmCos;
+      canalFlat.push(wx, wz);
+      if (i === 0) canalHole.moveTo(wx, -wz);
+      else canalHole.lineTo(wx, -wz);
+    }
+    canalHole.closePath();
+    landShape.holes.push(canalHole);
+
+    const cShape = buildFlatPolygonShape(canalFlat);
+    if (cShape) {
+      const cBase = new THREE.ShapeGeometry(cShape);
+      cBase.rotateX(-Math.PI / 2);
+      const cGeo = subdivideWaterPolygonGeometry(cBase, canalFlat, 4.0, 4);
+      cBase.dispose();
+      const cm = new THREE.Mesh(cGeo, riverWaterMat);
+      cm.position.y = -1.48;
+      cm.receiveShadow = true;
+      cm.userData.waterMat = riverWaterMat;
+      waterMeshes.push(cm);
+      group.add(cm);
+    }
+  }
+
   const landGeo = new THREE.ShapeGeometry(landShape);
   landGeo.rotateX(-Math.PI / 2);
   const landMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: tex.landTex,
-    roughness: 0.98,
+    roughness: 0.90,
     metalness: 0.01,
-    envMapIntensity: 0.16,
+    envMapIntensity: 0.28,
     polygonOffset: true,
     polygonOffsetFactor: 4,
     polygonOffsetUnits: 4,
   });
-  attachDerivedPBRMaps(landMat, tex.landTex, { strength: 1.5, roughBase: 0.98, normalScale: 0.45 });
+  attachDerivedPBRMaps(landMat, tex.landTex, { strength: 2.5, roughBase: 0.90, roughSpread: 0.24, normalScale: 0.86, size: 512 });
   const landMesh = new THREE.Mesh(landGeo, landMat);
   landMesh.position.y = -0.09;
   landMesh.receiveShadow = true;
@@ -788,6 +752,8 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     if (landMat.userData?.pbrRoughnessMap?.isTexture) {
       basinMat.userData.pbrRoughnessMap = landMat.userData.pbrRoughnessMap;
     }
+    applyRealisticTerrainShader(landMat, { mode: 'land', bumpAmp: 0.32, macroStrength: 0.28, cacheTag: 'city_land' });
+    applyRealisticTerrainShader(basinMat, { mode: 'land', bumpAmp: 0.32, macroStrength: 0.22, cacheTag: 'city_basin' });
     applyRainWetSurfaceShader(landMat, { darkScale: 0.54, puddleBias: 0.10, maxSpecularWet: 0.055, cacheTag: 'soil' });
     applyRainWetSurfaceShader(basinMat, { darkScale: 0.52, puddleBias: 0.12, maxSpecularWet: 0.055, cacheTag: 'basin' });
     const basinMesh = new THREE.Mesh(basinGeo, basinMat);
@@ -836,27 +802,29 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
   const grassMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: tex.grassTex,
-    roughness: 0.96,
+    roughness: 0.88,
     metalness: 0.01,
-    envMapIntensity: 0.16,
+    envMapIntensity: 0.26,
     polygonOffset: true,
     polygonOffsetFactor: 2,
     polygonOffsetUnits: 2,
   });
-  attachDerivedPBRMaps(grassMat, tex.grassTex, { strength: 1.6, roughBase: 0.95, normalScale: 0.38 });
+  attachDerivedPBRMaps(grassMat, tex.grassTex, { strength: 2.3, roughBase: 0.88, roughSpread: 0.24, normalScale: 0.72, size: 512 });
+  applyRealisticTerrainShader(grassMat, { mode: 'grass', bumpAmp: 0.26, cacheTag: 'city_grass' });
   applyRainWetSurfaceShader(grassMat, { darkScale: 0.62, puddleBias: 0.06, maxSpecularWet: 0.07, cacheTag: 'grass' });
   const pitchMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: tex.pitchTex,
-    roughness: 0.94,
+    roughness: 0.90,
     metalness: 0.01,
-    envMapIntensity: 0.16,
+    envMapIntensity: 0.22,
   });
-  attachDerivedPBRMaps(pitchMat, tex.pitchTex, { strength: 1.5, roughBase: 0.93, normalScale: 0.32 });
+  attachDerivedPBRMaps(pitchMat, tex.pitchTex, { strength: 1.8, roughBase: 0.90, normalScale: 0.45, size: 512 });
   applyRainWetSurfaceShader(pitchMat, { darkScale: 0.62, puddleBias: 0.05, maxSpecularWet: 0.08, cacheTag: 'pitch' });
   const grassGeos = [];
   const pitchGeos = [];
   for (const gr of worldData.greens) {
+    if (gr.n === 'Zilla school play ground') continue;
     const gs = buildFlatPolygonShape(gr.p);
     if (!gs) continue;
     const gGeo = new THREE.ShapeGeometry(gs).toNonIndexed();
@@ -994,6 +962,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     else if (x < -740 && z < -930) district = 'KHULNA NEW MARKET · JESSORE RD';
     else if (x < -720 && z < -620) district = 'SHIB BARI MORE · KDA AVE';
     else if (x < -680 && z < -420) district = 'CITY HOSPITAL · KDA AVENUE';
+    else if (x >= 316 && x <= 526 && z >= -685 && z <= -520) district = 'KHULNA ZILLA SCHOOL · K.D. GHOS RD';
     else if (z < -420) district = x < -200 ? 'HADIS PARK · JESSORE RD' : 'CIRCUIT HOUSE & BORO MAATH';
     else if (x < -210) district = z < -210 ? 'ROYAL MORE · TALTOLA LN' : 'PTI MORE · BABU KHAN RD';
     else if (x > 90 && z > 20 && z < 450) district = 'ALIA MADRASAH · KABORKHANA';
@@ -1034,7 +1003,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
       if (wm.material !== targetMat) wm.material = targetMat;
     }
     const maxA = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
-    const nextAniso = isLow ? 1 : (qualityMode === 'medium' ? Math.min(4, maxA) : (qualityMode === 'high' ? Math.min(8, maxA) : Math.min(16, maxA)));
+    const nextAniso = isLow ? 1 : (qualityMode === 'medium' ? Math.min(8, maxA) : Math.min(16, maxA));
     for (const mat of [landMat, basinMat, grassMat, pitchMat]) {
       if (!mat || !mat.userData?.pbrNormalMap?.isTexture) continue;
       const wantNorm = isLow ? null : mat.userData.pbrNormalMap;
@@ -1089,10 +1058,11 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     bounds: worldData.meta?.bounds || [-985, 2240, -980, 1080],
     refreshActiveChunks,
     getGroundHeight: (pos) => {
-      const roadY = cityRoads.getGroundHeight(pos);
-      if (roadY > 0.005) return roadY;
+      const roadY = cityRoads.getGroundHeight(pos, true);
+      if (roadY !== null) return roadY;
       return getExpresswayTerrainY(pos.x, pos.z);
     },
+    isOnExpressMedian: (x, z) => cityRoads.isOnExpressMedian?.(x, z) ?? false,
     applyCityCollisions,
     applyPoleCollisions: (pos, radius, opts) => streetProps.applyPoleCollisions(pos, radius, opts),
     updatePoles: (dt) => streetProps.updatePoles(dt),

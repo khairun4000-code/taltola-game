@@ -194,10 +194,11 @@
           </div>
         </div>
 
-        <div class="studio-footer-row">
-          <button id="enter-street-button" class="primary-button" type="button">
+        <div class="studio-footer-row" style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="enter-street-button" class="primary-button" type="button" style="flex:1;">
             <span>ENTER OPEN WORLD</span><b>→</b>
           </button>
+          <a class="studio-chip" href="./character-glb-download.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:0 14px;font-weight:700;">📦 Download GLBs</a>
         </div>
       </div>
     </section>
@@ -215,6 +216,7 @@
               <option value="taltola_house" selected>Taltola House · Taltola Cross Rd</option>
               <option value="circuit_house">🏛️ Khulna Circuit House · সার্কিট হাউজ</option>
               <option value="khulna_judge_court">⚖️ Khulna Judge Court · জজ কোর্ট</option>
+              <option value="khulna_zilla_school">🏫 Khulna Zilla School · খুলনা জিলা স্কুল (১৮৮৫)</option>
               <option value="haji_mohsin">Haji Mohsin Rd · SK Arshan Tower</option>
               <option value="altapole_lane">Altapole Lane · Ward 23</option>
               <option value="pti_more">PTI More · Ahsan Ahmed Rd</option>
@@ -230,9 +232,9 @@
             <label for="quality">GRAPHICS</label>
             <select id="quality" aria-label="Graphics quality">
               <option value="low">Low Smooth · 60 FPS</option>
-              <option value="medium" selected>Medium · Balanced</option>
+              <option value="medium">Medium · Balanced</option>
               <option value="high">High · HD</option>
-              <option value="ultra">Ultra 4K ★</option>
+              <option value="ultra" selected>Ultra 4K ★</option>
             </select>
           </div>
         </div>
@@ -444,6 +446,7 @@
                 <button type="button" class="gta-pill gta-action-pill" id="gta-toggle-doors-btn">🚪 Toggle All Doors [G]</button>
                 <button type="button" class="gta-pill gta-action-pill" id="gta-freecam-btn">🎥 Free Cam Mode [Shift+C]</button>
                 <a class="gta-pill gta-action-pill" href="./rupsha-map-preview.html" style="text-decoration:none;">🌉 Rupsha Bridge &amp; Park 3D Studio</a>
+                <a class="gta-pill gta-action-pill" href="./character-glb-download.html" target="_blank" rel="noopener" style="text-decoration:none;">📦 Character GLB Downloads (4K)</a>
                 <button type="button" class="gta-pill gta-action-pill" id="gta-reference-btn">🖼 Street View Reference</button>
               </div>
             </div>
@@ -525,8 +528,8 @@
           <select id="pause-quality" aria-label="Graphics quality while paused">
             <option value="low">Low Smooth · 60 FPS</option>
             <option value="medium">Medium · Balanced</option>
-            <option value="high" selected>High · HD</option>
-            <option value="ultra">Ultra 4K ★</option>
+            <option value="high">High · HD</option>
+            <option value="ultra" selected>EXTREME UE5 4K ★</option>
           </select>
         </div>
       </div>

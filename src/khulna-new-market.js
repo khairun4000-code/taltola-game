@@ -363,20 +363,20 @@ export function buildKhulnaNewMarketAndHubs(parent, renderer = null) {
     x: -1140,
     z: 774,
     rotY: 0,
-    visDist: 420,
+    visDist: 780,
     disks: [{ cx: -1140, cz: 774, r: 9.15 }],
   });
 
   // 8. (Full-scale Google-Maps-accurate enterable Khulna University Campus is now built in src/khulna-university.js!)
 
   // 8b. Gollamari Twin Parabolic Steel Arch Bridge over Mayur Canal (-1077.5, 290, aligned with Zero Point-Gollamari Hwy!)
-  registerGLBHub({
+  const gollamariBridgeHub = registerGLBHub({
     name: 'GollamariTwinArchBridge_3D',
     url: './assets/gollamari_bridge.glb',
     x: -1077.5,
     z: 290.0,
     rotY: Math.atan2(-25.0, 130.0),
-    visDist: 440,
+    visDist: 960,
     colliders: [
       { lx: -8.45, lz: 0.0, hw: 0.35, hd: 21.0, topY: 3.0 }, // West parapet
       { lx: 8.45, lz: 0.0, hw: 0.35, hd: 21.0, topY: 3.0 },  // East parapet
@@ -386,6 +386,7 @@ export function buildKhulnaNewMarketAndHubs(parent, renderer = null) {
       { minX: -1092, maxX: -1063, minZ: 268, maxZ: 312, y: 0.06 },
     ],
   });
+  loadHub(gollamariBridgeHub);
 
   // 9. Sonadanga Inter-District Bus Terminal (-1174, -565, faces +X toward M.A. Bari Rd)
   registerGLBHub({

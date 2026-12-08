@@ -13,6 +13,7 @@ import { buildCommerceCollegeDistrict } from './commerce-college-district.js';
 import { buildKhulnaJudgeCourt } from './khulna-judge-court.js';
 import { buildKhulnaCircuitHouse } from './khulna-circuit-house.js';
 import { buildKhulnaCircuitHouseMaidan } from './khulna-circuit-house-maidan.js';
+import { buildKhulnaZillaSchool } from './khulna-zilla-school.js';
 import { buildKhulnaNewMarketAndHubs } from './khulna-new-market.js';
 import { buildKhulnaUniversityDistrict } from './khulna-university.js';
 import { buildGollamariBazarDistrict } from './gollamari-bazar.js';
@@ -253,7 +254,11 @@ function addUtilityPole(staticG, dynamicG, lm, x, z, facingX = 1) {
   return [x, 8.8, z];
 }
 
-function addCoconutPalm(staticG, lm, x, z, height = 9.5, leanX = 0.4, leanZ = 0.2) {
+function addCoconutPalm(staticG, lm, x, z, height = 9.5, leanX = 0.4, leanZ = 0.2, botanicalFoliage = null) {
+  if (botanicalFoliage) {
+    botanicalFoliage.addPalm(x, 0, z, height, Math.abs(Math.round(x * 7 + z * 11)));
+    return;
+  }
   const trunkMat = lm.teakWood;
   const leafMat = lm.palmLeafMat || lm.emeraldMat;
   const segs = 5;
@@ -586,11 +591,11 @@ function buildAliaMadrasahCampus(staticG, dynamicG, lm, m) {
     console.warn('Alia Madrasah grass_field GLB load warning:', err);
   });
 
-  // Tall Coconut Palms flanking the main building entrance just like the real photo
-  addCoconutPalm(staticG, lm, 196.5, 101.2, 11.2, 0.8, -0.5);
-  addCoconutPalm(staticG, lm, 204.5, 101.0, 10.4, 0.5, 0.4);
-  addCoconutPalm(staticG, lm, 196.0, 115.0, 11.8, 0.7, 0.6);
-  addCoconutPalm(staticG, lm, 205.5, 116.0, 9.8, -0.4, 0.5);
+  // Tall Coconut Palms flanking the main building entrance just like the real photo (real 3D GLB palms)
+  addCoconutPalm(staticG, lm, 196.5, 101.2, 11.2, 0.8, -0.5, lm.botanicalFoliage);
+  addCoconutPalm(staticG, lm, 204.5, 101.0, 10.4, 0.5, 0.4, lm.botanicalFoliage);
+  addCoconutPalm(staticG, lm, 196.0, 115.0, 11.8, 0.7, 0.6, lm.botanicalFoliage);
+  addCoconutPalm(staticG, lm, 205.5, 116.0, 9.8, -0.4, 0.5, lm.botanicalFoliage);
 
   // 2) WALKABLE 3-STORY MAIN ADMINISTRATIVE & CLASSROOM BUILDING (x = 180..190, z = 88..128)
   // Ground Floor (y = 0.45m): Left (South) = Office Rooms, Right (North) = Teachers Room & Office, Center = S-Shaped Stairs!
@@ -1296,7 +1301,7 @@ function buildCircuitHouseAndStadium(staticG, dynamicG, lm, m) {
 
   // Shade Palms & Park Benches & Heritage Lamps
   for (const [px, pz] of [[-276, -844], [-305, -844], [-355, -844], [-276, -890], [-276, -948], [-370, -896], [-370, -948]]) {
-    addCoconutPalm(staticG, lm, px, pz, 10.5, 0.4, 0.2);
+    addCoconutPalm(staticG, lm, px, pz, 10.5, 0.4, 0.2, lm.botanicalFoliage);
   }
   for (const [bx, bz, ry] of [
     [-289.5, -846.0, Math.PI * 0.5], [-301.5, -846.0, -Math.PI * 0.5],
@@ -1556,6 +1561,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   parent.add(group);
 
   const lm = makeLandmarkMaterials(m);
+  lm.botanicalFoliage = botanicalFoliage;
   const slices = [];
 
   function makeSlice(name, cx, cz, maxDist) {
@@ -1577,7 +1583,8 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   const circuitHouse = buildKhulnaCircuitHouse(group, m, renderer, botanicalFoliage);
   const circuitHouseMaidan = buildKhulnaCircuitHouseMaidan(group, m, renderer);
   const judgeCourt = buildKhulnaJudgeCourt(group, m, renderer);
-  const aliaMadrasah = buildAliaMadrasahDistrict(group, m, waterHub);
+  const zillaSchool = buildKhulnaZillaSchool(group, m, renderer, botanicalFoliage);
+  const aliaMadrasah = buildAliaMadrasahDistrict(group, m, waterHub, botanicalFoliage);
   const royalMore = buildRoyalMoreDistrict(group, m, botanicalFoliage, waterHub, renderer);
   const ptiMore = buildPtiMoreDistrict(group, m);
   const satrastaMore = buildSatrastaMoreDistrict(group, m, botanicalFoliage, renderer);
@@ -1601,7 +1608,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       const want = dSq <= s.maxDistSq;
       if (s.root.visible !== want) s.root.visible = want;
       if (want) {
-        const wantShadow = dSq <= 125 * 125;
+        const wantShadow = dSq <= 60 * 60;
         if (s._lastShadowState !== wantShadow) {
           s._lastShadowState = wantShadow;
           s.root.traverse((o) => {
@@ -1615,6 +1622,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     circuitHouse.syncVisibility(playerPos);
     circuitHouseMaidan.syncVisibility(playerPos);
     judgeCourt.syncVisibility(playerPos);
+    zillaSchool.syncVisibility(playerPos);
     aliaMadrasah.syncVisibility(playerPos);
     royalMore.syncVisibility(playerPos);
     ptiMore.syncVisibility(playerPos);
@@ -1628,17 +1636,19 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   }
 
   function setQualityMode(q = 'medium', softwareFast = false) {
-    const d = q === 'low' ? 250 : (q === 'medium' ? 350 : (q === 'high' ? 430 : 520));
+    const d = q === 'low' ? 340 : (q === 'medium' ? 440 : (q === 'high' ? 560 : 680));
     circuitHadisSlice.maxDistSq = d * d;
     circuitHouse.setQualityMode?.(q);
     circuitHouseMaidan.setQualityMode?.(q);
     judgeCourt.setQualityMode?.(q);
+    zillaSchool.setQualityMode?.(q, softwareFast);
     royalMore.setQualityMode?.(q, softwareFast);
     satrastaMore.setQualityMode?.(q, softwareFast);
     commerceDistrict.setQualityMode?.(q, softwareFast);
   }
 
   function setEnvironmentMap(envTex = null) {
+    zillaSchool.setEnvironmentMap?.(envTex);
     royalMore.setEnvironmentMap?.(envTex);
     satrastaMore.setEnvironmentMap?.(envTex);
     commerceDistrict.setEnvironmentMap?.(envTex);
@@ -1649,6 +1659,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     circuitHouse,
     circuitHouseMaidan,
     judgeCourt,
+    zillaSchool,
     aliaMadrasah,
     royalMore,
     ptiMore,
@@ -1693,6 +1704,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
         circuitHouse.getGroundHeight?.(pos) ?? 0,
         circuitHouseMaidan.getGroundHeight?.(pos) ?? 0,
         judgeCourt.getGroundHeight?.(pos) ?? 0,
+        zillaSchool.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         aliaMadrasah.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         royalMore.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         ptiMore.getGroundHeight?.(pos) ?? 0,
@@ -1726,6 +1738,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       circuitHouse.applyCollisions?.(pos, radius, footY, isVehicle);
       circuitHouseMaidan.applyCollisions?.(pos, radius, footY, isVehicle);
       judgeCourt.applyCollisions?.(pos, radius, footY, isVehicle);
+      zillaSchool.applyCollisions?.(pos, radius, footY, isVehicle);
       aliaMadrasah.applyCollisions?.(pos, radius, footY, isVehicle);
       royalMore.applyCollisions?.(pos, radius, footY, isVehicle);
       ptiMore.applyCollisions?.(pos, radius, footY);
@@ -1741,6 +1754,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       circuitHouse.setNightFactor(nf);
       circuitHouseMaidan.setNightFactor(nf);
       judgeCourt.setNightFactor(nf);
+      zillaSchool.setNightFactor(nf);
       aliaMadrasah.setNightFactor(nf);
       royalMore.setNightFactor(nf);
       ptiMore.setNightFactor(nf);
@@ -1757,6 +1771,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       circuitHouse.update(time, playerPos, skipSyncVisibility);
       circuitHouseMaidan.update(time, playerPos, skipSyncVisibility);
       judgeCourt.update(time, playerPos, skipSyncVisibility);
+      zillaSchool.update(time, playerPos, skipSyncVisibility);
       aliaMadrasah.update(time, playerPos);
       royalMore.update(time, playerPos);
       ptiMore.update(time, playerPos);

@@ -878,12 +878,12 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   exteriorHeroG.name = 'CastleSalamExteriorHero';
   root.add(exteriorShellG, exteriorHeroG, stairwellG, roofDetailG, liftAnimG, ...floorGroups, ...floorHeroGroups);
 
-  // 4 Pooled Real-Time Warm Architectural Interior PointLights (light #0 casts real 1024px PCF soft shadows!)
+  // 4 Pooled Real-Time Warm Architectural Interior PointLights (strictly OFF until player approaches inside!)
   const indoorKeyLights = [0, 1, 2, 3].map((idx) => {
     const pl = new THREE.PointLight(0xffd690, 0, 20.0, 1.45);
-    pl.visible = true;
+    pl.visible = false;
+    pl.castShadow = false;
     if (idx === 0) {
-      pl.castShadow = true;
       pl.shadow.mapSize.set(1024, 1024);
       pl.shadow.camera.near = 0.25;
       pl.shadow.camera.far = 21.0;
@@ -2091,7 +2091,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     const isLow = q === 'low';
     const isMed = q === 'medium';
     const isUltra = q === 'ultra';
-    state.intDistSq = isLow ? (48 * 48) : (isMed ? (64 * 64) : (isUltra ? (96 * 96) : (78 * 78)));
+    state.intDistSq = isLow ? (58 * 58) : (isMed ? (84 * 84) : (isUltra ? (165 * 165) : (118 * 118)));
 
     const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
     const targetAniso = softwareFast
@@ -2158,8 +2158,9 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     const distSq = dx * dx + dz * dz;
     const nearBuilding = distSq <= state.intDistSq;
     const footY = (playerPos.y ?? 1.68) - 1.68;
+    const inside = isInsideBuilding(playerPos) || isInTowerFootprint(playerPos, 4.0);
 
-    const wantRoof = distSq <= state.intDistSq * 1.45;
+    const wantRoof = distSq <= state.intDistSq * 1.40;
     if (roofDetailG.visible !== wantRoof) roofDetailG.visible = wantRoof;
 
     if (!nearBuilding) {
@@ -2171,27 +2172,40 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
       if (stairwellG.visible) stairwellG.visible = false;
       if (state.activeLightFloor !== -1) {
         state.activeLightFloor = -1;
-        for (let k = 0; k < indoorKeyLights.length; k++) indoorKeyLights[k].intensity = 0;
+        for (let k = 0; k < indoorKeyLights.length; k++) {
+          indoorKeyLights[k].intensity = 0;
+          indoorKeyLights[k].visible = false;
+          indoorKeyLights[k].castShadow = false;
+        }
       }
       return;
     }
 
     if (!liftAnimG.visible) liftAnimG.visible = true;
     if (!stairwellG.visible) stairwellG.visible = true;
-    const inside = isInsideBuilding(playerPos) || isInTowerFootprint(playerPos, 4.0);
     const activeIdx = nearestFloorIndex(footY);
 
     for (let i = 0; i < floorGroups.length; i++) {
-      const show = inside ? (Math.abs(i - activeIdx) <= 1 || i === 5) : (i === 0 || i === 5);
+      const show = inside
+        ? (Math.abs(i - activeIdx) <= 1 || i === 5)
+        : (i === 0 || i === 1 || i === 5);
+      // Keep structural floor illumination & architecture visible across 165m, while batch-culling tiny dense Tripo room props beyond 76m outdoors!
+      const showHero = inside
+        ? show
+        : (((i === 0 || i === 1) && distSq <= 76 * 76) || (i === 5 && footY > 10.0));
       if (floorGroups[i].visible !== show) floorGroups[i].visible = show;
-      if (floorHeroGroups[i].visible !== show) floorHeroGroups[i].visible = show;
+      if (floorHeroGroups[i].visible !== showHero) floorHeroGroups[i].visible = showHero;
     }
 
-    const wantLightFloor = (inside && state.qualityMode !== 'low') ? activeIdx : (distSq < 28 * 28 ? 0 : -1);
+    const wantLightFloor = (inside && state.qualityMode !== 'low') ? activeIdx : (distSq < 24 * 24 ? 0 : -1);
     if (state.activeLightFloor !== wantLightFloor) {
       state.activeLightFloor = wantLightFloor;
       if (wantLightFloor < 0) {
-        for (let k = 0; k < indoorKeyLights.length; k++) indoorKeyLights[k].intensity = 0;
+        for (let k = 0; k < indoorKeyLights.length; k++) {
+          indoorKeyLights[k].intensity = 0;
+          indoorKeyLights[k].visible = false;
+          indoorKeyLights[k].castShadow = false;
+        }
       } else {
         const rig = FLOOR_LIGHT_RIGS[wantLightFloor] || FLOOR_LIGHT_RIGS[0];
         for (let k = 0; k < indoorKeyLights.length; k++) {
@@ -2202,9 +2216,13 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
             pl.color.setHex(spec.color);
             pl.distance = spec.dist;
             pl.intensity = spec.intensity;
-            if (k === 0) pl.castShadow = Boolean(spec.castShadow && state.qualityMode !== 'low' && !state.softwareFast);
+            pl.visible = true;
+            // Only cast expensive 6-face PointLight cubemap shadows when the player is ACTUALLY inside Castle Salam!
+            if (k === 0) pl.castShadow = Boolean(inside && spec.castShadow && state.qualityMode !== 'low' && !state.softwareFast);
           } else {
             pl.intensity = 0;
+            pl.visible = false;
+            pl.castShadow = false;
           }
         }
       }
