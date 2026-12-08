@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { box, cylinder, rodBetween } from './scene-utils.js';
-import { attachDerivedPBRMaps } from './aaa-shaders.js';
+import { attachDerivedPBRMaps, createPhotorealEarthTexture, applyRealisticTerrainShader } from './aaa-shaders.js';
 import { createSubdividedRectWaterGeometry } from './hyper-water.js';
 
 /**
@@ -304,35 +304,8 @@ function addRedGreenRoadRailing(staticG, bank, x, z0, z1) {
   }
 }
 
-function makeDirtPathTex(seedVal = 6612) {
-  const S = 512;
-  const c = document.createElement('canvas');
-  c.width = S;
-  c.height = S;
-  const ctx = c.getContext('2d');
-  const rnd = seeded(seedVal);
-  ctx.fillStyle = '#8b7355';
-  ctx.fillRect(0, 0, S, S);
-  const tones = ['#7d664a', '#9c8364', '#6d583e', '#a89172', '#5f4d37'];
-  for (let i = 0; i < 600; i++) {
-    ctx.fillStyle = tones[Math.floor(rnd() * tones.length)];
-    ctx.globalAlpha = 0.25 + rnd() * 0.35;
-    ctx.beginPath();
-    ctx.arc(rnd() * S, rnd() * S, 6 + rnd() * 24, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 0.65;
-  for (let i = 0; i < 6500; i++) {
-    ctx.fillStyle = tones[Math.floor(rnd() * tones.length)];
-    const r = 1 + rnd() * 2.5;
-    ctx.fillRect(rnd() * S, rnd() * S, r, r);
-  }
-  ctx.globalAlpha = 1.0;
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
-  return tex;
+function makeDirtPathTex() {
+  return createPhotorealEarthTexture('dirt_road', 16);
 }
 
 function makeDustyBrickPathTex(seedVal = 5519) {
@@ -624,7 +597,7 @@ function buildFootballGoalpost(staticG, bank, cx, cz, facingSign = 1) {
   box(staticG, [gw, 0.06, 0.06], [cx, 0.05, cz - facingSign * gd], bank.marbleWhite);
 }
 
-export function buildAliaCampusBlockoutAndRoads(staticG, dynamicG, bank, waterHub = null) {
+export function buildAliaCampusBlockoutAndRoads(staticG, dynamicG, bank, waterHub = null, botanicalFoliage = null) {
   const concreteRoadTex = makeConcreteCampusRoadTex(9104);
   const concreteRoadMat = new THREE.MeshStandardMaterial({
     map: concreteRoadTex,
@@ -645,16 +618,18 @@ export function buildAliaCampusBlockoutAndRoads(staticG, dynamicG, bank, waterHu
   });
   attachDerivedPBRMaps(greenAlgaeMat, greenAlgaeTex, { strength: 1.6, roughBase: 0.90, normalScale: 0.55 });
 
-  const dirtPathTex = makeDirtPathTex(6612);
+  const dirtPathTex = makeDirtPathTex();
   const dirtPathMat = new THREE.MeshStandardMaterial({
     map: dirtPathTex,
-    roughness: 0.94,
+    roughness: 0.90,
     metalness: 0.0,
+    envMapIntensity: 0.24,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  attachDerivedPBRMaps(dirtPathMat, dirtPathTex, { strength: 1.8, roughBase: 0.94, normalScale: 0.60 });
+  attachDerivedPBRMaps(dirtPathMat, dirtPathTex, { strength: 2.6, roughBase: 0.90, roughSpread: 0.24, normalScale: 0.88, size: 512 });
+  applyRealisticTerrainShader(dirtPathMat, { mode: 'soil', bumpAmp: 0.34, cacheTag: 'alia_dirt' });
 
   const dustyBrickTex = makeDustyBrickPathTex(5519);
   const dustyBrickMat = new THREE.MeshStandardMaterial({
@@ -743,31 +718,38 @@ export function buildAliaCampusBlockoutAndRoads(staticG, dynamicG, bank, waterHu
       if (fz > 107.0 && fz < 113.0) { idx++; continue; }
       const isSlimTree = (idx % 2 === 0);
       if (isSlimTree) {
-        // Tall, slim columnar ornamental tree (~3.4m-3.9m tall, narrow & graceful)
-        const hBoost = (idx % 3) * 0.22;
-        cylinder(staticG, 0.055, 0.085, 1.25 + hBoost * 0.4, [fx, 0.62 + hBoost * 0.2, fz], slimTrunkMat, 6);
-        const tiers = [
-          [1.45 + hBoost * 0.4, 0.46, 0.95],
-          [2.10 + hBoost * 0.6, 0.38, 0.92],
-          [2.72 + hBoost * 0.8, 0.29, 0.85],
-          [3.25 + hBoost, 0.18, 0.72],
-        ];
-        for (const [ty, tr, th] of tiers) {
-          const cone = new THREE.Mesh(new THREE.ConeGeometry(tr, th, 7), slenderLeafMat);
-          cone.position.set(fx, ty, fz);
-          staticG.add(cone);
+        if (botanicalFoliage) {
+          botanicalFoliage.addNorfolkPine(fx, 0, fz, 0.50 + (idx % 3) * 0.06, Math.abs(Math.round(fx * 5 + fz)));
+        } else {
+          // Fallback slim columnar ornamental tree
+          const hBoost = (idx % 3) * 0.22;
+          cylinder(staticG, 0.055, 0.085, 1.25 + hBoost * 0.4, [fx, 0.62 + hBoost * 0.2, fz], slimTrunkMat, 6);
+          const tiers = [
+            [1.45 + hBoost * 0.4, 0.46, 0.95],
+            [2.10 + hBoost * 0.6, 0.38, 0.92],
+            [2.72 + hBoost * 0.8, 0.29, 0.85],
+            [3.25 + hBoost, 0.18, 0.72],
+          ];
+          for (const [ty, tr, th] of tiers) {
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(tr, th, 7), slenderLeafMat);
+            cone.position.set(fx, ty, fz);
+            staticG.add(cone);
+          }
         }
       } else {
-        // Taller, fuller flowering plant (~1.45m tall) with slim stem & vibrant blooms
-        cylinder(staticG, 0.032, 0.048, 0.78, [fx, 0.39, fz], slimTrunkMat, 6);
-        const lowerBush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), flowerLeafMat);
-        lowerBush.scale.set(0.85, 1.15, 0.85);
-        lowerBush.position.set(fx, 0.88, fz);
-        staticG.add(lowerBush);
-        const upperBush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), flowerLeafMat);
-        upperBush.scale.set(0.82, 1.15, 0.82);
-        upperBush.position.set(fx, 1.24, fz);
-        staticG.add(upperBush);
+        if (botanicalFoliage) {
+          botanicalFoliage.addBush(fx, 0, fz, 0.38 + (idx % 2) * 0.08, Math.abs(Math.round(fx * 3 + fz)));
+        } else {
+          cylinder(staticG, 0.032, 0.048, 0.78, [fx, 0.39, fz], slimTrunkMat, 6);
+          const lowerBush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), flowerLeafMat);
+          lowerBush.scale.set(0.85, 1.15, 0.85);
+          lowerBush.position.set(fx, 0.88, fz);
+          staticG.add(lowerBush);
+          const upperBush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), flowerLeafMat);
+          upperBush.scale.set(0.82, 1.15, 0.82);
+          upperBush.position.set(fx, 1.24, fz);
+          staticG.add(upperBush);
+        }
         const bMat = flowerBloomMats[Math.abs(idx + (side > 0 ? 1 : 0)) % flowerBloomMats.length];
         for (const [oxF, oyF, ozF] of [
           [-0.18, 1.05, 0.14], [0.19, 1.08, -0.12], [0.0, 1.46, 0.02],

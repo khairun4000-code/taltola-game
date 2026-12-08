@@ -804,11 +804,27 @@ export function applyRichInteriorMaterialUpgrade(model, config) {
         }
         m.envMapIntensity = 1.15;
         m.needsUpdate = true;
-      } else if (id === 'toyota_prius' && /^(bootok0041mtl|interiorpisos002paint1mtl)/i.test(mName)) {
+      } else if (id === 'toyota_prius' && /^(bootok0041mtl|interiorpisos002paint1mtl|interiorpisos1mtl|interiorbadge1mtl)/i.test(mName)) {
+        if (/interiorpisos1mtl/i.test(mName)) {
+          const cSet = getCarpetWeaveTexture('#191e26');
+          m.map = m.map || cSet.map;
+          m.normalMap = cSet.normalMap;
+          m.roughness = 0.86;
+          m.metalness = 0.04;
+        } else {
+          m.normalMap = microNormal;
+          m.normalScale = new THREE.Vector2(0.18, 0.18);
+          m.roughness = 0.50;
+          m.metalness = 0.08;
+        }
+        m.envMapIntensity = Math.max(m.envMapIntensity ?? 1.0, 1.15);
+        m.needsUpdate = true;
+      } else if (id === 'hanif_bus' && /^bus_trim_black/i.test(mName)) {
         m.normalMap = microNormal;
-        m.normalScale = new THREE.Vector2(0.18, 0.18);
-        m.roughness = 0.54;
-        m.metalness = 0.08;
+        m.normalScale = new THREE.Vector2(0.14, 0.14);
+        m.roughness = 0.52;
+        m.metalness = 0.12;
+        m.envMapIntensity = 1.15;
         m.needsUpdate = true;
       } else if (/carbon/i.test(mn) && !m.normalMap) {
         m.normalMap = getCabinCarbonNormalMap();
@@ -858,8 +874,10 @@ export function applyRichInteriorMaterialUpgrade(model, config) {
           m.metalness = 0.12;
           if ('clearcoat' in m) { m.clearcoat = 0.88; m.clearcoatRoughness = 0.08; }
         } else if (/^screens$/i.test(mName)) {
-          m.emissive = new THREE.Color('#0f172a');
-          m.emissiveIntensity = 0.20;
+          m.color = new THREE.Color('#ffffff');
+          m.emissive = new THREE.Color('#ffffff');
+          if (m.map && !m.emissiveMap) m.emissiveMap = m.map;
+          m.emissiveIntensity = 1.05;
           m.roughness = 0.14;
         } else if (/^buttons$/i.test(mName)) {
           m.emissive = new THREE.Color('#bfdbfe');
@@ -1686,15 +1704,17 @@ function attachSteeringWheelUpgrade(steeringWheelNode, bodyTiltGroup, profile, c
     }
   }
 
-  const badgeRing = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0028, 8, 22), trimMat);
-  badgeRing.position.set(0, 0, hubFaceZ);
-  const badge = new THREE.Mesh(
-    new THREE.CircleGeometry(0.020, 22),
-    new THREE.MeshBasicMaterial({ map: createBrandEmblemTex(profile) }),
-  );
-  badge.position.set(0, 0, hubFaceZ - 0.0015);
-  badge.rotation.y = Math.PI;
-  decGrp.add(badgeRing, badge);
+  if (cfg.addHubEmblem) {
+    const badgeRing = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0028, 8, 22), trimMat);
+    badgeRing.position.set(0, 0, hubFaceZ);
+    const badge = new THREE.Mesh(
+      new THREE.CircleGeometry(0.020, 22),
+      new THREE.MeshBasicMaterial({ map: createBrandEmblemTex(profile) }),
+    );
+    badge.position.set(0, 0, hubFaceZ - 0.0015);
+    badge.rotation.y = Math.PI;
+    decGrp.add(badgeRing, badge);
+  }
 
   if (cfg.topRing) {
     const tRing = new THREE.Mesh(
@@ -1874,39 +1894,39 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
   const id = String(config?.id || '').replace(/_spawn_.*$/, '');
   const specs = {
     bmw_m4_csl: {
-      realGlbCabin: true, snapDash: true,
-      clusterPos: [0.406, 0.945, 0.435], clusterW: 0.26, clusterH: 0.090,
+      realGlbCabin: true, snapDash: true, overlaySeats: true, seatCSL: true, floorMats: true,
+      clusterPos: [0.403, 0.955, 0.445], clusterW: 0.26, clusterH: 0.090,
       infoPos: [0.02, 0.955, 0.455], infoW: 0.235, infoH: 0.106, infoYaw: 0.14,
       trimPos: [0.0, 0.875, 0.45], trimW: 1.22, trimH: 0.026,
-      swZ: 0.345, pinZ: true,
-      wheelDecor: { paddles: true, topRing: '#dc2626', mButtons: true },
+      swZ: 0.361, pinZ: true,
+      wheelDecor: { paddles: true, topRing: '#dc2626', mButtons: true, wheelTilt: 0.29 },
     },
     bmw_m5_cs: {
-      realGlbCabin: true, snapDash: true,
+      realGlbCabin: true, snapDash: true, floorMats: true,
       clusterPos: [0.391, 0.945, 0.44], clusterW: 0.26, clusterH: 0.090,
       infoPos: [0.02, 0.980, 0.49], infoW: 0.245, infoH: 0.112, infoYaw: 0.12,
       trimPos: [0.0, 0.895, 0.49], trimW: 1.24, trimH: 0.026,
-      swZ: 0.378, pinZ: true,
+      swZ: 0.382, pinZ: true,
       wheelDecor: { paddles: true, topRing: '#dc2626', mButtons: true },
     },
     bmw_m8_widebody: {
-      realGlbCabin: true, snapDash: true,
+      realGlbCabin: true, snapDash: true, floorMats: true,
       clusterPos: [0.388, 0.840, 0.415], clusterW: 0.255, clusterH: 0.088,
       infoPos: [0.01, 0.845, 0.405], infoW: 0.235, infoH: 0.108, infoYaw: 0.12,
       trimPos: [0.0, 0.775, 0.40], trimW: 1.20, trimH: 0.024,
-      swZ: 0.26, pinZ: true,
+      swZ: 0.256, pinZ: true,
       wheelDecor: { paddles: true, topRing: '#38bdf8', mButtons: true },
     },
     bmw_m3: {
-      realGlbCabin: true, snapDash: true, snapInfo: false,
-      clusterPos: [0.34, 0.845, 0.525], clusterW: 0.25, clusterH: 0.088,
-      infoPos: [0.01, 0.835, 0.452], infoW: 0.22, infoH: 0.105, infoYaw: 0.16,
+      realGlbCabin: true, snapDash: true, snapInfo: false, overlaySeats: true, console: true, doorTrim: true, floorMats: true,
+      clusterPos: [0.341, 0.845, 0.525], clusterW: 0.25, clusterH: 0.088,
+      infoPos: [0.01, 0.835, 0.462], infoW: 0.22, infoH: 0.105, infoYaw: 0.16,
       trimPos: [0.0, 0.765, 0.48], trimW: 1.18, trimH: 0.024,
-      swZ: 0.45, pinZ: true,
+      swZ: 0.466, pinZ: true,
       wheelDecor: { paddles: true, topRing: '#38bdf8', mButtons: false },
     },
     audi_r8_v10: {
-      realGlbCabin: true, snapDash: true,
+      realGlbCabin: true, snapDash: true, floorMats: true,
       clusterPos: [0.348, 0.825, 0.54], clusterW: 0.26, clusterH: 0.092,
       infoPos: [0.04, 0.78, 0.55], infoW: 0.18, infoH: 0.090, infoYaw: 0.14,
       trimPos: [0.0, 0.74, 0.54], trimW: 1.14, trimH: 0.022,
@@ -1930,48 +1950,51 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
       wheelDecor: { paddles: true, topRing: '#ef4444' },
     },
     honda_civic_type_r: {
-      realGlbCabin: true, snapDash: true,
+      realGlbCabin: true, snapDash: true, floorMats: true,
       clusterPos: [-0.361, 0.905, 0.49], clusterW: 0.25, clusterH: 0.090,
       infoPos: [0.0, 0.970, 0.49], infoW: 0.22, infoH: 0.112, infoYaw: -0.08,
       trimPos: [0.0, 0.865, 0.50], trimW: 1.18, trimH: 0.024,
-      swZ: 0.38,
+      swZ: 0.384,
       wheelDecor: { paddles: true, topRing: '#dc2626' },
     },
     honda_crv_2026: {
-      snapDash: true, snapInfo: false, skipTrimBar: true, skipVisors: true,
-      clusterPos: [-0.375, 1.075, 0.585], clusterW: 0.245, clusterH: 0.092,
+      snapDash: true, snapInfo: false, skipTrimBar: false, skipVisors: true, honeycombBar: true,
+      overlaySeats: true, doorTrim: true, floorMats: true, console: true,
+      clusterPos: [-0.374, 1.080, 0.585], clusterW: 0.245, clusterH: 0.092,
       infoPos: [-0.01, 1.132, 0.548], infoW: 0.235, infoH: 0.116, infoYaw: -0.05,
-      trimPos: [-0.01, 0.942, 0.50], trimW: 1.12, trimH: 0.028,
-      swZ: 0.425, pinZ: true, console: true,
-      wheelDecor: { paddles: true, topRing: '#cbd5e1' },
+      trimPos: [-0.01, 0.948, 0.52], trimW: 1.12, trimH: 0.028,
+      swZ: 0.436, pinZ: true,
+      wheelDecor: { paddles: true, topRing: '#cbd5e1', wheelTilt: 0.41 },
     },
     bd_police_white_suv: {
-      snapDash: true, snapInfo: false, skipTrimBar: true, skipVisors: true,
-      clusterPos: [-0.375, 1.075, 0.585], clusterW: 0.245, clusterH: 0.092,
+      snapDash: true, snapInfo: false, skipTrimBar: false, skipVisors: true, honeycombBar: true,
+      overlaySeats: true, doorTrim: true, floorMats: true, console: true,
+      clusterPos: [-0.374, 1.080, 0.585], clusterW: 0.245, clusterH: 0.092,
       infoPos: [-0.01, 1.132, 0.548], infoW: 0.235, infoH: 0.116, infoYaw: -0.05,
-      trimPos: [-0.01, 0.942, 0.50], trimW: 1.12, trimH: 0.028,
-      swZ: 0.425, pinZ: true, console: true,
-      wheelDecor: { paddles: true, topRing: '#38bdf8' },
+      trimPos: [-0.01, 0.948, 0.52], trimW: 1.12, trimH: 0.028,
+      swZ: 0.436, pinZ: true,
+      wheelDecor: { paddles: true, topRing: '#38bdf8', wheelTilt: 0.41 },
     },
     honda_vezel_rs: {
-      snapDash: true, snapInfo: false, skipTrimBar: true, skipVisors: true,
-      clusterPos: [-0.365, 1.050, 0.555], clusterW: 0.235, clusterH: 0.088,
+      snapDash: true, snapInfo: false, skipTrimBar: false, skipVisors: true,
+      overlaySeats: true, vents: true, doorTrim: true, floorMats: true, console: true,
+      clusterPos: [-0.343, 1.050, 0.555], clusterW: 0.235, clusterH: 0.088,
       infoPos: [0.0, 1.068, 0.500], infoW: 0.215, infoH: 0.110, infoYaw: -0.06,
-      trimPos: [0.0, 0.915, 0.49], trimW: 1.10, trimH: 0.026,
-      swZ: 0.405, pinZ: true, console: true,
-      wheelDecor: { paddles: true, topRing: '#dc2626' },
+      trimPos: [0.0, 0.920, 0.51], trimW: 1.10, trimH: 0.026,
+      swZ: 0.412, pinZ: true,
+      wheelDecor: { paddles: true, topRing: '#dc2626', wheelTilt: 0.40 },
     },
     bd_police_camry_vip: {
-      realGlbCabin: true, snapDash: true, snapInfo: false,
-      clusterPos: [0.398, 0.960, 0.492], clusterW: 0.255, clusterH: 0.092,
+      realGlbCabin: true, snapDash: false, skipCluster: true, snapInfo: false,
+      clusterPos: [0.398, 0.960, 0.520], clusterW: 0.255, clusterH: 0.092,
       infoPos: [0.0, 0.928, 0.472], infoW: 0.195, infoH: 0.105, infoYaw: 0.04, infoPitch: -0.10,
       trimPos: [0.0, 0.895, 0.495], trimW: 1.20, trimH: 0.028,
       swZ: 0.37, pinZ: true,
       wheelDecor: { paddles: false },
     },
     toyota_corolla: {
-      realGlbCabin: true, snapDash: true, snapInfo: false,
-      clusterPos: [0.398, 0.960, 0.492], clusterW: 0.255, clusterH: 0.092,
+      realGlbCabin: true, snapDash: false, skipCluster: true, snapInfo: false,
+      clusterPos: [0.398, 0.960, 0.520], clusterW: 0.255, clusterH: 0.092,
       infoPos: [0.0, 0.928, 0.472], infoW: 0.195, infoH: 0.105, infoYaw: 0.04, infoPitch: -0.10,
       trimPos: [0.0, 0.895, 0.495], trimW: 1.20, trimH: 0.028,
       swZ: 0.37, pinZ: true,
@@ -2002,36 +2025,44 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
       wheelDecor: { paddles: false, topRing: '#38bdf8' },
     },
     toyota_land_cruiser: {
-      realGlbCabin: true, snapDash: true,
-      clusterPos: [0.421, 1.265, 0.568], clusterW: 0.255, clusterH: 0.092,
-      infoPos: [0.0, 1.325, 0.558], infoW: 0.255, infoH: 0.098, infoYaw: 0.05,
+      realGlbCabin: true, snapDash: false, skipCluster: true, skipInfotainment: true,
+      clusterPos: [0.421, 1.265, 0.706], clusterW: 0.255, clusterH: 0.092,
+      infoPos: [0.0, 1.325, 0.618], infoW: 0.255, infoH: 0.098, infoYaw: 0.05,
       trimPos: [0.0, 1.17, 0.56], trimW: 1.26, trimH: 0.026,
       swZ: 0.435, pinZ: true,
-      wheelDecor: { paddles: false, topRing: '#eab308' },
+      analogNeedles: [
+        { pos: [0.506, 1.260, 0.706], type: 'rpm', maxVal: 7000, len: 0.039, col: 0xff3b1f },
+        { pos: [0.328, 1.260, 0.706], type: 'speed', maxVal: 220, len: 0.039, col: 0xff3b1f },
+      ],
+      wheelDecor: null,
     },
     bd_police_prado_vip: {
-      realGlbCabin: true, snapDash: true,
-      clusterPos: [0.421, 1.265, 0.568], clusterW: 0.255, clusterH: 0.092,
-      infoPos: [0.0, 1.325, 0.558], infoW: 0.255, infoH: 0.098, infoYaw: 0.05,
+      realGlbCabin: true, snapDash: false, skipCluster: true, skipInfotainment: true,
+      clusterPos: [0.421, 1.265, 0.706], clusterW: 0.255, clusterH: 0.092,
+      infoPos: [0.0, 1.325, 0.618], infoW: 0.255, infoH: 0.098, infoYaw: 0.05,
       trimPos: [0.0, 1.17, 0.56], trimW: 1.26, trimH: 0.026,
       swZ: 0.435, pinZ: true,
-      wheelDecor: { paddles: false, topRing: '#38bdf8' },
+      analogNeedles: [
+        { pos: [0.506, 1.260, 0.706], type: 'rpm', maxVal: 7000, len: 0.039, col: 0x38bdf8 },
+        { pos: [0.328, 1.260, 0.706], type: 'speed', maxVal: 220, len: 0.039, col: 0x38bdf8 },
+      ],
+      wheelDecor: null,
     },
     toyota_alphard: {
-      realGlbCabin: true, snapDash: true, snapInfo: false,
-      clusterPos: [-0.384, 1.225, 0.772], clusterW: 0.245, clusterH: 0.088,
-      infoPos: [0.014, 1.236, 0.754], infoW: 0.248, infoH: 0.132, infoYaw: -0.02, infoPitch: -0.22,
+      realGlbCabin: true, snapDash: false, snapInfo: false,
+      clusterPos: [-0.384, 1.225, 0.715], clusterW: 0.245, clusterH: 0.088,
+      infoPos: [0.014, 1.236, 0.745], infoW: 0.248, infoH: 0.132, infoYaw: -0.02, infoPitch: -0.22,
       trimPos: [0.0, 1.19, 0.76], trimW: 1.26, trimH: 0.030,
       swZ: 0.63, pinZ: true,
       wheelDecor: { paddles: true, topRing: '#eab308' },
     },
     toyota_prius: {
-      skipVisors: true,
-      clusterPos: [0.04, 1.056, 0.528], clusterW: 0.36, clusterH: 0.084,
-      infoPos: [0.0, 0.855, 0.49], infoW: 0.21, infoH: 0.118, infoYaw: 0.06,
-      trimPos: [0.0, 0.910, 0.54], trimW: 1.16, trimH: 0.022,
-      swZ: 0.44, pinZ: true, fullCabin: 'prius', vents: true, floorMats: true,
-      wheelDecor: { paddles: false, topRing: '#22d3ee' },
+      realGlbCabin: true, snapDash: true, skipVisors: true,
+      clusterPos: [0.04, 1.045, 0.485], clusterW: 0.34, clusterH: 0.080,
+      infoPos: [0.0, 0.855, 0.475], infoW: 0.21, infoH: 0.114, infoYaw: 0.05,
+      trimPos: [0.0, 0.910, 0.50], trimW: 1.16, trimH: 0.022,
+      swZ: 0.418, pinZ: false, overlaySeats: true, floorMats: true, priusHybridAccent: true,
+      wheelDecor: { paddles: false, topRing: '#22d3ee', wheelTilt: 0.47 },
     },
     toyota_hiace: {
       clusterPos: [0.36, 1.36, 1.44], clusterW: 0.28, clusterH: 0.102,
@@ -2139,84 +2170,153 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
   const leatherDarkMat = new THREE.MeshStandardMaterial({ color: 0x14171d, roughness: 0.50, metalness: 0.08 });
 
   const isRealCabin = Boolean(sp.realGlbCabin);
-  const slimFlushDepth = isRealCabin ? 0.005 : 0.016;
+  const slimFlushDepth = isRealCabin ? 0.004 : 0.016;
   const keepLiveParts = [];
+  const liveNeedles = [];
 
-  // 1. Live Animated Instrument Cluster (razor-slim flush inlay on real GLB cabins; hooded cowl ONLY on hollow cabins)
-  const cluster = createBrandClusterPainter(profile, config);
-  const cHousing = new THREE.Mesh(
-    new THREE.BoxGeometry(sp.clusterW + (isRealCabin ? 0.008 : 0.020), sp.clusterH + (isRealCabin ? 0.008 : 0.018), slimFlushDepth),
-    bezelMat,
-  );
-  cHousing.position.set(...sp.clusterPos);
-  cHousing.rotation.x = isRealCabin ? 0.06 : 0.10;
-  const cPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(sp.clusterW, sp.clusterH),
-    new THREE.MeshBasicMaterial({ map: cluster.tex }),
-  );
-  cPlane.position.set(0, 0, -(slimFlushDepth * 0.5 + 0.0015));
-  cPlane.rotation.y = Math.PI;
-  cPlane.userData.skipMerge = true;
-  cHousing.add(cPlane);
-  keepLiveParts.push(cPlane);
+  // 1. Live Animated Instrument Cluster (razor-slim flush inlay on real GLB cabins — NO black bezel slabs blocking factory dash!)
+  const cluster = sp.skipCluster ? null : createBrandClusterPainter(profile, config);
+  if (!sp.skipCluster && cluster) {
+    const cPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(sp.clusterW, sp.clusterH),
+      new THREE.MeshBasicMaterial({
+        map: cluster.tex,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
+    );
+    cPlane.userData.skipMerge = true;
+    keepLiveParts.push(cPlane);
 
-  if (!isRealCabin) {
-    const cChromeRim = new THREE.Mesh(new THREE.BoxGeometry(sp.clusterW + 0.026, sp.clusterH + 0.024, 0.006), trimMat);
-    cChromeRim.position.set(0, 0, -0.003);
-    cHousing.add(cChromeRim);
-    keepLiveParts.push(cChromeRim);
-    if (sp.fullCabin) {
-      const cBrow = new THREE.Mesh(
-        new THREE.CylinderGeometry(sp.clusterW * 0.54, sp.clusterW * 0.54, 0.070, 18, 1, false, -Math.PI * 0.34, Math.PI * 0.68),
-        cowlMat,
+    if (isRealCabin) {
+      cPlane.position.set(...sp.clusterPos);
+      cPlane.rotation.x = -0.06;
+      cPlane.rotation.y = Math.PI;
+      group.add(cPlane);
+    } else {
+      const cHousing = new THREE.Mesh(
+        new THREE.BoxGeometry(sp.clusterW + 0.020, sp.clusterH + 0.018, slimFlushDepth),
+        bezelMat,
       );
-      cBrow.rotation.x = Math.PI * 0.5;
-      cBrow.scale.set(1.0, 0.35, 1.0);
-      cBrow.position.set(0, sp.clusterH * 0.22, -0.016);
-      cHousing.add(cBrow);
-      keepLiveParts.push(cBrow);
+      cHousing.position.set(...sp.clusterPos);
+      cHousing.rotation.x = 0.10;
+      cPlane.position.set(0, 0, -(slimFlushDepth * 0.5 + 0.0015));
+      cPlane.rotation.y = Math.PI;
+      cHousing.add(cPlane);
+
+      const cChromeRim = new THREE.Mesh(new THREE.BoxGeometry(sp.clusterW + 0.026, sp.clusterH + 0.024, 0.006), trimMat);
+      cChromeRim.position.set(0, 0, -0.003);
+      cHousing.add(cChromeRim);
+      keepLiveParts.push(cChromeRim);
+      if (sp.fullCabin) {
+        const cBrow = new THREE.Mesh(
+          new THREE.CylinderGeometry(sp.clusterW * 0.54, sp.clusterW * 0.54, 0.070, 18, 1, false, -Math.PI * 0.34, Math.PI * 0.68),
+          cowlMat,
+        );
+        cBrow.rotation.x = Math.PI * 0.5;
+        cBrow.scale.set(1.0, 0.35, 1.0);
+        cBrow.position.set(0, sp.clusterH * 0.22, -0.016);
+        cHousing.add(cBrow);
+        keepLiveParts.push(cBrow);
+      }
+      group.add(cHousing);
     }
   }
-  group.add(cHousing);
 
-  // 2. Center Infotainment Screen (flush minimalist display frame — zero hanging blocky rails!)
+  // 1b. Physical 3D Twisting Analog Needles mounted directly onto factory GLB twin-dial clusters (e.g., Land Cruiser / Prado)
+  if (Array.isArray(sp.analogNeedles) && sp.analogNeedles.length) {
+    const capDarkMat = new THREE.MeshStandardMaterial({ color: 0x161b22, roughness: 0.35, metalness: 0.45 });
+    for (const nd of sp.analogNeedles) {
+      const dialHolder = new THREE.Group();
+      dialHolder.position.set(...nd.pos);
+      dialHolder.rotation.x = 0.08;
+      dialHolder.userData.skipMerge = true;
+
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0090, 0.004, 14), capDarkMat);
+      cap.rotation.x = Math.PI * 0.5;
+      cap.userData.skipMerge = true;
+      const capRim = new THREE.Mesh(new THREE.TorusGeometry(0.0080, 0.0012, 8, 16), dialRingMat);
+      capRim.position.z = -0.0022;
+      capRim.userData.skipMerge = true;
+
+      const needlePivot = new THREE.Group();
+      needlePivot.name = `AnalogNeedle_${nd.type || 'dial'}`;
+      needlePivot.position.z = -0.0026;
+      needlePivot.userData.skipMerge = true;
+      const needleLen = nd.len || 0.039;
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.0034, needleLen, 0.0018),
+        new THREE.MeshBasicMaterial({ color: nd.col ?? 0xff3b1f }),
+      );
+      blade.position.y = needleLen * 0.5 - 0.006;
+      blade.userData.skipMerge = true;
+      needlePivot.add(blade);
+      needlePivot.rotation.z = -2.25;
+
+      dialHolder.add(cap, capRim, needlePivot);
+      group.add(dialHolder);
+      liveNeedles.push({
+        pivot: needlePivot,
+        type: nd.type,
+        maxVal: nd.maxVal || (nd.type === 'rpm' ? 7000 : 220),
+        curAngle: -2.25,
+      });
+    }
+  }
+
+  // 2. Center Infotainment Screen (clean screen plane without clunky black backing box on real GLB dashboards)
   if (!sp.skipInfotainment) {
     const infoTex = createBrandInfotainmentTex(profile, config);
-    const iBezel = new THREE.Mesh(
-      new THREE.BoxGeometry(sp.infoW + (isRealCabin ? 0.008 : 0.016), sp.infoH + (isRealCabin ? 0.008 : 0.016), slimFlushDepth),
-      bezelMat,
-    );
-    iBezel.position.set(...sp.infoPos);
-    iBezel.rotation.order = 'YXZ';
-    iBezel.rotation.y = sp.infoYaw || 0;
-    iBezel.rotation.x = sp.infoPitch || 0;
     const iPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(sp.infoW, sp.infoH),
-      new THREE.MeshBasicMaterial({ map: infoTex }),
+      new THREE.MeshBasicMaterial({
+        map: infoTex,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
     );
-    iPlane.position.set(0, 0, -(slimFlushDepth * 0.5 + 0.0015));
-    iPlane.rotation.y = Math.PI;
     iPlane.userData.skipMerge = true;
-    iBezel.add(iPlane);
     keepLiveParts.push(iPlane);
 
-    if (!isRealCabin && sp.fullCabin) {
-      const iFrameRim = new THREE.Mesh(new THREE.BoxGeometry(sp.infoW + 0.022, sp.infoH + 0.022, 0.006), trimMat);
-      iFrameRim.position.z = 0.003;
-      const startBtnRim = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.006, 12), dialRingMat);
-      startBtnRim.rotation.x = Math.PI * 0.5;
-      startBtnRim.position.set((driverX >= 0 ? 1 : -1) * (sp.infoW * 0.36), -sp.infoH * 0.5 - 0.018, -0.006);
-      const startBtnCore = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0065, 0.0065, 0.004, 12),
-        new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+    if (isRealCabin) {
+      iPlane.position.set(...sp.infoPos);
+      iPlane.rotation.order = 'YXZ';
+      iPlane.rotation.y = Math.PI + (sp.infoYaw || 0);
+      iPlane.rotation.x = -(sp.infoPitch || 0);
+      group.add(iPlane);
+    } else {
+      const iBezel = new THREE.Mesh(
+        new THREE.BoxGeometry(sp.infoW + 0.016, sp.infoH + 0.016, slimFlushDepth),
+        bezelMat,
       );
-      startBtnCore.rotation.x = Math.PI * 0.5;
-      startBtnCore.position.set(startBtnRim.position.x, startBtnRim.position.y, -0.009);
-      startBtnCore.userData.skipMerge = true;
-      iBezel.add(iFrameRim, startBtnRim, startBtnCore);
-      keepLiveParts.push(iFrameRim, startBtnRim, startBtnCore);
+      iBezel.position.set(...sp.infoPos);
+      iBezel.rotation.order = 'YXZ';
+      iBezel.rotation.y = sp.infoYaw || 0;
+      iBezel.rotation.x = sp.infoPitch || 0;
+      iPlane.position.set(0, 0, -(slimFlushDepth * 0.5 + 0.0015));
+      iPlane.rotation.y = Math.PI;
+      iBezel.add(iPlane);
+
+      if (sp.fullCabin) {
+        const iFrameRim = new THREE.Mesh(new THREE.BoxGeometry(sp.infoW + 0.022, sp.infoH + 0.022, 0.006), trimMat);
+        iFrameRim.position.z = 0.003;
+        const startBtnRim = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.006, 12), dialRingMat);
+        startBtnRim.rotation.x = Math.PI * 0.5;
+        startBtnRim.position.set((driverX >= 0 ? 1 : -1) * (sp.infoW * 0.36), -sp.infoH * 0.5 - 0.018, -0.006);
+        const startBtnCore = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.0065, 0.0065, 0.004, 12),
+          new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+        );
+        startBtnCore.rotation.x = Math.PI * 0.5;
+        startBtnCore.position.set(startBtnRim.position.x, startBtnRim.position.y, -0.009);
+        startBtnCore.userData.skipMerge = true;
+        iBezel.add(iFrameRim, startBtnRim, startBtnCore);
+        keepLiveParts.push(iFrameRim, startBtnRim, startBtnCore);
+      }
+      group.add(iBezel);
     }
-    group.add(iBezel);
   }
 
   // 3. Signature Dashboard Trim Strip & A/C Vents (ONLY for non-realGLB cabins that need dash detail)
@@ -2254,15 +2354,35 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
     }
   }
 
-  // 4. Full Always-Visible Cabins for Hollow GLBs (Prius ZVW30 Floating Bridge, HiAce H200, TownAce GL)
+  if (sp.priusHybridAccent) {
+    // Iconic 2012 Prius glowing Blue Shift-By-Wire Joystick + P-Park button mounted onto real bridge console
+    const conHit = probeRay(0.02, 1.02, 0.39, 0, -1, 0, 0.04, 0.85);
+    const bridgeY = conHit ? conHit.y + 0.008 : 0.785;
+    const blueShiftBase = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.016, 16), bezelMat);
+    blueShiftBase.position.set(0.04, bridgeY + 0.008, 0.40);
+    blueShiftBase.rotation.x = -0.34;
+    const joyStem = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.009, 0.048, 10), dialRingMat);
+    joyStem.position.set(0.04, bridgeY + 0.032, 0.39);
+    const joyKnob = new THREE.Mesh(
+      new THREE.SphereGeometry(0.020, 14, 12),
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.80, roughness: 0.16, metalness: 0.24 }),
+    );
+    joyKnob.position.set(0.04, bridgeY + 0.058, 0.388);
+    const parkBtn = new THREE.Mesh(
+      new THREE.BoxGeometry(0.024, 0.012, 0.024),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee }),
+    );
+    parkBtn.position.set(-0.04, bridgeY + 0.012, 0.415);
+    group.add(blueShiftBase, joyStem, joyKnob, parkBtn);
+  }
+
+  // 4. Full Always-Visible Cabins for Hollow GLBs (HiAce H200, TownAce GL)
   const sideSign = (typeof driverX === 'number' ? driverX : 0.36) >= 0 ? 1 : -1;
   if (sp.fullCabin) {
-    const isPrius = sp.fullCabin === 'prius';
-    const isAlphard = sp.fullCabin === 'alphard';
-    const isHiace = sp.fullCabin === 'hiace' || isAlphard;
-    const refSeatY = isPrius ? 0.60 : (isHiace ? 0.96 : 0.90);
-    const refSeatZ = isPrius ? 0.04 : (isHiace ? 0.86 : 0.34);
-    const dashZ = isPrius ? 0.62 : (isHiace ? 1.50 : 0.96);
+    const isHiace = sp.fullCabin === 'hiace';
+    const refSeatY = isHiace ? 0.96 : 0.90;
+    const refSeatZ = isHiace ? 0.86 : 0.34;
+    const dashZ = isHiace ? 1.50 : 0.96;
     const dashY = sp.trimPos[1];
 
     // Two-tier Soft-Touch Stitched Dashboard + Lower Knee Bolsters
@@ -2271,102 +2391,88 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
     dashUpper.rotation.x = 0.06;
     const dashLower = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.22, 0.28), lowerMat);
     dashLower.position.set(0, dashY - 0.11, dashZ + 0.02);
-    group.add(dashUpper, dashLower);
+    const passGrabBar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 10), dialRingMat);
+    passGrabBar.rotation.z = Math.PI * 0.5;
+    passGrabBar.position.set(-driverX * 0.85, dashY + 0.02, dashZ - 0.12);
+    group.add(dashUpper, dashLower, passGrabBar);
 
-    // Steering Column Shroud + Hazard / Turn Stalks
+    // Steering Column Shroud
     const colBox = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.052, 0.20, 14), leatherDarkMat);
     colBox.rotation.x = Math.PI * 0.5;
     colBox.position.set(driverX, sp.trimPos[1] + 0.01, sp.swZ + 0.10);
     group.add(colBox);
 
-    if (isPrius) {
-      // Iconic 2012 Prius Floating Center-Bridge Arch Console + Glowing Blue Shift-By-Wire Joystick + Rear Bench
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.042, 0.50), lowerMat);
-      bridge.position.set(0, 0.77, 0.36);
-      bridge.rotation.x = -0.34;
-      const bridgeTop = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.012, 0.44), trimMat);
-      bridgeTop.position.set(0, 0.785, 0.36);
-      bridgeTop.rotation.x = -0.34;
-      const blueShiftBase = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.040, 0.018, 16), bezelMat);
-      blueShiftBase.position.set(0.04, 0.815, 0.40);
-      blueShiftBase.rotation.x = -0.34;
-      const joyStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.010, 0.052, 10), dialRingMat);
-      joyStem.position.set(0.04, 0.84, 0.39);
-      const joyKnob = new THREE.Mesh(
-        new THREE.SphereGeometry(0.022, 14, 12),
-        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.75, roughness: 0.18, metalness: 0.22 }),
-      );
-      joyKnob.position.set(0.04, 0.868, 0.388);
-      const parkBtn = new THREE.Mesh(
-        new THREE.BoxGeometry(0.028, 0.014, 0.028),
-        new THREE.MeshBasicMaterial({ color: 0x22d3ee }),
-      );
-      parkBtn.position.set(-0.04, 0.822, 0.415);
-      group.add(bridge, bridgeTop, blueShiftBase, joyStem, joyKnob, parkBtn);
-      buildSeatAndBolsterPads(group, [
-        { x: driverX, cy: 0.62, cz: 0.02, by: 0.90, bz: -0.22, cw: 0.42, bh: 0.46 },
-        { x: -driverX, cy: 0.62, cz: 0.02, by: 0.90, bz: -0.22, cw: 0.42, bh: 0.46 },
-        { x: driverX, cy: 0.63, cz: -0.84, by: 0.91, bz: -1.06, cw: 0.42, bh: 0.44 },
-        { x: -driverX, cy: 0.63, cz: -0.84, by: 0.91, bz: -1.06, cw: 0.42, bh: 0.44 },
-      ], profile, false);
-    } else {
-      // HiAce / TownAce / Alphard Signature Gate Shifter + Contoured Front & Executive Rear Cabin Seating
-      const gatePlate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.095, 0.026), trimMat);
-      gatePlate.position.set(-0.02, dashY - 0.11, dashZ - 0.13);
-      gatePlate.rotation.x = -0.35;
-      const shStem = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.09, 10), dialRingMat);
-      shStem.position.set(-0.02, dashY - 0.10, dashZ - 0.18);
-      shStem.rotation.x = 0.78;
-      const shKnob = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.038, 0.048), leatherDarkMat);
-      shKnob.position.set(-0.02, dashY - 0.072, dashZ - 0.22);
-      group.add(gatePlate, shStem, shKnob);
+    // HiAce / TownAce Signature Gate Shifter + Contoured Front & Executive Rear Cabin Seating
+    const gatePlate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.095, 0.026), trimMat);
+    gatePlate.position.set(-0.02, dashY - 0.11, dashZ - 0.13);
+    gatePlate.rotation.x = -0.35;
+    const shStem = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.09, 10), dialRingMat);
+    shStem.position.set(-0.02, dashY - 0.10, dashZ - 0.18);
+    shStem.rotation.x = 0.78;
+    const shKnob = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.038, 0.048), leatherDarkMat);
+    shKnob.position.set(-0.02, dashY - 0.072, dashZ - 0.22);
+    group.add(gatePlate, shStem, shKnob);
 
-      const cabinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.04, 2.55), lowerMat);
-      cabinFloor.position.set(0, refSeatY - 0.26, refSeatZ - 0.92);
-      group.add(cabinFloor);
-
-      const seatList = [
-        { x: driverX, cy: refSeatY + 0.02, cz: refSeatZ + 0.06, by: refSeatY + 0.30, bz: refSeatZ - 0.16, cw: 0.42, bh: 0.48 },
-        { x: -driverX * 0.78, cy: refSeatY + 0.02, cz: refSeatZ + 0.06, by: refSeatY + 0.30, bz: refSeatZ - 0.16, cw: 0.56, bh: 0.48 },
-        { x: 0.42, cy: refSeatY + 0.03, cz: refSeatZ - 0.88, by: refSeatY + 0.31, bz: refSeatZ - 1.10, cw: 0.44, bh: 0.50 },
-        { x: -0.42, cy: refSeatY + 0.03, cz: refSeatZ - 0.88, by: refSeatY + 0.31, bz: refSeatZ - 1.10, cw: 0.44, bh: 0.50 },
-        { x: 0.42, cy: refSeatY + 0.03, cz: refSeatZ - 1.72, by: refSeatY + 0.31, bz: refSeatZ - 1.94, cw: 0.44, bh: 0.48 },
-        { x: -0.42, cy: refSeatY + 0.03, cz: refSeatZ - 1.72, by: refSeatY + 0.31, bz: refSeatZ - 1.94, cw: 0.44, bh: 0.48 },
-      ];
-      buildSeatAndBolsterPads(group, seatList, profile, false);
-
-      if (isAlphard) {
-        // Executive Walnut Center Lounge Console + Overhead Roof Ambient Strip for Alphard 2025
-        const execRail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 1.55), lowerMat);
-        execRail.position.set(0, refSeatY - 0.12, refSeatZ - 0.96);
-        const execWood = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.018, 1.50), trimMat);
-        execWood.position.set(0, refSeatY + 0.01, refSeatZ - 0.96);
-        const roofAmbient = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.012, 2.2), ambientMat);
-        roofAmbient.position.set(0, refSeatY + 0.64, refSeatZ - 0.90);
-        group.add(execRail, execWood, roofAmbient);
-      } else {
-        // Front center storage console box + cupholder rings for HiAce & TownAce
-        const vanCon = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.56), lowerMat);
-        vanCon.position.set(0, refSeatY - 0.08, refSeatZ - 0.04);
-        const vanLid = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.036, 0.30), leatherDarkMat);
-        vanLid.position.set(0, refSeatY + 0.052, refSeatZ - 0.16);
-        group.add(vanCon, vanLid);
-        for (const chz of [refSeatZ + 0.10, refSeatZ + 0.19]) {
-          const cup = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.0045, 8, 16), dialRingMat);
-          cup.rotation.x = Math.PI * 0.5;
-          cup.position.set(0, refSeatY + 0.044, chz);
-          group.add(cup);
+    if (isHiace) {
+      // Complete enclosed HiAce cabin: carpeted deck, side waist trim walls, B/C pillars & ceiling headliner
+      const cabinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.04, 2.75), lowerMat);
+      cabinFloor.position.set(0, refSeatY - 0.26, refSeatZ - 0.96);
+      const aisleTex = getCarpetWeaveTexture('#191e27');
+      const aisleMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: aisleTex.map, normalMap: aisleTex.normalMap, roughness: 0.88 });
+      const cabinCarpet = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.012, 2.65), aisleMat);
+      cabinCarpet.position.set(0, refSeatY - 0.235, refSeatZ - 0.96);
+      const headTex = getCarpetWeaveTexture('#cfd5dd');
+      const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: headTex.map, normalMap: headTex.normalMap, roughness: 0.84 });
+      const vanRoofLiner = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.03, 2.85), headMat);
+      vanRoofLiner.position.set(0, refSeatY + 0.76, refSeatZ - 0.86);
+      const domeLed = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.012, 0.08), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
+      domeLed.position.set(0, refSeatY + 0.74, refSeatZ - 0.56);
+      const rearBulk = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.98, 0.05), lowerMat);
+      rearBulk.position.set(0, refSeatY + 0.22, refSeatZ - 2.30);
+      group.add(cabinFloor, cabinCarpet, vanRoofLiner, domeLed, rearBulk);
+      for (const sx of [-1, 1]) {
+        const sideWaist = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 2.75), lowerMat);
+        sideWaist.position.set(sx * 0.74, refSeatY - 0.02, refSeatZ - 0.96);
+        const sideSill = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 2.75), cowlMat);
+        sideSill.position.set(sx * 0.73, refSeatY + 0.19, refSeatZ - 0.96);
+        group.add(sideWaist, sideSill);
+        for (const pz of [refSeatZ - 0.40, refSeatZ - 1.32, refSeatZ - 2.22]) {
+          const pillarPost = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.56, 0.09), headMat);
+          pillarPost.position.set(sx * 0.73, refSeatY + 0.48, pz);
+          group.add(pillarPost);
         }
       }
     }
 
+    const seatList = [
+      { x: driverX, cy: refSeatY + 0.02, cz: refSeatZ + 0.06, by: refSeatY + 0.30, bz: refSeatZ - 0.16, cw: 0.42, bh: 0.48 },
+      { x: -driverX * 0.78, cy: refSeatY + 0.02, cz: refSeatZ + 0.06, by: refSeatY + 0.30, bz: refSeatZ - 0.16, cw: 0.56, bh: 0.48 },
+      { x: 0.42, cy: refSeatY + 0.03, cz: refSeatZ - 0.88, by: refSeatY + 0.31, bz: refSeatZ - 1.10, cw: 0.44, bh: 0.50 },
+      { x: -0.42, cy: refSeatY + 0.03, cz: refSeatZ - 0.88, by: refSeatY + 0.31, bz: refSeatZ - 1.10, cw: 0.44, bh: 0.50 },
+      { x: 0.42, cy: refSeatY + 0.03, cz: refSeatZ - 1.72, by: refSeatY + 0.31, bz: refSeatZ - 1.94, cw: 0.44, bh: 0.48 },
+      { x: -0.42, cy: refSeatY + 0.03, cz: refSeatZ - 1.72, by: refSeatY + 0.31, bz: refSeatZ - 1.94, cw: 0.44, bh: 0.48 },
+    ];
+    buildSeatAndBolsterPads(group, seatList, profile, false);
+
+    // Front center storage console box + cupholder rings for HiAce & TownAce
+    const vanCon = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.56), lowerMat);
+    vanCon.position.set(0, refSeatY - 0.08, refSeatZ - 0.04);
+    const vanLid = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.036, 0.30), leatherDarkMat);
+    vanLid.position.set(0, refSeatY + 0.052, refSeatZ - 0.16);
+    group.add(vanCon, vanLid);
+    for (const chz of [refSeatZ + 0.10, refSeatZ + 0.19]) {
+      const cup = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.0045, 8, 16), dialRingMat);
+      cup.rotation.x = Math.PI * 0.5;
+      cup.position.set(0, refSeatY + 0.044, chz);
+      group.add(cup);
+    }
+
     // Overhead Rearview Mirror & Recessed Sun Visors for Hollow Cabins
-    // (Skip synthetic A/B pillar boxes because Prius/HiAce/TownAce GLBs already have exterior pillars — boxes poked through sloped glass)
-    const overheadZ = isPrius ? (dashZ - 0.36) : (dashZ - 0.42);
+    const overheadZ = dashZ - 0.42;
     const roofProbeC = probeRay(0, refSeatY + 0.30, overheadZ - 0.04, 0, 1, 0, 0.04, 1.3);
     const roofProbeS = probeRay(0.26, refSeatY + 0.30, overheadZ - 0.06, 0, 1, 0, 0.04, 1.3);
     const minRoofProbe = (roofProbeC && roofProbeS) ? Math.min(roofProbeC.y, roofProbeS.y) : (roofProbeC?.y ?? roofProbeS?.y ?? null);
-    const roofY = minRoofProbe != null ? Math.min(minRoofProbe, refSeatY + 0.66) : (refSeatY + 0.62);
+    const roofY = minRoofProbe != null ? Math.min(minRoofProbe, refSeatY + 0.72) : (refSeatY + 0.68);
     addCabinOverheadHeader(group, {
       roofY,
       mirZ: overheadZ,
@@ -2493,20 +2599,21 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
   }
 
   if (sp.floorMats) {
-    const flHit = probeRay(driverX, sp.trimPos[1] - 0.15, sp.swZ + 0.04, 0, -1, 0, 0.05, 0.95);
-    const flY = flHit ? flHit.y + 0.012 : (sp.trimPos[1] - 0.52);
+    const flHit = probeRay(driverX, sp.trimPos[1] - 0.18, sp.swZ - 0.14, 0, -1, 0, 0.05, 0.95);
+    const maxFloorY = sp.trimPos[1] - 0.38;
+    const flY = flHit ? Math.min(flHit.y + 0.010, maxFloorY) : (sp.trimPos[1] - 0.52);
     const matTex = getCarpetWeaveTexture('#161920');
     const cMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: matTex.map, normalMap: matTex.normalMap, roughness: 0.88 });
     for (const mx of [driverX, -driverX]) {
-      const floorMat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.010, 0.46), cMat);
-      floorMat.position.set(mx, flY, sp.swZ - 0.02);
+      const floorMat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.010, 0.44), cMat);
+      floorMat.position.set(mx, flY, sp.swZ - 0.04);
       group.add(floorMat);
     }
     const brakePedal = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.048, 0.012), dialRingMat);
-    brakePedal.position.set(driverX + 0.035, flY + 0.10, sp.swZ + 0.14);
+    brakePedal.position.set(driverX + 0.035, flY + 0.10, sp.swZ + 0.13);
     brakePedal.rotation.x = -0.35;
     const gasPedal = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.092, 0.012), dialRingMat);
-    gasPedal.position.set(driverX - 0.075, flY + 0.09, sp.swZ + 0.15);
+    gasPedal.position.set(driverX - 0.075, flY + 0.09, sp.swZ + 0.14);
     gasPedal.rotation.x = -0.35;
     group.add(brakePedal, gasPedal);
   }
@@ -2543,11 +2650,26 @@ export function createBuiltinCabinUpgrade(config, driverX = 0.40, rayCtx = null)
   return {
     group,
     update(state) {
-      if (!state?.driving) return;
-      const now = performance.now();
-      if (now - lastDraw > 85) {
-        lastDraw = now;
-        cluster.draw(Math.abs(state.speed || 0) * 3.6, state.rpm || 920, state.gear || 'N', state.steerAngle || 0);
+      if (!state?.driving && !state?.aiDriving) return;
+      const spdKmh = Math.abs(state.speed || 0) * 3.6;
+      const rpmVal = state.rpm || 880;
+      if (liveNeedles.length) {
+        for (let i = 0; i < liveNeedles.length; i++) {
+          const ln = liveNeedles[i];
+          const frac = ln.type === 'rpm'
+            ? THREE.MathUtils.clamp(rpmVal / ln.maxVal, 0, 1)
+            : THREE.MathUtils.clamp(spdKmh / ln.maxVal, 0, 1);
+          const targetAngle = -2.25 + frac * 4.50;
+          ln.curAngle = THREE.MathUtils.lerp(ln.curAngle, targetAngle, 0.24);
+          ln.pivot.rotation.z = ln.curAngle;
+        }
+      }
+      if (cluster) {
+        const now = performance.now();
+        if (now - lastDraw > 85) {
+          lastDraw = now;
+          cluster.draw(spdKmh, rpmVal, state.gear || 'N', state.steerAngle || 0);
+        }
       }
     },
   };
@@ -2756,6 +2878,7 @@ export function createBusCoachInterior(config, rayCtx = null) {
     new THREE.PlaneGeometry(0.50, 0.19),
     new THREE.MeshBasicMaterial({ map: clusterTex }),
   );
+  clusterScreen.userData.skipMerge = true;
   clusterScreen.position.set(-0.66, 1.54, 4.92);
   clusterScreen.rotation.y = Math.PI;
   clusterScreen.rotation.x = -0.18;
@@ -2887,11 +3010,8 @@ export function createBusCoachInterior(config, rayCtx = null) {
   }
 
   group.updateMatrixWorld(true);
-  for (const part of keepLiveParts) {
-    if (part && part.parent && part.parent !== group) {
-      group.attach(part);
-    }
-  }
+  group.attach(ledFace);
+  group.attach(tvFace);
 
   group.traverse((ch) => {
     if (ch.isMesh) {
@@ -3325,13 +3445,11 @@ export function createInteriorCockpitRig(config, initialPaintHex = '#14171c') {
   const cockpitWheelCenter = new THREE.Object3D();
   const cockpitGripL = new THREE.Object3D();
   const cockpitGripR = new THREE.Object3D();
-  const wLWorld = group.localToWorld(swCenter.clone().add(new THREE.Vector3(swRadius * 0.94, 0.018, -0.014)));
-  const wRWorld = group.localToWorld(swCenter.clone().add(new THREE.Vector3(-swRadius * 0.94, 0.018, -0.014)));
-  const wCWorld = group.localToWorld(swCenter.clone());
   steeringWheel.add(cockpitWheelCenter, cockpitGripL, cockpitGripR);
-  cockpitWheelCenter.position.copy(steeringWheel.worldToLocal(wCWorld));
-  cockpitGripL.position.copy(steeringWheel.worldToLocal(wLWorld));
-  cockpitGripR.position.copy(steeringWheel.worldToLocal(wRWorld));
+  cockpitWheelCenter.position.set(0, 0, 0);
+  const gA = 0.14;
+  cockpitGripL.position.set(swRadius * Math.cos(gA), swRadius * Math.sin(gA), 0);
+  cockpitGripR.position.set(-swRadius * Math.cos(gA), swRadius * Math.sin(gA), 0);
 
   let lastGaugeDraw = 0;
 

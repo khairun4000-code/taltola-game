@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
-import { attachDerivedPBRMaps } from './aaa-shaders.js';
+import {
+  attachDerivedPBRMaps,
+  applyAsphaltMicroDetailShader,
+  applyRealisticTerrainShader,
+  createPhotorealEarthTexture,
+} from './aaa-shaders.js';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { buildHotelRoyalWorld } from './hotel-royal-world.js';
 import { buildHotelCastleSalamWorld } from './hotel-castle-salam.js';
@@ -1215,6 +1220,7 @@ function createRoyalBank(m) {
     normalScale: 0.22,
     size: 512,
   });
+  applyAsphaltMicroDetailShader(royalAsphaltMat, { mode: 'asphalt', bumpAmp: 0.09, cacheTag: 'royal_asphalt' });
 
   // Authentic Weathered Concrete Curb Blocks (0.85m block scale, zero barcode pinstripes!)
   const blackYellowCurbTex = makeCurbStripeTexture('#232529', '#d49b24');
@@ -1325,10 +1331,25 @@ function createRoyalBank(m) {
     normalScale: 0.68,
     uvScale: 1.55,
   });
+  applyAsphaltMicroDetailShader(footpathMat, { mode: 'paver', bumpAmp: 0.08, cacheTag: 'royal_paver' });
 
-  const urbanGroundTex = makeUrbanGroundTexture(619);
-  const urbanGroundMat = new THREE.MeshStandardMaterial({ map: urbanGroundTex, roughness: 0.90, metalness: 0.02 });
-  attachDerivedPBRMaps(urbanGroundMat, urbanGroundTex, { strength: 1.8, roughBase: 0.90, normalScale: 0.50 });
+  // Authentic Khulna alluvial soil / berm earth ground pad (replaces flat monotone grey sheet!)
+  const urbanGroundTex = createPhotorealEarthTexture('land_soil', 16);
+  const urbanGroundMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: urbanGroundTex,
+    roughness: 0.92,
+    metalness: 0.01,
+    envMapIntensity: 0.18,
+  });
+  urbanGroundMat.userData.uvScale = 14.0;
+  attachDerivedPBRMaps(urbanGroundMat, urbanGroundTex, { strength: 2.0, roughBase: 0.92, normalScale: 0.56 });
+  applyRealisticTerrainShader(urbanGroundMat, {
+    mode: 'land',
+    bumpAmp: 0.24,
+    macroStrength: 0.26,
+    cacheTag: 'royal_earth_ground',
+  });
 
   // Real photographic weathered Khulna concrete & monsoon-patinated stucco
   const photoConcreteMat = loadRoyalPhotoMat('assets/royal_more/textures/khulna_concrete.webp', {
@@ -2091,7 +2112,7 @@ function createPhysicsRegistry() {
       const dz = pos.z - s.cz;
       const lx = dx * s.cos - dz * s.sin;
       const lz = dx * s.sin + dz * s.cos;
-      if (Math.abs(lx) <= s.hx + 0.12 && Math.abs(lz) <= s.hz + 0.12) {
+      if (Math.abs(lx) <= s.hx + 0.02 && Math.abs(lz) <= s.hz + 0.02) {
         if (s.topY > bestY) bestY = s.topY;
       }
     }
@@ -2173,7 +2194,7 @@ function addSignBox(dynamicG, bank, opts, pos, rotY, w, h) {
     side: THREE.DoubleSide,
   });
   attachDerivedPBRMaps(mat, tex, { strength: 1.6, roughBase: opts.flex ? 0.48 : 0.36, normalScale: 0.42 });
-  bank.emissiveList.push({ mat, day: 0.08, night: 1.38 });
+  bank.emissiveList.push({ mat, day: 0.08, night: 0.96 });
 
   const grp = new THREE.Group();
   grp.position.set(pos[0], pos[1], pos[2]);
@@ -2498,7 +2519,14 @@ function addSidewalkAlongPolyline(staticG, bank, phys, pts, roadHalfW, sideSign,
       castShadow: false,
       uvScale: 1.5,
     });
-    phys.addWalkableSlab(sx, sz, walkWidth + 0.35, segLen + 0.7, yaw, walkH);
+    phys.addWalkableSlab(
+      sx - perpX * sideSign * 0.05,
+      sz - perpZ * sideSign * 0.05,
+      walkWidth + 0.10,
+      segLen + 0.24,
+      yaw,
+      walkH,
+    );
 
     addRotBox(
       staticG,
@@ -2614,8 +2642,8 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys, tripoFol
   const CX = ROYAL_MORE_CENTER.x;
   const CZ = ROYAL_MORE_CENTER.z;
 
-  // Sub-roadbed urban lot concrete pad (placed cleanly at y = -0.022 so dark PBR asphalt sits proudly above it!)
-  box(staticG, [236, 0.024, 216], [-736, -0.022, -296], bank.urbanGround, { castShadow: false });
+  // Sub-roadbed authentic Khulna alluvial earth & soil shoulder pad (y = -0.024 so dark PBR asphalt & brick sidewalks sit cleanly above!)
+  box(staticG, [242, 0.028, 224], [-736, -0.024, -296], bank.urbanGround, { castShadow: false, uvScale: 14.0 });
 
   // Seamless Continuous Dark Bitumen Pitch Roundabout & Throat Plaza Deck (world-planar UVs, zero box seams!)
   const PITCH_UV_SCALE = 6.4;
@@ -2681,11 +2709,19 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys, tripoFol
     }
   }
 
-  // Seamless Western KDA Avenue Throat Pitch Apron bridging Roundabout -> Tiger Median -> Hotel Royal (covers full gate throat!)
+  // Seamless Western KDA Avenue Throat Pitch Apron bridging Roundabout -> Tiger Median -> Hotel Royal
   addFlatPitchApron(staticG, [45.0, 29.5], [-743.5, 0.0217, -287.2], bank.asphalt, -0.16, PITCH_UV_SCALE);
 
+  // Seamless Castle Salam Forecourt -> Roundabout -> KDA South Pitch Apron (eliminates bare gap in front of Castle Salam & shop row!)
+  addFlatPitchApron(staticG, [44.0, 26.0], [-704.5, 0.0216, -277.5], bank.asphalt, -0.18, PITCH_UV_SCALE);
+  // SE Khan Jahan Ali Approach Throat Pitch Apron (Castle Salam East -> Zamzam -> Satkhira Dairy -> Roundabout)
+  addFlatPitchApron(staticG, [34.0, 22.0], [-680.5, 0.0215, -269.0], bank.asphalt, -0.56, PITCH_UV_SCALE);
+  // NE Roundabout / Hotel Royal East / KMP Traffic Box / TVS / JOBAIR'S Throat Pitch Apron (eliminates bare gray strip beside green building!)
+  addFlatPitchApron(staticG, [36.0, 28.0], [-709.5, 0.0214, -303.5], bank.asphalt, -0.50, PITCH_UV_SCALE);
+  addFlatPitchApron(staticG, [26.0, 22.0], [-725.5, 0.0213, -307.0], bank.asphalt, -0.42, PITCH_UV_SCALE);
+
   // Curbside Bus Counter Lay-By Pitch Apron along KDA South
-  addFlatPitchApron(staticG, [47.5, 5.4], [-797.5, 0.0216, -270.2], bank.asphalt, -0.11, PITCH_UV_SCALE);
+  addFlatPitchApron(staticG, [47.5, 5.4], [-797.5, 0.0212, -270.2], bank.asphalt, -0.11, PITCH_UV_SCALE);
 
   // Outer Roundabout Walkable Raised Footpath Collar segments (black-and-yellow curb)
   const cornerArcs = [
@@ -2722,21 +2758,21 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys, tripoFol
   }
 
   // Exact OSM Intersecting Pitch Road Polylines (pure flat world-UV pitch ribbons, zero clutter lines!)
-  const seKhanJahan = [[-626, -237], [-644, -248], [-670, -264], [-686, -276], [-711, -290]];
+  const seKhanJahan = [[-618, -232], [-626, -237], [-644, -248], [-670, -264], [-686, -276], [-711, -290]];
   const nwKhanJahan = [[-716, -296], [-727.9, -317.9], [-742.2, -337.3], [-756.6, -353.9], [-786.0, -396.0]];
   const kdaSouthLane = [[-715, -285.3], [-735.8, -277.2], [-766.8, -273.0], [-801.0, -274.8], [-844.0, -285.5]];
   const kdaNorthLane = [[-721, -296.5], [-742.8, -289.1], [-770.4, -283.7], [-802.5, -284.5], [-844.0, -293.0]];
   const slipSEtoKDA = [[-686.8, -275.6], [-735.8, -277.2]];
   const slipKDAtoNW = [[-742.8, -289.1], [-735.2, -299.2], [-727.9, -317.9]];
-  const localStreetENE = [[-704.0, -299.0], [-678.0, -318.0], [-640.0, -325.0]];
+  const localStreetENE = [[-704.0, -299.0], [-678.0, -318.0], [-640.0, -325.0], [-614.0, -330.0]];
 
-  addRoadRibbon(staticG, seKhanJahan, 14.2, 0.0214, bank.asphalt, PITCH_UV_SCALE);
-  addRoadRibbon(staticG, nwKhanJahan, 12.4, 0.0213, bank.asphalt, PITCH_UV_SCALE);
-  addRoadRibbon(staticG, kdaSouthLane, 9.4, 0.0212, bank.asphalt, PITCH_UV_SCALE);
-  addRoadRibbon(staticG, kdaNorthLane, 9.2, 0.0211, bank.asphalt, PITCH_UV_SCALE);
-  addRoadRibbon(staticG, slipSEtoKDA, 8.2, 0.0210, bank.asphalt, PITCH_UV_SCALE);
-  addRoadRibbon(staticG, slipKDAtoNW, 7.8, 0.0209, bank.asphalt, PITCH_UV_SCALE);
-  addRoadRibbon(staticG, localStreetENE, 6.8, 0.0208, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, seKhanJahan, 14.6, 0.0214, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, nwKhanJahan, 12.6, 0.0213, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, kdaSouthLane, 9.6, 0.0212, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, kdaNorthLane, 9.4, 0.0211, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, slipSEtoKDA, 8.6, 0.0210, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, slipKDAtoNW, 8.2, 0.0209, bank.asphalt, PITCH_UV_SCALE);
+  addRoadRibbon(staticG, localStreetENE, 8.2, 0.0208, bank.asphalt, PITCH_UV_SCALE);
 
   // Helper: authentic Khulna alternating painted concrete curb stones + organic soil-planted grass/shrubs (ZERO solid green boxes!)
   const addNaturalPlantedMedianSegment = (x0, z0, x1, z1, width = 1.50, addLamp = true) => {
@@ -2832,20 +2868,24 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys, tripoFol
   // Authentic Splitter Median Island between KDA North & NW Slip Lane in front of Hotel Royal (ZERO green boxes!)
   addNaturalPlantedMedianSegment(-734.1, -301.3, -737.5, -295.9, 1.48, false);
 
-  // Walkable Raised Footpaths (0.16m) with Black-and-Yellow Curbs along all approaches
-  const seWalkPts = [[-628, -238], [-644, -248], [-670, -264], [-686, -276], [-699, -283.5]];
-  addSidewalkAlongPolyline(staticG, bank, phys, seWalkPts, 7.0, 1, { walkWidth: 1.95, curbMat: bank.curbBlackYellow });
-  addSidewalkAlongPolyline(staticG, bank, phys, seWalkPts, 7.0, -1, { walkWidth: 1.95, curbMat: bank.curbBlackYellow });
+  // Walkable Raised Footpaths (0.16m..0.25m) with Black-and-Yellow Curbs seamlessly connecting approaches & storefronts
+  const seWalkPts = [[-618, -232], [-628, -238], [-644, -248], [-670, -264], [-686, -276]];
+  addSidewalkAlongPolyline(staticG, bank, phys, seWalkPts, 7.2, 1, { walkWidth: 2.15, curbMat: bank.curbBlackYellow });
+  addSidewalkAlongPolyline(staticG, bank, phys, seWalkPts, 7.2, -1, { walkWidth: 2.15, curbMat: bank.curbBlackYellow });
+
+  const eneWalkPts = [[-681, -315.5], [-678, -318], [-640, -325], [-614, -330]];
+  addSidewalkAlongPolyline(staticG, bank, phys, eneWalkPts, 4.1, 1, { walkWidth: 1.85, curbMat: bank.curbBlackYellow });
+  addSidewalkAlongPolyline(staticG, bank, phys, eneWalkPts, 4.1, -1, { walkWidth: 1.85, curbMat: bank.curbBlackYellow });
 
   const nwWalkPts = [[-726.5, -315.5], [-742.2, -337.3], [-756.6, -353.9], [-784.0, -393.0]];
-  addSidewalkAlongPolyline(staticG, bank, phys, nwWalkPts, 6.1, 1, { walkWidth: 1.85, curbMat: bank.curbBlackYellow });
-  addSidewalkAlongPolyline(staticG, bank, phys, nwWalkPts, 6.1, -1, { walkWidth: 1.85, curbMat: bank.curbBlackYellow });
+  addSidewalkAlongPolyline(staticG, bank, phys, nwWalkPts, 6.2, 1, { walkWidth: 2.05, curbMat: bank.curbBlackYellow });
+  addSidewalkAlongPolyline(staticG, bank, phys, nwWalkPts, 6.2, -1, { walkWidth: 2.05, curbMat: bank.curbBlackYellow });
 
-  const kdaSouthWalkPts = [[-715.5, -273.8], [-735.8, -277.2], [-766.8, -273.0], [-801.0, -274.8], [-842.0, -285.0]];
-  addSidewalkAlongPolyline(staticG, bank, phys, kdaSouthWalkPts, 4.6, 1, { walkWidth: 2.35, curbMat: bank.curbBlackWhite });
+  const kdaSouthWalkPts = [[-736.5, -276.8], [-766.8, -273.0], [-801.0, -274.8], [-842.0, -285.0]];
+  addSidewalkAlongPolyline(staticG, bank, phys, kdaSouthWalkPts, 4.7, 1, { walkWidth: 2.35, curbMat: bank.curbBlackWhite });
 
   const kdaNorthWalkPts = [[-758.5, -285.8], [-774.0, -283.7], [-802.5, -284.5], [-842.0, -292.5]];
-  addSidewalkAlongPolyline(staticG, bank, phys, kdaNorthWalkPts, 4.5, -1, { walkWidth: 2.35, curbMat: bank.curbBlackYellow });
+  addSidewalkAlongPolyline(staticG, bank, phys, kdaNorthWalkPts, 4.6, -1, { walkWidth: 2.35, curbMat: bank.curbBlackYellow });
 
   // Authentic sun-faded white dashed lane markings along main carriageways (1:1 step_127_shot_1 & step_221_shot_2!)
   const fadedDashMat = new THREE.MeshBasicMaterial({
@@ -4787,8 +4827,8 @@ function buildSatkhiraJadobGhoshDairy(staticG, dynamicG, bank, phys) {
   dynamicG.add(dg);
 
   const frontZ = D * 0.5;
-  box(g, [W + 0.8, 0.16, D + 1.8], [0, 0.08, 0.55], bank.footpath, { castShadow: false, uvScale: 2.4 });
-  phys.addWalkableSlab(cx, cz, W + 0.8, D + 1.8, rotY, 0.16);
+  box(g, [W + 3.4, 0.16, D + 4.8], [0, 0.08, 1.45], bank.footpath, { castShadow: false, uvScale: 2.4 });
+  phys.addWalkableSlab(cx, cz, W + 3.4, D + 4.8, rotY, 0.16);
 
   // Weathered older 2-story Khulna masonry building with ground-floor shell recessed behind zBack!
   box(g, [W, 3.85, D - 1.60], [0, 1.925, -0.80], bank.concrete, { uvScale: 2.8 });
@@ -5203,8 +5243,8 @@ function buildRoyalCornerBuilding(staticG, dynamicG, bank, phys, cfg) {
   dynamicG.add(dg);
 
   const frontZ = d * 0.5;
-  box(g, [w + 0.6, 0.16, d + 1.6], [0, 0.08, 0.5], bank.footpath, { castShadow: false, uvScale: 2.4 });
-  phys.addWalkableSlab(cx, cz, w + 0.6, d + 1.6, rotY, 0.16);
+  box(g, [w + 3.2, 0.16, d + 4.4], [0, 0.08, 1.4], bank.footpath, { castShadow: false, uvScale: 2.4 });
+  phys.addWalkableSlab(cx, cz, w + 3.2, d + 4.4, rotY, 0.16);
   box(g, [w + 0.14, 0.22, d - 1.45], [0, 0.11, -0.725], bank.darkConcrete);
 
   // Ground-floor structural shell recessed behind zBack (frontZ - 1.55) so 1.35m shop interiors are 100% unobstructed!
@@ -6245,6 +6285,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
   for (let i = 0; i < fountainJets.length; i++) {
     jetsG.attach(fountainJets[i].mesh);
   }
+  tripoFoliage.setGroundResolver((x, z) => phys.getGroundHeight({ x, y: 1.68, z }));
   tripoFoliage.build();
   try {
     mergeStaticMeshes(dynamicG);
@@ -6317,8 +6358,8 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
     highMastNightLight.visible = active;
     chingriNightLight.visible = active;
     if (active) {
-      highMastNightLight.intensity = currentNightFactor * 3.2;
-      chingriNightLight.intensity = currentNightFactor * 2.1;
+      highMastNightLight.intensity = currentNightFactor * 2.25;
+      chingriNightLight.intensity = currentNightFactor * 1.65;
     }
   }
 
@@ -6362,7 +6403,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
       const isLow = q === 'low';
       const isMed = q === 'medium';
       const isUltra = q === 'ultra';
-      const dist = isLow ? 235 : (isMed ? 275 : (isUltra ? 335 : 295));
+      const dist = isLow ? 235 : (isMed ? 280 : (isUltra ? 350 : 300));
       maxDistSq = dist * dist;
       const castShad = !isLow && !softwareFast;
       const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;

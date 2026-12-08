@@ -265,7 +265,6 @@ export function createSpecialAbilitySystem({ scene, onToast }) {
 
   function onCombatHit(pos) {
     if (!active || charId !== 'kurta_blue') return;
-    playAbilitySound('huzza_slam');
     shakeTimer = Math.max(shakeTimer, 0.20);
     shakeIntensity = Math.max(shakeIntensity, 0.048);
     spawnRing(pos, { color: 0xff9e2c, maxScale: 6.5, maxAge: 0.48 });

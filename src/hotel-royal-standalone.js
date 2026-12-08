@@ -1123,8 +1123,8 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
 
   const podiumConcMat = new THREE.MeshStandardMaterial({
     map: concreteTex,
-    emissive: 0xcabfa8,
-    emissiveIntensity: 0.06,
+    emissive: 0x000000,
+    emissiveIntensity: 0.0,
     roughness: 0.68,
     metalness: 0.04,
   });
@@ -1231,9 +1231,9 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
       transparent: true,
       opacity: 0.84,
     }),
-    ledWarm: new THREE.MeshStandardMaterial({ color: 0xfff7dc, emissive: 0xffd782, emissiveIntensity: 1.85, roughness: 0.2 }),
-    ledWhite: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf8fafc, emissiveIntensity: 1.65, roughness: 0.2 }),
-    beaconRed: new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff2a1f, emissiveIntensity: 2.2, roughness: 0.2 }),
+    ledWarm: new THREE.MeshStandardMaterial({ color: 0xfff7dc, emissive: 0xffd782, emissiveIntensity: 1.18, roughness: 0.2 }),
+    ledWhite: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf8fafc, emissiveIntensity: 1.02, roughness: 0.2 }),
+    beaconRed: new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff2a1f, emissiveIntensity: 1.45, roughness: 0.2 }),
     reliefWall: reliefWallMat,
     stoneWall: stoneMat,
     mosaic: mosaicMat,
@@ -1407,8 +1407,8 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
     // Organic photographic weathered off-white limewashed concrete border wall (ZERO uniform vertical pinstripes!)
     const borderWallMat = new THREE.MeshStandardMaterial({
       color: 0xe6e4dd,
-      emissive: 0xd8d5cc,
-      emissiveIntensity: 0.09,
+      emissive: 0x000000,
+      emissiveIntensity: 0.0,
       roughness: 0.78,
       metalness: 0.02,
     });
@@ -1421,8 +1421,8 @@ export function buildHotelRoyalStandalone3D({ inWorld = false } = {}) {
     });
     const borderCopingMat = new THREE.MeshStandardMaterial({
       color: 0xf4f3ee,
-      emissive: 0xe2e0d8,
-      emissiveIntensity: 0.09,
+      emissive: 0x000000,
+      emissiveIntensity: 0.0,
       roughness: 0.62,
     });
     const rampConcMat = new THREE.MeshStandardMaterial({ color: 0xb4b2aa, roughness: 0.86, metalness: 0.02 });

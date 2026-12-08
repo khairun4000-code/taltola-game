@@ -134,10 +134,14 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
         if (mat.emissive && (mat.emissiveIntensity > 0.05 || mat.emissiveMap)) {
           const base = mat.emissiveIntensity || 0.35;
           const isSign = Boolean(mat.emissiveMap);
+          // Subtle architectural concrete/wall emissives (base < 0.25 without emissiveMap) must never become bright HDR bloom walls at night
+          const isSubtleWall = !isSign && base < 0.25;
           emissiveEntries.push({
             mat,
-            day: isSign ? Math.min(base, 0.36) : Math.min(base, 0.90),
-            night: isSign ? Math.max(base * 2.3, 1.62) : Math.max(base * 1.55, 2.35),
+            day: isSign ? Math.min(base, 0.34) : (isSubtleWall ? Math.min(base, 0.03) : Math.min(base, 0.55)),
+            night: isSign
+              ? Math.min(1.14, Math.max(base * 1.45, 0.92))
+              : (isSubtleWall ? Math.min(0.06, base * 0.75) : Math.min(1.12, Math.max(base * 0.72, 0.96))),
           });
         }
       }
@@ -243,8 +247,8 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
     const isMed = q === 'medium';
     const isUltra = q === 'ultra';
 
-    state.podiumIntDistSq = isLow ? (46 * 46) : (isMed ? (68 * 68) : (isUltra ? (98 * 98) : (84 * 84)));
-    state.towerIntDistSq = isLow ? (34 * 34) : (isMed ? (48 * 48) : (isUltra ? (68 * 68) : (56 * 56)));
+    state.podiumIntDistSq = isLow ? (52 * 52) : (isMed ? (74 * 74) : (isUltra ? (125 * 125) : (95 * 95)));
+    state.towerIntDistSq = isLow ? (38 * 38) : (isMed ? (52 * 52) : (isUltra ? (85 * 85) : (64 * 64)));
 
     const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
     const targetAniso = softwareFast

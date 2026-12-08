@@ -498,8 +498,8 @@ export function buildKhulnaUniversityDistrict(parent, m = {}, botanicalFoliage =
   }
 
   function addShadeTree(x, z, kind = 'green', scale = 1.0) {
-    if (botanicalFoliage && kind === 'green') {
-      botanicalFoliage.addShadeTree(x, 0, z, 7.8 * scale, Math.abs(Math.round(x * 5 + z * 7)), { withBushes: true });
+    if (botanicalFoliage) {
+      botanicalFoliage.addShadeTree(x, 0, z, 7.8 * scale, Math.abs(Math.round(x * 5 + z * 7)) + (kind === 'krishnachura' ? 19 : 0), { withBushes: true });
       return;
     }
     const h = 5.4 * scale;

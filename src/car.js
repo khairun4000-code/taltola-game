@@ -1282,6 +1282,8 @@ export const CAR_FLEET_CONFIGS = [
     tailMats: [],
     headlightMats: [],
     wheelNameRegex: /hiace_wheel/i,
+    hasBuiltInSteeringWheel: true,
+    driverSideX: 0.36,
     gearCount: 5,
     maxSpeed: 41.7,
     boostMaxSpeed: 44.5,
@@ -2439,29 +2441,30 @@ function applyGradedAutomotiveColor(targetColor, hex, finish = 'gloss', keepRawW
   let { h, s, l } = _paintGradeHsl;
   const isNeutralTone = chroma < 0.12;
   if (finish === 'chrome') {
-    s = isNeutralTone ? Math.min(0.08, s * 0.25) : Math.min(0.42, s * 0.40);
-    l = l < 0.22 ? Math.max(0.24, l * 1.45) : THREE.MathUtils.clamp(l, 0.45, 0.86);
+    s = isNeutralTone ? Math.min(0.06, s * 0.25) : Math.min(0.40, s * 0.40);
+    l = l < 0.22 ? Math.max(0.28, l * 1.45) : THREE.MathUtils.clamp(l, 0.50, 0.88);
   } else if (finish === 'matte' || finish === 'satin') {
     if (isNeutralTone) {
-      if (l > 0.78) s = Math.min(s, 0.14);
+      if (l > 0.78) s = Math.min(s, 0.12);
       l = l > 0.72
-        ? THREE.MathUtils.clamp(l * 0.82, 0.04, 0.76)
-        : THREE.MathUtils.clamp(l * 0.88, 0.04, 0.62);
+        ? THREE.MathUtils.clamp(l * 0.90, 0.04, 0.82)
+        : THREE.MathUtils.clamp(l * 0.92, 0.04, 0.68);
     } else {
-      s = Math.min(0.86, s * 0.88);
-      l = THREE.MathUtils.clamp(l * 0.78, 0.045, 0.54);
+      s = Math.min(0.82, s * 0.86);
+      l = THREE.MathUtils.clamp(l * 0.88, 0.05, 0.60);
     }
   } else {
     const isMetal = finish === 'metallic' || finish === 'pearl';
     if (isNeutralTone) {
-      if (l > 0.78) s = Math.min(s, 0.14);
-      l = l > 0.74
-        ? THREE.MathUtils.clamp(l * 0.93, 0.03, 0.87)
-        : THREE.MathUtils.clamp(l * 0.90, 0.032, 0.68);
+      if (l > 0.78) s = Math.min(s, 0.10);
+      l = l > 0.72
+        ? THREE.MathUtils.clamp(l * 0.96, 0.04, 0.90)
+        : THREE.MathUtils.clamp(l * 0.95, 0.04, 0.72);
     } else {
-      s = Math.min(0.94, s * 1.05);
-      const scale = isMetal ? 0.76 : 0.72;
-      l = l < 0.22 ? Math.max(0.034, l * 0.86) : THREE.MathUtils.clamp(l * scale, 0.045, isMetal ? 0.58 : 0.55);
+      // Preserve authentic OEM color luminance & rich balanced saturation (no 0.72x crush or toy neon oversaturation)
+      s = Math.min(0.86, s * 0.96);
+      const scale = isMetal ? 0.94 : 0.92;
+      l = l < 0.18 ? Math.max(0.042, l * 0.94) : THREE.MathUtils.clamp(l * scale, 0.05, isMetal ? 0.64 : 0.62);
     }
   }
   targetColor.setHSL(h, s, l, THREE.SRGBColorSpace);
@@ -2485,20 +2488,20 @@ function createBodyMaterial(source, colorHex) {
     transparent: source.transparent,
     opacity: source.opacity,
     alphaTest: source.alphaTest,
-    metalness: source.metalnessMap ? 1.0 : 0.20,
-    roughness: source.roughnessMap ? 1.0 : 0.12,
+    metalness: source.metalnessMap ? 1.0 : 0.16,
+    roughness: source.roughnessMap ? 1.0 : 0.24,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.032,
-    ior: 1.54,
-    reflectivity: 1.0,
-    envMapIntensity: 1.50,
+    clearcoatRoughness: 0.045,
+    ior: 1.50,
+    reflectivity: 0.92,
+    envMapIntensity: 1.25,
   });
   mat.userData.origMap = mat.map || null;
   mat.userData.origNormalMap = mat.normalMap || null;
   mat.userData.origNormalScale = mat.normalScale ? mat.normalScale.clone() : new THREE.Vector2(1, 1);
   mat.userData.origRoughMap = mat.roughnessMap || null;
   mat.userData.origMetalMap = mat.metalnessMap || null;
-  mat.userData.envMapScale = 0.78;
+  mat.userData.envMapScale = 0.82;
   mat.userData.clearcoatCap = 1.0;
   if (mat.map) mat.map.anisotropy = 8;
   if (mat.normalMap) mat.normalMap.anisotropy = 8;
@@ -2506,16 +2509,18 @@ function createBodyMaterial(source, colorHex) {
 }
 
 function createWheelMaterial(source, colorHex = '#d8ebff') {
-  return new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     name: source.name,
     color: new THREE.Color(colorHex),
     map: source.map || null,
     normalMap: source.normalMap || null,
     side: THREE.FrontSide,
-    metalness: 0.88,
-    roughness: 0.15,
-    envMapIntensity: 1.55,
+    metalness: 0.86,
+    roughness: 0.20,
+    envMapIntensity: 1.25,
   });
+  mat.userData.envMapScale = 0.94;
+  return mat;
 }
 
 function ensureIndexedForBatch(geom) {
@@ -4128,12 +4133,19 @@ export function createDrivableCar(scene, manager, config) {
     suspHeave: 0,
     suspHeaveVel: 0,
     lastGroundY: config.spawnPos ? config.spawnPos[1] : 0.001,
+    wheelTargetY: [0, 0, 0, 0],
+    prevWheelRawY: [0, 0, 0, 0],
+    wheelBumpOffset: [0, 0, 0, 0],
+    wheelBumpVel: [0, 0, 0, 0],
+    _wheelTerrainInit: false,
+    curbAudioCooldown: 0,
     frontSuspOffset: 0,
     frontSuspVel: 0,
     rearSuspOffset: 0,
     rearSuspVel: 0,
     riderSag: 0,
     roadTravelDist: 0,
+    _groundSettled: false,
     paintIndex: 0,
     paintName: paintPresets[0].name,
     isRickshaw: Boolean(config.isRickshaw),
@@ -4385,32 +4397,32 @@ export function createDrivableCar(scene, manager, config) {
   if (!config.isRickshaw && !config.isBike) {
     const baseCarId = String(config.id || '').replace(/_spawn_.*$/, '');
     const seatPresets = {
-      bmw_m3:              { x:  0.34,  y: 0.42, z:  0.06, wy: 0.34,  wz: 0.41 },
-      bmw_m5_cs:           { x:  0.391, y: 0.52, z:  0.00, wy: 0.366, wz: 0.378 },
-      bmw_m4_csl:          { x:  0.40,  y: 0.44, z: -0.04, wy: 0.483, wz: 0.385 },
-      bmw_m8_widebody:     { x:  0.39,  y: 0.42, z: -0.06, wy: 0.36,  wz: 0.32 },
-      audi_r8_v10:         { x:  0.348, y: 0.42, z: -0.02, wy: 0.352, wz: 0.392 },
-      audi_quattro_s1:     { x:  0.288, y: 0.43, z: -0.06, wy: 0.359, wz: 0.170 },
-      audi_r15_tdi:        { x:  0.185, y: 0.41, z:  0.14, wy: 0.237, wz: 0.495 },
-      honda_civic_type_r:  { x: -0.361, y: 0.44, z: -0.06, wy: 0.36,  wz: 0.37 },
-      honda_crv_2026:      { x: -0.39,  y: 0.56, z: -0.04, wy: 0.49,  wz: 0.46 },
-      honda_vezel_rs:      { x: -0.38,  y: 0.54, z: -0.04, wy: 0.48,  wz: 0.45 },
-      toyota_corolla:      { x:  0.395, y: 0.54, z: -0.02, wy: 0.365, wz: 0.394 },
-      toyota_prius:        { x:  0.357, y: 0.60, z:  0.04, wy: 0.335, wz: 0.397 },
-      nissan_sunny:        { x:  0.361, y: 0.51, z:  0.02, wy: 0.367, wz: 0.400 },
-      toyota_land_cruiser: { x:  0.421, y: 0.90, z:  0.00, wy: 0.33,  wz: 0.435 },
-      toyota_fortuner:     { x: -0.375, y: 0.86, z:  0.06, wy: 0.35,  wz: 0.42 },
-      bd_police_escort_suv:{ x: -0.375, y: 0.86, z:  0.06, wy: 0.35,  wz: 0.42 },
-      bd_police_white_suv: { x: -0.39,  y: 0.56, z: -0.04, wy: 0.49,  wz: 0.46 },
-      bd_police_prado_vip: { x:  0.421, y: 0.90, z:  0.00, wy: 0.33,  wz: 0.435 },
-      bd_police_camry_vip: { x:  0.395, y: 0.54, z: -0.02, wy: 0.365, wz: 0.394 },
-      toyota_alphard:      { x: -0.384, y: 0.90, z:  0.22, wy: 0.268, wz: 0.418 },
-      toyota_hiace:        { x:  0.36,  y: 0.96, z:  0.86, wy: 0.34,  wz: 0.44 },
-      toyota_townace:      { x: -0.39,  y: 0.90, z:  0.34, wy: 0.29,  wz: 0.37 },
-      bangladeshi_cng:     { x:  0.00,  y: 0.86, z:  0.10, wy: 0.25,  wz: 0.30 },
+      bmw_m3:              { x:  0.341, y: 0.45,  z:  0.06, wy: 0.362, wz: 0.406 },
+      bmw_m5_cs:           { x:  0.391, y: 0.48,  z:  0.00, wy: 0.423, wz: 0.382 },
+      bmw_m4_csl:          { x:  0.403, y: 0.55,  z: -0.04, wy: 0.408, wz: 0.401 },
+      bmw_m8_widebody:     { x:  0.39,  y: 0.39,  z: -0.06, wy: 0.367, wz: 0.310 },
+      audi_r8_v10:         { x:  0.348, y: 0.42,  z: -0.02, wy: 0.352, wz: 0.392 },
+      audi_quattro_s1:     { x:  0.288, y: 0.43,  z: -0.06, wy: 0.359, wz: 0.170 },
+      audi_r15_tdi:        { x:  0.185, y: 0.41,  z:  0.14, wy: 0.248, wz: 0.489 },
+      honda_civic_type_r:  { x: -0.361, y: 0.47,  z: -0.06, wy: 0.385, wz: 0.444 },
+      honda_crv_2026:      { x: -0.375, y: 0.675, z: -0.04, wy: 0.396, wz: 0.476 },
+      honda_vezel_rs:      { x: -0.345, y: 0.65,  z: -0.04, wy: 0.390, wz: 0.452 },
+      toyota_corolla:      { x:  0.395, y: 0.58,  z: -0.02, wy: 0.324, wz: 0.395 },
+      toyota_prius:        { x:  0.357, y: 0.60,  z:  0.04, wy: 0.330, wz: 0.378 },
+      nissan_sunny:        { x:  0.361, y: 0.455, z:  0.02, wy: 0.419, wz: 0.411 },
+      toyota_land_cruiser: { x:  0.421, y: 0.86,  z:  0.00, wy: 0.371, wz: 0.435 },
+      toyota_fortuner:     { x: -0.375, y: 0.845, z:  0.06, wy: 0.366, wz: 0.418 },
+      bd_police_escort_suv:{ x: -0.375, y: 0.845, z:  0.06, wy: 0.366, wz: 0.418 },
+      bd_police_white_suv: { x: -0.375, y: 0.675, z: -0.04, wy: 0.396, wz: 0.476 },
+      bd_police_prado_vip: { x:  0.421, y: 0.86,  z:  0.00, wy: 0.371, wz: 0.435 },
+      bd_police_camry_vip: { x:  0.395, y: 0.58,  z: -0.02, wy: 0.324, wz: 0.395 },
+      toyota_alphard:      { x: -0.384, y: 0.835, z:  0.22, wy: 0.328, wz: 0.428 },
+      toyota_hiace:        { x:  0.36,  y: 0.96,  z:  0.86, wy: 0.34,  wz: 0.44 },
+      toyota_townace:      { x: -0.39,  y: 0.90,  z:  0.34, wy: 0.29,  wz: 0.37 },
+      bangladeshi_cng:     { x:  0.00,  y: 0.86,  z:  0.10, wy: 0.25,  wz: 0.30 },
       dowedo_autorickshaw: { x:  0.00,  y: 0.825, z: 0.11, wy: 0.175, wz: 0.52 },
-      tata_2515:           { x: -0.58,  y: 1.58, z:  2.96, wy: 0.36,  wz: 0.44 },
-      hanif_bus:           { x: -0.66,  y: 1.24, z:  4.42, wy: 0.30,  wz: 0.40, addProcSeat: false },
+      tata_2515:           { x: -0.58,  y: 1.58,  z:  2.96, wy: 0.36,  wz: 0.44 },
+      hanif_bus:           { x: -0.66,  y: 1.24,  z:  4.42, wy: 0.30,  wz: 0.40, addProcSeat: false },
     };
     const sp = seatPresets[baseCarId] || { x: (config.driverSideX ?? 0.34), y: 0.52, z: 0.08, wy: 0.34, wz: 0.42 };
     const seatX = sp.x;
@@ -4539,6 +4551,7 @@ export function createDrivableCar(scene, manager, config) {
     carDriverRig = {
       rigGroup, seatAnchor, footL, footR, wheelPivot, wheelSpin,
       procWheelVisuals, procColumnGroup, wheelCenter, gripL, gripR,
+      activeWheelNode: wheelSpin, activeWheelAxisSign: 1,
       passengerSeat, passengerFootL, passengerFootR,
     };
   }
@@ -4578,25 +4591,87 @@ export function createDrivableCar(scene, manager, config) {
     }
   }
 
-  function attachGripsToSteeringWheel(wheelNode, yOffset = 0.02, zOffset = -0.015) {
+  function attachGripsToSteeringWheel(wheelNode) {
     if (!carDriverRig || !wheelNode) return;
     const prevZ = wheelNode.rotation.z;
     wheelNode.rotation.z = 0;
     root.updateMatrixWorld(true);
-    const wb = new THREE.Box3().setFromObject(wheelNode);
-    if (!wb.isEmpty()) {
-      const wc = wb.getCenter(new THREE.Vector3());
-      const sz = wb.getSize(new THREE.Vector3());
-      const lc = bodyTiltGroup.worldToLocal(wc.clone());
-      const maxGripR = (config.isBus || config.isTata2515) ? 0.225 : 0.18;
-      const radius = THREE.MathUtils.clamp(Math.min(sz.x, Math.max(sz.y, sz.z)) * 0.455, 0.145, maxGripR);
-      const wL = bodyTiltGroup.localToWorld(lc.clone().add(new THREE.Vector3(radius, yOffset, zOffset)));
-      const wR = bodyTiltGroup.localToWorld(lc.clone().add(new THREE.Vector3(-radius, yOffset, zOffset)));
-      const wC = bodyTiltGroup.localToWorld(lc.clone());
+
+    // Measure rim geometry in wheelNode's own tilted local space so steering column shafts or stalks never bias center/radius/Z
+    const invNode = new THREE.Matrix4().copy(wheelNode.matrixWorld).invert();
+    const toLocal = new THREE.Matrix4();
+    const vTmp = new THREE.Vector3();
+    const fullBox = new THREE.Box3();
+    const pts = [];
+    wheelNode.traverse((o) => {
+      if (!o.isMesh || !o.visible || !o.geometry?.attributes?.position) return;
+      toLocal.multiplyMatrices(invNode, o.matrixWorld);
+      const posAttr = o.geometry.attributes.position;
+      const step = posAttr.count > 2400 ? 3 : 1;
+      for (let i = 0; i < posAttr.count; i += step) {
+        vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(toLocal);
+        fullBox.expandByPoint(vTmp);
+        pts.push(vTmp.x, vTmp.y, vTmp.z);
+      }
+    });
+
+    if (!fullBox.isEmpty() && pts.length >= 9) {
+      const boxCenter = fullBox.getCenter(new THREE.Vector3());
+      const boxSize = fullBox.getSize(new THREE.Vector3());
+      const minRadiusLimit = baseCfgId === 'audi_r15_tdi' ? 0.114 : 0.142;
+      const maxRadiusLimit = (config.isBus || config.isTata2515) ? 0.222 : 0.184;
+      const roughHalfW = Math.max(boxSize.x, boxSize.y) * 0.5;
+      const rimThreshSq = (roughHalfW * 0.68) ** 2;
+
+      let sumRimX = 0, sumRimY = 0, sumRimZ = 0, rimCnt = 0;
+      let maxRimR = 0;
+      for (let i = 0; i < pts.length; i += 3) {
+        const rx = pts[i] - boxCenter.x;
+        const ry = pts[i + 1] - boxCenter.y;
+        const rSq = rx * rx + ry * ry;
+        if (rSq >= rimThreshSq) {
+          sumRimX += pts[i];
+          sumRimY += pts[i + 1];
+          sumRimZ += pts[i + 2];
+          rimCnt++;
+          const rVal = Math.sqrt(rSq);
+          if (rVal > maxRimR) maxRimR = rVal;
+        }
+      }
+      const cx = rimCnt > 0 ? (sumRimX / rimCnt) : boxCenter.x;
+      const cy = rimCnt > 0 ? (sumRimY / rimCnt) : boxCenter.y;
+      const cz = rimCnt > 0 ? (sumRimZ / rimCnt) : boxCenter.z;
+      const radius = THREE.MathUtils.clamp(
+        maxRimR > 0.08 ? Math.max(maxRimR - 0.017, maxRimR * 0.90) : roughHalfW * 0.90,
+        minRadiusLimit,
+        maxRadiusLimit,
+      );
+
+      // Compute exact world column forward axis pointing from driver into dash
+      const bodyFwdW = new THREE.Vector3(0, 0, 1).transformDirection(bodyTiltGroup.matrixWorld).normalize();
+      const bodyLeftW = new THREE.Vector3(1, 0, 0).transformDirection(bodyTiltGroup.matrixWorld).normalize();
+      const bodyUpW = new THREE.Vector3(0, 1, 0).transformDirection(bodyTiltGroup.matrixWorld).normalize();
+      const nodeZWorld = new THREE.Vector3(0, 0, 1).transformDirection(wheelNode.matrixWorld).normalize();
+      const axisSign = nodeZWorld.dot(bodyFwdW) >= 0 ? 1 : -1;
+      const colAxisW = nodeZWorld.clone().multiplyScalar(axisSign).normalize();
+
+      // Orthonormal in-plane Left & Up basis perpendicular to the live steering column axis
+      const planeLeftW = bodyLeftW.clone().addScaledVector(colAxisW, -bodyLeftW.dot(colAxisW)).normalize();
+      const planeUpW = bodyUpW.clone().addScaledVector(colAxisW, -bodyUpW.dot(colAxisW)).normalize();
+
+      const wC = wheelNode.localToWorld(new THREE.Vector3(cx, cy, cz));
+      const gripAngle = baseCfgId === 'audi_r15_tdi' ? 0.02 : 0.14; // ~9:30 / 2:30 ergonomic driving grip
+      const cosA = Math.cos(gripAngle);
+      const sinA = Math.sin(gripAngle);
+      const wL = wC.clone().addScaledVector(planeLeftW, radius * cosA).addScaledVector(planeUpW, radius * sinA);
+      const wR = wC.clone().addScaledVector(planeLeftW, -radius * cosA).addScaledVector(planeUpW, radius * sinA);
+
       wheelNode.add(carDriverRig.gripL, carDriverRig.gripR, carDriverRig.wheelCenter);
       carDriverRig.gripL.position.copy(wheelNode.worldToLocal(wL));
       carDriverRig.gripR.position.copy(wheelNode.worldToLocal(wR));
       carDriverRig.wheelCenter.position.copy(wheelNode.worldToLocal(wC));
+      carDriverRig.activeWheelNode = wheelNode;
+      carDriverRig.activeWheelAxisSign = axisSign;
       if (carDriverRig.procWheelVisuals) carDriverRig.procWheelVisuals.visible = false;
       if (carDriverRig.procColumnGroup) carDriverRig.procColumnGroup.visible = false;
     }
@@ -5849,9 +5924,12 @@ export function createDrivableCar(scene, manager, config) {
         if (Array.isArray(api.exhaustEmitters)) {
           stockExhaustEmitters = api.exhaustEmitters;
         }
+        registerVehicleStanceWheels();
         mountVehicleBrtaPlates();
         state.loaded = true;
+        state._groundSettled = false;
         setQualityMode(currentQuality);
+        syncTransform();
       })
       .catch((err) => {
         console.warn('Tata 2515 load warning:', err);
@@ -6421,35 +6499,46 @@ export function createDrivableCar(scene, manager, config) {
             if (bodySet.has(mName)) {
               out = createBodyMaterial(mat, paintColorHex);
               if (baseCfgId === 'toyota_townace') {
-                out.metalness = 0.42;
-                out.roughness = 0.15;
+                out.metalness = 0.36;
+                out.roughness = 0.24;
                 out.clearcoat = 1.0;
                 out.clearcoatRoughness = 0.05;
-                out.envMapIntensity = 1.75;
+                out.envMapIntensity = 1.25;
+                out.userData.envMapScale = 0.84;
               } else if (config.isGameReadyBus) {
                 if (out.map) out.map.anisotropy = 16;
-                out.metalness = 0.06;
-                out.roughness = 0.16;
-                out.clearcoat = 1.0;
-                out.clearcoatRoughness = 0.045;
-                out.envMapIntensity = 1.65;
+                out.metalness = 0.08;
+                out.roughness = 0.25;
+                out.clearcoat = 0.96;
+                out.clearcoatRoughness = 0.05;
+                out.envMapIntensity = 1.20;
+                out.userData.envMapScale = 0.80;
               } else if (config.isGameReadyPrius) {
                 // True 2-layer automotive pearl paint (low metalness so it looks painted, NOT bare steel!)
-                out.metalness = 0.20;
-                out.roughness = 0.14;
+                out.metalness = 0.18;
+                out.roughness = 0.24;
                 out.clearcoat = 1.0;
-                out.clearcoatRoughness = 0.035;
-                out.envMapIntensity = 1.45;
-                out.userData.envMapScale = 0.76;
+                out.clearcoatRoughness = 0.045;
+                out.envMapIntensity = 1.25;
+                out.userData.envMapScale = 0.82;
               } else if (baseCfgId === 'pulsar_150') {
                 // Deep painted 2K automotive lacquer (rich clearcoat highlights without mirror-chrome washout)
                 out.metalness = 0.14;
-                out.roughness = 0.13;
+                out.roughness = 0.22;
                 out.clearcoat = 0.98;
-                out.clearcoatRoughness = 0.04;
-                out.envMapIntensity = 1.45;
-                out.userData.envMapScale = 0.72;
+                out.clearcoatRoughness = 0.045;
+                out.envMapIntensity = 1.20;
+                out.userData.envMapScale = 0.80;
                 out.userData.clearcoatCap = 0.98;
+              } else if (baseCfgId === 'ktm_dirt_bike') {
+                // Authentic molded Enduro semi-gloss polypropylene plastics
+                out.metalness = 0.06;
+                out.roughness = 0.28;
+                out.clearcoat = 0.42;
+                out.clearcoatRoughness = 0.14;
+                out.envMapIntensity = 1.05;
+                out.userData.envMapScale = 0.68;
+                out.userData.clearcoatCap = 0.45;
               } else if (baseCfgId === 'toyota_alphard') {
                 // Clean multi-stage pearl paint without GLB C_089 AO/metallicRoughness dark band artifacts
                 out.roughnessMap = null;
@@ -6458,11 +6547,11 @@ export function createDrivableCar(scene, manager, config) {
                 out.userData.origRoughMap = null;
                 out.userData.origMetalMap = null;
                 out.metalness = 0.18;
-                out.roughness = 0.13;
+                out.roughness = 0.23;
                 out.clearcoat = 1.0;
-                out.clearcoatRoughness = 0.032;
-                out.envMapIntensity = 1.50;
-                out.userData.envMapScale = 0.78;
+                out.clearcoatRoughness = 0.042;
+                out.envMapIntensity = 1.25;
+                out.userData.envMapScale = 0.82;
                 out.userData.clearcoatCap = 1.0;
               } else if (config.isPoliceUpgrade) {
                 // High-gloss multi-stage automotive OEM clearcoat + metallic micro-flake depth matching top civilian fleet cars!
@@ -6472,16 +6561,16 @@ export function createDrivableCar(scene, manager, config) {
                 out.userData.origMetalMap = null;
                 const isSedanGrey = baseCfgId === 'bd_police_camry_vip';
                 const isWhitePatrol = baseCfgId === 'bd_police_white_suv';
-                out.metalness = isSedanGrey ? 0.44 : (isWhitePatrol ? 0.16 : 0.24);
-                out.roughness = 0.11;
+                out.metalness = isSedanGrey ? 0.40 : (isWhitePatrol ? 0.14 : 0.22);
+                out.roughness = 0.22;
                 out.clearcoat = 1.0;
-                out.clearcoatRoughness = 0.028;
-                out.envMapIntensity = 1.55;
-                out.userData.envMapScale = isSedanGrey ? 0.88 : 0.82;
+                out.clearcoatRoughness = 0.040;
+                out.envMapIntensity = 1.25;
+                out.userData.envMapScale = isSedanGrey ? 0.88 : 0.84;
                 out.userData.clearcoatCap = 1.0;
                 if (!out.normalMap) {
                   out.normalMap = getAutoFlakeNormalMap();
-                  out.normalScale.set(0.032, 0.032);
+                  out.normalScale.set(0.030, 0.030);
                 }
               }
               paintMaterials.push(out);
@@ -6672,24 +6761,24 @@ export function createDrivableCar(scene, manager, config) {
               }
               glossyMaterials.push(out);
             } else if (chromeSet.has(mName)) {
-              const isPolVeh = Boolean(config.isPoliceUpgrade);
               out = new THREE.MeshPhysicalMaterial({
                 name: mName,
-                color: new THREE.Color('#eef4fa'),
-                metalness: 0.96,
+                color: new THREE.Color('#edf3fa'),
+                metalness: 0.95,
                 roughness: 0.08,
-                clearcoat: 0.85,
-                envMapIntensity: 2.05,
+                clearcoat: 0.65,
+                envMapIntensity: 1.45,
               });
-              if (isPolVeh) out.userData.envMapScale = 0.92;
+              out.userData.envMapScale = 1.12;
+              out.userData.clearcoatCap = 0.65;
               glossyMaterials.push(out);
             } else if (rimSet.has(mName)) {
               const isFortunerRim = baseCfgId === 'bd_police_escort_suv' || baseCfgId === 'toyota_fortuner';
               out = createWheelMaterial(mat, mat.map ? '#ffffff' : (isFortunerRim ? '#cbd5e1' : '#dce7f3'));
               if (isFortunerRim || config.isPoliceUpgrade) {
-                out.metalness = 0.86;
-                out.roughness = 0.18;
-                out.userData.envMapScale = 0.88;
+                out.metalness = 0.84;
+                out.roughness = 0.20;
+                out.userData.envMapScale = 0.92;
               }
               out.userData = {
                 ...(out.userData || {}),
@@ -6822,10 +6911,48 @@ export function createDrivableCar(scene, manager, config) {
                 out.roughness = 0.52;
                 if (out.map) out.map.anisotropy = 8;
               }
-              if (baseCfgId === 'honda_shadow_rs_2010' && /^(chromedetails|aluminiumdetails|mirrors)$/i.test(mName)) {
-                out.emissive?.set?.('#000000');
-                out.emissiveMap = null;
-                out.emissiveIntensity = 0;
+              if (baseCfgId === 'honda_shadow_rs_2010') {
+                if (/^(chromedetails|mirrors)$/i.test(mName)) {
+                  out.emissive?.set?.('#000000');
+                  out.emissiveMap = null;
+                  out.emissiveIntensity = 0;
+                  out.metalness = 0.94;
+                  out.roughness = 0.09;
+                  out.userData.envMapScale = 1.12;
+                  glossyMaterials.push(out);
+                } else if (/^chrome$/i.test(mName)) {
+                  out.metalness = 0.94;
+                  out.roughness = 0.10;
+                  out.userData.envMapScale = 1.10;
+                  glossyMaterials.push(out);
+                } else if (/^aluminiumdetails$/i.test(mName)) {
+                  out.emissive?.set?.('#000000');
+                  out.emissiveMap = null;
+                  out.emissiveIntensity = 0;
+                  out.metalness = 0.84;
+                  out.roughness = 0.22;
+                  out.userData.envMapScale = 0.92;
+                  glossyMaterials.push(out);
+                }
+              }
+              if (baseCfgId === 'suzuki_gsxr_600') {
+                if (/^(mat_muffler846_001|exmanifold546_546_001)$/i.test(mName)) {
+                  out.metalness = 0.84;
+                  out.roughness = 0.24;
+                  out.userData.envMapScale = 0.92;
+                  glossyMaterials.push(out);
+                } else if (/^mat_mechanics516_001$/i.test(mName)) {
+                  out.metalness = Math.max(out.metalness ?? 0.5, 0.72);
+                  out.roughness = Math.min(out.roughness ?? 0.4, 0.28);
+                  out.userData.envMapScale = 0.85;
+                  glossyMaterials.push(out);
+                }
+              }
+              if (baseCfgId === 'ktm_dirt_bike' && /^(Titanium|Satin_Titanium|Dark_Metal)$/i.test(mName)) {
+                out.metalness = /Titanium/i.test(mName) ? 0.82 : 0.68;
+                out.roughness = /Titanium/i.test(mName) ? 0.24 : 0.32;
+                out.userData.envMapScale = 0.88;
+                glossyMaterials.push(out);
               }
               if (baseCfgId === 'honda_concept_adventure') {
                 if (/^material_bike_008$/i.test(mName)) {
@@ -6947,9 +7074,14 @@ export function createDrivableCar(scene, manager, config) {
                 out.side = THREE.DoubleSide;
               }
               if ('envMapIntensity' in out) {
-                out.envMapIntensity = /chrome|cr|rim|mirror/i.test(mName) ? 1.55 : 1.0;
-                if (/chrome|cr|rim|mirror|wheel|alloy/i.test(mName) || (out.metalness ?? 0) >= 0.45) {
-                  glossyMaterials.push(out);
+                const isChromeOrRim = /chrome|cr|rim|mirror|steel|titanium|alumin/i.test(mName);
+                const isMatteTrim = /tire|tyre|rubber|seat|carpet|matte|matt|plastic/i.test(mName);
+                out.envMapIntensity = isChromeOrRim ? 1.25 : (isMatteTrim ? 0.48 : 0.90);
+                if (typeof out.userData.envMapScale !== 'number') {
+                  out.userData.envMapScale = isChromeOrRim ? 1.02 : (isMatteTrim ? 0.42 : 0.78);
+                }
+                if (/chrome|cr|rim|mirror|wheel|alloy|steel|titanium|alumin/i.test(mName) || (out.metalness ?? 0) >= 0.45) {
+                  if (!glossyMaterials.includes(out)) glossyMaterials.push(out);
                 }
               }
             }
@@ -7269,10 +7401,10 @@ export function createDrivableCar(scene, manager, config) {
             const makeAdvPaintMat = (srcMat) => {
               const pm = createBodyMaterial(srcMat, paintColorHex);
               pm.metalness = 0.16;
-              pm.roughness = 0.14;
+              pm.roughness = 0.23;
               pm.clearcoat = 0.96;
-              pm.clearcoatRoughness = 0.04;
-              pm.userData.envMapScale = 0.74;
+              pm.clearcoatRoughness = 0.045;
+              pm.userData.envMapScale = 0.82;
               pm.userData.clearcoatCap = 0.96;
               paintMaterials.push(pm);
               glossyMaterials.push(pm);
@@ -8268,12 +8400,35 @@ export function createDrivableCar(scene, manager, config) {
           const wheelRR = find('Wheel_RR');
           const wheelFLSteer = find('Wheel_FL_Steer');
           const wheelFRSteer = find('Wheel_FR_Steer');
-          const steeringWheel = find('Steering_Wheel');
+          let steeringWheel = find('Steering_Wheel');
+          let corollaSteerSign = 1;
+          if (config.isGameReadyPrius && steeringWheel) {
+            orientedWrapper.updateMatrixWorld(true);
+            const swBox = new THREE.Box3().setFromObject(steeringWheel);
+            if (!swBox.isEmpty()) {
+              const swCenter = swBox.getCenter(new THREE.Vector3());
+              const invWrap = new THREE.Matrix4().copy(orientedWrapper.matrixWorld).invert();
+              swCenter.applyMatrix4(invWrap);
+              const priusPivot = new THREE.Group();
+              priusPivot.name = 'Prius_SteeringPivot';
+              priusPivot.position.copy(swCenter);
+              priusPivot.rotation.x = 0.47;
+              orientedWrapper.add(priusPivot);
+              const priusSpin = new THREE.Group();
+              priusSpin.name = 'Prius_SteeringSpin';
+              priusPivot.add(priusSpin);
+              orientedWrapper.updateMatrixWorld(true);
+              priusSpin.attach(steeringWheel);
+              steeringWheel = priusSpin;
+              corollaSteerSign = -1;
+            }
+          }
           const lightsGroup = find('Lights');
           corollaParts = {
             wheelFL, wheelFR, wheelRL, wheelRR,
             wheelFLSteer, wheelFRSteer,
             steeringWheel,
+            steeringSign: corollaSteerSign,
             lightsGroup,
             headlights: [find('Light_Headlight_L'), find('Light_Headlight_R')].filter(Boolean),
             fogLights: [find('Light_Fog_L'), find('Light_Fog_R')].filter(Boolean),
@@ -8396,9 +8551,20 @@ export function createDrivableCar(scene, manager, config) {
           for (const sm of created) swMeshes.push(sm);
         }
         if (!swMeshes.length) return null;
+        orientedWrapper.updateMatrixWorld(true);
+        const swUnion = new THREE.Box3();
+        const swMeshBox = new THREE.Box3();
+        for (const sm of swMeshes) {
+          swMeshBox.setFromObject(sm);
+          if (!swMeshBox.isEmpty()) {
+            swMeshBox.applyMatrix4(invPre);
+            swUnion.union(swMeshBox);
+          }
+        }
+        const pivotPos = !swUnion.isEmpty() ? swUnion.getCenter(new THREE.Vector3()) : new THREE.Vector3(cx, cy, cz);
         const swPivot = new THREE.Group();
         swPivot.name = pivotName;
-        swPivot.position.set(cx, cy, cz);
+        swPivot.position.copy(pivotPos);
         swPivot.rotation.x = tiltX;
         orientedWrapper.add(swPivot);
         const swSpin = new THREE.Group();
@@ -8453,7 +8619,7 @@ export function createDrivableCar(scene, manager, config) {
       } else if (baseCfgId === 'bmw_m3') {
         builtInSteeringWheel = extractSteeringWheelByZone(
           (ch) => /interior|dash|chrome51/i.test(ch.material?.name || ''),
-          0.341, 0.794, 0.465, 0.195, 0.365, 0.565, 'BMWM3_SteeringPivot', 0.36,
+          0.341, 0.812, 0.466, 0.195, 0.375, 0.505, 'BMWM3_SteeringPivot', 0.36,
         );
         if (builtInSteeringWheel) builtInSteeringSign = -1;
       } else if (baseCfgId === 'bmw_m8_widebody') {
@@ -8542,8 +8708,8 @@ export function createDrivableCar(scene, manager, config) {
       } else if (baseCfgId === 'bmw_m4_csl') {
         builtInSteeringWheel = extractSteeringWheelByZone(
           (ch) => /2125684715|car_plastic_dark/i.test(ch.material?.name || ''),
-          0.406, 0.923, 0.345, 0.185, 0.28, 0.41, 'BMWM4CSL_SteeringPivot', 0.36,
-        ) || rigBoxSteeringWheel(orientedWrapper, { minX: 0.20, maxX: 0.62, minY: 0.72, maxY: 1.12, minZ: 0.24, maxZ: 0.49 }, 'BMWM4CSLSteeringPivot', 0.36);
+          0.403, 0.958, 0.361, 0.188, 0.28, 0.43, 'BMWM4CSL_SteeringPivot', 0.29,
+        ) || rigBoxSteeringWheel(orientedWrapper, { minX: 0.20, maxX: 0.62, minY: 0.72, maxY: 1.12, minZ: 0.24, maxZ: 0.49 }, 'BMWM4CSLSteeringPivot', 0.29);
         builtInSteeringSign = -1;
       } else if (baseCfgId === 'bmw_m8_widebody' && !builtInSteeringWheel) {
         builtInSteeringWheel = rigBoxSteeringWheel(orientedWrapper, { minX: 0.18, maxX: 0.60, minY: 0.68, maxY: 1.07, minZ: 0.20, maxZ: 0.46 }, 'BMWM8WideSteeringPivot', 0.36);
@@ -8554,14 +8720,14 @@ export function createDrivableCar(scene, manager, config) {
       } else if (baseCfgId === 'honda_crv_2026' || baseCfgId === 'bd_police_white_suv') {
         builtInSteeringWheel = extractSteeringWheelByZone(
           (ch) => /int_base/i.test(ch.material?.name || ''),
-          -0.375, 1.065, 0.425, 0.21, 0.32, 0.535, 'HondaCRVSteeringPivot', 0.36,
-        ) || ensureEmptySteeringSpin(-0.375, 1.065, 0.425, 'HondaCRVSteeringPivot', 0.36);
+          -0.374, 1.071, 0.436, 0.20, 0.32, 0.53, 'HondaCRVSteeringPivot', 0.41,
+        ) || ensureEmptySteeringSpin(-0.374, 1.071, 0.436, 'HondaCRVSteeringPivot', 0.41);
         builtInSteeringSign = -1;
       } else if (baseCfgId === 'honda_vezel_rs') {
         builtInSteeringWheel = extractSteeringWheelByZone(
           (ch) => /^m_int/i.test(ch.material?.name || ''),
-          -0.365, 1.038, 0.405, 0.21, 0.29, 0.500, 'HondaVezelSteeringPivot', 0.36,
-        ) || ensureEmptySteeringSpin(-0.365, 1.038, 0.405, 'HondaVezelSteeringPivot', 0.36);
+          -0.343, 1.040, 0.412, 0.20, 0.30, 0.51, 'HondaVezelSteeringPivot', 0.40,
+        ) || ensureEmptySteeringSpin(-0.343, 1.040, 0.412, 'HondaVezelSteeringPivot', 0.40);
         builtInSteeringSign = -1;
       } else if (baseCfgId === 'toyota_hiace') {
         builtInSteeringWheel = ensureEmptySteeringSpin(0.36, 1.30, 1.30, 'ToyotaHiAceSteeringPivot', 0.36);
@@ -8959,11 +9125,11 @@ export function createDrivableCar(scene, manager, config) {
               if (bBodyNodes.has(normNm) && ch.material && !Array.isArray(ch.material)) {
                 if (!b125PaintMat) {
                   b125PaintMat = createBodyMaterial(ch.material, '#ffffff');
-                  b125PaintMat.metalness = 0.18;
-                  b125PaintMat.roughness = 0.13;
+                  b125PaintMat.metalness = 0.16;
+                  b125PaintMat.roughness = 0.22;
                   b125PaintMat.clearcoat = 0.96;
-                  b125PaintMat.clearcoatRoughness = 0.04;
-                  b125PaintMat.userData.envMapScale = 0.76;
+                  b125PaintMat.clearcoatRoughness = 0.045;
+                  b125PaintMat.userData.envMapScale = 0.80;
                   b125PaintMat.userData.clearcoatCap = 0.96;
                   paintMaterials.push(b125PaintMat);
                   glossyMaterials.push(b125PaintMat);
@@ -9499,101 +9665,7 @@ export function createDrivableCar(scene, manager, config) {
         if (policeBuild?.policeKitApi) policeKitApi = policeBuild.policeKitApi;
       }
       mountVehicleBrtaPlates();
-      if (state.isGarageCustomizable) {
-        bodyTiltGroup.updateMatrixWorld(true);
-        const bOriginW = new THREE.Vector3(0, 0, 0).applyMatrix4(bodyTiltGroup.matrixWorld);
-        const bPlusXW = new THREE.Vector3(1, 0, 0).applyMatrix4(bodyTiltGroup.matrixWorld);
-        const bPlusYW = new THREE.Vector3(0, 1, 0).applyMatrix4(bodyTiltGroup.matrixWorld);
-        const bPlusZW = new THREE.Vector3(0, 0, 1).applyMatrix4(bodyTiltGroup.matrixWorld);
-        const invMatTmp = new THREE.Matrix4();
-        const wWorldTmp = new THREE.Vector3();
-        const wBodyTmp = new THREE.Vector3();
-        const oLocTmp = new THREE.Vector3();
-
-        const getBasisInNode = (targetNode) => {
-          invMatTmp.copy(targetNode.matrixWorld).invert();
-          oLocTmp.copy(bOriginW).applyMatrix4(invMatTmp);
-          return {
-            xPerMeter: bPlusXW.clone().applyMatrix4(invMatTmp).sub(oLocTmp),
-            yPerMeter: bPlusYW.clone().applyMatrix4(invMatTmp).sub(oLocTmp),
-            zPerMeter: bPlusZW.clone().applyMatrix4(invMatTmp).sub(oLocTmp),
-          };
-        };
-
-        const addStanceWheel = (offsetPivot, spinNode, isFront) => {
-          if (!offsetPivot || !spinNode || !spinNode.parent) return null;
-          spinNode.getWorldPosition(wWorldTmp);
-          wBodyTmp.copy(wWorldTmp);
-          bodyTiltGroup.worldToLocal(wBodyTmp);
-          const sideSign = wBodyTmp.x >= 0 ? 1 : -1;
-
-          const camberParent = spinNode.parent;
-          const camberPivot = new THREE.Group();
-          camberPivot.name = 'StanceCamberPivot';
-          camberPivot.position.copy(spinNode.position);
-          spinNode.position.set(0, 0, 0);
-          camberParent.add(camberPivot);
-          camberPivot.add(spinNode);
-          camberPivot.updateMatrixWorld(true);
-
-          const effectiveOffsetPivot = offsetPivot === spinNode ? camberPivot : offsetPivot;
-          const offsetBasis = effectiveOffsetPivot.parent
-            ? getBasisInNode(effectiveOffsetPivot.parent)
-            : getBasisInNode(bodyTiltGroup);
-          const camberBasis = getBasisInNode(camberParent);
-
-          const upC = camberBasis.yPerMeter.clone().normalize();
-          const xC = camberBasis.xPerMeter.clone().normalize();
-          const inwardC = xC.clone().multiplyScalar(-sideSign).normalize();
-          let camberAxisLocal = upC.clone().cross(inwardC);
-          if (camberAxisLocal.lengthSq() < 1e-6) {
-            camberAxisLocal.copy(camberBasis.zPerMeter).normalize().multiplyScalar(sideSign);
-          } else {
-            camberAxisLocal.normalize();
-          }
-
-          const ax = Math.abs(xC.x);
-          const ay = Math.abs(xC.y);
-          const az = Math.abs(xC.z);
-          const axleAxisKey = ax >= ay && ax >= az ? 'x' : (ay >= az ? 'y' : 'z');
-
-          const entry = {
-            offsetPivot: effectiveOffsetPivot,
-            camberPivot,
-            isFront: Boolean(isFront),
-            sideSign,
-            bodyLocalPos: wBodyTmp.clone(),
-            restPos: effectiveOffsetPivot.position.clone(),
-            restQuat: camberPivot.quaternion.clone(),
-            restScale: camberPivot.scale.clone(),
-            outwardPerMeter: offsetBasis.xPerMeter.clone().multiplyScalar(sideSign),
-            upPerMeter: offsetBasis.yPerMeter.clone(),
-            fwdPerMeter: offsetBasis.zPerMeter.clone(),
-            camberAxisLocal,
-            axleAxisKey,
-          };
-          stanceWheels.push(entry);
-          return entry;
-        };
-
-        if (corollaParts) {
-          addStanceWheel(corollaParts.wheelFLSteer || corollaParts.wheelFL, corollaParts.wheelFL, true);
-          addStanceWheel(corollaParts.wheelFRSteer || corollaParts.wheelFR, corollaParts.wheelFR, true);
-          addStanceWheel(corollaParts.wheelRL, corollaParts.wheelRL, false);
-          addStanceWheel(corollaParts.wheelRR, corollaParts.wheelRR, false);
-        } else {
-          for (const w of riggedWheels) {
-            addStanceWheel(w.wheelRoot, w.spinGroup, w.isFront);
-          }
-        }
-        if (config.isBike && stanceWheels.length >= 2) {
-          const fw = stanceWheels.find((s) => s.isFront);
-          const rw = stanceWheels.find((s) => !s.isFront);
-          if (fw && rw) {
-            bikeRearDirZ = rw.bodyLocalPos.z >= fw.bodyLocalPos.z ? 1 : -1;
-          }
-        }
-      }
+      registerVehicleStanceWheels();
       if (builtInSteeringWheel) {
         attachGripsToSteeringWheel(builtInSteeringWheel);
       } else if (corollaParts?.steeringWheel) {
@@ -9766,6 +9838,7 @@ export function createDrivableCar(scene, manager, config) {
       });
       syncShadowCasters();
       state.loaded = true;
+      state._groundSettled = false;
       clearSpawnPad();
       setQualityMode(currentQuality);
       if (activeEnvMap) setEnvironmentMap(activeEnvMap);
@@ -9978,8 +10051,8 @@ export function createDrivableCar(scene, manager, config) {
     }
     if (baseCfgId === 'nissan_sunny') {
       root.updateMatrixWorld(true);
-      outEye.set(0.361, 1.08, 0.02);
-      outLook.set(0.361, 0.56, 3.2);
+      outEye.set(0.361, 1.06, 0.02);
+      outLook.set(0.361, 0.74, 3.3);
       bodyTiltGroup.localToWorld(outEye);
       bodyTiltGroup.localToWorld(outLook);
       return true;
@@ -9987,10 +10060,12 @@ export function createDrivableCar(scene, manager, config) {
     if (config.isGameReadyCorolla || config.isGameReadyPrius) {
       root.updateMatrixWorld(true);
       const ex = config.isGameReadyPrius ? 0.357 : 0.395;
-      const ey = config.isGameReadyPrius ? 1.15 : 1.14;
-      const ez = config.isGameReadyPrius ? 0.03 : -0.02;
+      const ey = config.isGameReadyPrius ? 1.15 : 1.13;
+      const ez = config.isGameReadyPrius ? 0.03 : 0.01;
+      const lookDrop = config.isGameReadyPrius ? 0.32 : 0.48;
+      const lookZ = config.isGameReadyPrius ? 3.3 : 3.1;
       outEye.set(ex, ey, ez);
-      outLook.set(ex, ey - 0.52, 3.2);
+      outLook.set(ex, ey - lookDrop, lookZ);
       bodyTiltGroup.localToWorld(outEye);
       bodyTiltGroup.localToWorld(outLook);
       return true;
@@ -9998,11 +10073,11 @@ export function createDrivableCar(scene, manager, config) {
     if (config.isPoliceUpgrade || baseCfgId === 'toyota_fortuner' || baseCfgId === 'toyota_land_cruiser') {
       root.updateMatrixWorld(true);
       const pPoses = {
-        bd_police_escort_suv: { ex: -0.375, ey: 1.44, ez: 0.00, ly: 1.02, lz: 3.6 },
-        toyota_fortuner:      { ex: -0.375, ey: 1.44, ez: 0.00, ly: 1.02, lz: 3.6 },
-        bd_police_white_suv:  { ex: -0.39,  ey: 1.21, ez: -0.02, ly: 0.68, lz: 3.3 },
-        bd_police_prado_vip:  { ex:  0.421, ey: 1.49, ez: -0.03, ly: 1.08, lz: 3.6 },
-        toyota_land_cruiser:  { ex:  0.421, ey: 1.49, ez: -0.03, ly: 1.08, lz: 3.6 },
+        bd_police_escort_suv: { ex: -0.375, ey: 1.43, ez: 0.04, ly: 0.98, lz: 3.2 },
+        toyota_fortuner:      { ex: -0.375, ey: 1.43, ez: 0.04, ly: 0.98, lz: 3.2 },
+        bd_police_white_suv:  { ex: -0.375, ey: 1.24, ez: 0.00, ly: 0.96, lz: 3.3 },
+        bd_police_prado_vip:  { ex:  0.421, ey: 1.46, ez: 0.02, ly: 1.01, lz: 3.2 },
+        toyota_land_cruiser:  { ex:  0.421, ey: 1.46, ez: 0.02, ly: 1.01, lz: 3.2 },
       };
       const pp = pPoses[baseCfgId];
       if (pp) {
@@ -10030,17 +10105,17 @@ export function createDrivableCar(scene, manager, config) {
     ) {
       root.updateMatrixWorld(true);
       const poses = {
-        bmw_m3: { ex: 0.34, ey: 1.06, ez: -0.02, ly: 0.74, lz: 3.4 },
-        bmw_m5_cs: { ex: 0.391, ey: 1.14, ez: -0.04, ly: 0.80, lz: 3.4 },
-        bmw_m4_csl: { ex: 0.40, ey: 1.08, ez: -0.05, ly: 0.74, lz: 3.4 },
-        bmw_m8_widebody: { ex: 0.39, ey: 1.02, ez: -0.07, ly: 0.70, lz: 3.4 },
-        audi_r8_v10: { ex: 0.348, ey: 0.99, ez: -0.04, ly: 0.68, lz: 3.3 },
+        bmw_m3: { ex: 0.341, ey: 1.05, ez: 0.00, ly: 0.61, lz: 3.1 },
+        bmw_m5_cs: { ex: 0.391, ey: 1.12, ez: -0.02, ly: 0.68, lz: 3.1 },
+        bmw_m4_csl: { ex: 0.403, ey: 1.12, ez: -0.04, ly: 0.80, lz: 3.4 },
+        bmw_m8_widebody: { ex: 0.39, ey: 0.99, ez: -0.09, ly: 0.44, lz: 3.0 },
+        audi_r8_v10: { ex: 0.348, ey: 0.99, ez: -0.02, ly: 0.54, lz: 3.1 },
         audi_quattro_s1: { ex: 0.288, ey: 1.02, ez: -0.10, ly: 0.70, lz: 3.2 },
         audi_r15_tdi: { ex: 0.185, ey: 0.94, ez: 0.12, ly: 0.65, lz: 3.5 },
-        honda_civic_type_r: { ex: -0.361, ey: 1.08, ez: -0.07, ly: 0.74, lz: 3.4 },
-        honda_crv_2026: { ex: -0.39, ey: 1.21, ez: -0.02, ly: 0.78, lz: 3.4 },
-        honda_vezel_rs: { ex: -0.38, ey: 1.21, ez: -0.04, ly: 0.78, lz: 3.3 },
-        toyota_alphard: { ex: -0.384, ey: 1.44, ez: 0.18, ly: 0.98, lz: 3.6 },
+        honda_civic_type_r: { ex: -0.361, ey: 1.08, ez: -0.05, ly: 0.64, lz: 3.1 },
+        honda_crv_2026: { ex: -0.375, ey: 1.24, ez: -0.02, ly: 1.02, lz: 3.4 },
+        honda_vezel_rs: { ex: -0.345, ey: 1.22, ez: -0.04, ly: 0.88, lz: 3.3 },
+        toyota_alphard: { ex: -0.384, ey: 1.40, ez: 0.20, ly: 0.85, lz: 3.2 },
         toyota_hiace: { ex: 0.36, ey: 1.46, ez: 0.84, ly: 1.08, lz: 4.1 },
         toyota_townace: { ex: -0.39, ey: 1.39, ez: 0.30, ly: 1.02, lz: 3.8 },
       };
@@ -10081,6 +10156,7 @@ export function createDrivableCar(scene, manager, config) {
     footL: new THREE.Vector3(),
     footR: new THREE.Vector3(),
     wheelCenter: new THREE.Vector3(),
+    wheelAxis: new THREE.Vector3(0, 0.34, 0.94),
     gripL: new THREE.Vector3(),
     gripR: new THREE.Vector3(),
     kickstandTip: new THREE.Vector3(),
@@ -10110,6 +10186,7 @@ export function createDrivableCar(scene, manager, config) {
       cockpitRig.wheelCenter.getWorldPosition(carDriverAnchorCache.wheelCenter);
       cockpitRig.gripL.getWorldPosition(carDriverAnchorCache.gripL);
       cockpitRig.gripR.getWorldPosition(carDriverAnchorCache.gripR);
+      carDriverAnchorCache.wheelAxis.set(0, Math.sin(0.36), Math.cos(0.36)).transformDirection(bodyTiltGroup.matrixWorld).normalize();
       carDriverAnchorCache.hasKickstandTip = false;
       carDriverAnchorCache.isHandlebar = false;
       return carDriverAnchorCache;
@@ -10118,6 +10195,12 @@ export function createDrivableCar(scene, manager, config) {
     carDriverRig.footL.getWorldPosition(carDriverAnchorCache.footL);
     carDriverRig.footR.getWorldPosition(carDriverAnchorCache.footR);
     carDriverRig.wheelCenter.getWorldPosition(carDriverAnchorCache.wheelCenter);
+    const activeWNode = carDriverRig.activeWheelNode || carDriverRig.wheelSpin;
+    if (activeWNode) {
+      carDriverAnchorCache.wheelAxis.set(0, 0, carDriverRig.activeWheelAxisSign || 1).transformDirection(activeWNode.matrixWorld).normalize();
+    } else {
+      carDriverAnchorCache.wheelAxis.set(0, 0.34, 0.94).transformDirection(bodyTiltGroup.matrixWorld).normalize();
+    }
     if (cngParts?.gripL && cngParts?.gripR) {
       cngParts.gripL.getWorldPosition(carDriverAnchorCache.gripL);
       cngParts.gripR.getWorldPosition(carDriverAnchorCache.gripR);
@@ -10276,10 +10359,133 @@ export function createDrivableCar(scene, manager, config) {
   const chainPt = new THREE.Vector3();
   const chainTan = new THREE.Vector3();
 
+  function registerVehicleStanceWheels() {
+    if (config.isRickshaw || config.isBicycle) return;
+    stanceWheels.length = 0;
+    bodyTiltGroup.updateMatrixWorld(true);
+    const bOriginW = new THREE.Vector3(0, 0, 0).applyMatrix4(bodyTiltGroup.matrixWorld);
+    const bPlusXW = new THREE.Vector3(1, 0, 0).applyMatrix4(bodyTiltGroup.matrixWorld);
+    const bPlusYW = new THREE.Vector3(0, 1, 0).applyMatrix4(bodyTiltGroup.matrixWorld);
+    const bPlusZW = new THREE.Vector3(0, 0, 1).applyMatrix4(bodyTiltGroup.matrixWorld);
+    const invMatTmp = new THREE.Matrix4();
+    const wWorldTmp = new THREE.Vector3();
+    const wBodyTmp = new THREE.Vector3();
+    const oLocTmp = new THREE.Vector3();
+
+    const getBasisInNode = (targetNode) => {
+      invMatTmp.copy(targetNode.matrixWorld).invert();
+      oLocTmp.copy(bOriginW).applyMatrix4(invMatTmp);
+      return {
+        xPerMeter: bPlusXW.clone().applyMatrix4(invMatTmp).sub(oLocTmp),
+        yPerMeter: bPlusYW.clone().applyMatrix4(invMatTmp).sub(oLocTmp),
+        zPerMeter: bPlusZW.clone().applyMatrix4(invMatTmp).sub(oLocTmp),
+      };
+    };
+
+    const addStanceWheel = (offsetPivot, spinNode, isFront) => {
+      if (!offsetPivot || !spinNode || !spinNode.parent) return null;
+      spinNode.getWorldPosition(wWorldTmp);
+      wBodyTmp.copy(wWorldTmp);
+      bodyTiltGroup.worldToLocal(wBodyTmp);
+      const sideSign = wBodyTmp.x >= 0 ? 1 : -1;
+
+      const camberParent = spinNode.parent;
+      const camberPivot = new THREE.Group();
+      camberPivot.name = 'StanceCamberPivot';
+      camberPivot.position.copy(spinNode.position);
+      spinNode.position.set(0, 0, 0);
+      camberParent.add(camberPivot);
+      camberPivot.add(spinNode);
+      camberPivot.updateMatrixWorld(true);
+
+      const effectiveOffsetPivot = offsetPivot === spinNode ? camberPivot : offsetPivot;
+      const offsetBasis = effectiveOffsetPivot.parent
+        ? getBasisInNode(effectiveOffsetPivot.parent)
+        : getBasisInNode(bodyTiltGroup);
+      const camberBasis = getBasisInNode(camberParent);
+
+      const upC = camberBasis.yPerMeter.clone().normalize();
+      const xC = camberBasis.xPerMeter.clone().normalize();
+      const inwardC = xC.clone().multiplyScalar(-sideSign).normalize();
+      let camberAxisLocal = upC.clone().cross(inwardC);
+      if (camberAxisLocal.lengthSq() < 1e-6) {
+        camberAxisLocal.copy(camberBasis.zPerMeter).normalize().multiplyScalar(sideSign);
+      } else {
+        camberAxisLocal.normalize();
+      }
+
+      const ax = Math.abs(xC.x);
+      const ay = Math.abs(xC.y);
+      const az = Math.abs(xC.z);
+      const axleAxisKey = ax >= ay && ax >= az ? 'x' : (ay >= az ? 'y' : 'z');
+
+      const entry = {
+        offsetPivot: effectiveOffsetPivot,
+        camberPivot,
+        isFront: Boolean(isFront),
+        sideSign,
+        bodyLocalPos: wBodyTmp.clone(),
+        restPos: effectiveOffsetPivot.position.clone(),
+        restQuat: camberPivot.quaternion.clone(),
+        restScale: camberPivot.scale.clone(),
+        outwardPerMeter: offsetBasis.xPerMeter.clone().multiplyScalar(sideSign),
+        upPerMeter: offsetBasis.yPerMeter.clone(),
+        fwdPerMeter: offsetBasis.zPerMeter.clone(),
+        camberAxisLocal,
+        axleAxisKey,
+      };
+      stanceWheels.push(entry);
+      return entry;
+    };
+
+    if (corollaParts) {
+      addStanceWheel(corollaParts.wheelFLSteer || corollaParts.wheelFL, corollaParts.wheelFL, true);
+      addStanceWheel(corollaParts.wheelFRSteer || corollaParts.wheelFR, corollaParts.wheelFR, true);
+      addStanceWheel(corollaParts.wheelRL, corollaParts.wheelRL, false);
+      addStanceWheel(corollaParts.wheelRR, corollaParts.wheelRR, false);
+    } else if (busParts) {
+      addStanceWheel(busParts.wheelFLSteer || busParts.wheelFL, busParts.wheelFL, true);
+      addStanceWheel(busParts.wheelFRSteer || busParts.wheelFR, busParts.wheelFR, true);
+      addStanceWheel(busParts.wheelRL, busParts.wheelRL, false);
+      addStanceWheel(busParts.wheelRR, busParts.wheelRR, false);
+    } else if (tataTruckApi?.wheels) {
+      const tw = tataTruckApi.wheels;
+      addStanceWheel(tw.flSteer || tw.fl, tw.fl, true);
+      addStanceWheel(tw.frSteer || tw.fr, tw.fr, true);
+      addStanceWheel(tw.rl1, tw.rl1, false);
+      addStanceWheel(tw.rr1, tw.rr1, false);
+      addStanceWheel(tw.rl2, tw.rl2, false);
+      addStanceWheel(tw.rr2, tw.rr2, false);
+    } else if (cngParts) {
+      addStanceWheel(cngParts.wheelFront, cngParts.wheelFront, true);
+      addStanceWheel(cngParts.wheelRearL, cngParts.wheelRearL, false);
+      addStanceWheel(cngParts.wheelRearR, cngParts.wheelRearR, false);
+    } else if (easybikeParts) {
+      addStanceWheel(easybikeParts.wheelFront, easybikeParts.wheelFront, true);
+      addStanceWheel(easybikeParts.wheelRearL, easybikeParts.wheelRearL, false);
+      addStanceWheel(easybikeParts.wheelRearR, easybikeParts.wheelRearR, false);
+    } else {
+      for (const w of riggedWheels) {
+        addStanceWheel(w.wheelRoot, w.spinGroup, w.isFront);
+      }
+    }
+    if (config.isBike && stanceWheels.length >= 2) {
+      const fw = stanceWheels.find((s) => s.isFront);
+      const rw = stanceWheels.find((s) => !s.isFront);
+      if (fw && rw) {
+        bikeRearDirZ = rw.bodyLocalPos.z >= fw.bodyLocalPos.z ? 1 : -1;
+      }
+    }
+  }
+
   const camberQuatTmp = new THREE.Quaternion();
-  function syncStanceWheels(stanceDrop) {
+  function syncStanceWheels(stanceDrop, suspBodyLift = 0, dynPitch = 0, dynRoll = 0) {
     if (!stanceWheels.length) return;
-    const camberTier = state.garageMods.camberTier || 0;
+    const camberTier = state.isGarageCustomizable ? (state.garageMods.camberTier || 0) : 0;
+    const groundOffset = typeof config.groundOffset === 'number' ? Math.max(0.001, config.groundOffset) : 0.001;
+    const sinTerrainPitch = Math.sin(state.terrainPitch || 0);
+    const sinTerrainRoll = Math.sin(state.terrainRoll || 0);
+    const hasCornerTerrain = Boolean(state._wheelTerrainInit);
     if (config.isBike) {
       const rearStretch = camberTier === 1 ? 0.062 : (camberTier === 2 ? 0.125 : 0);
       const frontWide = camberTier === 1 ? 1.12 : (camberTier === 2 ? 1.24 : 1.0);
@@ -10287,9 +10493,16 @@ export function createDrivableCar(scene, manager, config) {
       for (let i = 0; i < stanceWheels.length; i++) {
         const sw = stanceWheels[i];
         const stretchSigned = sw.isFront ? 0 : (bikeRearDirZ * rearStretch);
+        const cornerIdx = sw.isFront ? 0 : 2;
+        const cornerY = hasCornerTerrain ? state.wheelTargetY[cornerIdx] : 0;
+        const rigidTerrainY = state.pos.y - sw.bodyLocalPos.z * sinTerrainPitch;
+        const cornerTerrainUp = hasCornerTerrain ? ((cornerY + groundOffset) - rigidTerrainY) : 0;
+        const wheelBump = hasCornerTerrain ? (state.wheelBumpOffset[cornerIdx] || 0) : 0;
+        const bikeSusp = sw.isFront ? (state.frontSuspOffset || 0) : (state.rearSuspOffset || 0);
+        const bikeWheelUp = THREE.MathUtils.clamp(cornerTerrainUp + wheelBump + bikeSusp, -0.085, 0.115);
         sw.offsetPivot.position
           .copy(sw.restPos)
-          .addScaledVector(sw.upPerMeter, stanceDrop)
+          .addScaledVector(sw.upPerMeter, stanceDrop + bikeWheelUp)
           .addScaledVector(sw.fwdPerMeter, stretchSigned);
         sw.camberPivot.quaternion.copy(sw.restQuat);
         sw.camberPivot.scale.copy(sw.restScale);
@@ -10304,9 +10517,38 @@ export function createDrivableCar(scene, manager, config) {
     const camberLift = camberRad > 0
       ? Math.max(0, measuredWheelRadius * (Math.cos(camberRad) - 1) + halfTireW * Math.sin(camberRad))
       : 0;
-    const totalWheelLift = stanceDrop + camberLift;
+    const isSportCar = Boolean(config.isBMW || /audi_|civic_type_r/i.test(config.id || ''));
+    const isHeavyTall = Boolean(
+      config.isBus || config.isTata2515
+      || /alphard|fortuner|land_cruiser|prado|crv|vezel|escort_suv|white_suv|hiace|townace|tata|hanif/i.test(config.id || ''),
+    );
+    const maxComp = Math.min(measuredWheelRadius * 0.44, isHeavyTall ? 0.165 : (isSportCar ? 0.125 : 0.145));
+    const minDroop = -Math.min(measuredWheelRadius * 0.36, isHeavyTall ? 0.135 : 0.105);
+    const sinPitch = Math.sin(dynPitch);
+    const sinRoll = Math.sin(dynRoll);
     for (let i = 0; i < stanceWheels.length; i++) {
       const sw = stanceWheels[i];
+      let cornerTerrainUp = 0;
+      let wheelBump = 0;
+      if (hasCornerTerrain) {
+        const isCenterFront = sw.isFront && Math.abs(sw.bodyLocalPos.x) < 0.18;
+        const cornerY = isCenterFront
+          ? (state.wheelTargetY[0] + state.wheelTargetY[1]) * 0.5
+          : state.wheelTargetY[sw.isFront ? (sw.sideSign >= 0 ? 0 : 1) : (sw.sideSign >= 0 ? 2 : 3)];
+        wheelBump = isCenterFront
+          ? (state.wheelBumpOffset[0] + state.wheelBumpOffset[1]) * 0.5
+          : (state.wheelBumpOffset[sw.isFront ? (sw.sideSign >= 0 ? 0 : 1) : (sw.sideSign >= 0 ? 2 : 3)] || 0);
+        const rigidTerrainY = state.pos.y - sw.bodyLocalPos.z * sinTerrainPitch + sw.bodyLocalPos.x * sinTerrainRoll;
+        cornerTerrainUp = (cornerY + groundOffset) - rigidTerrainY;
+      }
+      // Counter-articulate each wheel vertically so tires absorb curbs cleanly & stay planted on uneven ground
+      const dynCounterUp = -suspBodyLift + sw.bodyLocalPos.z * sinPitch - sw.bodyLocalPos.x * sinRoll;
+      const wheelCounterUp = THREE.MathUtils.clamp(
+        dynCounterUp + cornerTerrainUp + wheelBump,
+        minDroop,
+        maxComp,
+      );
+      const totalWheelLift = stanceDrop + camberLift + wheelCounterUp;
       sw.offsetPivot.position
         .copy(sw.restPos)
         .addScaledVector(sw.upPerMeter, totalWheelLift)
@@ -10335,26 +10577,20 @@ export function createDrivableCar(scene, manager, config) {
     const stanceLeanScale = (config.isBike && stanceDrop > 0) ? Math.max(0.56, 1.0 - stanceDrop * 6.5) : 1.0;
     const parkedLeanRoll = config.isBicycle ? (-0.105 * ks) : (config.isBike ? (-0.222 * ks * stanceLeanScale) : 0);
     const totalRoll = state.roll + parkedLeanRoll;
-    // Compute non-penetration lift ONLY from dynamic suspension bounce/lean (NOT road slope pitch/roll, which avgWheelY + terrainPitch already match flush!)
-    const wheelbaseHalf = Math.max(0.55, state.halfLength * 0.68);
-    const trackHalf = config.isBike
-      ? 0.058
-      : (config.isBicycle ? 0.068 : (config.isCNG ? 0.54 : Math.max(0.42, state.halfWidth * 0.86)));
     const dynRoll = totalRoll - state.terrainRoll;
-    const pitchDrop = Math.abs(Math.sin(state.dynPitch)) * wheelbaseHalf;
-    const rollDrop = (config.isBike || config.isBicycle)
+    const isTwoWheeler = Boolean(config.isBike || config.isBicycle);
+    // Keep 4-wheel cars flush on the ground (only 2-wheelers need subtle tire-profile contact lift when leaning)
+    const minSafeTwoWheelY = isTwoWheeler
       ? ((1 - Math.cos(dynRoll)) * (config.isBicycle ? 0.018 : 0.036) + Math.abs(Math.sin(dynRoll)) * (config.isBicycle ? 0.003 : 0.010))
-      : Math.abs(Math.sin(dynRoll)) * trackHalf;
-    const minSafeBodyY = pitchDrop + rollDrop;
+      : 0;
     const rawHeave = config.isBike
       ? THREE.MathUtils.clamp(state.frontSuspOffset * 0.45 + state.rearSuspOffset * 0.55 + state.suspHeave * 0.35 + (state.riderSag || 0), -0.018, 0.014)
       : ((config.isRickshaw || config.isBicycle) ? 0 : state.suspHeave);
     const isCarTilt = !config.isBike && !config.isBicycle && !config.isRickshaw && !config.isCNG && !config.isEasybike;
-    const tiltBodyY = stanceDrop > 0
-      ? (minSafeBodyY + Math.max(0, rawHeave) - stanceDrop)
-      : (isCarTilt
-        ? Math.max(minSafeBodyY * 0.45, minSafeBodyY + Math.max(-0.012, rawHeave))
-        : Math.max(minSafeBodyY * 0.55, minSafeBodyY + Math.max(0, rawHeave)));
+    const suspBodyLift = isCarTilt
+      ? THREE.MathUtils.clamp(rawHeave, -0.045, 0.038)
+      : (isTwoWheeler ? (minSafeTwoWheelY + Math.max(0, rawHeave)) : THREE.MathUtils.clamp(rawHeave, -0.022, 0.020));
+    const tiltBodyY = suspBodyLift - stanceDrop;
     bodyTiltGroup.position.y = tiltBodyY;
     bodyTiltGroup.rotation.x = state.pitch;
     bodyTiltGroup.rotation.z = totalRoll;
@@ -10518,6 +10754,7 @@ export function createDrivableCar(scene, manager, config) {
         blinkOn: false,
         cabinLight: state.headlightsMode > 0 || state.driving,
       });
+      syncStanceWheels(stanceDrop, suspBodyLift, state.dynPitch, dynRoll);
       return;
     }
 
@@ -10529,6 +10766,7 @@ export function createDrivableCar(scene, manager, config) {
       if (cngParts.wheelFront) cngParts.wheelFront.rotation.x = state.wheelSpin;
       if (cngParts.wheelRearL) cngParts.wheelRearL.rotation.x = state.wheelSpin;
       if (cngParts.wheelRearR) cngParts.wheelRearR.rotation.x = state.wheelSpin;
+      syncStanceWheels(stanceDrop, suspBodyLift, state.dynPitch, dynRoll);
       return;
     }
 
@@ -10549,6 +10787,7 @@ export function createDrivableCar(scene, manager, config) {
         easybikeParts.tailGlowLight.intensity =
           currentQuality === 'low' ? 0 : (brakeNow ? 3.2 : (tailOn ? 1.2 : 0));
       }
+      syncStanceWheels(stanceDrop, suspBodyLift, state.dynPitch, dynRoll);
       return;
     }
 
@@ -10561,7 +10800,9 @@ export function createDrivableCar(scene, manager, config) {
       // Steer front wheels & turn the real 3-spoke steering wheel in sync
       if (corollaParts.wheelFLSteer) corollaParts.wheelFLSteer.rotation.y = state.steerAngle;
       if (corollaParts.wheelFRSteer) corollaParts.wheelFRSteer.rotation.y = state.steerAngle;
-      if (corollaParts.steeringWheel) corollaParts.steeringWheel.rotation.z = state.steerAngle * 2.35;
+      if (corollaParts.steeringWheel) {
+        corollaParts.steeringWheel.rotation.z = state.steerAngle * 2.35 * (corollaParts.steeringSign ?? 1);
+      }
       // Sync workable bulbs (headlights, fog, taillights, brake, reverse, dome, dash)
       const engineOn = Boolean(state.driving || state.aiDriving);
       const hlOn = state.headlightsMode > 0;
@@ -10576,7 +10817,7 @@ export function createDrivableCar(scene, manager, config) {
       for (const obj of corollaParts.indRight) obj.visible = false;
       if (corollaParts.dashLight) corollaParts.dashLight.visible = true;
       if (corollaParts.domeLight) corollaParts.domeLight.visible = anyDoorOpen;
-      syncStanceWheels(stanceDrop);
+      syncStanceWheels(stanceDrop, suspBodyLift, state.dynPitch, dynRoll);
       return;
     }
 
@@ -10587,6 +10828,7 @@ export function createDrivableCar(scene, manager, config) {
       if (busParts.wheelRR) busParts.wheelRR.rotation.x = state.wheelSpin;
       if (busParts.wheelFLSteer) busParts.wheelFLSteer.rotation.y = state.steerAngle;
       if (busParts.wheelFRSteer) busParts.wheelFRSteer.rotation.y = state.steerAngle;
+      syncStanceWheels(stanceDrop, suspBodyLift, state.dynPitch, dynRoll);
       return;
     }
 
@@ -10600,7 +10842,7 @@ export function createDrivableCar(scene, manager, config) {
       }
       w.spinGroup.rotation.x = state.wheelSpin;
     }
-    syncStanceWheels(stanceDrop);
+    syncStanceWheels(stanceDrop, suspBodyLift, state.dynPitch, dynRoll);
   }
 
   function applyCarCollisions(houseRef, envRef, allCars = []) {
@@ -10734,25 +10976,25 @@ export function createDrivableCar(scene, manager, config) {
 
   const probeVec = new THREE.Vector3();
   function sampleWheelGroundY(wx, wz, refFootY, envRef, groundHeightFn) {
-    let bestY = 0.0;
+    let bestY = null;
     if (envRef?.tower?.state?.gateOpen && wz >= 19.3 && wz <= 22.6 && wx < -2.6 && wx >= -9.2) {
       const rampT = THREE.MathUtils.clamp((-2.6 - wx) / 1.75, 0, 1);
-      bestY = Math.max(bestY, rampT * 0.50);
+      bestY = rampT * 0.50;
     }
     probeVec.set(wx, refFootY + 1.68, wz);
-    const maxStepAccept = config.isBus ? 1.35 : 1.05;
+    const maxStepAccept = config.isBus ? 0.58 : (config.isTata2515 ? 0.52 : 0.42);
     if (typeof groundHeightFn === 'function') {
       const gy = groundHeightFn(probeVec, true, 0);
       if (typeof gy === 'number' && Number.isFinite(gy) && gy <= refFootY + maxStepAccept) {
-        bestY = Math.max(bestY, gy);
+        bestY = bestY === null ? gy : Math.max(bestY, gy);
       }
     } else {
       const ly = envRef?.landmarks?.getGroundHeight?.(probeVec) ?? 0;
       if (typeof ly === 'number' && Number.isFinite(ly) && ly <= refFootY + maxStepAccept) {
-        bestY = Math.max(bestY, ly);
+        bestY = bestY === null ? ly : Math.max(bestY, ly);
       }
     }
-    return bestY;
+    return bestY === null ? 0.0 : bestY;
   }
 
   function update4WheelTerrainAndSuspension(dt, envRef, groundHeightFn, { accel = 0, turnRate = 0, brake = 0, handbrake = false, throttle = 0 } = {}) {
@@ -10762,76 +11004,11 @@ export function createDrivableCar(scene, manager, config) {
     const fz = Math.cos(state.heading);
     const lx = Math.cos(state.heading);  // local +X (Left side of vehicle)
     const lz = -Math.sin(state.heading);
-    const refY = Math.max(0, state.pos.y);
+    const refY = state.pos.y;
+    const speedMag = Math.abs(state.speed);
+    if (state.curbAudioCooldown > 0) state.curbAudioCooldown = Math.max(0, state.curbAudioCooldown - dt);
 
-    const isTwoWheeler = Boolean(config.isBike || config.isBicycle);
-    let hFront, hRear, hLeft, hRight, avgWheelY;
-    const hC = sampleWheelGroundY(state.pos.x, state.pos.z, refY, envRef, groundHeightFn);
-    if (isTwoWheeler) {
-      // 3-point centerline ground sampling for motorcycles & bicycles (40% faster CPU + zero side-seam roll jitter!)
-      hFront = sampleWheelGroundY(state.pos.x + fx * wb, state.pos.z + fz * wb, refY, envRef, groundHeightFn);
-      hRear = sampleWheelGroundY(state.pos.x - fx * wb, state.pos.z - fz * wb, refY, envRef, groundHeightFn);
-      hLeft = hC;
-      hRight = hC;
-      avgWheelY = (hFront + hRear) * 0.5;
-    } else {
-      const hFL = sampleWheelGroundY(state.pos.x + fx * wb + lx * tw, state.pos.z + fz * wb + lz * tw, refY, envRef, groundHeightFn);
-      const hFR = sampleWheelGroundY(state.pos.x + fx * wb - lx * tw, state.pos.z + fz * wb - lz * tw, refY, envRef, groundHeightFn);
-      const hRL = sampleWheelGroundY(state.pos.x - fx * wb + lx * tw, state.pos.z - fz * wb + lz * tw, refY, envRef, groundHeightFn);
-      const hRR = sampleWheelGroundY(state.pos.x - fx * wb - lx * tw, state.pos.z - fz * wb - lz * tw, refY, envRef, groundHeightFn);
-      hFront = (hFL + hFR) * 0.5;
-      hRear = (hRL + hRR) * 0.5;
-      hLeft = (hFL + hRL) * 0.5;
-      hRight = (hFR + hRR) * 0.5;
-      avgWheelY = (hFL + hFR + hRL + hRR) * 0.25;
-    }
-    const groundOffset = typeof config.groundOffset === 'number' ? Math.max(0.001, config.groundOffset) : 0.001;
-    let targetGroundY = Math.max(hC, avgWheelY) + groundOffset;
-    // Deadzone sub-1.2cm asphalt seam micro-steps while grounded so vehicle & rider never vertically vibrate on flat roads!
-    if (state.grounded && Math.abs(state.velY) < 0.05 && Math.abs(targetGroundY - state.pos.y) < 0.012) {
-      targetGroundY = state.pos.y;
-    }
-
-    // 1) Real Vertical Gravity, Climbing & Airborne Launch/Landing Physics
-    const stepDelta = targetGroundY - state.lastGroundY;
-    if (isTwoWheeler && Math.abs(stepDelta) >= 0.095 && Math.abs(state.speed) > 0.8 && state.crashCooldown <= 0) {
-      state.crashCooldown = 0.28;
-      state.frontSuspVel += stepDelta > 0 ? 0.34 : -0.22;
-      playCurbBumpSound(THREE.MathUtils.clamp(Math.abs(state.speed) / 14 + 0.32, 0.3, 0.95));
-    }
-    if (state.pos.y > targetGroundY + 0.045 || state.velY > 0.25) {
-      state.grounded = false;
-      state.velY -= 19.6 * dt;
-      state.pos.y += state.velY * dt;
-      if (state.pos.y <= targetGroundY) {
-        const impactSpeed = -state.velY;
-        state.pos.y = targetGroundY;
-        state.velY = 0;
-        state.grounded = true;
-        if (impactSpeed > 0.8) {
-          state.suspHeaveVel -= Math.min(0.65, impactSpeed * 0.11);
-          state.dynPitchVel += Math.min(0.26, impactSpeed * 0.035);
-        }
-      }
-    } else {
-      const launchStepThresh = isTwoWheeler ? 0.34 : (config.isBus ? 0.55 : 0.32);
-      if (stepDelta > launchStepThresh && Math.abs(state.speed) > 10.5) {
-        state.velY = Math.min(3.8, (stepDelta / Math.max(dt, 0.016)) * 0.14);
-      }
-      const climbAlpha = Math.min(1, dt * (targetGroundY > state.pos.y ? 20.0 : 14.0));
-      state.pos.y = THREE.MathUtils.lerp(state.pos.y, targetGroundY, climbAlpha);
-      if (Math.abs(state.pos.y - targetGroundY) < 0.004) state.pos.y = targetGroundY;
-      state.velY = 0;
-      state.grounded = true;
-
-      if (stepDelta > 0.035 && Math.abs(state.speed) > 0.6) {
-        state.suspHeaveVel -= Math.min(0.45, stepDelta * 1.4);
-        state.dynPitchVel -= Math.min(0.22, stepDelta * 0.65);
-      }
-    }
-    state.lastGroundY = targetGroundY;
-
-    // Unconditionally stable spring-damper: critically damped (dampingRatio >= 1) or GTA-IV underdamped rebound (< 1)
+    // Unconditionally stable spring-damper: critically damped (dampingRatio >= 1) or GTA-IV/V underdamped rebound (< 1)
     const dampSpring = (cur, tgt, vel, smoothTime, lim, dampingRatio = 1.0) => {
       if (dampingRatio < 0.999) {
         const subSteps = dt > 0.016 ? 2 : 1;
@@ -10863,6 +11040,204 @@ export function createDrivableCar(scene, manager, config) {
       }
       return { val: nextVal, vel: nextVel };
     };
+
+    const isTwoWheeler = Boolean(config.isBike || config.isBicycle);
+    const mvX = fx * state.speed + lx * state.lateralVel;
+    const mvZ = fz * state.speed + lz * state.lateralVel;
+    const mvMag = Math.hypot(mvX, mvZ);
+    const isMovingTire = mvMag > 0.12;
+    const leadDist = Math.min(0.28, (measuredWheelRadius || 0.34) * 0.65);
+    const uX = isMovingTire ? (mvX / mvMag) : fx;
+    const uZ = isMovingTire ? (mvZ / mvMag) : fz;
+
+    // Sample tire contact patch (hub + tire leading edge along travel vector) so tires roll smoothly up curbs
+    const sampleTireCorner = (wx, wz) => {
+      const hHub = sampleWheelGroundY(wx, wz, refY, envRef, groundHeightFn);
+      if (!isMovingTire) return hHub;
+      const hLead = sampleWheelGroundY(wx + uX * leadDist, wz + uZ * leadDist, refY, envRef, groundHeightFn);
+      return hLead > hHub + 0.04 ? (hHub + (hLead - hHub) * 0.42) : hHub;
+    };
+
+    const isCarFourWheel = !config.isBike && !config.isBicycle && !config.isRickshaw && !config.isCNG && !config.isEasybike;
+    const isSportCar = isCarFourWheel && Boolean(config.isBMW || /audi_|civic_type_r/i.test(config.id || ''));
+    const isHeavyTall = Boolean(
+      config.isBus || config.isTata2515
+      || /alphard|fortuner|land_cruiser|prado|crv|vezel|escort_suv|white_suv|hiace|townace|tata|hanif/i.test(config.id || ''),
+    );
+
+    const hC = sampleWheelGroundY(state.pos.x, state.pos.z, refY, envRef, groundHeightFn);
+    let rawFL, rawFR, rawRL, rawRR;
+    if (isTwoWheeler) {
+      const hF = sampleTireCorner(state.pos.x + fx * wb, state.pos.z + fz * wb);
+      const hR = sampleTireCorner(state.pos.x - fx * wb, state.pos.z - fz * wb);
+      rawFL = hF;
+      rawFR = hF;
+      rawRL = hR;
+      rawRR = hR;
+    } else {
+      rawFL = sampleTireCorner(state.pos.x + fx * wb + lx * tw, state.pos.z + fz * wb + lz * tw);
+      rawFR = sampleTireCorner(state.pos.x + fx * wb - lx * tw, state.pos.z + fz * wb - lz * tw);
+      rawRL = sampleTireCorner(state.pos.x - fx * wb + lx * tw, state.pos.z - fz * wb + lz * tw);
+      rawRR = sampleTireCorner(state.pos.x - fx * wb - lx * tw, state.pos.z - fz * wb - lz * tw);
+    }
+
+    const rawCorners = [rawFL, rawFR, rawRL, rawRR];
+    if (!state._wheelTerrainInit) {
+      for (let c = 0; c < 4; c++) {
+        state.wheelTargetY[c] = rawCorners[c];
+        state.prevWheelRawY[c] = rawCorners[c];
+        state.wheelBumpOffset[c] = 0;
+        state.wheelBumpVel[c] = 0;
+      }
+      state._wheelTerrainInit = true;
+    } else {
+      let frontHit = 0;
+      let rearHit = 0;
+      let dropHit = 0;
+      let frontLeftHit = false;
+      let frontRightHit = false;
+      let asymRollImpulse = 0;
+      let maxCurbStep = 0;
+      const upRate = isTwoWheeler ? 32.0 : (isHeavyTall ? 24.0 : 28.0);
+      const downRate = 22.0;
+      const wheelBumpTime = isHeavyTall ? 0.16 : (isSportCar ? 0.12 : 0.14);
+      const wheelBumpLim = Math.min(0.062, (measuredWheelRadius || 0.34) * 0.18);
+
+      for (let c = 0; c < 4; c++) {
+        const prevRaw = state.prevWheelRawY[c];
+        const curRaw = rawCorners[c];
+        const rawDelta = curRaw - prevRaw;
+        const isFront = c < 2;
+        const sideSign = (c % 2 === 0) ? 1 : -1;
+
+        if (rawDelta > 0.045 && speedMag > 0.55) {
+          if (rawDelta > maxCurbStep) maxCurbStep = rawDelta;
+          state.wheelBumpVel[c] += Math.min(0.45, rawDelta * 1.25 + speedMag * 0.015);
+          if (isFront) {
+            frontHit++;
+            if (sideSign > 0) frontLeftHit = true;
+            else frontRightHit = true;
+          } else {
+            rearHit++;
+          }
+          if (!isTwoWheeler) asymRollImpulse += sideSign * Math.min(0.085, rawDelta * 0.24);
+        } else if (rawDelta < -0.055 && speedMag > 0.85) {
+          dropHit++;
+          state.wheelBumpVel[c] -= Math.min(0.24, Math.abs(rawDelta) * 0.75);
+        }
+        state.prevWheelRawY[c] = curRaw;
+
+        const wAlpha = Math.min(1, dt * (curRaw > state.wheelTargetY[c] ? upRate : downRate));
+        state.wheelTargetY[c] = THREE.MathUtils.lerp(state.wheelTargetY[c], curRaw, wAlpha);
+        if (Math.abs(state.wheelTargetY[c] - curRaw) < 0.001) state.wheelTargetY[c] = curRaw;
+
+        const wbRes = dampSpring(state.wheelBumpOffset[c], 0, state.wheelBumpVel[c], wheelBumpTime, wheelBumpLim, 0.76);
+        state.wheelBumpOffset[c] = wbRes.val;
+        state.wheelBumpVel[c] = wbRes.vel;
+      }
+
+      if (frontHit > 0 || rearHit > 0) {
+        const impactScale = THREE.MathUtils.clamp(maxCurbStep * 3.8 * (0.45 + Math.min(speedMag, 20) * 0.06), 0.15, 1.0);
+        if (isTwoWheeler) {
+          if (frontHit > 0) state.frontSuspVel += Math.min(0.36, maxCurbStep * 1.1 + impactScale * 0.14);
+          if (rearHit > 0) state.rearSuspVel += Math.min(0.28, maxCurbStep * 0.85 + impactScale * 0.10);
+        } else if (!config.isRickshaw && !config.isBicycle) {
+          if (frontHit > 0) {
+            state.dynPitchVel -= Math.min(0.22, maxCurbStep * 0.42 + impactScale * 0.08);
+            state.suspHeaveVel -= Math.min(0.22, maxCurbStep * 0.42 + impactScale * 0.06);
+          }
+          if (rearHit > 0) {
+            state.dynPitchVel += Math.min(0.18, maxCurbStep * 0.34 + impactScale * 0.06);
+            state.suspHeaveVel -= Math.min(0.16, maxCurbStep * 0.32 + impactScale * 0.05);
+          }
+          if (Math.abs(asymRollImpulse) > 0.001) {
+            state.dynRollVel = (state.dynRollVel || 0) + asymRollImpulse * Math.min(1.15, 0.55 + speedMag * 0.045);
+          }
+          if (frontLeftHit !== frontRightHit && speedMag > 2.2) {
+            const steerKick = (frontLeftHit ? 1 : -1) * Math.min(0.045, maxCurbStep * 0.12) * Math.min(1, speedMag / 14);
+            state.steerAngle = THREE.MathUtils.clamp(state.steerAngle + steerKick, -0.58, 0.58);
+          }
+        }
+        // Mild realistic curb-climb energy cost ONLY at speed (low creep speed passes cleanly with zero stall!)
+        if (speedMag > 2.2) {
+          state.speed *= (1.0 - Math.min(0.045, maxCurbStep * 0.12));
+        }
+        if (state.curbAudioCooldown <= 0) {
+          playCurbBumpSound(THREE.MathUtils.clamp(speedMag / 15 + 0.24, 0.25, 0.88));
+          state.curbAudioCooldown = 0.11;
+        }
+      } else if (dropHit > 0 && !config.isRickshaw && !config.isBicycle) {
+        state.suspHeaveVel += Math.min(0.14, dropHit * 0.055);
+      }
+    }
+
+    let hFront, hRear, hLeft, hRight, avgWheelY;
+    const [wFL, wFR, wRL, wRR] = state.wheelTargetY;
+    if (isTwoWheeler) {
+      hFront = wFL;
+      hRear = wRL;
+      hLeft = hC;
+      hRight = hC;
+      avgWheelY = (hFront + hRear) * 0.5;
+    } else {
+      hFront = (wFL + wFR) * 0.5;
+      hRear = (wRL + wRR) * 0.5;
+      hLeft = (wFL + wRL) * 0.5;
+      hRight = (wFR + wRR) * 0.5;
+      avgWheelY = (wFL + wFR + wRL + wRR) * 0.25;
+    }
+    const groundOffset = typeof config.groundOffset === 'number' ? Math.max(0.001, config.groundOffset) : 0.001;
+    // Straddling a narrow divider/curb under the center shouldn't levitate all 4 tires off the asphalt
+    let roadBaseY = isTwoWheeler
+      ? Math.max(hC, avgWheelY)
+      : (hC > avgWheelY + 0.06 ? avgWheelY : Math.max(avgWheelY, avgWheelY * 0.75 + hC * 0.25));
+    if (!isTwoWheeler) {
+      const maxCornerH = Math.max(wFL, wFR, wRL, wRR);
+      if (maxCornerH - roadBaseY > 0.22) {
+        roadBaseY += (maxCornerH - roadBaseY - 0.22) * 0.35;
+      }
+    }
+    const targetGroundY = roadBaseY + groundOffset;
+
+    // 1) Real Vertical Gravity, Slope Tracking & Landing Physics
+    const prevGroundY = Number.isFinite(state.lastGroundY) ? state.lastGroundY : targetGroundY;
+    const stepDelta = targetGroundY - prevGroundY;
+    if (state.pos.y > targetGroundY + 0.035 || state.velY > 0.08) {
+      state.grounded = false;
+      state.velY -= 19.6 * dt;
+      state.pos.y += state.velY * dt;
+      if (state.pos.y <= targetGroundY) {
+        const impactSpeed = -state.velY;
+        state.pos.y = targetGroundY;
+        state.velY = 0;
+        state.grounded = true;
+        if (impactSpeed > 0.9) {
+          state.suspHeaveVel -= Math.min(0.45, impactSpeed * 0.085);
+          state.dynPitchVel += Math.min(0.18, impactSpeed * 0.025);
+        }
+      }
+    } else {
+      // Only become airborne when cresting a real upward ramp where the ground drops away beneath the car
+      const rampDropLaunch = (stepDelta < -0.08 && state.terrainPitch < -0.05 && Math.abs(state.speed) > 14.0)
+        ? Math.min(2.4, Math.abs(state.speed) * Math.sin(-state.terrainPitch) * 0.65)
+        : 0;
+      if (rampDropLaunch > 0.35) {
+        state.velY = rampDropLaunch;
+        state.grounded = false;
+      } else {
+        const climbAlpha = Math.min(1, dt * (targetGroundY > state.pos.y ? 26.0 : 20.0));
+        state.pos.y = THREE.MathUtils.lerp(state.pos.y, targetGroundY, climbAlpha);
+        if (Math.abs(state.pos.y - targetGroundY) < 0.002) state.pos.y = targetGroundY;
+        state.velY = 0;
+        state.grounded = true;
+
+        if (stepDelta > 0.03 && Math.abs(state.speed) > 0.8) {
+          state.suspHeaveVel -= Math.min(0.24, stepDelta * 0.75);
+          state.dynPitchVel -= Math.min(0.12, stepDelta * 0.38);
+        }
+      }
+    }
+    state.lastGroundY = targetGroundY;
 
     // 2) Real 4-Wheel Terrain Pitch & Roll (deadzoned on flat roads to eliminate micro-jitter)
     const dPitchH = Math.abs(hFront - hRear) < 0.015 ? 0 : (hFront - hRear);
@@ -10904,57 +11279,38 @@ export function createDrivableCar(scene, manager, config) {
       return;
     }
 
-    // Vehicle-class suspension profile: GTA-IV soft underdamped travel for 4-wheelers, rock-steady bikes/rickshaws
-    const isCarFourWheel = !config.isBike && !config.isBicycle && !config.isRickshaw && !config.isCNG && !config.isEasybike;
-    const isSportCar = isCarFourWheel && Boolean(config.isBMW || /audi_|civic_type_r/i.test(config.id || ''));
-    const isHeavyTall = Boolean(
-      config.isBus || config.isTata2515
-      || /alphard|fortuner|land_cruiser|prado|crv|vezel|escort_suv|white_suv|hiace|townace|tata|hanif/i.test(config.id || ''),
-    );
-    const heaveTime = config.isCNG ? 0.14 : (config.isBike ? 0.16 : (isSportCar ? 0.20 : (isHeavyTall ? 0.27 : (isCarFourWheel ? 0.24 : 0.18))));
-    const pitchTime = config.isCNG ? 0.14 : (config.isBike ? 0.17 : (isSportCar ? 0.21 : (isHeavyTall ? 0.28 : (isCarFourWheel ? 0.24 : 0.19))));
-    const rollTime = config.isCNG ? 0.14 : (config.isBike ? 0.18 : (isSportCar ? 0.20 : (isHeavyTall ? 0.30 : (isCarFourWheel ? 0.26 : 0.19))));
-    const zetaHeave = isCarFourWheel ? (isSportCar ? 0.64 : (isHeavyTall ? 0.52 : 0.55)) : 1.0;
-    const zetaPitch = isCarFourWheel ? (isSportCar ? 0.63 : (isHeavyTall ? 0.48 : 0.53)) : 1.0;
-    const zetaRoll = isCarFourWheel ? (isSportCar ? 0.60 : (isHeavyTall ? 0.46 : 0.50)) : 1.0;
-    const cngScale = config.isCNG ? 0.35 : 1.0;
+    // Vehicle-class suspension profile: crisp, well-damped automotive travel for 4-wheelers & planted bikes/rickshaws
+    const heaveTime = config.isCNG ? 0.14 : (config.isBike ? 0.16 : (isSportCar ? 0.14 : (isHeavyTall ? 0.20 : (isCarFourWheel ? 0.17 : 0.16))));
+    const pitchTime = config.isCNG ? 0.14 : (config.isBike ? 0.17 : (isSportCar ? 0.15 : (isHeavyTall ? 0.21 : (isCarFourWheel ? 0.18 : 0.17))));
+    const rollTime = config.isCNG ? 0.14 : (config.isBike ? 0.18 : (isSportCar ? 0.14 : (isHeavyTall ? 0.22 : (isCarFourWheel ? 0.18 : 0.17))));
+    const zetaHeave = isCarFourWheel ? (isSportCar ? 0.90 : (isHeavyTall ? 0.80 : 0.85)) : 1.0;
+    const zetaPitch = isCarFourWheel ? (isSportCar ? 0.88 : (isHeavyTall ? 0.78 : 0.84)) : 1.0;
+    const zetaRoll = isCarFourWheel ? (isSportCar ? 0.88 : (isHeavyTall ? 0.76 : 0.82)) : 1.0;
 
-    // 3) Chassis Vertical Suspension (ZERO high-frequency road-sine shaking on motorcycles so rider & bike stay 100% rock-steady at 120 km/h!)
-    const speedMag = Math.abs(state.speed);
-    const speedRatio = Math.min(1, speedMag / 16.0);
+    // 3) Chassis Vertical Suspension (smooth brake squat / bump absorption with zero flat-road sine bobbing)
     if (config.isBike) {
       state.suspHeave = 0;
       state.suspHeaveVel = 0;
     } else {
-      const heaveRoadBump = state.grounded && speedMag > 1.2
-        ? (isCarFourWheel
-          ? (Math.sin(state.roadTravelDist * 1.45) * 0.0052 + Math.sin(state.roadTravelDist * 3.7) * 0.0024) * speedRatio
-          : (Math.sin(state.roadTravelDist * 2.05) * 0.0038 + Math.sin(state.roadTravelDist * 4.9) * 0.0018) * speedRatio * cngScale)
-        : 0;
-      const brakeCompression = (isCarFourWheel && (brake > 0 || handbrake) && state.speed > 1.2) ? -0.0065 : 0;
-      const maxHeave = config.isCNG ? 0.014 : (isCarFourWheel ? (isHeavyTall ? 0.056 : 0.048) : 0.042);
-      const hv = dampSpring(state.suspHeave, heaveRoadBump + brakeCompression, state.suspHeaveVel, heaveTime, maxHeave, zetaHeave);
+      const brakeCompression = (isCarFourWheel && (brake > 0 || handbrake) && state.speed > 1.2) ? -0.0055 : 0;
+      const maxHeave = config.isCNG ? 0.014 : (isCarFourWheel ? (isHeavyTall ? 0.042 : 0.032) : 0.032);
+      const hv = dampSpring(state.suspHeave, brakeCompression, state.suspHeaveVel, heaveTime, maxHeave, zetaHeave);
       state.suspHeave = hv.val;
       state.suspHeaveVel = hv.vel;
     }
 
-    // 4) Smooth GTA-IV Weight-Transfer Pitch on Speed-Up/Braking & Body Roll / Bike Lean
-    const pitchRoadBump = (!config.isBike && state.grounded && speedMag > 1.2)
-      ? (isCarFourWheel
-        ? (Math.sin(state.roadTravelDist * 1.65) * 0.0032 + Math.sin(state.roadTravelDist * 4.4) * 0.0015) * speedRatio
-        : (Math.sin(state.roadTravelDist * 2.15) * 0.0020 + Math.sin(state.roadTravelDist * 5.4) * 0.0010) * speedRatio * cngScale)
-      : 0;
-    const diveScale = config.isCNG ? 0.50 : (isSportCar ? 0.96 : (isHeavyTall ? 1.48 : (isCarFourWheel ? 1.24 : 0.85)));
+    // 4) Realistic Weight-Transfer Pitch on Acceleration/Braking & Body Roll / Bike Lean
+    const diveScale = config.isCNG ? 0.45 : (isSportCar ? 0.72 : (isHeavyTall ? 1.08 : (isCarFourWheel ? 0.90 : 0.75)));
     const brakeDive = (brake > 0 || handbrake) && state.speed > 0.6
-      ? (config.isBike ? 0.018 : (isCarFourWheel ? 0.023 * diveScale : 0.015 * diveScale))
+      ? (config.isBike ? 0.018 : (isCarFourWheel ? 0.016 * diveScale : 0.012 * diveScale))
       : 0;
-    const accelLift = throttle > 0
-      ? (config.isBike ? -0.015 : (isCarFourWheel ? -(0.016 + Math.max(0, 1.0 - speedMag / 14.0) * 0.006) * diveScale : -0.011 * diveScale))
+    const accelLift = throttle > 0 && state.speed >= -0.2
+      ? (config.isBike ? -0.015 : (isCarFourWheel ? -(0.011 + Math.max(0, 1.0 - speedMag / 14.0) * 0.004) * diveScale : -0.009 * diveScale))
       : 0;
-    const shiftNod = (isCarFourWheel && throttle > 0 && state.shiftDipTimer > 0) ? (0.011 * diveScale) : 0;
-    const maxPitchLim = config.isCNG ? 0.024 : (config.isBike ? 0.030 : (isCarFourWheel ? (isHeavyTall ? 0.060 : (isSportCar ? 0.048 : 0.056)) : 0.036));
+    const shiftNod = (isCarFourWheel && throttle > 0 && state.shiftDipTimer > 0) ? (0.006 * diveScale) : 0;
+    const maxPitchLim = config.isCNG ? 0.018 : (config.isBike ? 0.028 : (isCarFourWheel ? (isHeavyTall ? 0.032 : (isSportCar ? 0.020 : 0.026)) : 0.028));
     const targetDynPitch = THREE.MathUtils.clamp(
-      -accel * (config.isCNG ? 0.00045 : (config.isBike ? 0.00055 : (isCarFourWheel ? 0.00105 * diveScale : 0.00075 * diveScale))) + brakeDive + accelLift + shiftNod + pitchRoadBump,
+      -accel * (config.isCNG ? 0.00035 : (config.isBike ? 0.00050 : (isCarFourWheel ? 0.00065 * diveScale : 0.00055 * diveScale))) + brakeDive + accelLift + shiftNod,
       -maxPitchLim,
       maxPitchLim,
     );
@@ -10969,21 +11325,19 @@ export function createDrivableCar(scene, manager, config) {
         || (Math.abs(state.pos.x - 40.0) < 3.6 && Math.abs(state.pos.z - -522.0) < 0.65)
         || (Math.abs(state.pos.x - 143.0) < 3.6 && Math.abs(state.pos.z - -684.0) < 0.75);
       if (nearHump) {
-        const humpScale = config.isCNG ? 0.30 : 0.48;
-        state.suspHeaveVel += Math.min(0.55, speedMag * 0.032) * dt * 14.0 * humpScale;
-        state.dynPitchVel -= Math.min(0.55, speedMag * 0.035) * dt * 12.0 * humpScale;
-        if (config.isBike) state.frontSuspVel -= Math.min(0.45, speedMag * 0.032) * dt * 14.0;
+        const humpScale = config.isCNG ? 0.25 : 0.42;
+        state.suspHeaveVel += Math.min(0.45, speedMag * 0.028) * dt * 12.0 * humpScale;
+        state.dynPitchVel -= Math.min(0.45, speedMag * 0.030) * dt * 10.0 * humpScale;
+        if (config.isBike) state.frontSuspVel -= Math.min(0.40, speedMag * 0.028) * dt * 12.0;
       }
     }
 
     // Real-world centrifugal body roll:
     // - Motorcycles (isBike) lean INTO the turn (right turn -> lean right, left turn -> lean left).
     // - All cars/SUVs/vans/trucks/CNG roll OUTWARD from centrifugal force (right turn -> roll left, left turn -> roll right).
-    const rollGain = config.isCNG ? 0.0022 : (isSportCar ? 0.0046 : (isHeavyTall ? 0.0076 : (isCarFourWheel ? 0.0062 : 0.0040)));
-    const maxRollLim = config.isBike ? 0.42 : (config.isCNG ? 0.038 : (isSportCar ? 0.086 : (isHeavyTall ? 0.122 : (isCarFourWheel ? 0.104 : 0.068))));
-    const latRollForce = (isCarFourWheel && !state.aiDriving)
-      ? (turnRate * state.speed - state.lateralVel * 1.25)
-      : (turnRate * state.speed);
+    const rollGain = config.isCNG ? 0.0018 : (isSportCar ? 0.0020 : (isHeavyTall ? 0.0038 : (isCarFourWheel ? 0.0028 : 0.0028)));
+    const maxRollLim = config.isBike ? 0.42 : (config.isCNG ? 0.028 : (isSportCar ? 0.032 : (isHeavyTall ? 0.052 : (isCarFourWheel ? 0.042 : 0.045))));
+    const latRollForce = turnRate * state.speed;
     const targetDynRoll = config.isBike
       ? THREE.MathUtils.clamp(-turnRate * Math.min(speedMag, 26) * (config.bikeSportLean ? 0.022 : 0.019), -0.42, 0.42)
       : THREE.MathUtils.clamp(latRollForce * rollGain, -maxRollLim, maxRollLim);
@@ -11378,6 +11732,7 @@ export function createDrivableCar(scene, manager, config) {
     state.isBraking = false;
     state.policeYelpActive = false;
     state.rideSeat = 'driver';
+    state._groundSettled = false;
     if (state.hasKickstand) {
       state.kickstandDeploy = 1.0;
       // Preserve parked handlebar & front wheel steering angle instead of snapping back to 0 on dismount
@@ -11525,14 +11880,37 @@ export function createDrivableCar(scene, manager, config) {
         state.speed = 0;
         moved = true;
       }
-      if (!state.grounded || Math.abs(state.suspHeave) > 0.001 || Math.abs(state.dynPitch) > 0.001 || Math.abs(state.dynRoll) > 0.001 || Math.abs(state.frontSuspOffset) > 0.0005 || Math.abs(state.rearSuspOffset) > 0.0005 || Math.abs(state.riderSag || 0) > 0.0005) {
+      const needsSettle = !state._groundSettled
+        || !state.grounded
+        || Math.abs(state.suspHeave) > 0.0008
+        || Math.abs(state.dynPitch) > 0.0008
+        || Math.abs(state.dynRoll) > 0.0008
+        || Math.abs(state.frontSuspOffset) > 0.0005
+        || Math.abs(state.rearSuspOffset) > 0.0005
+        || Math.abs(state.riderSag || 0) > 0.0005;
+      if (needsSettle) {
         update4WheelTerrainAndSuspension(dt, envRef, groundHeightFn, {});
         state.frontSuspOffset = THREE.MathUtils.lerp(state.frontSuspOffset, 0, Math.min(1, dt * 10));
         state.rearSuspOffset = THREE.MathUtils.lerp(state.rearSuspOffset, 0, Math.min(1, dt * 12));
         state.riderSag = THREE.MathUtils.lerp(state.riderSag || 0, 0, Math.min(1, dt * 8));
         if (Math.abs(state.riderSag) < 0.0004) state.riderSag = 0;
+        if (Math.abs(state.suspHeave) < 0.0008 && Math.abs(state.suspHeaveVel) < 0.01) {
+          state.suspHeave = 0;
+          state.suspHeaveVel = 0;
+        }
+        if (Math.abs(state.dynPitch) < 0.0008 && Math.abs(state.dynPitchVel) < 0.01) {
+          state.dynPitch = 0;
+          state.dynPitchVel = 0;
+        }
+        if (Math.abs(state.dynRoll) < 0.0008 && Math.abs(state.dynRollVel || 0) < 0.01) {
+          state.dynRoll = 0;
+          state.dynRollVel = 0;
+        }
         state.frontSuspVel = 0;
         state.rearSuspVel = 0;
+        if (state.grounded && Math.abs(state.pos.y - state.lastGroundY) < 0.002 && Math.abs(state.suspHeave) < 0.0008 && Math.abs(state.dynPitch) < 0.0008 && Math.abs(state.dynRoll) < 0.0008) {
+          state._groundSettled = true;
+        }
         moved = true;
       }
       if (config.isBus && isPassengerSitting && hasActiveExhaust()) {
@@ -11629,7 +12007,7 @@ export function createDrivableCar(scene, manager, config) {
     const torqueCurve = config.isRickshaw ? 1.0 : (1.24 * (1.0 - 0.48 * Math.pow(speedFrac, 1.08)));
     state.shiftDipTimer = Math.max(0, (state.shiftDipTimer || 0) - dt);
     state.shiftCooldown = Math.max(0, (state.shiftCooldown || 0) - dt);
-    const shiftMult = pursuitBoost ? 1.0 : (state.shiftDipTimer > 0 ? 0.28 : 1.0);
+    const shiftMult = pursuitBoost ? 1.0 : (state.shiftDipTimer > 0 ? 0.58 : 1.0);
     const baseEngineF = (config.engineForce || 14.5) * accelScale * modPowerMult * (boost > 1 ? 1.12 : 1.0) * (pursuitBoost ? 1.85 : 1.0);
     const engineForce = baseEngineF * torqueCurve * shiftMult;
     const isCarFourWheel = !config.isBike && !config.isBicycle && !config.isRickshaw && !config.isCNG && !config.isEasybike;
@@ -11642,8 +12020,8 @@ export function createDrivableCar(scene, manager, config) {
     const baseBrakeForce = config.isBike
       ? 26.5
       : ((config.isTata2515 || config.isBus)
-        ? (isCarFourWheel && !isAIDriven ? 16.5 : 20.5)
-        : (isCarFourWheel && !isAIDriven ? (isHeavyTallCar ? 18.0 : (isSportCar ? 22.8 : 20.2)) : 25.5));
+        ? (isCarFourWheel && !isAIDriven ? 20.0 : 20.5)
+        : (isCarFourWheel && !isAIDriven ? (isHeavyTallCar ? 21.0 : (isSportCar ? 26.5 : 23.5)) : 25.5));
     const brakeForce = baseBrakeForce * modBrakeMult;
     // Realistic tire-asphalt rolling resistance + Coulomb low-speed stiction + lateral tire-scrub friction + aero drag
     const rollingCoeff = config.isBicycle ? 0.26 : (config.isRickshaw ? 0.34 : ((config.isTata2515 || config.isBus) ? 0.36 : 0.30));
@@ -11652,7 +12030,7 @@ export function createDrivableCar(scene, manager, config) {
       ? (0.55 * Math.sign(state.speed))
       : 0;
     const lateralScrubDrag = (state.grounded && Math.abs(state.lateralVel) > 0.35 && Math.abs(state.speed) > 0.5)
-      ? (Math.min(4.8, Math.abs(state.lateralVel) * (handbrake ? 0.58 : 0.28)) * Math.sign(state.speed))
+      ? (Math.min(4.8, Math.abs(state.lateralVel) * (handbrake ? 0.58 : 0.24)) * Math.sign(state.speed))
       : 0;
     const aeroDrag = (baseEngineF * (config.isRickshaw ? 0.72 : 0.56)) * Math.pow(speedFrac, 1.55) * Math.sign(state.speed);
     const drag = throttle > 0
@@ -11660,13 +12038,16 @@ export function createDrivableCar(scene, manager, config) {
       : (rollingDrag + coulombStiction + lateralScrubDrag + aeroDrag * 0.35);
 
     let accel = 0;
-    if (throttle > 0) accel += engineForce;
+    if (throttle > 0) {
+      if (state.speed < -0.35) accel += brakeForce;
+      else accel += engineForce;
+    }
     if (brake > 0) {
-      if (state.speed > 0.6) accel -= brakeForce;
-      else accel -= (config.isBike ? 4.4 : (config.isBicycle ? 3.2 : 9.5));
+      if (state.speed > 0.35) accel -= brakeForce;
+      else accel -= (config.isBike ? 4.4 : (config.isBicycle ? 3.2 : 9.8));
     }
     if (handbrake && Math.abs(state.speed) > 0.25) {
-      accel -= Math.sign(state.speed) * (Math.abs(state.speed) > 2.0 ? 16.5 : 11.0);
+      accel -= Math.sign(state.speed) * (Math.abs(state.speed) > 2.0 ? 18.0 : 12.0);
     }
 
     // Realistic hill/stair slope gravity component (nose up = uphill load, nose down = downhill push)
@@ -11689,32 +12070,30 @@ export function createDrivableCar(scene, manager, config) {
     if (state.poleHitCooldown > 0) state.poleHitCooldown = Math.max(0, state.poleHitCooldown - dt);
     if (state.lastImpactIntensity > 0) state.lastImpactIntensity = Math.max(0, state.lastImpactIntensity - dt * 3.4);
 
-    // GTA IV Weighty Speed-Sensitive Progressive Steering + Self-Centering Caster Return Torque
+    // Crisp Speed-Sensitive Automotive Steering + Natural Self-Centering
     const absSpd = Math.abs(state.speed);
     const maxSteer = (isCarFourWheel && !isAIDriven)
-      ? THREE.MathUtils.lerp(0.60, 0.21, Math.min(1, absSpd / 32))
+      ? THREE.MathUtils.lerp(0.56, 0.16, Math.min(1, absSpd / 42))
       : THREE.MathUtils.lerp(0.56, 0.19, Math.min(1, absSpd / 32));
-    // Counter-steering against an active drift swings the front rack quickly; normal turn-in feels weighted by chassis mass
-    const isCounterSteer = isCarFourWheel && !isAIDriven && steerInput !== 0 && Math.abs(state.lateralVel) > 1.1 && Math.sign(steerInput) !== Math.sign(state.lateralVel) * -1;
-    const carTurnResp = isSportCar ? 7.8 : (isHeavyTallCar ? 5.2 : 6.2);
-    const carReturnResp = 5.4 + Math.min(7.0, absSpd * 0.36);
+    const isCounterSteer = isCarFourWheel && !isAIDriven && steerInput !== 0 && Math.abs(state.lateralVel) > 1.2 && Math.sign(steerInput) === Math.sign(state.lateralVel);
+    const carTurnResp = isSportCar ? 10.5 : (isHeavyTallCar ? 7.2 : 8.8);
+    const carReturnResp = 8.5 + Math.min(8.0, absSpd * 0.35);
     const steerResp = (isCarFourWheel && !isAIDriven)
-      ? (steerInput !== 0 ? carTurnResp * (isCounterSteer ? 1.42 : 1.0) : carReturnResp)
+      ? (steerInput !== 0 ? carTurnResp * (isCounterSteer ? 1.45 : 1.0) : carReturnResp)
       : ((steerInput !== 0 ? (config.isBMW ? 11.5 : 8.8) : (6.5 + Math.min(8.0, absSpd * 0.45))) * (pursuitBoost ? 1.55 : 1.0));
-    // Caster self-aligning bias when releasing steering mid-drift on 4-wheel cars
-    const casterTargetSteer = (isCarFourWheel && !isAIDriven && steerInput === 0 && Math.abs(state.lateralVel) > 1.4 && state.speed > 4.0)
-      ? THREE.MathUtils.clamp(state.lateralVel * 0.045, -maxSteer * 0.55, maxSteer * 0.55)
+    const casterTargetSteer = (isCarFourWheel && !isAIDriven && steerInput === 0 && Math.abs(state.lateralVel) > 1.8 && state.speed > 5.0)
+      ? THREE.MathUtils.clamp(state.lateralVel * 0.032, -maxSteer * 0.45, maxSteer * 0.45)
       : (steerInput * maxSteer);
     // Keep turned handlebar & front wheel in place when stopped on two-wheelers; self-center only when rolling
     if (!(state.hasKickstand && steerInput === 0 && absSpd <= 0.45)) {
       state.steerAngle = THREE.MathUtils.lerp(state.steerAngle, casterTargetSteer, Math.min(1, dt * steerResp));
     }
 
-    // GTA IV Weight-Transfer Tire Grip, Trail-Braking Tail-Out & Power-Oversteer Drift (4-wheel player cars)
+    // Planted Realistic Tire Grip + Controlled Handbrake Drift (4-wheel player cars)
     const isDrifting = handbrake && absSpd > (isCarFourWheel && !isAIDriven ? 4.2 : 4.8);
-    const trailBraking = isCarFourWheel && !isAIDriven && brake > 0 && absSpd > 6.5 && Math.abs(state.steerAngle) > 0.14;
+    const trailBraking = isCarFourWheel && !isAIDriven && brake > 0 && absSpd > 9.0 && Math.abs(state.steerAngle) > 0.14;
     const powerSlide = isCarFourWheel && !isAIDriven
-      ? (throttle > 0 && Math.abs(state.steerAngle) > 0.16 && absSpd > 7.5 && (boost > 1.0 || (isSportCar && speedFrac > 0.32) || Math.abs(state.lateralVel) > 2.2))
+      ? (throttle > 0 && boost > 1.0 && isSportCar && Math.abs(state.steerAngle) > 0.18 && absSpd > 11.0)
       : (config.isBMW && throttle > 0 && boost > 1.0 && Math.abs(state.steerAngle) > 0.18 && absSpd > 8.0);
     const modAeroGrip = state.isGarageCustomizable && !config.isBike
       ? ((state.garageMods.parts?.spoilerMode === 'gt_wing' ? 0.08 : (state.garageMods.parts?.spoilerMode === 'lip' ? 0.035 : 0))
@@ -11722,38 +12101,44 @@ export function createDrivableCar(scene, manager, config) {
       : 0;
     const modStanceGrip = (state.garageMods.stanceTier || 0) * 0.055;
     const baseGrip = (isCarFourWheel && !isAIDriven)
-      ? ((isSportCar ? 6.2 : (isHeavyTallCar ? 4.6 : 5.3)) * (1 + modAeroGrip + modStanceGrip))
+      ? ((isSportCar ? 10.6 : (isHeavyTallCar ? 7.8 : 9.2)) * (1 + modAeroGrip + modStanceGrip))
       : ((config.isBMW ? 9.6 : (config.isBike ? 10.4 : (config.isCNG ? 7.0 : 8.0))) * (1 + modAeroGrip + modStanceGrip) * (pursuitBoost ? 1.45 : 1.0));
     const brakeWeightBite = (isCarFourWheel && !isAIDriven)
-      ? (trailBraking ? 0.84 : (brake > 0 && absSpd > 3.0 ? 1.05 : 1.0))
+      ? (trailBraking ? 0.92 : (brake > 0 && absSpd > 3.0 ? 1.06 : 1.0))
       : ((brake > 0 && absSpd > 3.0) ? 1.14 : 1.0);
-    const lowSpdGripFloor = (isCarFourWheel && !isAIDriven && absSpd < 2.2) ? 11.5 : 0;
+    const lowSpdGripFloor = (isCarFourWheel && !isAIDriven && absSpd < 2.5) ? 14.0 : 0;
     const grip = isDrifting
-      ? (isCarFourWheel && !isAIDriven ? 1.55 : 2.15)
+      ? (isCarFourWheel && !isAIDriven ? 2.45 : 2.15)
       : (powerSlide
-        ? (isCarFourWheel && !isAIDriven ? (isSportCar ? 3.2 : 2.75) : 4.2)
+        ? (isCarFourWheel && !isAIDriven ? 5.6 : 4.2)
         : Math.max(lowSpdGripFloor, baseGrip * brakeWeightBite));
 
     const yawMult = isDrifting
-      ? (isCarFourWheel && !isAIDriven ? 1.44 : 1.48)
+      ? (isCarFourWheel && !isAIDriven ? 1.38 : 1.48)
       : (powerSlide
-        ? (isCarFourWheel && !isAIDriven ? 1.24 : 1.18)
-        : (trailBraking ? 1.15 : 1.0));
+        ? (isCarFourWheel && !isAIDriven ? 1.14 : 1.18)
+        : (trailBraking ? 1.08 : 1.0));
+    const wheelbaseScale = config.isBike
+      ? 2.35
+      : ((isCarFourWheel && !isAIDriven) ? (isHeavyTallCar ? 3.10 : 2.65) : 2.60);
+    const speedYawAtten = (isCarFourWheel && !isAIDriven)
+      ? (1.0 / (1.0 + absSpd * 0.030 + absSpd * absSpd * 0.0032))
+      : (1.0 / (1.0 + absSpd * 0.024));
     const turnRate = state.steerAngle
-      * (state.speed / (config.isBike ? 2.35 : 2.60))
+      * (state.speed / wheelbaseScale)
       * yawMult
-      * (1.0 / (1.0 + absSpd * (isCarFourWheel && !isAIDriven ? 0.021 : 0.024)));
+      * speedYawAtten;
 
     state.heading += turnRate * dt;
 
-    // For player 4-wheel cars, centrifugal momentum pushes OUTWARD (-rgt on left turn where turnRate > 0) capped at realistic tire slip angles!
+    // For player 4-wheel cars, centrifugal momentum pushes OUTWARD (-rgt on left turn where turnRate > 0) capped at realistic tire slip angles
     const slipFactor = (isCarFourWheel && !isAIDriven)
-      ? (isDrifting ? 0.28 : (powerSlide ? 0.19 : (trailBraking ? 0.17 : (absSpd > 14 ? 0.12 : 0.08))))
+      ? (isDrifting ? 0.34 : (powerSlide ? 0.16 : (trailBraking ? 0.10 : 0.05)))
       : (isDrifting ? 0.42 : (powerSlide ? 0.24 : (absSpd > 14 ? 0.13 : 0.08)));
     const centrifugalSign = (isCarFourWheel && !isAIDriven) ? -1.0 : 1.0;
     let centrifugal = absSpd > 0.35 ? (centrifugalSign * turnRate * state.speed * slipFactor) : 0;
     if (isCarFourWheel && !isAIDriven) {
-      const maxLatRatio = isDrifting ? 0.56 : ((powerSlide || trailBraking) ? 0.38 : 0.26);
+      const maxLatRatio = isDrifting ? 0.52 : (powerSlide ? 0.30 : 0.16);
       const maxLatSpd = absSpd * maxLatRatio;
       centrifugal = THREE.MathUtils.clamp(centrifugal, -maxLatSpd, maxLatSpd);
     }
@@ -11860,9 +12245,9 @@ export function createDrivableCar(scene, manager, config) {
     state.gear = state.speed < -0.4 ? 'R' : (absKmh < 1 ? 'N' : g);
     if (typeof state.gear === 'number' && typeof state.lastGear === 'number' && state.gear > state.lastGear && throttle > 0 && state.shiftCooldown <= 0) {
       if (!config.isRickshaw) {
-        state.shiftDipTimer = config.isBike ? 0.24 : (config.isBMW ? 0.16 : 0.26);
+        state.shiftDipTimer = config.isBike ? 0.20 : 0.13;
         state.shiftCooldown = 0.65;
-        state.dynPitchVel -= config.isBike ? 0.07 : 0.04;
+        state.dynPitchVel -= config.isBike ? 0.05 : 0.02;
       }
     }
     state.lastGear = state.gear;
@@ -11927,7 +12312,7 @@ export function createDrivableCar(scene, manager, config) {
 
   function setQualityMode(nextQuality) {
     currentQuality = nextQuality;
-    const envIntensity = nextQuality === 'ultra' ? 2.40 : (nextQuality === 'high' ? 2.00 : (nextQuality === 'medium' ? 1.55 : 1.25));
+    const envIntensity = nextQuality === 'ultra' ? 1.34 : (nextQuality === 'high' ? 1.18 : (nextQuality === 'medium' ? 0.98 : 0.78));
     const clearcoatVal = nextQuality === 'low' ? 0.65 : 1.0;
 
     syncShadowCasters();
@@ -11936,9 +12321,12 @@ export function createDrivableCar(scene, manager, config) {
         mesh.receiveShadow = true;
       }
     }
+    const updatedMats = new Set();
     for (const mat of glossyMaterials) {
+      if (!mat || updatedMats.has(mat)) continue;
+      updatedMats.add(mat);
       if ('envMapIntensity' in mat) {
-        const s = typeof mat.userData?.envMapScale === 'number' ? mat.userData.envMapScale : 1.0;
+        const s = typeof mat.userData?.envMapScale === 'number' ? mat.userData.envMapScale : 0.90;
         mat.envMapIntensity = envIntensity * s;
       }
       if ('clearcoat' in mat) {
@@ -11947,10 +12335,22 @@ export function createDrivableCar(scene, manager, config) {
       }
       mat.needsUpdate = true;
     }
+    // Keep non-glossy vehicle meshes (bike engines, exhausts, tires, trims, seats) balanced with subtle HDR IBL instead of black speculars
+    bodyTiltGroup.traverse((ch) => {
+      if (!ch.isMesh || !ch.material) return;
+      const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+      for (const mat of mats) {
+        if (!mat || updatedMats.has(mat) || !('envMapIntensity' in mat)) continue;
+        updatedMats.add(mat);
+        const s = typeof mat.userData?.envMapScale === 'number' ? mat.userData.envMapScale : 0.45;
+        mat.envMapIntensity = envIntensity * s;
+        mat.needsUpdate = true;
+      }
+    });
     if (bikeSteelDiscMat) {
       // Crisp metallic CNC stainless-steel sheen on Ultra/High!
-      bikeSteelDiscMat.envMapIntensity = nextQuality === 'ultra' ? 2.55 : (nextQuality === 'high' ? 2.15 : 1.5);
-      bikeSteelDiscMat.emissiveIntensity = nextQuality === 'ultra' ? 0.17 : (nextQuality === 'high' ? 0.07 : 0.0);
+      bikeSteelDiscMat.envMapIntensity = nextQuality === 'ultra' ? 1.55 : (nextQuality === 'high' ? 1.35 : 1.0);
+      bikeSteelDiscMat.emissiveIntensity = nextQuality === 'ultra' ? 0.12 : (nextQuality === 'high' ? 0.05 : 0.0);
       bikeSteelDiscMat.needsUpdate = true;
     }
     contactShadow.visible = true;
@@ -11962,12 +12362,28 @@ export function createDrivableCar(scene, manager, config) {
 
   function setEnvironmentMap(envTex) {
     activeEnvMap = envTex || null;
+    const seenEnvMats = new Set();
     for (const mat of glossyMaterials) {
+      if (!mat || seenEnvMats.has(mat)) continue;
+      seenEnvMats.add(mat);
       if ('envMap' in mat && mat.envMap !== activeEnvMap) {
         mat.envMap = activeEnvMap;
         mat.needsUpdate = true;
       }
     }
+    // Bind IBL to ALL vehicle meshes (including bike engines, frames, trims, forks & interiors) so metals never turn dark
+    bodyTiltGroup.traverse((ch) => {
+      if (!ch.isMesh || !ch.material) return;
+      const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+      for (const mat of mats) {
+        if (!mat || seenEnvMats.has(mat)) continue;
+        seenEnvMats.add(mat);
+        if ('envMap' in mat && mat.envMap !== activeEnvMap) {
+          mat.envMap = activeEnvMap;
+          mat.needsUpdate = true;
+        }
+      }
+    });
   }
 
   function setVisibilityAndShadow(visible, nearShadow, nearCabin = true) {
@@ -12010,12 +12426,14 @@ export function createDrivableCar(scene, manager, config) {
     const isSedanMetallicGrey = baseCfgId === 'bd_police_camry_vip' && isFactoryHex;
     const finishSpecs = {
       gloss: config.isPoliceUpgrade
-        ? { m: isSedanMetallicGrey ? 0.44 : (baseCfgId === 'bd_police_white_suv' ? 0.16 : 0.24), r: 0.11, cc: 1.0, ccR: 0.028, envScale: isSedanMetallicGrey ? 0.88 : 0.82, irid: 0, flake: 0.032 }
+        ? { m: isSedanMetallicGrey ? 0.40 : (baseCfgId === 'bd_police_white_suv' ? 0.14 : 0.22), r: 0.22, cc: 1.0, ccR: 0.040, envScale: isSedanMetallicGrey ? 0.88 : 0.84, irid: 0, flake: 0.030 }
         : (baseCfgId === 'pulsar_150'
-          ? { m: 0.16, r: 0.12, cc: 0.98, ccR: 0.038, envScale: 0.72, irid: 0, flake: 0.02 }
-          : { m: 0.18, r: 0.11, cc: 1.0,  ccR: 0.032, envScale: 0.78, irid: 0, flake: 0.025 }),
-      metallic: { m: 0.68, r: 0.16, cc: 0.98, ccR: 0.038, envScale: 0.92, irid: 0, flake: 0.095 },
-      pearl:    { m: 0.24, r: 0.12, cc: 1.0,  ccR: 0.028, envScale: 0.88, irid: 0.92, flake: 0.055 },
+          ? { m: 0.14, r: 0.22, cc: 0.98, ccR: 0.045, envScale: 0.80, irid: 0, flake: 0.02 }
+          : (baseCfgId === 'ktm_dirt_bike'
+            ? { m: 0.06, r: 0.28, cc: 0.42, ccR: 0.14, envScale: 0.68, irid: 0, flake: 0 }
+            : { m: 0.16, r: 0.23, cc: 1.0,  ccR: 0.045, envScale: 0.82, irid: 0, flake: 0.025 })),
+      metallic: { m: 0.62, r: 0.24, cc: 0.98, ccR: 0.042, envScale: 0.92, irid: 0, flake: 0.085 },
+      pearl:    { m: 0.22, r: 0.22, cc: 1.0,  ccR: 0.038, envScale: 0.88, irid: 0.92, flake: 0.050 },
       satin:    { m: 0.34, r: 0.38, cc: 0.24, ccR: 0.32,  envScale: 0.56, irid: 0, flake: 0.03 },
       matte:    { m: 0.06, r: 0.68, cc: 0.04, ccR: 0.45,  envScale: 0.34, irid: 0, flake: 0.035 },
       carbon:   { m: 0.16, r: 0.20, cc: 0.96, ccR: 0.04,  envScale: 0.82, irid: 0, flake: 0 },
@@ -13100,6 +13518,13 @@ export function createDrivableCar(scene, manager, config) {
       state.suspHeave = 0;
       state.suspHeaveVel = 0;
       state.lastGroundY = sy;
+      state._groundSettled = false;
+      state.wheelTargetY.fill(sy - groundOffset);
+      state.prevWheelRawY.fill(sy - groundOffset);
+      state.wheelBumpOffset.fill(0);
+      state.wheelBumpVel.fill(0);
+      state._wheelTerrainInit = false;
+      state.curbAudioCooldown = 0;
       state.frontSuspOffset = 0;
       state.frontSuspVel = 0;
       state.rearSuspOffset = 0;

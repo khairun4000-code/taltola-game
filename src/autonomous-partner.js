@@ -206,8 +206,7 @@ export function createAutonomousPartner() {
   }
 
   function triggerAnnoyedReaction(playerPos, fromFight = false, playerCharacter = null) {
-    if (!fromFight) return false;
-    return startSyncedCombatExchange(playerPos, playerCharacter);
+    return false;
   }
 
   function update(delta, ctx) {
@@ -243,16 +242,7 @@ export function createAutonomousPartner() {
         }
       }
 
-      // Trigger synced combat voices when Sabit & Huzzatullah are within 9.0m AND fighting!
-      const playerAttacking = Boolean(
-        playerCharacter?.state?.attackTimer > 0
-        || playerCharacter?.state?.emote === 'kick'
-        || playerCharacter?.state?.emote === 'kick2'
-        || playerCharacter?.state?.emote === 'combo'
-      );
-      if (playerAttacking && distToPlayer < 9.0) {
-        startSyncedCombatExchange(playerPos, playerCharacter);
-      }
+      // Synced combat voices intentionally disabled so fighting remains silent
     }
 
     const isFunnyVoicePlaying = Boolean(!partnerInMosque && !playerInMosque && actor.isVoicePlaying?.() && actor.state?.voiceExpression === 'happy');

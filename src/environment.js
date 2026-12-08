@@ -378,10 +378,10 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
     [[-4.2, -5.0, 0.52, 311], [-4.2, 2.5, 0.48, 312], [-4.2, -13.0, 0.50, 313], [-4.5, -22.5, 0.54, 314]]
   );
 
-  // Taltola House Neighborhood — lush swaying Circuit House Shade Trees, Norfolk Pines & Ornamental Bushes!
+  // Taltola House Neighborhood — positioned cleanly inside open garden beds completely clear of 5-story walls, balconies & signboards!
   registerBotanicalZone(
-    [[tx + 4.9, tz - 6.4, 10.8, 89], [tx + 5.3, tz + 6.5, 11.5, 101], [tx + 12.5, tz + 19.5, 13.1, 113], [tx - 5.4, tz - 9.0, 11.9, 125]],
-    [[tx + 9.5, tz + 16.0, 9.2, 239], [tx + 15.2, tz - 11.0, 8.6, 241], [tx - 4.8, tz - 12.5, 9.0, 251], [tx - 6.2, tz + 8.2, 8.8, 255]],
+    [[tx + 4.5, tz - 9.4, 10.8, 89], [tx + 6.1, tz + 12.2, 11.5, 101], [tx + 12.5, tz + 19.5, 13.1, 113], [tx - 5.4, tz - 9.0, 11.9, 125]],
+    [[tx + 9.8, tz + 16.2, 9.2, 239], [tx + 14.8, tz - 12.2, 8.6, 241], [tx - 5.2, tz - 12.8, 9.0, 251], [tx - 6.6, tz + 8.4, 8.8, 255]],
     [
       [tx + 3.4, tz - 4.2, 0.46, 321], [tx + 3.4, tz + 4.2, 0.46, 322],
       [tx - 3.8, tz - 4.5, 0.48, 323], [tx - 3.8, tz + 5.5, 0.50, 324],
@@ -496,7 +496,9 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       if (!isExprJunctionOpen(x) && x < 955 && (slot % 2 === 0) && trnd() < 0.72) {
         const mx = x + (trnd() - 0.5) * 3.8;
         const mz = getExprCenterZ(mx) + (trnd() - 0.5) * 0.14;
-        botanicalFoliage.addBush(mx, 0.56, mz, 0.25 + trnd() * 0.11, 2400 + idx);
+        if (!city.isOnExpressMedian || city.isOnExpressMedian(mx, mz)) {
+          botanicalFoliage.addBush(mx, 0.56, mz, 0.25 + trnd() * 0.11, 2400 + idx);
+        }
       }
       for (const side of [-1, 1]) {
         // Dense outer road-edge lush bush border cleanly outside widened 26m carriageway (±13.0m)
@@ -612,7 +614,6 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       }
       slot++;
     }
-    tripoExpressFoliage.build();
   }
 
   const corridorHelpers = {
@@ -638,6 +639,17 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
     },
   };
   const corridors = buildKhulnaCorridors(group, m, corridorHelpers);
+  const _fgProbePos = new THREE.Vector3();
+  const resolveFoliageGroundY = (x, z) => {
+    _fgProbePos.set(x, 1.68, z);
+    const cy = city.getGroundHeight(_fgProbePos) ?? 0;
+    const ly = landmarks.getGroundHeight(_fgProbePos) ?? 0;
+    const ry = corridors.getGroundHeight?.(_fgProbePos) ?? 0;
+    return Math.max(cy, ly > 0.005 ? ly : -99, ry > 0.005 ? ry : -99);
+  };
+  botanicalFoliage.setGroundResolver?.(resolveFoliageGroundY);
+  tripoExpressFoliage.setGroundResolver?.(resolveFoliageGroundY);
+  tripoExpressFoliage.build();
   const waterSystem = createWaterReactionSystem(group, waterHub, {
     getWaterInfo: (x, z) => city.getWaterInfo(x, z),
     getGroundHeight: (p) => Math.max(landmarks.getGroundHeight(p) ?? 0, corridors.getGroundHeight?.(p) ?? 0),

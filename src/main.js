@@ -20,11 +20,13 @@ import { createGTACharacterSwitch } from './gta-character-switch.js';
 import { createSpecialAbilitySystem } from './special-abilities.js';
 import { createHealthSystem } from './health-system.js';
 import { createPoliceChaseSystem } from './police-chase.js';
-import { createAtmosphericSkyAndPMREM, createSunFlareSystem, createMonsoonRainSystem, TIME_OF_DAY_PRESETS, WEATHER_MODES } from './aaa-shaders.js';
+import { installUltraSmoothShadows, createAtmosphericSkyAndPMREM, createSunFlareSystem, createMonsoonRainSystem, TIME_OF_DAY_PRESETS, WEATHER_MODES } from './aaa-shaders.js';
 import { CAR_FLEET_CONFIGS, createDrivableCar, createDrivableCarFleet } from './car.js';
 import { buildBangladeshiGarage, GARAGE_WORLD_POS, GARAGE_FACING_YAW } from './bangla-garage.js';
 import { convertPlateTextLang, toBanglaDigits, toLatinDigits } from './brta-plate.js';
 import './style.css';
+
+installUltraSmoothShadows();
 
 const canvas = document.querySelector('#scene');
 const vehicleFadeEl = document.querySelector('#vehicle-fade');
@@ -122,17 +124,24 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 });
-const isEarlySoftwareGpu = (() => {
+const gpuRendererInfo = (() => {
   try {
     const gl = renderer.getContext();
-    if (!gl) return false;
+    if (!gl) return { isSoftware: false, isDedicated: false, name: '' };
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-    const glName = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
-    return /SwiftShader|llvmpipe|Basic Render|Software|Subzero/i.test(String(glName || ''));
+    const glName = String((dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) || '');
+    const isSoftware = /SwiftShader|llvmpipe|Basic Render|Software|Subzero/i.test(glName);
+    const isDedicated = !isSoftware && (
+      /NVIDIA|GeForce|RTX|GTX|Quadro|Radeon\s*RX|Radeon\s*Pro|Arc\s*A|Arc\s*B|Apple\s*M[1-9]/i.test(glName)
+      || ((renderer.capabilities.maxTextureSize || 2048) >= 16384 && !/Intel\(R\)\s*(HD|UHD)\s*Graphics/i.test(glName))
+    );
+    return { isSoftware, isDedicated, name: glName };
   } catch {
-    return false;
+    return { isSoftware: false, isDedicated: false, name: '' };
   }
 })();
+const isEarlySoftwareGpu = gpuRendererInfo.isSoftware;
+const isDedicatedHardwareGpu = gpuRendererInfo.isDedicated;
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
 });
@@ -162,6 +171,8 @@ let rainEnabled = localStorage.getItem('taltola_rain_enabled_v1') === 'on';
 if (!rainEnabled && weatherModeId === 'rain') weatherModeId = 'dark_clouds';
 let latestFrameDt = 0.016;
 let composer = null;
+let composerDepthTex1 = null;
+let composerDepthTex2 = null;
 let bloomPass = null;
 let ultraGradePass = null;
 let fxaaPass = null;
@@ -179,26 +190,49 @@ function updateFxaaResolution() {
 }
 
 function setupPostProcessing() {
-  // Hardware WebGL2 4x MSAA HalfFloat HDR target (razor-sharp AAA edges on dedicated GPUs; 0 samples on software renderers)
+  const initDpr = window.devicePixelRatio || 1;
+  const initSamples = (renderer.capabilities.isWebGL2 && !isEarlySoftwareGpu)
+    ? (isDedicatedHardwareGpu ? 2 : (initDpr < 1.35 ? 2 : 0))
+    : 0;
+  const initW = Math.max(1, window.innerWidth);
+  const initH = Math.max(1, window.innerHeight);
+  composerDepthTex1 = new THREE.DepthTexture(initW, initH);
+  composerDepthTex1.type = THREE.UnsignedIntType;
+  composerDepthTex1.minFilter = THREE.NearestFilter;
+  composerDepthTex1.magFilter = THREE.NearestFilter;
+  composerDepthTex1.generateMipmaps = false;
+
+  // Hardware WebGL2 MSAA HalfFloat HDR + Resolved Depth Target (4x/2x MSAA on dedicated GPUs; 0 samples on software renderers)
   const composerRT = new THREE.WebGLRenderTarget(
-    Math.max(1, window.innerWidth),
-    Math.max(1, window.innerHeight),
+    initW,
+    initH,
     {
       type: THREE.HalfFloatType,
-      samples: (renderer.capabilities.isWebGL2 && !isEarlySoftwareGpu && (window.devicePixelRatio || 1) < 1.45) ? 2 : 0,
+      samples: initSamples,
+      depthBuffer: true,
       stencilBuffer: false,
+      depthTexture: composerDepthTex1,
     }
   );
   composer = new EffectComposer(renderer, composerRT);
+  composerDepthTex2 = new THREE.DepthTexture(initW, initH);
+  composerDepthTex2.type = THREE.UnsignedIntType;
+  composerDepthTex2.minFilter = THREE.NearestFilter;
+  composerDepthTex2.magFilter = THREE.NearestFilter;
+  composerDepthTex2.generateMipmaps = false;
+  if (composer.renderTarget2) {
+    composer.renderTarget2.depthBuffer = true;
+    composer.renderTarget2.depthTexture = composerDepthTex2;
+  }
   composer.addPass(new RenderPass(scene, camera));
   bloomPass = new UnrealBloomPass(
     new THREE.Vector2(
-      Math.max(240, Math.floor(window.innerWidth * 0.25)),
-      Math.max(135, Math.floor(window.innerHeight * 0.25))
+      Math.max(256, Math.floor(window.innerWidth * 0.30)),
+      Math.max(144, Math.floor(window.innerHeight * 0.30))
     ),
-    0.16,
-    0.32,
-    1.05
+    0.18,
+    0.40,
+    0.96
   );
   // Guard HalfFloat HDR bloom extraction against any NaN/Inf pixel so blur mips never black out the screen
   if (bloomPass.materialHighPassFilter?.fragmentShader) {
@@ -214,12 +248,18 @@ function setupPostProcessing() {
   }
   composer.addPass(bloomPass);
 
-  // Ultra GTA-VI master filmic color grading + 4-tap luma clarity sharpening + split-tone harmony
+  // GTA-VI + GTA-V Enhanced Master Filmic Pipeline:
+  // Bilateral Distance Depth-of-Field Bokeh Blur + Aerial Depth Haze + FidelityFX CAS + Micro-Cavity Contact + Split-Tone Color Science
   ultraGradePass = new ShaderPass({
     uniforms: {
       tDiffuse: { value: null },
+      tDepth: { value: composerDepthTex1 },
       uSunTint: { value: new THREE.Color(0xffe6bd) },
+      uFogTint: { value: new THREE.Color(0xc4d8eb) },
       uNight: { value: 0.0 },
+      uUltra: { value: 1.0 },
+      uCamNear: { value: 0.1 },
+      uCamFar: { value: 620.0 },
       uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
     },
     vertexShader: /* glsl */ `
@@ -231,49 +271,161 @@ function setupPostProcessing() {
     `,
     fragmentShader: /* glsl */ `
       uniform sampler2D tDiffuse;
+      uniform sampler2D tDepth;
       uniform vec3 uSunTint;
+      uniform vec3 uFogTint;
       uniform float uNight;
+      uniform float uUltra;
+      uniform float uCamNear;
+      uniform float uCamFar;
       uniform vec2 uTexel;
       varying vec2 vUv;
+
+      float linearDepthMeters(float rawD) {
+        float z_n = 2.0 * clamp(rawD, 0.0, 0.999999) - 1.0;
+        return (2.0 * uCamNear * uCamFar) / max(1e-4, uCamFar + uCamNear - z_n * (uCamFar - uCamNear));
+      }
+
       void main() {
         vec4 c = texture2D(tDiffuse, vUv);
         vec3 col = max(c.rgb, vec3(0.0));
         vec3 lumaW = vec3(0.2126, 0.7152, 0.0722);
 
-        // 0. Zero-halo 4-tap micro-contrast clarity boost (sharpens brickwork, hex-pavers, signs & foliage!)
-        float nL = dot(texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb, lumaW);
-        float sL = dot(texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb, lumaW);
-        float eL = dot(texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb, lumaW);
-        float wL = dot(texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb, lumaW);
+        float rawD = texture2D(tDepth, vUv).r;
+        float hasDepth = step(0.0005, rawD);
+        float linD = linearDepthMeters(rawD);
+        // Preserve volumetric sky dome & clouds (rawD ~ 1.0) AND everything inside 92m razor-sharp; smoothly defocus only far skyline (92m..320m)
+        float isSky = smoothstep(0.99986, 0.99999, rawD);
+        float farCoC = smoothstep(92.0, 320.0, linD) * (1.0 - isSky) * hasDepth * clamp(uUltra * 0.95, 0.25, 0.95);
+
+        vec3 cN = col;
+        vec3 cS = col;
+        vec3 cE = col;
+        vec3 cW = col;
+        if (isSky < 0.99 && farCoC < 0.85) {
+          cN = max(texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb, vec3(0.0));
+          cS = max(texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb, vec3(0.0));
+          cE = max(texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb, vec3(0.0));
+          cW = max(texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb, vec3(0.0));
+        }
+
+        // 0A. True Multi-Ring 12-Tap Optical Horizon DoF Bokeh (smooth creamy far skyline with ZERO foreground/edge tearing!)
+        vec3 dofCol = col;
+        if (farCoC > 0.015) {
+          float radIn = mix(0.0, 0.90, farCoC);
+          float radOut = mix(0.0, 1.85, farCoC);
+          vec2 stepIn = uTexel * radIn;
+          vec2 stepOut = uTexel * radOut;
+
+          vec2 u0 = vUv + vec2( 0.707,  0.707) * stepIn;
+          vec2 u1 = vUv + vec2(-0.707,  0.707) * stepIn;
+          vec2 u2 = vUv + vec2(-0.707, -0.707) * stepIn;
+          vec2 u3 = vUv + vec2( 0.707, -0.707) * stepIn;
+
+          vec2 k0 = vUv + vec2( 1.000,  0.000) * stepOut;
+          vec2 k1 = vUv + vec2( 0.707,  0.707) * stepOut;
+          vec2 k2 = vUv + vec2( 0.000,  1.000) * stepOut;
+          vec2 k3 = vUv + vec2(-0.707,  0.707) * stepOut;
+          vec2 k4 = vUv + vec2(-1.000,  0.000) * stepOut;
+          vec2 k5 = vUv + vec2(-0.707, -0.707) * stepOut;
+          vec2 k6 = vUv + vec2( 0.000, -1.000) * stepOut;
+          vec2 k7 = vUv + vec2( 0.707, -0.707) * stepOut;
+
+          float dU0 = texture2D(tDepth, u0).r;
+          float dU1 = texture2D(tDepth, u1).r;
+          float dU2 = texture2D(tDepth, u2).r;
+          float dU3 = texture2D(tDepth, u3).r;
+          float wu0 = smoothstep(74.0, 108.0, linearDepthMeters(dU0)) * (1.0 - smoothstep(0.99986, 0.99999, dU0)) * 0.95;
+          float wu1 = smoothstep(74.0, 108.0, linearDepthMeters(dU1)) * (1.0 - smoothstep(0.99986, 0.99999, dU1)) * 0.95;
+          float wu2 = smoothstep(74.0, 108.0, linearDepthMeters(dU2)) * (1.0 - smoothstep(0.99986, 0.99999, dU2)) * 0.95;
+          float wu3 = smoothstep(74.0, 108.0, linearDepthMeters(dU3)) * (1.0 - smoothstep(0.99986, 0.99999, dU3)) * 0.95;
+
+          float r0 = texture2D(tDepth, k0).r;
+          float r1 = texture2D(tDepth, k1).r;
+          float r2 = texture2D(tDepth, k2).r;
+          float r3 = texture2D(tDepth, k3).r;
+          float r4 = texture2D(tDepth, k4).r;
+          float r5 = texture2D(tDepth, k5).r;
+          float r6 = texture2D(tDepth, k6).r;
+          float r7 = texture2D(tDepth, k7).r;
+
+          float w0 = smoothstep(74.0, 108.0, linearDepthMeters(r0)) * (1.0 - smoothstep(0.99986, 0.99999, r0)) * 0.65;
+          float w1 = smoothstep(74.0, 108.0, linearDepthMeters(r1)) * (1.0 - smoothstep(0.99986, 0.99999, r1)) * 0.65;
+          float w2 = smoothstep(74.0, 108.0, linearDepthMeters(r2)) * (1.0 - smoothstep(0.99986, 0.99999, r2)) * 0.65;
+          float w3 = smoothstep(74.0, 108.0, linearDepthMeters(r3)) * (1.0 - smoothstep(0.99986, 0.99999, r3)) * 0.65;
+          float w4 = smoothstep(74.0, 108.0, linearDepthMeters(r4)) * (1.0 - smoothstep(0.99986, 0.99999, r4)) * 0.65;
+          float w5 = smoothstep(74.0, 108.0, linearDepthMeters(r5)) * (1.0 - smoothstep(0.99986, 0.99999, r5)) * 0.65;
+          float w6 = smoothstep(74.0, 108.0, linearDepthMeters(r6)) * (1.0 - smoothstep(0.99986, 0.99999, r6)) * 0.65;
+          float w7 = smoothstep(74.0, 108.0, linearDepthMeters(r7)) * (1.0 - smoothstep(0.99986, 0.99999, r7)) * 0.65;
+
+          vec3 dofAccum = col * 1.10
+            + max(texture2D(tDiffuse, u0).rgb, vec3(0.0)) * wu0
+            + max(texture2D(tDiffuse, u1).rgb, vec3(0.0)) * wu1
+            + max(texture2D(tDiffuse, u2).rgb, vec3(0.0)) * wu2
+            + max(texture2D(tDiffuse, u3).rgb, vec3(0.0)) * wu3
+            + max(texture2D(tDiffuse, k0).rgb, vec3(0.0)) * w0
+            + max(texture2D(tDiffuse, k1).rgb, vec3(0.0)) * w1
+            + max(texture2D(tDiffuse, k2).rgb, vec3(0.0)) * w2
+            + max(texture2D(tDiffuse, k3).rgb, vec3(0.0)) * w3
+            + max(texture2D(tDiffuse, k4).rgb, vec3(0.0)) * w4
+            + max(texture2D(tDiffuse, k5).rgb, vec3(0.0)) * w5
+            + max(texture2D(tDiffuse, k6).rgb, vec3(0.0)) * w6
+            + max(texture2D(tDiffuse, k7).rgb, vec3(0.0)) * w7;
+          float wSum = 1.10 + wu0 + wu1 + wu2 + wu3 + w0 + w1 + w2 + w3 + w4 + w5 + w6 + w7;
+          dofCol = dofAccum / max(wSum, 1.0);
+        }
+
         float lum = dot(col, lumaW);
-        float microDetail = clamp((lum - 0.25 * (nL + sL + eL + wL)) * 0.22, -0.028, 0.028);
-        col = max(vec3(0.0), col + vec3(microDetail));
+        float nL = dot(cN, lumaW);
+        float sL = dot(cS, lumaW);
+        float eL = dot(cE, lumaW);
+        float wL = dot(cW, lumaW);
+
+        // 0B. Gentle Contrast-Adaptive Clarity (crisp near/midground detail, excluded on sky & far blurred horizon)
+        float minL = min(lum, min(min(nL, sL), min(eL, wL)));
+        float maxL = max(lum, max(max(nL, sL), max(eL, wL)));
+        float casAmp = sqrt(clamp(min(minL, 2.0 - min(maxL, 2.0)) / max(maxL, 1e-4), 0.0, 1.0));
+        float casWeight = -mix(0.045, 0.068, uUltra) * casAmp * (1.0 - farCoC * 0.95) * (1.0 - isSky);
+        vec3 casOut = (col + (cN + cS + cE + cW) * casWeight) / max(1.0 + 4.0 * casWeight, 0.25);
+        col = mix(max(vec3(0.0), casOut), dofCol, farCoC * 0.88);
         lum = dot(col, lumaW);
 
-        // 1. Gentle shadow recovery + smooth highlight roll-off (no sharpening halo artifacts)
-        col += vec3(0.002) * (1.0 - smoothstep(0.0, 0.12, lum));
-        col = col / (1.0 + max(col - 0.92, 0.0) * 0.14);
+        // 0C. GTA-V / UE5 Atmospheric Aerial Depth Perspective Haze (luminous depth separation across distant skyline)
+        float aerial = smoothstep(105.0, 390.0, linD) * (1.0 - isSky) * hasDepth * 0.16 * (1.0 - uNight * 0.50) * uUltra;
+        col = mix(col, max(uFogTint, vec3(0.04)), aerial);
+        lum = dot(col, lumaW);
+
+        // 1. Subtle Screen-Space Micro-Cavity Contact Grounding (silky natural crevice relief, zero grainy halos)
+        float avgNeigh = 0.25 * (nL + sL + eL + wL);
+        float cavity = clamp((avgNeigh - lum) * 1.05, 0.0, 0.065) * (1.0 - smoothstep(0.55, 1.10, lum)) * (1.0 - farCoC * 0.85) * (1.0 - isSky);
+        col *= (1.0 - cavity * mix(0.16, 0.26, uUltra));
+        lum = dot(col, lumaW);
+
+        // 2. Photographic Filmic Contrast + Natural Highlight Shoulder (eliminates cartoon crush!)
+        col = col / (1.0 + max(col - 1.02, 0.0) * 0.10);
         float pivot = 0.20;
-        col = max(vec3(0.0), (col - pivot) * 1.04 + pivot);
+        col = max(vec3(0.0), (col - pivot) * mix(1.022, 1.038, uUltra) + pivot);
+        float toeDepth = smoothstep(0.0, 0.18, lum);
+        col *= mix(0.972, 1.0, toeDepth);
         lum = dot(col, lumaW);
 
-        // 2. Natural perceptual vibrance (enriches foliage greens, sky blues & brickwork cleanly)
+        // 3. Natural Photorealistic Color Vibrance (preserves authentic skin, fabric & sky tones without cartoon over-saturation)
         float maxC = max(col.r, max(col.g, col.b));
         float minC = min(col.r, min(col.g, col.b));
         float sat = (maxC - minC) / (maxC + 0.001);
-        float vibAmt = mix(1.08, 1.01, smoothstep(0.18, 0.85, sat));
+        float vibAmt = mix(mix(1.030, 1.055, uUltra), 1.0, smoothstep(0.18, 0.80, sat));
         col = max(vec3(0.0), mix(vec3(lum), col, vibAmt));
 
-        // 3. Balanced 3-Way Filmic Split-Toning (cool oceanic-slate shadows + warm sunlit highlights)
-        float hiMask = smoothstep(0.45, 1.38, lum);
+        // 4. Subtle Atmospheric Split-Toning (measured golden warmth & gentle cool fill — never tinting clouds or characters!)
+        float hiMask = smoothstep(0.48, 1.38, lum);
         float loMask = 1.0 - smoothstep(0.0, 0.28, lum);
-        vec3 warmHighlight = mix(vec3(1.0), mix(vec3(1.022, 1.003, 0.968), uSunTint * 0.14 + vec3(0.90), 0.25), 0.20 * (1.0 - uNight * 0.72));
-        vec3 coolShadow = mix(vec3(1.0), vec3(0.955, 0.985, 1.032), 0.45);
-        col *= mix(vec3(1.0), warmHighlight, hiMask) * mix(vec3(1.0), coolShadow, loMask * 0.65);
+        vec3 warmHighlight = mix(vec3(1.0), mix(vec3(1.015, 1.003, 0.980), uSunTint * 0.12 + vec3(0.91), 0.25), 0.14 * (1.0 - uNight * 0.75));
+        vec3 coolShadow = mix(vec3(1.0), vec3(0.972, 0.990, 1.018), 0.28);
+        col *= mix(vec3(1.0), warmHighlight, hiMask) * mix(vec3(1.0), coolShadow, loMask * 0.55);
 
-        // 4. Whisper-light corner vignette
+        // 5. Subtle optical lens vignette
         vec2 vd = (vUv - 0.5) * 1.414;
-        float vig = 1.0 - smoothstep(0.64, 1.40, dot(vd, vd)) * 0.05;
+        float vig = 1.0 - smoothstep(0.66, 1.42, dot(vd, vd)) * 0.055;
         col *= vig;
 
         gl_FragColor = vec4(col, c.a);
@@ -448,7 +600,13 @@ function syncCastleSalamIndoorAtmosphere(wantIndoor) {
   }
 }
 
+let lastSyncedEnvTex = null;
 function renderActiveScene() {
+  const curEnvTex = skySystem?.getEnvTexture?.() || null;
+  if (curEnvTex && curEnvTex !== lastSyncedEnvTex) {
+    lastSyncedEnvTex = curEnvTex;
+    syncDynamicEnvMaps();
+  }
   skySystem?.syncCorona?.(camera, quality, inStudio);
 
   // Engage HDR UnrealBloomPass + GTA-VI Cinematic Grading ALWAYS in Ultra preset (all day + golden + sunset + night),
@@ -466,15 +624,25 @@ function renderActiveScene() {
     && wantComposerQuality
     && (isUltraQ || quality === 'high' || wantEveningBloom)
   );
+  skySystem?.setComposerActive?.(useComposer);
   if (useComposer) {
     if (bloomPass) {
-      bloomPass.enabled = bloomPass.strength > 0.02 && (bloomPass.threshold || 1.0) < 1.38;
+      bloomPass.enabled = bloomPass.strength > 0.015;
     }
     if (ultraGradePass) {
       ultraGradePass.enabled = isUltraQ || quality === 'high';
-      if (ultraGradePass.enabled && skySystem?.sharedUniforms) {
-        ultraGradePass.uniforms.uSunTint.value.copy(skySystem.sharedUniforms.uSunColor.value);
-        ultraGradePass.uniforms.uNight.value = liveNightFactor;
+      if (ultraGradePass.enabled) {
+        ultraGradePass.uniforms.uUltra.value = isUltraQ ? 1.0 : 0.45;
+        ultraGradePass.uniforms.tDepth.value = composer.readBuffer?.depthTexture || composerDepthTex1;
+        ultraGradePass.uniforms.uCamNear.value = camera.near;
+        ultraGradePass.uniforms.uCamFar.value = camera.far;
+        if (scene.fog?.color) {
+          ultraGradePass.uniforms.uFogTint.value.copy(scene.fog.color);
+        }
+        if (skySystem?.sharedUniforms) {
+          ultraGradePass.uniforms.uSunTint.value.copy(skySystem.sharedUniforms.uSunColor.value);
+          ultraGradePass.uniforms.uNight.value = liveNightFactor;
+        }
       }
     }
     if (fxaaPass) {
@@ -600,8 +768,11 @@ const studioOrbit = {
   _lastMs: 0,
 };
 
-let quality = localStorage.getItem('taltola_quality') || 'high';
-if (!['low', 'medium', 'high', 'ultra'].includes(quality)) quality = 'high';
+const hasManualQualityPref = Boolean(localStorage.getItem('taltola_quality_manual'));
+let quality = hasManualQualityPref
+  ? (localStorage.getItem('taltola_quality') || (isDedicatedHardwareGpu ? 'ultra' : 'high'))
+  : (isDedicatedHardwareGpu ? 'ultra' : (localStorage.getItem('taltola_quality') || 'high'));
+if (!['low', 'medium', 'high', 'ultra'].includes(quality)) quality = isDedicatedHardwareGpu ? 'ultra' : 'high';
 let baseWalkFov = THREE.MathUtils.clamp(Number(localStorage.getItem('taltola_fov')) || 60, 48, 75);
 let mouseSensitivity = THREE.MathUtils.clamp(Number(localStorage.getItem('taltola_mouse_sens')) || 1.0, 0.4, 2.4);
 let shadowsOverride = localStorage.getItem('taltola_shadows') || 'auto'; // 'auto' | 'on' | 'off'
@@ -777,11 +948,30 @@ function findNearestEnterableCar(pos) {
 }
 const carCamDesired = new THREE.Vector3();
 const carCamLookTarget = new THREE.Vector3();
+const _carIntDir = new THREE.Vector3();
+const _carIntUp = new THREE.Vector3(0, 1, 0);
+const _carIntRight = new THREE.Vector3();
 let carOrbitYaw = 0;
 let carOrbitPitch = 0.24;
 let carOrbitLastMove = 0;
 let carChaseHeading = null;
 let carCamSmoothY = null;
+let carInteriorYaw = 0;
+let carInteriorPitch = 0;
+let carInteriorLastMove = 0;
+let carInteriorSteerLook = 0;
+
+function resetCarCameraOrbit(resetChase = true) {
+  if (resetChase) {
+    carOrbitYaw = 0;
+    carOrbitPitch = 0.22;
+    carOrbitLastMove = 0;
+  }
+  carInteriorYaw = 0;
+  carInteriorPitch = 0;
+  carInteriorLastMove = 0;
+  carInteriorSteerLook = 0;
+}
 
 // Bangladeshi Repair & Mod Shop ("ভাই ভাই অটোমোবাইলস অ্যান্ড বাইক কেয়ার") — strictly Cars & Bikes ONLY
 const EMPTY_DRIVE_KEYS = new Set();
@@ -2076,10 +2266,7 @@ function triggerPlayerCombatVoice() {
     playerPos.z - (autonomousPartner.position?.z ?? 9999),
   );
   healthSystem?.onCombatAction?.(distToPartner < 5.5);
-  const startedPartnerExchange = autonomousPartner.triggerAnnoyedReaction(playerPos, true, playerCharacter);
-  if (!startedPartnerExchange) {
-    playerCharacter.playCombatVoice?.();
-  }
+  // Combat voices and punch sounds intentionally muted per user request
 }
 let sun;
 let ambientLight;
@@ -2905,24 +3092,30 @@ function setUltraFastPerf(enabled) {
   }
 }
 
+let smoothShadowLeadX = 0;
+let smoothShadowLeadZ = 0;
 function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynamic = false) {
   if (!sun || inStudio) return;
-  const radius = quality === 'ultra' ? 28 : (quality === 'high' ? 26 : (quality === 'medium' ? 24 : 20));
+  const radius = quality === 'ultra' ? 23 : (quality === 'high' ? 24 : (quality === 'medium' ? 21 : 18));
   const mapSize = sun.shadow.mapSize.x || 2048;
   const texel = (radius * 2) / mapSize;
 
-  // Bias frustum center slightly ahead of camera look direction (keep centered in garage showroom) for higher shadow texel density
-  let targetX = focusPos.x;
-  let targetZ = focusPos.z;
+  // Smoothly biased frustum center ahead of camera look direction for crisp shadows everywhere without turn-pan jumping
+  let wantLX = 0;
+  let wantLZ = 0;
   if (!garageShopOpen) {
     camera.getWorldDirection(_shadowCamDir);
     const hLen = Math.hypot(_shadowCamDir.x, _shadowCamDir.z);
     if (hLen > 0.05) {
-      const fwdLead = radius * 0.28;
-      targetX += (_shadowCamDir.x / hLen) * fwdLead;
-      targetZ += (_shadowCamDir.z / hLen) * fwdLead;
+      const fwdLead = radius * 0.25;
+      wantLX = (_shadowCamDir.x / hLen) * fwdLead;
+      wantLZ = (_shadowCamDir.z / hLen) * fwdLead;
     }
   }
+  smoothShadowLeadX += (wantLX - smoothShadowLeadX) * 0.14;
+  smoothShadowLeadZ += (wantLZ - smoothShadowLeadZ) * 0.14;
+  const targetX = focusPos.x + smoothShadowLeadX;
+  const targetZ = focusPos.z + smoothShadowLeadZ;
 
   // Exact light-space orthogonal texel snapping using clamped sun offset so shadows NEVER shimmer, crawl, or drift!
   const preset = skySystem?.getActivePreset?.() || TIME_OF_DAY_PRESETS.golden;
@@ -2953,10 +3146,10 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
   const isMovingNow = isActivelyDriving || isWalkingMove || forceDynamic;
 
   const anchorMoved = Math.abs(snapX - lastSunAnchorX) > 1e-4 || Math.abs(snapZ - lastSunAnchorZ) > 1e-4;
-  // Update shadow map every frame (0ms) while any player/car/character is moving on GPU so shadows stay 100% glued with ZERO lag!
+  // Update shadows smoothly at 60Hz+ (15ms) while moving, and 42ms while idle so wind-swaying tree shadows look fluid at 60+ FPS!
   const shadowCadenceMs = isMovingNow
-    ? (softwareRendererDetected ? 20 : 0)
-    : (quality === 'low' ? 99999 : 360);
+    ? (softwareRendererDetected ? 24 : 15)
+    : (quality === 'low' ? 99999 : (quality === 'ultra' ? (softwareRendererDetected ? 55 : 42) : (quality === 'high' ? 52 : 130)));
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
 
   if (lastShadowUpdateAt === 0 || (isMovingNow && elapsedSinceShadow >= shadowCadenceMs) || (anchorMoved && elapsedSinceShadow >= shadowCadenceMs)) {
@@ -2992,15 +3185,18 @@ function applyQuality(nextQuality) {
   // 4 Distinct Non-Mixed Presets:
   // - Low Smooth: 100% native 1.0x crisp resolution (NEVER blurry <1.0 scaling!) + fast CPU/iGPU shaders for zero-GPU smooth play
   // - Medium / High: balanced 1.0x–1.5x sharp PBR + real shadows & reflections
-  // - Ultra 4K: true dedicated-GPU AAA showcase (supersampled up to 2.0x / 3840px 4K, 4x MSAA HDR Bloom, 3072 soft shadows, 16x anisotropy & full clearcoat)
-  const maxUltraRatio = Math.min(2.0, 3840 / Math.max(1, window.innerWidth));
+  // - Ultra 4K: true dedicated-GPU AAA showcase (crisp high-DPI 1.0x–1.08x, 2x Hardware MSAA HDR Bloom, 2560 soft C1 B-Spline shadows, 16x anisotropy & full clearcoat)
   const ratios = {
     low: Math.min(dpr, 1.0),
-    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.15)),
-    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.25)),
-    ultra: softwareRendererDetected ? Math.max(1.0, Math.min(dpr, 1.25)) : Math.max(1.25, Math.min(dpr, 1.5)),
+    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.04)),
+    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.06)),
+    // Locked 60+ FPS on RTX laptops: native crisp resolution (1.0..1.12x) + 2x MSAA + 3072 Shadow Map + 16x Anisotropy!
+    ultra: softwareRendererDetected
+      ? Math.max(1.0, Math.min(dpr, 1.0))
+      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.12)),
   };
-  const ultraShadowRes = (!softwareRendererDetected && (renderer.capabilities.maxTextureSize || 2048) >= 4096) ? 3072 : 2048;
+  const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
+  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? (isDedicatedHardwareGpu ? 3072 : 2560) : 2048;
   const shadowSizes = { low: 1024, medium: 1536, high: 2048, ultra: ultraShadowRes };
   const useShadows = shadowsOverride === 'on'
     ? true
@@ -3010,9 +3206,11 @@ function applyQuality(nextQuality) {
   renderer.setPixelRatio(activeRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = isUltra ? 1.05 : (isHigh ? 1.04 : 1.03);
+  renderer.toneMappingExposure = isUltra ? 1.07 : (isHigh ? 1.05 : 1.03);
   if (composer) {
-    const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2 && activeRatio < 1.45) ? 2 : 0;
+    const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2)
+      ? (isDedicatedHardwareGpu ? 2 : (activeRatio < 1.35 ? 2 : 0))
+      : 0;
     if (composer.renderTarget1 && composer.renderTarget1.samples !== wantSamples) {
       composer.renderTarget1.samples = wantSamples;
       composer.renderTarget1.dispose();
@@ -3024,8 +3222,8 @@ function applyQuality(nextQuality) {
     composer.setPixelRatio(activeRatio);
     composer.setSize(window.innerWidth, window.innerHeight);
     bloomPass?.setSize?.(
-      Math.max(isUltra ? 360 : 256, Math.floor(window.innerWidth * (isUltra ? 0.33 : 0.25))),
-      Math.max(isUltra ? 202 : 144, Math.floor(window.innerHeight * (isUltra ? 0.33 : 0.25)))
+      Math.max(isUltra ? 320 : 260, Math.floor(window.innerWidth * (isUltra ? 0.28 : 0.24))),
+      Math.max(isUltra ? 180 : 146, Math.floor(window.innerHeight * (isUltra ? 0.28 : 0.24)))
     );
     updateFxaaResolution();
   }
@@ -3042,9 +3240,9 @@ function applyQuality(nextQuality) {
 
   if (!inStudio) {
     const softFast = softwareRendererDetected && !urlForcedQuality && isLow;
-    scene.fog.near = softFast ? 135 : (isLow ? 145 : (quality === 'medium' ? 180 : (isUltra ? 215 : 195)));
-    scene.fog.far = softFast ? 330 : (isLow ? 340 : (quality === 'medium' ? 420 : (isUltra ? 495 : 460)));
-    camera.far = softFast ? 375 : (isLow ? 390 : (quality === 'medium' ? 460 : (isUltra ? 535 : 500)));
+    scene.fog.near = softFast ? 135 : (isLow ? 145 : (quality === 'medium' ? 185 : (isUltra ? 245 : 210)));
+    scene.fog.far = softFast ? 330 : (isLow ? 340 : (quality === 'medium' ? 430 : (isUltra ? 560 : 490)));
+    camera.far = softFast ? 375 : (isLow ? 390 : (quality === 'medium' ? 470 : (isUltra ? 620 : 540)));
     camera.updateProjectionMatrix();
     environment?.setFogBounds?.(scene.fog.near, scene.fog.far);
   }
@@ -3075,13 +3273,13 @@ function applyQuality(nextQuality) {
     sun.castShadow = useShadows;
     if (useShadows) {
       const size = shadowSizes[quality] || 2048;
-      const radius = isUltra ? 28 : (isHigh ? 26 : (quality === 'medium' ? 24 : 20));
+      const radius = isUltra ? 23 : (isHigh ? 24 : (quality === 'medium' ? 21 : 18));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
       sun.shadow.camera.bottom = -radius;
       sun.shadow.camera.near = 8;
-      sun.shadow.camera.far = isUltra ? 142 : 128;
+      sun.shadow.camera.far = isUltra ? 152 : 128;
       sun.shadow.camera.updateProjectionMatrix();
 
       if (sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size) {
@@ -3091,16 +3289,19 @@ function applyQuality(nextQuality) {
           sun.shadow.map = null;
         }
       }
-      sun.shadow.radius = isUltra ? 1.65 : (quality === 'high' ? 1.45 : 1.25);
-      sun.shadow.bias = -0.00026;
-      sun.shadow.normalBias = isUltra ? 0.022 : (quality === 'high' ? 0.025 : 0.030);
+      sun.shadow.radius = isUltra ? 2.0 : (quality === 'high' ? 1.85 : 1.45);
+      sun.shadow.bias = isUltra ? -0.00022 : -0.00026;
+      sun.shadow.normalBias = isUltra ? 0.022 : (quality === 'high' ? 0.026 : 0.032);
       renderer.shadowMap.needsUpdate = true;
       lastShadowUpdateAt = 0;
     }
   }
 
-  // Keep showroom dual-lobe clearcoat strictly on hero vehicles & hero character (saves ~40% fragment shader cost across static world buildings!)
+  // Upgrade ALL scene/GLB world textures to 16x Anisotropy on dedicated GPUs AND keep dual-lobe clearcoat strictly on vehicles/glass & hero meshes
+  const maxAnisoCap = renderer.capabilities.getMaxAnisotropy?.() || 8;
+  const targetWorldAniso = softwareRendererDetected ? 1 : (isLow ? Math.min(4, maxAnisoCap) : (quality === 'medium' ? Math.min(8, maxAnisoCap) : Math.min(16, maxAnisoCap)));
   const seenPhysMats = new Set();
+  const seenAnisoTex = new Set();
   const isInsideVehicle = (obj) => {
     let cur = obj;
     while (cur) {
@@ -3110,17 +3311,28 @@ function applyQuality(nextQuality) {
     return false;
   };
   scene.traverse((obj) => {
-    if (!obj.isMesh || !obj.material || obj.userData?._isCharacterMesh) return;
+    if (!obj.isMesh || !obj.material) return;
     const isVeh = isInsideVehicle(obj);
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (let i = 0; i < mats.length; i++) {
       const mat = mats[i];
-      if (!mat || !mat.isMeshPhysicalMaterial || seenPhysMats.has(mat)) continue;
+      if (!mat) continue;
+      for (const slot of ['map', 'normalMap', 'roughnessMap', 'bumpMap']) {
+        const tex = mat[slot];
+        if (tex && tex.isTexture && !seenAnisoTex.has(tex)) {
+          seenAnisoTex.add(tex);
+          if (tex.anisotropy !== targetWorldAniso && tex.minFilter !== THREE.NearestFilter) {
+            tex.anisotropy = targetWorldAniso;
+            tex.needsUpdate = true;
+          }
+        }
+      }
+      if (obj.userData?._isCharacterMesh || !mat.isMeshPhysicalMaterial || seenPhysMats.has(mat)) continue;
       seenPhysMats.add(mat);
       if (mat.userData._origClearcoat === undefined) {
         mat.userData._origClearcoat = mat.clearcoat || 0;
       }
-      const wantCC = isUltra ? mat.userData._origClearcoat : ((!isLow && isVeh) ? mat.userData._origClearcoat : 0);
+      const wantCC = isUltra ? mat.userData._origClearcoat : ((!isLow && (isVeh || mat.transparent)) ? mat.userData._origClearcoat : 0);
       if (mat.clearcoat !== wantCC) {
         mat.clearcoat = wantCC;
         mat.needsUpdate = true;
@@ -3956,9 +4168,7 @@ function updateVehicleTransition(delta) {
       vt.fadeSwapped = true;
       car.playDoorSound?.(true);
       if (vt.type === 'car_enter') {
-        carOrbitYaw = 0;
-        carOrbitPitch = 0.22;
-        carOrbitLastMove = 0;
+        resetCarCameraOrbit(true);
         carChaseHeading = st.heading;
         car.enterCar(vt.seatMode || 'driver', vt.passengerSeatIndex);
         playerPos.set(st.pos.x, st.pos.y + EYE_HEIGHT, st.pos.z);
@@ -5671,7 +5881,14 @@ window.addEventListener('mousemove', (event) => {
     freeCam.euler.x = THREE.MathUtils.clamp(freeCam.euler.x - my * 0.0024 * mouseSensitivity, -Math.PI * 0.48, Math.PI * 0.48);
     return;
   }
-  if (!getDrivingCar()) return;
+  const dCar = getDrivingCar();
+  if (!dCar) return;
+  if (dCar.state.cameraMode === 'interior' && !dCar.state.isRickshaw && !dCar.state.isBike) {
+    carInteriorYaw = THREE.MathUtils.clamp(carInteriorYaw - mx * 0.0024 * mouseSensitivity, -0.95, 0.95);
+    carInteriorPitch = THREE.MathUtils.clamp(carInteriorPitch - my * 0.0019 * mouseSensitivity, -0.34, 0.26);
+    carInteriorLastMove = performance.now();
+    return;
+  }
   carOrbitYaw -= mx * 0.0034 * mouseSensitivity;
   carOrbitPitch = THREE.MathUtils.clamp(carOrbitPitch + my * 0.0026 * mouseSensitivity, 0.04, 0.78);
   carOrbitLastMove = performance.now();
@@ -5953,9 +6170,7 @@ function warpToLandmark(lm, lockControls = false) {
       lastShadowUpdateAt = performance.now();
     }
 
-    carOrbitYaw = 0;
-    carOrbitPitch = 0.22;
-    carOrbitLastMove = 0;
+    resetCarCameraOrbit(true);
     carChaseHeading = heading;
     carCamSmoothY = null;
     const sinH = Math.sin(heading);
@@ -6168,6 +6383,7 @@ carPaintBtn?.addEventListener('click', (e) => {
 carPovBtn?.addEventListener('click', (e) => {
   e.stopPropagation();
   getDrivingCar()?.cycleCameraMode();
+  resetCarCameraOrbit(false);
   syncCarHUD();
 });
 for (const btn of carDoorButtons) {
@@ -6698,6 +6914,7 @@ window.addEventListener('keydown', (event) => {
     if ((event.code === 'KeyV' || event.code === 'KeyB') && !event.repeat) {
       event.preventDefault();
       activeCar.cycleCameraMode();
+      resetCarCameraOrbit(false);
       syncCarHUD();
       return;
     }
@@ -6909,11 +7126,7 @@ window.addEventListener('keydown', (event) => {
     }
   } else if (event.code === 'KeyY' && !event.repeat) {
     event.preventDefault();
-    if (isPosInModelMosque(playerPos)) {
-      notifyMosqueSilence('🕌 মডেল মসজিদে ভয়েস বন্ধ আছে — বাইরে বের হলে আবার বলবে।');
-    } else {
-      playerCharacter?.playCombatVoice?.({ force: true });
-    }
+    // Combat voice key muted cleanly alongside fighting voices
   } else if (event.code === 'KeyH' && !event.repeat) {
     event.preventDefault();
     if (isPosInModelMosque(playerPos)) {
@@ -8078,6 +8291,28 @@ function updateMovement(delta) {
       } else if (isInteriorPov && drivingCar.getInteriorCameraPose?.(carCamDesired, carCamLookTarget)) {
         if (baseCamNear === 0) baseCamNear = camera.near;
         syncCameraNear(0.045);
+        const nowInt = performance.now();
+        if (Math.abs(st.speed) > 1.8 && (nowInt - carInteriorLastMove) > 1600) {
+          const recenterStep = Math.min(1, delta * 3.8);
+          carInteriorYaw += (0 - carInteriorYaw) * recenterStep;
+          carInteriorPitch += (0 - carInteriorPitch) * recenterStep;
+        }
+        const targetSteerLook = THREE.MathUtils.clamp(
+          st.steerAngle * 0.20 * THREE.MathUtils.clamp(Math.abs(st.speed) / 9.0, 0, 1),
+          -0.13,
+          0.13,
+        );
+        carInteriorSteerLook += (targetSteerLook - carInteriorSteerLook) * Math.min(1, delta * 5.5);
+        const totalIntYaw = THREE.MathUtils.clamp(carInteriorYaw + carInteriorSteerLook, -1.02, 1.02);
+        if (Math.abs(totalIntYaw) > 0.0005 || Math.abs(carInteriorPitch) > 0.0005) {
+          _carIntDir.subVectors(carCamLookTarget, carCamDesired);
+          if (Math.abs(totalIntYaw) > 0.0005) _carIntDir.applyAxisAngle(_carIntUp, totalIntYaw);
+          if (Math.abs(carInteriorPitch) > 0.0005) {
+            _carIntRight.crossVectors(_carIntDir, _carIntUp).normalize();
+            if (_carIntRight.lengthSq() > 0.01) _carIntDir.applyAxisAngle(_carIntRight, carInteriorPitch);
+          }
+          carCamLookTarget.copy(carCamDesired).add(_carIntDir);
+        }
         camera.position.copy(carCamDesired);
         camera.lookAt(carCamLookTarget);
       } else {
@@ -8932,15 +9167,14 @@ function animate() {
     const partnerActorMoving = Object.values(characterActors || {}).some(
       (a) => a && a !== playerCharacter && Math.abs(a.state?.speed || 0) > 0.08,
     );
-    const isShadowSceneDynamic = (
+    const isHeroMoving = (
       horizontalVelocity.lengthSq() > 0.005
       || Math.abs(verticalVelocity) > 0.04
       || Boolean(activeCar && (Math.abs(activeCar.state.speed) > 0.05 || Math.abs(activeCar.state.steerAngle || 0) > 0.015))
-      || anyNearbyCarMoving
-      || policeActiveNear
-      || partnerActorMoving
       || Boolean(playerCharacter?.state?.emote || playerCharacter?.state?.attackTimer > 0)
     );
+    const isNpcDynamicDue = (anyNearbyCarMoving || policeActiveNear || partnerActorMoving) && (nowPerf - lastShadowUpdateAt) >= 65;
+    const isShadowSceneDynamic = isHeroMoving || isNpcDynamicDue;
     if (sun?.castShadow) {
       updateSunShadowTarget(activeCar ? activeCar.state.pos : playerPos, nowPerf, isShadowSceneDynamic);
     }

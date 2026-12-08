@@ -463,7 +463,7 @@ export function buildSatrastaMoreDistrict(parent, m, _botanicalFoliage = null) {
       const wx = mx + nx * walkOff;
       const wz = mz + nz * walkOff;
       addRotBox(staticG, [walkWidth, 0.16, segLen + 0.28], [wx, 0.08, wz], bank.footpath, yaw, { castShadow: false, uvScale: 1.55 });
-      addWalkableSlab(wx, wz, walkWidth + 0.28, segLen + 0.35, yaw, 0.16);
+      addWalkableSlab(wx - nx * 0.13, wz - nz * 0.13, walkWidth + 0.26, segLen + 0.20, yaw, 0.16);
 
       if (addGrates && i % 3 === 1) {
         const grateOff = roadHalfW - 0.28;
@@ -3154,6 +3154,7 @@ export function buildSatrastaMoreDistrict(parent, m, _botanicalFoliage = null) {
     ...interactiveDoors.map((d) => d.pivot),
   ]);
   mergeStaticMeshes(dynamicG, { skipPredicate: (o) => satrastaDynSkip.has(o) });
+  tripoFoliage.setGroundResolver((x, z) => getGroundHeight({ x, y: 1.68, z }));
   tripoFoliage.build();
 
   // ============================================================================
@@ -3179,7 +3180,7 @@ export function buildSatrastaMoreDistrict(parent, m, _botanicalFoliage = null) {
       const dz = pos.z - s.cz;
       const lx = dx * s.cos - dz * s.sin;
       const lz = dx * s.sin + dz * s.cos;
-      if (Math.abs(lx) <= s.hx + 0.14 && Math.abs(lz) <= s.hz + 0.14) {
+      if (Math.abs(lx) <= s.hx + 0.02 && Math.abs(lz) <= s.hz + 0.02) {
         if (s.topY > bestY) bestY = s.topY;
       }
     }
@@ -3299,7 +3300,7 @@ export function buildSatrastaMoreDistrict(parent, m, _botanicalFoliage = null) {
   function setQualityMode(q = 'high', softwareFast = false) {
     currentQuality = q;
     currentSoftwareFast = Boolean(softwareFast);
-    const d = q === 'low' ? 320 : (q === 'medium' ? 370 : 440);
+    const d = q === 'low' ? 275 : (q === 'medium' ? 320 : 375);
     maxDistSq = d * d;
     const lowFast = q === 'low' || currentSoftwareFast;
 

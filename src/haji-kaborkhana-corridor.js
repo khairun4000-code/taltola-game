@@ -420,7 +420,7 @@ function createCorridorPhysics() {
       if (Math.abs(dx) > s.hx + s.hz + 2 || Math.abs(dz) > s.hx + s.hz + 2) continue;
       const lx = dx * s.cos - dz * s.sin;
       const lz = dx * s.sin + dz * s.cos;
-      if (Math.abs(lx) <= s.hx + 0.14 && Math.abs(lz) <= s.hz + 0.14) {
+      if (Math.abs(lx) <= s.hx + 0.02 && Math.abs(lz) <= s.hz + 0.02) {
         if (s.topY > bestY) bestY = s.topY;
       }
     }
@@ -624,7 +624,14 @@ function addSidewalkAlongPolyline(staticG, bank, phys, pts, roadHalfW, sideSign,
         castShadow: false,
         uvScale: 1.6,
       });
-      phys.addWalkableSlab(sx, sz, walkWidth + 0.35, stepLen + 0.24, yaw, FOOTPATH_H);
+      phys.addWalkableSlab(
+        sx - perpX * sideSign * 0.045,
+        sz - perpZ * sideSign * 0.045,
+        walkWidth + 0.11,
+        stepLen + 0.16,
+        yaw,
+        FOOTPATH_H,
+      );
       addRotBox(
         staticG,
         [0.22, segH + 0.02, stepLen + 0.18],

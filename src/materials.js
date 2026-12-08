@@ -5,6 +5,8 @@ import {
   applyWireWindShader,
   applyRainWetSurfaceShader,
   createUnifiedDryAsphaltTexture,
+  createPhotorealEarthTexture,
+  applyRealisticTerrainShader,
 } from './aaa-shaders.js';
 
 function diffTexture(loader, name, anisotropy) {
@@ -35,9 +37,14 @@ function tiledMaterial(diffMap, options = {}) {
       roughBase: roughness,
       roughSpread: options.roughSpread ?? 0.20,
       normalScale: options.normalScale ?? 0.78,
+      size: options.pbrSize ?? 256,
     });
   }
   return material;
+}
+
+function createDurbaGrassTexture(anisotropy = 16) {
+  return createPhotorealEarthTexture('durba_turf', anisotropy);
 }
 
 function createCourtyardTexture() {
@@ -74,19 +81,33 @@ function createCourtyardTexture() {
 
 function createPillarTileTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
+  canvas.width = canvas.height = 512;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#e8dfd0';
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#ddd3c2';
+  ctx.fillRect(0, 0, 512, 512);
   for (let y = 0; y < 4; y++) {
     for (let x = 0; x < 4; x++) {
-      const px = x * 64;
-      const py = y * 64;
-      ctx.fillStyle = (x + y) % 2 === 0 ? '#f3ece0' : '#ebe2d3';
-      ctx.fillRect(px + 2, py + 2, 60, 60);
-      ctx.strokeStyle = '#c8beab';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(px + 1, py + 1, 62, 62);
+      const px = x * 128;
+      const py = y * 128;
+      const g = ctx.createLinearGradient(px, py, px + 128, py + 128);
+      if ((x + y) % 2 === 0) {
+        g.addColorStop(0, '#f7f1e6');
+        g.addColorStop(0.55, '#f0e8da');
+        g.addColorStop(1, '#e6dccb');
+      } else {
+        g.addColorStop(0, '#efe7d8');
+        g.addColorStop(0.55, '#e8dfd0');
+        g.addColorStop(1, '#ded3c1');
+      }
+      ctx.fillStyle = g;
+      ctx.fillRect(px + 3, py + 3, 122, 122);
+      // Subtle ceramic marble vein & specular bevel highlight
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px + 4, py + 4, 120, 120);
+      ctx.strokeStyle = '#bcb09c';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(px + 1.5, py + 1.5, 125, 125);
     }
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -300,6 +321,7 @@ export function createMaterials(renderer, manager) {
   const brick = diffTexture(loader, 'brick', anisotropy);
   const plaster = diffTexture(loader, 'plaster', anisotropy);
   const concrete = diffTexture(loader, 'concrete', anisotropy);
+  const durbaGrass = createDurbaGrassTexture(anisotropy);
   const courtyard = createCourtyardTexture();
   const pillarTile = createPillarTileTexture();
   const bathTile = createBathTileTexture();
@@ -374,7 +396,7 @@ export function createMaterials(renderer, manager) {
     mirrorMat: new THREE.MeshPhysicalMaterial({ color: 0xcbe2fb, roughness: 0.05, metalness: 0.92, clearcoat: 1.0, envMapIntensity: 1.8 }),
     drainWater: new THREE.MeshPhysicalMaterial({ color: 0x1b332d, roughness: 0.08, metalness: 0.12, clearcoat: 0.9, envMapIntensity: 1.4 }),
     moss: new THREE.MeshStandardMaterial({ color: 0x456343, roughness: 0.90 }),
-    grass: tiledMaterial(concrete, { color: 0x567d40, uvScale: 2.2, roughness: 0.88, normalStrength: 2.1 }),
+    grass: tiledMaterial(durbaGrass, { color: 0xffffff, uvScale: 3.2, roughness: 0.88, normalStrength: 2.35, normalScale: 0.78, pbrSize: 512, envMapIntensity: 0.26 }),
     terracotta: new THREE.MeshStandardMaterial({ color: 0x9c4a2d, roughness: 0.82, metalness: 0.02 }),
     waterTank: new THREE.MeshPhysicalMaterial({ color: 0x182226, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.32, envMapIntensity: 0.85 }),
     pvcPipe: new THREE.MeshStandardMaterial({ color: 0xb8c0bc, roughness: 0.42, metalness: 0.05 }),
@@ -389,12 +411,13 @@ export function createMaterials(renderer, manager) {
   materials.bathTile.userData.uvScale = 1.8;
 
   materials.road.userData.uvScale = 5.5;
-  attachDerivedPBRMaps(materials.road, asphalt, { strength: 1.9, roughBase: 0.86, normalScale: 0.58 });
+  attachDerivedPBRMaps(materials.road, asphalt, { strength: 2.2, roughBase: 0.86, normalScale: 0.68, size: 512 });
   applyRainWetSurfaceShader(materials.road, { darkScale: 0.52, puddleBias: 0.14, maxSpecularWet: 0.055, cacheTag: 'mat_road' });
+  applyRealisticTerrainShader(materials.grass, { mode: 'grass', bumpAmp: 0.26, cacheTag: 'mat_grass' });
   applyRainWetSurfaceShader(materials.grass, { darkScale: 0.60, puddleBias: 0.08, maxSpecularWet: 0.07, cacheTag: 'mat_grass' });
-  attachDerivedPBRMaps(materials.pillarTile, pillarTile, { strength: 1.6, roughBase: 0.28, normalScale: 0.55 });
+  attachDerivedPBRMaps(materials.pillarTile, pillarTile, { strength: 1.6, roughBase: 0.28, normalScale: 0.55, size: 512 });
   attachDerivedPBRMaps(materials.bathTile, bathTile, { strength: 1.5, roughBase: 0.22, normalScale: 0.50 });
-  attachDerivedPBRMaps(materials.courtyard, courtyard, { strength: 2.0, roughBase: 0.72, normalScale: 0.68 });
+  attachDerivedPBRMaps(materials.courtyard, courtyard, { strength: 2.2, roughBase: 0.72, normalScale: 0.74, size: 512 });
   applyRainWetSurfaceShader(materials.courtyard, { darkScale: 0.65, puddleBias: 0.07, maxSpecularWet: 0.07, cacheTag: 'mat_court' });
   attachDerivedPBRMaps(materials.wood, woodTex, { strength: 1.4, roughBase: 0.56, normalScale: 0.42 });
   attachDerivedPBRMaps(materials.darkWood, darkWoodTex, { strength: 1.4, roughBase: 0.52, normalScale: 0.42 });
@@ -440,7 +463,7 @@ export function createMaterials(renderer, manager) {
     cachedSoftFast = Boolean(softwareFast);
     const isLow = quality === 'low';
     const isUltra = quality === 'ultra';
-    const nextAniso = softwareFast ? 1 : (isLow ? Math.min(4, anisotropy) : (quality === 'medium' ? Math.min(4, anisotropy) : (quality === 'high' ? Math.min(8, anisotropy) : anisotropy)));
+    const nextAniso = softwareFast ? 1 : (isLow ? Math.min(4, anisotropy) : (quality === 'medium' ? Math.min(8, anisotropy) : anisotropy));
     const normMult = isUltra ? 1.18 : 1.0;
     const envMult = softwareFast ? 0.0 : (isUltra ? 1.22 : (isLow ? 0.65 : 1.0));
     for (const mat of allMaterials) {

@@ -61,7 +61,11 @@ function tuneBotanicalPBRMaterial(rawMat, windUniform, { swayAmp = 0.028, swaySp
   mat.roughness = Math.max(mat.roughness ?? 0.78, 0.72);
   mat.metalness = Math.min(mat.metalness ?? 0.0, 0.02);
   mat.envMapIntensity = 0.34;
-  if (mat.map) mat.map.anisotropy = 8;
+  if (mat.alphaTest > 0) {
+    mat.alphaTest = Math.min(mat.alphaTest, 0.20);
+    mat.alphaToCoverage = true;
+  }
+  if (mat.map) mat.map.anisotropy = 16;
 
   mat.userData._origNormalMap = mat.normalMap || null;
   mat.userData._origRoughnessMap = mat.roughnessMap || null;
@@ -113,6 +117,11 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
   let currentSoftwareFast = false;
   let currentEnvMap = null;
   let lastPlayerPos = null;
+  let groundResolver = null;
+
+  function setGroundResolver(fn) {
+    groundResolver = typeof fn === 'function' ? fn : null;
+  }
 
   function add(url, x, y, z, heightMeters, rotY = 0, {
     scaleXZ = 1.0,
@@ -224,7 +233,11 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
 
               for (let i = 0; i < count; i++) {
                 const it = sectorItems[i];
-                dummy.position.set(it.x, it.y, it.z);
+                let useY = it.y;
+                if (groundResolver && useY > -0.25 && useY <= 0.35) {
+                  useY = groundResolver(it.x, it.z) - 0.04;
+                }
+                dummy.position.set(it.x, useY, it.z);
                 dummy.rotation.set(0, it.rotY, 0);
                 dummy.scale.set(it.h * it.sx, it.h, it.h * it.sz);
                 dummy.updateMatrix();
@@ -233,8 +246,8 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
                 const padXZ = it.h * Math.max(it.sx, it.sz) * 0.95;
                 if (it.x - padXZ < minX) minX = it.x - padXZ;
                 if (it.x + padXZ > maxX) maxX = it.x + padXZ;
-                if (it.y < minY) minY = it.y;
-                if (it.y + it.h > maxY) maxY = it.y + it.h;
+                if (useY < minY) minY = useY;
+                if (useY + it.h > maxY) maxY = useY + it.h;
                 if (it.z - padXZ < minZ) minZ = it.z - padXZ;
                 if (it.z + padXZ > maxZ) maxZ = it.z + padXZ;
 
@@ -279,6 +292,7 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
     holder,
     add,
     build,
+    setGroundResolver,
     syncVisibility(playerPos) {
       if (!playerPos) return;
       lastPlayerPos = playerPos;

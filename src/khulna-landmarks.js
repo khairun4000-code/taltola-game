@@ -253,7 +253,11 @@ function addUtilityPole(staticG, dynamicG, lm, x, z, facingX = 1) {
   return [x, 8.8, z];
 }
 
-function addCoconutPalm(staticG, lm, x, z, height = 9.5, leanX = 0.4, leanZ = 0.2) {
+function addCoconutPalm(staticG, lm, x, z, height = 9.5, leanX = 0.4, leanZ = 0.2, botanicalFoliage = null) {
+  if (botanicalFoliage) {
+    botanicalFoliage.addPalm(x, 0, z, height, Math.abs(Math.round(x * 7 + z * 11)));
+    return;
+  }
   const trunkMat = lm.teakWood;
   const leafMat = lm.palmLeafMat || lm.emeraldMat;
   const segs = 5;
@@ -586,11 +590,11 @@ function buildAliaMadrasahCampus(staticG, dynamicG, lm, m) {
     console.warn('Alia Madrasah grass_field GLB load warning:', err);
   });
 
-  // Tall Coconut Palms flanking the main building entrance just like the real photo
-  addCoconutPalm(staticG, lm, 196.5, 101.2, 11.2, 0.8, -0.5);
-  addCoconutPalm(staticG, lm, 204.5, 101.0, 10.4, 0.5, 0.4);
-  addCoconutPalm(staticG, lm, 196.0, 115.0, 11.8, 0.7, 0.6);
-  addCoconutPalm(staticG, lm, 205.5, 116.0, 9.8, -0.4, 0.5);
+  // Tall Coconut Palms flanking the main building entrance just like the real photo (real 3D GLB palms)
+  addCoconutPalm(staticG, lm, 196.5, 101.2, 11.2, 0.8, -0.5, lm.botanicalFoliage);
+  addCoconutPalm(staticG, lm, 204.5, 101.0, 10.4, 0.5, 0.4, lm.botanicalFoliage);
+  addCoconutPalm(staticG, lm, 196.0, 115.0, 11.8, 0.7, 0.6, lm.botanicalFoliage);
+  addCoconutPalm(staticG, lm, 205.5, 116.0, 9.8, -0.4, 0.5, lm.botanicalFoliage);
 
   // 2) WALKABLE 3-STORY MAIN ADMINISTRATIVE & CLASSROOM BUILDING (x = 180..190, z = 88..128)
   // Ground Floor (y = 0.45m): Left (South) = Office Rooms, Right (North) = Teachers Room & Office, Center = S-Shaped Stairs!
@@ -1296,7 +1300,7 @@ function buildCircuitHouseAndStadium(staticG, dynamicG, lm, m) {
 
   // Shade Palms & Park Benches & Heritage Lamps
   for (const [px, pz] of [[-276, -844], [-305, -844], [-355, -844], [-276, -890], [-276, -948], [-370, -896], [-370, -948]]) {
-    addCoconutPalm(staticG, lm, px, pz, 10.5, 0.4, 0.2);
+    addCoconutPalm(staticG, lm, px, pz, 10.5, 0.4, 0.2, lm.botanicalFoliage);
   }
   for (const [bx, bz, ry] of [
     [-289.5, -846.0, Math.PI * 0.5], [-301.5, -846.0, -Math.PI * 0.5],
@@ -1556,6 +1560,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   parent.add(group);
 
   const lm = makeLandmarkMaterials(m);
+  lm.botanicalFoliage = botanicalFoliage;
   const slices = [];
 
   function makeSlice(name, cx, cz, maxDist) {
@@ -1577,7 +1582,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   const circuitHouse = buildKhulnaCircuitHouse(group, m, renderer, botanicalFoliage);
   const circuitHouseMaidan = buildKhulnaCircuitHouseMaidan(group, m, renderer);
   const judgeCourt = buildKhulnaJudgeCourt(group, m, renderer);
-  const aliaMadrasah = buildAliaMadrasahDistrict(group, m, waterHub);
+  const aliaMadrasah = buildAliaMadrasahDistrict(group, m, waterHub, botanicalFoliage);
   const royalMore = buildRoyalMoreDistrict(group, m, botanicalFoliage, waterHub, renderer);
   const ptiMore = buildPtiMoreDistrict(group, m);
   const satrastaMore = buildSatrastaMoreDistrict(group, m, botanicalFoliage, renderer);
@@ -1601,7 +1606,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       const want = dSq <= s.maxDistSq;
       if (s.root.visible !== want) s.root.visible = want;
       if (want) {
-        const wantShadow = dSq <= 125 * 125;
+        const wantShadow = dSq <= 60 * 60;
         if (s._lastShadowState !== wantShadow) {
           s._lastShadowState = wantShadow;
           s.root.traverse((o) => {

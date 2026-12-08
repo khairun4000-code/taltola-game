@@ -19,11 +19,13 @@ function applyBotanicalWindShader(mat, windUniform, { swayAmp = 0.14, swaySpeed 
   if (!mat || mat.userData._botanicalWindApplied) return mat;
   const cloned = mat.clone();
   cloned.userData._botanicalWindApplied = true;
-  cloned.alphaTest = Math.max(cloned.alphaTest || 0, 0.38);
+  // Soft alphaTest + WebGL2 hardware MSAA alphaToCoverage eliminates jagged chopped leaf edges & segmented hanging roots!
+  cloned.alphaTest = 0.12;
+  cloned.alphaToCoverage = true;
   cloned.side = THREE.DoubleSide;
   cloned.roughness = Math.max(cloned.roughness ?? 0.78, 0.72);
   cloned.metalness = 0.0;
-  cloned.envMapIntensity = 0.42;
+  cloned.envMapIntensity = 0.55;
 
   cloned.onBeforeCompile = (shader) => {
     shader.uniforms.uWindTime = windUniform;
@@ -65,7 +67,7 @@ function createBotanicalWindDepthMat(rawMat, windUniform, { swayAmp = 0.14, sway
   const depthMat = new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking,
     map: rawMat?.map || null,
-    alphaTest: 0.40,
+    alphaTest: 0.22,
     side: THREE.DoubleSide,
   });
   depthMat.onBeforeCompile = (shader) => {
@@ -130,9 +132,14 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
   let built = false;
   let qualityMode = 'high';
   const sectorMap = new Map(); // key -> { cx, cz, group, entries: [{ mesh, isTrunk, isFoliage, canCast }] }
-  const SECTOR_SIZE = 130;
+  const SECTOR_SIZE = 85;
   const builtMaterials = [];
   let lastPlayerPos = null;
+  let groundResolver = null;
+
+  function setGroundResolver(fn) {
+    groundResolver = typeof fn === 'function' ? fn : null;
+  }
 
   function addPlacement(kind, x, y, z, scale, rotY, scaleY = null) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
@@ -199,8 +206,8 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
     const isLow = qualityMode === 'low';
     const visDist = isLow ? 195 : (qualityMode === 'medium' ? 245 : (qualityMode === 'high' ? 295 : 365));
     const visDistSq = visDist * visDist;
-    const trunkShadowDistSq = 62 * 62;
-    const foliageShadowDistSq = 54 * 54;
+    const trunkShadowDistSq = 56 * 56;
+    const foliageShadowDistSq = 50 * 50;
     for (const sec of sectorMap.values()) {
       const dx = lastPlayerPos ? (lastPlayerPos.x - sec.cx) : 0;
       const dz = lastPlayerPos ? (lastPlayerPos.z - sec.cz) : 0;
@@ -221,7 +228,8 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
 
   function applyQuality() {
     const isLow = qualityMode === 'low';
-    const aniso = isLow ? 2 : (qualityMode === 'medium' ? 2 : (qualityMode === 'high' ? 4 : 8));
+    const maxA = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
+    const aniso = isLow ? 2 : (qualityMode === 'medium' ? Math.min(8, maxA) : Math.min(16, maxA));
     syncVisibility(lastPlayerPos);
     for (let i = 0; i < builtMaterials.length; i++) {
       const mat = builtMaterials[i];
@@ -272,7 +280,11 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
         inst.updateMatrix();
         for (let k = 0; k < items.length; k++) {
           const { p, i } = items[k];
-          dummy.position.set(p.x, p.y, p.z);
+          let baseY = p.y;
+          if (groundResolver && baseY > -0.25 && baseY <= 0.40) {
+            baseY = groundResolver(p.x, p.z) - 0.04;
+          }
+          dummy.position.set(p.x, baseY, p.z);
           dummy.rotation.set(0, p.rotY, 0);
           dummy.scale.set(p.scaleXZ ?? p.scale, p.scaleY ?? p.scale, p.scaleXZ ?? p.scale);
           dummy.updateMatrix();
@@ -580,6 +592,7 @@ export function createCityBotanicalFoliage(parent, renderer = null) {
     addBush,
     addPalm,
     ingestCircuitHouseGLB,
+    setGroundResolver,
     setQualityMode,
     syncVisibility,
     update,

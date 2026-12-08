@@ -865,7 +865,14 @@ function addSidewalkAlongPolyline(staticG, bank, phys, pts, roadHalfW, sideSign,
       castShadow: false,
       uvScale: 1.6,
     });
-    phys.addWalkableSlab(sx, sz, walkWidth + 0.45, segLen + 0.6, yaw, walkH);
+    phys.addWalkableSlab(
+      sx - perpX * sideSign * 0.05,
+      sz - perpZ * sideSign * 0.05,
+      walkWidth + 0.10,
+      segLen + 0.20,
+      yaw,
+      walkH,
+    );
     addRotBox(
       staticG,
       [0.24, segH + 0.02, segLen + 0.48],

@@ -3517,7 +3517,9 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
       aoPlane.rotation.x = -Math.PI * 0.5;
       aoPlane.position.set(ax, 0.0105, az);
       dynamicG.add(aoPlane);
-      addWalkableSlab(cx + nx * (-curbW * 0.25), cz + nz * (-curbW * 0.25), totalW, segLen + 0.30, yaw, 0.16);
+      const swCenterX = mx + nx * (halfRoadW + (curbW + walkWidth) * 0.5);
+      const swCenterZ = mz + nz * (halfRoadW + (curbW + walkWidth) * 0.5);
+      addWalkableSlab(swCenterX, swCenterZ, totalW, segLen + 0.20, yaw, 0.16);
       if (addGrates && i % 5 === 2) {
         const gx = mx + nx * (halfRoadW - 0.24);
         const gz = mz + nz * (halfRoadW - 0.24);
@@ -9707,6 +9709,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
   }
 
   // Build all GPU-instanced 3D botanical trees, palms, Araucaria pine, Ixora bushes & hedges!
+  tripoFoliage.setGroundResolver((x, z) => getGroundHeight({ x, y: 1.68, z }));
   tripoFoliage.build();
 
   // ============================================================================
@@ -9767,7 +9770,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
       const dz = pos.z - s.cz;
       const lx = dx * s.cos - dz * s.sin;
       const lz = dx * s.sin + dz * s.cos;
-      if (Math.abs(lx) <= s.hx + 0.14 && Math.abs(lz) <= s.hz + 0.14 && s.topY > bestY) {
+      if (Math.abs(lx) <= s.hx + 0.02 && Math.abs(lz) <= s.hz + 0.02 && s.topY > bestY) {
         bestY = s.topY;
       }
     }

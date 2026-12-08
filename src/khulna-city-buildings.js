@@ -22,8 +22,8 @@ function seeded(seed = 9187) {
  * activates mirror sky/skyline PMREM reflections + 3D interior-mapped parallax rooms!
  */
 function createCurtainWallMaps() {
-  const W = 512;
-  const H = 512;
+  const W = 1024;
+  const H = 1024;
   const diffC = document.createElement('canvas');
   diffC.width = W;
   diffC.height = H;
@@ -40,36 +40,38 @@ function createCurtainWallMaps() {
   rCtx.fillStyle = '#969696'; // roughness ~0.59 on mullions/spandrels
   rCtx.fillRect(0, 0, W, H);
 
-  // 4 horizontal bays x 4 floor rows per tile
+  // 4 horizontal bays x 4 floor rows per tile (high-res 1024px)
   const cols = 4;
   const rows = 4;
   const cellW = W / cols;
   const cellH = H / rows;
 
   const tints = [
-    ['#0f3b57', '#1d688a'], // Deep Khulna Thai sapphire glass
-    ['#0c4447', '#177573'], // Teal-emerald reflective glass
-    ['#16334d', '#285980'], // Steel-blue corporate curtain glass
-    ['#133e4c', '#1f6e82'], // Cyan-slate hotel curtain glass
+    ['#0c3450', '#1c6b8f'], // Deep Khulna Thai sapphire glass
+    ['#0a3e42', '#177977'], // Teal-emerald reflective glass
+    ['#132e47', '#295d87'], // Steel-blue corporate curtain glass
+    ['#103745', '#1f7085'], // Cyan-slate hotel curtain glass
   ];
 
   for (let r = 0; r < rows; r++) {
     const y0 = r * cellH;
-    // Concrete/ACP floor spandrel band at top & bottom of each floor
-    dCtx.fillStyle = r % 2 === 0 ? '#dce3ea' : '#c9d3dc';
-    dCtx.fillRect(0, y0, W, 20);
+    // Concrete/ACP floor spandrel band at top & bottom of each floor with crisp drip shadow
+    dCtx.fillStyle = r % 2 === 0 ? '#dde4eb' : '#cbd5de';
+    dCtx.fillRect(0, y0, W, 38);
     dCtx.fillStyle = '#334155';
-    dCtx.fillRect(0, y0 + 18, W, 4);
+    dCtx.fillRect(0, y0 + 35, W, 7);
+    dCtx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+    dCtx.fillRect(0, y0 + 42, W, 6);
     rCtx.fillStyle = '#d4d4d4'; // matte concrete band (~0.83)
-    rCtx.fillRect(0, y0, W, 22);
+    rCtx.fillRect(0, y0, W, 44);
 
     for (let c = 0; c < cols; c++) {
       const x0 = c * cellW;
       const [cTop, cBot] = tints[(r + c) % tints.length];
-      const gx = x0 + 7;
-      const gy = y0 + 24;
-      const gw = cellW - 14;
-      const gh = cellH - 30;
+      const gx = x0 + 14;
+      const gy = y0 + 48;
+      const gw = cellW - 28;
+      const gh = cellH - 60;
 
       const grad = dCtx.createLinearGradient(gx, gy, gx + gw * 0.6, gy + gh);
       grad.addColorStop(0, cTop);
@@ -78,41 +80,41 @@ function createCurtainWallMaps() {
       dCtx.fillStyle = grad;
       dCtx.fillRect(gx, gy, gw, gh);
 
-      // Subtle diagonal architectural reflection highlight
-      dCtx.fillStyle = 'rgba(205, 238, 255, 0.14)';
+      // Crisp diagonal architectural sky-reflection highlight
+      dCtx.fillStyle = 'rgba(212, 242, 255, 0.16)';
       dCtx.beginPath();
-      dCtx.moveTo(gx + 4, gy + gh - 4);
-      dCtx.lineTo(gx + gw * 0.48, gy + 4);
-      dCtx.lineTo(gx + gw * 0.72, gy + 4);
-      dCtx.lineTo(gx + 26, gy + gh - 4);
+      dCtx.moveTo(gx + 8, gy + gh - 8);
+      dCtx.lineTo(gx + gw * 0.48, gy + 8);
+      dCtx.lineTo(gx + gw * 0.72, gy + 8);
+      dCtx.lineTo(gx + 52, gy + gh - 8);
       dCtx.closePath();
       dCtx.fill();
 
       // Dark anodized aluminum sub-frame
       dCtx.strokeStyle = '#1e293b';
-      dCtx.lineWidth = 3;
+      dCtx.lineWidth = 5.5;
       dCtx.strokeRect(gx, gy, gw, gh);
-      dCtx.lineWidth = 1.8;
+      dCtx.lineWidth = 3.2;
       dCtx.beginPath();
       dCtx.moveTo(gx + gw * 0.5, gy);
       dCtx.lineTo(gx + gw * 0.5, gy + gh);
       dCtx.stroke();
 
-      // Ultra-smooth mirror glass roughness (~0.06) inside window pane!
-      rCtx.fillStyle = '#101010';
-      rCtx.fillRect(gx + 2, gy + 2, gw - 4, gh - 4);
+      // Ultra-smooth mirror glass roughness (~0.05) inside window pane!
+      rCtx.fillStyle = '#0d0d0d';
+      rCtx.fillRect(gx + 4, gy + 4, gw - 8, gh - 8);
     }
   }
 
   const map = new THREE.CanvasTexture(diffC);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 8;
+  map.anisotropy = 16;
 
   const roughnessMap = new THREE.CanvasTexture(roughC);
   roughnessMap.colorSpace = THREE.NoColorSpace;
   roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
-  roughnessMap.anisotropy = 4;
+  roughnessMap.anisotropy = 8;
 
   return { map, roughnessMap, diffC };
 }
@@ -217,12 +219,12 @@ function createResidentialFacadeMaps() {
   const map = new THREE.CanvasTexture(diffC);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 8;
+  map.anisotropy = 16;
 
   const roughnessMap = new THREE.CanvasTexture(roughC);
   roughnessMap.colorSpace = THREE.NoColorSpace;
   roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
-  roughnessMap.anisotropy = 4;
+  roughnessMap.anisotropy = 8;
 
   return { map, roughnessMap, diffC };
 }
@@ -677,9 +679,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
   function syncGlobalKitInstances(playerX, playerZ, qualityMode = activeQualityMode, force = false) {
     if (!globalKitPools) return;
     const isLow = qualityMode === 'low' || activeSoftwareFast;
-    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 235 : (qualityMode === 'high' ? 295 : 355));
+    const maxDist = qualityMode === 'low' ? 185 : (qualityMode === 'medium' ? 245 : (qualityMode === 'high' ? 310 : 375));
     const maxDistSq = maxDist * maxDist;
-    const shadowDist = isLow ? 0 : (qualityMode === 'medium' ? 68 : (qualityMode === 'high' ? 88 : 112));
+    const shadowDist = isLow ? 0 : (qualityMode === 'medium' ? 48 : (qualityMode === 'high' ? 56 : 64));
     const shadowDistSq = shadowDist * shadowDist;
     const bxBucket = Math.floor(playerX / 20);
     const bzBucket = Math.floor(playerZ / 20);
@@ -1301,9 +1303,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     const cx = Math.floor(playerX / chunkSize);
     const cz = Math.floor(playerZ / chunkSize);
     const rad = (qualityMode === 'low' || qualityMode === 'medium') ? 1 : 2;
-    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 235 : (qualityMode === 'high' ? 295 : 355));
+    const maxDist = qualityMode === 'low' ? 185 : (qualityMode === 'medium' ? 245 : (qualityMode === 'high' ? 310 : 375));
     const maxDistSq = maxDist * maxDist;
-    const shadowCullDistSq = (qualityMode === 'low' || activeSoftwareFast) ? 0 : (qualityMode === 'medium' ? 62 * 62 : 76 * 76);
+    const shadowCullDistSq = (qualityMode === 'low' || activeSoftwareFast) ? 0 : (qualityMode === 'medium' ? 48 * 48 : 56 * 56);
 
     const streamKey = `${cx},${cz},${rad},${maxDist}`;
     const shadowBucket = `${Math.floor(playerX / 48)},${Math.floor(playerZ / 48)}`;
