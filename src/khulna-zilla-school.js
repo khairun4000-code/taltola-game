@@ -330,8 +330,8 @@ function populateRealisticCampusFoliage(botanicalFoliage, tripoFoliage) {
   palm(78.2, 56.5, 13.0, 904);
 
   // Pioneer-Style Street Furniture & Campus Details (Guard Stool/Bucket, KCC Dustbins, Benches & Gate Cones!)
-  add3D(KHULNA_PLASTIC_STOOL_URL, 83.6, 0.088, -1.8, 0.48, 0.4, { maxDist: 140 });
-  add3D(KHULNA_WATER_BUCKET_URL, 83.6, 0.088, -4.8, 0.36, 1.1, { maxDist: 140 });
+  add3D(KHULNA_PLASTIC_STOOL_URL, 83.95, 0.088, -2.55, 0.48, 0.4, { maxDist: 140 });
+  add3D(KHULNA_WATER_BUCKET_URL, 83.85, 0.088, -4.45, 0.36, 1.1, { maxDist: 140 });
   add3D(KHULNA_KCC_DUSTBIN_URL, 84.8, 0.088, 6.2, 0.92, -Math.PI * 0.5, { maxDist: 145 });
   add3D(KHULNA_KCC_DUSTBIN_URL, 15.8, 0.088, -22.5, 0.92, 0.0, { maxDist: 145 });
   add3D(KHULNA_KCC_DUSTBIN_URL, -66.8, 0.088, -25.0, 0.92, Math.PI * 0.5, { maxDist: 145 });
@@ -861,11 +861,12 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
             }
           });
         };
-        spawnHuman('./assets/player-police-cadet.glb', 83.9, 0.088, -0.9, Math.PI * 0.45, 1.74, 'Idle', 0xdde5f0);
-        spawnHuman('./assets/player-bangladeshi.glb', 3.4, 0.742, -41.5, Math.PI * 0.5, 1.72, 'Idle', 0xf8f5eb);
-        spawnHuman('./assets/player-kurta-blue.glb', 76.2, 0.088, 0.8, -Math.PI * 0.45, 1.66, 'Idle', 0xffffff);
+        // Security Guard standing cleanly INSIDE the courtyard beside Guard Room (100% clear of open & closed gate leaves!)
+        spawnHuman('./assets/player-police-cadet.glb', 81.8, 0.088, -1.1, Math.PI * 0.42, 1.74, 'Idle', 0xdde5f0);
+        spawnHuman('./assets/player-bangladeshi.glb', 3.2, 0.742, -41.5, Math.PI * 0.5, 1.72, 'Idle', 0xf8f5eb);
+        spawnHuman('./assets/player-kurta-blue.glb', 76.2, 0.088, -0.4, -Math.PI * 0.45, 1.66, 'Idle', 0xffffff);
         spawnHuman('./assets/player-kurta-blue.glb', 7.2, 0.088, -24.5, 0.42, 1.65, 'Idle', 0xe2e8f0);
-        spawnHuman('./assets/player-kurta-blue.glb', -63.4, 0.088, 17.6, -Math.PI * 0.35, 1.68, 'Idle', 0xdbeafe);
+        spawnHuman('./assets/player-kurta-blue.glb', -62.2, 0.088, 17.6, -Math.PI * 0.35, 1.68, 'Idle', 0xdbeafe);
 
         // Pre-warm all PBR textures into GPU VRAM across micro rAF slices (0 ms warp stutter!)
         if (renderer && typeof renderer.initTexture === 'function') {
