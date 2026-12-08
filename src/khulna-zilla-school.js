@@ -50,19 +50,15 @@ const QUALITY_VIS_DIST = {
   ultra: 520,
 };
 
-const SHADOW_CAST_DIST_SQ = 76 * 76;
+const SHADOW_CAST_DIST_SQ = 72 * 72;
 const GATE_OPEN_ANGLE = 1.326; // 76 degrees swung cleanly inward inside campus without touching stone pillars!
 
-// Exact shared city 3D tree, shrub & Durba grass assets (cached citywide!)
+// Exact shared city 3D hero tree, shrub & Durba grass assets (cached citywide!)
 const TRIPO_BAKUL_URL = './assets/satrasta_bakul_tree.glb';
-const TRIPO_ASHOK_URL = './assets/kda_median_ashok_tree.glb';
 const TRIPO_KRISHNA_URL = './assets/krishnachura_tree.glb';
 const TRIPO_IXORA_URL = './assets/kda_median_ixora_bush.glb';
-const TRIPO_HEDGE_URL = './assets/kda_median_green_hedge.glb';
 const KHULNA_RAINTREE_URL = './assets/commerce_college/khulna_leaning_raintree.glb';
 const KHULNA_ARAUCARIA_URL = './assets/commerce_college/pioneer_araucaria_pine.glb';
-const KHULNA_COCONUT_URL = './assets/commerce_college/khulna_coconut_palm.glb';
-const KHULNA_FOXTAIL_URL = './assets/commerce_college/pioneer_foxtail_palm.glb';
 const KHULNA_BOUGAINVILLEA_URL = './assets/commerce_college/khulna_bougainvillea_shrub.glb';
 const KHULNA_POT_PLANT_URL = './assets/commerce_college/khulna_terracotta_pot_plant.glb';
 const KHULNA_CAMPUS_BENCH_URL = './assets/commerce_college/khulna_campus_bench.glb';
@@ -70,7 +66,6 @@ const KHULNA_KCC_DUSTBIN_URL = './assets/commerce_college/khulna_kcc_dustbin.glb
 const KHULNA_PLASTIC_STOOL_URL = './assets/commerce_college/khulna_plastic_stool.glb';
 const KHULNA_WATER_BUCKET_URL = './assets/commerce_college/khulna_water_bucket.glb';
 const KHULNA_TRAFFIC_CONE_URL = './assets/commerce_college/khulna_traffic_cone.glb';
-const ALIA_GRASS_CLUMPS_URL = './assets/alia_grass_clumps.glb';
 const DURBA_GRASS_3D_URL = './assets/durba_grass_3d.glb';
 
 function resolveCircleAABBLocal(pt, r, minX, maxX, minZ, maxZ) {
@@ -182,76 +177,68 @@ function populateRealisticCampusFoliage(botanicalFoliage, tripoFoliage) {
   const add3D = (url, lx, y, lz, h, rotY = 0, opts = {}) => {
     tripoFoliage?.add?.(url, AX + lx, y, AZ + lz, h, rotY, {
       castShadow: false,
-      maxDist: 235,
+      maxDist: 145,
       ...opts,
     });
   };
 
   // 1) HERO TREE inside Sculpted 3D Circular Red-Brick Planter ("গোল বেদি" at lx=72.5, lz=5.8, raised soil y=0.54m!)
-  shade(72.5, 5.8, 1.04, 725, 0.54, false);
-  add3D(TRIPO_BAKUL_URL, 72.5, 0.54, 5.8, 11.6, 0.8, { scaleXZ: 0.88, swayAmp: 0.022 });
+  add3D(TRIPO_BAKUL_URL, 72.5, 0.54, 5.8, 11.6, 0.8, { scaleXZ: 0.88, swayAmp: 0.022, maxDist: 165 });
   for (let k = 0; k < 4; k++) {
     const a = (k * Math.PI) / 2 + 0.4;
-    add3D(TRIPO_IXORA_URL, 72.5 + Math.cos(a) * 1.18, 0.54, 5.8 + Math.sin(a) * 1.18, 0.82, a, { scaleXZ: 1.05 });
+    add3D(TRIPO_IXORA_URL, 72.5 + Math.cos(a) * 1.18, 0.54, 5.8 + Math.sin(a) * 1.18, 0.82, a, { scaleXZ: 1.05, maxDist: 90 });
   }
 
   // 2) COURTYARD, SHAHEED MINAR & HISTORIC 1885 LAL BHABAN HERITAGE TREES (rising out of painted brick rings!)
-  // Blooming Krishnachura & Lush Bakul / Circuit House Shade Trees framing Lal Bhaban & NE Admin
-  add3D(TRIPO_BAKUL_URL, 54.0, 0.05, 9.5, 11.8, 1.4, { scaleXZ: 0.85 });
-  shade(54.0, 9.5, 0.88, 541, 0, true);
+  // Blooming Krishnachura & Lush Bakul / Circuit House Shade Trees framing Lal Bhaban & NE Admin (zero duplicates!)
+  add3D(TRIPO_BAKUL_URL, 54.0, 0.05, 9.5, 11.8, 1.4, { scaleXZ: 0.85, maxDist: 155 });
 
-  add3D(TRIPO_KRISHNA_URL, 36.0, 0.05, -21.5, 11.4, 0.5, { scaleXZ: 0.90 });
-  add3D(TRIPO_KRISHNA_URL, 2.5, 0.05, -24.5, 11.8, 2.1, { scaleXZ: 0.92 });
+  add3D(TRIPO_KRISHNA_URL, 36.0, 0.05, -21.5, 11.4, 0.5, { scaleXZ: 0.90, maxDist: 160 });
+  add3D(TRIPO_KRISHNA_URL, 2.5, 0.05, -24.5, 11.8, 2.1, { scaleXZ: 0.92, maxDist: 160 });
   shade(-24.5, -24.5, 0.94, 245, 0, true);
-  add3D(TRIPO_BAKUL_URL, -44.0, 0.05, -24.5, 11.2, 3.2, { scaleXZ: 0.84 });
+  shade(-44.0, -24.5, 0.90, 246, 0, true);
 
-  // Ornamental Araucaria / Norfolk Pines & Terracotta Potted Plants flanking 1885 Lal Bhaban Portico & Flagpole
-  add3D(KHULNA_ARAUCARIA_URL, -5.2, 0.05, -32.2, 9.4, 0.4, { scaleXZ: 0.95 });
-  add3D(KHULNA_ARAUCARIA_URL, -14.8, 0.05, -32.2, 9.4, 1.9, { scaleXZ: 0.95 });
+  // Ornamental Araucaria / Norfolk Pines & Terracotta Potted Plants flanking 1885 Lal Bhaban Portico & Main Gate
+  add3D(KHULNA_ARAUCARIA_URL, -5.2, 0.05, -32.2, 9.4, 0.4, { scaleXZ: 0.95, maxDist: 130 });
+  add3D(KHULNA_ARAUCARIA_URL, -14.8, 0.05, -32.2, 9.4, 1.9, { scaleXZ: 0.95, maxDist: 130 });
   pine(21.5, -28.5, 0.76, 321);
   pine(44.5, -28.5, 0.76, 322);
 
   // Terracotta Potted Plants on Lal Bhaban Portico Cheek Steps & Main Gate Guard Post
-  add3D(KHULNA_POT_PLANT_URL, -12.9, 0.06, -32.2, 1.15, 0.2);
-  add3D(KHULNA_POT_PLANT_URL, -7.1, 0.06, -32.2, 1.15, 1.8);
-  add3D(KHULNA_POT_PLANT_URL, 84.2, 0.06, -1.6, 1.20, 0.9);
-  add3D(KHULNA_POT_PLANT_URL, 84.2, 0.06, 5.6, 1.20, 2.4);
+  add3D(KHULNA_POT_PLANT_URL, -12.9, 0.06, -32.2, 1.15, 0.2, { maxDist: 90 });
+  add3D(KHULNA_POT_PLANT_URL, -7.1, 0.06, -32.2, 1.15, 1.8, { maxDist: 90 });
+  add3D(KHULNA_POT_PLANT_URL, 84.2, 0.06, -1.6, 1.20, 0.9, { maxDist: 95 });
+  add3D(KHULNA_POT_PLANT_URL, 84.2, 0.06, 5.6, 1.20, 2.4, { maxDist: 95 });
 
   // Manicured Green Hedges & Flowering Ixora Shrubs around Shaheed Minar (12.0, -24.5) & Notice Board
   for (const hx of [8.6, 15.4]) {
-    add3D(TRIPO_HEDGE_URL, hx, 0.05, -24.5, 0.88, Math.PI * 0.5, { scaleXZ: 1.15 });
-    add3D(TRIPO_IXORA_URL, hx, 0.05, -22.2, 0.92, hx);
+    bush(hx, -24.5, 0.56, Math.round(500 + hx));
+    add3D(TRIPO_IXORA_URL, hx, 0.05, -22.2, 0.92, hx, { maxDist: 90 });
   }
   bush(12.0, -27.4, 0.58, 512);
   bush(79.0, -4.4, 0.52, 513);
 
-  // 3) AVENUE ROW ALONG NW & SW 3-STORY MODERN ACADEMIC BUILDINGS & BASKETBALL COURT (rising out of brick rings!)
-  // Alternating slender Debdaru/Ashok & Slender Tall Mahogany road trees cleanly east of walkways
+  // 3) AVENUE ROW ALONG NW & SW 3-STORY MODERN ACADEMIC BUILDINGS & BASKETBALL COURT (batched city botanical trees!)
   const westAcademicRow = [
     [-61.5, -46.0], [-61.5, -34.0], [-61.5, -20.0],
     [-60.2, 24.0], [-60.2, 38.0], [-60.2, 52.0],
   ];
   westAcademicRow.forEach(([lx, lz], idx) => {
-    if (idx % 2 === 0) {
-      add3D(TRIPO_ASHOK_URL, lx, 0.05, lz, 13.8, idx * 1.1, { scaleXZ: 1.05, swayAmp: 0.024 });
-    } else {
-      slender(lx, lz, 1.08, 600 + idx);
-    }
+    slender(lx, lz, 1.08, 600 + idx);
   });
 
-  // Foxtail & Coconut Palms framing the Basketball Court (-71.5, 3.5) & Campus Mosque (-55.6, 52.5)
-  add3D(KHULNA_FOXTAIL_URL, -60.8, 0.05, -8.5, 10.6, 0.7);
-  add3D(KHULNA_FOXTAIL_URL, -60.8, 0.05, 15.5, 10.8, 2.3);
+  // Palms framing the Basketball Court (-71.5, 3.5) & Campus Mosque (-55.6, 52.5) via batched city botanical foliage
+  palm(-60.8, -8.5, 10.8, 408);
+  palm(-60.8, 15.5, 11.0, 409);
   palm(-82.5, -6.0, 12.6, 411);
   palm(-82.5, 13.0, 12.4, 412);
-  add3D(KHULNA_COCONUT_URL, -47.2, 0.05, 48.5, 11.8, 1.2);
+  palm(-47.2, 48.5, 11.8, 413);
 
   // 4) NORTH BACK WALL (K.D. GHOS RD CORRIDOR — BOTH SCHOOL SIDE & OPPOSITE DC/SP RESIDENCE + F.T.B. DOHA LAKE!)
-  // Overarching Khulna Leaning Rain Trees, Lush Circuit House Shade Trees & Bakul Canopy forming a shady tunnel over K.D. Ghos Rd!
   const northSchoolWallTrees = [
     [-81.0, -59.5, 'shade'],
     [-68.0, -58.2, 'raintree'],
-    [-55.0, -56.8, 'bakul'],
+    [-55.0, -56.8, 'shade'],
     [-42.0, -55.5, 'shade'],
     [-29.0, -54.4, 'raintree'],
     [-14.0, -53.0, 'shade'],
@@ -265,29 +252,29 @@ function populateRealisticCampusFoliage(botanicalFoliage, tripoFoliage) {
   ];
   northSchoolWallTrees.forEach(([lx, lz, kind], idx) => {
     if (kind === 'raintree') {
-      add3D(KHULNA_RAINTREE_URL, lx, 0.05, lz, 12.8, Math.PI + 0.12, { scaleXZ: 0.95, swayAmp: 0.020 });
+      add3D(KHULNA_RAINTREE_URL, lx, 0.05, lz, 12.8, Math.PI + 0.12, { scaleXZ: 0.95, swayAmp: 0.020, maxDist: 150 });
     } else if (kind === 'bakul') {
-      add3D(TRIPO_BAKUL_URL, lx, 0.05, lz, 12.2, idx * 1.3, { scaleXZ: 0.86 });
+      add3D(TRIPO_BAKUL_URL, lx, 0.05, lz, 12.2, idx * 1.3, { scaleXZ: 0.86, maxDist: 145 });
     } else if (kind === 'krishna') {
-      add3D(TRIPO_KRISHNA_URL, lx, 0.05, lz, 11.8, 1.6, { scaleXZ: 0.88 });
+      add3D(TRIPO_KRISHNA_URL, lx, 0.05, lz, 11.8, 1.6, { scaleXZ: 0.88, maxDist: 145 });
     } else if (kind === 'palm') {
       palm(lx, lz, 13.0, 700 + idx);
     } else {
       shade(lx, lz, 0.96, 720 + idx, 0, true);
     }
-    if (idx % 2 === 0) {
-      add3D(KHULNA_BOUGAINVILLEA_URL, lx + 2.4, 0.05, lz - 1.2, 2.35, idx * 0.9);
+    if (idx % 4 === 2) {
+      add3D(KHULNA_BOUGAINVILLEA_URL, lx + 2.4, 0.05, lz - 1.2, 2.35, idx * 0.9, { maxDist: 110 });
     }
   });
 
   // Opposite North Side of K.D. Ghos Rd (inside DC/SP Residence Red-Brick Wall & framing F.T.B. Doha Lake!)
   const dcCompoundTrees = [
     [-80.0, -78.5, 'shade'],
-    [-64.0, -76.8, 'bakul'],
+    [-64.0, -76.8, 'shade'],
     [-36.0, -73.8, 'raintree'],
     [-20.0, -72.2, 'shade'],
     [-5.0, -70.8, 'palm'],
-    [10.0, -69.5, 'bakul'],
+    [10.0, -69.5, 'shade'],
     [36.0, -67.2, 'raintree'],
     [52.0, -66.0, 'shade'],
     [68.0, -64.8, 'palm'],
@@ -295,11 +282,9 @@ function populateRealisticCampusFoliage(botanicalFoliage, tripoFoliage) {
   ];
   dcCompoundTrees.forEach(([lx, lz, kind], idx) => {
     if (kind === 'raintree') {
-      add3D(KHULNA_RAINTREE_URL, lx, 0.04, lz, 13.2, 0.15, { scaleXZ: 0.95, swayAmp: 0.020 });
-    } else if (kind === 'bakul') {
-      add3D(TRIPO_BAKUL_URL, lx, 0.04, lz, 12.4, idx * 1.7, { scaleXZ: 0.86 });
+      add3D(KHULNA_RAINTREE_URL, lx, 0.04, lz, 13.2, 0.15, { scaleXZ: 0.95, swayAmp: 0.020, maxDist: 145 });
     } else if (kind === 'palm') {
-      add3D(KHULNA_COCONUT_URL, lx, 0.04, lz, 12.8, idx * 1.1);
+      palm(lx, lz, 12.8, 800 + idx);
       palm(lx + 4.5, lz - 1.5, 13.2, 810 + idx);
     } else {
       shade(lx, lz, 1.02, 830 + idx, 0, true);
@@ -308,8 +293,8 @@ function populateRealisticCampusFoliage(botanicalFoliage, tripoFoliage) {
 
   // 5) EAST MAIN GATE FRONTAGE, LEANING RAIN TREES, CASCADING BOUGAINVILLEA & CAMPUS PROPS!
   // Overhanging Khulna Leaning Rain Trees arching over the Main Gate wall & sidewalk (matches Pioneer College!)
-  add3D(KHULNA_RAINTREE_URL, 84.5, 0.08, -9.2, 12.6, -Math.PI * 0.45, { scaleXZ: 0.96, swayAmp: 0.022 });
-  add3D(KHULNA_RAINTREE_URL, 84.2, 0.08, 13.8, 12.4, -Math.PI * 0.55, { scaleXZ: 0.95, swayAmp: 0.022 });
+  add3D(KHULNA_RAINTREE_URL, 84.5, 0.08, -9.2, 12.6, -Math.PI * 0.45, { scaleXZ: 0.96, swayAmp: 0.022, maxDist: 165 });
+  add3D(KHULNA_RAINTREE_URL, 84.2, 0.08, 13.8, 12.4, -Math.PI * 0.55, { scaleXZ: 0.95, swayAmp: 0.022, maxDist: 165 });
   // Cascading crimson Bougainvillea draping over the Main Gate boundary wall coping!
   for (const [bxB, byB, bzB, bhB, brB] of [
     [86.9, 2.28, -4.6, 1.55, 0.3],
@@ -317,28 +302,28 @@ function populateRealisticCampusFoliage(botanicalFoliage, tripoFoliage) {
     [86.2, 2.28, 7.6, 1.60, 2.8],
     [86.0, 2.28, 10.6, 1.50, 4.2],
   ]) {
-    add3D(KHULNA_BOUGAINVILLEA_URL, bxB, byB, bzB, bhB, brB, { swayAmp: 0.028 });
+    add3D(KHULNA_BOUGAINVILLEA_URL, bxB, byB, bzB, bhB, brB, { swayAmp: 0.028, maxDist: 120 });
   }
 
-  // East campus perimeter palms & shade trees framing the Sage-Green Main Gate
-  add3D(KHULNA_FOXTAIL_URL, 83.2, 0.05, -7.2, 10.8, 0.4);
-  add3D(KHULNA_FOXTAIL_URL, 82.8, 0.05, 10.5, 11.0, 1.9);
+  // East campus perimeter palms & shade trees framing the Sage-Green Main Gate (city-batched zero draw overhead!)
+  palm(83.2, -7.2, 10.8, 900);
+  palm(82.8, 10.5, 11.0, 905);
   palm(84.6, -22.0, 12.8, 901);
   shade(84.2, -14.5, 0.88, 902, 0, true);
   shade(76.5, 22.0, 0.90, 903, 0, true);
-  add3D(TRIPO_BAKUL_URL, 75.5, 0.05, 46.0, 11.6, 2.2, { scaleXZ: 0.85 });
+  shade(75.5, 46.0, 0.92, 906, 0, true);
   palm(78.2, 56.5, 13.0, 904);
 
   // Pioneer-Style Street Furniture & Campus Details (Guard Stool/Bucket, KCC Dustbins, Benches & Gate Cones!)
-  add3D(KHULNA_PLASTIC_STOOL_URL, 83.95, 0.088, -2.55, 0.48, 0.4, { maxDist: 140 });
-  add3D(KHULNA_WATER_BUCKET_URL, 83.85, 0.088, -4.45, 0.36, 1.1, { maxDist: 140 });
-  add3D(KHULNA_KCC_DUSTBIN_URL, 84.8, 0.088, 6.2, 0.92, -Math.PI * 0.5, { maxDist: 145 });
-  add3D(KHULNA_KCC_DUSTBIN_URL, 15.8, 0.088, -22.5, 0.92, 0.0, { maxDist: 145 });
-  add3D(KHULNA_KCC_DUSTBIN_URL, -66.8, 0.088, -25.0, 0.92, Math.PI * 0.5, { maxDist: 145 });
-  add3D(KHULNA_TRAFFIC_CONE_URL, 87.9, 0.088, -1.65, 0.68, 0.0, { maxDist: 140 });
-  add3D(KHULNA_TRAFFIC_CONE_URL, 87.9, 0.088, 5.65, 0.68, 0.0, { maxDist: 140 });
-  add3D(KHULNA_CAMPUS_BENCH_URL, 86.2, 0.245, -9.8, 0.88, -Math.PI * 0.5, { maxDist: 150 });
-  add3D(KHULNA_CAMPUS_BENCH_URL, -61.5, 0.088, 43.2, 0.88, 0.0, { maxDist: 150 });
+  add3D(KHULNA_PLASTIC_STOOL_URL, 83.95, 0.088, -2.55, 0.48, 0.4, { maxDist: 85 });
+  add3D(KHULNA_WATER_BUCKET_URL, 83.85, 0.088, -4.45, 0.36, 1.1, { maxDist: 85 });
+  add3D(KHULNA_KCC_DUSTBIN_URL, 84.8, 0.088, 6.2, 0.92, -Math.PI * 0.5, { maxDist: 95 });
+  add3D(KHULNA_KCC_DUSTBIN_URL, 15.8, 0.088, -22.5, 0.92, 0.0, { maxDist: 95 });
+  add3D(KHULNA_KCC_DUSTBIN_URL, -66.8, 0.088, -25.0, 0.92, Math.PI * 0.5, { maxDist: 95 });
+  add3D(KHULNA_TRAFFIC_CONE_URL, 87.9, 0.088, -1.65, 0.68, 0.0, { maxDist: 90 });
+  add3D(KHULNA_TRAFFIC_CONE_URL, 87.9, 0.088, 5.65, 0.68, 0.0, { maxDist: 90 });
+  add3D(KHULNA_CAMPUS_BENCH_URL, 86.2, 0.245, -9.8, 0.88, -Math.PI * 0.5, { maxDist: 105 });
+  add3D(KHULNA_CAMPUS_BENCH_URL, -61.5, 0.088, 43.2, 0.88, 0.0, { maxDist: 105 });
 
   // South Playground Perimeter Trees (rising out of painted brick rings + lush shade along Upper Jessore Rd!)
   const southPlaygroundTrees = [
@@ -346,7 +331,7 @@ function populateRealisticCampusFoliage(botanicalFoliage, tripoFoliage) {
   ];
   southPlaygroundTrees.forEach(([lx, lz], idx) => {
     if (idx === 1) {
-      add3D(TRIPO_KRISHNA_URL, lx, 0.05, lz, 12.0, 0.9, { scaleXZ: 0.90 });
+      add3D(TRIPO_KRISHNA_URL, lx, 0.05, lz, 12.0, 0.9, { scaleXZ: 0.90, maxDist: 150 });
     } else {
       shade(lx, lz, 0.94, 920 + idx, 0, true);
     }
@@ -360,26 +345,24 @@ function populateRealisticCampusFoliage(botanicalFoliage, tripoFoliage) {
     shade(-83.5, wz, 0.88, 970 + Math.abs(wz), 0, false);
   }
 
-  // 6) LUSH 3D DURBA GRASS TUFTS & FIELD CLUMPS (36m sector frustum-culled, 0 shadow cost -> ultra realistic grass!)
-  // Bordering Central Playground touchlines, Lal Bhaban flower beds & K.D. Ghos Rd green verges
-  for (let i = 0; i < 48; i++) {
-    const t = i / 47;
+  // 6) LUSH 3D DURBA GRASS TUFTS (single shared GLB, tight 56m LOD culling -> 0ms down the road!)
+  for (let i = 0; i < 24; i++) {
+    const t = i / 23;
     const gx = -43.0 + t * 96.0;
     const seedAng = (i * 2.37) % (Math.PI * 2);
-    const scaleG = 0.24 + (i % 5) * 0.035;
-    add3D(DURBA_GRASS_3D_URL, gx, 0.048, -12.6 + ((i % 3) - 1) * 0.65, scaleG, seedAng, { maxDist: 135 });
-    add3D(ALIA_GRASS_CLUMPS_URL, gx + 0.8, 0.048, 50.6 + ((i % 3) - 1) * 0.65, scaleG * 1.15, seedAng + 0.7, { maxDist: 135 });
+    const scaleG = 0.26 + (i % 4) * 0.04;
+    add3D(DURBA_GRASS_3D_URL, gx, 0.048, -12.6 + ((i % 3) - 1) * 0.6, scaleG, seedAng, { maxDist: 56 });
+    add3D(DURBA_GRASS_3D_URL, gx + 1.2, 0.048, 50.6 + ((i % 3) - 1) * 0.6, scaleG * 1.1, seedAng + 0.7, { maxDist: 56 });
   }
-  for (let j = 0; j < 28; j++) {
-    const t = j / 27;
+  for (let j = 0; j < 14; j++) {
+    const t = j / 13;
     const gz = -11.0 + t * 60.0;
-    const scaleG = 0.25 + (j % 4) * 0.03;
-    add3D(DURBA_GRASS_3D_URL, -45.4, 0.048, gz, scaleG, j * 1.2, { maxDist: 135 });
-    add3D(ALIA_GRASS_CLUMPS_URL, 55.2, 0.048, gz, scaleG * 1.1, j * 1.8, { maxDist: 135 });
+    const scaleG = 0.27 + (j % 4) * 0.035;
+    add3D(DURBA_GRASS_3D_URL, -45.4, 0.048, gz, scaleG, j * 1.2, { maxDist: 56 });
+    add3D(DURBA_GRASS_3D_URL, 55.2, 0.048, gz, scaleG * 1.05, j * 1.8, { maxDist: 56 });
   }
-  // Framing Lal Bhaban south garden & DC Residence roadside lawn
-  for (let k = -24; k <= 6; k += 3.5) {
-    add3D(ALIA_GRASS_CLUMPS_URL, k, 0.045, -31.8 + (Math.abs(k) % 2) * 0.4, 0.26, k * 0.9, { maxDist: 120 });
+  for (let k = -24; k <= 6; k += 5.0) {
+    add3D(DURBA_GRASS_3D_URL, k, 0.045, -31.8 + (Math.abs(k) % 2) * 0.4, 0.26, k * 0.9, { maxDist: 56 });
   }
 
   tripoFoliage?.build?.();
@@ -490,7 +473,8 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
     const lowFast = q === 'low' || state.softwareFast;
     const isMed = q === 'medium';
     const maxHwAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 8;
-    const aniso = lowFast ? 1 : (isMed ? Math.min(4, maxHwAniso) : Math.min(16, maxHwAniso));
+    const colorAniso = lowFast ? 1 : (isMed ? Math.min(4, maxHwAniso) : Math.min(8, maxHwAniso));
+    const auxAniso = lowFast ? 1 : (isMed ? 2 : Math.min(4, maxHwAniso));
 
     for (let i = 0; i < state.allMats.length; i++) {
       const mat = state.allMats[i];
@@ -504,9 +488,13 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
       if (mat.metalnessMap !== wantMetal) { mat.metalnessMap = wantMetal; dirty = true; }
       if (mat.envMap !== wantEnv) { mat.envMap = wantEnv; dirty = true; }
       mat.envMapIntensity = lowFast ? 0.0 : (mat.userData._origEnvInt ?? 0.42);
-      for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) {
-        if (t && t.anisotropy !== aniso) {
-          t.anisotropy = aniso;
+      if (mat.map && mat.map.anisotropy !== colorAniso) {
+        mat.map.anisotropy = colorAniso;
+        mat.map.needsUpdate = true;
+      }
+      for (const t of [mat.normalMap, mat.roughnessMap]) {
+        if (t && t.anisotropy !== auxAniso) {
+          t.anisotropy = auxAniso;
           t.needsUpdate = true;
         }
       }
@@ -819,7 +807,8 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
           }
         }
 
-        // 3) 5 Realistic Campus Characters (Security Guard at Main Gate, Teacher in Lal Bhaban, Students & Caretaker)
+        // 3) 5 Realistic Campus Characters (frustum + 68m distance culled for locked 60+ FPS!)
+        const humansList = (state.humans = state.humans || []);
         const spawnHuman = (url, lx, ly, lz, rotY, targetH, clipName, tintHex) => {
           loader.load(url, (gltf) => {
             const inst = SkeletonUtils.clone(gltf.scene);
@@ -827,7 +816,7 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
               if (!ch.isMesh) return;
               ch.castShadow = false;
               ch.receiveShadow = true;
-              ch.frustumCulled = false;
+              ch.frustumCulled = true;
               if (tintHex && ch.material?.color) {
                 const mn = ((ch.material.name || '') + ' ' + (ch.name || '')).toLowerCase();
                 if (!/head|face|skin|hair|brow|lash|eye|mouth|shoe|sandal|foot/.test(mn)) {
@@ -847,8 +836,9 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
             inst.position.set(lx, ly - bb.min.y * s, lz);
             inst.rotation.y = rotY;
             root.add(inst);
+            let mixer = null;
             if (gltf.animations && gltf.animations.length > 0) {
-              const mixer = new THREE.AnimationMixer(inst);
+              mixer = new THREE.AnimationMixer(inst);
               const clip = gltf.animations.find((c) => c.name === clipName)
                 || gltf.animations.find((c) => /idle/i.test(c.name))
                 || gltf.animations[0];
@@ -859,6 +849,7 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
               }
               state.humanMixers.push(mixer);
             }
+            humansList.push({ inst, mixer, wx: AX + lx, wz: AZ + lz, accDt: 0 });
           });
         };
         // Security Guard standing cleanly INSIDE the courtyard beside Guard Room (100% clear of open & closed gate leaves!)
@@ -931,7 +922,9 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
     const vis = distSq <= state.visDistSq;
     if (vis && !state.loaded && !state.loading) ensureLoaded();
     if (root.visible !== vis) root.visible = vis;
-    state.nearPlayer = distSq <= 115 * 115;
+    state.nearPlayer = distSq <= 95 * 95;
+    state.playerX = playerPos.x;
+    state.playerZ = playerPos.z;
 
     const wantShadows = vis && distSq <= SHADOW_CAST_DIST_SQ;
     if (state.shadowsActive !== wantShadows) {
@@ -994,8 +987,29 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
         sb.lw.rotation.z = flap;
         sb.rw.rotation.z = -flap;
       }
-      for (let m = 0; m < state.humanMixers.length; m++) {
-        state.humanMixers[m].update(dt);
+      const humans = state.humans;
+      if (humans && humans.length > 0) {
+        const px = state.playerX ?? (AX + 86.0);
+        const pz = state.playerZ ?? (AZ + 2.0);
+        for (let m = 0; m < humans.length; m++) {
+          const h = humans[m];
+          const dx = px - h.wx;
+          const dz = pz - h.wz;
+          const dSq = dx * dx + dz * dz;
+          const vis = dSq <= 68 * 68;
+          if (h.inst.visible !== vis) h.inst.visible = vis;
+          if (!vis || !h.mixer) continue;
+          if (dSq <= 32 * 32) {
+            h.mixer.update(dt + h.accDt);
+            h.accDt = 0;
+          } else {
+            h.accDt += dt;
+            if (h.accDt >= 0.033) {
+              h.mixer.update(h.accDt);
+              h.accDt = 0;
+            }
+          }
+        }
       }
     }
   }
