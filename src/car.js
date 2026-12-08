@@ -12307,11 +12307,11 @@ export function createDrivableCar(scene, manager, config) {
     bmw_m3_e92: { fY: 0.435, fPitch: 0.0, rY: 0.740 },
     bmw_m5_cs: { fY: 0.475, fPitch: -0.02, rY: 0.805 },
     bmw_m8_widebody: { fY: 0.445, rY: 0.505 },
-    bmw_m4_csl: { fY: 0.468, fZ: 2.360, fPitch: 0.0, rY: 0.782 },
+    bmw_m4_csl: { fY: 0.468, fPitch: 0.0, rY: 0.782 },
     honda_civic_type_r: { fY: 0.424, rY: 0.703 },
-    honda_crv_2026: { fY: 0.507, fZ: 2.350, rY: 0.994 },
-    bd_police_white_suv: { fY: 0.405, fZ: 2.348, fPitch: 0.0, fW: 0.295, fH: 0.130, rY: 0.994 },
-    toyota_alphard: { fY: 0.406, fPitch: 0.0, rY: 0.875 },
+    honda_crv_2026: { fY: 0.605, rY: 0.994 },
+    bd_police_white_suv: { fY: 0.605, fPitch: 0.0, fW: 0.295, fH: 0.130, rY: 0.994 },
+    toyota_alphard: { fY: 0.505, fPitch: 0.0, rY: 0.875 },
     toyota_hiace: { fY: 0.400, fPitch: 0.0, rY: 0.865 },
     toyota_corolla: { fY: 0.465, rY: 0.784 },
     bd_police_camry_vip: { fY: 0.465, rY: 0.784 },
@@ -12322,10 +12322,14 @@ export function createDrivableCar(scene, manager, config) {
     bd_police_prado_vip: { fY: 0.527, fPitch: 0.0, rY: 0.949 },
     toyota_prius: { fY: 0.455, fPitch: 0.02, rY: 0.820 },
     nissan_sunny: { fY: 0.422, fPitch: 0.02, rY: 0.787 },
-    honda_vezel_rs: { fY: 0.535, rY: 0.754 },
+    honda_vezel_rs: { fY: 0.535, rY: 0.560 },
     audi_r8_v10: { fY: 0.450, rY: 0.625 },
     audi_r15_tdi: { fY: 0.425, fZ: 1.968, fPitch: -0.20, fW: 0.215, fH: 0.052, fSingleLine: true, rY: 0.465, rZ: -2.244, rPitch: 0.0, rW: 0.210, rH: 0.115 },
     audi_quattro_s1: { fY: 0.295, fZ: 2.010, fPitch: -0.34, fW: 0.305, fH: 0.140, rY: 0.660 },
+    bangladeshi_cng: { fY: 0.860, rY: 0.820 },
+    dowedo_autorickshaw: { fY: 0.580, rY: 0.510 },
+    tata_2515: { fY: 0.720, rY: 0.560, fW: 0.40, fH: 0.18, rW: 0.40, rH: 0.18 },
+    hanif_bus: { fY: 0.557, rY: 0.744, fW: 0.41, fH: 0.185, rW: 0.41, rH: 0.185 },
   };
 
   function stripFortunerRearPlateSlab(mesh, invSpace) {
@@ -12561,52 +12565,31 @@ export function createDrivableCar(scene, manager, config) {
       return;
     }
 
-    if (config.isTata2515 || config.isGameReadyBus || config.isBus) {
-      if (config.isGameReadyBus || config.isBus) {
-        (exteriorWrapper || bodyTiltGroup).traverse((o) => {
-          if (o.isMesh && /bus_plate/i.test(`${o.name || ''} ${o.material?.name || ''}`)) {
-            o.visible = false;
-          }
-        });
-      }
-      const dims = config.isTata2515
-        ? { w: 0.40, h: 0.18, fPos: [0, 0.72, 4.568], rPos: [0, 0.56, -4.550] }
-        : { w: 0.41, h: 0.185, fPos: [0, 0.557, 5.848], rPos: [0, 0.744, -5.902] };
-
-      carFrontMountBase = { x: 0, y: dims.fPos[1], z: dims.fPos[2], pitchX: 0 };
-      carRearMountBase = { x: 0, y: dims.rPos[1], z: dims.rPos[2], pitchX: 0 };
-
-      brtaPlateFront = createBrta3DPlateAssembly({ width: dims.w, height: dims.h, singleLine: false, initialSpec: spec });
-      brtaPlateFrontMount = new THREE.Group();
-      brtaPlateFrontMount.name = `HeavyFrontBRTAPlateMount_${config.id}`;
-      brtaPlateFrontMount.add(brtaPlateFront.group);
-      bodyTiltGroup.add(brtaPlateFrontMount);
-
-      brtaPlateRear = createBrta3DPlateAssembly({ width: dims.w, height: dims.h, singleLine: false, initialSpec: spec });
-      brtaPlateRearMount = new THREE.Group();
-      brtaPlateRearMount.name = `HeavyRearBRTAPlateMount_${config.id}`;
-      brtaPlateRearMount.add(brtaPlateRear.group);
-      bodyTiltGroup.add(brtaPlateRearMount);
-      syncCarPlateMounts();
-      return;
-    }
-
-    // Cars / SUVs / Microbuses: raycast strictly against clean car body (excluding aero splitters/spoilers/bullbars)
-    // and snap to factory plate pockets + bumper surface pitch!
+    // Cars / SUVs / Microbuses / Buses / Trucks: raycast strictly against clean vehicle body
+    // (excluding aero splitters/spoilers/bullbars & hidden factory plate frames) and snap flush against bumper/tailgate metal!
     let worldRootForPlates = bodyTiltGroup;
     while (worldRootForPlates.parent) worldRootForPlates = worldRootForPlates.parent;
     worldRootForPlates.updateMatrixWorld(true);
     const bodyInv = new THREE.Matrix4().copy(bodyTiltGroup.matrixWorld).invert();
     const plateRay = new THREE.Raycaster();
     const plateTargets = [];
-    const skipRayRe = /shadow|wheel|tire|rim|caliper|disc|glass|window|windshield|headlight|taillight|light|lamp|indicator|lens|rotor|steering|driver|seat|exhaust|mirror|splitter|spoiler|wing|bullbar|siren|strobe|flag/i;
+    const skipRayRe = /shadow|wheel|tire|rim|caliper|disc|rotor|glass|window|windshield|steering|driver|seat|exhaust|splitter|spoiler|bullbar|siren|strobe|flag|emblem|bus_plate/i;
     const bodyBox = new THREE.Box3();
     const tmpBox = new THREE.Box3();
     const tmpSize = new THREE.Vector3();
+    const tmpCenter = new THREE.Vector3();
 
     const lateStock = scanAndHideStockPlates(exteriorWrapper || bodyTiltGroup, bodyTiltGroup.matrixWorld, null);
     const stockFrontAnchor = preBatchStockPlates?.front || lateStock.front;
     const stockRearAnchor = preBatchStockPlates?.rear || lateStock.rear;
+
+    if (config.isGameReadyBus || config.isBus) {
+      (exteriorWrapper || bodyTiltGroup).traverse((o) => {
+        if (o.isMesh && /bus_plate/i.test(`${o.name || ''} ${o.material?.name || ''}`)) {
+          o.visible = false;
+        }
+      });
+    }
 
     const scanRoot = exteriorWrapper || bodyTiltGroup;
     scanRoot.traverse((o) => {
@@ -12620,11 +12603,14 @@ export function createDrivableCar(scene, manager, config) {
       if (o.geometry?.boundingBox && !o.geometry.boundingBox.isEmpty()) {
         tmpBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(bodyInv);
         tmpBox.getSize(tmpSize);
+        tmpBox.getCenter(tmpCenter);
 
+        // Skip small side mirrors / corner lamps away from centerline so center bumper grilles (like Honda *_MIRROR) stay included
+        if (tmpSize.x < 0.55 && Math.abs(tmpCenter.x) > 0.36) return;
         const mat = Array.isArray(o.material) ? o.material[0] : o.material;
         if (mat?.transparent && (mat.opacity ?? 1) < 0.78) return;
         plateTargets.push(o);
-        if (tmpSize.z < 9.5) bodyBox.union(tmpBox);
+        if (tmpSize.z < 13.5) bodyBox.union(tmpBox);
       }
     });
 
@@ -12639,16 +12625,16 @@ export function createDrivableCar(scene, manager, config) {
     const toWorldDir = (dx, dy, dz) => new THREE.Vector3(dx, dy, dz).transformDirection(bodyTiltGroup.matrixWorld).normalize();
 
     const probeSurfaceMount = (probeY, isFront, fallbackZ) => {
-      const startZ = isFront ? fallbackZ + 0.85 : fallbackZ - 0.85;
+      const startZ = isFront ? fallbackZ + 0.90 : fallbackZ - 0.90;
       const dirZ = isFront ? -1 : 1;
-      const minAcceptableZ = isFront ? fallbackZ - 0.42 : fallbackZ - 0.04;
-      const maxAcceptableZ = isFront ? fallbackZ + 0.04 : fallbackZ + 0.42;
+      const minAcceptableZ = isFront ? rawRearZ * 0.25 : rawRearZ - 0.18;
+      const maxAcceptableZ = isFront ? rawFrontZ + 0.18 : rawFrontZ * 0.25;
 
       const sampleRow = (yOff) => {
         const vals = [];
-        for (const dx of [-0.11, -0.05, 0, 0.05, 0.11]) {
+        for (const dx of [-0.10, -0.05, 0, 0.05, 0.10]) {
           plateRay.set(toWorldPos(dx, probeY + yOff, startZ), toWorldDir(0, 0, dirZ));
-          plateRay.far = 2.4;
+          plateRay.far = 3.6;
           const hits = plateRay.intersectObjects(plateTargets, false);
           if (hits.length > 0) {
             const hl = hits[0].point.clone().applyMatrix4(bodyInv);
@@ -12658,8 +12644,8 @@ export function createDrivableCar(scene, manager, config) {
           }
         }
         if (!vals.length) return null;
-        vals.sort((a, b) => a - b);
-        return vals[Math.floor(vals.length * 0.5)];
+        // Pick outermost surface point across plate width so curved noses/bumpers never bury the center or corners
+        return isFront ? Math.max(...vals) : Math.min(...vals);
       };
 
       const zTop = sampleRow(0.042);
@@ -12681,11 +12667,14 @@ export function createDrivableCar(scene, manager, config) {
       }
 
       const valid = [zTop, zMid, zBot].filter((v) => v !== null);
-      const baseZ = isSmoothSlope && zMid !== null
-        ? zMid
-        : (valid.length ? (isFront ? Math.max(...valid) : Math.min(...valid)) : fallbackZ);
+      const baseZ = valid.length
+        ? (isSmoothSlope && zMid !== null
+          ? (isFront ? Math.max(zMid, (zTop + zBot) * 0.5) : Math.min(zMid, (zTop + zBot) * 0.5))
+          : (isFront ? Math.max(...valid) : Math.min(...valid)))
+        : fallbackZ;
 
-      const clearance = 0.007 + Math.abs(Math.sin(pitchX)) * 0.012;
+      // Plate backing cradle extends 5mm (-0.005) behind z=0, so 5.5mm offset puts the cradle ~0.5mm flush on the body
+      const clearance = 0.0055 + Math.abs(Math.sin(pitchX)) * 0.022;
       return {
         z: baseZ + (isFront ? clearance : -clearance),
         pitchX,
@@ -12694,14 +12683,12 @@ export function createDrivableCar(scene, manager, config) {
 
     const frontProbed = probeSurfaceMount(frontY, true, rawFrontZ);
     const rearProbed = probeSurfaceMount(rearY, false, rawRearZ);
-    const useFrontStockZ = stockFrontAnchor && (ov.fY === undefined || Math.abs(ov.fY - stockFrontAnchor.y) < 0.035);
-    const useRearStockZ = stockRearAnchor && (ov.rY === undefined || Math.abs(ov.rY - stockRearAnchor.y) < 0.035);
     const frontMount = {
-      z: ov.fZ ?? (useFrontStockZ ? Math.max(stockFrontAnchor.z + 0.007, frontProbed.z) : frontProbed.z),
+      z: ov.fZ ?? frontProbed.z,
       pitchX: ov.fPitch ?? frontProbed.pitchX,
     };
     const rearMount = {
-      z: ov.rZ ?? (useRearStockZ ? Math.min(stockRearAnchor.z - 0.007, rearProbed.z) : rearProbed.z),
+      z: ov.rZ ?? rearProbed.z,
       pitchX: ov.rPitch ?? rearProbed.pitchX,
     };
 

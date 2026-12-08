@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Character GLB Downloads · Gangland Auto Bangladesh</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b14;
+      --panel: #101726;
+      --card: #151f33;
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --gold: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Inter", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, rgba(56, 189, 248, 0.12), transparent 45%), var(--bg);
+      color: var(--text);
+      padding: 28px 20px 60px;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+      margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0 0 6px; font-size: clamp(22px, 3vw, 30px); font-weight: 800; letter-spacing: -0.02em; }
+    .sub { margin: 0; color: var(--muted); font-size: 14px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 16px; font-weight: 700; font-size: 14px;
+      cursor: pointer; text-decoration: none; color: var(--text);
+      background: var(--card); transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--accent); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: transparent; }
+    .btn-green { background: linear-gradient(135deg, #16a34a, #0d9488); border-color: transparent; }
+    .btn-gold { background: linear-gradient(135deg, #d97706, #b45309); border-color: transparent; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      padding: 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--border);
+      margin-bottom: 22px;
+    }
+    .status-bar {
+      margin-left: auto; font-size: 13px; color: var(--accent); font-weight: 600;
+    }
+    .section-title {
+      font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--gold); margin: 26px 0 12px;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(295px, 1fr)); gap: 14px;
+    }
+    .card {
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+      padding: 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--border);
+    }
+    .card.is-latest { border-color: rgba(56, 189, 248, 0.45); }
+    .badge-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .badge {
+      font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16); color: var(--accent);
+    }
+    .badge.new { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+    .size-tag { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
+    .card h2 { margin: 4px 0 4px; font-size: 17px; font-weight: 700; }
+    .file-name { font-family: ui-monospace, monospace; font-size: 12px; color: #cbd5e1; word-break: break-all; }
+    .desc { font-size: 13px; color: var(--muted); line-height: 1.45; margin: 4px 0 0; }
+    .card-actions { display: flex; gap: 8px; }
+    .card-actions .btn { flex: 1; padding: 9px 12px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>📦 গেম ক্যারেক্টার GLB ডাউনলোড সেন্টার</h1>
+        <p class="sub">সর্বশেষ তৈরি করা 4K পুলিশ স্কোয়াড ও প্লেয়ার ক্যারেক্টার GLB মডেলগুলো এক ক্লিকে ডাউনলোড করুন</p>
+      </div>
+      <a class="btn" href="./index.html">← গেমে ফিরে যান</a>
+    </div>
+
+    <div class="toolbar">
+      <button type="button" class="btn btn-primary" id="dl-latest-zip-btn">🗜️ সর্বশেষ ৪টি 4K পুলিশ GLB (ZIP)</button>
+      <button type="button" class="btn btn-green" id="dl-all-police-btn">⬇️ ৫টি পুলিশ GLB আলাদা ডাউনলোড</button>
+      <button type="button" class="btn btn-gold" id="dl-all-chars-btn">📦 সব ৭টি ক্যারেক্টার GLB (ZIP)</button>
+      <span class="status-bar" id="dl-status">প্রস্তুত</span>
+    </div>
+
+    <div class="section-title">সর্বশেষ তৈরি 4K পুলিশ স্কোয়াড GLB (৩৬ অ্যানিমেশন + 4K টেক্সচার)</div>
+    <div class="grid" id="police-grid"></div>
+
+    <div class="section-title">মূল প্লেয়ার হিরো ক্যারেক্টার GLB</div>
+    <div class="grid" id="hero-grid"></div>
+  </div>
+
+  <script>
+    const CHARACTER_GLBS = [
+      {
+        group: 'police',
+        latest: true,
+        badge: 'LATEST #5 · CADET',
+        title: 'BD Police Patrol Cadet',
+        file: 'player-police-cadet.glb',
+        sizeLabel: '9.13 MB',
+        desc: 'ট্যান ইউনিফর্ম, নেভি বেরেট, রিস্টওয়াচ ও কার্গো প্যান্ট · 4K BaseColor + 36 Animations',
+      },
+      {
+        group: 'police',
+        latest: true,
+        badge: '4K VORONOI #4 · SERGEANT',
+        title: 'BD Police Sergeant',
+        file: 'player-police-sergeant.glb',
+        sizeLabel: '8.75 MB',
+        desc: '৪কে Voronoi সিম-ফ্রি টেক্সচার আপগ্রেড, KMP চেকপোস্ট সার্জেন্ট + 36 Animations',
+      },
+      {
+        group: 'police',
+        latest: true,
+        badge: '4K VORONOI #3 · INSPECTOR',
+        title: 'BD Police Sub-Inspector',
+        file: 'player-police-inspector.glb',
+        sizeLabel: '10.84 MB',
+        desc: '৪কে Voronoi সিম-ফ্রি টেক্সচার আপগ্রেড, রাডার ও ANPR ইন্সপেক্টর + 36 Animations',
+      },
+      {
+        group: 'police',
+        latest: true,
+        badge: '4K VORONOI #2 · PARTNER',
+        title: 'BD Police Partner Officer',
+        file: 'player-police-partner.glb',
+        sizeLabel: '10.46 MB',
+        desc: '৪কে Voronoi সিম-ফ্রি টেক্সচার আপগ্রেড, রেডিও পেরিমিটার গার্ড + 36 Animations',
+      },
+      {
+        group: 'police',
+        latest: false,
+        badge: '4K #1 · LEAD OFFICER',
+        title: 'BD Police Lead Officer',
+        file: 'player-police-officer.glb',
+        sizeLabel: '7.60 MB',
+        desc: 'লিড চেকপোস্ট অফিসার · 4K BaseColor + 36 Animations',
+      },
+      {
+        group: 'hero',
+        latest: false,
+        badge: 'HERO · BLUE PANJABI',
+        title: 'Huzzatullah (Blue Panjabi)',
+        file: 'player-kurta-blue.glb',
+        sizeLabel: '6.80 MB',
+        desc: 'খুলনা সিটি স্টোরি হিরো (নীল পাঞ্জাবি) · 36 Animations',
+      },
+      {
+        group: 'hero',
+        latest: false,
+        badge: 'HERO · CLASSIC',
+        title: 'Sabit (Cream Panjabi)',
+        file: 'player-bangladeshi.glb',
+        sizeLabel: '5.20 MB',
+        desc: 'ক্লাসিক খুলনা স্টোরি হিরো · 36 Animations',
+      },
+    ];
+
+    const statusEl = document.getElementById('dl-status');
+    const policeGrid = document.getElementById('police-grid');
+    const heroGrid = document.getElementById('hero-grid');
+
+    function renderCards() {
+      for (const item of CHARACTER_GLBS) {
+        const url = `./assets/${item.file}`;
+        const card = document.createElement('div');
+        card.className = `card${item.latest ? ' is-latest' : ''}`;
+        card.innerHTML = `
+          <div>
+            <div class="badge-row">
+              <span class="badge${item.latest ? ' new' : ''}">${item.badge}</span>
+              <span class="size-tag">${item.sizeLabel}</span>
+            </div>
+            <h2>${item.title}</h2>
+            <div class="file-name">${item.file}</div>
+            <p class="desc">${item.desc}</p>
+          </div>
+          <div class="card-actions">
+            <a class="btn btn-primary" href="${url}" download="${item.file}">⬇ ডাউনলোড (.glb)</a>
+          </div>
+        `;
+        (item.group === 'police' ? policeGrid : heroGrid).appendChild(card);
+      }
+    }
+
+    function triggerDownloadBlob(blob, filename) {
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+    }
+
+    // Minimal zero-dependency Store-ZIP builder (CRC32 + local headers + central directory)
+    const crcTable = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+    function crc32(bytes) {
+      let c = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    }
+    function buildStoreZip(entries) {
+      const enc = new TextEncoder();
+      const parts = [];
+      const central = [];
+      let offset = 0;
+      for (const { name, data } of entries) {
+        const nameBytes = enc.encode(name);
+        const crc = crc32(data);
+        const size = data.length;
+        const lfh = new ArrayBuffer(30 + nameBytes.length);
+        const lv = new DataView(lfh);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(8, 0, true); // store
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, size, true);
+        lv.setUint32(22, size, true);
+        lv.setUint16(26, nameBytes.length, true);
+        new Uint8Array(lfh, 30).set(nameBytes);
+        parts.push(new Uint8Array(lfh), data);
+
+        const cdh = new ArrayBuffer(46 + nameBytes.length);
+        const cv = new DataView(cdh);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, size, true);
+        cv.setUint32(24, size, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        new Uint8Array(cdh, 46).set(nameBytes);
+        central.push(new Uint8Array(cdh));
+        offset += lfh.byteLength + size;
+      }
+      let cdSize = 0;
+      for (const c of central) cdSize += c.length;
+      const eocd = new ArrayBuffer(22);
+      const ev = new DataView(eocd);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, cdSize, true);
+      ev.setUint32(16, offset, true);
+      return new Blob([...parts, ...central, new Uint8Array(eocd)], { type: 'application/zip' });
+    }
+
+    async function downloadZipFor(items, zipName) {
+      const btns = document.querySelectorAll('.toolbar button');
+      btns.forEach((b) => { b.disabled = true; });
+      try {
+        const entries = [];
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          statusEl.textContent = `ডাউনলোড হচ্ছে (${i + 1}/${items.length}): ${it.file}...`;
+          const res = await fetch(`./assets/${it.file}`);
+          if (!res.ok) throw new Error(`HTTP ${res.status} (${it.file})`);
+          const buf = new Uint8Array(await res.arrayBuffer());
+          entries.push({ name: it.file, data: buf });
+        }
+        statusEl.textContent = `ZIP তৈরি হচ্ছে (${entries.length}টি ফাইল)...`;
+        const zipBlob = buildStoreZip(entries);
+        triggerDownloadBlob(zipBlob, zipName);
+        statusEl.textContent = `✅ সম্পন্ন: ${zipName}`;
+      } catch (err) {
+        statusEl.textContent = `❌ ত্রুটি: ${err.message}`;
+      } finally {
+        btns.forEach((b) => { b.disabled = false; });
+      }
+    }
+
+    document.getElementById('dl-latest-zip-btn').addEventListener('click', () => {
+      downloadZipFor(CHARACTER_GLBS.filter((x) => x.latest), 'bd-police-4k-latest-glbs.zip');
+    });
+
+    document.getElementById('dl-all-chars-btn').addEventListener('click', () => {
+      downloadZipFor(CHARACTER_GLBS, 'khulna-all-character-glbs.zip');
+    });
+
+    document.getElementById('dl-all-police-btn').addEventListener('click', async () => {
+      const policeItems = CHARACTER_GLBS.filter((x) => x.group === 'police');
+      for (let i = 0; i < policeItems.length; i++) {
+        statusEl.textContent = `ডাউনলোড শুরু (${i + 1}/${policeItems.length}): ${policeItems[i].file}`;
+        const a = document.createElement('a');
+        a.href = `./assets/${policeItems[i].file}`;
+        a.download = policeItems[i].file;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        await new Promise((r) => setTimeout(r, 450));
+      }
+      statusEl.textContent = '✅ সব ৫টি পুলিশ GLB ডাউনলোড শুরু হয়েছে!';
+    });
+
+    renderCards();
+  </script>
+</body>
+</html>
