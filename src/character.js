@@ -857,6 +857,22 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       if (srcMat.normalMap) {
         srcMat.normalMap.anisotropy = 16;
         srcMat.normalMap.needsUpdate = true;
+        // Compute true per-vertex MikkTSpace tangents so screen-space dFdx(vUv) NEVER creates crack lines along UV island seams!
+        if (
+          obj.geometry
+          && !obj.geometry.attributes.tangent
+          && obj.geometry.index
+          && obj.geometry.attributes.position
+          && obj.geometry.attributes.normal
+          && obj.geometry.attributes.uv
+        ) {
+          try {
+            obj.geometry.computeTangents();
+            if (obj.geometry.attributes.tangent) {
+              srcMat.vertexTangents = true;
+            }
+          } catch {}
+        }
       }
       if (srcMat.roughnessMap) {
         srcMat.roughnessMap.anisotropy = 16;

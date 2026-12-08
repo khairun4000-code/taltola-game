@@ -3198,13 +3198,13 @@ function applyQuality(nextQuality) {
     low: Math.min(dpr, 1.0),
     medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.04)),
     high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.06)),
-    // Locked 60+ FPS on RTX laptops: native crisp resolution (1.0..1.15x) + 2x MSAA + 3072 Shadow Map + 16x Anisotropy!
+    // Locked 60+ FPS on RTX laptops: native crisp resolution (1.0..1.10x) + 2x MSAA + 2560 C1 B-Spline Shadows + 16x Anisotropy!
     ultra: softwareRendererDetected
       ? Math.max(1.0, Math.min(dpr, 1.0))
-      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.15)),
+      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.10)),
   };
   const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
-  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? (isDedicatedHardwareGpu ? 3072 : 2560) : 2048;
+  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 2560 : 2048;
   const shadowSizes = { low: 1024, medium: 1536, high: 2048, ultra: ultraShadowRes };
   const useShadows = shadowsOverride === 'on'
     ? true
