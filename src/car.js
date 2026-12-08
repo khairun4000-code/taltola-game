@@ -12073,8 +12073,8 @@ export function createDrivableCar(scene, manager, config) {
     // Crisp Speed-Sensitive Automotive Steering + Natural Self-Centering
     const absSpd = Math.abs(state.speed);
     const maxSteer = (isCarFourWheel && !isAIDriven)
-      ? THREE.MathUtils.lerp(0.56, 0.16, Math.min(1, absSpd / 42))
-      : THREE.MathUtils.lerp(0.56, 0.19, Math.min(1, absSpd / 32));
+      ? THREE.MathUtils.lerp(0.58, 0.38, Math.min(1, absSpd / 46))
+      : THREE.MathUtils.lerp(0.56, 0.26, Math.min(1, absSpd / 36));
     const isCounterSteer = isCarFourWheel && !isAIDriven && steerInput !== 0 && Math.abs(state.lateralVel) > 1.2 && Math.sign(steerInput) === Math.sign(state.lateralVel);
     const carTurnResp = isSportCar ? 10.5 : (isHeavyTallCar ? 7.2 : 8.8);
     const carReturnResp = 8.5 + Math.min(8.0, absSpd * 0.35);
@@ -12122,7 +12122,7 @@ export function createDrivableCar(scene, manager, config) {
       ? 2.35
       : ((isCarFourWheel && !isAIDriven) ? (isHeavyTallCar ? 3.10 : 2.65) : 2.60);
     const speedYawAtten = (isCarFourWheel && !isAIDriven)
-      ? (1.0 / (1.0 + absSpd * 0.030 + absSpd * absSpd * 0.0032))
+      ? (1.0 / (1.0 + absSpd * 0.048 + absSpd * absSpd * 0.0044))
       : (1.0 / (1.0 + absSpd * 0.024));
     const turnRate = state.steerAngle
       * (state.speed / wheelbaseScale)
