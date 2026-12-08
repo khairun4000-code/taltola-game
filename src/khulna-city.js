@@ -824,6 +824,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
   const grassGeos = [];
   const pitchGeos = [];
   for (const gr of worldData.greens) {
+    if (gr.n === 'Zilla school play ground') continue;
     const gs = buildFlatPolygonShape(gr.p);
     if (!gs) continue;
     const gGeo = new THREE.ShapeGeometry(gs).toNonIndexed();
@@ -961,6 +962,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     else if (x < -740 && z < -930) district = 'KHULNA NEW MARKET · JESSORE RD';
     else if (x < -720 && z < -620) district = 'SHIB BARI MORE · KDA AVE';
     else if (x < -680 && z < -420) district = 'CITY HOSPITAL · KDA AVENUE';
+    else if (x >= 316 && x <= 526 && z >= -685 && z <= -520) district = 'KHULNA ZILLA SCHOOL · K.D. GHOS RD';
     else if (z < -420) district = x < -200 ? 'HADIS PARK · JESSORE RD' : 'CIRCUIT HOUSE & BORO MAATH';
     else if (x < -210) district = z < -210 ? 'ROYAL MORE · TALTOLA LN' : 'PTI MORE · BABU KHAN RD';
     else if (x > 90 && z > 20 && z < 450) district = 'ALIA MADRASAH · KABORKHANA';
