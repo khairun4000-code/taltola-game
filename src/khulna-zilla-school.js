@@ -50,7 +50,7 @@ const QUALITY_VIS_DIST = {
 };
 
 const SHADOW_CAST_DIST_SQ = 76 * 76;
-const GATE_OPEN_ANGLE = 1.2915; // 74 degrees swung cleanly inward into campus driveway
+const GATE_OPEN_ANGLE = 1.326; // 76 degrees swung cleanly inward inside campus without touching stone pillars!
 
 // Exact shared city 3D tree, shrub & Durba grass assets (cached citywide!)
 const TRIPO_BAKUL_URL = './assets/satrasta_bakul_tree.glb';
@@ -417,12 +417,29 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
       addLocalSeat(wx, cz, 0.74, 0.43, -Math.PI * 0.5, 'Lal Bhaban (1885) Historic Classroom Bench');
     }
   }
-  // 5 Playground Courtyard Benches facing South onto the field
+  // 5 Playground Courtyard Benches sitting cleanly on y=0.088m concrete walkway
   for (const bx of [-34.0, -18.0, -2.0, 20.0, 36.0]) {
-    addLocalSeat(bx, -15.6, 0.056, 0.44, 0.0, 'Khulna Zilla School Playground Bench');
+    addLocalSeat(bx, -15.6, 0.088, 0.44, 0.0, 'Khulna Zilla School Playground Bench');
   }
+  // NW & SW 3-Story Academic Building Ground-Floor Enterable Classrooms (`floorY = 0.62m`)
+  for (const [cxA, czA, labelPrefix] of [
+    [-73.5, -31.5, 'NW Academic Building'],
+    [-72.0, 39.0, 'SW Academic Building (Basketball Side)'],
+  ]) {
+    const cX = cxA - 1.3;
+    addLocalSeat(cX, czA - 5.95, 0.76, 0.44, 0.0, `${labelPrefix} Teacher Chair`);
+    for (let row = 0; row < 3; row++) {
+      const rz = czA - 2.6 + row * 2.4;
+      addLocalSeat(cX - 1.75, rz + 0.24, 0.62, 0.44, Math.PI, `${labelPrefix} Student Bench`);
+      addLocalSeat(cX + 1.75, rz + 0.24, 0.62, 0.44, Math.PI, `${labelPrefix} Student Bench`);
+    }
+  }
+  // Campus Mosque Prayer Hall Saf Carpet Mats (`floorY = 0.60m`) facing West Qibla Mihrab
+  addLocalSeat(-57.6, 53.6, 0.60, 0.22, -Math.PI * 0.5, 'Campus Mosque Prayer Mat (জায়নামাজ)');
+  addLocalSeat(-54.2, 53.6, 0.60, 0.22, -Math.PI * 0.5, 'Campus Mosque Prayer Mat (জায়নামাজ)');
+
   // Sculpted 3D Circular Red-Brick Tree Planter ("গোল বেদি") inside Main Gate
-  addLocalSeat(72.5, 3.48, 0.056, 0.56, Math.PI, 'Circular Red-Brick Tree Planter (গোল বেদি)');
+  addLocalSeat(72.5, 3.48, 0.088, 0.56, Math.PI, 'Circular Red-Brick Tree Planter (গোল বেদি)');
 
   const gateWorldPos = { x: AX + 86.4, z: AZ + 2.0 };
 
@@ -533,6 +550,11 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
               mat.polygonOffsetFactor = -1;
               mat.polygonOffsetUnits = -2;
               mat.envMapIntensity = 0.0;
+            } else if (mName === 'clear_colonial_glass') {
+              mat.transparent = true;
+              mat.opacity = 0.32;
+              mat.depthWrite = false;
+              mat.envMapIntensity = 0.90;
             } else if (mName === 'durba_lawn') {
               mat.envMapIntensity = 0.28;
               applyRealisticTerrainShader(mat, { mode: 'grass', bumpAmp: 0.28, macroStrength: 0.24, cacheTag: 'kzs_durba_grass' });
@@ -611,6 +633,38 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
         applyEmissiveNightFactor();
         state.loaded = true;
         state.loading = false;
+
+        // Place 5 Authentic Static Non-Drivable Bangla Atlas Roadster Bicycles Parked on Kickstands under Shed (cx=62.0, cz=-10.5)!
+        loader.load('./assets/atlas_roadster_bicycle.glb', (bGltf) => {
+          const tpl = bGltf.scene;
+          tpl.updateMatrixWorld(true);
+          const rawBox = new THREE.Box3().setFromObject(tpl);
+          const rawSz = new THREE.Vector3();
+          rawBox.getSize(rawSz);
+          const normScale = 1.82 / Math.max(0.001, rawSz.x, rawSz.y, rawSz.z);
+          const bikeGroup = new THREE.Group();
+          bikeGroup.name = 'ZillaSchool_StaticParkedBicycles';
+
+          for (let i = 0; i < 5; i++) {
+            const bike = tpl.clone(true);
+            bike.scale.setScalar(normScale);
+            bike.rotation.set(0.06, Math.PI * 0.5 + ((i % 3) - 1) * 0.06, 0);
+            bike.updateMatrixWorld(true);
+            const bb = new THREE.Box3().setFromObject(bike);
+            const ctr = new THREE.Vector3();
+            bb.getCenter(ctr);
+            const bzLocal = -10.5 - 3.6 + i * 1.8;
+            bike.position.set(62.0 - ctr.x, 0.088 - bb.min.y, bzLocal - ctr.z);
+            bike.traverse((c) => {
+              if (c.isMesh) {
+                c.castShadow = false;
+                c.receiveShadow = true;
+              }
+            });
+            bikeGroup.add(bike);
+          }
+          root.add(bikeGroup);
+        });
 
         // Pre-warm all PBR textures into GPU VRAM across micro rAF slices (0 ms warp stutter!)
         if (renderer && typeof renderer.initTexture === 'function') {
@@ -767,7 +821,12 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
     const lx = pos.x - AX;
     const lz = pos.z - AZ;
     const footY = pos.y - 1.68;
-    return lx >= -26.8 && lx <= 6.8 && lz >= -48.1 && lz <= -34.7 && footY < 5.9;
+    // Lal Bhaban (1885), NW & SW 3F Academic Classrooms, and Campus Jame Mosque Prayer Hall
+    if (lx >= -26.8 && lx <= 6.8 && lz >= -48.1 && lz <= -34.7 && footY < 5.9) return true;
+    if (lx >= -78.8 && lx <= -70.6 && lz >= -39.5 && lz <= -23.5 && footY < 4.2) return true;
+    if (lx >= -77.3 && lx <= -69.1 && lz >= 31.0 && lz <= 47.0 && footY < 4.2) return true;
+    if (lx >= -61.5 && lx <= -49.7 && lz >= 49.8 && lz <= 57.3 && footY < 5.2) return true;
+    return false;
   }
 
   function getZoneName(wx, wz, _footY = 0) {
@@ -778,6 +837,13 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
     if (lx >= -27.2 && lx <= 7.2 && lz >= -49.0 && lz <= -34.2) {
       return 'KHULNA ZILLA SCHOOL · HISTORIC LAL BHABAN (ESTD. 1885)';
     }
+    if (lx >= -62.2 && lx <= -49.0 && lz >= 46.5 && lz <= 57.8) {
+      return 'KHULNA ZILLA SCHOOL · CAMPUS JAME MOSQUE (মসজিদ)';
+    }
+    if ((lx >= -79.2 && lx <= -68.2 && lz >= -53.2 && lz <= -9.8)
+      || (lx >= -77.8 && lx <= -66.6 && lz >= 18.8 && lz <= 59.2)) {
+      return 'KHULNA ZILLA SCHOOL · 3-STORY ACADEMIC BUILDING';
+    }
     if (lx >= 82.0 && lx <= 93.5 && Math.abs(lz - 2.0) <= 6.5) {
       return 'KHULNA ZILLA SCHOOL · MAIN GATE (K.D. GHOS RD)';
     }
@@ -787,7 +853,7 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
     if (Math.abs(lx - 12.0) <= 6.0 && Math.abs(lz - (-24.5)) <= 4.5) {
       return 'KHULNA ZILLA SCHOOL · SHAHEED MINAR';
     }
-    if (lx >= -46.0 && lx <= 56.0 && lz >= -14.0 && lz <= 52.0) {
+    if (lx >= -46.0 && lx <= 56.0 && lz >= -11.0 && lz <= 51.0) {
       return 'KHULNA ZILLA SCHOOL · CENTRAL PLAYGROUND (খেলার মাঠ)';
     }
     if (lz < -50.0 && lx >= -96.0 && lx <= 92.0) {
@@ -817,15 +883,15 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
       if (y <= footY + maxStep && y > bestY) bestY = y;
     };
 
-    // 1) Main Gate & Second NE Gate smooth sloped paver entrance aprons from Road[43] asphalt (0m -> 0.056m)
-    if (lx >= 85.4 && lx <= 90.5 && Math.abs(lz - 2.0) <= 3.9) {
-      const t = THREE.MathUtils.clamp((90.5 - lx) / 4.9, 0, 1);
-      tryY(t * 0.056);
+    // 1) Main Gate & Second NE Gate cut-curb apron strictly inside sidewalk edge (lx <= 88.45 / 90.70, ZERO overlap onto asphalt!)
+    if (lx >= 85.3 && lx <= 88.45 && Math.abs(lz - 2.0) <= 3.8) {
+      const t = THREE.MathUtils.clamp((88.45 - lx) / 3.1, 0, 1);
+      tryY(0.025 + t * 0.063);
       return bestY;
     }
-    if (lx >= 87.8 && lx <= 92.6 && Math.abs(lz - (-31.0)) <= 2.7) {
-      const t = THREE.MathUtils.clamp((92.6 - lx) / 4.6, 0, 1);
-      tryY(t * 0.056);
+    if (lx >= 87.5 && lx <= 90.70 && Math.abs(lz - (-31.0)) <= 2.6) {
+      const t = THREE.MathUtils.clamp((90.70 - lx) / 3.1, 0, 1);
+      tryY(0.025 + t * 0.063);
       return bestY;
     }
 
@@ -857,7 +923,25 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
     const northWallZ = -63.6 + THREE.MathUtils.clamp((lx + 87.3) / 172.0, 0, 1) * 14.8;
     const eastWallX = 89.2 - THREE.MathUtils.clamp((lz + 43.0) / 104.5, 0, 1) * 8.8;
     if (lx >= -86.8 && lx <= eastWallX && lz >= northWallZ && lz <= southRoadZ - 6.0) {
-      tryY(0.058);
+      tryY(0.045);
+
+      // Central Playground Field (top = 0.058m)
+      if (lx >= -46.0 && lx <= 56.0 && lz >= -10.8 && lz <= 50.8) {
+        tryY(0.058);
+      }
+
+      // Broom-Concrete Campus Driveways & Courtyards (top = 0.088m!)
+      if (
+        (lx >= 62.0 && lx <= 86.0 && lz >= -7.0 && lz <= 11.0)
+        || (lx >= -62.0 && lx <= 72.0 && lz >= -19.1 && lz <= -11.9)
+        || (lx >= 59.4 && lx <= 65.6 && lz >= -13.0 && lz <= 25.0)
+        || (lx >= -32.0 && lx <= 12.0 && lz >= -35.2 && lz <= -20.8)
+        || (lx >= -67.7 && lx <= -61.9 && lz >= -45.0 && lz <= 53.0)
+        || (lx >= -62.6 && lx <= -48.6 && lz >= 42.4 && lz <= 48.0)
+        || (lx >= 63.7 && lx <= 88.7 && lz >= -33.7 && lz <= -28.3)
+      ) {
+        tryY(0.088);
+      }
 
       // Basketball Ground slab
       if (lx >= -80.1 && lx <= -62.9 && lz >= -11.1 && lz <= 18.1) {
@@ -871,14 +955,13 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
       if (sdx <= 3.40 && sdz <= 2.10) tryY(0.44);
       if (sdx <= 2.95 && sdz <= 1.75) tryY(0.68);
 
-      // Wide Effortless Walkable 5-Step Portico Ramp & 1885 Lal Bhaban Terrazzo Hall (floorY = 0.74m!)
+      // Wide Effortless Walkable 5-Step Portico Ramp & 1885 Lal Bhaban Terrazzo Hall (floorY = 0.742m!)
       if (lx >= -12.65 && lx <= -7.35 && lz >= -35.20 && lz <= -31.90) {
         const t = THREE.MathUtils.clamp((-32.05 - lz) / 2.75, 0, 1);
-        tryY(0.056 + t * (0.742 - 0.056));
+        tryY(0.088 + t * (0.742 - 0.088));
       }
       if (lx >= -26.75 && lx <= 6.75 && lz >= -48.05 && lz <= -34.72) {
         tryY(0.742);
-        // Teacher's Dais inside East Classroom
         if (lx >= 3.8 && lx <= 6.4 && lz >= -43.7 && lz <= -39.3) {
           tryY(0.922);
         }
@@ -888,20 +971,42 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
         tryY(0.652);
       }
 
-      // Walkable NW & SW 3-Story Academic Building Ground-Floor Steps & Verandas (0.612m)
-      if (lx >= -68.25 && lx <= -66.8 && Math.abs(lz - (-31.5)) <= 2.4) {
-        const t = THREE.MathUtils.clamp((-66.8 - lx) / 1.4, 0, 1);
-        tryY(0.056 + t * 0.556);
+      // Walkable NW 3-Story Academic Building Steps, Open Veranda & Enterable Ground Classroom (floorY = 0.622m!)
+      if (lx >= -68.15 && lx <= -66.75 && Math.abs(lz - (-31.5)) <= 2.6) {
+        const t = THREE.MathUtils.clamp((-66.75 - lx) / 1.4, 0, 1);
+        tryY(0.088 + t * (0.622 - 0.088));
       }
-      if (lx >= -70.55 && lx <= -68.15 && lz >= -53.0 && lz <= -10.0) {
-        tryY(0.612);
+      if (lx >= -70.75 && lx <= -68.05 && lz >= -53.0 && lz <= -10.0) {
+        tryY(0.622);
       }
-      if (lx >= -66.75 && lx <= -65.3 && Math.abs(lz - 39.0) <= 2.4) {
-        const t = THREE.MathUtils.clamp((-65.3 - lx) / 1.4, 0, 1);
-        tryY(0.056 + t * 0.556);
+      if (lx >= -78.9 && lx <= -70.6 && lz >= -39.4 && lz <= -23.6) {
+        tryY(0.622);
+        if (lx >= -76.0 && lx <= -73.6 && lz >= -38.5 && lz <= -36.7) tryY(0.762);
       }
-      if (lx >= -69.05 && lx <= -66.65 && lz >= 19.0 && lz <= 59.0) {
-        tryY(0.612);
+
+      // Walkable SW 3-Story Academic Building (Basketball Side) Steps, Open Veranda & Enterable Ground Classroom!
+      if (lx >= -66.65 && lx <= -65.25 && Math.abs(lz - 39.0) <= 2.6) {
+        const t = THREE.MathUtils.clamp((-65.25 - lx) / 1.4, 0, 1);
+        tryY(0.088 + t * (0.622 - 0.088));
+      }
+      if (lx >= -69.25 && lx <= -66.55 && lz >= 19.0 && lz <= 59.0) {
+        tryY(0.622);
+      }
+      if (lx >= -77.4 && lx <= -69.1 && lz >= 31.1 && lz <= 46.9) {
+        tryY(0.622);
+        if (lx >= -74.5 && lx <= -72.1 && lz >= 32.0 && lz <= 33.8) tryY(0.762);
+      }
+
+      // Enterable Campus Jame Mosque Steps (`z = 46.55..47.85`), Portico & Prayer Hall Carpet (`floorY = 0.60m!`)
+      if (Math.abs(lx - (-55.6)) <= 2.15 && lz >= 46.4 && lz <= 47.9) {
+        const t = THREE.MathUtils.clamp((lz - 46.4) / 1.4, 0, 1);
+        tryY(0.088 + t * (0.58 - 0.088));
+      }
+      if (lx >= -62.0 && lx <= -49.2 && lz >= 47.2 && lz <= 50.0) {
+        tryY(0.582);
+      }
+      if (lx >= -61.5 && lx <= -49.7 && lz >= 49.8 && lz <= 57.3) {
+        tryY(0.602);
       }
     }
 
@@ -934,7 +1039,7 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
       blockSeg(88.8, -33.7, 88.4, -28.3, 0.20); // Closed Second NE Gate bars
       blockSeg(88.4, -28.3, 86.7, -2.0, 0.20);
       if (!state.gateOpen) {
-        blockSeg(86.4, -1.35, 86.4, 5.35, 0.18);
+        blockSeg(85.68, -1.20, 85.68, 5.20, 0.18);
       }
       blockSeg(86.1, 6.0, 83.2, 40.0, 0.20);
       blockSeg(83.2, 40.0, 80.4, 61.5, 0.20);
@@ -998,27 +1103,42 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
       blockBox(-51.0, -27.0, -48.3, -39.3);
     }
 
-    // 3) NW & SW 3-Story Modern Academic Blocks
+    // 3) NW & SW 3-Story Modern Academic Blocks (Open Verandas + Enterable Ground Classrooms!)
     if (footY < 12.0) {
       if (isVehicle) {
         blockBox(-79.0, -68.0, -53.2, -9.8);
         blockBox(-77.5, -66.5, 18.8, 59.2);
       } else {
-        blockBox(-78.9, -70.55, -53.1, -9.9);
-        blockBox(-70.6, -68.1, -53.1, -52.75);
-        blockBox(-70.6, -68.1, -10.25, -9.9);
-        blockBox(-68.5, -68.1, -53.0, -34.5);
-        blockBox(-68.5, -68.1, -28.5, -10.0);
+        // NW 3F Block (`cx=-73.5, cz=-31.5, coreX=-74.8`): Closed N/S wings + Enterable 16m Hall via doorway `cz ± 1.08`
+        blockBox(-78.9, -70.55, -53.1, -39.5);
+        blockBox(-78.9, -70.55, -23.5, -9.9);
+        blockBox(-79.0, -78.55, -39.6, -23.4);
+        blockBox(-78.9, -70.6, -39.6, -39.2);
+        blockBox(-78.9, -70.6, -23.8, -23.4);
+        blockBox(-70.9, -70.55, -39.5, -32.62);
+        blockBox(-70.9, -70.55, -30.38, -23.5);
+        // Low front veranda dwarf rail (open central 5.6m stair gap!)
+        if (footY < 0.95) {
+          blockBox(-68.4, -68.1, -53.0, -34.3);
+          blockBox(-68.4, -68.1, -28.7, -10.0);
+        }
 
-        blockBox(-77.4, -69.05, 18.9, 59.1);
-        blockBox(-69.1, -66.6, 18.9, 19.25);
-        blockBox(-69.1, -66.6, 58.75, 59.1);
-        blockBox(-67.0, -66.6, 19.0, 36.0);
-        blockBox(-67.0, -66.6, 42.0, 59.0);
+        // SW 3F Block (`cx=-72.0, cz=39.0, coreX=-73.3`, beside Basketball Court!): Closed N/S wings + Enterable 16m Hall!
+        blockBox(-77.4, -69.05, 18.9, 31.0);
+        blockBox(-77.4, -69.05, 47.0, 59.1);
+        blockBox(-77.5, -77.05, 30.9, 47.1);
+        blockBox(-77.4, -69.1, 30.9, 31.3);
+        blockBox(-77.4, -69.1, 46.7, 47.1);
+        blockBox(-69.4, -69.05, 31.0, 37.88);
+        blockBox(-69.4, -69.05, 40.12, 47.0);
+        if (footY < 0.95) {
+          blockBox(-66.9, -66.6, 19.0, 36.2);
+          blockBox(-66.9, -66.6, 41.8, 59.0);
+        }
       }
     }
 
-    // 4) NE Administration Building Complex (3 wings), East 2F Wing, Campus Mosque & Opposite East Buildings
+    // 4) NE Administration Building Complex (3 wings), East 2F Wing, Enterable Campus Mosque & Opposite East Buildings
     if (footY < 11.8) {
       blockBox(15.8, 52.2, -42.3, -30.7);
       blockBox(52.2, 65.8, -48.7, -18.3);
@@ -1026,7 +1146,18 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
     }
     if (footY < 8.2) {
       blockBox(64.7, 74.3, 15.8, 46.2);   // East 2F Wing
-      blockBox(-61.9, -49.3, 47.6, 57.4); // Campus Mosque
+      if (isVehicle) {
+        blockBox(-62.2, -49.0, 47.2, 57.8);
+      } else {
+        // Enterable Campus Mosque (`mx=-55.6, mz=52.5, hallZ=53.6`): South, West Qibla, East walls & North wall open at doorway!
+        blockBox(-61.8, -49.4, 57.15, 57.55);
+        blockBox(-61.85, -61.30, 49.6, 57.5);
+        blockBox(-49.85, -49.40, 49.6, 57.5);
+        blockBox(-61.8, -56.92, 49.65, 50.05);
+        blockBox(-54.28, -49.4, 49.65, 50.05);
+        // Outdoor East Wuzu station
+        if (footY < 1.0) blockBox(-49.2, -47.6, 50.2, 54.8);
+      }
     }
     blockBox(104.8, 119.2, -23.2, 3.2);
     blockBox(100.3, 115.7, 36.8, 55.2);
