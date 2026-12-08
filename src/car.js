@@ -4526,10 +4526,10 @@ export function createDrivableCar(scene, manager, config) {
     const wheelCenter = new THREE.Object3D();
     wheelSpin.add(wheelCenter);
     const gripL = new THREE.Object3D();
-    gripL.position.set(0.157, 0.068, -0.014);
+    gripL.position.set(0.162, 0.047, -0.015);
     wheelSpin.add(gripL);
     const gripR = new THREE.Object3D();
-    gripR.position.set(-0.157, 0.068, -0.014);
+    gripR.position.set(-0.162, 0.047, -0.015);
     wheelSpin.add(gripR);
 
     // CNG Back Passenger Seat Anchors (professionally seated on rear bench with shoes flat on floorboard!)
@@ -4660,7 +4660,7 @@ export function createDrivableCar(scene, manager, config) {
       const planeUpW = bodyUpW.clone().addScaledVector(colAxisW, -bodyUpW.dot(colAxisW)).normalize();
 
       const wC = wheelNode.localToWorld(new THREE.Vector3(cx, cy, cz));
-      const gripAngle = baseCfgId === 'audi_r15_tdi' ? 0.02 : 0.40; // ~10:00 / 2:00 ergonomic grip clear of wheel spokes
+      const gripAngle = baseCfgId === 'audi_r15_tdi' ? 0.02 : 0.28; // ~9:45 / 2:15 thumb-rest grip just above wheel spokes
       const cosA = Math.cos(gripAngle);
       const sinA = Math.sin(gripAngle);
       const wL = wC.clone().addScaledVector(planeLeftW, radius * cosA).addScaledVector(planeUpW, radius * sinA);
