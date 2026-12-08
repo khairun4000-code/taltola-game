@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
 import { createTripoFoliageBatcher } from './tripo-median-foliage.js';
 import { applyRealisticTerrainShader, applyRainWetSurfaceShader } from './aaa-shaders.js';
@@ -64,6 +65,11 @@ const KHULNA_COCONUT_URL = './assets/commerce_college/khulna_coconut_palm.glb';
 const KHULNA_FOXTAIL_URL = './assets/commerce_college/pioneer_foxtail_palm.glb';
 const KHULNA_BOUGAINVILLEA_URL = './assets/commerce_college/khulna_bougainvillea_shrub.glb';
 const KHULNA_POT_PLANT_URL = './assets/commerce_college/khulna_terracotta_pot_plant.glb';
+const KHULNA_CAMPUS_BENCH_URL = './assets/commerce_college/khulna_campus_bench.glb';
+const KHULNA_KCC_DUSTBIN_URL = './assets/commerce_college/khulna_kcc_dustbin.glb';
+const KHULNA_PLASTIC_STOOL_URL = './assets/commerce_college/khulna_plastic_stool.glb';
+const KHULNA_WATER_BUCKET_URL = './assets/commerce_college/khulna_water_bucket.glb';
+const KHULNA_TRAFFIC_CONE_URL = './assets/commerce_college/khulna_traffic_cone.glb';
 const ALIA_GRASS_CLUMPS_URL = './assets/alia_grass_clumps.glb';
 const DURBA_GRASS_3D_URL = './assets/durba_grass_3d.glb';
 
@@ -300,7 +306,20 @@ function populateRealisticCampusFoliage(botanicalFoliage, tripoFoliage) {
     }
   });
 
-  // 5) EAST MAIN GATE FRONTAGE, SOUTH WALL (UPPER JESSORE RD) & WEST PERIMETER TREELINE
+  // 5) EAST MAIN GATE FRONTAGE, LEANING RAIN TREES, CASCADING BOUGAINVILLEA & CAMPUS PROPS!
+  // Overhanging Khulna Leaning Rain Trees arching over the Main Gate wall & sidewalk (matches Pioneer College!)
+  add3D(KHULNA_RAINTREE_URL, 84.5, 0.08, -9.2, 12.6, -Math.PI * 0.45, { scaleXZ: 0.96, swayAmp: 0.022 });
+  add3D(KHULNA_RAINTREE_URL, 84.2, 0.08, 13.8, 12.4, -Math.PI * 0.55, { scaleXZ: 0.95, swayAmp: 0.022 });
+  // Cascading crimson Bougainvillea draping over the Main Gate boundary wall coping!
+  for (const [bxB, byB, bzB, bhB, brB] of [
+    [86.9, 2.28, -4.6, 1.55, 0.3],
+    [86.7, 2.28, -7.8, 1.65, 1.7],
+    [86.2, 2.28, 7.6, 1.60, 2.8],
+    [86.0, 2.28, 10.6, 1.50, 4.2],
+  ]) {
+    add3D(KHULNA_BOUGAINVILLEA_URL, bxB, byB, bzB, bhB, brB, { swayAmp: 0.028 });
+  }
+
   // East campus perimeter palms & shade trees framing the Sage-Green Main Gate
   add3D(KHULNA_FOXTAIL_URL, 83.2, 0.05, -7.2, 10.8, 0.4);
   add3D(KHULNA_FOXTAIL_URL, 82.8, 0.05, 10.5, 11.0, 1.9);
@@ -309,6 +328,17 @@ function populateRealisticCampusFoliage(botanicalFoliage, tripoFoliage) {
   shade(76.5, 22.0, 0.90, 903, 0, true);
   add3D(TRIPO_BAKUL_URL, 75.5, 0.05, 46.0, 11.6, 2.2, { scaleXZ: 0.85 });
   palm(78.2, 56.5, 13.0, 904);
+
+  // Pioneer-Style Street Furniture & Campus Details (Guard Stool/Bucket, KCC Dustbins, Benches & Gate Cones!)
+  add3D(KHULNA_PLASTIC_STOOL_URL, 83.6, 0.088, -1.8, 0.48, 0.4, { maxDist: 140 });
+  add3D(KHULNA_WATER_BUCKET_URL, 83.6, 0.088, -4.8, 0.36, 1.1, { maxDist: 140 });
+  add3D(KHULNA_KCC_DUSTBIN_URL, 84.8, 0.088, 6.2, 0.92, -Math.PI * 0.5, { maxDist: 145 });
+  add3D(KHULNA_KCC_DUSTBIN_URL, 15.8, 0.088, -22.5, 0.92, 0.0, { maxDist: 145 });
+  add3D(KHULNA_KCC_DUSTBIN_URL, -66.8, 0.088, -25.0, 0.92, Math.PI * 0.5, { maxDist: 145 });
+  add3D(KHULNA_TRAFFIC_CONE_URL, 87.9, 0.088, -1.65, 0.68, 0.0, { maxDist: 140 });
+  add3D(KHULNA_TRAFFIC_CONE_URL, 87.9, 0.088, 5.65, 0.68, 0.0, { maxDist: 140 });
+  add3D(KHULNA_CAMPUS_BENCH_URL, 86.2, 0.245, -9.8, 0.88, -Math.PI * 0.5, { maxDist: 150 });
+  add3D(KHULNA_CAMPUS_BENCH_URL, -61.5, 0.088, 43.2, 0.88, 0.0, { maxDist: 150 });
 
   // South Playground Perimeter Trees (rising out of painted brick rings + lush shade along Upper Jessore Rd!)
   const southPlaygroundTrees = [
@@ -384,6 +414,10 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
     emissiveMats: [],
     allMats: [],
     shadowCasterMeshes: [],
+    humanMixers: [],
+    skyBirds: [],
+    fallingLeavesMesh: null,
+    fallingLeafData: [],
     shadowsActive: true,
     envMap: null,
     nightFactor: 0,
@@ -666,6 +700,173 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
           root.add(bikeGroup);
         });
 
+        // 1) Pioneer-Style Living Falling Leaves & Krishnachura Petals (2 ultra-fast GPU InstancedMeshes!)
+        {
+          const leafGeo = new THREE.CircleGeometry(0.044, 6);
+          leafGeo.rotateX(-Math.PI * 0.5);
+          leafGeo.scale(1.55, 1, 0.65);
+
+          // Static scattered fallen petals & dry leaves along Main Gate apron, Circular Planter, Courtyard & Back Road
+          const staticLeafMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.84,
+            side: THREE.DoubleSide,
+          });
+          const staticSpots = [];
+          for (let i = 0; i < 96; i++) {
+            const r1 = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+            const r2 = Math.abs(Math.sin((i + 37) * 78.233) * 19341.123) % 1;
+            let lx, ly, lz;
+            if (i < 42) {
+              // Main Gate entrance apron & footpath in front of gate
+              lx = 82.0 + r1 * 6.4;
+              lz = -2.2 + r2 * 8.4;
+              ly = 0.095;
+            } else if (i < 66) {
+              // Courtyard & Circular Planter ("গোল বেদি")
+              lx = 69.5 + r1 * 6.5;
+              lz = 2.0 + r2 * 7.5;
+              ly = 0.095;
+            } else {
+              // Back Road K.D. Ghos Rd shaded herringbone footpath
+              lx = -38.0 + r1 * 82.0;
+              lz = -58.5 + (lx * 0.085) + (r2 - 0.5) * 1.4;
+              ly = 0.254;
+            }
+            staticSpots.push({ lx, ly, lz, rot: r1 * Math.PI * 2, sc: 0.72 + r2 * 0.75, kind: i % 3 });
+          }
+          const stInst = new THREE.InstancedMesh(leafGeo, staticLeafMat, staticSpots.length);
+          stInst.name = 'ZillaSchool_ScatteredFallenLeaves';
+          const dummy = new THREE.Object3D();
+          const cCol = new THREE.Color();
+          staticSpots.forEach((sp, idx) => {
+            dummy.position.set(sp.lx, sp.ly, sp.lz);
+            dummy.rotation.set(0, sp.rot, 0);
+            dummy.scale.setScalar(sp.sc);
+            dummy.updateMatrix();
+            stInst.setMatrixAt(idx, dummy.matrix);
+            cCol.setHex(sp.kind === 0 ? 0xd94520 : (sp.kind === 1 ? 0x4d7c2f : 0x8b6b38));
+            stInst.setColorAt(idx, cCol);
+          });
+          stInst.instanceMatrix.needsUpdate = true;
+          if (stInst.instanceColor) stInst.instanceColor.needsUpdate = true;
+          stInst.matrixAutoUpdate = false;
+          stInst.updateMatrix();
+          root.add(stInst);
+
+          // 44 Animated Wind-Drifting Falling Leaves & Blossoms spiraling down around Main Gate, Courtyard & K.D. Ghos Rd!
+          const fallCount = 44;
+          const fallInst = new THREE.InstancedMesh(leafGeo, staticLeafMat, fallCount);
+          fallInst.name = 'ZillaSchool_DriftingFallingLeaves';
+          fallInst.frustumCulled = false;
+          for (let i = 0; i < fallCount; i++) {
+            const r1 = Math.abs(Math.sin((i + 11) * 41.23) * 31942.7) % 1;
+            const r2 = Math.abs(Math.sin((i + 53) * 19.87) * 28411.3) % 1;
+            let bx, bz;
+            if (i < 22) {
+              // Concentrated prominently right above & in front of Main Gate + Circular Planter!
+              bx = 81.5 + r1 * 8.2;
+              bz = -4.5 + r2 * 13.5;
+            } else if (i < 34) {
+              // Lal Bhaban & Shaheed Minar courtyard trees
+              bx = -16.0 + r1 * 34.0;
+              bz = -33.0 + r2 * 13.0;
+            } else {
+              // Back Road K.D. Ghos Rd overarching Rain Trees
+              bx = -30.0 + r1 * 64.0;
+              bz = -62.0 + r2 * 6.0;
+            }
+            cCol.setHex(i % 3 === 0 ? 0xe04822 : (i % 3 === 1 ? 0x4b8b32 : 0xa37c36));
+            fallInst.setColorAt(i, cCol);
+            state.fallingLeafData.push({
+              bx,
+              bz,
+              maxY: 5.4 + r1 * 3.2,
+              speed: 0.38 + r2 * 0.28,
+              phase: r1 * Math.PI * 2 + i * 0.41,
+              amp: 0.55 + r2 * 0.65,
+              scale: 1.05 + (i % 3) * 0.28,
+            });
+          }
+          if (fallInst.instanceColor) fallInst.instanceColor.needsUpdate = true;
+          root.add(fallInst);
+          state.fallingLeavesMesh = fallInst;
+        }
+
+        // 2) 5 Tropical Sky Birds Soaring Gracefully above Khulna Zilla School
+        {
+          const birdMat = new THREE.MeshBasicMaterial({ color: 0x1e2428, side: THREE.DoubleSide });
+          const wingGeo = new THREE.PlaneGeometry(0.46, 0.14);
+          for (let b = 0; b < 5; b++) {
+            const bg = new THREE.Group();
+            const lw = new THREE.Mesh(wingGeo, birdMat);
+            lw.position.x = -0.22;
+            const rw = new THREE.Mesh(wingGeo, birdMat);
+            rw.position.x = 0.22;
+            bg.add(lw, rw);
+            root.add(bg);
+            state.skyBirds.push({
+              grp: bg,
+              lw,
+              rw,
+              cx: (b - 2) * 18.0,
+              cz: -10.0 + (b % 2) * 14.0,
+              r: 18.0 + b * 4.2,
+              y: 20.0 + b * 2.1,
+              speed: 0.19 + (b % 3) * 0.04,
+              phase: b * 1.25,
+            });
+          }
+        }
+
+        // 3) 5 Realistic Campus Characters (Security Guard at Main Gate, Teacher in Lal Bhaban, Students & Caretaker)
+        const spawnHuman = (url, lx, ly, lz, rotY, targetH, clipName, tintHex) => {
+          loader.load(url, (gltf) => {
+            const inst = SkeletonUtils.clone(gltf.scene);
+            inst.traverse((ch) => {
+              if (!ch.isMesh) return;
+              ch.castShadow = false;
+              ch.receiveShadow = true;
+              ch.frustumCulled = false;
+              if (tintHex && ch.material?.color) {
+                const mn = ((ch.material.name || '') + ' ' + (ch.name || '')).toLowerCase();
+                if (!/head|face|skin|hair|brow|lash|eye|mouth|shoe|sandal|foot/.test(mn)) {
+                  const cm = ch.material.clone();
+                  cm.color.multiply(new THREE.Color(tintHex));
+                  cm.roughness = Math.max(0.68, cm.roughness ?? 0.74);
+                  ch.material = cm;
+                }
+              }
+            });
+            inst.updateMatrixWorld(true);
+            const bb = new THREE.Box3().setFromObject(inst);
+            const sz = new THREE.Vector3();
+            bb.getSize(sz);
+            const s = targetH / Math.max(0.25, sz.y);
+            inst.scale.setScalar(s);
+            inst.position.set(lx, ly - bb.min.y * s, lz);
+            inst.rotation.y = rotY;
+            root.add(inst);
+            if (gltf.animations && gltf.animations.length > 0) {
+              const mixer = new THREE.AnimationMixer(inst);
+              const clip = gltf.animations.find((c) => c.name === clipName)
+                || gltf.animations.find((c) => /idle/i.test(c.name))
+                || gltf.animations[0];
+              if (clip) {
+                const act = mixer.clipAction(clip);
+                act.play();
+                mixer.update((lx + lz) * 0.13);
+              }
+              state.humanMixers.push(mixer);
+            }
+          });
+        };
+        spawnHuman('./assets/player-police-cadet.glb', 83.9, 0.088, -0.9, Math.PI * 0.45, 1.74, 'Idle', 0xdde5f0);
+        spawnHuman('./assets/player-bangladeshi.glb', 3.4, 0.742, -41.5, Math.PI * 0.5, 1.72, 'Idle', 0xf8f5eb);
+        spawnHuman('./assets/player-kurta-blue.glb', 76.2, 0.088, 0.8, -Math.PI * 0.45, 1.66, 'Idle', 0xffffff);
+        spawnHuman('./assets/player-kurta-blue.glb', 7.2, 0.088, -24.5, 0.42, 1.65, 'Idle', 0xe2e8f0);
+        spawnHuman('./assets/player-kurta-blue.glb', -63.4, 0.088, 17.6, -Math.PI * 0.35, 1.68, 'Idle', 0xdbeafe);
+
         // Pre-warm all PBR textures into GPU VRAM across micro rAF slices (0 ms warp stutter!)
         if (renderer && typeof renderer.initTexture === 'function') {
           const texList = [];
@@ -753,13 +954,47 @@ export function buildKhulnaZillaSchool(parent, m = null, renderer = null, botani
       if (state.gateR) state.gateR.rotation.y = state.gateAngle;
     }
 
-    // Gentle wind wave on Bangladesh flag & spinning colonial ceiling fans inside Lal Bhaban when player is nearby
+    // Gentle wind wave on flag, spinning ceiling fans, falling leaves, soaring birds & NPC idles when player is nearby
     if (state.nearPlayer && state.qualityMode !== 'low') {
       if (state.flagNode) {
         state.flagNode.rotation.y = Math.sin(time * 2.1) * 0.11 + Math.cos(time * 3.4) * 0.04;
       }
       for (let i = 0; i < state.ceilingFans.length; i++) {
         state.ceilingFans[i].rotation.y = (time * 5.6 + i * 1.1) % (Math.PI * 2);
+      }
+      if (state.fallingLeavesMesh && state.fallingLeafData.length > 0) {
+        const dummy = state._leafDummy || (state._leafDummy = new THREE.Object3D());
+        for (let i = 0; i < state.fallingLeafData.length; i++) {
+          const dp = state.fallingLeafData[i];
+          const fall = (time * dp.speed + dp.phase) % dp.maxY;
+          const py = dp.maxY - fall + 0.14;
+          dummy.position.set(
+            dp.bx + Math.sin(time * 1.18 + dp.phase + fall * 0.85) * dp.amp,
+            py,
+            dp.bz + Math.cos(time * 0.96 + dp.phase * 1.3 + fall * 0.65) * dp.amp * 0.65,
+          );
+          dummy.rotation.set(
+            Math.sin(time * 2.3 + dp.phase) * 0.65,
+            time * 1.55 + dp.phase,
+            Math.cos(time * 2.0 + dp.phase) * 0.55,
+          );
+          dummy.scale.setScalar(dp.scale);
+          dummy.updateMatrix();
+          state.fallingLeavesMesh.setMatrixAt(i, dummy.matrix);
+        }
+        state.fallingLeavesMesh.instanceMatrix.needsUpdate = true;
+      }
+      for (let b = 0; b < state.skyBirds.length; b++) {
+        const sb = state.skyBirds[b];
+        const ang = time * sb.speed + sb.phase;
+        sb.grp.position.set(sb.cx + Math.cos(ang) * sb.r, sb.y + Math.sin(time * 0.7 + sb.phase) * 0.8, sb.cz + Math.sin(ang) * sb.r);
+        sb.grp.rotation.y = -ang;
+        const flap = Math.sin(time * 7.8 + sb.phase * 3.0) * 0.42;
+        sb.lw.rotation.z = flap;
+        sb.rw.rotation.z = -flap;
+      }
+      for (let m = 0; m < state.humanMixers.length; m++) {
+        state.humanMixers[m].update(dt);
       }
     }
   }
