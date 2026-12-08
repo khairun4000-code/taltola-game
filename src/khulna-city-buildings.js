@@ -679,9 +679,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
   function syncGlobalKitInstances(playerX, playerZ, qualityMode = activeQualityMode, force = false) {
     if (!globalKitPools) return;
     const isLow = qualityMode === 'low' || activeSoftwareFast;
-    const maxDist = qualityMode === 'low' ? 185 : (qualityMode === 'medium' ? 250 : (qualityMode === 'high' ? 325 : 410));
+    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 225 : (qualityMode === 'high' ? 280 : 340));
     const maxDistSq = maxDist * maxDist;
-    const shadowDist = isLow ? 0 : (qualityMode === 'medium' ? 48 : (qualityMode === 'high' ? 54 : 60));
+    const shadowDist = isLow ? 0 : (qualityMode === 'medium' ? 42 : (qualityMode === 'high' ? 48 : 54));
     const shadowDistSq = shadowDist * shadowDist;
     const bxBucket = Math.floor(playerX / 20);
     const bzBucket = Math.floor(playerZ / 20);
@@ -1303,9 +1303,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     const cx = Math.floor(playerX / chunkSize);
     const cz = Math.floor(playerZ / chunkSize);
     const rad = (qualityMode === 'low' || qualityMode === 'medium') ? 1 : 2;
-    const maxDist = qualityMode === 'low' ? 185 : (qualityMode === 'medium' ? 250 : (qualityMode === 'high' ? 325 : 410));
+    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 225 : (qualityMode === 'high' ? 280 : 340));
     const maxDistSq = maxDist * maxDist;
-    const shadowCullDistSq = (qualityMode === 'low' || activeSoftwareFast) ? 0 : (qualityMode === 'medium' ? 48 * 48 : 56 * 56);
+    const shadowCullDistSq = (qualityMode === 'low' || activeSoftwareFast) ? 0 : (qualityMode === 'medium' ? 42 * 42 : 52 * 52);
 
     const streamKey = `${cx},${cz},${rad},${maxDist}`;
     const shadowBucket = `${Math.floor(playerX / 48)},${Math.floor(playerZ / 48)}`;

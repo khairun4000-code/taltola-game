@@ -52,21 +52,16 @@ export function installUltraSmoothShadows() {
 
 \t\t\tfloat coreShadow = r0 * wy.x + r1 * wy.y + r2 * wy.z;
 \t\t\tshadow = coreShadow;
-\t\t\tif ( coreShadow > 0.004 && coreShadow < 0.996 ) {
-\t\t\t\tfloat pSpan = clamp( shadowRadius * 1.15, 1.55, 3.60 );
+\t\t\tif ( coreShadow > 0.025 && coreShadow < 0.975 ) {
+\t\t\t\tfloat pSpan = clamp( shadowRadius * 1.05, 1.45, 2.85 );
 \t\t\t\tvec2 dA = texelSize * pSpan;
-\t\t\t\tvec2 dB = texelSize * ( pSpan * 1.35 );
 \t\t\t\tfloat penumbra = (
 \t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2( -dA.x, -dA.y ), zRef ) +
 \t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2(  dA.x, -dA.y ), zRef ) +
 \t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2( -dA.x,  dA.y ), zRef ) +
-\t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2(  dA.x,  dA.y ), zRef ) +
-\t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2(  dB.x,  0.0 ), zRef ) +
-\t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2( -dB.x,  0.0 ), zRef ) +
-\t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2(  0.0,  dB.y ), zRef ) +
-\t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2(  0.0, -dB.y ), zRef )
-\t\t\t\t) * 0.125;
-\t\t\t\tshadow = mix( coreShadow, penumbra, 0.50 );
+\t\t\t\t\ttexture2DCompare( shadowMap, uv + vec2(  dA.x,  dA.y ), zRef )
+\t\t\t\t) * 0.25;
+\t\t\t\tshadow = mix( coreShadow, penumbra, 0.36 );
 \t\t\t}
 
 \t\t`;
@@ -645,7 +640,7 @@ export function applyRealisticTerrainShader(material, {
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-        float _bumpFade = smoothstep(36.0, 4.5, vTerrDist);
+        float _bumpFade = smoothstep(18.0, 2.5, vTerrDist);
         if (_bumpFade > 0.01) {
           vec2 _bp = vTerrWPos.xz * 5.2;
           float _hc = terrNoise2(_bp);
@@ -838,7 +833,7 @@ export function applyAsphaltMicroDetailShader(material, {
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-        float _rBumpFade = smoothstep(22.0, 3.0, vRdDist);
+        float _rBumpFade = smoothstep(14.0, 2.5, vRdDist);
         if (_rBumpFade > 0.01) {
           vec2 _rp = vRdWPos.xz * ${isPaver ? '4.5' : '6.5'};
           float _rc = rdNoise2(_rp);
@@ -1594,8 +1589,8 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         float silverBoost = pow(sunCosPos, 8.0) * (0.82 + uQualityUltra * 0.28) * (1.0 - uCloudDarkness * 0.72);
         vec2 sunHorizStep = sunNorm.xz * 0.075;
 
-        for (int i = 0; i < 6; i++) {
-          float hFrac = clamp((float(i) + 0.16 + jitter * 0.68) / 6.0, 0.02, 0.98);
+        for (int i = 0; i < 4; i++) {
+          float hFrac = clamp((float(i) + 0.16 + jitter * 0.68) / 4.0, 0.02, 0.98);
           vec2 sampleUv = mix(pBase, pTop, hFrac);
           float sunH1 = clamp(hFrac + max(sunNorm.y, 0.14) * 0.34, 0.06, 0.99);
 
@@ -1629,8 +1624,8 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
                               + vec3(0.72, 0.84, 1.00) * uLightningFlash * smoothstep(0.20, 0.76, dens) * 1.75;
           vec3 voxelRadiance = mix(dayVoxel, mix(nightWhiteVoxel, nightDarkVoxel, uCloudDarkness), nightW);
 
-          float stepExtinction = dens * mix(0.88, 1.32, uCloudDarkness);
-          float stepTrans = exp(-stepExtinction * 1.25);
+          float stepExtinction = dens * mix(1.18, 1.78, uCloudDarkness);
+          float stepTrans = exp(-stepExtinction * 1.38);
           float stepAlpha = 1.0 - stepTrans;
 
           accumLight += transmittance * voxelRadiance * stepAlpha;
@@ -2896,7 +2891,7 @@ export function createSunFlareSystem(skySharedUniforms) {
   function rebuildOccludersIfNeeded(nowPerf, camPos, occluderRoots) {
     if (!occluderRoots || !occluderRoots.length) return;
     const dtOcc = nowPerf - lastOccluderBuildAt;
-    if (dtOcc < 380 || (dtOcc < 900 && camPos.distanceToSquared(lastOccluderCamPos) < 64)) {
+    if (dtOcc < 650 || (dtOcc < 1400 && camPos.distanceToSquared(lastOccluderCamPos) < 144)) {
       return;
     }
     const isFirstBuild = lastOccluderBuildAt < 0;
@@ -2904,8 +2899,8 @@ export function createSunFlareSystem(skySharedUniforms) {
     lastOccluderCamPos.copy(camPos);
     const entries = [];
     const skipMeshNameRe = /road|asphalt|ground|terrain|water|river|grass|curb|marking|wire|sky|leaf|leaves|shadow|pad|lawn|paver|carpet|corona/i;
-    const budgetState = { built: 0, maxBuild: isFirstBuild ? 32 : 10 };
-    const maxEntries = 1800;
+    const budgetState = { built: 0, maxBuild: isFirstBuild ? 28 : 8 };
+    const maxEntries = 900;
 
     for (let r = 0; r < occluderRoots.length && entries.length < maxEntries; r++) {
       const root = occluderRoots[r];

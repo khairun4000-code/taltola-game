@@ -227,8 +227,8 @@ function setupPostProcessing() {
   composer.addPass(new RenderPass(scene, camera));
   bloomPass = new UnrealBloomPass(
     new THREE.Vector2(
-      Math.max(256, Math.floor(window.innerWidth * 0.30)),
-      Math.max(144, Math.floor(window.innerHeight * 0.30))
+      Math.max(240, Math.floor(window.innerWidth * 0.20)),
+      Math.max(135, Math.floor(window.innerHeight * 0.20))
     ),
     0.18,
     0.40,
@@ -292,16 +292,20 @@ function setupPostProcessing() {
         vec3 lumaW = vec3(0.2126, 0.7152, 0.0722);
 
         float rawD = texture2D(tDepth, vUv).r;
-        // Neighborhood foreground depth dilation prevents depth-write-off glass/mullions/branches from leaking blurry background onto sharp foreground edges!
-        float dNearN = texture2D(tDepth, vUv + vec2(0.0, uTexel.y * 1.25)).r;
-        float dNearS = texture2D(tDepth, vUv - vec2(0.0, uTexel.y * 1.25)).r;
-        float dNearE = texture2D(tDepth, vUv + vec2(uTexel.x * 1.25, 0.0)).r;
-        float dNearW = texture2D(tDepth, vUv - vec2(uTexel.x * 1.25, 0.0)).r;
-        float stableD = min(rawD, min(min(dNearN, dNearS), min(dNearE, dNearW)));
-        float hasDepth = step(0.0005, stableD);
-        float linD = linearDepthMeters(stableD);
-        // Keep volumetric sky dome & clouds (rawD ~ 1.0) AND all bridges/buildings inside 260m 100% razor-sharp; gently defocus only true far horizon (260m..760m)
         float isSky = smoothstep(0.99985, 0.99999, rawD);
+        float hasDepth = step(0.0005, rawD);
+        float rawLinD = linearDepthMeters(rawD);
+        // Fast single-tap skip for sky & near/midground pixels; dilate depth neighbors ONLY on distant horizon (cuts depth bandwidth by ~80%!)
+        float stableD = rawD;
+        if (isSky < 0.99 && rawLinD > 200.0) {
+          float dNearN = texture2D(tDepth, vUv + vec2(0.0, uTexel.y * 1.25)).r;
+          float dNearS = texture2D(tDepth, vUv - vec2(0.0, uTexel.y * 1.25)).r;
+          float dNearE = texture2D(tDepth, vUv + vec2(uTexel.x * 1.25, 0.0)).r;
+          float dNearW = texture2D(tDepth, vUv - vec2(uTexel.x * 1.25, 0.0)).r;
+          stableD = min(rawD, min(min(dNearN, dNearS), min(dNearE, dNearW)));
+        }
+        hasDepth = step(0.0005, stableD);
+        float linD = linearDepthMeters(stableD);
         float farCoC = smoothstep(260.0, 760.0, linD) * (1.0 - isSky) * hasDepth * clamp(uUltra * 0.90, 0.20, 0.90);
 
         // 0A. Artifact-Free Sub-Texel-to-1.15px Continuous 8-Tap Staggered Optical Horizon Diffusion (fast 60+ FPS, ZERO mosaic dots or halos!)
@@ -3057,7 +3061,7 @@ function setUltraFastPerf(enabled) {
 
 function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynamic = false) {
   if (!sun || inStudio) return;
-  const radius = quality === 'ultra' ? 18 : (quality === 'high' ? 21 : (quality === 'medium' ? 21 : 18));
+  const radius = quality === 'ultra' ? 22 : (quality === 'high' ? 21 : (quality === 'medium' ? 20 : 18));
   const mapSize = sun.shadow.mapSize.x || 2048;
   const texel = (radius * 2) / mapSize;
 
@@ -3106,8 +3110,8 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
 
   const anchorMoved = Math.abs(snapX - lastSunAnchorX) > 1e-4 || Math.abs(snapZ - lastSunAnchorZ) > 1e-4;
   const shadowCadenceMs = isMovingNow
-    ? (softwareRendererDetected ? 24 : 0)
-    : (quality === 'low' ? 99999 : (quality === 'ultra' ? (softwareRendererDetected ? 55 : 42) : (quality === 'high' ? 52 : 130)));
+    ? (softwareRendererDetected ? 24 : 16)
+    : (quality === 'low' ? 99999 : (quality === 'ultra' ? (softwareRendererDetected ? 60 : 52) : (quality === 'high' ? 65 : 140)));
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
 
   if (lastShadowUpdateAt === 0 || (isMovingNow && elapsedSinceShadow >= shadowCadenceMs) || (anchorMoved && elapsedSinceShadow >= shadowCadenceMs)) {
@@ -3146,16 +3150,16 @@ function applyQuality(nextQuality) {
   // - Ultra 4K: true dedicated-GPU AAA showcase (crisp high-DPI 1.0x–1.08x, 2x Hardware MSAA HDR Bloom, 2560 soft C1 B-Spline shadows, 16x anisotropy & full clearcoat)
   const ratios = {
     low: Math.min(dpr, 1.0),
-    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.04)),
-    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.06)),
-    // Locked 60+ FPS on RTX laptops: crisp 1.0..1.08x + 2x Hardware MSAA + 2560 C1 B-Spline Shadows + 16x Anisotropy!
+    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.0)),
+    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.02)),
+    // Locked 60+ FPS on RTX laptops: native crisp resolution (1.0..1.04x) + 2x Hardware MSAA + 2048 C1 B-Spline Shadows + 16x Anisotropy!
     ultra: softwareRendererDetected
       ? Math.max(1.0, Math.min(dpr, 1.0))
-      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.08)),
+      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.04)),
   };
   const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
-  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 2560 : 2048;
-  const highShadowRes = 2048;
+  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 2048 : 1536;
+  const highShadowRes = 1536;
   const shadowSizes = { low: 1024, medium: 1536, high: highShadowRes, ultra: ultraShadowRes };
   const useShadows = shadowsOverride === 'on'
     ? true
@@ -3181,8 +3185,8 @@ function applyQuality(nextQuality) {
     composer.setPixelRatio(activeRatio);
     composer.setSize(window.innerWidth, window.innerHeight);
     bloomPass?.setSize?.(
-      Math.max(isUltra ? 280 : 240, Math.floor(window.innerWidth * (isUltra ? 0.24 : 0.22))),
-      Math.max(isUltra ? 158 : 135, Math.floor(window.innerHeight * (isUltra ? 0.24 : 0.22)))
+      Math.max(240, Math.floor(window.innerWidth * 0.20)),
+      Math.max(135, Math.floor(window.innerHeight * 0.20))
     );
     updateFxaaResolution();
   }
@@ -3232,7 +3236,7 @@ function applyQuality(nextQuality) {
     sun.castShadow = useShadows;
     if (useShadows) {
       const size = shadowSizes[quality] || 2048;
-      const radius = isUltra ? 18 : (isHigh ? 21 : (quality === 'medium' ? 21 : 18));
+      const radius = isUltra ? 22 : (isHigh ? 21 : (quality === 'medium' ? 20 : 18));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
@@ -9024,8 +9028,8 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer?.setSize(window.innerWidth, window.innerHeight);
   bloomPass?.setSize?.(
-    Math.max(quality === 'ultra' ? 360 : 256, Math.floor(window.innerWidth * (quality === 'ultra' ? 0.33 : 0.25))),
-    Math.max(quality === 'ultra' ? 202 : 144, Math.floor(window.innerHeight * (quality === 'ultra' ? 0.33 : 0.25)))
+    Math.max(240, Math.floor(window.innerWidth * 0.20)),
+    Math.max(135, Math.floor(window.innerHeight * 0.20))
   );
   updateFxaaResolution();
   sunFlareSystem?.setAspect?.(window.innerWidth / Math.max(1, window.innerHeight));
