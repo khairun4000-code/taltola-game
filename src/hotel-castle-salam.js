@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, getSharedArchPointLights } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import {
   createHotelWarmPMREM,
@@ -878,22 +878,10 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   exteriorHeroG.name = 'CastleSalamExteriorHero';
   root.add(exteriorShellG, exteriorHeroG, stairwellG, roofDetailG, liftAnimG, ...floorGroups, ...floorHeroGroups);
 
-  // 4 Pooled Real-Time Warm Architectural Interior PointLights (strictly OFF until player approaches inside!)
-  const indoorKeyLights = [0, 1, 2, 3].map((idx) => {
-    const pl = new THREE.PointLight(0xffd690, 0, 20.0, 1.45);
-    pl.visible = false;
-    pl.castShadow = false;
-    if (idx === 0) {
-      pl.shadow.mapSize.set(1024, 1024);
-      pl.shadow.camera.near = 0.25;
-      pl.shadow.camera.far = 21.0;
-      pl.shadow.bias = -0.0022;
-      pl.shadow.normalBias = 0.038;
-      pl.shadow.radius = 3.0;
-    }
-    root.add(pl);
-    return pl;
-  });
+  // Shared Scene-Root Architectural PointLight Pool (permanently visible=true on Scene -> ZERO mid-drive shader recompiles!)
+  const archLightPool = getSharedArchPointLights(parent);
+  const _tmpLightWorld0 = new THREE.Vector3();
+  const _tmpLightWorld1 = new THREE.Vector3();
 
   const floorColliders = CASTLE_LIFT_STOPS.map(() => []);
 
@@ -1716,7 +1704,11 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     });
   }
 
-  if (renderer && typeof renderer.initTexture === 'function') {
+  // Proximity-triggered micro-sliced texture warm-up (avoids startup VRAM spike at Taltola AND avoids single-frame upload freeze when driving into Royal More!)
+  let _castleTexWarmStarted = false;
+  function warmTextures() {
+    if (_castleTexWarmStarted || !renderer || typeof renderer.initTexture !== 'function') return;
+    _castleTexWarmStarted = true;
     const texList = [];
     const seenTex = new Set();
     for (let i = 0; i < allMats.length; i++) {
@@ -1727,11 +1719,15 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     }
     let idx = 0;
     const warm = () => {
-      const end = Math.min(idx + 4, texList.length);
+      if (document.hidden || renderer.getContext?.()?.isContextLost?.()) {
+        setTimeout(warm, 250);
+        return;
+      }
+      const end = Math.min(idx + 2, texList.length);
       for (; idx < end; idx++) { try { renderer.initTexture(texList[idx]); } catch {} }
       if (idx < texList.length) requestAnimationFrame(warm);
     };
-    setTimeout(() => requestAnimationFrame(warm), 240);
+    requestAnimationFrame(warm);
   }
 
   // =========================================================================
@@ -2084,7 +2080,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     const isLow = q === 'low';
     const isMed = q === 'medium';
     const isUltra = q === 'ultra';
-    state.intDistSq = isLow ? (52 * 52) : (isMed ? (76 * 76) : (isUltra ? (125 * 125) : (98 * 98)));
+    state.intDistSq = isLow ? (56 * 56) : (isMed ? (86 * 86) : (isUltra ? (165 * 165) : (120 * 120)));
 
     const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
     const targetAniso = softwareFast
@@ -2153,9 +2149,9 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     const footY = (playerPos.y ?? 1.68) - 1.68;
     const inside = isInsideBuilding(playerPos) || isInTowerFootprint(playerPos, 4.0);
 
-    const wantRoof = distSq <= state.intDistSq * 1.25;
+    const wantRoof = distSq <= state.intDistSq * 1.35;
     if (roofDetailG.visible !== wantRoof) roofDetailG.visible = wantRoof;
-    const wantExtHero = distSq <= (state.qualityMode === 'ultra' ? (135 * 135) : (100 * 100));
+    const wantExtHero = distSq <= (state.qualityMode === 'ultra' ? (185 * 185) : (130 * 130));
     if (exteriorHeroG.visible !== wantExtHero) exteriorHeroG.visible = wantExtHero;
 
     if (!nearBuilding) {
@@ -2167,17 +2163,13 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
       if (stairwellG.visible) stairwellG.visible = false;
       if (state.activeLightFloor !== -1) {
         state.activeLightFloor = -1;
-        for (let k = 0; k < indoorKeyLights.length; k++) {
-          indoorKeyLights[k].intensity = 0;
-          indoorKeyLights[k].visible = false;
-          indoorKeyLights[k].castShadow = false;
-        }
+        archLightPool?.release('castle_salam');
       }
       return;
     }
 
-    // Enclosed interior stairwell & elevator shaft only need to render when inside or approaching the glass entrance (<56m)
-    const wantVerticalCore = inside || distSq <= (56 * 56);
+    // Enclosed interior stairwell & elevator shaft only need to render when inside or approaching the glass entrance (<64m)
+    const wantVerticalCore = inside || distSq <= (64 * 64);
     if (liftAnimG.visible !== wantVerticalCore) liftAnimG.visible = wantVerticalCore;
     if (stairwellG.visible !== wantVerticalCore) stairwellG.visible = wantVerticalCore;
     const activeIdx = nearestFloorIndex(footY);
@@ -2186,44 +2178,34 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
       const show = inside
         ? (Math.abs(i - activeIdx) <= 1 || i === 5)
         : (i === 0 || i === 1 || i === 5);
-      // Keep structural floor illumination & architecture visible across 165m, while batch-culling tiny dense Tripo room props beyond 76m outdoors!
+      // Keep structural floor illumination & architecture visible across 165m, while batch-culling tiny dense Tripo room props beyond 92m outdoors!
       const showHero = inside
         ? show
-        : (((i === 0 || i === 1) && distSq <= 76 * 76) || (i === 5 && footY > 10.0));
+        : (((i === 0 || i === 1) && distSq <= 92 * 92) || (i === 5 && footY > 10.0));
       if (floorGroups[i].visible !== show) floorGroups[i].visible = show;
       if (floorHeroGroups[i].visible !== showHero) floorHeroGroups[i].visible = showHero;
     }
 
-    const wantLightFloor = (inside && state.qualityMode !== 'low') ? activeIdx : (distSq < 24 * 24 ? 0 : -1);
+    const wantLightFloor = (inside && state.qualityMode !== 'low') ? activeIdx : (distSq < 26 * 26 && state.qualityMode !== 'low' ? 0 : -1);
     if (state.activeLightFloor !== wantLightFloor) {
       state.activeLightFloor = wantLightFloor;
       if (wantLightFloor < 0) {
-        for (let k = 0; k < indoorKeyLights.length; k++) {
-          indoorKeyLights[k].intensity = 0;
-          indoorKeyLights[k].visible = false;
-          indoorKeyLights[k].castShadow = false;
-        }
+        archLightPool?.release('castle_salam');
       } else {
         const rig = FLOOR_LIGHT_RIGS[wantLightFloor] || FLOOR_LIGHT_RIGS[0];
-        for (let k = 0; k < indoorKeyLights.length; k++) {
-          const spec = rig[k];
-          const pl = indoorKeyLights[k];
-          if (spec) {
-            pl.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
-            pl.color.setHex(spec.color);
-            pl.distance = spec.dist;
-            pl.intensity = spec.intensity;
-            pl.visible = true;
-            // Keep warm 5-star PointLight illumination without 6-face omnidirectional cubemap shadow passes (saves 6 full scene renders/frame for locked 60+ FPS!)
-            if (k === 0) pl.castShadow = false;
-          } else {
-            pl.intensity = 0;
-            pl.visible = false;
-            pl.castShadow = false;
-          }
+        const s0 = rig[0];
+        const s1 = rig[1] || rig[2];
+        const specs = [];
+        if (s0) {
+          castleSalamLocalToWorld(s0.pos[0], s0.pos[1], s0.pos[2], _tmpLightWorld0);
+          specs.push({ x: _tmpLightWorld0.x, y: _tmpLightWorld0.y, z: _tmpLightWorld0.z, color: s0.color, intensity: s0.intensity * 1.12, distance: s0.dist + 3, decay: 1.45 });
         }
+        if (s1) {
+          castleSalamLocalToWorld(s1.pos[0], s1.pos[1], s1.pos[2], _tmpLightWorld1);
+          specs.push({ x: _tmpLightWorld1.x, y: _tmpLightWorld1.y, z: _tmpLightWorld1.z, color: s1.color, intensity: s1.intensity * 1.08, distance: s1.dist + 3, decay: 1.45 });
+        }
+        archLightPool?.claim('castle_salam', specs);
       }
-      if (renderer?.shadowMap?.enabled) renderer.shadowMap.needsUpdate = true;
     }
   }
 
@@ -2314,6 +2296,11 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     setEnvironmentMap,
     setNightFactor,
     syncInteriorVisibility,
+    warmTextures,
+    releaseLights() {
+      state.activeLightFloor = -1;
+      archLightPool?.release('castle_salam');
+    },
     isInTowerFootprint,
     isInsideBuilding,
     getPrompt,

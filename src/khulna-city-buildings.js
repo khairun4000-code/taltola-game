@@ -583,7 +583,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     Khulna_Heritage_House_3Story: { baseW: 11.4, baseD: 9.6, baseH: 10.0 },
     Khulna_Tin_Shop_1Story: { baseW: 10.0, baseD: 7.0, baseH: 3.6 },
   };
-  const MAX_FAR_INST = 680;
+  const MAX_FAR_INST = 920;
   const MAX_NEAR_INST = 96;
   let kitPrototypes = null; // { [protoName]: [{ geometry, material, tintable, isGlass }] }
   let globalKitPools = null; // { [protoName]: [{ farInst, nearInst, tintable, isGlass }] }
@@ -1076,7 +1076,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
   function syncGlobalKitInstances(playerX, playerZ, qualityMode = activeQualityMode, force = false) {
     if (!globalKitPools) return;
     const isLow = qualityMode === 'low' || activeSoftwareFast;
-    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 225 : (qualityMode === 'high' ? 280 : 340));
+    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 225 : (qualityMode === 'high' ? 300 : 420));
     const maxDistSq = maxDist * maxDist;
     const shadowDist = isLow ? 0 : (qualityMode === 'medium' ? 42 : (qualityMode === 'high' ? 48 : 54));
     const shadowDistSq = shadowDist * shadowDist;
@@ -1844,7 +1844,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     const cx = Math.floor(playerX / chunkSize);
     const cz = Math.floor(playerZ / chunkSize);
     const rad = (qualityMode === 'low' || qualityMode === 'medium') ? 1 : 2;
-    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 225 : (qualityMode === 'high' ? 280 : 340));
+    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 225 : (qualityMode === 'high' ? 300 : 420));
     const maxDistSq = maxDist * maxDist;
     const shadowCullDistSq = (qualityMode === 'low' || activeSoftwareFast) ? 0 : (qualityMode === 'medium' ? 42 * 42 : 52 * 52);
 

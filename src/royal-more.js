@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, getSharedArchPointLights } from './scene-utils.js';
 import {
   attachDerivedPBRMaps,
   applyAsphaltMicroDetailShader,
@@ -6341,25 +6341,25 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
     }
   });
 
-  // Selective Night-Only Street Floodlights (12-LED High Mast + Chingri Chattar — zero GPU cost in daytime or Low Smooth!)
+  // Shared Scene-Root Night Floodlights (12-LED High Mast + Chingri Chattar — ZERO child-group PointLight shader recompiles!)
   let currentNightFactor = 0;
-  const highMastNightLight = new THREE.PointLight(0xfff1d6, 0, 58, 1.35);
-  highMastNightLight.position.set(-737.6, 15.6, -300.2);
-  highMastNightLight.visible = false;
-  root.add(highMastNightLight);
-
-  const chingriNightLight = new THREE.PointLight(0xdff8ff, 0, 34, 1.45);
-  chingriNightLight.position.set(-720.0, 4.6, -289.0);
-  chingriNightLight.visible = false;
-  root.add(chingriNightLight);
+  const archLightPool = getSharedArchPointLights(parent);
+  let lastRoyalPlayerDistSq = Infinity;
 
   function syncRoyalNightLights() {
-    const active = currentNightFactor > 0.06 && currentQuality !== 'low' && !currentSoftwareFast;
-    highMastNightLight.visible = active;
-    chingriNightLight.visible = active;
+    const active = currentNightFactor > 0.06
+      && currentQuality !== 'low'
+      && !currentSoftwareFast
+      && root.visible
+      && lastRoyalPlayerDistSq <= 115 * 115
+      && !archLightPool?.hasOwner?.('castle_salam');
     if (active) {
-      highMastNightLight.intensity = currentNightFactor * 2.25;
-      chingriNightLight.intensity = currentNightFactor * 1.65;
+      archLightPool?.claim('royal_more_night', [
+        { x: -737.6, y: 15.6, z: -300.2, color: 0xfff1d6, intensity: currentNightFactor * 2.4, distance: 58, decay: 1.35 },
+        { x: -720.0, y: 4.6, z: -289.0, color: 0xdff8ff, intensity: currentNightFactor * 1.8, distance: 34, decay: 1.45 },
+      ]);
+    } else {
+      archLightPool?.release('royal_more_night');
     }
   }
 
@@ -6403,7 +6403,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
       const isLow = q === 'low';
       const isMed = q === 'medium';
       const isUltra = q === 'ultra';
-      const dist = isLow ? 235 : (isMed ? 285 : (isUltra ? 385 : 315));
+      const dist = isLow ? 260 : (isMed ? 320 : (isUltra ? 460 : 365));
       maxDistSq = dist * dist;
       const castShad = !isLow && !softwareFast;
       const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
@@ -6497,12 +6497,26 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
       if (!playerPos) return;
       const dx = playerPos.x - ROYAL_MORE_CENTER.x;
       const dz = playerPos.z - ROYAL_MORE_CENTER.z;
-      const want = dx * dx + dz * dz <= maxDistSq;
-      if (root.visible !== want) root.visible = want;
+      const dSq = dx * dx + dz * dz;
+      lastRoyalPlayerDistSq = dSq;
+      // Progressive micro-sliced GPU texture warm-up BEFORE Royal More enters camera range (ZERO driving hitch!)
+      if (dSq <= 580 * 580) {
+        hotelRoyal.warmTextures?.();
+        castleSalam.warmTextures?.();
+      }
+      const want = dSq <= maxDistSq;
+      if (root.visible !== want) {
+        root.visible = want;
+        if (!want) {
+          castleSalam.releaseLights?.();
+          archLightPool?.release('royal_more_night');
+        }
+      }
       if (want) {
         hotelRoyal.syncInteriorVisibility(playerPos);
         castleSalam.syncInteriorVisibility(playerPos);
         tripoFoliage.syncVisibility(playerPos);
+        syncRoyalNightLights();
       }
     },
     update(time, playerPos = null) {

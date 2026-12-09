@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Reflector } from 'three/addons/objects/Reflector.js';
 import { box, cylinder, rodBetween } from './scene-utils.js';
 import {
   createCorridorSafetyKit,
@@ -173,62 +172,91 @@ function createLiveMirrorGlass(
   width,
   height,
   {
-    res = 384,
     tint = 0xdbe3ee,
     baseTint = 0x19202c,
     reflectMix = 0.36,
     brushedStrength = 0.032,
     etchStrength = 0.0,
     coveGlow = 0.16,
-    maxDist = 7.5,
   } = {},
 ) {
   const geo = new THREE.PlaneGeometry(width, height);
-  const mirror = new Reflector(geo, {
-    clipBias: 0.003,
-    textureWidth: res,
-    textureHeight: res,
-    color: tint,
-    shader: SMOKED_TITANIUM_MIRROR_SHADER,
-    multisample: 0,
+  // Physical Clearcoat HDR PMREM Smoked Black-Titanium Mirror Glass (MSAA-safe: ZERO recursive scene render passes!)
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(baseTint).lerp(new THREE.Color(tint), 0.15),
+    roughness: 0.042,
+    metalness: THREE.MathUtils.clamp(0.56 + reflectMix * 0.85, 0.74, 0.96),
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.022,
+    reflectivity: 1.0,
+    envMapIntensity: 1.90 * (reflectMix / 0.36),
   });
-  mirror.material.uniforms.baseTint.value.setHex(baseTint);
-  mirror.material.uniforms.reflectMix.value = reflectMix;
-  mirror.material.uniforms.brushedStrength.value = brushedStrength;
-  mirror.material.uniforms.etchStrength.value = etchStrength;
-  mirror.material.uniforms.coveGlow.value = coveGlow;
-  mirror.userData.noMerge = true;
-  const mirrorSlot = _allLiveMirrors.length;
-  _allLiveMirrors.push(mirror);
-  const origRender = mirror.onBeforeRender;
-  const maxDistSq = maxDist * maxDist;
-
-  mirror.onBeforeRender = function (renderer, scene, camera, geometry, material, group) {
-    if (_liveMirrorDepth > 0) return;
-    _mirrorObjPos.setFromMatrixPosition(mirror.matrixWorld);
-    _mirrorCamPos.setFromMatrixPosition(camera.matrixWorld);
-    if (_mirrorObjPos.distanceToSquared(_mirrorCamPos) > maxDistSq) return;
-    if (_allLiveMirrors.length > 1 && ((renderer.info.render.frame + mirrorSlot) % _allLiveMirrors.length) !== 0) return;
-
-    _liveMirrorDepth += 1;
-    const prevTM = renderer.toneMapping;
-    const hiddenSiblings = [];
-    for (let i = 0; i < _allLiveMirrors.length; i++) {
-      const m = _allLiveMirrors[i];
-      if (m !== mirror && m.visible) {
-        m.visible = false;
-        hiddenSiblings.push(m);
-      }
-    }
-    try {
-      renderer.toneMapping = THREE.NoToneMapping;
-      origRender.call(this, renderer, scene, camera, geometry, material, group);
-    } finally {
-      for (let i = 0; i < hiddenSiblings.length; i++) hiddenSiblings[i].visible = true;
-      renderer.toneMapping = prevTM;
-      _liveMirrorDepth -= 1;
-    }
+  const uniforms = {
+    uBaseTint: { value: new THREE.Color(baseTint) },
+    uBrushedStrength: { value: brushedStrength },
+    uEtchStrength: { value: etchStrength },
+    uCoveGlow: { value: coveGlow },
   };
+  mat.customProgramCacheKey = () => 'hr-smoked-titanium-phys-v5';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uBaseTint = uniforms.uBaseTint;
+    shader.uniforms.uBrushedStrength = uniforms.uBrushedStrength;
+    shader.uniforms.uEtchStrength = uniforms.uEtchStrength;
+    shader.uniforms.uCoveGlow = uniforms.uCoveGlow;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vHrLocalUv;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHrLocalUv = uv;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform vec3 uBaseTint;
+        uniform float uBrushedStrength;
+        uniform float uEtchStrength;
+        uniform float uCoveGlow;
+        varying vec2 vHrLocalUv;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        {
+          float softSheen = 0.5 + 0.5 * sin(vHrLocalUv.x * 3.14159 + vHrLocalUv.y * 1.4);
+          float vertGrad = mix(0.86, 1.16, vHrLocalUv.y);
+          vec3 metalBase = uBaseTint * vertGrad + vec3(softSheen * uBrushedStrength * 0.42);
+          float edgeX = min(vHrLocalUv.x, 1.0 - vHrLocalUv.x);
+          float edgeY = min(vHrLocalUv.y, 1.0 - vHrLocalUv.y);
+          float minEdge = min(edgeX, edgeY);
+          float bevel = smoothstep(0.0, 0.015, minEdge);
+          float trimLine = smoothstep(0.024, 0.028, minEdge) * (1.0 - smoothstep(0.028, 0.032, minEdge));
+          diffuseColor.rgb = mix(diffuseColor.rgb, metalBase, 0.55) * (0.72 + 0.28 * bevel);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.57, 0.42), trimLine * 0.48);
+
+          float topWash = pow(smoothstep(0.62, 1.0, vHrLocalUv.y), 2.0) * 0.65;
+          float botWash = pow(smoothstep(0.26, 0.0, vHrLocalUv.y), 2.2) * 0.42;
+          float sideWash = pow(smoothstep(0.14, 0.0, edgeX), 2.4) * 0.36;
+          totalEmissiveRadiance += vec3(1.0, 0.87, 0.66) * (topWash + botWash + sideWash) * uCoveGlow;
+          totalEmissiveRadiance += vec3(0.66, 0.57, 0.42) * (trimLine * 0.22);
+
+          if (uEtchStrength > 0.001) {
+            float innerBorder = smoothstep(0.056, 0.060, minEdge) * (1.0 - smoothstep(0.060, 0.064, minEdge));
+            float inFrame = smoothstep(0.064, 0.085, minEdge);
+            vec2 gUv = vec2(vHrLocalUv.x * 8.0, vHrLocalUv.y * 10.0);
+            float d1 = abs(fract(gUv.x + gUv.y) - 0.5);
+            float d2 = abs(fract(gUv.x - gUv.y) - 0.5);
+            float lattice = (1.0 - smoothstep(0.0, 0.062, min(d1, d2))) * inFrame * 0.22;
+            float cornerMask = (1.0 - smoothstep(0.095, 0.105, edgeX)) * (1.0 - smoothstep(0.095, 0.105, edgeY));
+            float cornerBox = smoothstep(0.032, 0.036, minEdge) * cornerMask * 0.36;
+            float etchAmt = clamp((innerBorder * 0.62 + lattice + cornerBox) * uEtchStrength, 0.0, 0.36);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.58, 0.44), etchAmt);
+            totalEmissiveRadiance += vec3(0.66, 0.58, 0.44) * (etchAmt * 0.36);
+          }
+        }`,
+      );
+  };
+  const mirror = new THREE.Mesh(geo, mat);
+  mirror.castShadow = false;
+  mirror.receiveShadow = false;
+  mirror.userData.noMerge = true;
   return mirror;
 }
 

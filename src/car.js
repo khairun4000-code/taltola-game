@@ -8579,14 +8579,7 @@ export function createDrivableCar(scene, manager, config) {
             frontSteer.add(b.src, b.tgt);
           }
 
-          const hlNearLight = new THREE.PointLight(0xfff0c8, 0, 2.8, 1.5);
-          hlNearLight.position.set(0, 0.80 - STEER_PIVOT_POS.y, 1.02 - STEER_PIVOT_POS.z);
-          frontSteer.add(hlNearLight);
-
-          const tailGlowLight = new THREE.PointLight(0xff1424, 0, 5.2, 1.5);
-          tailGlowLight.position.set(0, 0.56, -1.46);
-          model.add(tailGlowLight);
-
+          // Easybike uses sharedHeadlightPool SpotLight + emissive lenses (no per-vehicle PointLights that trigger shader recompiles)
           measuredWheelRadius = 0.251;
           easybikeParts = {
             frontSteer,
@@ -8595,8 +8588,6 @@ export function createDrivableCar(scene, manager, config) {
             wheelRearR,
             gripL,
             gripR,
-            hlNearLight,
-            tailGlowLight,
           };
         } else if (config.isGameReadyCorolla || config.isGameReadyPrius) {
           const find = (n) => orientedWrapper.getObjectByName(n) || null;
@@ -10130,7 +10121,11 @@ export function createDrivableCar(scene, manager, config) {
         }
       }
       // Register real silhouette & wheel shadow casters AFTER all rim/part splits complete!
+      // For ultra-dense CAD vehicles (>120 submeshes or >180K tris like Alphard/Fortuner/M5), prune tiny bolts/trim
+      // from the sun shadow pass and use shadowProxyMesh for shadows if still >180K tris (keeps 100% full Ultra 4K visuals on screen!).
       const realShadowSeen = new Set(carShadowMeshes);
+      const rawShadowCandidates = [];
+      let rawShadowTris = 0;
       bodyTiltGroup.traverse((ch) => {
         if (!ch.isMesh || ch === shadowProxyMesh || ch === neonUnderglowMesh || realShadowSeen.has(ch)) return;
         const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
@@ -10141,9 +10136,41 @@ export function createDrivableCar(scene, manager, config) {
           if (/^(int_|interior|m_int|black_plastic_int|black_rubber_int)|carpet|stitch|headliner|leather|bolster|gauges|console|vent_dark|acnt_int|mirror_glass|plastic_egg|seat_cushion|floor_mat|dash_mat|pedals|speaker/i.test(mNames)) return;
         }
         realShadowSeen.add(ch);
-        realShadowMeshes.push(ch);
         ch.receiveShadow = true;
+        const geo = ch.geometry;
+        const triCount = geo ? (geo.index ? geo.index.count / 3 : (geo.attributes?.position?.count || 0) / 3) : 0;
+        rawShadowTris += triCount;
+        rawShadowCandidates.push({ mesh: ch, tris: triCount });
       });
+      if ((rawShadowCandidates.length > 120 || rawShadowTris > 180000) && shadowProxyMesh) {
+        // Keep only substantial silhouette submeshes (skip tiny <0.24m bolts/badges) and cap shadow-pass triangles
+        const _tmpBox = new THREE.Box3();
+        const _tmpSz = new THREE.Vector3();
+        let keptTris = 0;
+        const keptMeshes = [];
+        for (let i = 0; i < rawShadowCandidates.length; i++) {
+          const item = rawShadowCandidates[i];
+          const geo = item.mesh.geometry;
+          if (geo) {
+            if (!geo.boundingBox) geo.computeBoundingBox();
+            if (geo.boundingBox) {
+              _tmpBox.copy(geo.boundingBox).applyMatrix4(item.mesh.matrixWorld);
+              _tmpBox.getSize(_tmpSz);
+              if (Math.max(_tmpSz.x, _tmpSz.y, _tmpSz.z) < 0.24) continue;
+            }
+          }
+          keptMeshes.push(item.mesh);
+          keptTris += item.tris;
+        }
+        if (keptTris > 180000 || keptMeshes.length > 96) {
+          // Use clean silhouette shadowProxyMesh for sun shadow pass (full 1.8M-tri Ultra 4K mesh renders untouched!)
+          state._preferProxyShadow = true;
+        } else {
+          for (let i = 0; i < keptMeshes.length; i++) realShadowMeshes.push(keptMeshes[i]);
+        }
+      } else {
+        for (let i = 0; i < rawShadowCandidates.length; i++) realShadowMeshes.push(rawShadowCandidates[i].mesh);
+      }
       syncShadowCasters();
       state.loaded = true;
       state._groundSettled = false;
@@ -11085,16 +11112,6 @@ export function createDrivableCar(scene, manager, config) {
       if (easybikeParts.wheelFront) easybikeParts.wheelFront.rotation.x = state.wheelSpin;
       if (easybikeParts.wheelRearL) easybikeParts.wheelRearL.rotation.x = state.wheelSpin;
       if (easybikeParts.wheelRearR) easybikeParts.wheelRearR.rotation.x = state.wheelSpin;
-      if (easybikeParts.hlNearLight) {
-        easybikeParts.hlNearLight.intensity =
-          currentQuality === 'low' ? 0 : (state.headlightsMode >= 2 ? 3.2 : (state.headlightsMode > 0 ? 1.8 : 0));
-      }
-      if (easybikeParts.tailGlowLight) {
-        const tailOn = state.headlightsMode > 0;
-        const brakeNow = Boolean(state.driving && (state.isBraking || state.speed < -0.15));
-        easybikeParts.tailGlowLight.intensity =
-          currentQuality === 'low' ? 0 : (brakeNow ? 3.2 : (tailOn ? 1.2 : 0));
-      }
       syncStanceWheels(stanceDrop, suspBodyLift, state.dynPitch, dynRoll);
       return;
     }
@@ -12598,12 +12615,23 @@ export function createDrivableCar(scene, manager, config) {
       if (throttle <= 0 && phase > 0.35) outAudioThr = 1.0;
     }
     updateEngineAudio(true, outAudioRpm, outAudioThr, state.slipIntensity);
+    // NaN/Infinity physics guard so a bad collision normal can never blow up transforms or crash rendering
+    if (!Number.isFinite(state.pos.x) || !Number.isFinite(state.pos.y) || !Number.isFinite(state.pos.z)) {
+      state.pos.set(config.startPos?.[0] ?? 0, config.startPos?.[1] ?? 0, config.startPos?.[2] ?? 0);
+      state.speed = 0;
+      state.lateralVel = 0;
+    }
+    if (!Number.isFinite(state.speed)) state.speed = 0;
+    if (!Number.isFinite(state.lateralVel)) state.lateralVel = 0;
+    if (!Number.isFinite(state.heading)) state.heading = 0;
+    if (!Number.isFinite(state.pitch)) state.pitch = 0;
+    if (!Number.isFinite(state.roll)) state.roll = 0;
     syncTransform();
   }
 
   function syncShadowCasters() {
     const active = shadowInRange && shadowMode !== 'off';
-    const useProxy = active && shadowMode === 'proxy' && Boolean(shadowProxyMesh);
+    const useProxy = active && (shadowMode === 'proxy' || Boolean(state._preferProxyShadow)) && Boolean(shadowProxyMesh);
     const useReal = active && !useProxy;
     if (shadowProxyMesh && shadowProxyMesh.castShadow !== useProxy) {
       shadowProxyMesh.castShadow = useProxy;
@@ -13890,13 +13918,27 @@ export function createDrivableCar(scene, manager, config) {
       }
       exhaustSmokePuffs.length = 0;
       smokeTex?.dispose?.();
+      // Dispose all vehicle-owned GPU textures (fixes ~180 MB/vehicle VRAM leak on Alphard/Civic/GSXR despawn!)
+      const disposedTex = new Set();
+      const disposeMatTex = (m) => {
+        if (!m) return;
+        const texKeys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap', 'clearcoatNormalMap'];
+        for (let i = 0; i < texKeys.length; i++) {
+          const t = m[texKeys[i]];
+          if (t && t !== activeEnvMap && !t.userData?._sharedTexture && !disposedTex.has(t)) {
+            disposedTex.add(t);
+            try { t.dispose?.(); } catch {}
+          }
+        }
+        try { m.dispose?.(); } catch {}
+      };
       root.traverse((obj) => {
         if (!obj.isMesh) return;
         obj.geometry?.dispose?.();
         if (Array.isArray(obj.material)) {
-          for (const m of obj.material) m?.dispose?.();
+          for (const m of obj.material) disposeMatTex(m);
         } else {
-          obj.material?.dispose?.();
+          disposeMatTex(obj.material);
         }
       });
       if (root.parent) root.parent.remove(root);

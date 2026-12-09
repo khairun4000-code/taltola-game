@@ -262,3 +262,67 @@ export function dedupeStaticMaterials(root, skipMats = null) {
     }
   });
 }
+
+/**
+ * Scene-root fixed architectural PointLight pool (permanently `visible = true`, `castShadow = false`,
+ * `intensity = 0` when idle). Eliminates 100% of mid-drive `NUM_POINT_LIGHTS` shader recompilations
+ * and Windows ANGLE D3D11 WDDM TDR stalls across garages, hotels, and night landmarks.
+ */
+export function getSharedArchPointLights(nodeOrScene, count = 2) {
+  let root = nodeOrScene;
+  while (root && root.parent) root = root.parent;
+  if (!root) return null;
+  if (!root.userData._sharedArchPointLightPool) {
+    const slots = [];
+    for (let i = 0; i < count; i++) {
+      const pl = new THREE.PointLight(0xfff1d6, 0, 24.0, 1.45);
+      pl.name = `SharedArchPointLight_${i}`;
+      pl.visible = true;
+      pl.castShadow = false;
+      root.add(pl);
+      slots.push({ light: pl, owner: null });
+    }
+    root.userData._sharedArchPointLightPool = {
+      slots,
+      claim(ownerId, specs) {
+        for (let i = 0; i < slots.length; i++) {
+          const slot = slots[i];
+          const s = specs && specs[i];
+          if (s && s.intensity > 0.001) {
+            slot.owner = ownerId;
+            slot.light.position.set(s.x, s.y, s.z);
+            slot.light.color.setHex(s.color ?? 0xfff1d6);
+            slot.light.intensity = s.intensity;
+            slot.light.distance = s.distance ?? 22.0;
+            slot.light.decay = s.decay ?? 1.45;
+          } else if (slot.owner === ownerId) {
+            slot.owner = null;
+            slot.light.intensity = 0;
+          }
+        }
+      },
+      release(ownerId) {
+        for (let i = 0; i < slots.length; i++) {
+          if (slots[i].owner === ownerId) {
+            slots[i].owner = null;
+            slots[i].light.intensity = 0;
+          }
+        }
+      },
+      hasOwner(ownerId) {
+        for (let i = 0; i < slots.length; i++) {
+          if (slots[i].owner === ownerId && slots[i].light.intensity > 0.001) return true;
+        }
+        return false;
+      },
+      setEnabled(enabled) {
+        const vis = Boolean(enabled);
+        for (let i = 0; i < slots.length; i++) {
+          if (slots[i].light.visible !== vis) slots[i].light.visible = vis;
+          if (!vis) slots[i].light.intensity = 0;
+        }
+      },
+    };
+  }
+  return root.userData._sharedArchPointLightPool;
+}

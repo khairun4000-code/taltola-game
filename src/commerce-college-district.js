@@ -5522,10 +5522,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
 
     addSpinningFan(-w * 0.24, h + 0.16, 0.2, intG);
     addSpinningFan(w * 0.24, h + 0.16, 0.2, intG);
-    // Warm interior ceiling lamp illuminating shop shelves & doorway for day/night street invitingness
-    const shopPt = new THREE.PointLight(0xffdfb0, 0.85, 9.5, 1.7);
-    shopPt.position.set(0, h - 0.45, 0.5);
-    intG.add(shopPt);
+    // Emissive ceiling tube lamps illuminate shop shelves & doorway cleanly without toggling dynamic PointLight shader counts!
     for (const lx of [-w * 0.28, w * 0.28]) {
       box(staticIntG, [1.35, 0.045, 0.14], [lx, h + 0.16, 0.2], bank.lampGlow, { castShadow: false });
     }
@@ -6699,9 +6696,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
       cylinder(pG, 0.085, 0.085, 0.035, [ulX, 3.60, wallZ], ironFenceMat, 10);
       cylinder(pDyn, 0.064, 0.064, 0.022, [ulX, 3.59, wallZ], bank.lampGlow, 10);
     }
-    const gateArchPt = new THREE.PointLight(0xffe4ad, 1.05, 8.8, 1.7);
-    gateArchPt.position.set(0, 3.42, wallZ + 0.35);
-    pDyn.add(gateArchPt);
+    // Recessed LED downlight fixtures above already provide warm portal accent without dynamic PointLight shader recompiles
     // Pasted white paper college notice sheets on inner face of left column + vertical Bangla flyers on right column (`step_20.png` Jul 2024!)
     box(pG, [0.015, 0.28, 0.21], [-colX + 0.48, 1.88, wallZ + 0.16], bank.crispWhite);
     box(pG, [0.015, 0.24, 0.19], [-colX + 0.48, 2.28, wallZ + 0.18], bank.crispWhite);
@@ -10513,11 +10508,8 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
       gD.add(tanhaShelf);
       box(gS, [0.16, 2.65, 0.78], [2.56, 1.44, hd + 0.36], colonialCreamMat);
       box(gS, [0.16, 2.65, 0.78], [7.12, 1.44, hd + 0.36], colonialCreamMat);
-      // Glowing white tube light, warm interior PointLight & spinning ceiling fan under Tanha awning!
+      // Glowing white tube light, warm light-spill decal & spinning ceiling fan under Tanha awning!
       box(gD, [1.85, 0.06, 0.09], [4.85, 2.68, hd + 0.72], bank.lampGlow, { castShadow: false });
-      const tanhaLight = new THREE.PointLight(0xfff1d6, 1.45, 7.5, 1.8);
-      tanhaLight.position.set(4.85, 2.45, hd + 0.85);
-      gD.add(tanhaLight);
       addWarmLightSpill(gD, 4.85, 0.16, hd + 1.55, 5.4, 3.0, 0, 0.16, 0.62);
       addSpinningFan(4.85, 2.74, hd + 0.96, gD);
       // Varnished Teakwood Counter with Chrome Trim + Glossy Glass Biscuit/Toffee Jars + Glowing Digital Scale + Awning Under-LED (`haji_08`!)
@@ -11092,8 +11084,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
           const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), bank.lampGlow);
           bulb.position.set(bxL, byL, bzL); nD.add(bulb);
         }
-        const constPt = new THREE.PointLight(0xffd480, 1.45, 12.0, 1.6);
-        constPt.position.set(0.4, flH * 1.85, cd * 0.28); nD.add(constPt);
+        // Emissive hanging bulbs illuminate the slab without dynamic PointLight shader recompiles
         // Yellow Steel Concrete Mixer (`ঢালাই মেশিন`), 2 Blue 200L Plastic Water Drums & Rebar Bundle in NE construction forecourt (`haji_05`!)
         const mixYellowMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.54, metalness: 0.32 });
         const drumBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.42, metalness: 0.08 });
@@ -11764,8 +11755,6 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
       const sweetBack = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.55), khulnaSweetshopMat);
       sweetBack.position.set(-5.0, 1.48, hd + 0.04); sD.add(sweetBack);
       box(sD, [2.1, 0.06, 0.09], [-5.0, 2.66, hd + 0.62], bank.lampGlow, { castShadow: false });
-      const sofolLight = new THREE.PointLight(0xffe8b5, 1.45, 7.2, 1.8);
-      sofolLight.position.set(-5.0, 2.42, hd + 0.80); sD.add(sofolLight);
       addWarmLightSpill(sD, -5.0, 0.16, hd + 1.55, 5.4, 3.0, 0, 0.15, 0.58);
       addShopBunting(sD, [-7.4, 2.86, hd + 0.36], [-2.4, 2.86, hd + 0.36], 0.18, 9);
       addSpinningFan(-5.0, 2.72, hd + 0.75, sD);
@@ -12527,20 +12516,39 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
     }
   });
 
-  // 6c. Helper to place real 3D Parked Rickshaws, CNGs, Motorcycles & Student Bicycles!
-  function placeParkedVehicleGLB(url, targetLen, placements) {
-    glbLoader.load(url, (gltf) => {
-      const tpl = gltf.scene;
-      tpl.updateMatrixWorld(true);
-      const b3 = new THREE.Box3().setFromObject(tpl);
-      const sz = new THREE.Vector3();
-      b3.getSize(sz);
-      const maxHoriz = Math.max(sz.x, sz.z, 0.01);
-      const s = targetLen / maxHoriz;
-      tpl.traverse((ch) => {
-        if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; }
+  // 6c. Cached GLB loader & per-vehicle distance culling for Parked Rickshaws, CNGs, Motorcycles & Bicycles!
+  // Eliminates duplicate multi-million-triangle GLB parses & shadow-pass explosions while keeping full Ultra 4K visuals up close.
+  const _propVehicleGlbCache = new Map();
+  const parkedVehicleEntries = [];
+  function loadCachedPropVehicleGLB(url, onReady) {
+    let entry = _propVehicleGlbCache.get(url);
+    if (!entry) {
+      entry = { tpl: null, maxHoriz: 1, callbacks: [] };
+      _propVehicleGlbCache.set(url, entry);
+      glbLoader.load(url, (gltf) => {
+        const tpl = gltf.scene;
+        tpl.updateMatrixWorld(true);
+        const b3 = new THREE.Box3().setFromObject(tpl);
+        const sz = new THREE.Vector3();
+        b3.getSize(sz);
+        entry.maxHoriz = Math.max(sz.x, sz.z, 0.01);
+        tpl.traverse((ch) => {
+          if (ch.isMesh) { ch.castShadow = false; ch.receiveShadow = true; }
+        });
+        mergeStaticMeshes(tpl);
+        entry.tpl = tpl;
+        const cbs = entry.callbacks;
+        entry.callbacks = [];
+        for (let i = 0; i < cbs.length; i++) cbs[i](tpl, entry.maxHoriz);
       });
-      mergeStaticMeshes(tpl);
+    }
+    if (entry.tpl) onReady(entry.tpl, entry.maxHoriz);
+    else entry.callbacks.push(onReady);
+  }
+
+  function placeParkedVehicleGLB(url, targetLen, placements) {
+    loadCachedPropVehicleGLB(url, (tpl, maxHoriz) => {
+      const s = targetLen / maxHoriz;
       for (const [vx, vy, vz, ry, rCol] of placements) {
         const inst = tpl.clone(true);
         inst.scale.setScalar(s);
@@ -12551,6 +12559,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         sb.getCenter(sc);
         inst.position.set(vx - sc.x, vy - sb.min.y, vz - sc.z);
         dynamicG.add(inst);
+        parkedVehicleEntries.push({ obj: inst, x: vx, z: vz });
         // Crisp dark AO ground contact shadow beneath every parked 3D vehicle!
         const sh = new THREE.Mesh(_contactShadowGeo, _contactShadowMat);
         sh.scale.set(Math.max(1.1, targetLen * 0.55), 1, Math.max(1.2, targetLen * 1.02));
@@ -12904,7 +12913,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
     const s = 4.35 / Math.max(sz.x, sz.z, 0.01);
     tpl.traverse((ch) => {
       if (!ch.isMesh) return;
-      ch.castShadow = true;
+      ch.castShadow = false;
       ch.receiveShadow = true;
     });
     for (const [cx, cz, ry, paintHex] of [
@@ -12931,6 +12940,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
       sb.getCenter(sc);
       car.position.set(cx - sc.x, 0.02 - sb.min.y, cz - sc.z);
       dynamicG.add(car);
+      parkedVehicleEntries.push({ obj: car, x: cx, z: cz });
       addOBB(cx, cz, 4.4, 1.85, ry + Math.PI * 0.5, 1.6);
     }
   });
@@ -13315,15 +13325,9 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         holder.add(tailLamp);
       }
 
-      glbLoader.load(vs.url, (gltf) => {
-        const inst = gltf.scene;
-        inst.updateMatrixWorld(true);
-        const b3 = new THREE.Box3().setFromObject(inst);
-        const sz = new THREE.Vector3();
-        b3.getSize(sz);
-        const s = vs.targetLen / Math.max(sz.x, sz.z, 0.01);
-        inst.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; } });
-        mergeStaticMeshes(inst);
+      loadCachedPropVehicleGLB(vs.url, (tpl, maxHoriz) => {
+        const inst = tpl.clone(true);
+        const s = vs.targetLen / maxHoriz;
         inst.scale.setScalar(s);
         inst.updateMatrixWorld(true);
         const sb = new THREE.Box3().setFromObject(inst);
@@ -13359,7 +13363,17 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
     const dz = playerPos.z - (-425.0);
     const want = dx * dx + dz * dz <= maxDistSq;
     if (root.visible !== want) root.visible = want;
-    if (want) tripoFoliage.syncVisibility(playerPos);
+    if (want) {
+      tripoFoliage.syncVisibility(playerPos);
+      const vehDistSq = currentQuality === 'ultra' ? (185 * 185) : (currentQuality === 'high' ? (150 * 150) : (115 * 115));
+      for (let i = 0; i < parkedVehicleEntries.length; i++) {
+        const pv = parkedVehicleEntries[i];
+        const vdx = playerPos.x - pv.x;
+        const vdz = playerPos.z - pv.z;
+        const vWant = vdx * vdx + vdz * vdz <= vehDistSq;
+        if (pv.obj.visible !== vWant) pv.obj.visible = vWant;
+      }
+    }
   }
 
   function setQualityMode(q = 'high', softwareFast = false) {

@@ -24,6 +24,7 @@ import { installUltraSmoothShadows, createAtmosphericSkyAndPMREM, createSunFlare
 import { CAR_FLEET_CONFIGS, createDrivableCar, createDrivableCarFleet } from './car.js';
 import { buildBangladeshiGarage, GARAGE_WORLD_POS, GARAGE_FACING_YAW } from './bangla-garage.js';
 import { convertPlateTextLang, toBanglaDigits, toLatinDigits } from './brta-plate.js';
+import { getSharedArchPointLights } from './scene-utils.js';
 import './style.css';
 
 installUltraSmoothShadows();
@@ -142,8 +143,19 @@ const gpuRendererInfo = (() => {
 })();
 const isEarlySoftwareGpu = gpuRendererInfo.isSoftware;
 const isDedicatedHardwareGpu = gpuRendererInfo.isDedicated;
+let webglContextLost = false;
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
+  webglContextLost = true;
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  webglContextLost = false;
+  try {
+    applyQuality(quality);
+    if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
+  } catch (err) {
+    console.warn('[WebGL] Context restore recovery warning:', err);
+  }
 });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -306,13 +318,13 @@ function setupPostProcessing() {
         }
         hasDepth = step(0.0005, stableD);
         float linD = linearDepthMeters(stableD);
-        float farCoC = smoothstep(260.0, 760.0, linD) * (1.0 - isSky) * hasDepth * clamp(uUltra * 0.90, 0.20, 0.90);
+        float farCoC = smoothstep(350.0, 900.0, linD) * (1.0 - isSky) * hasDepth * clamp(uUltra * 0.85, 0.18, 0.85);
 
-        // 0A. Artifact-Free Sub-Texel-to-1.15px Continuous 8-Tap Staggered Optical Horizon Diffusion (fast 60+ FPS, ZERO mosaic dots or halos!)
+        // 0A. Artifact-Free Sub-Texel-to-0.95px Continuous 8-Tap Staggered Optical Horizon Diffusion (keeps 150-350m buildings razor-sharp Extreme 4K!)
         vec3 dofCol = col;
         if (farCoC > 0.018) {
-          float radIn = mix(0.0, 0.60, farCoC);
-          float radOut = mix(0.0, 1.15, farCoC);
+          float radIn = mix(0.0, 0.48, farCoC);
+          float radOut = mix(0.0, 0.95, farCoC);
           vec2 stepIn = uTexel * radIn;
           vec2 stepOut = uTexel * radOut;
 
@@ -330,19 +342,19 @@ function setupPostProcessing() {
           float dU1 = texture2D(tDepth, u1).r;
           float dU2 = texture2D(tDepth, u2).r;
           float dU3 = texture2D(tDepth, u3).r;
-          float wu0 = smoothstep(220.0, 300.0, linearDepthMeters(dU0)) * (1.0 - smoothstep(0.99985, 0.99999, dU0)) * 0.95;
-          float wu1 = smoothstep(220.0, 300.0, linearDepthMeters(dU1)) * (1.0 - smoothstep(0.99985, 0.99999, dU1)) * 0.95;
-          float wu2 = smoothstep(220.0, 300.0, linearDepthMeters(dU2)) * (1.0 - smoothstep(0.99985, 0.99999, dU2)) * 0.95;
-          float wu3 = smoothstep(220.0, 300.0, linearDepthMeters(dU3)) * (1.0 - smoothstep(0.99985, 0.99999, dU3)) * 0.95;
+          float wu0 = smoothstep(310.0, 410.0, linearDepthMeters(dU0)) * (1.0 - smoothstep(0.99985, 0.99999, dU0)) * 0.95;
+          float wu1 = smoothstep(310.0, 410.0, linearDepthMeters(dU1)) * (1.0 - smoothstep(0.99985, 0.99999, dU1)) * 0.95;
+          float wu2 = smoothstep(310.0, 410.0, linearDepthMeters(dU2)) * (1.0 - smoothstep(0.99985, 0.99999, dU2)) * 0.95;
+          float wu3 = smoothstep(310.0, 410.0, linearDepthMeters(dU3)) * (1.0 - smoothstep(0.99985, 0.99999, dU3)) * 0.95;
 
           float r0 = texture2D(tDepth, k0).r;
           float r1 = texture2D(tDepth, k1).r;
           float r2 = texture2D(tDepth, k2).r;
           float r3 = texture2D(tDepth, k3).r;
-          float w0 = smoothstep(220.0, 300.0, linearDepthMeters(r0)) * (1.0 - smoothstep(0.99985, 0.99999, r0)) * 0.72;
-          float w1 = smoothstep(220.0, 300.0, linearDepthMeters(r1)) * (1.0 - smoothstep(0.99985, 0.99999, r1)) * 0.72;
-          float w2 = smoothstep(220.0, 300.0, linearDepthMeters(r2)) * (1.0 - smoothstep(0.99985, 0.99999, r2)) * 0.72;
-          float w3 = smoothstep(220.0, 300.0, linearDepthMeters(r3)) * (1.0 - smoothstep(0.99985, 0.99999, r3)) * 0.72;
+          float w0 = smoothstep(310.0, 410.0, linearDepthMeters(r0)) * (1.0 - smoothstep(0.99985, 0.99999, r0)) * 0.72;
+          float w1 = smoothstep(310.0, 410.0, linearDepthMeters(r1)) * (1.0 - smoothstep(0.99985, 0.99999, r1)) * 0.72;
+          float w2 = smoothstep(310.0, 410.0, linearDepthMeters(r2)) * (1.0 - smoothstep(0.99985, 0.99999, r2)) * 0.72;
+          float w3 = smoothstep(310.0, 410.0, linearDepthMeters(r3)) * (1.0 - smoothstep(0.99985, 0.99999, r3)) * 0.72;
 
           vec3 dofAccum = col * 1.15
             + max(texture2D(tDiffuse, u0).rgb, vec3(0.0)) * wu0
@@ -362,7 +374,7 @@ function setupPostProcessing() {
         float lum = dot(col, lumaW);
 
         // 0C. Unreal Engine 5 / GTA VI Dual-Scattering Aerial Perspective (luminous golden-blue air haze across far skyline)
-        float aerial = smoothstep(220.0, 780.0, linD) * (1.0 - isSky) * hasDepth * mix(0.08, 0.18, uUltra) * (1.0 - uNight * 0.52);
+        float aerial = smoothstep(290.0, 900.0, linD) * (1.0 - isSky) * hasDepth * mix(0.07, 0.16, uUltra) * (1.0 - uNight * 0.52);
         vec3 baseAir = max(uFogTint, vec3(0.04));
         vec3 airScatter = mix(baseAir, baseAir * 0.88 + uSunTint * 0.16, 0.34 * (1.0 - uNight));
         col = mix(col, airScatter, aerial);
@@ -399,6 +411,14 @@ function setupPostProcessing() {
       }
     `,
   });
+  // Always bind the exact active readBuffer depthTexture inside the pass so MSAA ping-pong never reads a stale depth buffer
+  const origUltraGradeRender = ultraGradePass.render.bind(ultraGradePass);
+  ultraGradePass.render = function (rend, writeBuf, readBuf, deltaTime, maskActive) {
+    if (ultraGradePass.uniforms?.tDepth) {
+      ultraGradePass.uniforms.tDepth.value = readBuf?.depthTexture || composerDepthTex1;
+    }
+    return origUltraGradeRender(rend, writeBuf, readBuf, deltaTime, maskActive);
+  };
   ultraGradePass.enabled = false;
   composer.addPass(ultraGradePass);
 
@@ -3152,13 +3172,15 @@ function applyQuality(nextQuality) {
     low: Math.min(dpr, 1.0),
     medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.0)),
     high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.02)),
-    // Locked 60+ FPS on RTX laptops: native crisp resolution (1.0..1.04x) + 2x Hardware MSAA + 2048 C1 B-Spline Shadows + 16x Anisotropy!
+    // Locked 60+ FPS Extreme GPU showcase: high-DPI supersampling on dedicated GPUs + 2x Hardware MSAA + 2560 C1 B-Spline Shadows + 16x Anisotropy!
     ultra: softwareRendererDetected
       ? Math.max(1.0, Math.min(dpr, 1.0))
-      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.04)),
+      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), isDedicatedHardwareGpu ? 1.18 : 1.06)),
   };
   const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
-  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 2048 : 1536;
+  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 8192)
+    ? 2560
+    : ((!softwareRendererDetected && maxTexSize >= 4096) ? 2048 : 1536);
   const highShadowRes = 1536;
   const shadowSizes = { low: 1024, medium: 1536, high: highShadowRes, ultra: ultraShadowRes };
   const useShadows = shadowsOverride === 'on'
@@ -3203,9 +3225,9 @@ function applyQuality(nextQuality) {
 
   if (!inStudio) {
     const softFast = softwareRendererDetected && !urlForcedQuality && isLow;
-    scene.fog.near = softFast ? 170 : (isLow ? 200 : (quality === 'medium' ? 280 : (isUltra ? 420 : 340)));
-    scene.fog.far = softFast ? 410 : (isLow ? 460 : (quality === 'medium' ? 640 : (isUltra ? 980 : 820)));
-    camera.far = softFast ? 450 : (isLow ? 500 : (quality === 'medium' ? 700 : (isUltra ? 1050 : 890)));
+    scene.fog.near = softFast ? 170 : (isLow ? 200 : (quality === 'medium' ? 280 : (isUltra ? 450 : 350)));
+    scene.fog.far = softFast ? 410 : (isLow ? 460 : (quality === 'medium' ? 640 : (isUltra ? 1080 : 860)));
+    camera.far = softFast ? 450 : (isLow ? 500 : (quality === 'medium' ? 700 : (isUltra ? 1150 : 920)));
     camera.updateProjectionMatrix();
     environment?.setFogBounds?.(scene.fog.near, scene.fog.far);
   }
@@ -3220,6 +3242,7 @@ function applyQuality(nextQuality) {
     indoorLight.visible = !isLow;
     if (isLow) indoorLight.intensity = 0;
   }
+  getSharedArchPointLights(scene)?.setEnabled?.(!isLow);
   if (ambientLight) {
     ambientLight.visible = true;
     ambientLight.intensity = isLow && !inStudio ? 0.58 : (isUltra ? 0.50 : 0.45);
@@ -8888,7 +8911,7 @@ function updateMovement(delta) {
   syncCastleSalamIndoorAtmosphere(insideCastleSalam);
 
   if (indoorLight) {
-    const wantI = (insideHouse && !insideCastleSalam && quality !== 'low') ? 1.55 : 0;
+    const wantI = ((insideHouse || insideCastleSalam) && quality !== 'low') ? (insideCastleSalam ? 1.15 : 1.55) : 0;
     if (indoorLight.intensity !== wantI) indoorLight.intensity = wantI;
     if (wantI > 0) {
       indoorLight.position.set(playerPos.x, playerPos.y + 0.55, playerPos.z);
@@ -9061,7 +9084,26 @@ let fpsTime = performance.now();
 let shadowFrameCounter = 0;
 let lastFullMapUpdate = 0;
 let smoothedRawDelta = 0.016;
+let _animateErrCount = 0;
 function animate() {
+  if (!ready || document.hidden || webglContextLost) return;
+  try {
+    animateFrame();
+  } catch (err) {
+    _animateErrCount++;
+    if (_animateErrCount <= 5 || _animateErrCount % 60 === 0) {
+      console.error('[GameLoop] Recovered from transient frame error:', err);
+    }
+    if (!Number.isFinite(playerPos.x) || !Number.isFinite(playerPos.y) || !Number.isFinite(playerPos.z)) {
+      playerPos.set(TALTOLA_HOUSE_OFFSET.x, 1.68, TALTOLA_HOUSE_OFFSET.z + 16);
+    }
+    if (!Number.isFinite(camera.position.x) || !Number.isFinite(camera.position.y) || !Number.isFinite(camera.position.z)) {
+      camera.position.copy(playerPos);
+    }
+  }
+}
+
+function animateFrame() {
   if (!ready || document.hidden) return;
   const instDelta = Math.min(clock.getDelta(), 0.033);
   // Track true vsync cadence cleanly without EMA lag-induced velocity rubber-banding, while damping extreme single-frame spikes!

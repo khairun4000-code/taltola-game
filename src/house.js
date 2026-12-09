@@ -1421,18 +1421,20 @@ export function buildHouse(scene, m) {
   try {
     bathReflector = new Reflector(new THREE.PlaneGeometry(0.50, 0.70), {
       clipBias: 0.003,
-      textureWidth: 512,
-      textureHeight: 512,
+      textureWidth: 384,
+      textureHeight: 384,
       color: 0xd8e2ec,
+      multisample: 0,
     });
     bathReflector.visible = false;
     group.add(bathReflector);
 
     wardrobeReflector = new Reflector(new THREE.PlaneGeometry(0.46, 1.48), {
       clipBias: 0.003,
-      textureWidth: 512,
-      textureHeight: 512,
+      textureWidth: 384,
+      textureHeight: 384,
       color: 0xd8e2ec,
+      multisample: 0,
     });
     wardrobeReflector.visible = false;
     group.add(wardrobeReflector);
