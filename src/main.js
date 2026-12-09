@@ -772,6 +772,7 @@ if (isDedicatedHardwareGpu && !isEarlySoftwareGpu && quality === 'ultra' && !loc
 if (!VALID_QUALITIES.includes(quality)) quality = isDedicatedHardwareGpu ? 'extreme' : 'high';
 let extremePixelScale = 1.0;
 let extremeMsaaCap = 4;
+let extremeShadowCap = 4096;
 let extremeLowFpsTicks = 0;
 let extremeHighFpsTicks = 0;
 let baseWalkFov = THREE.MathUtils.clamp(Number(localStorage.getItem('taltola_fov')) || 60, 48, 75);
@@ -3201,9 +3202,12 @@ function applyQuality(nextQuality) {
   const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 8192)
     ? 2560
     : ((!softwareRendererDetected && maxTexSize >= 4096) ? 2048 : 1536);
-  const extremeShadowRes = (!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 16384)
-    ? 4096
-    : ((!softwareRendererDetected && maxTexSize >= 8192) ? 3072 : 2048);
+  const extremeShadowRes = Math.min(
+    extremeShadowCap,
+    (!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 16384)
+      ? 4096
+      : ((!softwareRendererDetected && maxTexSize >= 8192) ? 3072 : 2048),
+  );
   const highShadowRes = 1536;
   const shadowSizes = { low: 1024, medium: 1536, high: highShadowRes, ultra: ultraShadowRes, extreme: extremeShadowRes };
   const useShadows = shadowsOverride === 'on'
@@ -9397,17 +9401,20 @@ function animateFrame() {
     // EXTREME GPU ★★ 60+ FPS Live Adaptive Headroom Governor:
     // Preserves 100% of Extreme shadows, 16x anisotropy, PBR normal/roughness, bloom & filmic grading while smoothly tuning
     // MSAA/pixelRatio fillrate whenever FPS dips below 57 so hardware GPUs stay locked above 60 FPS!
-    if (quality === 'extreme' && !softwareRendererDetected && ready && !inStudio && playStartedAt > 0 && (now - playStartedAt) > 3500 && (now - lastWarpAt) > 2500) {
-      if (currentFps < 57) {
+    if (quality === 'extreme' && !softwareRendererDetected && ready && !inStudio && playStartedAt > 0 && (now - playStartedAt) > 2500 && (now - lastWarpAt) > 2000) {
+      if (currentFps < 58) {
         extremeLowFpsTicks++;
         extremeHighFpsTicks = 0;
-        if (extremeLowFpsTicks >= 3) {
+        if (extremeLowFpsTicks >= 2) {
           extremeLowFpsTicks = 0;
           if (extremeMsaaCap > 2) {
             extremeMsaaCap = 2;
             applyQuality('extreme');
-          } else if (extremePixelScale > 0.86) {
-            extremePixelScale = Math.max(0.86, +(extremePixelScale - 0.07).toFixed(2));
+          } else if (extremeShadowCap > 2560) {
+            extremeShadowCap = extremeShadowCap > 3072 ? 3072 : 2560;
+            applyQuality('extreme');
+          } else if (extremePixelScale > 0.90) {
+            extremePixelScale = Math.max(0.90, +(extremePixelScale - 0.06).toFixed(2));
             const curBase = Math.max(1.0, Math.min(Math.max(window.devicePixelRatio || 1, 1.0), isDedicatedHardwareGpu ? 1.30 : 1.12));
             const nextPr = Math.max(0.95, curBase * extremePixelScale);
             renderer.setPixelRatio(nextPr);

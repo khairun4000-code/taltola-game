@@ -1436,6 +1436,17 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     );
   }
 
+  function addStormGrate(x, y, z, w = 1.06, d = 0.66) {
+    box(roadStatic, [w + 0.16, 0.036, d + 0.16], [x, y, z], concreteRoadMat, { castShadow: false });
+    box(roadStatic, [w, 0.024, d], [x, y + 0.012, z], drainDarkMat, { castShadow: false });
+    const bars = 7;
+    for (let i = 0; i < bars; i++) {
+      const bx = x - w * 0.42 + (i / (bars - 1)) * (w * 0.84);
+      box(roadStatic, [0.042, 0.028, d - 0.06], [bx, y + 0.018, z], chromeMat, { castShadow: false });
+    }
+    box(roadStatic, [w - 0.04, 0.026, 0.045], [x, y + 0.018, z], chromeMat, { castShadow: false });
+  }
+
   function addRoofDishAntenna(targetG, x, y, z, rotY = -0.7) {
     cylinder(targetG, 0.025, 0.035, 0.85, [x, y + 0.42, z], darkMetalMat, 6);
     const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.14, 0.16, 12), whiteSteelMat);
@@ -1480,12 +1491,9 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
         addRotBox(roadStatic, [0.36, 0.024, segL + 0.10], [cx + 2.52, 0.026, zm], sandPileMat, roadYaw, { castShadow: false });
         if (i % 3 === 0) box(roadStatic, [0.18, 0.10, 0.85], [cx - 3.45, 0.12, zm], drainWeedMat, { castShadow: false });
         addRotBox(roadStatic, [0.26, 0.14, segL + 0.12], [cx + 2.80, 0.05, zm], weatheredConcreteMat, roadYaw, { castShadow: false });
-        // Cast-iron WASA circular road manhole covers every ~38m + subtle weathered asphalt repair patches
+        // Cast-iron WASA circular road manhole covers every ~38m
         if (i % 4 === 1) {
           cylinder(roadStatic, 0.36, 0.38, 0.032, [cx + 0.45, 0.024, zm], drainGrateMat, 12);
-        }
-        if (i % 5 === 2) {
-          addRotBox(roadStatic, [2.1, 0.016, 3.8], [cx - 0.55, 0.032, zm], drainDarkMat, roadYaw, { castShadow: false });
         }
         // PVC rainwater drain outfall pipes from East residences into street gutter
         if (i % 2 === 1) {
@@ -1495,11 +1503,11 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
         }
       }
     }
-    // Concrete culverts & steel drain grates bridging the West gutter at gates + 3 Striped Concrete Speed Breakers!
+    // Concrete culverts & sculpted 3D steel drain grates bridging the West gutter at gates + 3 Striped Speed Breakers!
     for (const bz of [-495.0, -455.0, -432.0, -385.0, -342.0, -310.0, -274.0]) {
       const cx = policeRoadCenterX(bz);
       addRotBox(roadStatic, [0.92, 0.10, 2.8], [cx - 3.16, 0.11, bz], concreteRoadMat, roadYaw, { castShadow: false });
-      box(roadStatic, [0.76, 0.03, 0.72], [cx - 3.14, 0.165, bz + 1.55], drainGrateMat, { castShadow: false });
+      addStormGrate(cx - 3.14, 0.162, bz + 1.55, 0.72, 0.64);
     }
     addSpeedBreaker(policeRoadCenterX(-514.5), -514.5, 5.1, roadYaw);
     addSpeedBreaker(policeRoadCenterX(-432.0), -432.0, 5.1, roadYaw);
@@ -1757,8 +1765,7 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     }
     for (const gx of [263.6, 272.4, 242.6, 347.8]) {
       const gz = upperJessoreCenterZ(gx) + 4.68;
-      box(roadStatic, [1.22, 0.04, 0.80], [gx, 0.165, gz], concreteRoadMat, { castShadow: false });
-      box(roadStatic, [1.04, 0.03, 0.64], [gx, 0.178, gz], drainGrateMat, { castShadow: false, uvScale: 1.0 });
+      addStormGrate(gx, 0.162, gz, 1.04, 0.62);
     }
 
     const zW = (x) => upperJessoreCenterZ(x) + 6.72;
@@ -2018,9 +2025,17 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     addSolidBox(exteriorStatic, x0, x0 + 0.36, z0, z1, 0, roofY, mosqueMarbleMat, { uvScale: 2.8 });
     addSolidBox(exteriorStatic, x0, xInnerE, z0, z0 + 0.34, 0, roofY, mosqueMarbleMat, { uvScale: 2.8 });
     addSolidBox(exteriorStatic, x0, xInnerE, z1 - 0.34, z1, 0, roofY, mosqueMarbleMat, { uvScale: 2.8 });
-    // Travertine stone dado & glossy teal-emerald mosaic exterior accent strips!
-    box(exteriorStatic, [xInnerE - x0 + 0.4, 0.26, z1 - z0 + 0.4], [cx, f2Y - 0.06, cz], mosaicTealMat, { uvScale: 2.0 });
-    box(exteriorStatic, [x1 - x0 + 0.4, 0.24, z1 - z0 + 0.4], [(x0 + x1) * 0.5, roofY - 0.06, cz], mosaicTealMat, { uvScale: 2.0 });
+    // Hollow Exterior Perimeter Teal-Mosaic Accent Friezes ONLY (100% open SW stairwell & unobstructed 2F Saf Carpet!)
+    for (const [bandY, bx1] of [[f2Y - 0.10, xInnerE], [roofY - 0.08, x1]]) {
+      const bw = bx1 - x0;
+      const bcx = (x0 + bx1) * 0.5;
+      box(exteriorStatic, [0.14, 0.24, z1 - z0 + 0.24], [x0 - 0.06, bandY, cz], mosaicTealMat, { uvScale: 2.0 });
+      box(exteriorStatic, [bw + 0.24, 0.24, 0.14], [bcx, bandY, z0 - 0.06], mosaicTealMat, { uvScale: 2.0 });
+      box(exteriorStatic, [bw + 0.24, 0.24, 0.14], [bcx, bandY, z1 + 0.06], mosaicTealMat, { uvScale: 2.0 });
+      if (bx1 === x1) {
+        box(exteriorStatic, [0.14, 0.24, z1 - z0 + 0.24], [x1 + 0.06, bandY, cz], mosaicTealMat, { uvScale: 2.0 });
+      }
+    }
 
     // Tall Pointed-Arch Islamic Windows & Geometric Jaali Panels along North & South Facades (BOTH floors!)
     for (const flY of [gfY, f2Y]) {
@@ -2337,7 +2352,7 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     // 2nd Floor Body + Parapet + Recessed Barred Windows
     box(exteriorStatic, [x1 - x0, totH - gfH, z1 - z0], [cx, gfH + (totH - gfH) * 0.5, cz], weatheredConcreteMat, { uvScale: 2.8 });
     box(exteriorStatic, [x1 - x0 - 0.4, 0.08, z1 - z0 - 0.4], [cx, gfH - 0.06, cz], ceilingWhiteMat);
-    box(exteriorStatic, [x1 - x0 + 0.35, 0.20, z1 - z0 + 0.35], [cx, gfH, cz], wallPanelInsetMat);
+    box(exteriorStatic, [x1 - x0 + 0.35, 0.20, z1 - z0 + 0.35], [cx, gfH + 0.14, cz], wallPanelInsetMat);
     box(exteriorStatic, [x1 - x0 + 0.35, 0.72, z1 - z0 + 0.35], [cx, totH + 0.36, cz], weatheredConcreteMat);
     for (const wy of [1.75, 5.15]) {
       for (const wz of [-511.2, -505.8]) addDetailedWindow(exteriorStatic, 'Z', x0 - 0.04, wy, wz, 1.65, 1.38, { withChajja: true, faceSign: -1 });
@@ -2464,7 +2479,16 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     });
 
     for (let fl = 0; fl < 3; fl++) {
-      box(exteriorStatic, [x1 - x0 + 0.24, 0.30, z1 - z0 + 0.24], [cx, fl * 3.70 + 3.60, cz], hospitalTealMat);
+      const bandY = fl === 0 ? (gfH + 0.12) : (fl * 3.70 + 3.60);
+      if (fl === 0) {
+        // Hollow exterior perimeter trim strips above GF ceiling so ZERO teal band ever cuts inside walkable Hospital hall!
+        box(exteriorStatic, [0.16, 0.28, z1 - z0 + 0.24], [x1 + 0.06, bandY, cz], hospitalTealMat);
+        box(exteriorStatic, [0.16, 0.28, z1 - z0 + 0.24], [x0 - 0.06, bandY, cz], hospitalTealMat);
+        box(exteriorStatic, [x1 - x0 + 0.24, 0.28, 0.16], [cx, bandY, z0 - 0.06], hospitalTealMat);
+        box(exteriorStatic, [x1 - x0 + 0.24, 0.28, 0.16], [cx, bandY, z1 + 0.06], hospitalTealMat);
+      } else {
+        box(exteriorStatic, [x1 - x0 + 0.24, 0.30, z1 - z0 + 0.24], [cx, bandY, cz], hospitalTealMat);
+      }
       for (let wz = z0 + 3.6; wz <= z1 - 3.6; wz += 4.6) {
         if (fl === 0 && Math.abs(wz - cz) < 3.4) continue;
         addDetailedWindow(exteriorStatic, 'Z', x1 + 0.04, fl * 3.70 + 2.08, wz, 2.22, 1.52, { withChajja: true, faceSign: 1 });
@@ -2678,7 +2702,7 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
 
     box(exteriorStatic, [x1 - x0, totH - gfH, z1 - z0], [cx, gfH + (totH - gfH) * 0.5, cz], creamPlasterMat, { uvScale: 3.0 });
     box(exteriorStatic, [x1 - x0 - 0.5, 0.08, z1 - z0 - 0.5], [cx, gfH - 0.06, cz], ceilingWhiteMat);
-    box(exteriorStatic, [23.4, 0.26, 11.4], [cx, gfH, cz], hospitalTealMat);
+    box(exteriorStatic, [23.4, 0.24, 11.4], [cx, gfH + 0.15, cz], hospitalTealMat);
     box(exteriorStatic, [23.6, 0.24, 11.6], [cx, totH + 0.12, cz], creamPlasterMat);
     for (let wx = 294.0; wx <= 311.0; wx += 3.4) {
       if (Math.abs(wx - cx) > 2.2) addDetailedWindow(exteriorStatic, 'X', wx, 1.85, z1 + 0.04, 1.85, 1.40, { withChajja: true, faceSign: 1 });

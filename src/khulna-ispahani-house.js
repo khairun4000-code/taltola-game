@@ -628,11 +628,15 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.90 });
   const brassGoldMat = new THREE.MeshStandardMaterial({ color: 0xd9a73e, roughness: 0.24, metalness: 0.88, envMapIntensity: 1.15 });
   const teakWoodMat = createPhotoPBR('./assets/castle_salam/textures/walnut_hardwood_planks.webp', {
-    color: 0xbe8962, roughness: 0.44, metalness: 0.08, envMapIntensity: 0.58, pbrStrength: 1.9, normalScale: 0.56,
+    color: 0xdca472, roughness: 0.42, metalness: 0.08, envMapIntensity: 0.64, pbrStrength: 1.9, normalScale: 0.56,
   });
+  teakWoodMat.emissive.setHex(0x2e180a);
+  teakWoodMat.emissiveIntensity = 0.20;
   const mahoganyMat = createPhotoPBR('./assets/castle_salam/textures/walnut_hardwood_planks.webp', {
-    color: 0x8f563e, roughness: 0.36, metalness: 0.10, envMapIntensity: 0.64, pbrStrength: 1.8, normalScale: 0.50,
+    color: 0xb06e4e, roughness: 0.36, metalness: 0.10, envMapIntensity: 0.68, pbrStrength: 1.8, normalScale: 0.50,
   });
+  mahoganyMat.emissive.setHex(0x241008);
+  mahoganyMat.emissiveIntensity = 0.16;
   const crimsonCarpetMat = new THREE.MeshStandardMaterial({ color: 0x8b1c22, roughness: 0.90 });
   const burgundySofaMat = new THREE.MeshStandardMaterial({ color: 0x6b1a23, roughness: 0.76 });
   const creamLinenMat = new THREE.MeshStandardMaterial({ color: 0xf8f5ee, roughness: 0.86 });
@@ -750,10 +754,16 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
       }
       idx++;
     }
-    // Flush rectangular cast-iron storm-drain grates flanking gate apron (real photographed Khulna PBR grate!)
+    // Crisp 3D Sculpted Cast-Iron Storm-Drain Grates flanking gate apron (zero UV cropping or dark blobs!)
     for (const gx of [187.8, 196.6, 173.5]) {
       const gz = jessoreCenterZ(gx) + 4.55;
-      box(roadStatic, [1.08, 0.04, 0.66], [gx, 0.162, gz], drainGrateMat, { castShadow: false, uvScale: 1.0 });
+      box(roadStatic, [1.20, 0.036, 0.78], [gx, 0.162, gz], courtyardMat, { castShadow: false });
+      box(roadStatic, [1.04, 0.024, 0.62], [gx, 0.174, gz], darkMetalMat, { castShadow: false });
+      for (let i = 0; i < 7; i++) {
+        const bx = gx - 0.44 + (i / 6) * 0.88;
+        box(roadStatic, [0.042, 0.028, 0.56], [bx, 0.180, gz], chromeMat, { castShadow: false });
+      }
+      box(roadStatic, [1.00, 0.026, 0.045], [gx, 0.180, gz], chromeMat, { castShadow: false });
     }
     // Concrete utility poles & sagging multi-strand wires right where seen in final_step_202.png!
     const poleXs = [171.2, 204.2, 224.0];
@@ -1421,9 +1431,12 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
     addSolidBox(exteriorStatic, mx0, mx0 + 0.32, mz0, mz1, 0, roofY, terracottaMat, { uvScale: 3.0 });
     addSolidBox(exteriorStatic, mx1 - 0.32, mx1, mz0, mz1, 0, roofY, terracottaMat, { uvScale: 3.0 });
     addSolidBox(exteriorStatic, mx0, mx1, mz1 - 0.32, mz1, 0, roofY, terracottaMat, { uvScale: 3.0 });
-    // White corner quoins along rear corners & floor molding all around
-    box(exteriorStatic, [mx1 - mx0 + 0.4, 0.22, mz1 - mz0 + 0.4], [mCx, f2Y - 0.06, mCz], whiteQuoinMat);
-    box(exteriorStatic, [mx1 - mx0 + 0.5, 0.24, mz1 - mz0 + 0.5], [mCx, roofY - 0.06, mCz], whiteQuoinMat);
+    // Hollow Exterior Perimeter White Cornice Moldings ONLY (keeps BOTH stairwells, 2F checkered marble & rooftop 100% open!)
+    for (const [mY, mH] of [[f2Y - 0.06, 0.22], [roofY - 0.06, 0.24]]) {
+      box(exteriorStatic, [0.18, mH, mz1 - mz0 + 0.36], [mx0 - 0.08, mY, mCz], whiteQuoinMat);
+      box(exteriorStatic, [0.18, mH, mz1 - mz0 + 0.36], [mx1 + 0.08, mY, mCz], whiteQuoinMat);
+      box(exteriorStatic, [mx1 - mx0 + 0.36, mH, 0.18], [mCx, mY, mz1 + 0.08], whiteQuoinMat);
+    }
     // Side & rear shuttered colonial windows
     for (const wy of [gfY + 1.85, f2Y + 1.85]) {
       for (const wz of [-494.5, -488.5]) {
@@ -1682,10 +1695,10 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
     box(mansionInt, [1.95, 0.20, 1.45], [201.1, f2Y + 0.46, -487.2], creamLinenMat);
     addCeilingFan([200.6, roofY - 0.16, -491.6]);
 
-    // Interior Glowing Wall Sconces / Ceiling Lamps for warm atmosphere
+    // Interior Glowing Ceiling Lamps offset cleanly from spinning ceiling fans (zero overlap!)
     for (const [lx, ly, lz] of [
-      [183.8, f2Y - 0.12, -492.4], [200.6, f2Y - 0.12, -492.5],
-      [183.8, roofY - 0.12, -491.6], [200.6, roofY - 0.12, -491.6],
+      [183.8, f2Y - 0.14, -494.0], [200.6, f2Y - 0.14, -494.0],
+      [183.8, roofY - 0.14, -493.4], [200.6, roofY - 0.14, -493.4],
     ]) {
       box(mansionInt, [0.78, 0.06, 0.78], [lx, ly, lz], warmGlowMat);
     }
