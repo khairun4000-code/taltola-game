@@ -7637,18 +7637,18 @@ export function createDrivableCar(scene, manager, config) {
               out.roughness = 0.24;
             } else if (tailSet.has(mName)) {
               if (baseCfgId === 'pulsar_150') {
-                // Multi-faceted crystal-chrome Pulsar 150 optical tail reflector (replaces chalky white plastic look!)
+                // Authentic Bajaj Pulsar 150 clear crystal twin-blade optical tail lamp (clean silver-crystal when OFF, vivid ruby-red LED when ON/Braking!)
                 out = new THREE.MeshPhysicalMaterial({
                   name: mName,
-                  color: new THREE.Color('#dce6f4'),
-                  emissive: new THREE.Color('#ff1424'),
-                  emissiveMap: mat.map || null,
+                  color: new THREE.Color('#eef4fa'),
+                  map: mat.map || null,
+                  emissive: new THREE.Color('#ff1022'),
                   emissiveIntensity: 0.0,
-                  roughness: 0.09,
-                  metalness: 0.90,
+                  roughness: 0.08,
+                  metalness: 0.42,
                   clearcoat: 1.0,
-                  clearcoatRoughness: 0.04,
-                  envMapIntensity: 1.55,
+                  clearcoatRoughness: 0.03,
+                  envMapIntensity: 1.45,
                   side: THREE.DoubleSide,
                 });
                 out.userData.envMapScale = 1.05;
@@ -8809,45 +8809,8 @@ export function createDrivableCar(scene, manager, config) {
             });
 
             if (tlSpec.nativeTwinStrip) {
-              // Authentic Bajaj Pulsar 150 twin vertical crystal LED light blades (no black center hole/box!)
-              const bladeMat = new THREE.MeshPhysicalMaterial({
-                color: 0xc81020,
-                emissive: new THREE.Color(0xff1022),
-                emissiveIntensity: 0.24,
-                roughness: 0.10,
-                metalness: 0.14,
-                clearcoat: 1.0,
-                clearcoatRoughness: 0.04,
-              });
-              const prismMat = new THREE.MeshPhysicalMaterial({
-                color: 0xff2a38,
-                emissive: new THREE.Color(0xff1424),
-                emissiveIntensity: 0.36,
-                roughness: 0.08,
-                metalness: 0.10,
-                clearcoat: 1.0,
-                clearcoatRoughness: 0.03,
-              });
-              const stripGeo = new THREE.BoxGeometry(0.010, th * 0.88, 0.0032);
-              const prismGeo = new THREE.BoxGeometry(0.0068, th * 0.105, 0.0022);
-              for (const sx of [-0.033, 0.033]) {
-                const bar = new THREE.Mesh(stripGeo, bladeMat);
-                bar.position.set(sx, 0, -0.0035);
-                bar.castShadow = false;
-                bar.receiveShadow = false;
-                tlGroup.add(bar);
-                for (let d = 0; d < 6; d++) {
-                  const dy = (d - 2.5) * (th * 0.135);
-                  const prism = new THREE.Mesh(prismGeo, prismMat);
-                  prism.position.set(sx, dy, -0.0052);
-                  prism.castShadow = false;
-                  prism.receiveShadow = false;
-                  tlGroup.add(prism);
-                }
-              }
-
-              bodyTiltGroup.add(tlGroup);
-              bikeTaillightUnit = { group: tlGroup, bulbMat: prismMat, stripMat: bladeMat, glassMat: null, haloMat: null, glowLight: null };
+              // Use the native crystal twin-blade Pulsar 150 tail lamp meshes directly (`tailMats`) without any protruding external red strips!
+              bikeTaillightUnit = null;
             } else {
               // Turn GLB rear taillight lens & indicator pods into clean transparent glass so LED strips sit INSIDE!
               orientedWrapper.updateMatrixWorld(true);
@@ -12745,8 +12708,10 @@ export function createDrivableCar(scene, manager, config) {
     if (tailMats.length && !config.isGameReadyCorolla) {
       if (config.nativeBikeLights) {
         const tailOn = Boolean(state.headlightsMode > 0);
-        const brakeNow = Boolean(state.driving && state.isBraking && state.speed > 0.25);
-        const targetTail = brakeNow ? 4.2 : (tailOn ? 1.8 : 0.0);
+        const brakeNow = Boolean(state.driving && state.isBraking);
+        const targetTail = baseCfgId === 'pulsar_150'
+          ? (brakeNow ? 8.2 : (tailOn ? 3.4 : 0.0))
+          : (brakeNow ? 4.8 : (tailOn ? 1.9 : 0.0));
         for (const m of tailMats) m.emissiveIntensity = targetTail;
       } else {
         const baseTail = state.headlightsMode > 0 ? 4.2 : (state.driving ? 2.1 : 1.6);
