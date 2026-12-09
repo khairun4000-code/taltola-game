@@ -11,6 +11,7 @@ import {
 import { createCastleSalamTripoManager } from './castle-salam-tripo-assets.js';
 import {
   CORE_HOLES,
+  setActiveCastleDoorSystem,
   addSlabWithCutouts,
   buildGFInterior,
   build2FInterior,
@@ -25,6 +26,7 @@ import {
   createCastleElevatorAudio,
   getCastleVerticalMats,
 } from './hotel-castle-salam-vertical.js';
+import { createHotelDoorSystem } from './hotel-door-system.js';
 
 /**
  * HOTEL CASTLE SALAM — G-8 K.D.A. AVENUE, ROYAL MORE, KHULNA (EST. 1996)
@@ -896,6 +898,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   });
 
   const floorColliders = CASTLE_LIFT_STOPS.map(() => []);
+  const doorSystem = createHotelDoorSystem({ worldToLocalXZ: castleSalamWorldToLocalXZ });
 
   // Warm Golden 5-Star Hotel Interior PMREM Environment Map + 1024px Photographic PBR Assets
   const hotelWarmEnv = createHotelWarmPMREM(renderer);
@@ -1250,15 +1253,22 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   box(exteriorShellG, [0.09, 3.08, 0.14], [-3.28, 2.04, 4.45], A.brassGold);
   box(exteriorShellG, [2.35, 0.22, 0.24], [-4.72, 3.06, 4.24], A.acUnitWhite);
   box(exteriorShellG, [2.20, 0.04, 0.08], [-4.72, 2.94, 4.24], A.blackMetal);
-  // Open propped glass door leaves swung inward
-  box(exteriorShellG, [0.06, 2.45, 1.12], [-6.12, 1.72, 3.92], A.clearGlass, { castShadow: false });
-  box(exteriorShellG, [0.08, 0.08, 1.14], [-6.12, 0.56, 3.92], A.brassGold);
-  box(exteriorShellG, [0.08, 0.08, 1.14], [-6.12, 2.92, 3.92], A.brassGold);
-  cylinder(exteriorShellG, 0.018, 0.018, 1.05, [-6.02, 1.56, 3.55], A.chrome, 8);
-  box(exteriorShellG, [0.06, 2.45, 1.12], [-3.34, 1.72, 3.92], A.clearGlass, { castShadow: false });
-  box(exteriorShellG, [0.08, 0.08, 1.14], [-3.34, 0.56, 3.92], A.brassGold);
-  box(exteriorShellG, [0.08, 0.08, 1.14], [-3.34, 2.92, 3.92], A.brassGold);
-  cylinder(exteriorShellG, 0.018, 0.018, 1.05, [-3.44, 1.56, 3.55], A.chrome, 8);
+  // 5-Star Automatic Sliding Bronze-Framed Glass Sensor Entrance Doors (`lx ∈ [-6.15, -3.30], lz = 4.45`)!
+  doorSystem.addSlidingGlassDoor({
+    parent: liftAnimG,
+    x: -4.73,
+    y: LOBBY_Y,
+    z: 4.45,
+    width: 2.86,
+    height: 2.46,
+    axis: 'x',
+    label: 'Hotel Castle Salam Entrance',
+    autoOpen: true,
+    triggerDist: 3.15,
+    frameMat: vm.darkBronzeFrame,
+    glassMat: A.clearGlass,
+    trimMat: vm.antiqueGold,
+  });
 
   // Iconic B08 Projecting Dark Mahogany Entrance Canopy w/ Double Brushed Antique-Gold Perimeter Fascia Trim & Downlights!
   const canW = 11.2, canD = 2.45, canZ = Z_FRONT + 1.12;
@@ -1597,6 +1607,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   // =========================================================================
   // 4. BUILD ALL 6 EXPANSIVE 26.4m × 30.0m INTERIOR FLOORS + ROOFTOP TERRACE-9
   // =========================================================================
+  setActiveCastleDoorSystem(doorSystem);
   buildGFInterior(floorGroups[0], floorHeroGroups[0], floorColliders[0], A, tripoMgr, mats, {
     Y: LOBBY_Y, CEIL: 4.30, Z_BACK, Z_FRONT, W, movenpickMat,
   });
@@ -1615,6 +1626,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   buildRFRooftop(exteriorShellG, roofDetailG, floorGroups[5], floorHeroGroups[5], floorColliders[5], A, tripoMgr, mats, {
     RY: RIGHT_ROOF_Y, LEFT_ROOF_Y, Z_BACK, Z_FRONT, W, poolCX, poolCZ, poolW, poolD,
   });
+  setActiveCastleDoorSystem(null);
 
   // Start async loading of all untouched Tripo 3D hero GLBs (Luxury King Beds, Chesterfield Sofas, Wingbacks & 4m Areca Palms!)
   tripoMgr.startLoading();
@@ -1702,18 +1714,27 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   tagBucket(liftAnimG, false);
   for (const fg of floorGroups) tagBucket(fg, false);
 
-  try { mergeStaticMeshes(exteriorShellG); } catch {}
-  try { mergeStaticMeshes(stairwellG); } catch {}
-  try { mergeStaticMeshes(roofDetailG); } catch {}
+  const keepLive = { skipPredicate: (o) => Boolean(o.userData?.noMerge) };
+  try { mergeStaticMeshes(exteriorShellG, keepLive); } catch {}
+  try { mergeStaticMeshes(stairwellG, keepLive); } catch {}
+  try { mergeStaticMeshes(roofDetailG, keepLive); } catch {}
   for (const fg of floorGroups) {
-    try { mergeStaticMeshes(fg); } catch {}
+    try { mergeStaticMeshes(fg, keepLive); } catch {}
   }
 
   for (const grp of [exteriorShellG, stairwellG, roofDetailG, ...floorGroups]) {
     grp.traverse((obj) => {
       if (obj.isMesh) {
-        obj.matrixAutoUpdate = false;
-        obj.updateMatrix();
+        let isDyn = false;
+        let cur = obj;
+        while (cur && cur !== grp) {
+          if (cur.userData?.noMerge) { isDyn = true; break; }
+          cur = cur.parent;
+        }
+        if (!isDyn) {
+          obj.matrixAutoUpdate = false;
+          obj.updateMatrix();
+        }
         if (grp === exteriorShellG) {
           obj.userData._canCastShadow = obj.castShadow;
           obj.userData._canReceiveShadow = obj.receiveShadow;
@@ -1854,20 +1875,42 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     }
   }
 
+  function activeFloorIndexForFootY(footY = 0) {
+    if (footY < 4.30) return 0;   // GF (0.50 .. ceiling 4.30)
+    if (footY < 9.00) return 1;   // 2F (4.50 .. ceiling 8.95)
+    if (footY < 13.20) return 2;  // 3F (9.20 .. ceiling 13.15)
+    if (footY < 17.40) return 3;  // 4F (13.40 .. ceiling 17.35)
+    if (footY < 21.60) return 4;  // 5F (17.60 .. ceiling 21.55)
+    return 5;                     // RF Terrace-9 & Lower BBQ Deck
+  }
+
   function getPrompt(playerPos) {
-    if (!playerPos || !isNearLiftLobby(playerPos)) return null;
-    const cur = CASTLE_LIFT_STOPS[state.liftFloorIndex] || CASTLE_LIFT_STOPS[0];
+    if (!playerPos) return null;
     if (isInsideLift(playerPos)) {
+      const cur = CASTLE_LIFT_STOPS[state.liftFloorIndex] || CASTLE_LIFT_STOPS[0];
       return `[E] Hotel Castle Salam Lift (${cur.code}) · ফ্লোর সিলেক্ট করুন (GF – RF Terrace-9)`;
     }
-    return `[E] Hotel Castle Salam Lift (${cur.code}) · কল / ফ্লোর সিলেক্ট করুন`;
+    const doorPrompt = doorSystem.getPrompt(playerPos);
+    if (doorPrompt) return doorPrompt;
+    if (isNearLiftLobby(playerPos)) {
+      const cur = CASTLE_LIFT_STOPS[state.liftFloorIndex] || CASTLE_LIFT_STOPS[0];
+      return `[E] Hotel Castle Salam Lift (${cur.code}) · কল / ফ্লোর সিলেক্ট করুন`;
+    }
+    return null;
   }
 
   function interact(playerPos) {
-    if (!playerPos || (!isNearLiftLobby(playerPos) && !isInsideLift(playerPos))) return null;
+    if (!playerPos) return null;
+    if (isInsideLift(playerPos)) {
+      openDoors();
+      return 'open_lift_keypad';
+    }
+    const doorRes = doorSystem.interact(playerPos);
+    if (doorRes) return doorRes;
+    if (!isNearLiftLobby(playerPos)) return null;
     const footY = playerPos.y - 1.68;
     const nearIdx = nearestFloorIndex(footY);
-    if (!isInsideLift(playerPos) && Math.abs(state.liftY - CASTLE_LIFT_STOPS[nearIdx].y) > 0.45) {
+    if (Math.abs(state.liftY - CASTLE_LIFT_STOPS[nearIdx].y) > 0.45) {
       goToFloor(nearIdx);
     } else {
       openDoors();
@@ -1889,7 +1932,8 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     }
 
     // 2. Enclosed U-Shaped Switchback Stairwell (GF -> 2F -> 3F -> 4F -> 5F -> 21.00m Mezzanine -> 24.40m RF!)
-    if (lx >= STAIR_X0 - 0.04 && lx <= STAIR_X1 + 0.04 && lz >= STAIR_REAR_Z - 0.05 && lz <= STAIR_OPEN_Z + 0.12) {
+    const stairFrontLimitZ = (footY >= 20.0 && footY <= 23.6) ? -4.54 : (STAIR_OPEN_Z + 0.14);
+    if (lx >= STAIR_X0 - 0.04 && lx <= STAIR_X1 + 0.04 && lz >= STAIR_REAR_Z - 0.05 && lz <= stairFrontLimitZ) {
       let bestStairY = -1;
       const runSpan = STAIR_FRONT_RUN_Z - STAIR_LAND_Z; // 2.90m
       for (let f = 0; f < STAIR_FLIGHTS.length; f++) {
@@ -1975,17 +2019,17 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     if (!pos || isInsideLift(pos)) return null;
     const { lx, lz } = castleSalamWorldToLocalXZ(pos.x, pos.z);
     if (groundY >= 23.6) {
-      if (lx >= 3.8 && lx <= 12.8 && lz >= -21.8 && lz <= -11.2) return RIGHT_ROOF_Y + 3.22;
-      if (lx >= -1.6 && lx <= 3.4 && lz >= -21.8 && lz <= -14.2) return RIGHT_ROOF_Y + 3.05;
+      if (lx >= 3.8 && lx <= 12.8 && lz >= -21.8 && lz <= -11.2) return RIGHT_ROOF_Y + 2.90;
+      if (lx >= -1.6 && lx <= 3.4 && lz >= -21.8 && lz <= -14.2) return RIGHT_ROOF_Y + 2.72;
       return null;
     }
     if (Math.abs(lx) > W * 0.5 || lz < Z_BACK || lz > Z_FRONT) return null;
     if (inCoreHole(lx, lz, 0.08)) return null;
-    if (groundY >= 0.16 && groundY < 4.0) return 4.22;
-    if (groundY >= 4.1 && groundY < 8.7) return 8.88;
-    if (groundY >= 8.9 && groundY < 13.0) return 13.08;
-    if (groundY >= 13.1 && groundY < 17.2) return 17.28;
-    if (groundY >= 17.3 && groundY < 21.4) return 21.48;
+    if (groundY >= 0.16 && groundY < 4.30) return 3.92;
+    if (groundY >= 4.30 && groundY < 9.00) return 8.57;
+    if (groundY >= 9.00 && groundY < 13.20) return 12.77;
+    if (groundY >= 13.20 && groundY < 17.40) return 16.97;
+    if (groundY >= 17.40 && groundY < 21.60) return 21.17;
     return null;
   }
 
@@ -2006,7 +2050,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
         continue;
       }
 
-      if (footY < 4.15) {
+      if (footY < 4.30) {
         // GF Exterior Perimeter Shell
         block(-W * 0.5 - 0.25, W * 0.5 + 0.25, Z_BACK - 0.25, Z_BACK + 0.42);
         block(-W * 0.5 - 0.25, -W * 0.5 + 0.42, Z_BACK, Z_FRONT + 0.2);
@@ -2020,15 +2064,17 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
         // Exterior Granite Monument Sign & Far-Right Corner Shop Bay
         block(-2.15, 4.15, Z_FRONT + 0.52, Z_FRONT + 1.32);
         block(8.98, W * 0.5 + 0.1, Z_FRONT - 0.10, Z_FRONT + 1.34);
-        // GF Stairwell Right-Lane Underside Wall (prevents ducking beneath ascending flight!)
-        block(STAIR_MID_X, STAIR_X1 + 0.08, -5.65, STAIR_OPEN_Z + 0.08);
+        // GF Stairwell Right-Lane Underside Wall (prevents ducking beneath ascending flight while standing on GF, never blocks climbing off 2F!)
+        if (footY < 1.85) {
+          block(STAIR_MID_X, STAIR_X1 + 0.08, -5.65, STAIR_OPEN_Z + 0.08);
+        }
       } else if (footY < 28.5) {
         // Upper Floors & Rooftop Perimeter Shell
         block(-W * 0.5 - 0.30, W * 0.5 + 0.30, Z_BACK - 0.30, Z_BACK + 0.38);
         block(-W * 0.5 - 0.30, -W * 0.5 + 0.38, Z_BACK, Z_FRONT + 0.25);
         block(W * 0.5 - 0.38, W * 0.5 + 0.30, Z_BACK, Z_FRONT + 1.35);
 
-        const on5F = footY >= 16.8 && footY < 20.6;
+        const on5F = footY >= 17.2 && footY < 21.6;
         if (on5F) {
           block(-W * 0.5, 9.60, Z_FRONT - 0.30, Z_FRONT + 0.18);
           block(11.40, W * 0.5, Z_FRONT - 0.30, Z_FRONT + 0.18);
@@ -2067,15 +2113,17 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
         block(STAIR_X0 - 0.12, STAIR_X1 + 0.12, STAIR_REAR_Z - 0.12, STAIR_REAR_Z + 0.12);
         block(STAIR_MID_X - 0.09, STAIR_MID_X + 0.09, STAIR_LAND_Z + 0.02, STAIR_FRONT_RUN_Z - 0.02);
 
-        // Active Floor Interior Walls & Furniture (skipped inside enclosed stairwell core so mid-flight is 100% clean!)
+        // Active Floor Interior Walls & Furniture (uses TRUE floor slab bands so jumping NEVER drops wall colliders!)
         const insideStairCore = pt.lx >= STAIR_X0 + 0.08 && pt.lx <= STAIR_X1 - 0.08 && pt.lz >= STAIR_REAR_Z + 0.08 && pt.lz <= STAIR_OPEN_Z - 0.05;
         if (!insideStairCore) {
-          const fIdx = nearestFloorIndex(footY);
+          const fIdx = activeFloorIndexForFootY(footY);
           const list = floorColliders[fIdx];
           if (list) {
             for (let i = 0; i < list.length; i++) block(list[i][0], list[i][1], list[i][2], list[i][3]);
           }
         }
+        // Dynamic Interactive & Automatic Door Colliders (SOLID when closed, smoothly passable when opened!)
+        doorSystem.applyDoorCollisions(pt, radius, footY, block);
       }
     }
 
@@ -2241,6 +2289,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
       poolCausticsTex.offset.y = (time * 0.024) % 1;
     }
     if (playerPos) syncInteriorVisibility(playerPos);
+    doorSystem.update(dt, playerPos);
 
     // Always keep visual cabin, hoist cables, LED display & doors synced with logical state.liftY!
     if (Math.abs(cabinG.position.y - state.liftY) > 0.002) {
@@ -2311,6 +2360,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
 
   return {
     root,
+    doorSystem,
     liftController,
     liftVisuals,
     setQualityMode,

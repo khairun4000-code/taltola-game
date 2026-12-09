@@ -171,6 +171,18 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       lookZ: -654.8,
     },
     {
+      id: 'town_mosque',
+      n: '🕌 Town Jaam-E-Mosque · টাউন জামে মসজিদ',
+      bn: 'খুলনা টাউন জামে মসজিদ · কে.ডি. ঘোষ রোড (মিনার, ওযুখানা ও ২-তলা নামাজ ঘর)',
+      c: 'mosque',
+      x: 306.5,
+      z: -711.0,
+      spawnX: 283.76,
+      spawnZ: -674.87,
+      lookX: 293.47,
+      lookZ: -697.72,
+    },
+    {
       id: 'khulna_model_mosque',
       n: 'Khulna District Model Mosque',
       bn: 'খুলনা জেলা মডেল মসজিদ (আলিয়া মাদ্রাসা ক্যাম্পাস)',
@@ -493,9 +505,11 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       { col: '#d97706', w: 1.8, pts: [[1890, 758], [1892, 875], [1985, 955], [2130, 965]] },
       { col: '#b49263', w: 1.3, pts: [[2055, 758], [2055, 640], [2155, 625]] },
       { col: '#b49263', w: 1.3, pts: [[2055, 758], [2065, 880], [2165, 895]] },
-      { col: '#4ade80', w: 2.8, pts: [[0, -337], [-1.2, -396], [-2.8, -458], [-4, -517.5]] },
+      { col: '#4ade80', w: 2.8, pts: [[0, -337], [-0.8, -415], [-7.5, -462], [-16.8, -516.5]] },
       { col: '#4ade80', w: 2.8, pts: [[0, -337], [-61.7, -355.4], [-123.7, -375.9], [-180.3, -388.5], [-244, -387.5]] },
-      { col: '#4ade80', w: 2.8, pts: [[-188, -286], [-180.3, -388.5], [-174.8, -441.8], [-165, -515]] },
+      { col: '#4ade80', w: 2.8, pts: [[-188, -286], [-180.3, -388.5], [-174.8, -441.8], [-165, -515], [-161.6, -549.8], [-145.1, -631]] },
+      // Seamless Upper Jessore Rd Link: Commerce College (Babu Khan Rd) -> Khulna Circuit House Maidan (বড় মাঠ) & Circuit House Rd!
+      { col: '#4ade80', w: 3.1, pts: [[-229.3, -518.7], [-165, -515], [-110, -518], [-38, -516], [40, -522], [109, -521]] },
       // Compact Khulna University Internal Campus Boulevard & Quad Loops
       { col: '#f87171', w: 2.2, pts: [[-1115, 495], [-1185, 495], [-1315, 495]] },
       { col: '#fca5a5', w: 1.4, pts: [[-1108, 424], [-1185, 424], [-1328, 424], [-1328, 566], [-1185, 566], [-1185, 424]] },

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, cylinder } from './scene-utils.js';
+import { attachDerivedPBRMaps } from './aaa-shaders.js';
 
 let _phys = null;
 export function setActiveHotelRoyalPhysics(p) {
@@ -490,21 +491,77 @@ export function getFurnitureTextures() {
   const cassetteAcTex = new THREE.CanvasTexture(cac);
   cassetteAcTex.colorSpace = THREE.SRGBColorSpace;
 
-  // 13) Warm Satin-Ivory Interior Hotel Wallpaper Texture (eliminates harsh raw concrete inside rooms!)
+  // 13) Warm Artisanal Lime-Plaster & Linen Suite Wall Texture (upgraded seamlessly by royal_suite_plaster.webp!)
   const wpc = document.createElement('canvas');
-  wpc.width = 256;
-  wpc.height = 256;
+  wpc.width = 512;
+  wpc.height = 512;
   const wpctx = wpc.getContext('2d');
-  wpctx.fillStyle = '#e9e2d2';
-  wpctx.fillRect(0, 0, 256, 256);
-  for (let x = 0; x < 256; x += 8) {
-    wpctx.fillStyle = x % 16 === 0 ? 'rgba(255,252,245,0.08)' : 'rgba(150,136,112,0.05)';
-    wpctx.fillRect(x, 0, 4, 256);
+  wpctx.fillStyle = '#e8e0d1';
+  wpctx.fillRect(0, 0, 512, 512);
+  let wpSeed = 4421;
+  const wpRnd = () => { wpSeed = (wpSeed * 1664525 + 1013904223) >>> 0; return wpSeed / 4294967296; };
+  // Organic wide hand-troweled limewash clouds
+  for (let i = 0; i < 110; i++) {
+    const x = wpRnd() * 512;
+    const y = wpRnd() * 512;
+    const r = 24 + wpRnd() * 64;
+    const g = wpctx.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, wpRnd() > 0.48 ? 'rgba(255,252,245,0.11)' : 'rgba(146,130,106,0.09)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    wpctx.fillStyle = g;
+    wpctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // Fine trowel sweeps & subtle mineral pores
+  for (let i = 0; i < 5500; i++) {
+    wpctx.fillStyle = wpRnd() > 0.5 ? 'rgba(255,253,248,0.06)' : 'rgba(118,104,84,0.055)';
+    wpctx.fillRect(wpRnd() * 512, wpRnd() * 512, 1.5 + wpRnd() * 4, 1.2 + wpRnd() * 2.5);
   }
   const wallpaperTex = new THREE.CanvasTexture(wpc);
   wallpaperTex.colorSpace = THREE.SRGBColorSpace;
   wallpaperTex.wrapS = wallpaperTex.wrapT = THREE.RepeatWrapping;
-  wallpaperTex.repeat.set(4, 2);
+  wallpaperTex.repeat.set(1, 1);
+  wallpaperTex.anisotropy = 8;
+
+  // 14) Fine Architectural Sand-Float Gypsum Ceiling Plaster Texture (upgraded by hotel_gypsum_ceiling.webp!)
+  const gpc = document.createElement('canvas');
+  gpc.width = 512;
+  gpc.height = 512;
+  const gpctx = gpc.getContext('2d');
+  gpctx.fillStyle = '#ede8de';
+  gpctx.fillRect(0, 0, 512, 512);
+  let gpSeed = 7719;
+  const gpRnd = () => { gpSeed = (gpSeed * 1664525 + 1013904223) >>> 0; return gpSeed / 4294967296; };
+  for (let i = 0; i < 7200; i++) {
+    gpctx.fillStyle = gpRnd() > 0.5 ? 'rgba(255,254,250,0.07)' : 'rgba(132,122,106,0.055)';
+    gpctx.fillRect(gpRnd() * 512, gpRnd() * 512, 1.5 + gpRnd() * 2.2, 1.5 + gpRnd() * 2.2);
+  }
+  const gypsumCeilingTex = new THREE.CanvasTexture(gpc);
+  gypsumCeilingTex.colorSpace = THREE.SRGBColorSpace;
+  gypsumCeilingTex.wrapS = gypsumCeilingTex.wrapT = THREE.RepeatWrapping;
+  gypsumCeilingTex.repeat.set(1, 1);
+  gypsumCeilingTex.anisotropy = 8;
+
+  const wallpaperMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: wallpaperTex,
+    roughness: 0.78,
+    metalness: 0.02,
+    envMapIntensity: 0.34,
+  });
+  wallpaperMat.userData.uvScale = 2.05;
+  attachDerivedPBRMaps(wallpaperMat, wallpaperTex, { size: 512, strength: 2.1, roughBase: 0.78, roughSpread: 0.16, normalScale: 0.58 });
+
+  const warmCeilingMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: gypsumCeilingTex,
+    emissive: 0xfff6e3,
+    emissiveIntensity: 0.09,
+    roughness: 0.85,
+    metalness: 0.01,
+    envMapIntensity: 0.24,
+  });
+  warmCeilingMat.userData.uvScale = 2.10;
+  attachDerivedPBRMaps(warmCeilingMat, gypsumCeilingTex, { size: 512, strength: 1.7, roughBase: 0.85, roughSpread: 0.14, normalScale: 0.44 });
 
   _cachedFurnTextures = {
     contactAoMat: new THREE.MeshBasicMaterial({
@@ -528,7 +585,7 @@ export function getFurnitureTextures() {
       clearcoat: 1.0,
       envMapIntensity: 0.65,
     }),
-    wallpaperMat: new THREE.MeshStandardMaterial({ map: wallpaperTex, roughness: 0.78, metalness: 0.02 }),
+    wallpaperMat,
     quiltMat: new THREE.MeshStandardMaterial({ map: quiltTex, roughness: 0.86, metalness: 0.01 }),
     floralBlueRugMat: new THREE.MeshStandardMaterial({ map: floralBlueRugTex, roughness: 0.92 }),
     suiteFloralMat: new THREE.MeshStandardMaterial({ map: suiteFloralTex, roughness: 0.88 }),
@@ -590,12 +647,7 @@ export function getFurnitureTextures() {
       clearcoat: 1.0,
       clearcoatRoughness: 0.03,
     }),
-    warmCeilingMat: new THREE.MeshStandardMaterial({
-      color: 0xf8f5ee,
-      emissive: 0xfff6e3,
-      emissiveIntensity: 0.16,
-      roughness: 0.84,
-    }),
+    warmCeilingMat,
     emeraldFeltMat: new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.80 }),
     burgundyRunnerMat: new THREE.MeshStandardMaterial({ color: 0x881337, roughness: 0.66 }),
   };
@@ -648,6 +700,24 @@ export function upgradeFurniturePhotoTextures(loadRoyalTex, attachDerivedPBRMaps
   loadRoyalTex('assets/royal_more/textures/royal_int_sundarbans_art.webp', null, (tex) => {
     ft.sundarbansArtMat.map = tex;
     ft.sundarbansArtMat.needsUpdate = true;
+  });
+
+  loadRoyalTex('assets/royal_more/textures/royal_suite_plaster.webp', [1, 1], (tex) => {
+    ft.wallpaperMat.color.setHex(0xffffff);
+    ft.wallpaperMat.map = tex;
+    if (attachDerivedPBRMaps) {
+      attachDerivedPBRMaps(ft.wallpaperMat, tex, { size: 512, strength: 2.45, roughBase: 0.78, roughSpread: 0.16, normalScale: 0.72 });
+    }
+    ft.wallpaperMat.needsUpdate = true;
+  });
+
+  loadRoyalTex('assets/royal_more/textures/hotel_gypsum_ceiling.webp', [1, 1], (tex) => {
+    ft.warmCeilingMat.color.setHex(0xffffff);
+    ft.warmCeilingMat.map = tex;
+    if (attachDerivedPBRMaps) {
+      attachDerivedPBRMaps(ft.warmCeilingMat, tex, { size: 512, strength: 2.0, roughBase: 0.85, roughSpread: 0.14, normalScale: 0.52 });
+    }
+    ft.warmCeilingMat.needsUpdate = true;
   });
 }
 
@@ -1826,7 +1896,7 @@ export function createWardrobeAndMinibar(mats) {
  * 7. AUTHENTIC HOTEL ROYAL ATTACHED BATHROOM (1:1 Agoda/Google photo step_43_shot_1.png!)
  * ========================================================================== */
 
-export function createModernBathroom(mats) {
+export function createModernBathroom(mats, { omitDoor = false } = {}) {
   const ft = getFurnitureTextures();
   const g = new THREE.Group();
 
@@ -1838,12 +1908,14 @@ export function createModernBathroom(mats) {
   box(g, [2.25, 2.42, 0.08], [0, 1.23, -0.92], ft.bathTileMat);
   box(g, [0.08, 2.42, 1.85], [1.10, 1.23, 0], ft.bathTileMat);
   box(g, [0.08, 2.42, 1.85], [-1.10, 1.23, 0], ft.bathTileMat);
-  // Front bathroom wall piers + lintel + swung-open mahogany door
+  // Front bathroom wall piers + lintel (+ static swung leaf only in standalone/non-doorSystem mode)
   box(g, [0.72, 2.42, 0.08], [-0.76, 1.23, 0.90], ft.wallpaperMat);
   box(g, [0.60, 2.42, 0.08], [0.82, 1.23, 0.90], ft.wallpaperMat);
   box(g, [0.94, 0.34, 0.08], [0.06, 2.27, 0.90], ft.wallpaperMat);
-  const bDoor = box(g, [0.76, 2.08, 0.04], [-0.30, 1.05, 0.56], mats.mahogany);
-  bDoor.rotation.y = 1.26;
+  if (!omitDoor) {
+    const bDoor = box(g, [0.76, 2.08, 0.04], [-0.30, 1.05, 0.56], mats.mahogany);
+    bDoor.rotation.y = 1.26;
+  }
 
   // Left Walk-In Glass Shower Zone + Chrome Rain Shower
   box(g, [0.86, 0.05, 0.88], [-0.66, 0.05, -0.42], ft.porcelainMat);
@@ -2477,12 +2549,14 @@ export function createWainscotPanelFrame(mats, width = 1.55, height = 1.85) {
   return g;
 }
 
-export function createFramedHotelDoorway(mats, openSign = 1) {
+export function createFramedHotelDoorway(mats, openSign = 1, { frameOnly = false } = {}) {
   const g = new THREE.Group();
   // 3D Mahogany Doorframe Jambs + Top Header Lintel (spans 1.84m doorway opening cleanly!)
   box(g, [0.09, 2.28, 0.26], [-0.90, 1.14, 0], mats.mahogany);
   box(g, [0.09, 2.28, 0.26], [0.90, 1.14, 0], mats.mahogany);
   box(g, [1.92, 0.10, 0.28], [0, 2.26, 0], mats.mahogany);
+
+  if (frameOnly) return g;
 
   // Pivoted Recessed-Panel Mahogany Door Leaf + Parented Slim Brass RFID Lock & Curved Lever Handles!
   const pivot = new THREE.Group();

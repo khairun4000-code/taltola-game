@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gab-one-v24-castle-salam-flagship';
+const CACHE_NAME = 'gab-one-v39-town-mosque-realism-polish';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

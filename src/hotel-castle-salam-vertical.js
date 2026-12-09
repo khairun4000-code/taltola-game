@@ -285,14 +285,31 @@ function makeCreamFallbackTex() {
 
 function makeIvoryFallbackTex() {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#f3ece0';
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#e5dac7';
+  ctx.fillRect(0, 0, 512, 512);
+  let s = 5531;
+  const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  for (let i = 0; i < 120; i++) {
+    const x = rnd() * 512;
+    const y = rnd() * 512;
+    const r = 20 + rnd() * 62;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, rnd() > 0.5 ? 'rgba(255,250,240,0.14)' : 'rgba(138,118,92,0.12)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 4500; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,252,246,0.08)' : 'rgba(120,102,78,0.075)';
+    ctx.fillRect(rnd() * 512, rnd() * 512, 2 + rnd() * 8, 1.5 + rnd() * 4);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -1159,13 +1176,13 @@ export function getCastleVerticalMats() {
       normalScale: new THREE.Vector2(0.28, 0.28),
     }),
     ivoryStucco: new THREE.MeshStandardMaterial({
-      color: 0xfbf5ea,
+      color: 0xfbf4e8,
       map: stuccoFallback,
       emissive: 0x3b2f1f,
-      emissiveIntensity: 0.16,
-      roughness: 0.72,
-      metalness: 0.02,
-      normalScale: new THREE.Vector2(0.26, 0.26),
+      emissiveIntensity: 0.08,
+      roughness: 0.80,
+      metalness: 0.01,
+      normalScale: new THREE.Vector2(0.46, 0.46),
     }),
     carpetRunner: new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1397,6 +1414,7 @@ export function getCastleVerticalMats() {
     }),
   };
 
+  _csVertMats.ivoryStucco.userData.uvScale = 2.05;
   _csVertMats.lanternIdle.userData.dynamicMat = true;
   _csVertMats.lanternUp.userData.dynamicMat = true;
   _csVertMats.lanternDown.userData.dynamicMat = true;
@@ -1411,10 +1429,12 @@ export function getCastleVerticalMats() {
   });
   loadSeamlessWebp('assets/royal_more/textures/castle_emperador_marble_nrm.webp', { srgb: false, repeat: true }, (t) => {
     _csVertMats.emperadorMarble.normalMap = t;
+    _csVertMats.emperadorMarble.userData._origNormalMap = t;
     _csVertMats.emperadorMarble.needsUpdate = true;
   });
   loadSeamlessWebp('assets/royal_more/textures/castle_emperador_marble_rgh.webp', { srgb: false, repeat: true }, (t) => {
     _csVertMats.emperadorMarble.roughnessMap = t;
+    _csVertMats.emperadorMarble.userData._origRoughnessMap = t;
     _csVertMats.emperadorMarble.needsUpdate = true;
   });
   loadSeamlessWebp('assets/royal_more/textures/castle_crema_marble.webp', { srgb: true, repeat: true }, (t) => {
@@ -1423,6 +1443,7 @@ export function getCastleVerticalMats() {
   });
   loadSeamlessWebp('assets/royal_more/textures/castle_crema_marble_nrm.webp', { srgb: false, repeat: true }, (t) => {
     _csVertMats.creamMarbleTread.normalMap = t;
+    _csVertMats.creamMarbleTread.userData._origNormalMap = t;
     _csVertMats.creamMarbleTread.needsUpdate = true;
   });
   loadSeamlessWebp('assets/royal_more/textures/castle_venetian_plaster.webp', { srgb: true, repeat: true }, (t) => {
@@ -1431,6 +1452,12 @@ export function getCastleVerticalMats() {
   });
   loadSeamlessWebp('assets/royal_more/textures/castle_venetian_plaster_nrm.webp', { srgb: false, repeat: true }, (t) => {
     _csVertMats.ivoryStucco.normalMap = t;
+    _csVertMats.ivoryStucco.userData._origNormalMap = t;
+    _csVertMats.ivoryStucco.needsUpdate = true;
+  });
+  loadSeamlessWebp('assets/royal_more/textures/castle_venetian_plaster_rgh.webp', { srgb: false, repeat: true }, (t) => {
+    _csVertMats.ivoryStucco.roughnessMap = t;
+    _csVertMats.ivoryStucco.userData._origRoughnessMap = t;
     _csVertMats.ivoryStucco.needsUpdate = true;
   });
   loadSeamlessWebp('assets/royal_more/textures/castle_navy_gold_carpet.webp', { srgb: true, repeat: false }, (t) => {
@@ -2498,10 +2525,23 @@ export function buildCastleSalamStairwell({
     box(stairwellG, [0.04, 0.032, 0.14], [STAIR_X0 + 0.24, cy, STAIR_REAR_Z + 0.17], vm.darkBronzeFrame);
   }
 
-  // Enclosed Mezzanine Front Turnaround Landing (y = 21.00m) + Solid Guard Wall
+  // Enclosed Mezzanine Front Turnaround Landing (y = 21.00m) + Solid Guard Wall + Framed Directional Plaque & Wall Torch!
   box(stairwellG, [3.56, 0.22, 1.05], [STAIR_MID_X, 21.00 - 0.11, -5.06], vm.emperadorMarble, { uvScale: 1.4, castShadow: false });
   box(stairwellG, [3.08, 0.016, 0.72], [STAIR_MID_X, 21.00 + 0.008, -5.06], vm.creamMarbleTread, { uvScale: 1.8, castShadow: false });
   box(stairwellG, [3.82, 3.80, 0.20], [STAIR_MID_X, 22.50, -4.56], vm.ivoryStucco, { uvScale: 2.2, castShadow: false });
+  box(stairwellG, [3.46, 1.12, 0.028], [STAIR_MID_X, 21.56, -4.675], vm.emperadorMarble, { uvScale: 1.8, castShadow: false });
+  box(stairwellG, [3.46, 0.042, 0.040], [STAIR_MID_X, 22.14, -4.678], vm.antiqueGold, { castShadow: false });
+  addArtDecoWallTorch(stairwellG, 2.70, 22.78, -4.69, vm, Math.PI, 0.90);
+  addArtDecoWallTorch(stairwellG, 4.50, 22.78, -4.69, vm, Math.PI, 0.90);
+  const mezzTex = makeStairFlightPlaqueTex('5F ➔ RF', 'CONTINUE LEFT TO TERRACE-9');
+  box(stairwellG, [1.06, 0.40, 0.030], [STAIR_MID_X, 22.72, -4.675], vm.antiqueGold, { castShadow: false });
+  const mezzSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.98, 0.34),
+    new THREE.MeshStandardMaterial({ map: mezzTex, emissive: 0xffffff, emissiveMap: mezzTex, emissiveIntensity: 0.36, roughness: 0.34 }),
+  );
+  mezzSign.position.set(STAIR_MID_X, 22.72, -4.695);
+  mezzSign.rotation.y = Math.PI;
+  stairwellG.add(mezzSign);
 
   // Rooftop Terracotta Stairwell Penthouse (y = 24.40..27.45) + Tempered Safety Glass Drop-Off Guardrail!
   box(exteriorShellG, [3.95, 3.05, 0.24], [STAIR_MID_X, RIGHT_ROOF_Y + 1.525, STAIR_REAR_Z - 0.08], mats.terracottaPavilion);
@@ -2550,9 +2590,9 @@ export function buildCastleSalamStairwell({
     stSignPlate.position.set(transX, headerY, STAIR_OPEN_Z + 0.143);
     stairwellG.add(stSignPlate);
     if (!isRoof) {
-      // Recessed warm bronze-framed architectural soffit bar light + matching Emperador marble vestibule dado!
-      box(stairwellG, [1.46, 0.032, 0.09], [2.70, sy + doorClearH - 0.01, -5.18], vm.darkBronzeFrame, { castShadow: false });
-      box(stairwellG, [1.34, 0.022, 0.046], [2.70, sy + doorClearH - 0.02, -5.18], vm.alabasterGlow, { castShadow: false });
+      // Recessed warm bronze-framed architectural soffit bar light tucked FLUSH under the solid Emperador header transom (`z = STAIR_OPEN_Z`) + matching marble vestibule dado!
+      box(stairwellG, [1.46, 0.026, 0.12], [2.70, sy + doorClearH - 0.012, STAIR_OPEN_Z], vm.darkBronzeFrame, { castShadow: false });
+      box(stairwellG, [1.34, 0.016, 0.052], [2.70, sy + doorClearH - 0.022, STAIR_OPEN_Z], vm.alabasterGlow, { castShadow: false });
       for (const [vx, dirX] of [[STAIR_X0 + 0.122, 1], [STAIR_MID_X - 0.092, -1]]) {
         box(stairwellG, [0.026, 1.06, 0.72], [vx, sy + 0.53, -5.20], vm.emperadorMarble, { uvScale: 1.8, castShadow: false });
         box(stairwellG, [0.036, 0.13, 0.72], [vx + dirX * 0.005, sy + 0.065, -5.20], vm.creamMarbleTread, { uvScale: 1.4, castShadow: false });

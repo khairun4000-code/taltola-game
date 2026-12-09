@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeStaticMeshes } from './scene-utils.js';
 import { buildHotelRoyalStandalone3D } from './hotel-royal-standalone.js';
 import { createElevatorAudioSynth } from './hotel-royal-vertical.js';
+import { createHotelDoorSystem } from './hotel-door-system.js';
 
 /**
  * HOTEL ROYAL INTERNATIONAL KHULNA — IN-WORLD OPTIMIZED & WALKABLE INTEGRATION
@@ -97,8 +98,9 @@ function resolveCircleAABBLocal(pt, r, minX, maxX, minZ, maxZ) {
 }
 
 export function buildHotelRoyalWorld(parent, renderer = null) {
-  const hotel = buildHotelRoyalStandalone3D({ inWorld: true });
-  const { root, exteriorG, interiorG, towerShellG, towerIntG, spinFans = [], physics = null, elevatorSystem = null } = hotel;
+  const doorSystem = createHotelDoorSystem({ worldToLocalXZ: hotelRoyalWorldToLocalXZ });
+  const hotel = buildHotelRoyalStandalone3D({ inWorld: true, doorSystem });
+  const { root, exteriorG, interiorG, towerShellG, towerIntG, spinFans = [], interiorColliders = [], physics = null, elevatorSystem = null } = hotel;
 
   root.position.set(CX, 0, CZ);
   root.rotation.y = ROT_Y;
@@ -423,21 +425,27 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
   }
 
   function getPrompt(pos) {
-    if (isNearLiftLobby(pos) && !isInsideLift(pos)) {
+    if (isInsideLift(pos)) return null;
+    const doorPrompt = doorSystem.getPrompt(pos);
+    if (doorPrompt) return doorPrompt;
+    if (isNearLiftLobby(pos)) {
       return '[E] Hotel Royal Elevator · ফ্লোর সিলেক্ট করুন (GF – 10F Sky Lounge / Roof)';
     }
     return null;
   }
 
   function interact(pos) {
-    if (isNearLiftLobby(pos) || isInsideLift(pos)) {
+    if (isInsideLift(pos)) return 'open_lift_keypad';
+    const doorRes = doorSystem.interact(pos);
+    if (doorRes) return doorRes;
+    if (isNearLiftLobby(pos)) {
       return 'open_lift_keypad';
     }
     return null;
   }
 
-  function computeUStairRampY(lx, lz, footY, maxStepUp, xLeft, xMid, xRight, zFront, zTurn, zBack, yBot, yTop) {
-    if (lx < xLeft || lx > xRight || lz < zBack || lz > zFront) return -1;
+  function computeUStairRampY(lx, lz, footY, maxStepUp, xLeft, xMid, xRight, zFront, zTurn, zBack, yBot, yTop, zApron = 0.16) {
+    if (lx < xLeft || lx > xRight || lz < zBack || lz > zFront + zApron) return -1;
     const yMid = (yBot + yTop) * 0.5;
     let candidate = -1;
     if (lz <= zTurn) {
@@ -519,7 +527,7 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
     const inTowerCore = lx >= -16.25 && lx <= 5.85 && lz >= -27.85 && lz <= -9.75;
     const inTowerBalcony = lx >= -17.85 && lx <= -16.20 && lz >= -27.25 && lz <= -10.35;
     if (inTowerCore || inTowerBalcony) {
-      const inTwStairHole = lx > -15.95 && lx < -12.38 && lz > -27.60 && lz < -22.25;
+      const inTwStairHole = lx > -15.95 && lx < -12.38 && lz > -27.60 && lz < -22.34;
       if (inTowerCore) {
         for (let f = 0; f < TOWER_FLOORS.length - 1; f++) {
           const sy = computeUStairRampY(
@@ -527,6 +535,7 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
             -16.05, -14.15, -12.30,
             -22.35, -26.20, -27.68,
             TOWER_FLOORS[f], TOWER_FLOORS[f + 1],
+            0.18,
           );
           if (sy > bestY) bestY = sy;
         }
@@ -603,10 +612,11 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
       return;
     }
 
-    // --- ON-FOOT ARCHITECTURAL WALL, GLASS & PARAPET COLLISIONS ---
+    // --- ON-FOOT ARCHITECTURAL WALL, SUITE PARTITION, BATHROOM, DOOR, FURNITURE & PARAPET COLLISIONS (2-PASS AIRTIGHT!) ---
+    for (let pass = 0; pass < 2; pass++) {
     // 1) 3-Story Podium + 2F Glazed Bay (y < 12.65m)
     if (footY < 12.65 && pt.lz >= -10.1 && pt.lz <= 14.85 && Math.abs(pt.lx) <= 13.6) {
-      const onPodiumRoof = footY >= 11.2;
+      const onPodiumRoof = footY >= 11.40;
       if (onPodiumRoof) {
         // Curved rooftop terrace parapet (keep player safely inside R = 12.85m, open into 4F Tower doorway x = 1.7..3.9 at z = -9.8!)
         if (pt.lz >= 0) {
@@ -633,12 +643,14 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
         block(-12.42, -11.98, -9.85, 2.2);
         block(11.98, 12.42, -9.85, 2.2);
 
-        const on2FSapphire = footY >= 3.6 && footY < 6.8;
+        const onPodiumGF = footY < 3.90;
+        const on2FSapphire = footY >= 3.90 && footY < 7.70;
+        const on3FPodiumSuites = footY >= 7.70 && footY < 11.40;
 
         // Curved Glass Curtain Wall (R_GLASS = 11.85m; Ground Floor opens at |lx| <= 1.48, 2F opens into Sapphire Glazed Bay at lx = -4.95..+0.55!)
         if (pt.lz > -0.5) {
           const rDist = Math.hypot(pt.lx, pt.lz);
-          const inGroundFrontDoor = footY < 3.0 && Math.abs(pt.lx) <= 1.48 && pt.lz > 10.2;
+          const inGroundFrontDoor = onPodiumGF && Math.abs(pt.lx) <= 1.48 && pt.lz > 10.2;
           const in2FBayPortal = on2FSapphire && pt.lx >= -4.95 && pt.lx <= 0.55 && pt.lz > 10.2;
           if (!inGroundFrontDoor && !in2FBayPortal && Math.abs(rDist - 11.85) < radius + 0.14) {
             const sign = rDist >= 11.85 ? 1 : -1;
@@ -663,16 +675,56 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
         block(-12.3, -11.02, -10.02, -9.58);
         block(-8.18, 12.3, -10.02, -9.58);
 
-        // Ground Lobby Mirrored Brick-Planter Columns, Centerpiece Floral Table & Reception Counter
-        if (footY < 3.6) {
+        // Podium Reception Elevator Alcove Fascia (`x = -8.22..-4.28, z = -9.62..-9.16`, solid on GF/2F/3F!)
+        block(-8.22, -4.28, -9.62, -9.16);
+
+        // Podium Stairwell West Feature Wall (`x = -4.2`) & Center Glass Balustrade Spine (`x = -2.30`)
+        block(-4.28, -4.12, -9.65, -3.32);
+        block(-2.34, -2.26, -8.14, -3.62);
+
+        // Ground Lobby Mirrored Brick-Planter Columns, Centerpiece Floral Table, Reception, Concierge, Café & Boutique
+        if (onPodiumGF) {
           block(-3.32, -2.28, 2.08, 3.12);    // Left mirrored column & brick planter
           block(2.28, 3.32, 2.08, 3.12);      // Right mirrored column & brick planter
           block(-9.62, -8.38, -4.80, 2.00);   // Glossy black reception desk
-          blockCircle(0.20, -0.80, 0.72);      // Central two-tier marble floral centerpiece table
+          blockCircle(0.20, -0.80, 0.72);     // Central two-tier marble floral centerpiece table
+          block(-7.05, -4.55, 7.20, 8.20);    // Concierge & travel desk
+          block(3.35, 6.25, 7.65, 9.15);      // Lobby bakery & coffee bar
+          block(0.45, 3.65, -9.60, -8.45);    // Duty-free boutique & ATM counter
+          block(-8.80, -7.90, -8.30, -7.40);  // Interactive lobby directory kiosk
+          block(9.30, 10.60, 2.75, 6.05);     // Raised lounge east sofa 1
+          block(9.30, 10.60, -1.15, 1.95);    // Raised lounge east sofa 2
+          block(6.65, 8.95, 5.65, 6.75);      // Raised lounge front sofa
         } else {
-          // 2F & 3F Podium Stairwell Atrium Tempered-Glass Safety Guardrails (keeps stair landing x = -2.28..-0.52 open!)
+          // 2F & 3F Podium Stairwell Atrium East Glass Safety Guardrail (front drop-off rail ONLY on top 3F `footY >= 7.2`!)
           block(-0.58, -0.42, -9.58, -3.58);
-          block(-4.12, -2.30, -3.68, -3.52);
+          if (footY >= 7.2) {
+            block(-4.12, -2.30, -3.68, -3.52);
+          }
+        }
+
+        // 2F Sapphire Restaurant Structural Columns, Buffet, Bakery, Live Kitchen, Salad Island & Jali Screens
+        if (on2FSapphire) {
+          for (const [px, pz] of [[-5.5, 4.5], [3.5, 4.5], [-5.5, -1.5], [3.5, -1.5]]) {
+            block(px - 0.38, px + 0.38, pz - 0.38, pz + 0.38);
+          }
+          block(8.75, 10.15, -2.15, 3.75);    // Sapphire main buffet counter
+          block(4.35, 8.05, -8.45, -7.15);    // Sapphire bakery & espresso bar
+          blockCircle(1.15, -0.55, 1.05);     // Octagonal salad & dessert island
+          block(4.25, 6.55, -5.20, -3.80);    // Live chef show-cooking station
+          block(-5.15, -4.45, -4.75, -4.05);  // Maitre D' hostess podium
+        }
+
+        // 3F Podium Signature Suites 301 (Modhumoti), 303 (Bhairab) & 302 (Rupsha) Solid Corridor & Divider Walls!
+        if (on3FPodiumSuites) {
+          // Corridor wall along z = 0.0 (open ONLY at framed doors: -8.2, 0.0, +8.2!)
+          block(-12.10, -9.12, -0.14, 0.14);
+          block(-7.28, -0.92, -0.14, 0.14);
+          block(0.92, 7.28, -0.14, 0.14);
+          block(9.12, 12.10, -0.14, 0.14);
+          // Solid Suite-to-Suite Divider Walls (x = -4.0 and x = +4.0, z = 0.0 .. curved glass!)
+          block(-4.13, -3.87, -0.10, 11.85);
+          block(3.87, 4.13, -0.10, 11.85);
         }
       }
     }
@@ -683,9 +735,9 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
       block(-16.4, 6.0, -28.02, -27.58);
       block(5.60, 6.02, -28.0, -9.6);
 
-      // Front (+Z = -9.8) Tower Wall above Podium (f >= 3, footY >= 10.5)
-      if (footY >= 10.5) {
-        const on4FTerraceLevel = footY >= 11.1 && footY < 14.2;
+      // Front (+Z = -9.8) Tower Wall above Podium (f >= 3, footY >= 11.40)
+      if (footY >= 11.40) {
+        const on4FTerraceLevel = footY >= 11.40 && footY < 14.90;
         if (on4FTerraceLevel) {
           // Leave walkable 4F Terrace Door open at x = +1.7..+3.9!
           block(-16.4, 1.68, -10.02, -9.58);
@@ -698,11 +750,11 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
         block(-16.4, -12.1, -10.02, -9.58);
       }
 
-      // West (-X) KDA Avenue Wall & Walkable Cantilevered Balconies (Floors 4, 6, 10 -> y ≈ 11.65, 18.45, 32.05)
+      // West (-X) KDA Avenue Wall & Walkable Cantilevered Balconies (Floors 4, 6, 10 -> true floor bands!)
       const onWalkableBalconyFloor = (
-        (footY >= 11.1 && footY < 14.2) ||
-        (footY >= 17.9 && footY < 21.0) ||
-        (footY >= 31.5 && footY < 34.6)
+        (footY >= 11.40 && footY < 14.90) ||
+        (footY >= 18.20 && footY < 21.70) ||
+        (footY >= 31.80 && footY < 35.30)
       );
       if (onWalkableBalconyFloor) {
         // Outer glass balcony railing at x = -17.76 + balcony end rails
@@ -749,20 +801,76 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
         }
       }
 
-      // Tower Stairwell Upper-Floor Safety Guardrails (`2F..10F..RF Penthouse`, keeps stair exit open!)
+      // Tower Stairwell Center Glass Spine & Upper-Floor Safety Guardrails (`2F..10F..RF Penthouse`, keeps upward stair entrance open on 2F..10F!)
+      if (footY < 35.1) {
+        block(-14.19, -14.11, -26.14, -22.38);
+      }
       if (footY >= 3.6) {
         block(-12.42, -12.26, -27.55, -22.35);
+      }
+      if (footY >= 34.4) {
         block(-15.96, -14.15, -22.42, -22.28);
       }
 
+      // --- TOWER FLOOR-BY-FLOOR INTERIOR WALLS, SUITE DIVIDERS & MAJOR FURNITURE ---
+      if (footY < 3.90) {
+        // Tower GF: Executive Conference Boardroom
+        block(-7.40, 2.20, -19.25, -16.75);  // 9.4m Boardroom table
+        block(3.55, 5.55, -21.40, -14.60);   // Presentation stage
+        block(-14.30, -11.30, -12.05, -10.75); // Refreshment coffee bar
+      } else if (footY < 7.70) {
+        // Tower 2F: Grand Banquet Hall
+        for (const [px, pz] of [[-7.2, -14.0], [0.2, -14.0], [-7.2, -21.8], [0.2, -21.8]]) {
+          block(px - 0.38, px + 0.38, pz - 0.38, pz + 0.38);
+        }
+        block(-3.55, 1.55, -27.25, -25.75);  // Banquet buffet counter
+        block(3.05, 5.55, -21.60, -14.40);   // VIP Gala & Bridal stage
+      } else if (footY >= 18.20 && footY < 21.70) {
+        // Tower 6F: Grand Executive Padma 601 & Imperial Meghna 602
+        block(-16.05, -10.92, -18.32, -18.08);
+        block(-9.08, -0.32, -18.32, -18.08);
+        block(1.52, 5.65, -18.32, -18.08);
+        block(-5.13, -4.87, -18.25, -9.85);  // Solid suite divider between 601 & 602
+      } else if (footY >= 7.70 && footY < 31.80) {
+        // Tower 3F, 4F, 5F, 7F, 8F, 9F: Standard 3-Flat/Facility Layout (Front 2 Suites + Rear-East Wing!)
+        // Front corridor wall (`z = -18.0`, open ONLY at doors `-9.9` and `+0.9`!)
+        block(-16.05, -10.82, -18.12, -17.88);
+        block(-8.98, -0.02, -18.12, -17.88);
+        block(1.82, 5.65, -18.12, -17.88);
+        // Front suite divider (`x = -5.3`, z = -18.0 .. -9.8)
+        block(-5.42, -5.18, -18.05, -9.85);
+        // Rear corridor wall (`z = -20.4`, open ONLY at door `-0.7`!)
+        block(-5.40, -1.62, -20.52, -20.28);
+        block(0.22, 5.65, -20.52, -20.28);
+        // Rear wing west divider wall (`x = -5.3`, z = -27.7 .. -20.4)
+        block(-5.42, -5.18, -27.70, -20.35);
+      } else if (footY >= 31.80 && footY < 35.30) {
+        // Tower 10F: Royal Infinity Sky Lounge
+        block(-3.75, 2.75, -25.60, -24.00);  // Sky buffet
+        block(3.85, 5.35, -17.25, -12.35);   // Sky bar counter
+        blockCircle(-4.5, -13.6, 1.15);      // Baby-grand concert piano
+      }
+
       // 10F Rooftop Mechanical Structures (hollow Penthouse Vestibule open at doorway `x = -12.75..-10.75`!)
-      if (footY >= 34.8) {
+      if (footY >= 35.10) {
         block(-16.10, -12.75, -21.44, -21.14);
         block(-10.75, -6.70, -21.44, -21.14);
         block(-7.04, -6.72, -27.70, -21.14);
         block(-5.78, 0.68, -26.35, -23.58); // Commercial HVAC/VRF chiller bank & piping
         block(1.18, 5.32, -26.62, -24.38);  // Elevated 5000L black ribbed HDPE water tank bank
       }
+    }
+
+    // 3) Auto-Aligned Suite Bathroom Walls, Beds & Wardrobes for the Player's Current Floor
+    for (let i = 0; i < interiorColliders.length; i++) {
+      const c = interiorColliders[i];
+      if (footY >= c[0] - 0.55 && footY < c[0] + 3.25) {
+        block(c[1], c[2], c[3], c[4]);
+      }
+    }
+
+    // 4) Dynamic Interactive & Automatic Door Colliders (SOLID when closed, smoothly clear when opened!)
+    doorSystem.applyDoorCollisions(pt, radius, footY, block);
     }
 
     if (moved) {
@@ -776,6 +884,7 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
     state.lastTime = time;
 
     if (playerPos) syncInteriorVisibility(playerPos);
+    doorSystem.update(dt, playerPos);
 
     if ((interiorG.visible || towerIntG.visible) && physics) {
       let playerLocal = null;
@@ -917,7 +1026,7 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
       if (inPodStair) return null;
       const podCeils = [4.05, 7.85, 11.65];
       for (const cy of podCeils) {
-        if (cy > groundY + 1.5) return cy - 0.36;
+        if (cy > groundY + 1.5) return cy - 0.44;
       }
     }
     // Inside 10-Story Rear Tower (below rooftop y = 35.45)
@@ -925,12 +1034,12 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
       const inTwStair = lx >= -16.05 && lx <= -12.30 && lz >= -27.68 && lz <= -22.25;
       if (inTwStair) return null;
       for (let i = 1; i < TOWER_FLOORS.length; i++) {
-        if (TOWER_FLOORS[i] > groundY + 1.5) return TOWER_FLOORS[i] - 0.36;
+        if (TOWER_FLOORS[i] > groundY + 1.5) return TOWER_FLOORS[i] - 0.44;
       }
     }
     // Inside Hollow Rooftop Penthouse Vestibule (y = 35.45 .. 38.65m)
     if (groundY >= 34.8 && lx >= -16.0 && lx <= -6.8 && lz >= -27.6 && lz <= -21.2) {
-      return 38.62;
+      return 38.52;
     }
     return null;
   }
@@ -938,6 +1047,7 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
   return {
     root,
     physics,
+    doorSystem,
     elevatorSystem,
     liftController,
     setQualityMode,

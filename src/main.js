@@ -131,10 +131,7 @@ const gpuRendererInfo = (() => {
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const glName = String((dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) || '');
     const isSoftware = /SwiftShader|llvmpipe|Basic Render|Software|Subzero/i.test(glName);
-    const isDedicated = !isSoftware && (
-      /NVIDIA|GeForce|RTX|GTX|Quadro|Radeon\s*RX|Radeon\s*Pro|Arc\s*A|Arc\s*B|Apple\s*M[1-9]/i.test(glName)
-      || ((renderer.capabilities.maxTextureSize || 2048) >= 16384 && !/Intel\(R\)\s*(HD|UHD)\s*Graphics/i.test(glName))
-    );
+    const isDedicated = !isSoftware && /NVIDIA|GeForce|RTX|GTX|Quadro|Radeon\s*RX|Radeon\s*Pro|Arc\s*A|Arc\s*B|Apple\s*M[1-9]/i.test(glName);
     return { isSoftware, isDedicated, name: glName };
   } catch {
     return { isSoftware: false, isDedicated: false, name: '' };
@@ -261,6 +258,8 @@ function setupPostProcessing() {
       uCamNear: { value: 0.1 },
       uCamFar: { value: 620.0 },
       uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
+      uSunScreenPos: { value: new THREE.Vector2(0.5, 0.72) },
+      uSunForward: { value: 0.0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -279,6 +278,8 @@ function setupPostProcessing() {
       uniform float uCamNear;
       uniform float uCamFar;
       uniform vec2 uTexel;
+      uniform vec2 uSunScreenPos;
+      uniform float uSunForward;
       varying vec2 vUv;
 
       float linearDepthMeters(float rawD) {
@@ -359,13 +360,60 @@ function setupPostProcessing() {
 
         // Smooth blend toward distant optical diffusion (zero aggressive screen-space CAS/cavity moiré flickering when walking!)
         col = mix(col, dofCol, farCoC * 0.85);
+
+        // 0B. True Multi-Radius Interleaved-Gradient-Noise (IGN) Horizon GTAO SSAO (GTA-VI / UE5 architectural crevice occlusion!)
+        //     Active ONLY on High (0.58x) & Ultra 4K (1.0x) — ZERO cost on Low Smooth!
+        if (isSky < 0.99 && hasDepth > 0.5 && rawLinD > 0.45 && rawLinD < 120.0) {
+          float aoDistFade = 1.0 - smoothstep(68.0, 120.0, rawLinD);
+          float aoScale = mix(0.58, 1.0, clamp(uUltra, 0.0, 1.0)) * aoDistFade * (1.0 - uNight * 0.32);
+          if (aoScale > 0.02) {
+            float occ = 0.0;
+            float rNear = clamp(2.8 / max(rawLinD * 0.14, 0.55), 1.45, 3.8);
+            float rWide = clamp(9.2 / max(rawLinD * 0.14, 0.55), 3.6, 12.2);
+            float maxDZNear = clamp(0.18 + rawLinD * 0.018, 0.18, 1.65);
+            float maxDZWide = clamp(0.55 + rawLinD * 0.045, 0.55, 3.8);
+            // Per-pixel Interleaved Gradient Noise angle rotation eliminates directional spoke patterns in 4K close-ups!
+            float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+            float baseAng = ign * 1.04719755;
+            // 6 balanced IGN-rotated directional taps across 2 physical radii (12 depth fetches total, zero halo on silhouettes!)
+            for (int i = 0; i < 6; i++) {
+              float ang = baseAng + float(i) * 1.04719755;
+              vec2 dir = vec2(cos(ang), sin(ang));
+              float d1 = linearDepthMeters(texture2D(tDepth, vUv + dir * uTexel * rNear).r);
+              float d2 = linearDepthMeters(texture2D(tDepth, vUv - dir * uTexel * rNear).r);
+              float diff1 = rawLinD - d1;
+              float diff2 = rawLinD - d2;
+              if (diff1 > 0.024 && diff1 < maxDZNear) occ += smoothstep(0.024, maxDZNear * 0.36, diff1) * (1.0 - smoothstep(maxDZNear * 0.55, maxDZNear, diff1)) * 0.58;
+              if (diff2 > 0.024 && diff2 < maxDZNear) occ += smoothstep(0.024, maxDZNear * 0.36, diff2) * (1.0 - smoothstep(maxDZNear * 0.55, maxDZNear, diff2)) * 0.58;
+
+              float w1d = linearDepthMeters(texture2D(tDepth, vUv + dir * uTexel * rWide).r);
+              float w2d = linearDepthMeters(texture2D(tDepth, vUv - dir * uTexel * rWide).r);
+              float wd1 = rawLinD - w1d;
+              float wd2 = rawLinD - w2d;
+              if (wd1 > 0.055 && wd1 < maxDZWide) occ += smoothstep(0.055, maxDZWide * 0.40, wd1) * (1.0 - smoothstep(maxDZWide * 0.60, maxDZWide, wd1)) * 0.48;
+              if (wd2 > 0.055 && wd2 < maxDZWide) occ += smoothstep(0.055, maxDZWide * 0.40, wd2) * (1.0 - smoothstep(maxDZWide * 0.60, maxDZWide, wd2)) * 0.48;
+            }
+            float aoAmt = clamp((occ / 6.2) * aoScale, 0.0, 0.44);
+            // Sky-bounce tinted crevice occlusion (cool natural atmospheric shadow fill — grounds counters, walls & curbs!)
+            vec3 aoTint = mix(vec3(0.75, 0.79, 0.86), vec3(0.76, 0.79, 0.88), uNight);
+            col *= mix(vec3(1.0), aoTint, aoAmt);
+          }
+        }
         float lum = dot(col, lumaW);
 
-        // 0C. Unreal Engine 5 / GTA VI Dual-Scattering Aerial Perspective (luminous golden-blue air haze across far skyline)
+        // 0C. Unreal Engine 5 / GTA VI Dual-Scattering Aerial Perspective + Directional Mie Sun-Shaft Horizon Scatter!
         float aerial = smoothstep(220.0, 780.0, linD) * (1.0 - isSky) * hasDepth * mix(0.08, 0.18, uUltra) * (1.0 - uNight * 0.52);
         vec3 baseAir = max(uFogTint, vec3(0.04));
         vec3 airScatter = mix(baseAir, baseAir * 0.88 + uSunTint * 0.16, 0.34 * (1.0 - uNight));
         col = mix(col, airScatter, aerial);
+        if (uSunForward > 0.05 && uNight < 0.75 && uUltra > 0.35) {
+          vec2 aspect = vec2(uTexel.y / max(uTexel.x, 1e-5), 1.0);
+          float sDist = length((vUv - uSunScreenPos) * aspect);
+          float mieHalo = exp(-sDist * 2.4) * 0.65 + exp(-sDist * 6.5) * 0.35;
+          float openVis = max(isSky * 0.82, smoothstep(38.0, 260.0, linD) * 0.58);
+          float mieStrength = mieHalo * openVis * uSunForward * (1.0 - uNight * 1.25) * mix(0.055, 0.115, uUltra);
+          col += uSunTint * max(0.0, mieStrength);
+        }
         lum = dot(col, lumaW);
 
                 // 0. Dual-Radius Halo-Free Contrast-Adaptive Micro-Clarity (1px fine grain + 3px architectural local relief!)
@@ -379,8 +427,8 @@ function setupPostProcessing() {
         vec3 w3 = texture2D(tDiffuse, vUv + vec2( uTexel.x * 2.6, -uTexel.y * 2.6)).rgb;
         vec3 w4 = texture2D(tDiffuse, vUv + vec2(-uTexel.x * 2.6, -uTexel.y * 2.6)).rgb;
         float wideLum = dot((w1 + w2 + w3 + w4) * 0.25, lumaW);
-        float fineDelta = clamp((lum - avgLum) * 0.24, -0.048, 0.048);
-        float localDelta = clamp((lum - wideLum) * 0.11, -0.028, 0.028);
+        float fineDelta = clamp((lum - avgLum) * 0.10, -0.022, 0.022);
+        float localDelta = clamp((lum - wideLum) * 0.055, -0.015, 0.015);
         col = max(vec3(0.0), col + vec3(fineDelta + localDelta) * (1.0 - uNight * 0.32));
         lum = dot(col, lumaW);
 
@@ -388,14 +436,14 @@ function setupPostProcessing() {
         col += vec3(0.0045) * (1.0 - smoothstep(0.0, 0.16, lum)) * (1.0 - uNight * 0.72);
         col = col / (1.0 + max(col - 0.90, 0.0) * 0.18);
         float pivot = mix(0.20, 0.14, uNight);
-        col = max(vec3(0.0), (col - pivot) * mix(1.06, 1.09, uNight) + pivot);
+        col = max(vec3(0.0), (col - pivot) * mix(1.03, 1.08, uNight) + pivot);
         lum = dot(col, lumaW);
 
-        // 2. Natural perceptual vibrance (enriches tropical sky azure, foliage greens & terracotta brickwork cleanly)
+        // 2. Natural documentary camera color science (ZERO cartoon oversaturation — true Khulna Street View fidelity!)
         float maxC = max(col.r, max(col.g, col.b));
         float minC = min(col.r, min(col.g, col.b));
         float sat = (maxC - minC) / (maxC + 0.001);
-        float vibAmt = mix(1.13, 1.01, smoothstep(0.18, 0.85, sat));
+        float vibAmt = mix(1.01, 0.94, smoothstep(0.22, 0.82, sat));
         col = max(vec3(0.0), mix(vec3(lum), col, vibAmt));
 
         // 3. Balanced 3-Way Filmic Split-Toning (cool atmospheric-sky shadows + warm sunlit highlights + amber-indigo night cinema!)
@@ -469,9 +517,9 @@ function applyTimeOfDay(nextId) {
 }
 
 function syncDynamicEnvMaps() {
-  const selectiveEnv = quality === 'low' ? null : (skySystem?.getEnvTexture?.() || null);
+  // Keep full 4K HDRI PMREM across Medium / High / Ultra 4K; skip heavy 16-tap cubeUV sampling strictly on Low Smooth (512MB integrated laptop GPUs)!
   const heroEnv = skySystem?.getEnvTexture?.() || null;
-  const staticEnv = quality === 'low' ? null : selectiveEnv;
+  const staticEnv = quality === 'low' ? null : heroEnv;
   sceneMaterials?.setEnvironmentMap?.(staticEnv);
   environment?.setEnvironmentMap?.(staticEnv);
   environment?.tower?.setEnvironmentMap?.(staticEnv);
@@ -587,6 +635,9 @@ function syncCastleSalamIndoorAtmosphere(wantIndoor) {
 }
 
 let lastSyncedEnvTex = null;
+const _mieSunDir = new THREE.Vector3();
+const _mieSunProj = new THREE.Vector3();
+const _mieCamFwd = new THREE.Vector3();
 function renderActiveScene() {
   const curEnvTex = skySystem?.getEnvTexture?.() || null;
   if (curEnvTex && curEnvTex !== lastSyncedEnvTex) {
@@ -600,10 +651,10 @@ function renderActiveScene() {
   const liveNightFactor = skySystem?.getActivePreset?.()?.nightFactor ?? 0;
   const wantEveningBloom = (timeOfDayId === 'auto' ? liveNightFactor > 0.18 : timeOfDayId !== 'daylight');
   const wantComposerQuality = isUltraQ || quality === 'high' || (castleSalamIndoorActive && quality !== 'low');
+  const allowComposerGpu = (!softwareRendererDetected && !isEarlySoftwareGpu) || (urlForcedQuality && (isUltraQ || quality === 'high'));
   const useComposer = Boolean(
     !inStudio
-    && !softwareRendererDetected
-    && !isEarlySoftwareGpu
+    && allowComposerGpu
     && composer
     && bloomPass
     && wantComposerQuality
@@ -627,6 +678,14 @@ function renderActiveScene() {
         if (skySystem?.sharedUniforms) {
           ultraGradePass.uniforms.uSunTint.value.copy(skySystem.sharedUniforms.uSunColor.value);
           ultraGradePass.uniforms.uNight.value = liveNightFactor;
+        }
+        if (sun) {
+          _mieSunDir.subVectors(sun.position, sun.target.position).normalize();
+          camera.getWorldDirection(_mieCamFwd);
+          const fwdDot = THREE.MathUtils.clamp((_mieCamFwd.dot(_mieSunDir) - 0.12) / 0.88, 0.0, 1.0);
+          ultraGradePass.uniforms.uSunForward.value = fwdDot * fwdDot;
+          _mieSunProj.copy(camera.position).addScaledVector(_mieSunDir, 500).project(camera);
+          ultraGradePass.uniforms.uSunScreenPos.value.set(_mieSunProj.x * 0.5 + 0.5, _mieSunProj.y * 0.5 + 0.5);
         }
       }
     }
@@ -754,10 +813,11 @@ const studioOrbit = {
 };
 
 const hasManualQualityPref = Boolean(localStorage.getItem('taltola_quality_manual'));
+const defaultGpuQuality = isDedicatedHardwareGpu ? 'ultra' : 'low';
 let quality = hasManualQualityPref
-  ? (localStorage.getItem('taltola_quality') || (isDedicatedHardwareGpu ? 'ultra' : 'high'))
-  : (isDedicatedHardwareGpu ? 'ultra' : (localStorage.getItem('taltola_quality') || 'high'));
-if (!['low', 'medium', 'high', 'ultra'].includes(quality)) quality = isDedicatedHardwareGpu ? 'ultra' : 'high';
+  ? (localStorage.getItem('taltola_quality') || defaultGpuQuality)
+  : defaultGpuQuality;
+if (!['low', 'medium', 'high', 'ultra'].includes(quality)) quality = defaultGpuQuality;
 let baseWalkFov = THREE.MathUtils.clamp(Number(localStorage.getItem('taltola_fov')) || 60, 48, 75);
 let mouseSensitivity = THREE.MathUtils.clamp(Number(localStorage.getItem('taltola_mouse_sens')) || 1.0, 0.4, 2.4);
 let shadowsOverride = localStorage.getItem('taltola_shadows') || 'auto'; // 'auto' | 'on' | 'off'
@@ -2229,7 +2289,10 @@ let wasPlayerInModelMosque = false;
 
 function isPosInModelMosque(pos) {
   if (!pos || inStudio) return false;
-  return Boolean(environment?.landmarks?.aliaMadrasah?.isInModelMosqueZone?.(pos));
+  return Boolean(
+    environment?.landmarks?.aliaMadrasah?.isInModelMosqueZone?.(pos)
+    || environment?.landmarks?.townMosque?.isInMosqueZone?.(pos),
+  );
 }
 
 function isFightEmote(emoteName) {
@@ -3079,7 +3142,7 @@ function setUltraFastPerf(enabled) {
 
 function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynamic = false) {
   if (!sun || inStudio) return;
-  const radius = quality === 'ultra' ? 22 : (quality === 'high' ? 21 : (quality === 'medium' ? 20 : 18));
+  const radius = quality === 'ultra' ? 72 : (quality === 'high' ? 46 : (quality === 'medium' ? 24 : 18));
   const mapSize = sun.shadow.mapSize.x || 2048;
   const texel = (radius * 2) / mapSize;
 
@@ -3162,22 +3225,22 @@ function applyQuality(nextQuality) {
   const isLow = quality === 'low';
   const isUltra = quality === 'ultra';
   const isHigh = quality === 'high';
-  // 4 Distinct Non-Mixed Presets:
-  // - Low Smooth: 100% native 1.0x crisp resolution (NEVER blurry <1.0 scaling!) + fast CPU/iGPU shaders for zero-GPU smooth play
-  // - Medium / High: balanced 1.0x–1.5x sharp PBR + real shadows & reflections
-  // - Ultra 4K: true dedicated-GPU AAA showcase (crisp high-DPI 1.0x–1.08x, 2x Hardware MSAA HDR Bloom, 2560 soft C1 B-Spline shadows, 16x anisotropy & full clearcoat)
+  // 4 Distinct Non-Mixed Presets (Designed so Low runs smoothly on integrated/laptop GPUs, while High & Ultra 4K unleash full dedicated-GPU 4K visuals!):
+  // - Low Smooth: 1.0x resolution, shadows/bloom/SSAO/extra micro-props OFF, 1x anisotropy for buttery laptop FPS
+  // - Medium: 1.0x–1.25x balanced PBR + 1536 soft shadows
+  // - High: 1.0x–1.5x crisp QHD/High-DPI + 3072 campus-wide shadows (44m) + 2x MSAA + Horizon SSAO + High-Detail architecture + 16x Anisotropy
+  // - Ultra 4K: TRUE native 4K/Retina DPR (1.5x–2.5x) + 4096x4096 full-campus shadows (68m) + 4x Hardware MSAA + Full GTAO SSAO + High-Res HDR Bloom + 16x Anisotropy!
   const ratios = {
-    low: Math.min(dpr, 1.0),
-    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.0)),
-    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.02)),
-    // Locked 60+ FPS on RTX laptops: native crisp resolution (1.0..1.04x) + 2x Hardware MSAA + 2048 C1 B-Spline Shadows + 16x Anisotropy!
+    low: Math.min(dpr, 0.78),
+    medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.25)),
+    high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(Math.max(dpr, 1.25), 1.75)),
     ultra: softwareRendererDetected
       ? Math.max(1.0, Math.min(dpr, 1.0))
-      : Math.max(1.0, Math.min(Math.max(dpr, 1.0), 1.04)),
+      : Math.max(1.0, Math.min(Math.max(dpr, 1.5), 2.5)),
   };
   const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
-  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 2048 : 1536;
-  const highShadowRes = 1536;
+  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 4096 : 2048;
+  const highShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 3072 : 2048;
   const shadowSizes = { low: 1024, medium: 1536, high: highShadowRes, ultra: ultraShadowRes };
   const useShadows = shadowsOverride === 'on'
     ? true
@@ -3190,7 +3253,7 @@ function applyQuality(nextQuality) {
   renderer.toneMappingExposure = isUltra ? 1.07 : (isHigh ? 1.05 : 1.03);
   if (composer) {
     const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2)
-      ? (isDedicatedHardwareGpu ? 2 : (activeRatio < 1.35 ? 2 : 0))
+      ? (isUltra ? 4 : (isHigh ? 2 : 0))
       : 0;
     if (composer.renderTarget1 && composer.renderTarget1.samples !== wantSamples) {
       composer.renderTarget1.samples = wantSamples;
@@ -3202,9 +3265,10 @@ function applyQuality(nextQuality) {
     }
     composer.setPixelRatio(activeRatio);
     composer.setSize(window.innerWidth, window.innerHeight);
+    const bloomScale = isUltra ? 0.50 : (isHigh ? 0.35 : 0.22);
     bloomPass?.setSize?.(
-      Math.max(240, Math.floor(window.innerWidth * 0.20)),
-      Math.max(135, Math.floor(window.innerHeight * 0.20))
+      Math.max(256, Math.floor(window.innerWidth * bloomScale)),
+      Math.max(144, Math.floor(window.innerHeight * bloomScale))
     );
     updateFxaaResolution();
   }
@@ -3221,9 +3285,9 @@ function applyQuality(nextQuality) {
 
   if (!inStudio) {
     const softFast = softwareRendererDetected && !urlForcedQuality && isLow;
-    scene.fog.near = softFast ? 170 : (isLow ? 200 : (quality === 'medium' ? 280 : (isUltra ? 420 : 340)));
-    scene.fog.far = softFast ? 410 : (isLow ? 460 : (quality === 'medium' ? 640 : (isUltra ? 980 : 820)));
-    camera.far = softFast ? 450 : (isLow ? 500 : (quality === 'medium' ? 700 : (isUltra ? 1050 : 890)));
+    scene.fog.near = softFast ? 80 : (isLow ? 88 : (quality === 'medium' ? 280 : (isUltra ? 420 : 340)));
+    scene.fog.far = softFast ? 172 : (isLow ? 185 : (quality === 'medium' ? 640 : (isUltra ? 980 : 820)));
+    camera.far = softFast ? 188 : (isLow ? 200 : (quality === 'medium' ? 700 : (isUltra ? 1050 : 890)));
     camera.updateProjectionMatrix();
     environment?.setFogBounds?.(scene.fog.near, scene.fog.far);
   }
@@ -3254,13 +3318,13 @@ function applyQuality(nextQuality) {
     sun.castShadow = useShadows;
     if (useShadows) {
       const size = shadowSizes[quality] || 2048;
-      const radius = isUltra ? 22 : (isHigh ? 21 : (quality === 'medium' ? 20 : 18));
+      const radius = isUltra ? 72 : (isHigh ? 46 : (quality === 'medium' ? 24 : 18));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
       sun.shadow.camera.bottom = -radius;
-      sun.shadow.camera.near = 8;
-      sun.shadow.camera.far = isUltra ? 152 : 128;
+      sun.shadow.camera.near = 6;
+      sun.shadow.camera.far = isUltra ? 240 : (isHigh ? 190 : 136);
       sun.shadow.camera.updateProjectionMatrix();
 
       if (sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size) {
@@ -3270,19 +3334,20 @@ function applyQuality(nextQuality) {
           sun.shadow.map = null;
         }
       }
-      sun.shadow.radius = isUltra ? 3.0 : (quality === 'high' ? 2.35 : 1.55);
-      sun.shadow.bias = isUltra ? -0.00014 : -0.00020;
-      sun.shadow.normalBias = isUltra ? 0.009 : (quality === 'high' ? 0.015 : 0.024);
+      sun.shadow.radius = isUltra ? 2.65 : (quality === 'high' ? 2.15 : 1.55);
+      sun.shadow.bias = isUltra ? -0.00016 : -0.00024;
+      sun.shadow.normalBias = isUltra ? 0.011 : (quality === 'high' ? 0.016 : 0.024);
       renderer.shadowMap.needsUpdate = true;
       lastShadowUpdateAt = 0;
     }
   }
 
-  // Upgrade ALL scene/GLB world textures to 16x Anisotropy on dedicated GPUs AND keep dual-lobe clearcoat strictly on vehicles/glass & hero meshes
+  // Upgrade ALL scene/GLB world textures to 16x Anisotropy on High/Ultra 4K GPUs while keeping Low at 2x (zero oblique asphalt moire, negligible Radeon cost)!
   const maxAnisoCap = renderer.capabilities.getMaxAnisotropy?.() || 8;
-  const targetWorldAniso = softwareRendererDetected ? 1 : (isLow ? Math.min(4, maxAnisoCap) : (quality === 'medium' ? Math.min(8, maxAnisoCap) : Math.min(16, maxAnisoCap)));
+  const targetWorldAniso = softwareRendererDetected ? 1 : (isLow ? Math.min(2, maxAnisoCap) : (quality === 'medium' ? Math.min(8, maxAnisoCap) : Math.min(16, maxAnisoCap)));
   const seenPhysMats = new Set();
   const seenAnisoTex = new Set();
+  const seenLowWorldMats = new Set();
   const isInsideVehicle = (obj) => {
     let cur = obj;
     while (cur) {
@@ -3308,14 +3373,56 @@ function applyQuality(nextQuality) {
           }
         }
       }
+      // Strictly on Low, strip remaining world normal/roughness/ao/bump fetches (excluding character, drivable vehicles, and modules that manage their own _origNormalMap); restore verbatim on Med/High/Ultra!
+      if (
+        !obj.userData?._isCharacterMesh
+        && !isVeh
+        && (mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial)
+        && mat.userData._origNormalMap === undefined
+        && mat.userData.pbrNormalMap === undefined
+        && !seenLowWorldMats.has(mat)
+      ) {
+        seenLowWorldMats.add(mat);
+        if (!mat.userData._lowWorldSaved) {
+          mat.userData._lowWorldSaved = true;
+          mat.userData._lwNorm = mat.normalMap || null;
+          mat.userData._lwRough = mat.roughnessMap || null;
+          mat.userData._lwAo = mat.aoMap || null;
+          mat.userData._lwBump = mat.bumpMap || null;
+          mat.userData._lwMetalVal = mat.metalness ?? 0;
+          mat.userData._lwRoughVal = mat.roughness ?? 0.7;
+          mat.userData._lwEnv = mat.envMap || null;
+        }
+        const wantN = isLow ? null : mat.userData._lwNorm;
+        const wantR = isLow ? null : mat.userData._lwRough;
+        const wantAO = isLow ? null : mat.userData._lwAo;
+        const wantB = isLow ? null : mat.userData._lwBump;
+        const wantE = isLow ? null : mat.userData._lwEnv;
+        const wantMetal = (isLow && mat.userData._lwMetalVal > 0.18) ? 0.06 : mat.userData._lwMetalVal;
+        const wantRough = (isLow && mat.userData._lwRough) ? Math.max(mat.userData._lwRoughVal, 0.82) : mat.userData._lwRoughVal;
+        const changed = mat.normalMap !== wantN || mat.roughnessMap !== wantR || mat.aoMap !== wantAO || mat.bumpMap !== wantB || mat.envMap !== wantE || mat.metalness !== wantMetal || mat.roughness !== wantRough;
+        if (changed) {
+          mat.normalMap = wantN;
+          mat.roughnessMap = wantR;
+          mat.aoMap = wantAO;
+          mat.bumpMap = wantB;
+          mat.envMap = wantE;
+          mat.metalness = wantMetal;
+          mat.roughness = wantRough;
+          mat.needsUpdate = true;
+        }
+      }
       if (obj.userData?._isCharacterMesh || !mat.isMeshPhysicalMaterial || seenPhysMats.has(mat)) continue;
       seenPhysMats.add(mat);
       if (mat.userData._origClearcoat === undefined) {
         mat.userData._origClearcoat = mat.clearcoat || 0;
+        mat.userData._origEnvInt = mat.envMapIntensity ?? 1.0;
       }
       const wantCC = isUltra ? mat.userData._origClearcoat : ((!isLow && (isVeh || mat.transparent)) ? mat.userData._origClearcoat : 0);
-      if (mat.clearcoat !== wantCC) {
+      const wantEnvInt = isLow ? 0 : (isUltra ? (mat.userData._origEnvInt * 1.18) : mat.userData._origEnvInt);
+      if (mat.clearcoat !== wantCC || mat.envMapIntensity !== wantEnvInt) {
         mat.clearcoat = wantCC;
+        mat.envMapIntensity = wantEnvInt;
         mat.needsUpdate = true;
       }
     }
@@ -3643,6 +3750,15 @@ function sitOnSeat(seat) {
 let lastWallProbeAt = 0;
 function probeWallAhead() {
   if (!started || inStudio || sittingState.active || climbState.active) return false;
+  // NEVER allow parkour wall-climb or ledge-mantle inside Hotel Royal / Castle Salam / Town Jaam-E-Mosque
+  if (
+    environment?.landmarks?.royalMore?.isInsideHotelRoyal?.(playerPos)
+    || environment?.landmarks?.townMosque?.isInsideBuilding?.(playerPos)
+  ) return false;
+  const probeGroundY = computeGroundHeight(playerPos, true, 0);
+  const indoorCeil = environment?.landmarks?.royalMore?.getHotelRoyalCeiling?.(playerPos, probeGroundY)
+    ?? environment?.landmarks?.townMosque?.getCeilingHeight?.(playerPos, probeGroundY);
+  if (typeof indoorCeil === 'number') return false;
   controls.getHorizontalVectors(forwardVec, rightVec);
   const stepDist = 0.64;
   // 1) Must be blocked horizontally right ahead at current height (read-only probe — never mutates pole sway!)
@@ -4556,7 +4672,7 @@ function handleDoorInteraction(allowClimbFallback = false) {
     environment?.landmarks?.satrastaMore?.hasPriorityService?.(playerPos)
     || environment?.landmarks?.commerceDistrict?.hasPriorityService?.(playerPos),
   );
-  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
+  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.townMosque?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
   const seatOverrideRadius = satPriorityService ? 0.68 : 1.25;
   if (nearSeat && (!hasDoorOrLiftPrompt || nearSeat.dist < seatOverrideRadius)) {
     sitOnSeat(nearSeat);
@@ -4574,6 +4690,12 @@ function handleDoorInteraction(allowClimbFallback = false) {
     syncHUDButtons(false, true);
     return true;
   }
+  const townMosqueRes = environment?.landmarks?.townMosque?.interact?.(playerPos);
+  if (townMosqueRes) {
+    if (townMosqueRes.message) gtaPhoneUI?.showToast?.(townMosqueRes.message);
+    syncHUDButtons(false, true);
+    return true;
+  }
   const judgeRes = environment?.landmarks?.judgeCourt?.interact?.(playerPos);
   if (judgeRes) {
     if (judgeRes === 'open_lift_keypad') openLiftKeypad();
@@ -4583,6 +4705,7 @@ function handleDoorInteraction(allowClimbFallback = false) {
   const royalRes = environment?.landmarks?.royalMore?.interact?.(playerPos);
   if (royalRes) {
     if (royalRes === 'open_lift_keypad') openLiftKeypad();
+    else if (typeof royalRes === 'object' && royalRes.message) gtaPhoneUI?.showToast?.(royalRes.message);
     syncHUDButtons(false, true);
     return true;
   }
@@ -5019,6 +5142,7 @@ async function initialize() {
   const materials = createMaterials(renderer, manager);
   sceneMaterials = materials;
   skySystem = createAtmosphericSkyAndPMREM(scene, renderer);
+  skySystem.setOnEnvUpdated?.(() => syncDynamicEnvMaps());
   skySystem.setWeatherMode?.(weatherModeId);
   skySystem.setRainEnabled?.(rainEnabled);
   sunFlareSystem = createSunFlareSystem(skySystem.sharedUniforms);
@@ -5576,6 +5700,9 @@ async function initialize() {
     camera,
     renderer,
     composer,
+    sun,
+    gpuInfo: gpuRendererInfo,
+    getQuality: () => quality,
     renderActiveScene,
     syncCastleSalamIndoorAtmosphere,
     skySystem,
@@ -6072,6 +6199,11 @@ function warpToLandmark(lm, lockControls = false) {
       lx = TALTOLA_HOUSE_OFFSET.x + 5.0;
       lz = TALTOLA_HOUSE_OFFSET.z;
     }
+  } else if (lm.id === 'town_mosque') {
+    sx = 283.76;
+    sz = -674.87;
+    lx = 293.47;
+    lz = -697.72;
   } else if (lm.id === 'khulna_model_mosque') {
     sx = 195.5;
     sz = 166.0;
@@ -8073,7 +8205,7 @@ function updateHUDPrompt(force = true) {
           ? '🔴 ON AIR · কথা বলুন (ইকো চালু) — [M] মাইক বন্ধ করুন'
           : '🎙️ [M] প্রিন্সিপালের মাইক অন করুন (পুরো আলিয়া মাদ্রাসায় ইকো শোনা যাবে)')
         : null;
-      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
+      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.townMosque?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
       if (micPrompt) {
         promptText = micPrompt;
       } else if (carPrompt && !doorOrLiftPrompt && !nearSeat) {
@@ -8585,9 +8717,15 @@ function updateMovement(delta) {
   maxSpeed *= (specialAbility?.speedMultiplier ?? 1.0);
   if (landRecoveryTimer > 0) maxSpeed *= 0.45;
   if (specialAbility?.dashActive && !inWater && !climbState.active && !ledgeHangState.active) {
-    playerPos.x += specialAbility.dashDirX * 15.5 * delta;
-    playerPos.z += specialAbility.dashDirZ * 15.5 * delta;
-    applyWorldCollisions(playerPos);
+    const dashStepX = specialAbility.dashDirX * 15.5 * delta;
+    const dashStepZ = specialAbility.dashDirZ * 15.5 * delta;
+    const dashDist = Math.hypot(dashStepX, dashStepZ);
+    const subSteps = Math.max(1, Math.ceil(dashDist / 0.14));
+    for (let s = 0; s < subSteps; s++) {
+      playerPos.x += dashStepX / subSteps;
+      playerPos.z += dashStepZ / subSteps;
+      applyWorldCollisions(playerPos);
+    }
   }
 
   if (ledgeHangState.active) {
@@ -8623,6 +8761,11 @@ function updateMovement(delta) {
     playerPos.x = THREE.MathUtils.lerp(climbState.startX, climbState.targetX, easeMantle);
     playerPos.z = THREE.MathUtils.lerp(climbState.startZ, climbState.targetZ, easeMantle);
     playerPos.y = THREE.MathUtils.lerp(climbState.startY, climbState.targetY, easeLift);
+    const climbCeil = environment?.landmarks?.royalMore?.getHotelRoyalCeiling?.(playerPos, computeGroundHeight(playerPos, true, 0));
+    if (typeof climbCeil === 'number' && playerPos.y > climbCeil) {
+      playerPos.y = climbCeil;
+      climbState.active = false;
+    }
     if (t > 0.55) {
       applyWorldCollisions(playerPos);
     }
@@ -8639,9 +8782,21 @@ function updateMovement(delta) {
     const t = Math.min(1, diveState.timer / diveState.duration);
     const lungeSpeed = (1 - t * 0.65) * 6.4;
     horizontalVelocity.set(diveState.dirX * lungeSpeed, diveState.dirZ * lungeSpeed);
-    playerPos.x += horizontalVelocity.x * delta;
-    playerPos.z += horizontalVelocity.y * delta;
-    applyWorldCollisions(playerPos);
+    const moveDX = horizontalVelocity.x * delta;
+    const moveDZ = horizontalVelocity.y * delta;
+    const moveDist = Math.hypot(moveDX, moveDZ);
+    if (moveDist > 0.15) {
+      const subSteps = Math.min(8, Math.ceil(moveDist / 0.14));
+      for (let s = 0; s < subSteps; s++) {
+        playerPos.x += moveDX / subSteps;
+        playerPos.z += moveDZ / subSteps;
+        applyWorldCollisions(playerPos);
+      }
+    } else {
+      playerPos.x += moveDX;
+      playerPos.z += moveDZ;
+      applyWorldCollisions(playerPos);
+    }
     if (t >= 1) {
       diveState.active = false;
     }
@@ -8664,9 +8819,21 @@ function updateMovement(delta) {
       horizontalVelocity.set(0, 0);
     }
 
-    playerPos.x += horizontalVelocity.x * delta;
-    playerPos.z += horizontalVelocity.y * delta;
-    applyWorldCollisions(playerPos);
+    const moveDX = horizontalVelocity.x * delta;
+    const moveDZ = horizontalVelocity.y * delta;
+    const moveDist = Math.hypot(moveDX, moveDZ);
+    if (moveDist > 0.15) {
+      const subSteps = Math.min(8, Math.ceil(moveDist / 0.14));
+      for (let s = 0; s < subSteps; s++) {
+        playerPos.x += moveDX / subSteps;
+        playerPos.z += moveDZ / subSteps;
+        applyWorldCollisions(playerPos);
+      }
+    } else {
+      playerPos.x += moveDX;
+      playerPos.z += moveDZ;
+      applyWorldCollisions(playerPos);
+    }
   }
 
   // Smooth dynamic speed-rush FOV boost (and natural portrait FOV when viewing face in Front camera!)
@@ -8852,7 +9019,8 @@ function updateMovement(delta) {
           }
         }
       } else {
-        const royalMaxEyeY = environment?.landmarks?.royalMore?.getHotelRoyalCeiling?.(playerPos, groundY);
+        const royalMaxEyeY = environment?.landmarks?.royalMore?.getHotelRoyalCeiling?.(playerPos, groundY)
+          ?? environment?.landmarks?.townMosque?.getCeilingHeight?.(playerPos, groundY);
         if (typeof royalMaxEyeY === 'number' && playerPos.y > royalMaxEyeY) {
           playerPos.y = royalMaxEyeY;
           verticalVelocity = 0;
@@ -8882,6 +9050,15 @@ function updateMovement(delta) {
     }
   }
 
+  // Unconditional Indoor Ceiling Safety Clamp (blocks jumping, air-jumping, or bouncing through any Hotel Royal / Castle Salam ceiling!)
+  if (!climbState.active && !ledgeHangState.active) {
+    const royalMaxEyeYAlways = environment?.landmarks?.royalMore?.getHotelRoyalCeiling?.(playerPos, groundY);
+    if (typeof royalMaxEyeYAlways === 'number' && playerPos.y > royalMaxEyeYAlways) {
+      playerPos.y = royalMaxEyeYAlways;
+      if (verticalVelocity > 0) verticalVelocity = 0;
+    }
+  }
+
   const speedMag = horizontalVelocity.length();
   controls.euler.setFromQuaternion(camera.quaternion, 'YXZ');
 
@@ -8896,6 +9073,7 @@ function updateMovement(delta) {
     || Boolean(environment?.landmarks?.circuitHouse?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.judgeCourt?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.zillaSchool?.isInsideBuilding?.(playerPos))
+    || Boolean(environment?.landmarks?.townMosque?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.royalMore?.isInsideHotelRoyal?.(playerPos))
     || Boolean(environment?.landmarks?.aliaMadrasah?.isInsideModelMosque?.(playerPos))
     || Boolean(environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('KDA AVENUE'))

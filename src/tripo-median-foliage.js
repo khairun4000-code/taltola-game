@@ -69,6 +69,8 @@ function tuneBotanicalPBRMaterial(rawMat, windUniform, { swayAmp = 0.028, swaySp
 
   mat.userData._origNormalMap = mat.normalMap || null;
   mat.userData._origRoughnessMap = mat.roughnessMap || null;
+  mat.userData._origAoMap = mat.aoMap || null;
+  mat.userData._origAlphaToCoverage = Boolean(mat.alphaToCoverage);
 
   if (windUniform) {
     mat.onBeforeCompile = (shader) => {
@@ -153,15 +155,22 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
   }
 
   function applyVisibility() {
-    const qMult = currentQuality === 'low' ? 0.62 : (currentQuality === 'medium' ? 0.84 : (currentQuality === 'ultra' ? 1.38 : 1.08));
+    const isLow = currentQuality === 'low' || currentSoftwareFast;
+    const qMult = isLow ? 0.24 : (currentQuality === 'medium' ? 0.84 : (currentQuality === 'ultra' ? 1.38 : 1.08));
     for (let i = 0; i < liveMeshes.length; i++) {
       const e = liveMeshes[i];
+      // Strictly on Low (512MB iGPU), trim ultra-dense (>15K-tri) ground shrub/hedge instance counts & pull in cull radii; Med/High/Ultra render 100% untouched!
+      const wantCount = (isLow && e.isDenseGroundProp && e.fullCount > 1)
+        ? Math.max(1, Math.ceil(e.fullCount * 0.45))
+        : e.fullCount;
+      if (e.mesh.count !== wantCount) e.mesh.count = wantCount;
       if (!lastPlayerPos) {
-        e.mesh.visible = true;
+        e.mesh.visible = !isLow;
       } else {
         const dx = lastPlayerPos.x - e.cx;
         const dz = lastPlayerPos.z - e.cz;
-        const lim = e.maxDist * qMult;
+        const lowCap = e.isDenseGroundProp ? 24 : 48;
+        const lim = isLow ? Math.min(e.maxDist * qMult, lowCap) : (e.maxDist * qMult);
         e.mesh.visible = (dx * dx + dz * dz) <= lim * lim;
       }
     }
@@ -169,20 +178,33 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
 
   function applyQualityState() {
     const lowFast = currentQuality === 'low' || currentSoftwareFast;
+    const wantAniso = lowFast ? 2 : (currentQuality === 'medium' ? 8 : 16);
     for (const entry of liveMeshes) {
       entry.mesh.castShadow = entry.wantCast && !lowFast;
-      entry.mesh.receiveShadow = !currentSoftwareFast;
+      entry.mesh.receiveShadow = !lowFast;
     }
     for (const mt of liveMats) {
       const wantN = lowFast ? null : (mt.userData._origNormalMap || null);
       const wantR = lowFast ? null : (mt.userData._origRoughnessMap || null);
+      const wantAO = lowFast ? null : (mt.userData._origAoMap || null);
       const wantE = currentQuality === 'low' ? null : currentEnvMap;
       const wantEI = lowFast ? 0 : 0.34;
-      const dirty = mt.normalMap !== wantN || mt.roughnessMap !== wantR || mt.envMap !== wantE;
+      const wantA2C = lowFast ? false : Boolean(mt.userData._origAlphaToCoverage);
+      const dirty = mt.normalMap !== wantN
+        || mt.roughnessMap !== wantR
+        || mt.aoMap !== wantAO
+        || mt.envMap !== wantE
+        || mt.alphaToCoverage !== wantA2C;
       mt.normalMap = wantN;
       mt.roughnessMap = wantR;
+      mt.aoMap = wantAO;
       mt.envMap = wantE;
       mt.envMapIntensity = wantEI;
+      mt.alphaToCoverage = wantA2C;
+      if (mt.map && mt.map.anisotropy !== wantAniso) {
+        mt.map.anisotropy = wantAniso;
+        mt.map.needsUpdate = true;
+      }
       if (dirty) mt.needsUpdate = true;
     }
     applyVisibility();
@@ -277,7 +299,8 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
               inst.frustumCulled = true;
 
               holder.add(inst);
-              liveMeshes.push({ mesh: inst, wantCast: bucket.castShadow, cx, cz, maxDist: bucket.maxDist });
+              const isDenseGroundProp = /hedge|ixora|pot_plant|plastic_stool|dustbin|water_bucket|traffic_cone|classroom_chair|campus_bench|bougainvillea/i.test(url);
+              liveMeshes.push({ mesh: inst, wantCast: bucket.castShadow, cx, cz, maxDist: bucket.maxDist, fullCount: count, isDenseGroundProp });
             }
           }
           applyQualityState();

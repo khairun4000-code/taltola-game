@@ -765,7 +765,9 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
   const pondGeos = [];
   const pondPolys = [];
   for (const pw of pondWaters) {
-    if (pw.n && pw.n.toLowerCase().includes('alia')) continue;
+    const pName = (pw.n || '').toLowerCase();
+    // Alia ponds are built inside Alia Campus; Ghosh Pukur behind Town Jaam-E-Mosque no longer exists in 2026!
+    if (pName.includes('alia') || pName.includes('ghosh pukur')) continue;
     pondPolys.push(computeFlatPolyBounds(pw.p));
     const s = buildFlatPolygonShape(pw.p);
     if (s) {

@@ -60,6 +60,11 @@ export const CORE_HOLES = [
   [1.76, 5.44, -9.64, -4.78],  // Enclosed switchback stairwell cutout
 ];
 
+let _castleDoorSystem = null;
+export function setActiveCastleDoorSystem(ds = null) {
+  _castleDoorSystem = ds;
+}
+
 export function pushCol(cols, minX, maxX, minZ, maxZ) {
   if (!cols) return;
   const x0 = Math.min(minX, maxX);
@@ -798,6 +803,14 @@ export function addPartitionWall(grp, cols, {
   doorHeight = 2.28,
   frameMat = null,
   glassWindow = null,
+  doorLabel = null,
+  doorStyle = null,
+  doorSwing = 1,
+  doorRfid = false,
+  doorGlass = false,
+  doorDouble = null,
+  doorStartOpen = false,
+  noDoor = false,
 }) {
   const pushSeg = (a, b) => {
     const len = b - a;
@@ -832,6 +845,27 @@ export function addPartitionWall(grp, cols, {
         box(grp, [thick + 0.04, doorHeight, 0.08], [pos, y0 + doorHeight * 0.5, d1], frameMat, { castShadow: false });
         box(grp, [thick + 0.04, 0.08, doorWidth + 0.12], [pos, y0 + doorHeight, doorCenter], frameMat, { castShadow: false });
       }
+    }
+    if (_castleDoorSystem && !noDoor) {
+      const dx = axis === 'x' ? doorCenter : pos;
+      const dz = axis === 'x' ? pos : doorCenter;
+      const styleResolved = doorStyle || (doorWidth <= 1.20 ? 'oak' : 'walnut');
+      _castleDoorSystem.addHingedDoor({
+        parent: grp,
+        x: dx,
+        y: y0,
+        z: dz,
+        width: doorWidth - 0.02,
+        height: doorHeight - 0.02,
+        axis,
+        swingDir: doorSwing,
+        label: doorLabel || 'Castle Salam Room',
+        style: styleResolved,
+        isDouble: doorDouble !== null ? doorDouble : (doorWidth >= 1.62),
+        hasGlassWindow: doorGlass,
+        hasRfid: doorRfid,
+        startOpen: doorStartOpen,
+      });
     }
   } else if (glassWindow) {
     const g0 = glassWindow.center - glassWindow.width * 0.5;
@@ -1061,10 +1095,11 @@ export function buildGFInterior(g, hero, cols, A, tripoMgr, mats, { Y, CEIL, Z_B
   box(g, [14.7, 0.035, 0.03], [5.40, Y + 1.02, 7.15], vm.antiqueGold, { castShadow: false });
   pushCol(cols, -2.05, 13.0, 7.12, 7.65);
 
-  // Garage-to-Lobby Dividing Wall (lx = -7.65, lz ∈ [-10.4, +4.55]) WITH Walk-In Valet Glass Door at lz = -4.2!
+  // Garage-to-Lobby Dividing Wall (lx = -7.65, lz ∈ [-10.4, +4.55]) WITH Interactive Valet Glass Door at lz = -4.2!
   addPartitionWall(g, cols, {
     axis: 'z', pos: -7.65, start: -10.4, end: 4.55, y0: Y, height: H,
     mat: A.wainscotWall, doorCenter: -4.2, doorWidth: 1.65, frameMat: A.brassGold,
+    doorLabel: 'Valet Garage Entrance', doorStyle: 'glass', doorSwing: 1, doorStartOpen: false,
   });
   // Rear Garage Dividing Wall (lz = -10.4, lx ∈ [-12.8, -7.65])
   addPartitionWall(g, cols, {
@@ -1318,7 +1353,7 @@ export function buildGFInterior(g, hero, cols, A, tripoMgr, mats, { Y, CEIL, Z_B
       addLuxuryBottle(g, bx, Y + sy + 0.02, -9.34, bh, bottles[(b + (sy > 1.4 ? 2 : 0)) % bottles.length], vm);
     }
   }
-  addPartitionWall(g, cols, { axis: 'x', pos: -9.60, start: 5.5, end: 12.8, y0: Y, height: H, mat: A.wainscotWall, doorCenter: 6.8, doorWidth: 1.8, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -9.60, start: 5.5, end: 12.8, y0: Y, height: H, mat: A.wainscotWall, doorCenter: 6.8, doorWidth: 1.8, frameMat: A.darkWalnut, doorLabel: 'GF Rear Corridor', doorSwing: -1, doorStartOpen: true });
   // Plush area rug & 2 Cozy High-Tea Café Tables in front of Mövenpick
   addNavyGoldAreaRug(g, 4.9, 2.7, 9.4, Y, -3.2, vm);
   for (const [tx, tz] of [[8.0, -3.2], [10.8, -3.2]]) {
@@ -1331,7 +1366,7 @@ export function buildGFInterior(g, hero, cols, A, tripoMgr, mats, { Y, CEIL, Z_B
   // --- REAR PUBLIC HOTEL WING (lz ∈ [-22.2, -9.6]: BUSINESS CENTER, LUGGAGE ROOM & PUBLIC RESTROOMS!) ---
   // Connecting corridor opening along lx ∈ [-1.2, +5.4] around rear of shaft/stairs -> wide corridor at lz ∈ [-12.2, -9.6]
   // 1) EXECUTIVE BUSINESS CENTER & TRAVEL DESK (lx ∈ [-12.8, -3.2], lz ∈ [-22.0, -12.4])
-  addPartitionWall(g, cols, { axis: 'x', pos: -12.4, start: -12.8, end: -3.2, y0: Y, height: H, mat: A.wainscotWall, doorCenter: -6.2, doorWidth: 2.0, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -12.4, start: -12.8, end: -3.2, y0: Y, height: H, mat: A.wainscotWall, doorCenter: -6.2, doorWidth: 2.0, frameMat: A.darkWalnut, doorLabel: 'Business Center & Travel', doorGlass: true, doorSwing: -1 });
   addPartitionWall(g, cols, { axis: 'z', pos: -3.2, start: -22.0, end: -12.4, y0: Y, height: H, mat: A.wainscotWall });
   const bcPlaque = createRoomNumberPlaque('BUSINESS', 'EXECUTIVE CENTER & TRAVEL', A);
   bcPlaque.position.set(-4.5, Y + 1.85, -12.28);
@@ -1359,7 +1394,7 @@ export function buildGFInterior(g, hero, cols, A, tripoMgr, mats, { Y, CEIL, Z_B
   }
 
   // 2) LUGGAGE & CONCIERGE STORAGE ROOM (lx ∈ [-3.2, +3.6], lz ∈ [-22.0, -13.5])
-  addPartitionWall(g, cols, { axis: 'x', pos: -13.5, start: -3.2, end: 3.6, y0: Y, height: H, mat: A.wainscotWall, doorCenter: 0.2, doorWidth: 1.8, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -13.5, start: -3.2, end: 3.6, y0: Y, height: H, mat: A.wainscotWall, doorCenter: 0.2, doorWidth: 1.8, frameMat: A.darkWalnut, doorLabel: 'Concierge Luggage Room', doorSwing: -1 });
   addPartitionWall(g, cols, { axis: 'z', pos: 3.6, start: -22.0, end: -13.5, y0: Y, height: H, mat: A.wainscotWall });
   const lugPl = createRoomNumberPlaque('CONCIERGE', 'LUGGAGE & BELL STORAGE', A);
   lugPl.position.set(1.8, Y + 1.85, -13.38);
@@ -1374,7 +1409,7 @@ export function buildGFInterior(g, hero, cols, A, tripoMgr, mats, { Y, CEIL, Z_B
   rodBetween(g, [-0.55, Y + 1.85, -17.5], [0.95, Y + 1.85, -17.5], 0.025, A.brassGold, 6);
 
   // 3) GRAND PUBLIC GUEST RESTROOMS — GENTS & LADIES (lx ∈ [+5.6, +12.8], lz ∈ [-22.0, -12.4])
-  addPartitionWall(g, cols, { axis: 'x', pos: -12.4, start: 5.6, end: 12.8, y0: Y, height: H, mat: A.wainscotWall, doorCenter: 7.4, doorWidth: 1.55, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -12.4, start: 5.6, end: 12.8, y0: Y, height: H, mat: A.wainscotWall, doorCenter: 7.4, doorWidth: 1.55, frameMat: A.darkWalnut, doorLabel: 'Lobby Guest Restrooms', doorSwing: -1 });
   addPartitionWall(g, cols, { axis: 'z', pos: 5.6, start: -22.0, end: -12.4, y0: Y, height: H, mat: A.wainscotWall });
   addPublicRestroomBlock(g, cols, A, { x0: 5.7, x1: 12.7, z0: -21.9, z1: -12.5, y0: Y, H, title: 'LOBBY RESTROOMS' });
 }
@@ -1559,7 +1594,7 @@ export function build2FInterior(g, cols, A, { Y, CEIL, Z_BACK, Z_FRONT, W }) {
 
   // --- REAR 2F SPACES: CHEF'S OPEN KITCHEN PASS, PRIVATE VIP FAMILY DINING & 2F WASHROOMS! ---
   // 1) Chef's Open Kitchen & Live Grill (lx ∈ [-12.8, -2.6], lz ∈ [-22.0, -14.8])
-  addPartitionWall(g, cols, { axis: 'x', pos: -14.8, start: -12.8, end: -2.6, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -4.2, doorWidth: 1.8, frameMat: A.chrome });
+  addPartitionWall(g, cols, { axis: 'x', pos: -14.8, start: -12.8, end: -2.6, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -4.2, doorWidth: 1.8, frameMat: A.chrome, doorLabel: "Chef's Culinary Kitchen", doorGlass: true, doorSwing: -1 });
   addPartitionWall(g, cols, { axis: 'z', pos: -2.6, start: -22.0, end: -14.8, y0: Y, height: H, mat: A.wallTaupeWarm });
   solidBox(g, cols, [6.4, 0.92, 1.05], [-8.5, Y + 0.46, -18.5], A.chrome);
   box(g, [6.6, 0.55, 1.25], [-8.5, CEIL - 0.85, -18.5], A.chrome);
@@ -1568,12 +1603,12 @@ export function build2FInterior(g, cols, A, { Y, CEIL, Z_BACK, Z_FRONT, W }) {
   kPl.position.set(-5.6, Y + 1.85, -14.68); g.add(kPl);
 
   // 2) 2F Guest Restrooms (lx ∈ [-2.6, +4.8], lz ∈ [-22.0, -14.8])
-  addPartitionWall(g, cols, { axis: 'x', pos: -14.8, start: -2.6, end: 4.8, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 1.0, doorWidth: 1.5, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -14.8, start: -2.6, end: 4.8, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 1.0, doorWidth: 1.5, frameMat: A.darkWalnut, doorLabel: '2F Dining Restrooms', doorSwing: -1 });
   addPartitionWall(g, cols, { axis: 'z', pos: 4.8, start: -22.0, end: -14.8, y0: Y, height: H, mat: A.wallTaupeWarm });
   addPublicRestroomBlock(g, cols, A, { x0: -2.5, x1: 4.7, z0: -21.9, z1: -14.9, y0: Y, H, title: '2F DINING RESTROOMS' });
 
   // 3) Private VIP Family Dining Room (lx ∈ [+5.6, +12.8], lz ∈ [-22.0, -10.5])
-  addPartitionWall(g, cols, { axis: 'z', pos: 5.6, start: -22.0, end: -10.5, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -12.4, doorWidth: 2.0, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'z', pos: 5.6, start: -22.0, end: -10.5, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -12.4, doorWidth: 2.0, frameMat: A.darkWalnut, doorLabel: 'Private VIP Dining Salon', doorGlass: true, doorSwing: 1 });
   addPartitionWall(g, cols, { axis: 'x', pos: -10.5, start: 5.6, end: 12.8, y0: Y, height: H, mat: A.wallCreamLight });
   const vipPl = createRoomNumberPlaque('VIP DINING', 'PRIVATE FAMILY SALON · 12 PAX', A);
   vipPl.position.set(5.48, Y + 1.85, -13.6); vipPl.rotation.y = -Math.PI * 0.5; g.add(vipPl);
@@ -1749,6 +1784,7 @@ export function build3FInterior(g, cols, A, { Y, CEIL, Z_BACK, Z_FRONT, W, confS
   addPartitionWall(g, cols, {
     axis: 'z', pos: 5.6, start: -4.2, end: 7.2, y0: Y, height: H,
     mat: A.wallConfGrey, doorCenter: -0.8, doorWidth: 2.1, frameMat: A.darkWalnut,
+    doorLabel: 'Conference Hall A (100 PAX)', doorGlass: true, doorSwing: 1,
   });
   addPartitionWall(g, cols, { axis: 'x', pos: -4.2, start: 5.6, end: 12.95, y0: Y, height: H, mat: A.wallConfGrey });
   const confPlaque = createRoomNumberPlaque('HALL A', 'CONFERENCE HALL · 100 PAX', A);
@@ -1773,6 +1809,7 @@ export function build3FInterior(g, cols, A, { Y, CEIL, Z_BACK, Z_FRONT, W, confS
   addPartitionWall(g, cols, {
     axis: 'z', pos: 5.6, start: -14.2, end: -9.6, y0: Y, height: H,
     mat: A.wallConfGrey, doorCenter: -11.6, doorWidth: 1.9, frameMat: A.darkWalnut,
+    doorLabel: 'Seminar Hall B (80 PAX)', doorGlass: true, doorSwing: 1,
   });
   addPartitionWall(g, cols, { axis: 'x', pos: -14.2, start: 5.6, end: 12.95, y0: Y, height: H, mat: A.wallConfGrey });
   const semPl = createRoomNumberPlaque('HALL B', 'SEMINAR HALL · 80 PAX', A);
@@ -1794,6 +1831,7 @@ export function build3FInterior(g, cols, A, { Y, CEIL, Z_BACK, Z_FRONT, W, confS
   addPartitionWall(g, cols, {
     axis: 'z', pos: 5.6, start: -22.0, end: -14.2, y0: Y, height: H,
     mat: A.wallConfGrey, doorCenter: -17.5, doorWidth: 1.8, frameMat: A.darkWalnut,
+    doorLabel: 'Executive Boardroom C', doorGlass: true, doorSwing: 1,
   });
   const brPl = createRoomNumberPlaque('BOARDROOM', 'EXECUTIVE SUITE · 30 PAX', A);
   brPl.position.set(5.48, Y + 2.15, -19.0); brPl.rotation.y = -Math.PI * 0.5; g.add(brPl);
@@ -1811,7 +1849,7 @@ export function build3FInterior(g, cols, A, { Y, CEIL, Z_BACK, Z_FRONT, W, confS
   }
 
   // 4) 3F Event Washrooms behind Elevator/Stairwell (lx ∈ [-2.0, +4.8], lz ∈ [-22.0, -14.5])
-  addPartitionWall(g, cols, { axis: 'x', pos: -14.5, start: -2.0, end: 4.8, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: 1.2, doorWidth: 1.5, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -14.5, start: -2.0, end: 4.8, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: 1.2, doorWidth: 1.5, frameMat: A.darkWalnut, doorLabel: '3F Event Restrooms', doorSwing: -1 });
   addPartitionWall(g, cols, { axis: 'z', pos: -2.0, start: -22.0, end: -14.5, y0: Y, height: H, mat: A.wallCreamLight });
   addPartitionWall(g, cols, { axis: 'z', pos: 4.8, start: -22.0, end: -14.5, y0: Y, height: H, mat: A.wallCreamLight });
   addPublicRestroomBlock(g, cols, A, { x0: -1.9, x1: 4.7, z0: -21.9, z1: -14.6, y0: Y, H, title: '3F EVENT RESTROOMS' });
@@ -1892,7 +1930,7 @@ export function build4FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
     { num: '404', sub: 'JUNIOR SUITE', x0: 6.4, x1: 12.8, doorX: 9.6 },
   ];
   for (const rm of frontRooms) {
-    addPartitionWall(g, cols, { axis: 'x', pos: -2.0, start: rm.x0, end: rm.x1, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: rm.doorX, doorWidth: 1.48, frameMat: A.darkWalnut });
+    addPartitionWall(g, cols, { axis: 'x', pos: -2.0, start: rm.x0, end: rm.x1, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: rm.doorX, doorWidth: 1.48, frameMat: A.darkWalnut, doorLabel: `Suite ${rm.num} · ${rm.sub}`, doorRfid: true, doorSwing: 1 });
     const pl = createRoomNumberPlaque(rm.num, rm.sub, A); pl.position.set(rm.doorX + 1.05, Y + 1.78, -2.10); pl.rotation.y = Math.PI; g.add(pl);
   }
   for (const dx of [-6.4, 0.0, 6.4]) addPartitionWall(g, cols, { axis: 'z', pos: dx, start: -2.0, end: 7.2, y0: Y, height: H, mat: A.wallTaupeWarm });
@@ -1903,7 +1941,7 @@ export function build4FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
   pushCol(cols, -8.1, -7.1, 4.4, 6.0);
   const tv401 = createCastleTVAndMinibar(A); tv401.position.set(-6.62, Y, 1.8); tv401.rotation.y = -Math.PI * 0.5; g.add(tv401);
   const ward401 = createWardrobe(A, false); ward401.position.set(-7.4, Y, -1.52); g.add(ward401); pushCol(cols, -8.3, -6.5, -1.9, -1.1);
-  addPartitionWall(g, cols, { axis: 'x', pos: 4.5, start: -12.75, end: -10.0, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -11.3, doorWidth: 1.05, frameMat: A.warmOak });
+  addPartitionWall(g, cols, { axis: 'x', pos: 4.5, start: -12.75, end: -10.0, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -11.3, doorWidth: 1.05, frameMat: A.warmOak, doorLabel: 'Room 401 Bathroom', doorSwing: 1 });
   addPartitionWall(g, cols, { axis: 'z', pos: -10.0, start: 4.5, end: 7.2, y0: Y, height: H, mat: A.wallTaupeWarm });
   addEnclosedBathroom(g, cols, A, { x0: -12.7, x1: -10.0, z0: 4.5, z1: 7.1, y0: Y, H, mode: 'shower' });
 
@@ -1913,7 +1951,7 @@ export function build4FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
   pushCol(cols, -1.8, -0.8, 4.6, 6.2);
   const tv402 = createCastleTVAndMinibar(A); tv402.position.set(-0.24, Y, 1.9); tv402.rotation.y = -Math.PI * 0.5; g.add(tv402);
   const ward402 = createWardrobe(A, false); ward402.position.set(-1.2, Y, -1.52); g.add(ward402); pushCol(cols, -2.1, -0.3, -1.9, -1.1);
-  addPartitionWall(g, cols, { axis: 'x', pos: 4.4, start: -6.3, end: -3.5, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -4.9, doorWidth: 1.05, frameMat: A.warmOak });
+  addPartitionWall(g, cols, { axis: 'x', pos: 4.4, start: -6.3, end: -3.5, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -4.9, doorWidth: 1.05, frameMat: A.warmOak, doorLabel: 'Room 402 Bathroom', doorSwing: 1 });
   addEnclosedBathroom(g, cols, A, {
     x0: -6.3, x1: -3.5, z0: 4.4, z1: 7.1, y0: Y, H, mode: 'bathtub',
     glassWall: { axis: 'z', pos: -3.5, start: 4.4, end: 7.2, glassWindow: { center: 5.8, width: 1.85, sillY: 0.78, topY: 2.25, glassMat: A.clearGlass } },
@@ -1963,7 +2001,7 @@ export function build4FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
   pushCol(cols, 2.35, 2.82, 1.24, 2.76);
   const tv403 = createCastleTVAndMinibar(A); tv403.position.set(6.16, Y, 1.45); tv403.rotation.y = -Math.PI * 0.5; g.add(tv403);
   const ward403 = createWardrobe(A, false); ward403.position.set(5.2, Y, -1.52); g.add(ward403); pushCol(cols, 4.3, 6.1, -1.9, -1.1);
-  addPartitionWall(g, cols, { axis: 'x', pos: 4.5, start: 0.1, end: 2.85, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 1.45, doorWidth: 1.05, frameMat: A.warmOak });
+  addPartitionWall(g, cols, { axis: 'x', pos: 4.5, start: 0.1, end: 2.85, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 1.45, doorWidth: 1.05, frameMat: A.warmOak, doorLabel: 'Room 403 Bathroom', doorSwing: 1 });
   addEnclosedBathroom(g, cols, A, {
     x0: 0.1, x1: 2.85, z0: 4.5, z1: 7.1, y0: Y, H, mode: 'shower',
     glassWall: { axis: 'z', pos: 2.85, start: 4.5, end: 7.2, glassWindow: { center: 5.8, width: 1.80, sillY: 0.78, topY: 2.25, glassMat: A.clearGlass } },
@@ -1983,14 +2021,14 @@ export function build4FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
   const ward404 = createWardrobe(A, true); ward404.position.set(11.4, Y, -1.52); g.add(ward404); pushCol(cols, 10.5, 12.3, -1.9, -1.1);
   box(g, [3.2, 2.75, 0.10], [10.8, Y + 1.50, 7.02], A.drapeCream);
   box(g, [3.3, 0.36, 0.18], [10.8, Y + 2.88, 6.96], A.crimsonVelvet);
-  addPartitionWall(g, cols, { axis: 'x', pos: 4.5, start: 6.5, end: 9.1, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 7.75, doorWidth: 1.05, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: 4.5, start: 6.5, end: 9.1, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 7.75, doorWidth: 1.05, frameMat: A.darkWalnut, doorLabel: 'Suite 404 Bathroom', doorSwing: 1 });
   addPartitionWall(g, cols, { axis: 'z', pos: 9.1, start: 4.5, end: 7.2, y0: Y, height: H, mat: A.wallTaupeWarm });
   addEnclosedBathroom(g, cols, A, { x0: 6.5, x1: 9.1, z0: 4.5, z1: 7.1, y0: Y, H, mode: 'shower' });
 
   // --- REAR WING: 4 MORE COMPLETE SPACIOUS GUEST SUITES (405–408, lz ∈ [-22.0, -9.8]!) ---
   // Wide 2.1m carpeted gallery passage at lx ∈ [-3.4, -1.26] beside Elevator Shaft connecting Front & Rear Corridors!
-  addPartitionWall(g, cols, { axis: 'x', pos: -4.6, start: -12.8, end: -3.4, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -9.0, doorWidth: 1.5, frameMat: A.darkWalnut });
-  addPartitionWall(g, cols, { axis: 'x', pos: -4.6, start: 5.6, end: 12.8, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 9.0, doorWidth: 1.5, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -4.6, start: -12.8, end: -3.4, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -9.0, doorWidth: 1.5, frameMat: A.darkWalnut, doorLabel: '405 · Guest Lounge & Study', doorRfid: true, doorSwing: -1 });
+  addPartitionWall(g, cols, { axis: 'x', pos: -4.6, start: 5.6, end: 12.8, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 9.0, doorWidth: 1.5, frameMat: A.darkWalnut, doorLabel: 'Suite 406 · Superior Twin', doorRfid: true, doorSwing: -1 });
   addPartitionWall(g, cols, { axis: 'z', pos: -3.4, start: -9.8, end: -4.6, y0: Y, height: H, mat: A.wallTaupeWarm });
   addPartitionWall(g, cols, { axis: 'x', pos: -9.8, start: -12.8, end: -3.4, y0: Y, height: H, mat: A.wallTaupeWarm });
   box(g, [2.0, 0.02, 7.6], [-2.35, Y + 0.012, -8.2], A.corridorCarpet, { castShadow: false });
@@ -2007,13 +2045,13 @@ export function build4FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
   placeAlignedHotelBed(g, hero, cols, A, tripoMgr, { facing: '-x', wallCoord: 12.70, centerAlong: -9.8, floorY: Y, width: 1.38, length: 2.02, style: 'oakChannel', withNightstands: false, useTripo: true });
   const tv406 = createCastleTVAndMinibar(A); tv406.position.set(5.78, Y, -8.5); tv406.rotation.y = Math.PI * 0.5; g.add(tv406);
   addPartitionWall(g, cols, { axis: 'z', pos: 8.6, start: -12.2, end: -10.2, y0: Y, height: H, mat: A.wallTaupeWarm });
-  addPartitionWall(g, cols, { axis: 'x', pos: -10.2, start: 5.6, end: 8.6, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 7.0, doorWidth: 1.0, frameMat: A.warmOak });
+  addPartitionWall(g, cols, { axis: 'x', pos: -10.2, start: 5.6, end: 8.6, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 7.0, doorWidth: 1.0, frameMat: A.warmOak, doorLabel: 'Suite 406 Bathroom', doorSwing: -1 });
   addEnclosedBathroom(g, cols, A, { x0: 5.6, x1: 8.6, z0: -12.1, z1: -10.2, y0: Y, H, mode: 'shower' });
 
   // Rear Wing Rooms 407 (lx ∈ [-12.8, -1.6], lz ∈ [-22.0, -12.2]) & 408 (lx ∈ [+1.6, +12.8], lz ∈ [-22.0, -12.2])
   addPartitionWall(g, cols, { axis: 'x', pos: -12.2, start: -12.8, end: -1.6, y0: Y, height: H, mat: A.wallTaupeWarm });
-  addPartitionWall(g, cols, { axis: 'z', pos: -1.6, start: -22.0, end: -12.2, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -14.8, doorWidth: 1.48, frameMat: A.darkWalnut });
-  addPartitionWall(g, cols, { axis: 'z', pos: 1.6, start: -22.0, end: -12.2, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -14.8, doorWidth: 1.48, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'z', pos: -1.6, start: -22.0, end: -12.2, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -14.8, doorWidth: 1.48, frameMat: A.darkWalnut, doorLabel: 'Suite 407 · Deluxe Couple', doorRfid: true, doorSwing: -1 });
+  addPartitionWall(g, cols, { axis: 'z', pos: 1.6, start: -22.0, end: -12.2, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -14.8, doorWidth: 1.48, frameMat: A.darkWalnut, doorLabel: 'Suite 408 · Deluxe Family', doorRfid: true, doorSwing: 1 });
   // 407 Deluxe Couple Suite (Bed FLUSH against rear wall -21.90 + Lounge Corner + Rug + Art + Bathtub En-Suite!)
   const pl407 = createRoomNumberPlaque('407', 'DELUXE COUPLE SUITE', A); pl407.position.set(-1.48, Y + 1.78, -16.1); pl407.rotation.y = Math.PI * 0.5; g.add(pl407);
   placeAlignedHotelBed(g, hero, cols, A, tripoMgr, { facing: '+z', wallCoord: -21.90, centerAlong: -7.6, floorY: Y, width: 2.05, length: 2.10, style: 'oakChannel', withFootBench: true });
@@ -2031,7 +2069,7 @@ export function build4FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
   const tv407 = createCastleTVAndMinibar(A); tv407.position.set(-7.6, Y, -12.48); g.add(tv407);
   const dk407 = createCastleWorkDesk(A); dk407.position.set(-3.2, Y, -19.8); dk407.rotation.y = -Math.PI * 0.5; g.add(dk407);
   const wd407 = createWardrobe(A, true); wd407.position.set(-3.0, Y, -12.68); g.add(wd407); pushCol(cols, -3.9, -2.1, -13.1, -12.25);
-  addPartitionWall(g, cols, { axis: 'z', pos: -9.8, start: -15.6, end: -12.2, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -14.0, doorWidth: 1.05, frameMat: A.warmOak });
+  addPartitionWall(g, cols, { axis: 'z', pos: -9.8, start: -15.6, end: -12.2, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -14.0, doorWidth: 1.05, frameMat: A.warmOak, doorLabel: 'Suite 407 Bathroom', doorSwing: -1 });
   addPartitionWall(g, cols, { axis: 'x', pos: -15.6, start: -12.8, end: -9.8, y0: Y, height: H, mat: A.wallTaupeWarm });
   addEnclosedBathroom(g, cols, A, { x0: -12.7, x1: -9.8, z0: -15.5, z1: -12.3, y0: Y, H, mode: 'bathtub' });
 
@@ -2041,7 +2079,7 @@ export function build4FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
   const tv408 = createCastleTVAndMinibar(A); tv408.position.set(7.4, Y, -12.48); g.add(tv408);
   const sf408 = createTuftedSofa(A, { length: 2.1, leatherMat: A.caramelLeather }); sf408.position.set(11.6, Y, -16.8); sf408.rotation.y = -Math.PI * 0.5; g.add(sf408); pushCol(cols, 11.1, 12.1, -18.0, -15.6);
   const wd408 = createWardrobe(A, true); wd408.position.set(3.2, Y, -12.68); g.add(wd408); pushCol(cols, 2.3, 4.1, -13.1, -12.25);
-  addPartitionWall(g, cols, { axis: 'z', pos: 9.8, start: -15.6, end: -12.2, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -14.0, doorWidth: 1.05, frameMat: A.warmOak });
+  addPartitionWall(g, cols, { axis: 'z', pos: 9.8, start: -15.6, end: -12.2, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -14.0, doorWidth: 1.05, frameMat: A.warmOak, doorLabel: 'Suite 408 Bathroom', doorSwing: 1 });
   addPartitionWall(g, cols, { axis: 'x', pos: -15.6, start: 9.8, end: 12.8, y0: Y, height: H, mat: A.wallTaupeWarm });
   addEnclosedBathroom(g, cols, A, { x0: 9.8, x1: 12.7, z0: -15.5, z1: -12.3, y0: Y, H, mode: 'bathtub' });
 }
@@ -2107,9 +2145,9 @@ export function build5FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
 
   // --- ROOM 501: EXECUTIVE SUITE (700 SQFT — Front-Left lx ∈ [-12.8, -3.4], lz ∈ [-2.0, +7.2]!) ---
   // Entry door centered at -10.2 into Living Salon so the bedroom wall behind 501's bed ([-8.0, -3.4]) is 100% SOLID!
-  addPartitionWall(g, cols, { axis: 'x', pos: -2.0, start: -12.8, end: -3.4, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -10.2, doorWidth: 1.56, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -2.0, start: -12.8, end: -3.4, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -10.2, doorWidth: 1.56, frameMat: A.darkWalnut, doorLabel: 'Suite 501 · Executive Suite', doorRfid: true, doorSwing: 1 });
   addPartitionWall(g, cols, { axis: 'z', pos: -3.4, start: -2.0, end: 7.2, y0: Y, height: H, mat: A.wallTaupeWarm });
-  addPartitionWall(g, cols, { axis: 'z', pos: -8.0, start: -2.0, end: 7.2, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 2.2, doorWidth: 1.85, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'z', pos: -8.0, start: -2.0, end: 7.2, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 2.2, doorWidth: 1.85, frameMat: A.darkWalnut, doorLabel: 'Suite 501 Master Bedroom', doorSwing: 1 });
   const pl501 = createRoomNumberPlaque('501', 'EXECUTIVE SUITE · 700 SQFT', A); pl501.position.set(-8.8, Y + 1.80, -2.10); pl501.rotation.y = Math.PI; g.add(pl501);
   // 501 Separate Living Salon (lx ∈ [-12.8, -8.0])
   const fbExSofa = createTuftedSofa(A, { length: 2.25, leatherMat: A.caramelLeather }); fbExSofa.position.set(-11.6, Y, 2.6); fbExSofa.rotation.y = Math.PI * 0.5; hero.add(fbExSofa);
@@ -2130,14 +2168,14 @@ export function build5FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
   // 501 Master Bedroom (Bed FLUSH against corridor wall -1.90 + Enclosed Bathtub En-Suite!)
   placeAlignedHotelBed(g, hero, cols, A, tripoMgr, { facing: '+z', wallCoord: -1.90, centerAlong: -5.7, floorY: Y, width: 2.08, length: 2.12, style: 'ivoryGrid', withFootBench: true });
   const exWard = createWardrobe(A, true); exWard.position.set(-3.78, Y, 2.2); exWard.rotation.y = -Math.PI * 0.5; g.add(exWard); pushCol(cols, -4.15, -3.4, 1.3, 3.1);
-  addPartitionWall(g, cols, { axis: 'x', pos: 4.5, start: -8.0, end: -3.4, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -4.8, doorWidth: 1.08, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: 4.5, start: -8.0, end: -3.4, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -4.8, doorWidth: 1.08, frameMat: A.darkWalnut, doorLabel: 'Suite 501 Bathroom', doorSwing: 1 });
   addEnclosedBathroom(g, cols, A, { x0: -7.9, x1: -3.5, z0: 4.5, z1: 7.1, y0: Y, H, mode: 'bathtub' });
 
   // --- ROOM 502: KING SUITE (800 SQFT — Front-Center lx ∈ [-3.4, +4.2], lz ∈ [-2.0, +7.2]!) ---
-  addPartitionWall(g, cols, { axis: 'x', pos: -2.0, start: -3.4, end: 4.2, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 0.6, doorWidth: 1.56, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -2.0, start: -3.4, end: 4.2, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: 0.6, doorWidth: 1.56, frameMat: A.darkWalnut, doorLabel: 'Suite 502 · King Suite', doorRfid: true, doorSwing: 1 });
   addPartitionWall(g, cols, { axis: 'z', pos: 4.2, start: -2.0, end: 7.2, y0: Y, height: H, mat: A.wallTaupeWarm });
   // Presidential Apartment Entry Partition Wall at lx = 5.6 (100% clear of stairwell exit at lx ∈ [1.80, 5.40]!)
-  addPartitionWall(g, cols, { axis: 'z', pos: 5.6, start: -4.6, end: -2.0, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -3.2, doorWidth: 1.85, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'z', pos: 5.6, start: -4.6, end: -2.0, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -3.2, doorWidth: 1.85, frameMat: A.darkWalnut, doorLabel: '503 · Presidential Apartment', doorRfid: true, doorSwing: 1 });
   const pl502 = createRoomNumberPlaque('502', 'KING SUITE · 800 SQFT', A); pl502.position.set(1.8, Y + 1.80, -2.10); pl502.rotation.y = Math.PI; g.add(pl502);
   // 502 King Bed FLUSH against wall -3.30!
   placeAlignedHotelBed(g, hero, cols, A, tripoMgr, { facing: '+x', wallCoord: -3.30, centerAlong: 1.6, floorY: Y, width: 2.20, length: 2.14, style: 'ivoryGrid', withFootBench: true });
@@ -2152,7 +2190,7 @@ export function build5FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
   addBrassTableLamp(g, 2.2, Y + 0.765, 5.4, vm, 0.90);
   for (const [cx, ry] of [[1.35, Math.PI * 0.5], [3.05, -Math.PI * 0.5]]) { const ch = createAvenueDiningChair(A, A.beigeVelvet, A.darkWalnut); ch.position.set(cx, Y, 5.4); ch.rotation.y = ry; g.add(ch); }
   const kgTV = createCastleTVAndMinibar(A); kgTV.position.set(2.2, Y, -1.72); g.add(kgTV);
-  addPartitionWall(g, cols, { axis: 'x', pos: 4.5, start: -3.4, end: 0.4, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -1.4, doorWidth: 1.08, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: 4.5, start: -3.4, end: 0.4, y0: Y, height: H, mat: A.wallTaupeWarm, doorCenter: -1.4, doorWidth: 1.08, frameMat: A.darkWalnut, doorLabel: 'Suite 502 Bathroom', doorSwing: 1 });
   addPartitionWall(g, cols, { axis: 'z', pos: 0.4, start: 4.5, end: 7.2, y0: Y, height: H, mat: A.wallTaupeWarm });
   addEnclosedBathroom(g, cols, A, { x0: -3.3, x1: 0.4, z0: 4.5, z1: 7.1, y0: Y, H, mode: 'bathtub' });
 
@@ -2170,8 +2208,8 @@ export function build5FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
     cylinder(g, 0.08, 0.08, 0.026, [9.2 + sx, CEIL - 0.015, -6.5 + sz], A.edisonBulb, 10);
   }
   // Stacked-Stone Feature Partition Wall along rear of Dining Salon (lz = -12.2, door into Suite 503B!)
-  addPartitionWall(g, cols, { axis: 'x', pos: -12.2, start: 4.2, end: 12.8, y0: Y, height: H, mat: A.stackedStoneWall, doorCenter: 6.4, doorWidth: 1.65, frameMat: A.darkWalnut });
-  addPartitionWall(g, cols, { axis: 'z', pos: 5.6, start: -12.2, end: -9.6, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -10.9, doorWidth: 1.75, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -12.2, start: 4.2, end: 12.8, y0: Y, height: H, mat: A.stackedStoneWall, doorCenter: 6.4, doorWidth: 1.65, frameMat: A.darkWalnut, doorLabel: 'Suite 503B · Presidential II', doorRfid: true, doorSwing: -1 });
+  addPartitionWall(g, cols, { axis: 'z', pos: 5.6, start: -12.2, end: -9.6, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -10.9, doorWidth: 1.75, frameMat: A.darkWalnut, doorLabel: 'Presidential Rear Salon', doorSwing: 1, doorStartOpen: true });
 
   // Panoramic Golden-Hour Sundarbans Oil Painting & Twin Art-Deco Sconces on Stacked-Stone Feature Wall!
   addFramedHeritageArt(g, 2.08, 1.40, W * 0.5 - 0.50, Y + 2.04, -6.5, -Math.PI * 0.5, vm, 'sundarbans');
@@ -2260,7 +2298,7 @@ export function build5FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
 
   // Presidential Common Living Room Lounge (Left Living Salon lx ∈ [-12.8, -3.4], lz ∈ [-12.2, -4.6], wide gallery lx ∈ [-3.4, -1.26]!)
   addPartitionWall(g, cols, { axis: 'x', pos: -4.6, start: -12.8, end: -3.4, y0: Y, height: H, mat: A.wallCreamLight });
-  addPartitionWall(g, cols, { axis: 'z', pos: -3.4, start: -9.8, end: -4.6, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -7.2, doorWidth: 1.85, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'z', pos: -3.4, start: -9.8, end: -4.6, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -7.2, doorWidth: 1.85, frameMat: A.darkWalnut, doorLabel: 'Presidential Living Salon', doorSwing: -1 });
   box(g, [9.2, 0.03, 7.4], [-8.1, Y + 0.018, -8.4], A.walnutFloor, { castShadow: false });
   const fbPresSofa = createTuftedSofa(A, { length: 2.4, leatherMat: A.ivoryLeather });
   fbPresSofa.position.set(-11.4, Y, -8.4); fbPresSofa.rotation.y = Math.PI * 0.5; hero.add(fbPresSofa);
@@ -2274,7 +2312,7 @@ export function build5FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
   const prLoungeTV = createCastleTVAndMinibar(A); prLoungeTV.position.set(-3.68, Y, -8.4); prLoungeTV.rotation.y = -Math.PI * 0.5; g.add(prLoungeTV);
 
   // 2) SUITE 503A — PRESIDENTIAL MASTER SUITE + COUPLE JACUZZI + CORNER BALCONY (lx ∈ [+4.2, +12.8], lz ∈ [-2.0, +7.2])
-  addPartitionWall(g, cols, { axis: 'x', pos: -2.0, start: 4.2, end: 12.8, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: 6.8, doorWidth: 1.80, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -2.0, start: 4.2, end: 12.8, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: 6.8, doorWidth: 1.80, frameMat: A.darkWalnut, doorLabel: 'Suite 503A · Presidential Master', doorRfid: true, doorSwing: 1 });
   const pl503A = createRoomNumberPlaque('503A', 'PRESIDENTIAL MASTER SUITE', A); pl503A.position.set(7.8, Y + 1.85, -2.10); pl503A.rotation.y = Math.PI; g.add(pl503A);
   // Master Bed FLUSH against wall +4.30!
   placeAlignedHotelBed(g, hero, cols, A, tripoMgr, { facing: '+x', wallCoord: 4.30, centerAlong: 2.6, floorY: Y, width: 2.25, length: 2.14, style: 'presidential' });
@@ -2282,9 +2320,26 @@ export function build5FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
   solidBox(g, cols, [0.92, 0.74, 0.86], [7.9, Y + 0.37, 5.8], A.darkWalnut);
   for (const [dx, ry] of [[7.1, Math.PI * 0.5], [8.7, -Math.PI * 0.5]]) { const dc = createAvenueDiningChair(A, A.caramelLeather, A.darkWalnut); dc.position.set(dx, Y, 5.8); dc.rotation.y = ry; g.add(dc); }
   const prTV = createCastleTVAndMinibar(A); prTV.position.set(9.18, Y, 1.4); prTV.rotation.y = -Math.PI * 0.5; g.add(prTV);
-  addPartitionWall(g, cols, { axis: 'z', pos: 9.4, start: -2.0, end: 4.8, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: 3.4, doorWidth: 1.18, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'z', pos: 9.4, start: -2.0, end: 4.8, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: 3.4, doorWidth: 1.18, frameMat: A.darkWalnut, doorLabel: '503A Jacuzzi Bathroom', doorSwing: 1 });
   addPartitionWall(g, cols, { axis: 'x', pos: 4.8, start: 9.4, end: 12.8, y0: Y, height: H, mat: A.wallCreamLight });
   addEnclosedBathroom(g, cols, A, { x0: 9.45, x1: 12.7, z0: -1.9, z1: 4.7, y0: Y, H, mode: 'jacuzzi' });
+  if (_castleDoorSystem) {
+    _castleDoorSystem.addSlidingGlassDoor({
+      parent: g,
+      x: 10.50,
+      y: Y,
+      z: 7.42,
+      width: 1.76,
+      height: 2.38,
+      axis: 'x',
+      label: '5F Corner Balcony Door',
+      autoOpen: false,
+      startOpen: true,
+      frameMat: vm.darkBronzeFrame,
+      glassMat: A.clearGlass,
+      trimMat: vm.antiqueGold,
+    });
+  }
   const balcPalm = createLushArecaPalm(A, { potHeight: 0.45, scale: 0.85 }); balcPalm.position.set(12.2, Y, 8.2); g.add(balcPalm);
 
   // 3) SUITE 503B — PRESIDENTIAL VIP SUITE II (lx ∈ [+4.2, +12.8], lz ∈ [-22.0, -12.2])
@@ -2298,26 +2353,26 @@ export function build5FInterior(g, hero, cols, A, tripoMgr, { Y, CEIL, Z_BACK, Z
   const art503B = createFramedHotelArt(A, 0.95, 1.25); art503B.position.set(12.68, Y + 2.05, -19.6); art503B.rotation.y = -Math.PI * 0.5; g.add(art503B);
   const palm503B = createLushArecaPalm(A, { potHeight: 0.42, scale: 0.80 }); palm503B.position.set(11.8, Y, -21.0); g.add(palm503B);
   for (const [lx, lz] of [[6.8, -18.0], [10.4, -18.0], [8.6, -14.8]]) cylinder(g, 0.08, 0.08, 0.02, [lx, CEIL - 0.02, lz], A.warmCove, 8);
-  addPartitionWall(g, cols, { axis: 'z', pos: 7.2, start: -15.4, end: -12.2, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -13.8, doorWidth: 1.05, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'z', pos: 7.2, start: -15.4, end: -12.2, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -13.8, doorWidth: 1.05, frameMat: A.darkWalnut, doorLabel: '503B Bathroom', doorSwing: -1 });
   addPartitionWall(g, cols, { axis: 'x', pos: -15.4, start: 4.2, end: 7.2, y0: Y, height: H, mat: A.wallCreamLight });
   addEnclosedBathroom(g, cols, A, { x0: 4.3, x1: 7.1, z0: -15.3, z1: -12.3, y0: Y, H, mode: 'bathtub' });
 
   // 4) SUITE 503C — PRESIDENTIAL DIPLOMAT SUITE III (lx ∈ [-4.4, +4.2], lz ∈ [-22.0, -12.2])
-  addPartitionWall(g, cols, { axis: 'x', pos: -12.2, start: -4.4, end: 4.2, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: 0.0, doorWidth: 1.6, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -12.2, start: -4.4, end: 4.2, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: 0.0, doorWidth: 1.6, frameMat: A.darkWalnut, doorLabel: 'Suite 503C · Presidential III', doorRfid: true, doorSwing: -1 });
   addPartitionWall(g, cols, { axis: 'z', pos: -4.4, start: -22.0, end: -12.2, y0: Y, height: H, mat: A.wallCreamLight });
   const pl503C = createRoomNumberPlaque('503C', 'PRESIDENTIAL SUITE III', A); pl503C.position.set(1.4, Y + 1.85, -12.08); g.add(pl503C);
   placeAlignedHotelBed(g, hero, cols, A, tripoMgr, { facing: '+z', wallCoord: -21.90, centerAlong: -0.2, floorY: Y, width: 2.05, length: 2.10, style: 'ivoryGrid' });
   const tv503C = createCastleTVAndMinibar(A); tv503C.position.set(-0.2, Y, -12.48); g.add(tv503C);
-  addPartitionWall(g, cols, { axis: 'z', pos: -1.6, start: -15.4, end: -12.2, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -13.8, doorWidth: 1.05, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'z', pos: -1.6, start: -15.4, end: -12.2, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -13.8, doorWidth: 1.05, frameMat: A.darkWalnut, doorLabel: '503C Bathroom', doorSwing: -1 });
   addPartitionWall(g, cols, { axis: 'x', pos: -15.4, start: -4.4, end: -1.6, y0: Y, height: H, mat: A.wallCreamLight });
   addEnclosedBathroom(g, cols, A, { x0: -4.3, x1: -1.7, z0: -15.3, z1: -12.3, y0: Y, H, mode: 'shower' });
 
   // 5) SUITE 503D — PRESIDENTIAL FAMILY SUITE IV (lx ∈ [-12.8, -4.4], lz ∈ [-22.0, -12.2])
-  addPartitionWall(g, cols, { axis: 'x', pos: -12.2, start: -12.8, end: -4.4, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -8.4, doorWidth: 1.6, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'x', pos: -12.2, start: -12.8, end: -4.4, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -8.4, doorWidth: 1.6, frameMat: A.darkWalnut, doorLabel: 'Suite 503D · Presidential IV', doorRfid: true, doorSwing: -1 });
   const pl503D = createRoomNumberPlaque('503D', 'PRESIDENTIAL SUITE IV', A); pl503D.position.set(-7.0, Y + 1.85, -12.08); g.add(pl503D);
   placeAlignedHotelBed(g, hero, cols, A, tripoMgr, { facing: '+z', wallCoord: -21.90, centerAlong: -8.6, floorY: Y, width: 2.08, length: 2.10, style: 'presidential' });
   const dk503D = createCastleWorkDesk(A, { darkWood: true, tanChair: true }); dk503D.position.set(-5.4, Y, -16.8); dk503D.rotation.y = -Math.PI * 0.5; g.add(dk503D);
-  addPartitionWall(g, cols, { axis: 'z', pos: -9.8, start: -15.4, end: -12.2, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -13.8, doorWidth: 1.05, frameMat: A.darkWalnut });
+  addPartitionWall(g, cols, { axis: 'z', pos: -9.8, start: -15.4, end: -12.2, y0: Y, height: H, mat: A.wallCreamLight, doorCenter: -13.8, doorWidth: 1.05, frameMat: A.darkWalnut, doorLabel: '503D Bathroom', doorSwing: -1 });
   addPartitionWall(g, cols, { axis: 'x', pos: -15.4, start: -12.8, end: -9.8, y0: Y, height: H, mat: A.wallCreamLight });
   addEnclosedBathroom(g, cols, A, { x0: -12.7, x1: -9.9, z0: -15.3, z1: -12.3, y0: Y, H, mode: 'bathtub' });
 }
@@ -2565,6 +2620,23 @@ export function buildRFRooftop(exteriorShellG, roofDetailG, rfG, rfHero, rfCols,
   }
   box(roofDetailG, [2.12, 0.06, 0.14], [5.6, RY + gymH - 0.65, gymZ1], vm.antiqueGold);
   box(roofDetailG, [6.2, 0.05, 0.11], [9.7, RY + gymH - 0.65, gymZ1], vm.darkBronzeFrame);
+  if (_castleDoorSystem) {
+    _castleDoorSystem.addSlidingGlassDoor({
+      parent: rfG,
+      x: 5.60,
+      y: RY,
+      z: gymZ1,
+      width: 1.94,
+      height: gymH - 0.68,
+      axis: 'x',
+      label: 'Castle Fitness Centre',
+      autoOpen: true,
+      triggerDist: 2.75,
+      frameMat: vm.darkBronzeFrame,
+      glassMat: A.clearGlass,
+      trimMat: vm.antiqueGold,
+    });
+  }
 
   box(rfG, [gymW - 0.4, 0.04, 7.6], [gymCX, RY + 0.02, -17.6], A.gymCarpet, { castShadow: false });
   box(rfG, [gymW - 0.4, 0.04, 2.6], [gymCX, RY + 0.02, -12.6], A.walnutFloor, { castShadow: false });
@@ -2584,7 +2656,7 @@ export function buildRFRooftop(exteriorShellG, roofDetailG, rfG, rfHero, rfCols,
   for (const bx of [9.4, 10.8]) { const bk = createGymSpinBike(A); bk.position.set(bx, RY + 0.04, -13.4); bk.rotation.y = Math.PI; rfG.add(bk); pushCol(rfCols, bx - 0.35, bx + 0.35, -14.0, -12.8); }
 
   // --- POOLSIDE CHANGING CABANAS & SHOWER ROOMS (lx ∈ [-1.6, +3.4], lz ∈ [-21.8, -14.2]) ---
-  addPartitionWall(rfG, rfCols, { axis: 'x', pos: -14.2, start: -1.6, end: 3.4, y0: RY, height: 3.1, mat: mats.terracottaPavilion, doorCenter: 0.9, doorWidth: 1.5, frameMat: A.darkWalnut });
+  addPartitionWall(rfG, rfCols, { axis: 'x', pos: -14.2, start: -1.6, end: 3.4, y0: RY, height: 3.1, mat: mats.terracottaPavilion, doorCenter: 0.9, doorWidth: 1.5, frameMat: A.darkWalnut, doorLabel: 'Pool Changing & Showers', doorSwing: -1 });
   addPartitionWall(rfG, rfCols, { axis: 'z', pos: -1.6, start: -21.8, end: -14.2, y0: RY, height: 3.1, mat: mats.terracottaPavilion });
   addPartitionWall(rfG, rfCols, { axis: 'z', pos: 3.4, start: -21.8, end: -14.2, y0: RY, height: 3.1, mat: mats.terracottaPavilion });
   addPartitionWall(rfG, rfCols, { axis: 'x', pos: -21.8, start: -1.6, end: 3.4, y0: RY, height: 3.1, mat: mats.terracottaPavilion });

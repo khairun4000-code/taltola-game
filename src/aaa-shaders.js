@@ -81,6 +81,10 @@ export function generateNormalAndRoughnessMaps(imageSource, options = {}) {
     invertRough = false,
     repeatX = 1,
     repeatY = 1,
+    offsetX = 0,
+    offsetY = 0,
+    wrapS = THREE.RepeatWrapping,
+    wrapT = THREE.RepeatWrapping,
     size = 256,
   } = options;
 
@@ -158,15 +162,17 @@ export function generateNormalAndRoughnessMaps(imageSource, options = {}) {
 
   const normalMap = new THREE.CanvasTexture(normCanvas);
   normalMap.colorSpace = THREE.NoColorSpace;
-  normalMap.wrapS = THREE.RepeatWrapping;
-  normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.wrapS = wrapS;
+  normalMap.wrapT = wrapT;
   normalMap.repeat.set(repeatX, repeatY);
+  normalMap.offset.set(offsetX, offsetY);
 
   const roughnessMap = new THREE.CanvasTexture(roughCanvas);
   roughnessMap.colorSpace = THREE.NoColorSpace;
-  roughnessMap.wrapS = THREE.RepeatWrapping;
-  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.wrapS = wrapS;
+  roughnessMap.wrapT = wrapT;
   roughnessMap.repeat.set(repeatX, repeatY);
+  roughnessMap.offset.set(offsetX, offsetY);
 
   return { normalMap, roughnessMap };
 }
@@ -183,9 +189,15 @@ export function attachDerivedPBRMaps(material, diffuseTex, options = {}) {
       ...options,
       repeatX: diffuseTex.repeat?.x || 1,
       repeatY: diffuseTex.repeat?.y || 1,
+      offsetX: diffuseTex.offset?.x || 0,
+      offsetY: diffuseTex.offset?.y || 0,
+      wrapS: diffuseTex.wrapS ?? THREE.RepeatWrapping,
+      wrapT: diffuseTex.wrapT ?? THREE.RepeatWrapping,
     });
     material.userData.pbrNormalMap = normalMap;
     material.userData.pbrRoughnessMap = roughnessMap;
+    material.userData._origNormalMap = normalMap;
+    material.userData._origRoughnessMap = roughnessMap;
     material.normalMap = normalMap;
     material.normalScale = new THREE.Vector2(options.normalScale ?? 0.85, options.normalScale ?? 0.85);
     material.roughnessMap = roughnessMap;
@@ -1081,26 +1093,26 @@ export const TIME_OF_DAY_PRESETS = {
     id: 'daylight',
     label: 'BSN KHULNA DAY',
     shortLabel: 'BSN DAY',
-    // Sculptural 47-degree late-morning tropical Khulna sun angle: rich blue sky behind Commerce College gate + crisp sunlit relief on both corridors!
+    // Real May 2024 Khulna humid-tropical sunlit daylight (matches Google Street View photography: airy sky haze + luminous sky/earth bounce!)
     sunPos: [58, 92, -62],
-    sunColor: 0xfff3dc,
-    sunIntensity: 3.16,
-    hemiSky: 0x9ed0ff,
-    hemiGround: 0x86725c,
-    hemiIntensity: 1.12,
-    ambientIntensity: 0.26,
-    skyTop: 0x0d4da3,
-    skyHorizon: 0xb8dcf8,
-    skySunGlow: 0xffe4bc,
-    fogColor: 0xc2dced,
-    exposure: 1.05,
-    bloomStrength: 0.14,
-    bloomThreshold: 1.06,
+    sunColor: 0xfff5e4,
+    sunIntensity: 2.94,
+    hemiSky: 0xc2e0ff,
+    hemiGround: 0x9c8e7a,
+    hemiIntensity: 1.38,
+    ambientIntensity: 0.24,
+    skyTop: 0x3872b8,
+    skyHorizon: 0xd9e8f5,
+    skySunGlow: 0xffebd0,
+    fogColor: 0xcfe0ee,
+    exposure: 1.06,
+    bloomStrength: 0.12,
+    bloomThreshold: 1.08,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
-    cloudTint: [1.00, 0.99, 0.97],
-    cloudDensity: 0.48,
+    cloudTint: [1.00, 0.99, 0.98],
+    cloudDensity: 0.46,
   },
   golden: {
     id: 'golden',
@@ -1709,11 +1721,12 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         float hdriMix = uHdriReady * (1.0 - nightW * 0.85) * (1.0 - stormCover * 0.25);
         col = mix(col, mix(hdriFinal, col, 0.04), hdriMix);
 
-        // 7. Tight Horizon Mist Band (natural airy ground haze blending smoothly into 4K HDRI horizon)
-        float horMist = 1.0 - smoothstep(-0.02, 0.014 + uRainFactor * 0.045, d.y);
+        // 7. Authentic Humid Sub-Tropical Khulna Horizon Mist (soft airy May-afternoon atmospheric haze matching Street View!)
+        float horMist = 1.0 - smoothstep(-0.02, 0.022 + uRainFactor * 0.055, d.y);
+        float humidBand = (1.0 - smoothstep(0.01, 0.26, d.y)) * dayVis * (1.0 - stormCover * 0.7);
         vec3 baseHorizonFog = mix(uFogColor, mix(vec3(0.24, 0.29, 0.35), vec3(0.05, 0.065, 0.095), nightW), stormCover * 0.82);
-        vec3 sunTintedHorizonFog = mix(baseHorizonFog, mix(baseHorizonFog, uSunGlow, 0.40), pow(sunCosPos, 2.5) * dayVis * sunClearVis);
-        col = mix(col, sunTintedHorizonFog, horMist * 0.68);
+        vec3 sunTintedHorizonFog = mix(baseHorizonFog, mix(baseHorizonFog, uSunGlow, 0.42), pow(sunCosPos, 2.5) * dayVis * sunClearVis);
+        col = mix(col, sunTintedHorizonFog, clamp(horMist * 0.72 + humidBand * 0.34, 0.0, 0.84));
 
         col = clamp(col, vec3(0.0), vec3(16.0));
         gl_FragColor = vec4(col, 1.0);
@@ -1846,7 +1859,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         vec3 cloudCol = mix(cloudLit, vec3(0.12, 0.16, 0.25), uNight);
         col = mix(col, cloudCol, cloudMask * 0.82);
         vec2 envUv = vec2(fract(atan(d.z, d.x) / 6.2831853 + 0.5 + 0.445), clamp(0.502 + asin(clamp(d.y, 0.0, 1.0)) / 3.14159265 * 0.992, 0.502, 0.996));
-        vec3 hdriEnv = texture2D(uHdriDayTex, envUv).rgb * 0.66;
+        vec3 hdriEnv = texture2D(uHdriDayTex, envUv).rgb * 1.04;
         col = mix(col, mix(hdriEnv, vec3(0.08, 0.11, 0.18), uNight * 0.86), uHdriReady * 0.88);
         gl_FragColor = vec4(col, 1.0);
       }
@@ -1897,24 +1910,25 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
   const baseSkylineColors = [0xd8cbb8, 0x3b6982, 0xb97a63, 0xc5ced6];
   let currentEnvRT = null;
   let activePresetId = 'daylight';
+  let onEnvUpdatedCb = null;
 
   function rebakePMREM(preset) {
     envSkyMat.uniforms.uTop.value.setHex(preset.skyTop);
     envSkyMat.uniforms.uHorizon.value.setHex(preset.skyHorizon);
     envSkyMat.uniforms.uSunGlow.value.setHex(preset.skySunGlow);
     envSkyMat.uniforms.uSunColor.value.setHex(preset.sunColor);
-    envSkyMat.uniforms.uGround.value.setHex(preset.hemiGround).multiplyScalar(0.55);
+    envSkyMat.uniforms.uGround.value.setHex(preset.hemiGround).multiplyScalar(0.84);
     envSkyMat.uniforms.uSunDir.value.set(...preset.sunPos).normalize();
     envSkyMat.uniforms.uNight.value = preset.nightFactor || 0;
 
-    envGroundMat.color.setHex(preset.hemiGround).multiplyScalar(preset.isNight ? 0.35 : 0.62);
-    const facadeDim = preset.isNight ? 0.22 : (preset.id === 'sunset' ? 0.68 : 0.92);
+    envGroundMat.color.setHex(preset.hemiGround).multiplyScalar(preset.isNight ? 0.35 : 0.92);
+    const facadeDim = preset.isNight ? 0.22 : (preset.id === 'sunset' ? 0.72 : 1.02);
     for (let i = 0; i < skylineWallMats.length; i++) {
       skylineWallMats[i].color.setHex(baseSkylineColors[i]).multiplyScalar(facadeDim);
     }
-    skylineWinMat.color.setHex(preset.isNight ? 0xffcf86 : 0xbad9f5).multiplyScalar(preset.isNight ? 1.35 : 0.85);
+    skylineWinMat.color.setHex(preset.isNight ? 0xffcf86 : 0xcce4fa).multiplyScalar(preset.isNight ? 1.35 : 0.98);
 
-    envSunPanel.material.color.setHex(preset.sunColor).multiplyScalar(preset.isNight ? 0.70 : 2.85);
+    envSunPanel.material.color.setHex(preset.sunColor).multiplyScalar(preset.isNight ? 0.70 : 3.20);
     const sx = preset.sunPos[0];
     const sy = preset.sunPos[1];
     const sz = preset.sunPos[2];
@@ -1922,9 +1936,12 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     envSunPanel.position.set(sx * inv, sy * inv, sz * inv);
     envSunPanel.lookAt(0, 0, 0);
 
+    const prevRT = currentEnvRT;
     const nextRT = pmremGen.fromScene(envScene, 0.025);
-    if (currentEnvRT) currentEnvRT.dispose();
     currentEnvRT = nextRT;
+    // Propagate fresh 4K HDRI PMREM to ALL scene materials BEFORE disposing previous GPU RT (fixes silent disposed-envMap blackout!)
+    try { onEnvUpdatedCb?.(currentEnvRT?.texture || null); } catch {}
+    if (prevRT) prevRT.dispose();
   }
 
   rebakePMREM(TIME_OF_DAY_PRESETS.daylight);
@@ -2263,6 +2280,9 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
       lightning: curLightning,
     }),
     getEnvTexture: () => currentEnvRT?.texture || null,
+    setOnEnvUpdated(cb) {
+      onEnvUpdatedCb = typeof cb === 'function' ? cb : null;
+    },
     applyPreset,
     update(time, cameraPos, lightsCtx = null) {
       sharedUniforms.uTime.value = time;

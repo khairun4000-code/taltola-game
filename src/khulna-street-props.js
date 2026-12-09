@@ -474,6 +474,7 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
         const inJudgeCourt = px > 142 && px < 208 && pz > -728 && pz < -632;
         const inCircuitHouse = px > 82 && px < 142 && pz > -718 && pz < -638;
         const inZillaSchool = px > 318 && px < 522 && pz > -678 && pz < -520;
+        const inTownMosque = px > 272 && px < 342 && pz > -754 && pz < -668;
         const inNewStadium = (((px - 78.0) / 86.0) ** 2 + ((pz + 834.0) / 98.0) ** 2) <= 1.0;
         const nearMajorJunction = (
           ((px + 716.8) ** 2 + (pz + 291.8) ** 2 < 122 * 122) // Royal More (clean wire-free streetscape!)
@@ -486,7 +487,7 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
         const onRupshaBridgeCorridor = px >= 978 && px <= 1815 && Math.abs(pz - 758.0) <= 26.0;
         const onKdaHeroCorridor = px >= -1152 && px <= -715 && pz >= -316 && pz <= -266;
         const inPioneerCommerceCorridor = px >= -246 && px <= -114 && pz >= -528 && pz <= -302;
-        if (!nearHaji && !nearTaltola && !inAliaCampus && !inAltapole && !inJudgeCourt && !inCircuitHouse && !inZillaSchool && !inNewStadium && !nearMajorJunction && !inKhulnaUniversity && !onRupshaBridgeCorridor && !onKdaHeroCorridor && !inPioneerCommerceCorridor && !isInsideAnyRoad(px, pz)) {
+        if (!nearHaji && !nearTaltola && !inAliaCampus && !inAltapole && !inJudgeCourt && !inCircuitHouse && !inZillaSchool && !inTownMosque && !inNewStadium && !nearMajorJunction && !inKhulnaUniversity && !onRupshaBridgeCorridor && !onKdaHeroCorridor && !inPioneerCommerceCorridor && !isInsideAnyRoad(px, pz)) {
           const cx = Math.floor(px / chunkSize);
           const cz = Math.floor(pz / chunkSize);
           const key = `${cx},${cz}`;

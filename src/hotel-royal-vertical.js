@@ -292,20 +292,31 @@ function makeVenetianPlasterTex() {
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#ebe6dc';
+  ctx.fillStyle = '#e7dfd1';
   ctx.fillRect(0, 0, 512, 512);
   let s = 7713;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-  for (let i = 0; i < 1600; i++) {
+  for (let i = 0; i < 110; i++) {
     const x = rnd() * 512;
     const y = rnd() * 512;
-    const r = 6 + rnd() * 28;
-    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,253,248,0.08)' : 'rgba(176,164,146,0.07)';
+    const r = 22 + rnd() * 58;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, rnd() > 0.5 ? 'rgba(255,252,246,0.12)' : 'rgba(138,124,102,0.10)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 4200; i++) {
+    const x = rnd() * 512;
+    const y = rnd() * 512;
+    const r = 2 + rnd() * 14;
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,253,248,0.08)' : 'rgba(146,132,110,0.075)';
     ctx.fillRect(x, y, r, r * 0.45);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -1190,10 +1201,11 @@ export function getVerticalRealMats() {
       clearcoatRoughness: 0.18,
     }),
     venetianPlaster: new THREE.MeshStandardMaterial({
-      color: 0xf7f1e5,
+      color: 0xffffff,
       map: plastTex,
       roughness: 0.78,
       metalness: 0.02,
+      envMapIntensity: 0.32,
     }),
     cabinTeak: new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
@@ -1365,6 +1377,9 @@ export function getVerticalRealMats() {
       roughness: 0.16,
     }),
   };
+  _vertMats.venetianPlaster.userData.uvScale = 2.05;
+  _vertMats.elevMarbleWall.userData.uvScale = 2.2;
+  _vertMats.blackGalaxy.userData.uvScale = 1.6;
   _vertMats.lanternIdle.userData.dynamicMat = true;
   _vertMats.lanternUp.userData.dynamicMat = true;
   _vertMats.lanternDown.userData.dynamicMat = true;
@@ -1378,14 +1393,20 @@ export function upgradeVerticalPhotoTextures(loadRoyalTex, attachDerivedPBRMaps)
     vm.elevMarbleWall.color.setHex(0xf5f0e8);
     vm.elevMarbleWall.map = loaded;
     vm.elevMarbleWall.roughness = 0.62;
-    attachDerivedPBRMaps(vm.elevMarbleWall, loaded, { strength: 0.85, roughBase: 0.62, roughSpread: 0.10, normalScale: 0.20 });
+    attachDerivedPBRMaps(vm.elevMarbleWall, loaded, { size: 512, strength: 1.05, roughBase: 0.62, roughSpread: 0.12, normalScale: 0.28 });
     vm.elevMarbleWall.needsUpdate = true;
   });
   loadRoyalTex('assets/royal_more/textures/royal_stair_black_galaxy.webp', [1, 1], (loaded) => {
     vm.blackGalaxy.color.setHex(0xf0f0f2);
     vm.blackGalaxy.map = loaded;
-    attachDerivedPBRMaps(vm.blackGalaxy, loaded, { strength: 1.15, roughBase: 0.20, roughSpread: 0.08, normalScale: 0.28 });
+    attachDerivedPBRMaps(vm.blackGalaxy, loaded, { size: 512, strength: 1.15, roughBase: 0.20, roughSpread: 0.08, normalScale: 0.28 });
     vm.blackGalaxy.needsUpdate = true;
+  });
+  loadRoyalTex('assets/royal_more/textures/royal_suite_plaster.webp', [1, 1], (loaded) => {
+    vm.venetianPlaster.color.setHex(0xffffff);
+    vm.venetianPlaster.map = loaded;
+    attachDerivedPBRMaps(vm.venetianPlaster, loaded, { size: 512, strength: 2.35, roughBase: 0.78, roughSpread: 0.16, normalScale: 0.68 });
+    vm.venetianPlaster.needsUpdate = true;
   });
 }
 
@@ -2002,24 +2023,27 @@ export function buildGrandPodiumStaircaseAndLift(interiorG, mats, ftLobby) {
       cylinder(interiorG, 0.044, 0.048, 0.026, [-0.50, yTop + 0.013, pz], vm.champagneBronze, 10);
       addGlassClampBrackets(interiorG, -0.50, yTop, pz, vm.liftFrame);
     }
-    box(interiorG, [1.82, 0.056, 0.052], [-3.19, yTop + 0.028, -3.60], vm.champagneBronze);
-    box(interiorG, [1.78, 0.88, 0.02], [-3.19, yTop + 0.48, -3.60], vm.stairGlass, { castShadow: false });
-    box(interiorG, [1.84, 0.036, 0.058], [-3.19, yTop + 0.94, -3.60], vm.champagneBronze);
-    box(interiorG, [1.76, 0.010, 0.016], [-3.19, yTop + 0.916, -3.60], vm.stepCoveLed, { castShadow: false });
-    for (const px of [-4.08, -3.19, -2.30]) {
-      cylinder(interiorG, 0.022, 0.026, 0.94, [px, yTop + 0.47, -3.60], vm.liftFrame, 10);
-      cylinder(interiorG, 0.044, 0.048, 0.026, [px, yTop + 0.013, -3.60], vm.champagneBronze, 10);
+    // Front drop-off guardrail across lower-flight void ONLY on top 3F landing (`flIdx === 1`); keep 2F (`flIdx === 0`) open for climbing to 3F!
+    if (flIdx === 1) {
+      box(interiorG, [1.82, 0.056, 0.052], [-3.19, yTop + 0.028, -3.60], vm.champagneBronze);
+      box(interiorG, [1.78, 0.88, 0.02], [-3.19, yTop + 0.48, -3.60], vm.stairGlass, { castShadow: false });
+      box(interiorG, [1.84, 0.036, 0.058], [-3.19, yTop + 0.94, -3.60], vm.champagneBronze);
+      box(interiorG, [1.76, 0.010, 0.016], [-3.19, yTop + 0.916, -3.60], vm.stepCoveLed, { castShadow: false });
+      for (const px of [-4.08, -3.19, -2.30]) {
+        cylinder(interiorG, 0.022, 0.026, 0.94, [px, yTop + 0.47, -3.60], vm.liftFrame, 10);
+        cylinder(interiorG, 0.044, 0.048, 0.026, [px, yTop + 0.013, -3.60], vm.champagneBronze, 10);
+      }
     }
   };
 
   buildPodiumStairFlight(0.25, 4.05, 0);
   buildPodiumStairFlight(4.05, 7.85, 1);
 
-  // Graceful Multi-Tier Crystal & Brass Stairwell Pendant Chandelier hanging down the 3-Story Open Atrium!
+  // Graceful Multi-Tier Crystal & Brass Stairwell Pendant Chandelier hanging cleanly from 3F ceiling (`y = 11.40`)!
   const stairChandelier = createCrystalLobbyChandelier(mats, 0.65);
-  stairChandelier.position.set(-2.30, 11.25, -6.15);
+  stairChandelier.position.set(-2.30, 11.15, -6.15);
   interiorG.add(stairChandelier);
-  cylinder(interiorG, 0.012, 0.012, 1.45, [-2.30, 10.15, -6.15], vm.champagneBronze, 6);
+  cylinder(interiorG, 0.014, 0.014, 0.30, [-2.30, 11.28, -6.15], vm.champagneBronze, 6);
 
   return { podiumDoorPairs, podiumLed };
 }
@@ -2527,24 +2551,32 @@ export function buildTowerCoreStairsAndWorkingLifts(
     addSlopedWaistSlab(towerIntG, -15.94, 0.05, zFront, yBot + 0.16, zTurn, yMid + 0.16, 0.22, vm.blackGalaxy);
 
     // 6) Upper-Floor Landing Tempered-Glass, Bronze Base Shoe & Brushed-Bronze Safety Guardrail (`2F..10F..RF`)
+    // East stairwell edge guardrail on all upper landings; Front lower-flight drop-off guardrail ONLY at terminal RF Penthouse (`isTopFlight`)!
+    const isTopFlight = flIdx === towerFloorYs.length - 1;
     box(towerIntG, [0.046, 0.052, 5.14], [-12.34, yTop + 0.026, -24.92], vm.champagneBronze);
     box(towerIntG, [0.018, 0.72, 5.10], [-12.34, yTop + 0.50, -24.92], vm.stairGlass, { castShadow: false });
-    box(towerIntG, [1.80, 0.052, 0.046], [-15.04, yTop + 0.026, -22.35], vm.champagneBronze);
-    box(towerIntG, [1.76, 0.72, 0.018], [-15.04, yTop + 0.50, -22.35], vm.stairGlass, { castShadow: false });
+    if (isTopFlight) {
+      box(towerIntG, [1.80, 0.052, 0.046], [-15.04, yTop + 0.026, -22.35], vm.champagneBronze);
+      box(towerIntG, [1.76, 0.72, 0.018], [-15.04, yTop + 0.50, -22.35], vm.stairGlass, { castShadow: false });
+    }
     for (const hOff of [0.94, 0.64, 0.34]) {
       const isTop = hOff > 0.8;
       const rad = isTop ? 0.026 : 0.012;
       const railMat = isTop ? vm.champagneBronze : vm.liftFrame;
       rodBetween(towerIntG, [-12.34, yTop + hOff, -27.50], [-12.34, yTop + hOff, -22.35], rad, railMat);
-      rodBetween(towerIntG, [-15.92, yTop + hOff, -22.35], [-14.15, yTop + hOff, -22.35], rad, railMat);
+      if (isTopFlight) {
+        rodBetween(towerIntG, [-15.92, yTop + hOff, -22.35], [-14.15, yTop + hOff, -22.35], rad, railMat);
+      }
     }
     for (let pz = -27.50; pz <= -22.30; pz += 1.72) {
       cylinder(towerIntG, 0.020, 0.022, 0.96, [-12.34, yTop + 0.48, pz], vm.liftFrame, 8);
       cylinder(towerIntG, 0.042, 0.046, 0.024, [-12.34, yTop + 0.012, pz], vm.champagneBronze, 8);
     }
-    for (const px of [-15.92, -15.04, -14.15]) {
-      cylinder(towerIntG, 0.020, 0.022, 0.96, [px, yTop + 0.48, -22.35], vm.liftFrame, 8);
-      cylinder(towerIntG, 0.042, 0.046, 0.024, [px, yTop + 0.012, -22.35], vm.champagneBronze, 8);
+    if (isTopFlight) {
+      for (const px of [-15.92, -15.04, -14.15]) {
+        cylinder(towerIntG, 0.020, 0.022, 0.96, [px, yTop + 0.48, -22.35], vm.liftFrame, 8);
+        cylinder(towerIntG, 0.042, 0.046, 0.024, [px, yTop + 0.012, -22.35], vm.champagneBronze, 8);
+      }
     }
   };
 

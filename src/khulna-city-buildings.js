@@ -924,7 +924,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     [-180.3, -388.5, -246.0, -387.5, 28.0],
     // Babu Khan Road (Char Rasta South -> Char Rasta More -> Commerce College -> Upper Jessore Rd)
     [-187.0, -286.0, -180.3, -388.5, 28.0],
-    [-180.3, -388.5, -165.0, -515.0, 34.0],
+    [-180.3, -388.5, -161.6, -549.8, 34.0],
+    // Upper Jessore Rd Link (Commerce College Babu Khan More -> Circuit House Maidan বড় মাঠ)
+    [-165.0, -515.0, -90.0, -517.6, 26.0],
     // Haji Mohsin Road North Extension -> Upper Jessore Rd
     [0.0, -337.0, -4.0, -517.5, 26.0],
     // Khan Jahan Ali Road (Royal More -> PTI More -> Babu Khan -> Kaborkhana -> Alia Approach)
@@ -947,7 +949,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     // 2. Haji Mohsin Road (North, Central & South)
     if (x > -48 - pad && x < 48 + pad && z > -354 - pad && z < 145 + pad) return true;
     // 2b. Char Rasta More, Govt. Pioneer Women's College (South side), Azam Khan Govt. Commerce College & South Central / Babu Khan Rd Block (+ West/North/South/Altapole 1:1 Horizons!)
-    if (x > -248 - pad && x < 34 + pad && z > -534 - pad && z < -296 + pad) return true;
+    if (x > -248 - pad && x < 34 + pad && z > -546 - pad && z < -296 + pad) return true;
     if (x >= 28 - pad && x <= 198 + pad && z >= -346 - pad && z <= -278 + pad) return true;
     if ((x + 180.3) ** 2 + (z + 388.5) ** 2 < (56 + pad) ** 2) return true;
     // 3. Alia Madrasah & Khulna Model Mosque Campus
@@ -958,6 +960,8 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     if (x > -78 - pad && x < 222 + pad && z > -944 - pad && z < -482 + pad) return true;
     // 5b. Khulna Zilla School (1885), Back Road K.D. Ghos Rd, DC/SP Residence Frontage & East Collectorate Block
     if (x > 316 - pad && x < 538 + pad && z > -702 - pad && z < -520 + pad) return true;
+    // 5c. Town Jaam-E-Mosque (টাউন জামে মসজিদ · K.D. Ghosh Rd, between Ghosh Pukur & Zilla School)
+    if (x > 270 - pad && x < 344 + pad && z > -756 - pad && z < -664 + pad) return true;
     // 6. Shaheed Hadis Park
     if (x > -394 - pad && x < -256 + pad && z > -972 - pad && z < -826 + pad) return true;
     // 7. PTI More, Govt. Coronation School & PTI Mosque

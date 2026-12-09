@@ -158,6 +158,7 @@ export function applyCastlePhotoPBR(mat, relPath, {
   strength = 1.6,
   roughBase = 0.5,
   normalScale = 0.45,
+  size = 512,
 } = {}) {
   if (!mat) return null;
   const base = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL)
@@ -172,7 +173,7 @@ export function applyCastlePhotoPBR(mat, relPath, {
     loaded.anisotropy = 8;
     loaded.needsUpdate = true;
     mat.map = loaded;
-    attachDerivedPBRMaps(mat, loaded, { strength, roughBase, normalScale });
+    attachDerivedPBRMaps(mat, loaded, { size, strength, roughBase, normalScale });
     mat.userData._origNormalMap = mat.normalMap || null;
     mat.userData._origRoughnessMap = mat.roughnessMap || null;
     mat.userData._photoLoaded = true;
@@ -216,81 +217,121 @@ export function getCastleSalamInteriorAssets(warmEnv = null) {
     return tex;
   };
 
-  // Photorealistic Architectural Wall Texture WITH Baked Vertical GI + Cove Glow + Downlight Scallops + Baseboard AO!
-  const makeBakedGIWallTex = (baseHex, {
-    seedVal = 301,
+  // Helper to composite the crisp baked vertical GI pass (wainscot panels, top cove wash, downlight scallops, floor AO, baseboard)
+  const drawBakedGIPass = (ctx, S, {
     wainscot = false,
     sconceWash = true,
-    topGlowColor = 'rgba(255, 224, 158, 0.44)',
+    topGlowColor = 'rgba(255, 224, 158, 0.42)',
     baseboardHex = '#3a2417',
-    repX = 3,
   } = {}) => {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
-    const ctx = c.getContext('2d');
-    const rnd = seeded(seedVal);
-
-    ctx.fillStyle = baseHex;
-    ctx.fillRect(0, 0, 512, 512);
-
-    // Subtle real plaster stucco tonal mottling (kills flat digital CGI look!)
-    for (let i = 0; i < 6500; i++) {
-      ctx.fillStyle = rnd() > 0.5
-        ? `rgba(255,248,236,${0.014 + rnd() * 0.025})`
-        : `rgba(38,26,18,${0.014 + rnd() * 0.028})`;
-      ctx.fillRect(rnd() * 512, rnd() * 512, 2 + rnd() * 6, 2 + rnd() * 5);
-    }
-
+    const k = S / 512;
     // Classical Wainscot Moldings (for Lobby / Ballroom / Luxury Suites!)
     if (wainscot) {
       for (let col = 0; col < 2; col++) {
-        const x0 = col * 256 + 22;
-        ctx.strokeStyle = 'rgba(110, 92, 70, 0.52)';
-        ctx.lineWidth = 6;
-        ctx.strokeRect(x0, 52, 212, 265);
-        ctx.strokeStyle = 'rgba(255, 248, 234, 0.58)';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(x0 + 5, 57, 202, 255);
-        ctx.strokeStyle = 'rgba(110, 92, 70, 0.48)';
-        ctx.lineWidth = 6;
-        ctx.strokeRect(x0, 355, 212, 118);
+        const x0 = (col * 256 + 22) * k;
+        ctx.strokeStyle = 'rgba(98, 80, 58, 0.56)';
+        ctx.lineWidth = 6 * k;
+        ctx.strokeRect(x0, 52 * k, 212 * k, 265 * k);
+        ctx.strokeStyle = 'rgba(255, 248, 234, 0.62)';
+        ctx.lineWidth = 3 * k;
+        ctx.strokeRect(x0 + 5 * k, 57 * k, 202 * k, 255 * k);
+        ctx.strokeStyle = 'rgba(98, 80, 58, 0.50)';
+        ctx.lineWidth = 6 * k;
+        ctx.strokeRect(x0, 355 * k, 212 * k, 118 * k);
       }
-      ctx.fillStyle = 'rgba(140, 120, 96, 0.45)';
-      ctx.fillRect(0, 332, 512, 12);
+      ctx.fillStyle = 'rgba(132, 112, 88, 0.48)';
+      ctx.fillRect(0, 332 * k, S, 12 * k);
+      ctx.fillStyle = 'rgba(255, 248, 232, 0.34)';
+      ctx.fillRect(0, 330 * k, S, 2.5 * k);
     }
 
     // Top ceiling crown cornice shadow + warm golden recessed cove-light wash!
-    const topGrad = ctx.createLinearGradient(0, 0, 0, 128);
-    topGrad.addColorStop(0.0, 'rgba(34, 22, 12, 0.34)');
+    const topGrad = ctx.createLinearGradient(0, 0, 0, 128 * k);
+    topGrad.addColorStop(0.0, 'rgba(34, 22, 12, 0.36)');
     topGrad.addColorStop(0.10, topGlowColor);
-    topGrad.addColorStop(0.55, 'rgba(255, 220, 152, 0.14)');
+    topGrad.addColorStop(0.55, 'rgba(255, 220, 152, 0.13)');
     topGrad.addColorStop(1.0, 'rgba(255, 220, 152, 0.0)');
     ctx.fillStyle = topGrad;
-    ctx.fillRect(0, 0, 512, 128);
+    ctx.fillRect(0, 0, S, 128 * k);
 
-    // Warm Architectural Downlight / Wall-Wash Scallop Cones (EXACT signature of hotelcastlesalam.com photos!)
+    // Warm Architectural Downlight / Wall-Wash Scallop Cones
     if (sconceWash) {
-      for (const sx of [128, 384]) {
-        const cg = ctx.createRadialGradient(sx, 78, 8, sx, 165, 175);
-        cg.addColorStop(0.0, 'rgba(255, 232, 176, 0.42)');
-        cg.addColorStop(0.45, 'rgba(255, 214, 140, 0.18)');
+      for (const sx of [128 * k, 384 * k]) {
+        const cg = ctx.createRadialGradient(sx, 78 * k, 8 * k, sx, 165 * k, 175 * k);
+        cg.addColorStop(0.0, 'rgba(255, 232, 176, 0.36)');
+        cg.addColorStop(0.45, 'rgba(255, 214, 140, 0.14)');
         cg.addColorStop(1.0, 'rgba(255, 214, 140, 0.0)');
         ctx.fillStyle = cg;
-        ctx.fillRect(sx - 180, 14, 360, 340);
+        ctx.fillRect(sx - 180 * k, 14 * k, 360 * k, 340 * k);
       }
     }
 
     // Deep Floor Contact Ambient Occlusion Gradient + Dark Wooden Skirting Baseboard!
-    const botAO = ctx.createLinearGradient(0, 415, 0, 492);
+    const botAO = ctx.createLinearGradient(0, 415 * k, 0, 492 * k);
     botAO.addColorStop(0, 'rgba(18, 11, 6, 0.0)');
-    botAO.addColorStop(1, 'rgba(18, 11, 6, 0.38)');
+    botAO.addColorStop(1, 'rgba(18, 11, 6, 0.40)');
     ctx.fillStyle = botAO;
-    ctx.fillRect(0, 415, 512, 77);
+    ctx.fillRect(0, 415 * k, S, 77 * k);
     ctx.fillStyle = baseboardHex;
-    ctx.fillRect(0, 488, 512, 24);
-    ctx.fillStyle = 'rgba(255, 238, 208, 0.18)';
-    ctx.fillRect(0, 488, 512, 2);
+    ctx.fillRect(0, 488 * k, S, 24 * k);
+    ctx.fillStyle = 'rgba(255, 238, 208, 0.22)';
+    ctx.fillRect(0, 488 * k, S, 2.5 * k);
+  };
+
+  // Photorealistic 1024px Architectural Wall Texture WITH Baked Vertical GI + Photo Marmorino/Silk-Linen Upgrade!
+  const makeBakedGIWallTex = (baseHex, opts = {}) => {
+    const {
+      seedVal = 301,
+      wainscot = false,
+      sconceWash = true,
+      topGlowColor = 'rgba(255, 224, 158, 0.42)',
+      baseboardHex = '#3a2417',
+      woven = false,
+    } = opts;
+    const S = 1024;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    const rnd = seeded(seedVal);
+
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, S, S);
+
+    // Rich frame-0 procedural plaster/linen base (before seamless photographic WebP finishes streaming)
+    if (woven) {
+      for (let x = 0; x < S; x += 128) {
+        ctx.fillStyle = 'rgba(42,30,18,0.05)';
+        ctx.fillRect(x, 0, 64, S);
+      }
+      for (let y = 0; y < S; y += 4) {
+        ctx.fillStyle = y % 8 === 0 ? 'rgba(255,248,236,0.06)' : 'rgba(38,26,16,0.055)';
+        ctx.fillRect(0, y, S, 1.8);
+      }
+      for (let x = 0; x < S; x += 5) {
+        ctx.fillStyle = x % 10 === 0 ? 'rgba(255,248,236,0.045)' : 'rgba(38,26,16,0.045)';
+        ctx.fillRect(x, 0, 1.8, S);
+      }
+    } else {
+      for (let i = 0; i < 160; i++) {
+        const x = rnd() * S;
+        const y = rnd() * S;
+        const r = 36 + rnd() * 96;
+        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+        g.addColorStop(0, rnd() > 0.5 ? 'rgba(255,250,240,0.09)' : 'rgba(64,48,32,0.075)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      for (let i = 0; i < 14000; i++) {
+        ctx.fillStyle = rnd() > 0.5
+          ? `rgba(255,248,236,${0.022 + rnd() * 0.035})`
+          : `rgba(38,26,18,${0.022 + rnd() * 0.036})`;
+        ctx.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 6, 1.5 + rnd() * 4);
+      }
+    }
+
+    drawBakedGIPass(ctx, S, { wainscot, sconceWash, topGlowColor, baseboardHex });
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -299,7 +340,59 @@ export function getCastleSalamInteriorAssets(warmEnv = null) {
     // worldUV maps a 3.5m centered wall box to v ∈ [-0.49, +0.49] when uvScale = 3.55 -> offset.y = 0.5 maps cleanly to [0.01, 0.99]!
     tex.repeat.set(1, 1);
     tex.offset.set(0, 0.5);
+    tex.anisotropy = 8;
+    tex.userData = { canvas: c, ctx, giOpts: { wainscot, sconceWash, topGlowColor, baseboardHex } };
     return tex;
+  };
+
+  // Composites a real 1024px seamless photographic Marmorino plaster or silk-linen wallpaper WebP
+  // directly beneath the baked GI pass (wainscot, cove glow, sconce wash, floor AO & baseboard) and derives 512px PBR maps!
+  const upgradeBakedGIWallWithPhoto = (mat, relPath, {
+    tiles = 2,
+    tintMultiply = null,
+    glazeOverlay = null,
+    strength = 2.35,
+    roughBase = 0.74,
+    normalScale = 0.64,
+  } = {}) => {
+    const tex = mat?.map;
+    const ud = tex?.userData;
+    if (!ud?.canvas || !ud?.ctx) return;
+    const base = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL)
+      ? import.meta.env.BASE_URL
+      : '/';
+    const url = `${base.replace(/\/$/, '')}/${relPath.replace(/^\//, '')}`;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const { canvas, ctx, giOpts } = ud;
+      const S = canvas.width;
+      const step = S / tiles;
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      for (let ty = 0; ty < tiles; ty++) {
+        for (let tx = 0; tx < tiles; tx++) {
+          ctx.drawImage(img, tx * step, ty * step, step, step);
+        }
+      }
+      if (tintMultiply) {
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = tintMultiply;
+        ctx.fillRect(0, 0, S, S);
+      }
+      if (glazeOverlay) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = glazeOverlay;
+        ctx.fillRect(0, 0, S, S);
+      }
+      ctx.restore();
+      drawBakedGIPass(ctx, S, giOpts);
+      tex.needsUpdate = true;
+      attachDerivedPBRMaps(mat, tex, { size: 512, strength, roughBase, roughSpread: 0.18, normalScale });
+      mat.userData._photoLoaded = true;
+      mat.needsUpdate = true;
+    };
+    img.src = url;
   };
 
   // Photorealistic Smooth Luxury Alabaster Plaster Ceiling Texture (ZERO polka-dot grid!)
@@ -1038,10 +1131,10 @@ export function getCastleSalamInteriorAssets(warmEnv = null) {
   };
 
   const contactShadowTex = makeContactShadowTex();
-  const lobbyWainscotTex = makeBakedGIWallTex('#d8cab3', { seedVal: 301, wainscot: true, sconceWash: true, repX: 4 });
-  const wallTaupeGITex = makeBakedGIWallTex('#b59f82', { seedVal: 305, wainscot: false, sconceWash: true, repX: 3 });
-  const wallCreamGITex = makeBakedGIWallTex('#e2d6c2', { seedVal: 309, wainscot: true, sconceWash: true, repX: 3 });
-  const wallConfGITex = makeBakedGIWallTex('#d6d2ca', { seedVal: 313, wainscot: false, sconceWash: true, topGlowColor: 'rgba(255,248,232,0.34)', baseboardHex: '#2f333a', repX: 3 });
+  const lobbyWainscotTex = makeBakedGIWallTex('#d8cab3', { seedVal: 301, wainscot: true, sconceWash: true });
+  const wallTaupeGITex = makeBakedGIWallTex('#bba68a', { seedVal: 305, wainscot: false, sconceWash: true, woven: true });
+  const wallCreamGITex = makeBakedGIWallTex('#e2d6c2', { seedVal: 309, wainscot: true, sconceWash: true });
+  const wallConfGITex = makeBakedGIWallTex('#d6d2ca', { seedVal: 313, wainscot: false, sconceWash: true, topGlowColor: 'rgba(255,248,232,0.34)', baseboardHex: '#2f333a' });
   const ceilingCoveTex = makeBakedCoveCeilingTex();
 
   const lobbyMarbleTex = makeLobbyDiamondMarble();
@@ -1125,32 +1218,49 @@ export function getCastleSalamInteriorAssets(warmEnv = null) {
   });
 
   const wainscotWall = new THREE.MeshStandardMaterial({
-    map: lobbyWainscotTex, roughness: 0.72, metalness: 0.02, envMapIntensity: 0.38,
+    map: lobbyWainscotTex, roughness: 0.72, metalness: 0.02, envMapIntensity: 0.36,
   });
   wainscotWall.userData.uvScale = 3.60;
-  attachDerivedPBRMaps(wainscotWall, lobbyWainscotTex, { strength: 1.5, roughBase: 0.72, normalScale: 0.34 });
+  attachDerivedPBRMaps(wainscotWall, lobbyWainscotTex, { size: 512, strength: 1.9, roughBase: 0.72, normalScale: 0.50 });
+  upgradeBakedGIWallWithPhoto(wainscotWall, 'assets/royal_more/textures/castle_venetian_plaster.webp', {
+    tiles: 2, glazeOverlay: 'rgba(232,218,194,0.12)', strength: 2.45, roughBase: 0.72, normalScale: 0.68,
+  });
 
   const wallTaupeWarm = new THREE.MeshStandardMaterial({
-    map: wallTaupeGITex, roughness: 0.78, metalness: 0.02, envMapIntensity: 0.30,
+    map: wallTaupeGITex, roughness: 0.80, metalness: 0.01, envMapIntensity: 0.26,
   });
   wallTaupeWarm.userData.uvScale = 3.60;
-  attachDerivedPBRMaps(wallTaupeWarm, wallTaupeGITex, { strength: 1.2, roughBase: 0.78, normalScale: 0.26 });
+  attachDerivedPBRMaps(wallTaupeWarm, wallTaupeGITex, { size: 512, strength: 1.25, roughBase: 0.80, normalScale: 0.30 });
+  upgradeBakedGIWallWithPhoto(wallTaupeWarm, 'assets/royal_more/textures/royal_corridor_wallpaper.webp', {
+    tiles: 2, tintMultiply: '#d5c2a6', strength: 1.35, roughBase: 0.80, normalScale: 0.34,
+  });
 
   const wallCreamLight = new THREE.MeshStandardMaterial({
     map: wallCreamGITex, roughness: 0.74, metalness: 0.02, envMapIntensity: 0.34,
   });
   wallCreamLight.userData.uvScale = 3.60;
-  attachDerivedPBRMaps(wallCreamLight, wallCreamGITex, { strength: 1.2, roughBase: 0.74, normalScale: 0.26 });
+  attachDerivedPBRMaps(wallCreamLight, wallCreamGITex, { size: 512, strength: 1.9, roughBase: 0.74, normalScale: 0.52 });
+  upgradeBakedGIWallWithPhoto(wallCreamLight, 'assets/royal_more/textures/castle_venetian_plaster.webp', {
+    tiles: 2, glazeOverlay: 'rgba(255,250,242,0.16)', strength: 2.45, roughBase: 0.74, normalScale: 0.68,
+  });
 
   const wallConfGrey = new THREE.MeshStandardMaterial({
     map: wallConfGITex, roughness: 0.78, metalness: 0.02, envMapIntensity: 0.28,
   });
   wallConfGrey.userData.uvScale = 3.60;
+  attachDerivedPBRMaps(wallConfGrey, wallConfGITex, { size: 512, strength: 1.8, roughBase: 0.78, normalScale: 0.48 });
+  upgradeBakedGIWallWithPhoto(wallConfGrey, 'assets/royal_more/textures/castle_venetian_plaster.webp', {
+    tiles: 2, glazeOverlay: 'rgba(210,214,218,0.40)', strength: 2.35, roughBase: 0.78, normalScale: 0.62,
+  });
 
   const ceilingWhite = new THREE.MeshStandardMaterial({
-    map: ceilingCoveTex, roughness: 0.84, metalness: 0.0, envMapIntensity: 0.24,
+    map: ceilingCoveTex, roughness: 0.84, metalness: 0.01, envMapIntensity: 0.24,
   });
-  ceilingWhite.userData.uvScale = 4.2;
+  ceilingWhite.userData.uvScale = 2.15;
+  attachDerivedPBRMaps(ceilingWhite, ceilingCoveTex, { size: 512, strength: 1.65, roughBase: 0.84, normalScale: 0.40 });
+  applyCastlePhotoPBR(ceilingWhite, 'assets/royal_more/textures/hotel_gypsum_ceiling.webp', {
+    repeat: [1, 1], strength: 1.95, roughBase: 0.84, normalScale: 0.50, size: 512,
+  });
 
   const teakRattan = new THREE.MeshStandardMaterial({
     map: wovenRattanTex, roughness: 0.74, metalness: 0.04, envMapIntensity: 0.32,

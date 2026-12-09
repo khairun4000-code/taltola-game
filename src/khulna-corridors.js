@@ -2255,7 +2255,7 @@ function buildAltapoleLaneCorridor(staticG, dynamicG, bank, m, helpers, treesG =
  */
 function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, treesG = staticG) {
   const junctionPads = [
-    [-165, -515, 5.4], [-38, -516, 5.2], [109, -521, 5.6], [166, -519, 5.2],
+    [-38, -516, 5.2], [109, -521, 5.6], [166, -519, 5.2],
     [156, -727, 5.4], [105.5, -733.5, 4.4], [-14, -733.5, 4.8], [-14, -938, 5.0],
     [204, -862, 5.2], [-188, -935, 5.2], [-166, -635, 4.8], [-37, -610, 4.6],
     [-176, -825, 5.2], [-261, -831, 5.4], [-261, -935, 5.4], [-261, -967, 5.0],
@@ -2263,12 +2263,14 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
   ];
   const stadiumApproachSeg = [[105.5, -733.5], [105.5, -754.0]];
   const circuitRoadSpecs = [
-    { pts: [[-165, -515], [-110, -518], [-38, -516], [40, -522], [109, -521], [166, -519]], w: 6.8, opts: { withPoles: true, poleSide: -1, poleStep: 36, skipSidewalkXRange: [-96, 138] } },
+    // [-165,-515] -> [109,-521] is rendered continuously by commerce-college-district.js (8.4m dark-pitch Upper Jessore Rd + double-yellow centerline!)
+    { pts: [[109, -521], [166, -519]], w: 6.8, opts: { withPoles: true, poleSide: -1, poleStep: 36, skipSidewalkXRange: [-172, 138] } },
     { pts: [[109, -521], [118, -567], [138, -651], [143, -684], [156, -727], [166, -760], [184, -814], [204, -862]], w: 7.4, opts: { withPoles: true, poleSide: 1, poleStep: 36, skipSidewalkZRange: [-730, -520] } },
     { pts: [[156, -727], [142, -733.5], [105.5, -733.5], [60, -733.5], [16, -733.5], [-14, -733.5]], w: 5.2, opts: { withPoles: true, poleSide: -1, poleStep: 36 } },
     { pts: [[-38, -516], [-27, -551], [-37, -610], [-24, -652], [-14, -695], [-14, -733.5], [-14, -834], [-14, -938]], w: 6.0, opts: { withPoles: true, poleSide: -1, poleStep: 38, skipSidewalkZRange: [-732, -516] } },
     { pts: [[204, -862], [196, -915], [155, -940], [78, -942], [-14, -938], [-110, -936], [-188, -935], [-261, -935]], w: 6.2, opts: { withPoles: true, poleSide: -1, poleStep: 38 } },
-    { pts: [[-188, -935], [-188, -895], [-176, -825], [-166, -750], [-165, -675], [-166, -600], [-165, -515]], w: 6.2, opts: { withPoles: true, poleSide: 1, poleStep: 38 } },
+    // Starts north of Babu Khan Rd × Lower/Upper Jessore Rd (-145.1, -631) so there is ZERO V-fork duplication at (-165, -515)!
+    { pts: [[-188, -935], [-188, -895], [-176, -825], [-166, -750], [-165, -675], [-145.1, -631]], w: 6.2, opts: { withPoles: true, poleSide: 1, poleStep: 38 } },
     { pts: [[-166, -635], [-118, -616], [-70, -595], [-37, -610]], w: 5.8, opts: { withPoles: true, poleSide: 1, poleStep: 38 } },
     { pts: [[-384, -831], [-332, -831], [-295, -831], [-261, -831], [-176, -825]], w: 6.6, opts: { withPoles: true, poleSide: 1, poleStep: 38 } },
     { pts: [[-261, -831], [-261, -885], [-261, -935], [-261, -967]], w: 6.4, opts: { withPoles: true, poleSide: 1, poleStep: 40 } },
@@ -2431,9 +2433,9 @@ function buildCircuitStadiumRoadNetwork(staticG, dynamicG, bank, m, helpers, tre
   }
 
   // Authentic Khulna Asphalt Speed Breakers (স্পিড ব্রেকার) — low-profile flush bumps so shoes never clip through!
+  // (Upper Jessore Rd Boro Math approach speed breaker is authored cleanly in commerce-college-district.js with white stripes!)
   for (const [bx, bz, w, yaw] of [
     [-295.0, -831.0, 6.4, Math.PI * 0.5],
-    [40.0, -522.0, 6.6, Math.PI * 0.5],
     [139.0, -658.0, 6.8, 0.16],
   ]) {
     addBox(staticG, [w, 0.036, 0.72], [bx, 0.018, bz], bank.dampPlinth, { rotY: yaw, castShadow: false });

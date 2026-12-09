@@ -616,13 +616,17 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if (roadName === 'KDA Avenue (Royal More – Satrasta More)' && x >= -1152) return true;
     if (x >= -1150 && x <= -710 && z >= -314 && z <= -268) return true; // Full 315m KDA Avenue Royal-to-Satrasta custom spline corridor
     if ((x + 180.3) ** 2 + (z + 388.5) ** 2 < 24 * 24) return true; // Char Rasta More custom plaza
-    if (x >= -248 && x <= 32 && z >= -532 && z <= -290 && (
+    if (roadName === 'Khulna Stadium West Ring Rd' && z >= -685) return true; // Prevent V-fork duplicating Babu Khan Rd North (R37)!
+    if (roadName === 'Boro Maath South Rd (Upper Jessore Rd)' && x >= -170 && x <= 112) return true; // Unified 8.4m dark-pitch double-yellow Upper Jessore Rd!
+    if (x >= -248 && x <= 32 && z >= -548 && z <= -290 && (
       roadName === 'South Central Road'
       || roadName === 'Babu Khan Rd'
+      || roadName === 'বাবু খান রোড'
+      || roadName === 'Shamsur Rahman Road'
       || roadName === 'Hazi Mohsin Rd'
       || roadName === 'Haji Mohsin Road'
       || (x >= -176 && x <= -34 && z >= -508 && z <= -382)
-    )) return true; // Commerce College, Pioneer College, Char Rasta More & Babu Khan / South Central Rd custom roads
+    )) return true; // Commerce College, Pioneer College, Char Rasta More, Babu Khan & Upper Jessore Circuit House Link custom roads
     if (x >= -370 && x <= -256 && z >= -228 && z <= 12) return true; // PTI More
     if (roadName === 'Khan Jahan Ali Road' && x >= -652 && x <= 52 && z >= -262 && z <= 150) return true;
     if (x >= -58 && x <= 18 && z >= 82 && z <= 128) return true; // Kaborkhana More 3-way T-junction
@@ -644,8 +648,11 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     [58.7, -319.5, 158.0, -296.0, 16.0],
     [0.0, -337.0, -180.3, -388.5, 18.0],
     [-180.3, -388.5, -246.0, -387.5, 16.0],
-    [-187.0, -286.0, -165.0, -515.0, 18.0],
-    [0.0, -337.0, -4.0, -517.5, 16.0],
+    [-187.0, -286.0, -162.0, -548.0, 18.0],
+    [-166.0, -515.0, -165.0, -685.0, 14.0],
+    [-165.0, -515.0, -94.0, -517.6, 16.0],
+    [-165.0, -515.0, -229.0, -518.7, 14.0],
+    [0.0, -337.0, -16.8, -517.5, 16.0],
     [-716.0, -292.0, -655.0, -254.0, 22.0],
     [-655.0, -254.0, -516.0, -168.0, 22.0],
     [-516.0, -168.0, -384.0, -90.0, 22.0],
@@ -664,6 +671,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if (x >= 145 && x <= 206 && z >= -728 && z <= -622) return true;
     // 2b. Khulna Zilla School 1:1 Campus & Back Road K.D. Ghos Rd (custom Herringbone Paver Footpaths & Striped Curbs!)
     if (x >= 318 && x <= 518 && z >= -678 && z <= -520) return true;
+    // 2c. Town Jaam-E-Mosque north frontage along K.D. Ghosh Rd (custom red-terracotta sidewalk & storm drain; keep south Zilla School striped curb intact!)
+    if (x >= 274 && x <= 340 && z >= -756 && z <= (-675.9 + (x - 284.0) * 0.2545 - 1.4)) return true;
     // 3. Khulna District Stadium
     if (((x - 78.0) / 88.0) ** 2 + ((z + 834.0) / 99.0) ** 2 <= 1.0) return true;
     // 4. Shaheed Hadis Park compound + its existing north-side brick footpath

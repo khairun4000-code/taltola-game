@@ -1767,7 +1767,10 @@ export function addSignBox(dynamicG, bank, opts, pos, rotY, w, h) {
   mat.userData._origNormalMap = mat.normalMap || null;
   mat.userData._origRoughnessMap = mat.roughnessMap || null;
   bank.pbrMats.push(mat);
-  bank.emissiveList.push({ mat, day: 0.08, night: 1.42 });
+  const dayEm = typeof opts.dayEmissive === 'number' ? opts.dayEmissive : 0.08;
+  const nightEm = typeof opts.nightEmissive === 'number' ? opts.nightEmissive : 1.42;
+  mat.emissiveIntensity = dayEm;
+  bank.emissiveList.push({ mat, day: dayEm, night: nightEm });
 
   const grp = new THREE.Group();
   grp.position.set(pos[0], pos[1], pos[2]);

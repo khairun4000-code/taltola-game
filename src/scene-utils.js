@@ -47,7 +47,7 @@ export function rodBetween(parent, start, end, radius, material, segments = 8) {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, direction.length(), segments), material);
   mesh.position.copy(a).add(b).multiplyScalar(0.5);
   mesh.quaternion.setFromUnitVectors(up, direction.normalize());
-  mesh.castShadow = true;
+  mesh.castShadow = radius > 0.024;
   parent.add(mesh);
   return mesh;
 }
