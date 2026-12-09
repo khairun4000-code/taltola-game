@@ -9252,14 +9252,16 @@ export function createDrivableCar(scene, manager, config) {
                 if (!pIndLensMat) {
                   pIndLensMat = ch.material.clone();
                   pIndLensMat.name = 'Pulsar_Indicator_Glass';
-                  pIndLensMat.color?.set?.('#f6faff');
-                  pIndLensMat.metalness = 0.06;
-                  pIndLensMat.roughness = 0.02;
+                  pIndLensMat.color?.set?.('#fff8ec');
+                  pIndLensMat.emissive?.set?.('#ffb84d');
+                  pIndLensMat.emissiveIntensity = 0.08;
+                  pIndLensMat.metalness = 0.05;
+                  pIndLensMat.roughness = 0.04;
                   pIndLensMat.clearcoat = 1.0;
-                  pIndLensMat.clearcoatRoughness = 0.015;
-                  pIndLensMat.envMapIntensity = 1.65;
+                  pIndLensMat.clearcoatRoughness = 0.02;
+                  pIndLensMat.envMapIntensity = 1.55;
                   pIndLensMat.transparent = true;
-                  pIndLensMat.opacity = 0.16;
+                  pIndLensMat.opacity = 0.36;
                   pIndLensMat.depthWrite = false;
                   pIndLensMat.side = THREE.DoubleSide;
                   registerBikeTintMat(bikeIndicatorGlossMats, pIndLensMat);
@@ -9274,11 +9276,11 @@ export function createDrivableCar(scene, manager, config) {
                 if (!pIndBulbMat) {
                   pIndBulbMat = ch.material.clone();
                   pIndBulbMat.name = 'Pulsar_Indicator_Bulb';
-                  pIndBulbMat.color?.set?.('#ffa500');
-                  pIndBulbMat.emissive?.set?.('#ff7b00');
-                  pIndBulbMat.emissiveIntensity = 0.72;
-                  pIndBulbMat.metalness = 0.18;
-                  pIndBulbMat.roughness = 0.10;
+                  pIndBulbMat.color?.set?.('#ff9d00');
+                  pIndBulbMat.emissive?.set?.('#ff7300');
+                  pIndBulbMat.emissiveIntensity = 0.95;
+                  pIndBulbMat.metalness = 0.12;
+                  pIndBulbMat.roughness = 0.12;
                   pIndBulbMat.clearcoat = 1.0;
                   pIndBulbMat.clearcoatRoughness = 0.03;
                   pIndBulbMat.side = THREE.DoubleSide;
@@ -9319,21 +9321,23 @@ export function createDrivableCar(scene, manager, config) {
                 customPartsMap.exhaustMuff.push(splitEx[0]);
               }
             }
-            // Recessed 3D mirror-chrome reflector dishes strictly INSIDE each Pulsar indicator pod (zero flat sticker cards!)
+            // Recessed 3D mirror-chrome reflector dishes strictly IN FRONT of housing mouth & BEHIND the 3D amber bulb (zero flat sticker cards!)
             if (pIndBulbMeshes.length) {
               const pChromeDishMat = new THREE.MeshPhysicalMaterial({
                 name: 'Pulsar_Indicator_ChromeDish',
-                color: new THREE.Color('#eef5ff'),
-                metalness: 0.98,
-                roughness: 0.05,
+                color: new THREE.Color('#e8eff8'),
+                emissive: new THREE.Color('#ffd28a'),
+                emissiveIntensity: 0.22,
+                metalness: 0.72,
+                roughness: 0.14,
                 clearcoat: 1.0,
                 clearcoatRoughness: 0.03,
-                envMapIntensity: 1.85,
+                envMapIntensity: 1.65,
                 side: THREE.DoubleSide,
               });
-              pChromeDishMat.userData.envMapScale = 1.25;
+              pChromeDishMat.userData.envMapScale = 1.15;
               registerBikeTintMat(bikeIndicatorGlossMats, pChromeDishMat);
-              const dishGeo = new THREE.CircleGeometry(0.025, 16);
+              const dishGeo = new THREE.CircleGeometry(0.026, 20);
               const bBox = new THREE.Box3();
               const bCenter = new THREE.Vector3();
               const invFrontDish = bikeFrontAssembly ? new THREE.Matrix4().copy(bikeFrontAssembly.matrixWorld).invert() : null;
@@ -9344,9 +9348,11 @@ export function createDrivableCar(scene, manager, config) {
                 bBox.getCenter(bCenter).applyMatrix4(targetParent === bikeFrontAssembly ? invFrontDish : invWrapParts);
                 const dish = new THREE.Mesh(dishGeo, pChromeDishMat);
                 dish.name = `Pulsar_IndDish_${bMesh.name}`;
-                dish.scale.set(1.24, 0.88, 1.0);
-                dish.position.set(bCenter.x, bCenter.y, bCenter.z + (isRearInd ? 0.005 : -0.005));
+                // Oval contour sized strictly inside the 10.6cm x 5.6cm lens rim and 2mm proud of BodyBlack housing wall
+                dish.scale.set(1.75, 0.92, 1.0);
+                dish.position.set(bCenter.x, bCenter.y, bCenter.z + (isRearInd ? -0.0005 : 0.0005));
                 if (isRearInd) dish.rotation.y = Math.PI;
+                dish.renderOrder = 0;
                 dish.castShadow = false;
                 dish.receiveShadow = false;
                 targetParent.add(dish);
@@ -9422,21 +9428,23 @@ export function createDrivableCar(scene, manager, config) {
                 customPartsMap.exhaustMuff.push(splitEx[0]);
               }
             }
-            // Recessed 3D mirror-chrome reflector dishes strictly INSIDE each Pulsar indicator pod (zero flat sticker cards!)
+            // Recessed 3D mirror-chrome reflector dishes strictly IN FRONT of housing mouth & BEHIND the 3D amber bulb (zero flat sticker cards!)
             if (pIndBulbMeshes.length) {
               const pChromeDishMat = new THREE.MeshPhysicalMaterial({
                 name: 'Pulsar_Indicator_ChromeDish',
-                color: new THREE.Color('#eef5ff'),
-                metalness: 0.98,
-                roughness: 0.05,
+                color: new THREE.Color('#e8eff8'),
+                emissive: new THREE.Color('#ffd28a'),
+                emissiveIntensity: 0.22,
+                metalness: 0.72,
+                roughness: 0.14,
                 clearcoat: 1.0,
                 clearcoatRoughness: 0.03,
-                envMapIntensity: 1.85,
+                envMapIntensity: 1.65,
                 side: THREE.DoubleSide,
               });
-              pChromeDishMat.userData.envMapScale = 1.25;
+              pChromeDishMat.userData.envMapScale = 1.15;
               registerBikeTintMat(bikeIndicatorGlossMats, pChromeDishMat);
-              const dishGeo = new THREE.CircleGeometry(0.025, 16);
+              const dishGeo = new THREE.CircleGeometry(0.026, 20);
               const bBox = new THREE.Box3();
               const bCenter = new THREE.Vector3();
               const invFrontDish = bikeFrontAssembly ? new THREE.Matrix4().copy(bikeFrontAssembly.matrixWorld).invert() : null;
@@ -9447,9 +9455,11 @@ export function createDrivableCar(scene, manager, config) {
                 bBox.getCenter(bCenter).applyMatrix4(targetParent === bikeFrontAssembly ? invFrontDish : invWrapParts);
                 const dish = new THREE.Mesh(dishGeo, pChromeDishMat);
                 dish.name = `Pulsar_IndDish_${bMesh.name}`;
-                dish.scale.set(1.24, 0.88, 1.0);
-                dish.position.set(bCenter.x, bCenter.y, bCenter.z + (isRearInd ? 0.005 : -0.005));
+                // Oval contour sized strictly inside the 10.6cm x 5.6cm lens rim and 2mm proud of BodyBlack housing wall
+                dish.scale.set(1.75, 0.92, 1.0);
+                dish.position.set(bCenter.x, bCenter.y, bCenter.z + (isRearInd ? -0.0005 : 0.0005));
                 if (isRearInd) dish.rotation.y = Math.PI;
+                dish.renderOrder = 0;
                 dish.castShadow = false;
                 dish.receiveShadow = false;
                 targetParent.add(dish);
