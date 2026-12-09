@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cylinder, rodBetween, mergeStaticMeshes, seededRandom } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials, seededRandom } from './scene-utils.js';
 import {
   attachDerivedPBRMaps,
   applyRainWetSurfaceShader,
@@ -1179,6 +1179,7 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
       blade.rotation.y = -a;
       rotor.add(blade);
     }
+    try { mergeStaticMeshes(rotor); } catch {}
     animatedFans.push(rotor);
   }
 
@@ -2949,8 +2950,34 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     tripoFoliage.build();
   }
 
+  const plSkipMats = new Set(nightGlowMats);
+  try { dedupeStaticMaterials(roadStatic, plSkipMats); } catch {}
+  try { dedupeStaticMaterials(exteriorStatic, plSkipMats); } catch {}
+  try { dedupeStaticMaterials(dynamicG, plSkipMats); } catch {}
   mergeStaticMeshes(roadStatic);
   mergeStaticMeshes(exteriorStatic);
+  // Batch static signs, boards, bulbs & facade plaques inside dynamicG (skipping animated gates, fans, flags & pond!)
+  {
+    const dynSkip = new Set();
+    for (const d of interactiveDoors) if (d?.pivot) dynSkip.add(d.pivot);
+    for (const f of animatedFans) {
+      if (f) { dynSkip.add(f); if (f.parent) dynSkip.add(f.parent); }
+    }
+    for (const fl of animatedFlags) {
+      if (fl?.mesh) dynSkip.add(fl.mesh);
+      if (fl?.group) dynSkip.add(fl.group);
+    }
+    dynamicG.traverse((o) => {
+      if (o.isMesh && o.name && /pond|water/i.test(o.name)) dynSkip.add(o);
+      if (o.material && o.material.isShaderMaterial) dynSkip.add(o);
+    });
+    try {
+      mergeStaticMeshes(dynamicG, { skipPredicate: (o) => dynSkip.has(o) || o.isInstancedMesh });
+    } catch {}
+    for (let i = 0; i < interiorGroups.length; i++) {
+      interiorGroups[i].group.visible = false;
+    }
+  }
 
   // =========================================================================
   // 6B. ULTRA-FAST GPU INSTANCED MICRO-DETAILS (2 TOTAL DRAW CALLS FOR 350+ 3D PROPS!)
@@ -3027,7 +3054,7 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     const nearShadow = playerPos.x >= 208 && playerPos.x <= 455 && playerPos.z >= -600 && playerPos.z <= -275;
     if (lastShadowOn !== nearShadow) {
       lastShadowOn = nearShadow;
-      exteriorStatic.traverse((o) => {
+      root.traverse((o) => {
         if (!o.isMesh) return;
         if (o.userData._origCS === undefined) o.userData._origCS = o.castShadow;
         o.castShadow = nearShadow ? o.userData._origCS : false;

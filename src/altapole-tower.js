@@ -919,14 +919,15 @@ export function buildAltapoleHeadTower(parent, m) {
     box(intG, [0.36, 0.04, 0.36], [154.25, fy + 2.86, -508.15], m.lamp, { castShadow: false });
 
     mergeStaticMeshes(intG);
+    intG.visible = false;
     root.add(intG);
     floorInteriorGroups[k] = intG;
 
-    // Spinning ceiling fans in Living Room & Master Bedroom
+    // Spinning ceiling fans in Living Room & Master Bedroom (parented inside intG so they cull with the floor!)
     for (const [fx, fz] of [[159.9, -513.2], [154.8, -513.2]]) {
       const fg = new THREE.Group();
       fg.position.set(fx, fy + 2.88, fz);
-      dynamicG.add(fg);
+      intG.add(fg);
       cylinder(fg, 0.02, 0.02, 0.28, [0, -0.14, 0], whiteBand, 6);
       const rotor = new THREE.Group();
       rotor.position.set(0, -0.28, 0);
@@ -939,6 +940,7 @@ export function buildAltapoleHeadTower(parent, m) {
         blade.rotation.y = -a;
         rotor.add(blade);
       }
+      try { mergeStaticMeshes(rotor); } catch {}
       animatedFans.push({ rotor, floorIdx: k });
     }
 
@@ -1399,8 +1401,10 @@ export function buildAltapoleHeadTower(parent, m) {
     const inTowerRange = !playerPos || distSq <= (isLow ? 170 * 170 : 280 * 280);
     if (root.visible !== inTowerRange) root.visible = inTowerRange;
     if (!inTowerRange) return;
-    const nearInt = distSq < (isLow ? 54 * 54 : 118 * 118);
-    const streetVisSq = isLow ? (26 * 26) : (98 * 98);
+    const nearDyn = distSq < 92 * 92;
+    if (dynamicG.visible !== nearDyn) dynamicG.visible = nearDyn;
+    const nearInt = distSq < (isLow ? 42 * 42 : 56 * 56);
+    const streetVisSq = isLow ? (24 * 24) : (48 * 48);
     const curFl = nearestFloorIndex(pFootY);
     for (let k = 1; k <= 5; k++) {
       const grp = floorInteriorGroups[k];

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials } from './scene-utils.js';
 import { createUserDreamHome } from './user-dream-home.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 
@@ -474,6 +474,7 @@ function createEnterableGoliBuilding(parent, shared, cfg) {
   root.add(exteriorStatic);
 
   const dynamicG = new THREE.Group();
+  dynamicG.visible = false;
   root.add(dynamicG);
 
   const state = {
@@ -1149,13 +1150,14 @@ function createEnterableGoliBuilding(parent, shared, cfg) {
     box(intG, [0.48, 0.04, 0.48], [ENT_CX, ceilY, (STAIR_START_Z + hd) * 0.5], m.lamp, { castShadow: false });
 
     mergeStaticMeshes(intG);
+    intG.visible = false;
     root.add(intG);
     floorInteriorGroups[k] = intG;
 
-    // Spinning Ceiling Fan in Living Room
+    // Spinning Ceiling Fan in Living Room (parented inside intG so it culls automatically with the floor!)
     const fg = new THREE.Group();
     fg.position.set(livCx, ceilY + 0.02, livCz);
-    dynamicG.add(fg);
+    intG.add(fg);
     cylinder(fg, 0.018, 0.018, 0.26, [0, -0.13, 0], shared.whiteBand, 6);
     const rotor = new THREE.Group();
     rotor.position.set(0, -0.26, 0);
@@ -1168,6 +1170,7 @@ function createEnterableGoliBuilding(parent, shared, cfg) {
       blade.rotation.y = -a;
       rotor.add(blade);
     }
+    try { mergeStaticMeshes(rotor); } catch {}
     animatedFans.push({ rotor, floorIdx: k });
 
     // Sittable Furniture (transformed to world coordinates!)
@@ -1215,6 +1218,7 @@ function createEnterableGoliBuilding(parent, shared, cfg) {
     cylinder(exteriorStatic, 0.62, 0.64, 1.38, [-hw + 1.6, roofY + 1.20, -hd + 1.6], shared.waterTank, 10);
   }
 
+  try { dedupeStaticMaterials(exteriorStatic); } catch {}
   mergeStaticMeshes(exteriorStatic);
 
   // ==========================================================================
@@ -1605,8 +1609,10 @@ function createEnterableGoliBuilding(parent, shared, cfg) {
       liftDoorRight.position.x = liftDoorW * 0.5 + off;
     }
 
-    // 5) Per-floor interior visibility culling (60 FPS!)
+    // 5) Per-floor interior & sliding-window visibility culling (60+ FPS!)
     const distSq = playerPos ? ((playerPos.x - cx) ** 2 + (playerPos.z - cz) ** 2) : 0;
+    const nearDyn = distSq < 82 * 82;
+    if (dynamicG.visible !== nearDyn) dynamicG.visible = nearDyn;
     const nearInt = distSq < 42 * 42;
     const pFootY = playerPos ? (playerPos.y - 1.68) : 0;
     const curFl = nearestFloorIndex(pFootY);

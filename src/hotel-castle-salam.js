@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cylinder, rodBetween, mergeStaticMeshes, getSharedArchPointLights } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials, getSharedArchPointLights } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import {
   createHotelWarmPMREM,
@@ -1683,10 +1683,15 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   tagBucket(liftAnimG, false);
   for (const fg of floorGroups) tagBucket(fg, false);
 
+  const csSkipMats = new Set(emissiveEntries.map((e) => e?.mat).filter(Boolean));
+  try { dedupeStaticMaterials(exteriorShellG, csSkipMats); } catch {}
+  try { dedupeStaticMaterials(stairwellG, csSkipMats); } catch {}
+  try { dedupeStaticMaterials(roofDetailG, csSkipMats); } catch {}
   try { mergeStaticMeshes(exteriorShellG); } catch {}
   try { mergeStaticMeshes(stairwellG); } catch {}
   try { mergeStaticMeshes(roofDetailG); } catch {}
   for (const fg of floorGroups) {
+    try { dedupeStaticMaterials(fg, csSkipMats); } catch {}
     try { mergeStaticMeshes(fg); } catch {}
   }
 
@@ -2149,9 +2154,9 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     const footY = (playerPos.y ?? 1.68) - 1.68;
     const inside = isInsideBuilding(playerPos) || isInTowerFootprint(playerPos, 4.0);
 
-    const wantRoof = distSq <= state.intDistSq * 1.35;
+    const wantRoof = distSq <= Math.min(state.intDistSq * 1.1, 115 * 115);
     if (roofDetailG.visible !== wantRoof) roofDetailG.visible = wantRoof;
-    const wantExtHero = distSq <= ((state.qualityMode === 'ultra' || state.qualityMode === 'extreme') ? (185 * 185) : (130 * 130));
+    const wantExtHero = distSq <= ((state.qualityMode === 'ultra' || state.qualityMode === 'extreme') ? (92 * 92) : (72 * 72));
     if (exteriorHeroG.visible !== wantExtHero) exteriorHeroG.visible = wantExtHero;
 
     if (!nearBuilding) {
@@ -2168,8 +2173,8 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
       return;
     }
 
-    // Enclosed interior stairwell & elevator shaft only need to render when inside or approaching the glass entrance (<64m)
-    const wantVerticalCore = inside || distSq <= (64 * 64);
+    // Enclosed interior stairwell & elevator shaft only need to render when inside or approaching the glass entrance (<52m)
+    const wantVerticalCore = inside || distSq <= (52 * 52);
     if (liftAnimG.visible !== wantVerticalCore) liftAnimG.visible = wantVerticalCore;
     if (stairwellG.visible !== wantVerticalCore) stairwellG.visible = wantVerticalCore;
     const activeIdx = nearestFloorIndex(footY);
@@ -2177,11 +2182,11 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     for (let i = 0; i < floorGroups.length; i++) {
       const show = inside
         ? (Math.abs(i - activeIdx) <= 1 || i === 5)
-        : (i === 0 || i === 1 || i === 5);
-      // Keep structural floor illumination & architecture visible across 165m, while batch-culling tiny dense Tripo room props beyond 92m outdoors!
+        : ((i === 0 && distSq <= 78 * 78) || (i === 1 && distSq <= 58 * 58) || (i === 5 && distSq <= 98 * 98));
+      // Keep exterior lobby/terrace architecture crisp across Royal Chattar, while culling dense 12k-tri interior furniture beyond 44m outdoors!
       const showHero = inside
         ? show
-        : (((i === 0 || i === 1) && distSq <= 92 * 92) || (i === 5 && footY > 10.0));
+        : (((i === 0 || i === 1) && distSq <= 44 * 44) || (i === 5 && footY > 10.0));
       if (floorGroups[i].visible !== show) floorGroups[i].visible = show;
       if (floorHeroGroups[i].visible !== showHero) floorHeroGroups[i].visible = showHero;
     }

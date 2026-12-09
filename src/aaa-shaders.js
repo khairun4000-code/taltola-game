@@ -1567,141 +1567,138 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
           }
         }
 
-        // 4. Multi-Altitude Volumetric Cloudscape (100% Unconditional D3D11-Safe Texture Sampling + Clear Starry Fair-Weather Nights!)
+        // 4. Multi-Altitude Volumetric Cloudscape + 4K HDRI Fast-Path (skips discarded 23-tap volumetric raymarch when pure 4K HDRI sky dominates by day!)
+        float hdriMix = uHdriReady * (1.0 - nightW * 0.96) * (1.0 - stormCover * 0.25);
         float horizonPerspectiveFade = smoothstep(0.005, 0.046, d.y);
-        // On non-stormy nights, keep the sky crystal-clear overhead so stars & Moon shine cleanly without muddy grey cloud clutter!
         float nightFairClear = mix(1.0, mix(0.14, 0.95, stormCover), nightW);
         float effCloudDensity = uCloudDensity * mix(1.0, mix(0.32, 1.0, stormCover), nightW);
         vec2 windMain = vec2(uTime * 0.00042, uTime * 0.00017);
 
-        // Deck A (High Cirrus Uncinus wisps)
-        vec2 cirrusPos = projectSkyShell(d, 0.52, 4.2) * 0.46 + windMain * 0.38;
-        float cirSample = texture2D(uCloudNoiseTex, cirrusPos * 0.55 + vec2(0.19, 0.47)).a;
-        float cirFine = texture2D(uCloudNoiseTex, cirrusPos * 1.45 - vec2(0.31, 0.12)).a;
-        float cirrusMask = smoothstep(0.54, 0.84, cirSample * 0.66 + cirFine * 0.34)
-                         * smoothstep(0.025, 0.20, d.y)
-                         * (0.38 + effCloudDensity * 0.30)
-                         * (1.0 - stormCover * 0.68)
+        if (hdriMix < 0.88) {
+          // Deck A (High Cirrus Uncinus wisps)
+          vec2 cirrusPos = projectSkyShell(d, 0.52, 4.2) * 0.46 + windMain * 0.38;
+          float cirSample = texture2D(uCloudNoiseTex, cirrusPos * 0.55 + vec2(0.19, 0.47)).a;
+          float cirFine = texture2D(uCloudNoiseTex, cirrusPos * 1.45 - vec2(0.31, 0.12)).a;
+          float cirrusMask = smoothstep(0.54, 0.84, cirSample * 0.66 + cirFine * 0.34)
+                           * smoothstep(0.025, 0.20, d.y)
+                           * (0.38 + effCloudDensity * 0.30)
+                           * (1.0 - stormCover * 0.68)
+                           * nightFairClear;
+          vec3 cirrusDayCol = mix(vec3(0.96, 0.98, 1.04), uSunGlow * 1.14, clamp(twilightW * 0.80 + pow(sunCosPos, 4.0) * 0.36, 0.0, 1.0));
+          col = mix(col, mix(cirrusDayCol, vec3(0.09, 0.14, 0.24), nightW), cirrusMask * 0.48);
+
+          // Deck B (Mid Altocumulus Mackerel Cloudlets)
+          vec2 altoPos = projectSkyShell(d, 0.38, 3.8) * 0.56 + windMain * 0.66 + vec2(0.41, -0.27);
+          vec4 altoTex = texture2D(uCloudNoiseTex, altoPos * 0.64);
+          float altoSun = texture2D(uCloudNoiseTex, (altoPos + sunNorm.xz * 0.06) * 0.64).g;
+          float altoField = altoTex.r * 0.58 + altoTex.g * 0.42;
+          float altoMask = smoothstep(0.70 - effCloudDensity * 0.08, 0.88, altoField)
+                         * smoothstep(0.022, 0.14, d.y)
+                         * (0.24 + effCloudDensity * 0.26)
+                         * (1.0 - stormCover * 0.45)
                          * nightFairClear;
-        vec3 cirrusDayCol = mix(vec3(0.96, 0.98, 1.04), uSunGlow * 1.14, clamp(twilightW * 0.80 + pow(sunCosPos, 4.0) * 0.36, 0.0, 1.0));
-        col = mix(col, mix(cirrusDayCol, vec3(0.09, 0.14, 0.24), nightW), cirrusMask * 0.48);
+          float altoLit = clamp((altoTex.g - altoSun) * 2.4 + 0.66, 0.0, 1.0);
+          vec3 altoShade = mix(vec3(0.40, 0.52, 0.72), uFogColor * 0.82, 0.18);
+          vec3 altoBright = uCloudTint * (1.22 + pow(sunCosPos, 5.0) * 0.38);
+          col = mix(col, mix(mix(altoShade, altoBright, altoLit), mix(vec3(0.03, 0.05, 0.09), vec3(0.11, 0.16, 0.26), altoLit), nightW), altoMask * 0.52);
 
-        // Deck B (Mid Altocumulus Mackerel Cloudlets)
-        vec2 altoPos = projectSkyShell(d, 0.38, 3.8) * 0.56 + windMain * 0.66 + vec2(0.41, -0.27);
-        vec4 altoTex = texture2D(uCloudNoiseTex, altoPos * 0.64);
-        float altoSun = texture2D(uCloudNoiseTex, (altoPos + sunNorm.xz * 0.06) * 0.64).g;
-        float altoField = altoTex.r * 0.58 + altoTex.g * 0.42;
-        float altoMask = smoothstep(0.70 - effCloudDensity * 0.08, 0.88, altoField)
-                       * smoothstep(0.022, 0.14, d.y)
-                       * (0.24 + effCloudDensity * 0.26)
-                       * (1.0 - stormCover * 0.45)
-                       * nightFairClear;
-        float altoLit = clamp((altoTex.g - altoSun) * 2.4 + 0.66, 0.0, 1.0);
-        vec3 altoShade = mix(vec3(0.40, 0.52, 0.72), uFogColor * 0.82, 0.18);
-        vec3 altoBright = uCloudTint * (1.22 + pow(sunCosPos, 5.0) * 0.38);
-        col = mix(col, mix(mix(altoShade, altoBright, altoLit), mix(vec3(0.03, 0.05, 0.09), vec3(0.11, 0.16, 0.26), altoLit), nightW), altoMask * 0.52);
+          // Deck C: Volumetric Cumulus Congestus (runs for storm/rain/night/fallback skies)
+          vec2 pBase = projectSkyShell(d, 0.16, 3.2) * 0.86 + windMain;
+          vec2 pTop  = projectSkyShell(d, 0.44, 3.2) * 0.86 + windMain * 1.08;
+          float jitter = 0.5;
 
-        // Deck C: Hero 6-Layer Fixed-Unrolled Volumetric Cumulus Congestus & Towering Street-Horizon Cloud Banks (ZERO jitter screen-door dots!)
-        vec2 pBase = projectSkyShell(d, 0.16, 3.2) * 0.86 + windMain;
-        vec2 pTop  = projectSkyShell(d, 0.44, 3.2) * 0.86 + windMain * 1.08;
-        float jitter = 0.5;
+          float transmittance = 1.0;
+          vec3 accumLight = vec3(0.0);
+          float weightedH = 0.0;
+          float weightSum = 0.0;
 
-        float transmittance = 1.0;
-        vec3 accumLight = vec3(0.0);
-        float weightedH = 0.0;
-        float weightSum = 0.0;
+          float phaseForward = hgPhase(sunCos, 0.76);
+          float phaseBack = hgPhase(sunCos, -0.28);
+          float phaseMix = (phaseForward * 0.74 + phaseBack * 0.26) * 2.40;
+          float silverBoost = pow(sunCosPos, 8.0) * (0.82 + uQualityUltra * 0.28) * (1.0 - uCloudDarkness * 0.72);
+          vec2 sunHorizStep = sunNorm.xz * 0.075;
 
-        float phaseForward = hgPhase(sunCos, 0.76);
-        float phaseBack = hgPhase(sunCos, -0.28);
-        float phaseMix = (phaseForward * 0.74 + phaseBack * 0.26) * 2.40;
-        float silverBoost = pow(sunCosPos, 8.0) * (0.82 + uQualityUltra * 0.28) * (1.0 - uCloudDarkness * 0.72);
-        vec2 sunHorizStep = sunNorm.xz * 0.075;
+          for (int i = 0; i < 4; i++) {
+            float hFrac = clamp((float(i) + 0.16 + jitter * 0.68) / 4.0, 0.02, 0.98);
+            vec2 sampleUv = mix(pBase, pTop, hFrac);
+            float sunH1 = clamp(hFrac + max(sunNorm.y, 0.14) * 0.34, 0.06, 0.99);
 
-        for (int i = 0; i < 4; i++) {
-          float hFrac = clamp((float(i) + 0.16 + jitter * 0.68) / 4.0, 0.02, 0.98);
-          vec2 sampleUv = mix(pBase, pTop, hFrac);
-          float sunH1 = clamp(hFrac + max(sunNorm.y, 0.14) * 0.34, 0.06, 0.99);
+            float dens = sampleCumulusDensityFast(sampleUv, hFrac, effCloudDensity, stormCover, uTime) * nightFairClear;
+            float occ1 = sampleCumulusDensityFast(sampleUv + sunHorizStep * 1.15, sunH1, effCloudDensity, stormCover, uTime) * nightFairClear;
 
-          float dens = sampleCumulusDensityFast(sampleUv, hFrac, effCloudDensity, stormCover, uTime) * nightFairClear;
-          float occ1 = sampleCumulusDensityFast(sampleUv + sunHorizStep * 1.15, sunH1, effCloudDensity, stormCover, uTime) * nightFairClear;
+            float sunOpticalDepth = occ1 * 1.05 * mix(1.0, 2.35, uCloudDarkness);
+            float beer = mix(0.36, 1.0, exp(-sunOpticalDepth * 1.45));
+            float multiScatter = exp(-sunOpticalDepth * 0.45) * 0.42;
+            float powder = 1.0 - exp(-dens * 3.8);
+            float directLit = clamp((beer + multiScatter) * mix(0.68, 1.24, powder), 0.0, 1.42);
 
-          float sunOpticalDepth = occ1 * 1.05 * mix(1.0, 2.35, uCloudDarkness);
-          float beer = mix(0.36, 1.0, exp(-sunOpticalDepth * 1.45));
-          float multiScatter = exp(-sunOpticalDepth * 0.45) * 0.42;
-          float powder = 1.0 - exp(-dens * 3.8);
-          float directLit = clamp((beer + multiScatter) * mix(0.68, 1.24, powder), 0.0, 1.42);
+            vec3 shadowBellyCol = mix(vec3(0.28, 0.39, 0.58), vec3(0.46, 0.40, 0.54), twilightW * 0.65);
+            vec3 skyCrownAmbient = mix(shadowBellyCol, vec3(0.76, 0.87, 0.99), smoothstep(0.06, 0.86, hFrac));
+            vec3 groundWarmBounce = mix(uFogColor, uSunGlow, 0.35) * (1.0 - hFrac) * 0.14;
+            vec3 directSunCol = mix(uCloudTint, uSunColor, 0.32 + twilightW * 0.38) * (1.58 + phaseMix * 0.64)
+                              + uSunColor * silverBoost * beer;
+            vec3 whiteVoxel = skyCrownAmbient * 0.54 + groundWarmBounce + directSunCol * directLit * 1.12;
 
-          vec3 shadowBellyCol = mix(vec3(0.28, 0.39, 0.58), vec3(0.46, 0.40, 0.54), twilightW * 0.65);
-          vec3 skyCrownAmbient = mix(shadowBellyCol, vec3(0.76, 0.87, 0.99), smoothstep(0.06, 0.86, hFrac));
-          vec3 groundWarmBounce = mix(uFogColor, uSunGlow, 0.35) * (1.0 - hFrac) * 0.14;
-          vec3 directSunCol = mix(uCloudTint, uSunColor, 0.32 + twilightW * 0.38) * (1.58 + phaseMix * 0.64)
-                            + uSunColor * silverBoost * beer;
-          vec3 whiteVoxel = skyCrownAmbient * 0.54 + groundWarmBounce + directSunCol * directLit * 1.12;
+            vec3 stormBase = vec3(0.052, 0.068, 0.102);
+            vec3 stormCrown = mix(vec3(0.24, 0.29, 0.38), uSunGlow * 0.50, twilightW * 0.55);
+            vec3 darkVoxel = mix(stormBase, stormCrown, clamp(hFrac * 0.60 + directLit * 0.44, 0.0, 1.0))
+                           + vec3(0.74, 0.86, 1.00) * uLightningFlash * smoothstep(0.18, 0.75, dens) * (1.55 - hFrac * 0.55);
+            vec3 dayVoxel = mix(whiteVoxel, darkVoxel, uCloudDarkness);
 
-          vec3 stormBase = vec3(0.052, 0.068, 0.102);
-          vec3 stormCrown = mix(vec3(0.24, 0.29, 0.38), uSunGlow * 0.50, twilightW * 0.55);
-          vec3 darkVoxel = mix(stormBase, stormCrown, clamp(hFrac * 0.60 + directLit * 0.44, 0.0, 1.0))
-                         + vec3(0.74, 0.86, 1.00) * uLightningFlash * smoothstep(0.18, 0.75, dens) * (1.55 - hFrac * 0.55);
-          vec3 dayVoxel = mix(whiteVoxel, darkVoxel, uCloudDarkness);
+            vec3 cityUnderGlow = vec3(0.032, 0.048, 0.082) * (1.0 - hFrac) * (1.0 - stormCover * 0.25);
+            vec3 moonDirect = vec3(0.46, 0.58, 0.78) * directLit * (0.46 + pow(sunCosPos, 6.0) * 0.68);
+            vec3 nightWhiteVoxel = vec3(0.022, 0.036, 0.064) + cityUnderGlow * 0.42 + moonDirect * 0.58;
+            vec3 nightDarkVoxel = mix(vec3(0.012, 0.016, 0.026), vec3(0.052, 0.066, 0.096), hFrac * 0.7 + directLit * 0.3)
+                                + cityUnderGlow * 0.35
+                                + vec3(0.72, 0.84, 1.00) * uLightningFlash * smoothstep(0.20, 0.76, dens) * 1.75;
+            vec3 voxelRadiance = mix(dayVoxel, mix(nightWhiteVoxel, nightDarkVoxel, uCloudDarkness), nightW);
 
-          vec3 cityUnderGlow = vec3(0.032, 0.048, 0.082) * (1.0 - hFrac) * (1.0 - stormCover * 0.25);
-          vec3 moonDirect = vec3(0.46, 0.58, 0.78) * directLit * (0.46 + pow(sunCosPos, 6.0) * 0.68);
-          vec3 nightWhiteVoxel = vec3(0.022, 0.036, 0.064) + cityUnderGlow * 0.42 + moonDirect * 0.58;
-          vec3 nightDarkVoxel = mix(vec3(0.012, 0.016, 0.026), vec3(0.052, 0.066, 0.096), hFrac * 0.7 + directLit * 0.3)
-                              + cityUnderGlow * 0.35
-                              + vec3(0.72, 0.84, 1.00) * uLightningFlash * smoothstep(0.20, 0.76, dens) * 1.75;
-          vec3 voxelRadiance = mix(dayVoxel, mix(nightWhiteVoxel, nightDarkVoxel, uCloudDarkness), nightW);
+            float stepExtinction = dens * mix(1.18, 1.78, uCloudDarkness);
+            float stepTrans = exp(-stepExtinction * 1.38);
+            float stepAlpha = 1.0 - stepTrans;
 
-          float stepExtinction = dens * mix(1.18, 1.78, uCloudDarkness);
-          float stepTrans = exp(-stepExtinction * 1.38);
-          float stepAlpha = 1.0 - stepTrans;
+            accumLight += transmittance * voxelRadiance * stepAlpha;
+            transmittance *= stepTrans;
+            weightedH += hFrac * stepAlpha;
+            weightSum += stepAlpha;
+          }
 
-          accumLight += transmittance * voxelRadiance * stepAlpha;
-          transmittance *= stepTrans;
-          weightedH += hFrac * stepAlpha;
-          weightSum += stepAlpha;
+          float cloudOpacity = (1.0 - transmittance) * horizonPerspectiveFade;
+          float cloudGapTransmittance = 1.0 - cloudOpacity * 0.92;
+          if (cloudOpacity > 0.002) {
+            vec3 finalCloudCol = accumLight / max(1.0 - transmittance, 1e-4);
+            float avgH = weightSum > 1e-4 ? (weightedH / weightSum) : 0.5;
+            float distAtmoMix = (1.0 - smoothstep(0.006, 0.065, d.y)) * (0.30 - avgH * 0.10);
+            vec3 distantAtmoTint = mix(horizonCol, uSunGlow, pow(sunCosPos, 3.0) * 0.38 * dayVis);
+            finalCloudCol = mix(finalCloudCol, distantAtmoTint, clamp(distAtmoMix, 0.0, 0.30));
+            col = mix(col, finalCloudCol, cloudOpacity);
+          }
+
+          // 5. Unrolled 3-Tap Cloud-Occluded Volumetric God-Rays
+          vec2 morphGod = vec2(uTime * 0.00006, -uTime * 0.00004);
+          vec3 rayDir1 = normalize(mix(d, sunNorm, (1.0 + jitter * 0.4) / 4.0 * 0.65));
+          vec3 rayDir2 = normalize(mix(d, sunNorm, (2.0 + jitter * 0.4) / 4.0 * 0.65));
+          vec3 rayDir3 = normalize(mix(d, sunNorm, (3.0 + jitter * 0.4) / 4.0 * 0.65));
+          float rc1 = texture2D(uCloudNoiseTex, (projectSkyShell(rayDir1, 0.27, 3.3) * 0.94 + windMain) * 0.34 + morphGod).r;
+          float rc2 = texture2D(uCloudNoiseTex, (projectSkyShell(rayDir2, 0.27, 3.3) * 0.94 + windMain) * 0.34 + morphGod).r;
+          float rc3 = texture2D(uCloudNoiseTex, (projectSkyShell(rayDir3, 0.27, 3.3) * 0.94 + windMain) * 0.34 + morphGod).r;
+          float godRayAccum = ((1.0 - smoothstep(0.38, 0.72, rc1)) + (1.0 - smoothstep(0.38, 0.72, rc2)) + (1.0 - smoothstep(0.38, 0.72, rc3))) * 0.3333;
+          float shaftActive = step(0.008, d.y) * step(0.24, sunCosPos) * smoothstep(0.12, 0.25, uCloudDensity);
+          float shaftContrast = godRayAccum * (0.36 + (1.0 - cloudGapTransmittance) * 0.88) * shaftActive;
+          float shaftCone = pow(sunCosPos, 3.4) * (1.0 - pow(sunCosPos, 140.0));
+          col += mix(uSunGlow, uSunColor, 0.45) * shaftContrast * shaftCone * (0.28 + uQualityUltra * 0.12) * dayVis * sunClearVis;
         }
 
-        float cloudOpacity = (1.0 - transmittance) * horizonPerspectiveFade;
-        float cloudGapTransmittance = 1.0 - cloudOpacity * 0.92;
-        if (cloudOpacity > 0.002) {
-          vec3 finalCloudCol = accumLight / max(1.0 - transmittance, 1e-4);
-          float avgH = weightSum > 1e-4 ? (weightedH / weightSum) : 0.5;
-          float distAtmoMix = (1.0 - smoothstep(0.006, 0.065, d.y)) * (0.30 - avgH * 0.10);
-          vec3 distantAtmoTint = mix(horizonCol, uSunGlow, pow(sunCosPos, 3.0) * 0.38 * dayVis);
-          finalCloudCol = mix(finalCloudCol, distantAtmoTint, clamp(distAtmoMix, 0.0, 0.30));
-          col = mix(col, finalCloudCol, cloudOpacity);
-        }
-
-        // 5. Unrolled 3-Tap Cloud-Occluded Volumetric God-Rays (100% D3D11-safe unconditional fetches!)
-        vec2 morphGod = vec2(uTime * 0.00006, -uTime * 0.00004);
-        vec3 rayDir1 = normalize(mix(d, sunNorm, (1.0 + jitter * 0.4) / 4.0 * 0.65));
-        vec3 rayDir2 = normalize(mix(d, sunNorm, (2.0 + jitter * 0.4) / 4.0 * 0.65));
-        vec3 rayDir3 = normalize(mix(d, sunNorm, (3.0 + jitter * 0.4) / 4.0 * 0.65));
-        float rc1 = texture2D(uCloudNoiseTex, (projectSkyShell(rayDir1, 0.27, 3.3) * 0.94 + windMain) * 0.34 + morphGod).r;
-        float rc2 = texture2D(uCloudNoiseTex, (projectSkyShell(rayDir2, 0.27, 3.3) * 0.94 + windMain) * 0.34 + morphGod).r;
-        float rc3 = texture2D(uCloudNoiseTex, (projectSkyShell(rayDir3, 0.27, 3.3) * 0.94 + windMain) * 0.34 + morphGod).r;
-        float godRayAccum = ((1.0 - smoothstep(0.38, 0.72, rc1)) + (1.0 - smoothstep(0.38, 0.72, rc2)) + (1.0 - smoothstep(0.38, 0.72, rc3))) * 0.3333;
-        float shaftActive = step(0.008, d.y) * step(0.24, sunCosPos) * smoothstep(0.12, 0.25, uCloudDensity);
-        float shaftContrast = godRayAccum * (0.36 + (1.0 - cloudGapTransmittance) * 0.88) * shaftActive;
-        float shaftCone = pow(sunCosPos, 3.4) * (1.0 - pow(sunCosPos, 140.0));
-        col += mix(uSunGlow, uSunColor, 0.45) * shaftContrast * shaftCone * (0.28 + uQualityUltra * 0.12) * dayVis * sunClearVis;
-
-        // 6. Photorealistic 4K Real-World CC0 HDRI Sky & Cumulus Integration (kloofendal_day_4k + kloppenheim_golden_2k)
-        // Outputs pure LINEAR HDR radiance when EffectComposer is active (prevents double ACES/gamma cartooning!)
+        // 6. Photorealistic 4K Real-World CC0 HDRI Sky & Cumulus Integration (single crisp hardware-filtered 4K lookup!)
         float azim = atan(d.z, d.x) / 6.2831853 + 0.5;
         float elev = asin(clamp(d.y, 0.0, 1.0)) / 3.14159265;
         vec2 hdriDayUv = vec2(fract(azim + 0.445 + uTime * 0.00038), clamp(0.502 + elev * 0.992, 0.502, 0.996));
-        vec2 hdriGoldUv = vec2(fract(azim + 0.455 + uTime * 0.00032), clamp(0.502 + elev * 0.992, 0.502, 0.996));
-        // 5-tap sub-texel smooth HDRI cloud filter eliminates 8-bit RGBE micro-squares completely while keeping sharp cumulus forms!
-        vec2 hdriEps = vec2(0.00038, 0.00076);
-        vec3 hdriCenter = texture2D(uHdriDayTex, hdriDayUv).rgb;
-        vec3 hdriN = texture2D(uHdriDayTex, hdriDayUv + vec2(0.0, hdriEps.y)).rgb;
-        vec3 hdriS = texture2D(uHdriDayTex, hdriDayUv - vec2(0.0, hdriEps.y)).rgb;
-        vec3 hdriE = texture2D(uHdriDayTex, hdriDayUv + vec2(hdriEps.x, 0.0)).rgb;
-        vec3 hdriW = texture2D(uHdriDayTex, hdriDayUv - vec2(hdriEps.x, 0.0)).rgb;
-        vec3 hdriDaySample = (hdriCenter * 0.50 + (hdriN + hdriS + hdriE + hdriW) * 0.125) * 0.90;
-        vec3 hdriGoldSample = texture2D(uHdriGoldTex, hdriGoldUv).rgb * 0.92;
+        vec3 hdriDaySample = texture2D(uHdriDayTex, hdriDayUv).rgb * 0.90;
+        vec3 hdriGoldSample = hdriDaySample;
+        if (twilightW > 0.01 && uHdriGoldReady > 0.5) {
+          vec2 hdriGoldUv = vec2(fract(azim + 0.455 + uTime * 0.00032), clamp(0.502 + elev * 0.992, 0.502, 0.996));
+          hdriGoldSample = texture2D(uHdriGoldTex, hdriGoldUv).rgb * 0.92;
+        }
 
         // Extract natural photographic cloud mask (bright neutral cumulus vs atmospheric blue sky)
         float hdriDayLum = dot(hdriDaySample, vec3(0.2126, 0.7152, 0.0722));
@@ -1734,8 +1731,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         vec3 hdriFinal = mix(hdriWeather, nightCloudSilhouette, nightW);
 
         // Preserve pure 4K real HDRI sky by day, and pure crisp procedural astronomical sky at night!
-        float hdriMix = uHdriReady * (1.0 - nightW * 0.96) * (1.0 - stormCover * 0.25);
-        col = mix(col, mix(hdriFinal, col, 0.04), hdriMix);
+        col = mix(col, hdriFinal, hdriMix);
 
         // 7. Tight Horizon Mist Band (natural airy ground haze blending smoothly into 4K HDRI horizon)
         float horMist = 1.0 - smoothstep(-0.02, 0.014 + uRainFactor * 0.045, d.y);

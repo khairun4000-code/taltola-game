@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
-import { box, cylinder, rodBetween, mergeStaticMeshes, seededRandom } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials, seededRandom } from './scene-utils.js';
 import {
   attachDerivedPBRMaps,
   applyRainWetSurfaceShader,
@@ -2547,6 +2547,11 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
           }
         }
       });
+      // Merge static sub-meshes per NPC (12 draw calls -> ~4) & rely on crisp AO contact disc + close-range shadow!
+      try { mergeStaticMeshes(inst); } catch {}
+      inst.traverse((ch) => {
+        if (ch.isMesh) { ch.castShadow = false; ch.receiveShadow = true; }
+      });
       fg.add(inst);
     }).catch(() => {});
   };
@@ -2623,20 +2628,26 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
   spawnRiggedBangladeshiNPC({ lx: 3.1, ly: 0.09, lz: -3.2, rotY: -0.45, targetH: 1.71, timeOffset: 0.4, kurtaTint: 0xdbeafe });
   spawnRiggedBangladeshiNPC({ lx: -4.6, ly: 0.14, lz: 1.15, rotY: 1.52, targetH: 1.69, timeOffset: 1.8, kurtaTint: 0x64748b });
 
-  // Ambient Drifting Courtyard Blossom Petals & High Circling Khulna Sky Birds (Pioneer-style living atmosphere!)
+  // Ambient Drifting Courtyard Blossom Petals (1 GPU InstancedMesh instead of 14 draw calls!) & High Circling Khulna Sky Birds
   const petalMat = new THREE.MeshBasicMaterial({ color: 0xffe4e6, side: THREE.DoubleSide });
   const birdMat = new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide });
   allMats.push(petalMat, birdMat);
   const pRng = seededRandom(198688);
+  const petalInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.09, 0.06), petalMat, 14);
+  petalInst.frustumCulled = false;
+  const _petalDummy = new THREE.Object3D();
   for (let i = 0; i < 14; i++) {
-    const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.06), petalMat);
     const bx = -4.0 + pRng() * 24.0;
     const bz = -30.0 + pRng() * 26.0;
     const by = 1.6 + pRng() * 7.5;
-    pm.position.set(bx, by, bz);
-    dynamicG.add(pm);
-    driftingPetals.push({ mesh: pm, bx, bz, by, phase: pRng() * Math.PI * 2, speed: 0.35 + pRng() * 0.35 });
+    _petalDummy.position.set(bx, by, bz);
+    _petalDummy.rotation.set(0, 0, 0);
+    _petalDummy.updateMatrix();
+    petalInst.setMatrixAt(i, _petalDummy.matrix);
+    driftingPetals.push({ idx: i, bx, bz, by, phase: pRng() * Math.PI * 2, speed: 0.35 + pRng() * 0.35 });
   }
+  petalInst.instanceMatrix.needsUpdate = true;
+  dynamicG.add(petalInst);
   for (let b = 0; b < 4; b++) {
     const bg = new THREE.Group();
     const lw = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.12), birdMat);
@@ -2648,14 +2659,28 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     skyBirds.push({ grp: bg, lw, rw, rad: 14 + b * 4.5, y: 24 + b * 2.4, phase: b * 1.6, spd: 0.24 + b * 0.04 });
   }
 
-  // Merge ALL static architectural groups + each ceiling fan for ultra-low draw calls & locked 60+ FPS!
+  // Deduplicate identical static materials FIRST (protecting animated emissive lamp/prayer materials!) then merge all static groups!
+  const madrasahSkipMats = new Set([warmLampGlowMat, tubeLightMat, warmPrayerGlowMat]);
+  for (const grp of [roadStatic, exteriorStatic, dynamicG, blueIntG, acadIntG]) {
+    try { dedupeStaticMaterials(grp, madrasahSkipMats); } catch {}
+  }
   for (const fp of spinFans) {
     try { mergeStaticMeshes(fp); } catch {}
   }
   try { mergeStaticMeshes(roadStatic); } catch {}
   try { mergeStaticMeshes(exteriorStatic); } catch {}
+  {
+    const dynSkip = new Set([bannerPivot, gateLeafLeft, gateLeafRight, porticoGateGroup, petalInst]);
+    for (const fs of flagStrips) if (fs?.mesh) dynSkip.add(fs.mesh);
+    for (const bd of skyBirds) if (bd?.grp) dynSkip.add(bd.grp);
+    try {
+      mergeStaticMeshes(dynamicG, { skipPredicate: (o) => dynSkip.has(o) || o.isInstancedMesh });
+    } catch {}
+  }
   try { mergeStaticMeshes(blueIntG, { skipPredicate: (o) => spinFans.includes(o) || spinFans.some((f) => f === o.parent) }); } catch {}
   try { mergeStaticMeshes(acadIntG, { skipPredicate: (o) => spinFans.includes(o) || spinFans.some((f) => f === o.parent) }); } catch {}
+  blueIntG.visible = false;
+  acadIntG.visible = false;
   // Disable shadow casting on interior furniture/fans & ambient signs/petals (only exterior architectural shells cast sun shadows!)
   for (const grp of [blueIntG, acadIntG]) {
     grp.traverse((o) => { if (o.isMesh) o.castShadow = false; });
@@ -2694,7 +2719,9 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     const wantVis = dSq <= maxDistSq;
     if (root.visible !== wantVis) root.visible = wantVis;
     if (wantVis) {
-      const wantInt = dSq <= intDistSq;
+      const { lx, lz } = mohilaAliaWorldToLocalXZ(playerPos.x, playerPos.z);
+      const inCourtyardOrNear = (lz < -2.0 && lx >= -22.0 && lx <= 26.0 && lz >= -48.0) || dSq <= 24 * 24;
+      const wantInt = dSq <= intDistSq && inCourtyardOrNear;
       const wantNpc = dSq <= npcDistSq;
       if (blueIntG.visible !== wantInt) blueIntG.visible = wantInt;
       if (acadIntG.visible !== wantInt) acadIntG.visible = wantInt;
@@ -2720,9 +2747,9 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     const isUltraOrExtreme = q === 'ultra' || isExtreme;
     const d = q === 'low' ? 260 : (q === 'medium' ? 340 : (isExtreme ? 470 : (q === 'ultra' ? 430 : 390)));
     maxDistSq = d * d;
-    const iDist = q === 'low' ? 44 : (q === 'medium' ? 58 : (isExtreme ? 82 : (q === 'ultra' ? 76 : 68)));
+    const iDist = q === 'low' ? 38 : (q === 'medium' ? 44 : (isExtreme ? 50 : (q === 'ultra' ? 48 : 46)));
     intDistSq = iDist * iDist;
-    const nDist = q === 'low' ? 52 : (q === 'medium' ? 68 : (isExtreme ? 98 : (q === 'ultra' ? 92 : 82)));
+    const nDist = q === 'low' ? 48 : (q === 'medium' ? 60 : (isExtreme ? 76 : (q === 'ultra' ? 72 : 66)));
     npcDistSq = nDist * nDist;
     const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
     const targetAniso = isLow ? 2 : (isUltraOrExtreme ? maxAniso : Math.min(8, maxAniso));
@@ -3039,13 +3066,16 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
         for (let i = 0; i < driftingPetals.length; i++) {
           const p = driftingPetals[i];
           const cyc = (time * p.speed + p.phase) % 6.5;
-          p.mesh.position.set(
+          _petalDummy.position.set(
             p.bx + Math.sin(time * 1.1 + p.phase) * 0.9,
             Math.max(0.16, p.by - cyc * 1.1),
             p.bz + Math.cos(time * 0.9 + p.phase) * 0.9,
           );
-          p.mesh.rotation.set(time * 1.8 + p.phase, time * 1.3, p.phase);
+          _petalDummy.rotation.set(time * 1.8 + p.phase, time * 1.3, p.phase);
+          _petalDummy.updateMatrix();
+          petalInst.setMatrixAt(p.idx, _petalDummy.matrix);
         }
+        petalInst.instanceMatrix.needsUpdate = true;
       }
       for (let b = 0; b < skyBirds.length; b++) {
         const bd = skyBirds[b];

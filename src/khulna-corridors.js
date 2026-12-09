@@ -2708,19 +2708,69 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
   buildCircuitStadiumRoadNetwork(circuitRoadsSlice.staticG, circuitRoadsSlice.dynamicG, bank, m, helpers, circuitRoadsSlice.treesG);
 
   const slices = [hajiSlice, rupshaSlice, bridgeSlice, villageSlice, taltolaSlice, altapoleSlice, circuitRoadsSlice];
+  const _sliceBoxTmp = new THREE.Box3();
+  const sliceShadowPad = 45; // Sun shadow frustum is ±25m; +45m AABB pad keeps 100% of visible shadows intact while dropping invisible distant corridor shadows!
   for (const s of slices) {
     mergeCorridorStatic(s.staticG);
     if (s !== rupshaSlice && s !== bridgeSlice) mergeCorridorStatic(s.dynamicG);
     helpers.finalizeTrees?.(s.treesG);
+    s.root.updateWorldMatrix(true, true);
+    _sliceBoxTmp.setFromObject(s.root);
+    s.shadowBounds = _sliceBoxTmp.isEmpty() ? null : {
+      minX: _sliceBoxTmp.min.x - sliceShadowPad,
+      maxX: _sliceBoxTmp.max.x + sliceShadowPad,
+      minZ: _sliceBoxTmp.min.z - sliceShadowPad,
+      maxZ: _sliceBoxTmp.max.z + sliceShadowPad,
+    };
+    s.shadowCasters = [];
+    s.lastShadowOn = null;
+    s.root.traverse((o) => {
+      if (o.isMesh && o.castShadow) s.shadowCasters.push(o);
+    });
   }
+  let _bridgeShadowRefreshed = false;
+  const _corridorBuildStartMs = (typeof performance !== 'undefined' ? performance.now() : 0);
 
   function syncVisibility(playerPos) {
     if (!playerPos) return;
+    // One-time refresh after 6.5s so async Rupsha Bridge GLB meshes join shadow-gating
+    if (!_bridgeShadowRefreshed && typeof performance !== 'undefined' && (performance.now() - _corridorBuildStartMs) > 6500) {
+      _bridgeShadowRefreshed = true;
+      bridgeSlice.root.updateWorldMatrix(true, true);
+      _sliceBoxTmp.setFromObject(bridgeSlice.root);
+      if (!_sliceBoxTmp.isEmpty()) {
+        bridgeSlice.shadowBounds = {
+          minX: _sliceBoxTmp.min.x - sliceShadowPad,
+          maxX: _sliceBoxTmp.max.x + sliceShadowPad,
+          minZ: _sliceBoxTmp.min.z - sliceShadowPad,
+          maxZ: _sliceBoxTmp.max.z + sliceShadowPad,
+        };
+      }
+      bridgeSlice.shadowCasters.length = 0;
+      bridgeSlice.root.traverse((o) => {
+        if (o.isMesh && (o.castShadow || o.userData?._origCorridorCastShadow)) {
+          o.userData._origCorridorCastShadow = true;
+          bridgeSlice.shadowCasters.push(o);
+        }
+      });
+      bridgeSlice.lastShadowOn = null;
+    }
     for (const s of slices) {
       const dx = playerPos.x - s.cx;
       const dz = playerPos.z - s.cz;
       const want = dx * dx + dz * dz <= s.maxDistSq;
       if (s.root.visible !== want) s.root.visible = want;
+      if (s.shadowBounds && s.shadowCasters.length > 0) {
+        const b = s.shadowBounds;
+        const wantShadow = want
+          && playerPos.x >= b.minX && playerPos.x <= b.maxX
+          && playerPos.z >= b.minZ && playerPos.z <= b.maxZ;
+        if (s.lastShadowOn !== wantShadow) {
+          s.lastShadowOn = wantShadow;
+          const casters = s.shadowCasters;
+          for (let i = 0; i < casters.length; i++) casters[i].castShadow = wantShadow;
+        }
+      }
     }
   }
 

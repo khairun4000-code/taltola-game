@@ -4064,13 +4064,12 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         }
         const roadFloorY = root.position.y + 0.0025;
         if (Number.isFinite(minSoleY) && minSoleY < roadFloorY) {
-          const neededLift = THREE.MathUtils.clamp(roadFloorY - minSoleY, 0, 0.048);
-          // Instant upward protection (never sinks a single frame), smooth downward release (zero bobbing/jitter!)
-          soleLiftOffset = neededLift >= soleLiftOffset
-            ? neededLift
-            : THREE.MathUtils.lerp(soleLiftOffset, neededLift, Math.min(1, dt * 16.0));
+          const neededLift = THREE.MathUtils.clamp(roadFloorY - minSoleY, 0, 0.022);
+          // Smooth damped upward & downward vertical tracking (eliminates step-to-step torso/back vertical bounce while keeping soles flush on asphalt!)
+          const liftRate = neededLift >= soleLiftOffset ? 11.0 : 8.5;
+          soleLiftOffset = THREE.MathUtils.lerp(soleLiftOffset, neededLift, Math.min(1, dt * liftRate));
         } else {
-          soleLiftOffset = THREE.MathUtils.lerp(soleLiftOffset, 0, Math.min(1, dt * 14.0));
+          soleLiftOffset = THREE.MathUtils.lerp(soleLiftOffset, 0, Math.min(1, dt * 8.5));
           if (soleLiftOffset < 0.0005) soleLiftOffset = 0;
         }
         modelHolder.position.y = baseHolderY + soleLiftOffset;

@@ -1582,24 +1582,43 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   // Keep only the top high-detail Khulna showcase landmarks (Alia Madrasah & Model Mosque, Circuit House, Judge Court, Stadium, Boro Maath, Shaheed Hadis Park, Royal More, PTI More)
   const circuitHadisSlice = makeSlice('KhulnaLandmark_CircuitHadis', -100, -700, 480);
 
+  const districtShadowGates = [];
+  const registerLandmarkShadowGate = (buildFn, x0, x1, z0, z1) => {
+    const startIdx = group.children.length;
+    const res = buildFn();
+    const addedRoots = group.children.slice(startIdx);
+    if (addedRoots.length) {
+      districtShadowGates.push({
+        roots: addedRoots,
+        x0: x0 - 42,
+        x1: x1 + 42,
+        z0: z0 - 42,
+        z1: z1 + 42,
+        meshes: null,
+        lastActive: null,
+      });
+    }
+    return res;
+  };
+
   buildCircuitHouseAndStadium(circuitHadisSlice.staticG, circuitHadisSlice.dynamicG, lm, m);
-  const circuitHouse = buildKhulnaCircuitHouse(group, m, renderer, botanicalFoliage);
-  const circuitHouseMaidan = buildKhulnaCircuitHouseMaidan(group, m, renderer);
-  const judgeCourt = buildKhulnaJudgeCourt(group, m, renderer);
+  const circuitHouse = registerLandmarkShadowGate(() => buildKhulnaCircuitHouse(group, m, renderer, botanicalFoliage), 80, 148, -720, -640);
+  const circuitHouseMaidan = registerLandmarkShadowGate(() => buildKhulnaCircuitHouseMaidan(group, m, renderer), -98, 142, -738, -508);
+  const judgeCourt = registerLandmarkShadowGate(() => buildKhulnaJudgeCourt(group, m, renderer), 142, 210, -732, -618);
   const zillaSchool = buildKhulnaZillaSchool(group, m, renderer, botanicalFoliage);
   const policeLines = buildKhulnaPoliceLines(group, m, renderer, botanicalFoliage, waterHub);
-  const ispahaniHouse = buildKhulnaIspahaniHouse(group, m, renderer, botanicalFoliage);
+  const ispahaniHouse = registerLandmarkShadowGate(() => buildKhulnaIspahaniHouse(group, m, renderer, botanicalFoliage), 155, 232, -535, -455);
   const mohilaAliaMadrasah = buildKhulnaMohilaAliaMadrasah(group, m, renderer, botanicalFoliage);
-  const aliaMadrasah = buildAliaMadrasahDistrict(group, m, waterHub, botanicalFoliage);
-  const royalMore = buildRoyalMoreDistrict(group, m, botanicalFoliage, waterHub, renderer);
-  const ptiMore = buildPtiMoreDistrict(group, m);
-  const satrastaMore = buildSatrastaMoreDistrict(group, m, botanicalFoliage, renderer);
-  const kjaCorridor = buildKjaCorridorDistrict(group, m, botanicalFoliage);
-  const hajiKaborkhana = buildHajiKaborkhanaCorridor(group, m);
-  const commerceDistrict = buildCommerceCollegeDistrict(group, m, renderer);
-  const newMarketHubs = buildKhulnaNewMarketAndHubs(group, renderer);
-  const khulnaUniversity = buildKhulnaUniversityDistrict(group, m, botanicalFoliage, waterHub, renderer);
-  const gollamariBazar = buildGollamariBazarDistrict(group);
+  const aliaMadrasah = registerLandmarkShadowGate(() => buildAliaMadrasahDistrict(group, m, waterHub, botanicalFoliage), 128, 265, 48, 248);
+  const royalMore = registerLandmarkShadowGate(() => buildRoyalMoreDistrict(group, m, botanicalFoliage, waterHub, renderer), -820, -610, -395, -188);
+  const ptiMore = registerLandmarkShadowGate(() => buildPtiMoreDistrict(group, m), -395, -238, -245, 25);
+  const satrastaMore = registerLandmarkShadowGate(() => buildSatrastaMoreDistrict(group, m, botanicalFoliage, renderer), -1160, -915, -398, -185);
+  const kjaCorridor = registerLandmarkShadowGate(() => buildKjaCorridorDistrict(group, m, botanicalFoliage), -135, 200, -25, 265);
+  const hajiKaborkhana = registerLandmarkShadowGate(() => buildHajiKaborkhanaCorridor(group, m), -25, 185, -365, -265);
+  const commerceDistrict = registerLandmarkShadowGate(() => buildCommerceCollegeDistrict(group, m, renderer), -252, 38, -538, -280);
+  const newMarketHubs = registerLandmarkShadowGate(() => buildKhulnaNewMarketAndHubs(group, renderer), -950, 350, -1450, -650);
+  const khulnaUniversity = registerLandmarkShadowGate(() => buildKhulnaUniversityDistrict(group, m, botanicalFoliage, waterHub, renderer), -1640, -1100, -700, 140);
+  const gollamariBazar = registerLandmarkShadowGate(() => buildGollamariBazarDistrict(group), -1315, -1045, -395, -145);
 
   for (const s of slices) {
     mergeStaticMeshes(s.staticG);
@@ -1642,6 +1661,49 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     newMarketHubs.syncVisibility(playerPos);
     khulnaUniversity.syncVisibility(playerPos);
     gollamariBazar.syncVisibility(playerPos);
+
+    // City-wide 0%-visual-loss Shadow-Caster AABB Gating: sun shadow frustum is +-25m around player, so disable
+    // shadow-pass submission on distant visible districts (> 42m outside their footprint) while keeping their full skyline crisp!
+    const px = playerPos.x;
+    const pz = playerPos.z;
+    const nowG = performance.now();
+    for (let i = 0; i < districtShadowGates.length; i++) {
+      const g = districtShadowGates[i];
+      const anyVisible = g.roots.some((r) => r.visible);
+      if (!anyVisible) continue;
+      const inShadowBox = px >= g.x0 && px <= g.x1 && pz >= g.z0 && pz <= g.z1;
+      // Refresh cached shadow mesh list once after 6s so async GLB landmarks (Castle Salam, Hotel Royal, Pioneer NPCs) are also cleanly gated!
+      if (g.meshes && !g.refreshedOnce && (nowG - g.cachedAt) > 6500) {
+        g.refreshedOnce = true;
+        const list = [];
+        for (let r = 0; r < g.roots.length; r++) {
+          g.roots[r].traverse((o) => {
+            if (!o.isMesh) return;
+            if (o.userData._origGateCS === undefined) o.userData._origGateCS = o.castShadow;
+            if (o.userData._origGateCS) list.push(o);
+          });
+        }
+        g.meshes = list;
+        g.lastActive = null;
+      }
+      if (g.lastActive === inShadowBox) continue;
+      g.lastActive = inShadowBox;
+      if (!g.meshes) {
+        const list = [];
+        for (let r = 0; r < g.roots.length; r++) {
+          g.roots[r].traverse((o) => {
+            if (!o.isMesh) return;
+            if (o.userData._origGateCS === undefined) o.userData._origGateCS = o.castShadow;
+            if (o.userData._origGateCS) list.push(o);
+          });
+        }
+        g.meshes = list;
+        g.cachedAt = nowG;
+      }
+      for (let mIdx = 0; mIdx < g.meshes.length; mIdx++) {
+        g.meshes[mIdx].castShadow = inShadowBox;
+      }
+    }
   }
 
   function setQualityMode(q = 'medium', softwareFast = false) {
@@ -1688,7 +1750,14 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     newMarketHubs,
     khulnaUniversity,
     gollamariBazar,
-    setQualityMode,
+    setQualityMode(q = 'medium', softwareFast = false) {
+      // Clear cached shadow mesh lists so any newly loaded async GLB meshes are re-evaluated cleanly
+      for (let i = 0; i < districtShadowGates.length; i++) {
+        districtShadowGates[i].meshes = null;
+        districtShadowGates[i].lastActive = null;
+      }
+      setQualityMode(q, softwareFast);
+    },
     setEnvironmentMap,
     syncVisibility,
     getGroundHeight(pos, isGrounded = true, velY = 0) {
@@ -1802,16 +1871,16 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       policeLines.update(time, playerPos, skipSyncVisibility);
       ispahaniHouse.update(time, playerPos, skipSyncVisibility);
       mohilaAliaMadrasah.update(time, playerPos, skipSyncVisibility);
-      aliaMadrasah.update(time, playerPos);
-      royalMore.update(time, playerPos);
-      ptiMore.update(time, playerPos);
-      satrastaMore.update(time, playerPos);
-      kjaCorridor.update(time, playerPos);
-      hajiKaborkhana.update(time, playerPos);
-      commerceDistrict.update(time, playerPos);
-      newMarketHubs.update(time, playerPos);
-      khulnaUniversity.update(time, playerPos);
-      gollamariBazar.update(time, playerPos);
+      aliaMadrasah.update(time, playerPos, skipSyncVisibility);
+      royalMore.update(time, playerPos, skipSyncVisibility);
+      ptiMore.update(time, playerPos, skipSyncVisibility);
+      satrastaMore.update(time, playerPos, skipSyncVisibility);
+      kjaCorridor.update(time, playerPos, skipSyncVisibility);
+      hajiKaborkhana.update(time, playerPos, skipSyncVisibility);
+      commerceDistrict.update(time, playerPos, skipSyncVisibility);
+      newMarketHubs.update(time, playerPos, skipSyncVisibility);
+      khulnaUniversity.update(time, playerPos, skipSyncVisibility);
+      gollamariBazar.update(time, playerPos, skipSyncVisibility);
     },
     setVisible(visible) {
       group.visible = visible;

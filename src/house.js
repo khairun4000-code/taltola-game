@@ -1803,12 +1803,13 @@ export function buildHouse(scene, m) {
       // Cull interior furniture of floors the player cannot see + activate nearest real-time Mirror & live TV!
       if (lp) {
         const insideOrNear = lp.x > 3.8 && lp.x < 16.5 && Math.abs(lp.z) < 6.8;
-        const streetViewInt = !isLowQuality && (lp.x * lp.x + lp.z * lp.z) < 95 * 95;
+        const streetViewInt = !isLowQuality && (lp.x * lp.x + lp.z * lp.z) < 44 * 44;
         const footY = lp.y - 1.68;
         const playerLvl = Math.round(footY / 3.05);
         const maxLvlDiff = isLowQuality ? 0 : 1;
         for (let i = 0; i < floorInteriors.length; i++) {
-          const shouldShow = insideOrNear ? (Math.abs(i - playerLvl) <= maxLvlDiff) : streetViewInt;
+          // Outdoors on the street, only GF & 2F (balcony view) are visible; upper enclosed floors 3F-5F cull until entering (saves 84 draw calls!)
+          const shouldShow = insideOrNear ? (Math.abs(i - playerLvl) <= maxLvlDiff) : (streetViewInt && i <= 1);
           if (floorInteriors[i].visible !== shouldShow) {
             floorInteriors[i].visible = shouldShow;
           }

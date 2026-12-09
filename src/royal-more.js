@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, cylinder, rodBetween, mergeStaticMeshes, getSharedArchPointLights } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials, getSharedArchPointLights } from './scene-utils.js';
 import {
   attachDerivedPBRMaps,
   applyAsphaltMicroDetailShader,
@@ -2828,11 +2828,11 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys, tripoFol
       if (tripoFoliage) {
         const hBase = 0.62 + r() * 0.18;
         tripoFoliage.add('./assets/kda_median_green_hedge.glb', px, 0.18, pz, hBase, r() * Math.PI * 2, {
-          scaleXZ: 1.12, swayAmp: 0.016, castShadow: false, maxDist: 145,
+          scaleXZ: 1.12, swayAmp: 0.016, castShadow: false, maxDist: 86,
         });
         if ((k % 3) === 1) {
           tripoFoliage.add('./assets/kda_median_ixora_bush.glb', px + (r() - 0.5) * 0.12, 0.24, pz + (r() - 0.5) * 0.12, 0.68 + r() * 0.16, r() * Math.PI * 2, {
-            scaleXZ: 0.94, swayAmp: 0.020, castShadow: false, maxDist: 120,
+            scaleXZ: 0.94, swayAmp: 0.020, castShadow: false, maxDist: 76,
           });
         }
       }
@@ -2844,7 +2844,7 @@ function buildRoyalMoreRoadsAndFootpaths(staticG, dynamicG, bank, phys, tripoFol
         for (const sgn of [-1, 1]) {
           const gLat = sgn * Math.max(0.18, width * 0.5 - 0.52);
           tripoFoliage.add('./assets/durba_grass_3d.glb', x0 + dx * t + nx * gLat, 0.21, z0 + dz * t + nz * gLat, 0.22 + r() * 0.10, r() * Math.PI * 2, {
-            scaleXZ: 0.85, swayAmp: 0.015, castShadow: false, maxDist: 85,
+            scaleXZ: 0.85, swayAmp: 0.015, castShadow: false, maxDist: 56,
           });
         }
       }
@@ -6239,6 +6239,12 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
   buildKmpTrafficBox(staticG, dynamicG, bank, phys, -701.2, -301.8);
 
   // Zero cluttered overhead tangled wires & zero fake placeholder vehicles in Royal More!
+
+  // Deduplicate identical static materials FIRST before batching staticG & dynamicG (cuts hundreds of redundant draw calls!)
+  const royalSkipMats = new Set();
+  for (const item of bank.emissiveList) if (item?.mat) royalSkipMats.add(item.mat);
+  try { dedupeStaticMaterials(staticG, royalSkipMats); } catch {}
+  try { dedupeStaticMaterials(dynamicG, royalSkipMats); } catch {}
 
   // Batch all static meshes by material for locked 60+ FPS even in Ultra mode!
   staticG.updateWorldMatrix(true, true);
