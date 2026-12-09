@@ -6971,7 +6971,7 @@ export function createDrivableCar(scene, manager, config) {
                 out.userData.clearcoatCap = 0.28;
                 glossyMaterials.push(out);
               } else if (mName === 'BodyBlack' || mName === 'BodyBlack.001') {
-                // Deep jet-black piano-gloss obsidian trim
+                // Deep jet-black piano-gloss obsidian trim (DoubleSide matches GLB so indicator housings NEVER cull transparent!)
                 out = new THREE.MeshPhysicalMaterial({
                   name: mName,
                   color: new THREE.Color('#0b0d12'),
@@ -6980,6 +6980,7 @@ export function createDrivableCar(scene, manager, config) {
                   clearcoat: 0.92,
                   clearcoatRoughness: 0.04,
                   envMapIntensity: 1.15,
+                  side: THREE.DoubleSide,
                 });
                 out.userData.envMapScale = 0.72;
                 out.userData.clearcoatCap = 0.92;
@@ -7107,7 +7108,7 @@ export function createDrivableCar(scene, manager, config) {
                   envMapIntensity: 0.55,
                 });
               } else {
-                // Deep satin-black OEM ABS rear mudguard & under-tail trim
+                // Deep satin-black OEM ABS rear mudguard & under-tail trim (DoubleSide prevents thin-shell see-through!)
                 out = new THREE.MeshPhysicalMaterial({
                   name: mName,
                   color: new THREE.Color('#0f1218'),
@@ -7116,6 +7117,7 @@ export function createDrivableCar(scene, manager, config) {
                   clearcoat: 0.28,
                   clearcoatRoughness: 0.20,
                   envMapIntensity: 0.92,
+                  side: THREE.DoubleSide,
                 });
                 out.userData.envMapScale = 0.48;
                 out.userData.clearcoatCap = 0.28;
@@ -9662,7 +9664,7 @@ export function createDrivableCar(scene, manager, config) {
                 customPartsMap.exhaustMuff.push(splitEx[0]);
               }
             }
-            // Recessed 3D mirror-chrome reflector dishes strictly IN FRONT of housing mouth & BEHIND the 3D amber bulb (zero flat sticker cards!)
+            // Recessed 3D mirror-chrome reflector dishes strictly facing OUTWARD through lens (FrontSide only; solid black BodyBlack shell behind!)
             if (pIndBulbMeshes.length) {
               const pChromeDishMat = new THREE.MeshPhysicalMaterial({
                 name: 'Pulsar_Indicator_ChromeDish',
@@ -9674,7 +9676,7 @@ export function createDrivableCar(scene, manager, config) {
                 clearcoat: 1.0,
                 clearcoatRoughness: 0.03,
                 envMapIntensity: 1.65,
-                side: THREE.DoubleSide,
+                side: THREE.FrontSide,
               });
               pChromeDishMat.userData.envMapScale = 1.15;
               registerBikeTintMat(bikeIndicatorGlossMats, pChromeDishMat);
@@ -9769,7 +9771,7 @@ export function createDrivableCar(scene, manager, config) {
                 customPartsMap.exhaustMuff.push(splitEx[0]);
               }
             }
-            // Recessed 3D mirror-chrome reflector dishes strictly IN FRONT of housing mouth & BEHIND the 3D amber bulb (zero flat sticker cards!)
+            // Recessed 3D mirror-chrome reflector dishes strictly facing OUTWARD through lens (FrontSide only; solid black BodyBlack shell behind!)
             if (pIndBulbMeshes.length) {
               const pChromeDishMat = new THREE.MeshPhysicalMaterial({
                 name: 'Pulsar_Indicator_ChromeDish',
@@ -9781,7 +9783,7 @@ export function createDrivableCar(scene, manager, config) {
                 clearcoat: 1.0,
                 clearcoatRoughness: 0.03,
                 envMapIntensity: 1.65,
-                side: THREE.DoubleSide,
+                side: THREE.FrontSide,
               });
               pChromeDishMat.userData.envMapScale = 1.15;
               registerBikeTintMat(bikeIndicatorGlossMats, pChromeDishMat);
