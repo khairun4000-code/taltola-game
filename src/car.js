@@ -6895,6 +6895,29 @@ export function createDrivableCar(scene, manager, config) {
           if (!child.geometry.attributes.normal) {
             child.geometry.computeVertexNormals();
           }
+          // Strip corrupt NaN/zero GLB vertex tangents (e.g., Pulsar 150 SEAT has 6,946/7,410 NaN tangents
+          // which turn PBR normalMap lighting pure #000000 pitch-black with sharp gray polygon cutouts!)
+          const tanAttr = child.geometry?.attributes?.tangent;
+          if (tanAttr && tanAttr.count > 0) {
+            let hasBadTangent = false;
+            const step = Math.max(1, Math.floor(tanAttr.count / 96));
+            for (let ti = 0; ti < tanAttr.count; ti += step) {
+              const tx = tanAttr.getX(ti);
+              const ty = tanAttr.getY(ti);
+              const tz = tanAttr.getZ(ti);
+              const tw = typeof tanAttr.getW === 'function' ? tanAttr.getW(ti) : 1;
+              if (
+                !Number.isFinite(tx) || !Number.isFinite(ty) || !Number.isFinite(tz) || !Number.isFinite(tw)
+                || (tx * tx + ty * ty + tz * tz) < 0.01
+              ) {
+                hasBadTangent = true;
+                break;
+              }
+            }
+            if (hasBadTangent) {
+              child.geometry.deleteAttribute('tangent');
+            }
+          }
           child.material = isArray ? outMats : outMats[0];
 
           const finalMatName = (Array.isArray(child.material) ? child.material[0].name : child.material.name) || '';
@@ -7030,6 +7053,29 @@ export function createDrivableCar(scene, manager, config) {
           if (!child.isMesh || !child.material) return;
           if (!child.geometry.attributes.normal) {
             child.geometry.computeVertexNormals();
+          }
+          // Strip corrupt NaN/zero GLB vertex tangents (e.g., Pulsar 150 SEAT has 6,946/7,410 NaN tangents
+          // which turn PBR normalMap lighting pure #000000 pitch-black with sharp gray polygon cutouts!)
+          const tanAttr = child.geometry?.attributes?.tangent;
+          if (tanAttr && tanAttr.count > 0) {
+            let hasBadTangent = false;
+            const step = Math.max(1, Math.floor(tanAttr.count / 96));
+            for (let ti = 0; ti < tanAttr.count; ti += step) {
+              const tx = tanAttr.getX(ti);
+              const ty = tanAttr.getY(ti);
+              const tz = tanAttr.getZ(ti);
+              const tw = typeof tanAttr.getW === 'function' ? tanAttr.getW(ti) : 1;
+              if (
+                !Number.isFinite(tx) || !Number.isFinite(ty) || !Number.isFinite(tz) || !Number.isFinite(tw)
+                || (tx * tx + ty * ty + tz * tz) < 0.01
+              ) {
+                hasBadTangent = true;
+                break;
+              }
+            }
+            if (hasBadTangent) {
+              child.geometry.deleteAttribute('tangent');
+            }
           }
 
           const isArray = Array.isArray(child.material);
@@ -7383,13 +7429,16 @@ export function createDrivableCar(scene, manager, config) {
                 });
                 glossyMaterials.push(out);
               } else if (mName === 'SEAT') {
+                // Realistic sculpted charcoal-black Pulsar 150 leather seat (DoubleSide matches GLB so zero back-face holes!)
                 out = new THREE.MeshStandardMaterial({
                   name: mName,
-                  color: new THREE.Color('#15181e'),
+                  color: new THREE.Color('#22262e'),
                   normalMap: mat.normalMap || null,
-                  roughness: 0.68,
-                  metalness: 0.04,
-                  envMapIntensity: 0.55,
+                  normalScale: new THREE.Vector2(0.65, 0.65),
+                  roughness: 0.62,
+                  metalness: 0.05,
+                  envMapIntensity: 0.80,
+                  side: THREE.DoubleSide,
                 });
               } else {
                 // Deep satin-black OEM ABS rear mudguard & under-tail trim (DoubleSide prevents thin-shell see-through!)
@@ -9627,6 +9676,32 @@ export function createDrivableCar(scene, manager, config) {
       if (bikeFrontAssembly) {
         bikeFrontAssembly.traverse((o) => {
           if (o.isMesh) dynamicNodes.add(o);
+        });
+      }
+      if (bikeFrontForkSliderGroup) {
+        bikeFrontForkSliderGroup.traverse((o) => {
+          if (o.isMesh) dynamicNodes.add(o);
+        });
+      }
+      if (bikeRearSwingarmPivot) {
+        bikeRearSwingarmPivot.traverse((o) => {
+          if (o.isMesh) dynamicNodes.add(o);
+        });
+      }
+      if (bikeRearShockLinkages.length) {
+        for (const lk of bikeRearShockLinkages) {
+          lk.upperPivot?.traverse((o) => { if (o.isMesh) dynamicNodes.add(o); });
+          lk.lowerPivot?.traverse((o) => { if (o.isMesh) dynamicNodes.add(o); });
+        }
+      }
+      if (bikeFrontForkDeformers.length || bikeRearSwingDeformers.length) {
+        const deformAttrSet = new Set();
+        for (const d of bikeFrontForkDeformers) if (d?.posAttr) deformAttrSet.add(d.posAttr);
+        for (const d of bikeRearSwingDeformers) if (d?.posAttr) deformAttrSet.add(d.posAttr);
+        orientedWrapper.traverse((o) => {
+          if (o.isMesh && o.geometry?.attributes?.position && deformAttrSet.has(o.geometry.attributes.position)) {
+            dynamicNodes.add(o);
+          }
         });
       }
       if (bikeNativeKickstandNode) {
