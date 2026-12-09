@@ -6479,16 +6479,41 @@ export function createDrivableCar(scene, manager, config) {
               }
             }
             if (config.nativeBikeLights && child.name === 'Object_865' && tailSet.has(mName)) {
+              const prCanvas = document.createElement('canvas');
+              prCanvas.width = 64;
+              prCanvas.height = 64;
+              const prCtx = prCanvas.getContext('2d');
+              prCtx.fillStyle = '#9f0d19';
+              prCtx.fillRect(0, 0, 64, 64);
+              for (let py = 0; py < 64; py += 8) {
+                for (let px = 0; px < 64; px += 8) {
+                  prCtx.fillStyle = ((px + py) / 8) % 2 === 0 ? '#ef233c' : '#b80f1e';
+                  prCtx.beginPath();
+                  prCtx.moveTo(px + 4, py);
+                  prCtx.lineTo(px + 8, py + 4);
+                  prCtx.lineTo(px + 4, py + 8);
+                  prCtx.lineTo(px, py + 4);
+                  prCtx.closePath();
+                  prCtx.fill();
+                  prCtx.fillStyle = 'rgba(255, 190, 195, 0.38)';
+                  prCtx.fillRect(px + 3, py + 2, 2, 2);
+                }
+              }
+              const prTex = new THREE.CanvasTexture(prCanvas);
+              prTex.colorSpace = THREE.SRGBColorSpace;
+              prTex.wrapS = prTex.wrapT = THREE.RepeatWrapping;
+              prTex.repeat.set(3, 2);
               const reflMat = new THREE.MeshPhysicalMaterial({
                 name: 'RearPassiveReflector',
-                color: new THREE.Color('#c81422'),
-                emissive: new THREE.Color('#4d050a'),
-                emissiveIntensity: 0.14,
-                roughness: 0.12,
-                metalness: 0.32,
+                color: new THREE.Color('#e01626'),
+                map: prTex,
+                emissive: new THREE.Color('#6e060e'),
+                emissiveIntensity: 0.24,
+                roughness: 0.08,
+                metalness: 0.28,
                 clearcoat: 1.0,
-                clearcoatRoughness: 0.04,
-                envMapIntensity: 1.6,
+                clearcoatRoughness: 0.03,
+                envMapIntensity: 1.65,
               });
               glossyMaterials.push(reflMat);
               return reflMat;
@@ -6575,48 +6600,177 @@ export function createDrivableCar(scene, manager, config) {
               }
               paintMaterials.push(out);
               glossyMaterials.push(out);
-            } else if (baseCfgId === 'pulsar_150' && (mName === 'Plastic' || mName === 'Plastic.001' || mName === 'BodyBlack' || mName === 'SEAT')) {
+            } else if (baseCfgId === 'pulsar_150' && (
+              mName === 'Plastic' || mName === 'Plastic.001' || mName === 'BodyBlack' || mName === 'BodyBlack.001'
+              || mName === 'SEAT' || mName === 'Iron' || mName === 'Exhaust'
+              || mName === 'Suspension_ring.001' || mName === 'Suspension_ring.002'
+              || mName === 'Suspension_Spring' || mName === 'RearSuspension'
+              || mName === 'SuspensionMetal' || mName === 'SuspensionReflector'
+              || mName === 'Disk' || mName === 'Disk.001' || mName === 'Disk_Blue'
+              || mName === 'Chain01' || mName === 'Chain02'
+              || mName === 'SwitchRed' || mName === 'ReddishScrew'
+            )) {
               if (mName === 'Plastic.001') {
                 out = new THREE.MeshPhysicalMaterial({
                   name: mName,
-                  color: new THREE.Color('#7f8896'),
-                  metalness: 0.28,
-                  roughness: 0.40,
-                  clearcoat: 0.22,
+                  color: new THREE.Color('#8690a0'),
+                  metalness: 0.34,
+                  roughness: 0.36,
+                  clearcoat: 0.28,
+                  envMapIntensity: 0.78,
+                });
+                out.userData.envMapScale = 0.42;
+                out.userData.clearcoatCap = 0.28;
+                glossyMaterials.push(out);
+              } else if (mName === 'BodyBlack' || mName === 'BodyBlack.001') {
+                out = new THREE.MeshPhysicalMaterial({
+                  name: mName,
+                  color: new THREE.Color('#141820'),
+                  metalness: 0.12,
+                  roughness: 0.34,
+                  clearcoat: 0.34,
+                  clearcoatRoughness: 0.14,
                   envMapIntensity: 0.68,
                 });
                 out.userData.envMapScale = 0.36;
-                out.userData.clearcoatCap = 0.24;
+                out.userData.clearcoatCap = 0.34;
                 glossyMaterials.push(out);
-              } else if (mName === 'BodyBlack') {
+              } else if (mName === 'Iron') {
+                // Powder-coated metallic gunmetal grab rails, chassis brackets & engine hardware
                 out = new THREE.MeshPhysicalMaterial({
                   name: mName,
-                  color: new THREE.Color('#12151a'),
-                  metalness: 0.08,
-                  roughness: 0.42,
-                  clearcoat: 0.20,
-                  envMapIntensity: 0.52,
+                  color: new THREE.Color('#1f242e'),
+                  metalness: 0.64,
+                  roughness: 0.26,
+                  clearcoat: 0.55,
+                  clearcoatRoughness: 0.12,
+                  envMapIntensity: 1.05,
                 });
-                out.userData.envMapScale = 0.28;
-                out.userData.clearcoatCap = 0.22;
+                out.userData.envMapScale = 0.62;
+                out.userData.clearcoatCap = 0.55;
+                glossyMaterials.push(out);
+              } else if (mName === 'Exhaust') {
+                // Heat-resistant ceramic satin-black exhaust canister
+                out = new THREE.MeshPhysicalMaterial({
+                  name: mName,
+                  color: new THREE.Color('#161920'),
+                  metalness: 0.44,
+                  roughness: 0.34,
+                  clearcoat: 0.25,
+                  clearcoatRoughness: 0.22,
+                  envMapIntensity: 0.85,
+                });
+                out.userData.envMapScale = 0.48;
+                out.userData.clearcoatCap = 0.25;
+                glossyMaterials.push(out);
+              } else if (mName === 'Suspension_ring.001' || mName === 'Suspension_ring.002') {
+                // Endurance Nitrox championship anodized gold shock canisters & collars
+                out = new THREE.MeshPhysicalMaterial({
+                  name: mName,
+                  color: new THREE.Color('#d4a234'),
+                  metalness: 0.90,
+                  roughness: 0.18,
+                  clearcoat: 0.60,
+                  clearcoatRoughness: 0.08,
+                  envMapIntensity: 1.40,
+                });
+                out.userData.envMapScale = 0.95;
+                out.userData.clearcoatCap = 0.60;
+                glossyMaterials.push(out);
+              } else if (mName === 'Suspension_Spring' || mName === 'RearSuspension') {
+                // Glossy powder-coated progressive coil springs
+                out = new THREE.MeshPhysicalMaterial({
+                  name: mName,
+                  color: new THREE.Color('#1c2028'),
+                  metalness: 0.56,
+                  roughness: 0.20,
+                  clearcoat: 0.85,
+                  clearcoatRoughness: 0.08,
+                  envMapIntensity: 1.15,
+                });
+                out.userData.envMapScale = 0.72;
+                out.userData.clearcoatCap = 0.85;
+                glossyMaterials.push(out);
+              } else if (mName === 'SuspensionMetal' || mName === 'SuspensionReflector') {
+                out = new THREE.MeshPhysicalMaterial({
+                  name: mName,
+                  color: new THREE.Color('#d0dae6'),
+                  metalness: 0.92,
+                  roughness: 0.16,
+                  clearcoat: 0.45,
+                  envMapIntensity: 1.35,
+                });
+                out.userData.envMapScale = 0.92;
+                out.userData.clearcoatCap = 0.45;
+                glossyMaterials.push(out);
+              } else if (mName === 'Disk' || mName === 'Disk.001') {
+                // Machined stainless-steel vented brake rotors
+                out = new THREE.MeshPhysicalMaterial({
+                  name: mName,
+                  color: new THREE.Color('#d6dfe9'),
+                  metalness: 0.94,
+                  roughness: 0.22,
+                  clearcoat: 0.35,
+                  envMapIntensity: 1.45,
+                });
+                out.userData.envMapScale = 0.96;
+                out.userData.clearcoatCap = 0.35;
+                glossyMaterials.push(out);
+              } else if (mName === 'Disk_Blue') {
+                // Anodized titanium-blue rotor carrier & brake hardware
+                out = new THREE.MeshPhysicalMaterial({
+                  name: mName,
+                  color: new THREE.Color('#1e3a5f'),
+                  metalness: 0.78,
+                  roughness: 0.24,
+                  clearcoat: 0.65,
+                  envMapIntensity: 1.25,
+                });
+                out.userData.envMapScale = 0.78;
+                out.userData.clearcoatCap = 0.65;
+                glossyMaterials.push(out);
+              } else if (mName === 'Chain01' || mName === 'Chain02') {
+                out = new THREE.MeshStandardMaterial({
+                  name: mName,
+                  color: new THREE.Color('#363c46'),
+                  metalness: 0.88,
+                  roughness: 0.28,
+                  envMapIntensity: 1.15,
+                });
+                glossyMaterials.push(out);
+              } else if (mName === 'SwitchRed' || mName === 'ReddishScrew') {
+                out = new THREE.MeshPhysicalMaterial({
+                  name: mName,
+                  color: new THREE.Color('#dc2626'),
+                  metalness: 0.65,
+                  roughness: 0.22,
+                  clearcoat: 0.75,
+                  envMapIntensity: 1.15,
+                });
                 glossyMaterials.push(out);
               } else if (mName === 'SEAT') {
                 out = new THREE.MeshStandardMaterial({
                   name: mName,
-                  color: new THREE.Color('#14161b'),
+                  color: new THREE.Color('#15181e'),
                   normalMap: mat.normalMap || null,
-                  roughness: 0.78,
-                  metalness: 0.02,
-                  envMapIntensity: 0.45,
+                  roughness: 0.68,
+                  metalness: 0.04,
+                  envMapIntensity: 0.55,
                 });
               } else {
-                out = new THREE.MeshStandardMaterial({
+                // Satin-grained OEM ABS rear mudguard & under-tail trim
+                out = new THREE.MeshPhysicalMaterial({
                   name: mName,
-                  color: new THREE.Color('#15181f'),
-                  roughness: 0.62,
-                  metalness: 0.06,
-                  envMapIntensity: 0.70,
+                  color: new THREE.Color('#181c24'),
+                  roughness: 0.50,
+                  metalness: 0.08,
+                  clearcoat: 0.16,
+                  clearcoatRoughness: 0.28,
+                  envMapIntensity: 0.78,
                 });
+                out.userData.envMapScale = 0.40;
+                out.userData.clearcoatCap = 0.16;
+                glossyMaterials.push(out);
               }
             } else if (config.isGameReadyBus && (mName === 'Bus_Trim_Black' || mName === 'Bus_Plate' || mName === 'Bus_Cabin_LED')) {
               if (mName === 'Bus_Trim_Black') {
@@ -6846,22 +7000,42 @@ export function createDrivableCar(scene, manager, config) {
               out.emissiveIntensity = config.isBike ? 0.48 : (config.isGameReadyCorolla ? 2.45 : 1.15);
               out.roughness = 0.24;
             } else if (tailSet.has(mName)) {
-              out = mat.clone();
-              if ('transmission' in out && out.transmission > 0) out.transmission = 0;
-              if (config.nativeBikeLights) {
-                out.color = new THREE.Color('#ffffff');
-                out.emissive = new THREE.Color('#ff1424');
-                if (out.map) out.emissiveMap = out.map;
-                out.emissiveIntensity = 0.0;
-                out.roughness = 0.18;
-                out.metalness = 0.25;
+              if (baseCfgId === 'pulsar_150') {
+                // Multi-faceted crystal-chrome Pulsar 150 optical tail reflector (replaces chalky white plastic look!)
+                out = new THREE.MeshPhysicalMaterial({
+                  name: mName,
+                  color: new THREE.Color('#dce6f4'),
+                  emissive: new THREE.Color('#ff1424'),
+                  emissiveMap: mat.map || null,
+                  emissiveIntensity: 0.0,
+                  roughness: 0.09,
+                  metalness: 0.90,
+                  clearcoat: 1.0,
+                  clearcoatRoughness: 0.04,
+                  envMapIntensity: 1.55,
+                  side: THREE.DoubleSide,
+                });
+                out.userData.envMapScale = 1.05;
+                out.userData.clearcoatCap = 1.0;
+                glossyMaterials.push(out);
               } else {
-                out.color = new THREE.Color('#d61424');
-                out.emissive = new THREE.Color('#ff1228');
-                if (config.useMapForEmissive && out.map && baseCfgId !== 'audi_quattro_s1' && baseCfgId !== 'audi_r15_tdi') {
-                  out.emissiveMap = out.map;
+                out = mat.clone();
+                if ('transmission' in out && out.transmission > 0) out.transmission = 0;
+                if (config.nativeBikeLights) {
+                  out.color = new THREE.Color('#ffffff');
+                  out.emissive = new THREE.Color('#ff1424');
+                  if (out.map) out.emissiveMap = out.map;
+                  out.emissiveIntensity = 0.0;
+                  out.roughness = 0.18;
+                  out.metalness = 0.25;
+                } else {
+                  out.color = new THREE.Color('#d61424');
+                  out.emissive = new THREE.Color('#ff1228');
+                  if (config.useMapForEmissive && out.map && baseCfgId !== 'audi_quattro_s1' && baseCfgId !== 'audi_r15_tdi') {
+                    out.emissiveMap = out.map;
+                  }
+                  out.emissiveIntensity = config.isGameReadyCorolla ? 1.5 : 2.1;
                 }
-                out.emissiveIntensity = config.isGameReadyCorolla ? 1.5 : 2.1;
               }
               tailMats.push(out);
             } else if (hlSet.has(mName)) {
@@ -7989,28 +8163,45 @@ export function createDrivableCar(scene, manager, config) {
             });
 
             if (tlSpec.nativeTwinStrip) {
-              // Seated flush inside the contoured rear ClearGlass lens (Object_218) matching the Pulsar 150 twin vertical LED light bars!
-              const dividerMat = new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.45, metalness: 0.35 });
-              const divider = new THREE.Mesh(new THREE.BoxGeometry(0.015, th * 0.92, 0.004), dividerMat);
-              divider.position.z = -0.002;
-              tlGroup.add(divider);
-
-              const stripGeo = new THREE.BoxGeometry(0.012, th * 0.90, 0.004);
-              const diodeGeo = new THREE.SphereGeometry(0.0042, 10, 8);
+              // Authentic Bajaj Pulsar 150 twin vertical crystal LED light blades (no black center hole/box!)
+              const bladeMat = new THREE.MeshPhysicalMaterial({
+                color: 0xc81020,
+                emissive: new THREE.Color(0xff1022),
+                emissiveIntensity: 0.24,
+                roughness: 0.10,
+                metalness: 0.14,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.04,
+              });
+              const prismMat = new THREE.MeshPhysicalMaterial({
+                color: 0xff2a38,
+                emissive: new THREE.Color(0xff1424),
+                emissiveIntensity: 0.36,
+                roughness: 0.08,
+                metalness: 0.10,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.03,
+              });
+              const stripGeo = new THREE.BoxGeometry(0.010, th * 0.88, 0.0032);
+              const prismGeo = new THREE.BoxGeometry(0.0068, th * 0.105, 0.0022);
               for (const sx of [-0.033, 0.033]) {
-                const bar = new THREE.Mesh(stripGeo, stripMat);
-                bar.position.set(sx, 0, -0.005);
+                const bar = new THREE.Mesh(stripGeo, bladeMat);
+                bar.position.set(sx, 0, -0.0035);
+                bar.castShadow = false;
+                bar.receiveShadow = false;
                 tlGroup.add(bar);
-                for (let d = 0; d < 5; d++) {
-                  const dy = (d - 2) * (th * 0.17);
-                  const diode = new THREE.Mesh(diodeGeo, tlBulbMat);
-                  diode.position.set(sx, dy, -0.0075);
-                  tlGroup.add(diode);
+                for (let d = 0; d < 6; d++) {
+                  const dy = (d - 2.5) * (th * 0.135);
+                  const prism = new THREE.Mesh(prismGeo, prismMat);
+                  prism.position.set(sx, dy, -0.0052);
+                  prism.castShadow = false;
+                  prism.receiveShadow = false;
+                  tlGroup.add(prism);
                 }
               }
 
               bodyTiltGroup.add(tlGroup);
-              bikeTaillightUnit = { group: tlGroup, bulbMat: tlBulbMat, stripMat, glassMat: null, haloMat: null, glowLight: null };
+              bikeTaillightUnit = { group: tlGroup, bulbMat: prismMat, stripMat: bladeMat, glassMat: null, haloMat: null, glowLight: null };
             } else {
               // Turn GLB rear taillight lens & indicator pods into clean transparent glass so LED strips sit INSIDE!
               orientedWrapper.updateMatrixWorld(true);
@@ -9044,6 +9235,12 @@ export function createDrivableCar(scene, manager, config) {
               }
               if ((nm === 'Object_78' || nm === 'Object_80' || nm === 'Object_92') && ch.material && !Array.isArray(ch.material)) {
                 registerBikeTintMat(bikeHeadlightGlossMats, ch.material);
+                dynamicNodes.add(ch);
+              }
+              if (nm === 'Object_218' && ch.material && !Array.isArray(ch.material)) {
+                ch.renderOrder = 2;
+                ch.castShadow = false;
+                ch.receiveShadow = false;
                 dynamicNodes.add(ch);
               }
               if (pIndReflectors.has(nm) && ch.material && !Array.isArray(ch.material)) {
