@@ -1528,6 +1528,7 @@ export const CAR_FLEET_CONFIGS = [
     nativeBikeLights: true,
     bikeSportLean: true,
     bikeSplitMergedWheels: false,
+    bikeAttachSteerExtraToAssembly: true,
     bikeWheelNodes: {
       front: 'front_wheel_579',
       rear: 'back_wheel_34',
@@ -10835,16 +10836,20 @@ export function createDrivableCar(scene, manager, config) {
       const rearStretch = camberTier === 1 ? 0.062 : (camberTier === 2 ? 0.125 : 0);
       const frontWide = camberTier === 1 ? 1.12 : (camberTier === 2 ? 1.24 : 1.0);
       const rearWide = camberTier === 1 ? 1.32 : (camberTier === 2 ? 1.64 : 1.0);
+      const sinBikePitch = Math.sin(dynPitch);
       for (let i = 0; i < stanceWheels.length; i++) {
         const sw = stanceWheels[i];
         const stretchSigned = sw.isFront ? 0 : (bikeRearDirZ * rearStretch);
         const cornerIdx = sw.isFront ? 0 : 2;
         const cornerY = hasCornerTerrain ? state.wheelTargetY[cornerIdx] : 0;
         const rigidTerrainY = state.pos.y - sw.bodyLocalPos.z * sinTerrainPitch;
-        const cornerTerrainUp = hasCornerTerrain ? ((cornerY + groundOffset) - rigidTerrainY) : 0;
-        const wheelBump = hasCornerTerrain ? (state.wheelBumpOffset[cornerIdx] || 0) : 0;
+        const cornerTerrainUp = hasCornerTerrain ? THREE.MathUtils.clamp((cornerY + groundOffset) - rigidTerrainY, -0.012, 0.016) : 0;
+        const wheelBump = hasCornerTerrain ? THREE.MathUtils.clamp(state.wheelBumpOffset[cornerIdx] || 0, -0.008, 0.012) : 0;
+        // Counter-articulate wheels tightly inside fork/swingarm axle overlap so tires stay planted on asphalt
+        // while chassis dives/squats/heaves — ZERO floating suspension or detached fork tubes!
         const bikeSusp = sw.isFront ? (state.frontSuspOffset || 0) : (state.rearSuspOffset || 0);
-        const bikeWheelUp = THREE.MathUtils.clamp(cornerTerrainUp + wheelBump + bikeSusp, -0.085, 0.115);
+        const chassisCounterUp = -suspBodyLift + sw.bodyLocalPos.z * sinBikePitch;
+        const bikeWheelUp = THREE.MathUtils.clamp(chassisCounterUp + cornerTerrainUp * 0.35 + wheelBump * 0.35 - bikeSusp * 0.25, -0.014, 0.022);
         sw.offsetPivot.position
           .copy(sw.restPos)
           .addScaledVector(sw.upPerMeter, stanceDrop + bikeWheelUp)
@@ -10929,12 +10934,12 @@ export function createDrivableCar(scene, manager, config) {
       ? ((1 - Math.cos(dynRoll)) * (config.isBicycle ? 0.018 : 0.036) + Math.abs(Math.sin(dynRoll)) * (config.isBicycle ? 0.003 : 0.010))
       : 0;
     const rawHeave = config.isBike
-      ? THREE.MathUtils.clamp(state.frontSuspOffset * 0.45 + state.rearSuspOffset * 0.55 + state.suspHeave * 0.35 + (state.riderSag || 0), -0.018, 0.014)
+      ? THREE.MathUtils.clamp(state.suspHeave * 0.72 + state.frontSuspOffset * 0.42 + state.rearSuspOffset * 0.58 + (state.riderSag || 0), -0.024, 0.015)
       : ((config.isRickshaw || config.isBicycle) ? 0 : state.suspHeave);
     const isCarTilt = !config.isBike && !config.isBicycle && !config.isRickshaw && !config.isCNG && !config.isEasybike;
     const suspBodyLift = isCarTilt
       ? THREE.MathUtils.clamp(rawHeave, -0.045, 0.038)
-      : (isTwoWheeler ? (minSafeTwoWheelY + Math.max(0, rawHeave)) : THREE.MathUtils.clamp(rawHeave, -0.022, 0.020));
+      : (config.isBike ? (minSafeTwoWheelY + rawHeave) : (config.isBicycle ? minSafeTwoWheelY : THREE.MathUtils.clamp(rawHeave, -0.022, 0.020)));
     const tiltBodyY = suspBodyLift - stanceDrop;
     bodyTiltGroup.position.y = tiltBodyY;
     bodyTiltGroup.rotation.x = state.pitch;
@@ -11624,8 +11629,10 @@ export function createDrivableCar(scene, manager, config) {
 
     // 3) Chassis Vertical Suspension (smooth brake squat / bump absorption with zero flat-road sine bobbing)
     if (config.isBike) {
-      state.suspHeave = 0;
-      state.suspHeaveVel = 0;
+      const bikeBrakeSquat = ((brake > 0 || handbrake) && state.speed > 0.9) ? -0.006 : 0;
+      const hv = dampSpring(state.suspHeave, bikeBrakeSquat, state.suspHeaveVel, 0.14, 0.022, 0.84);
+      state.suspHeave = hv.val;
+      state.suspHeaveVel = hv.vel;
     } else {
       const brakeCompression = (isCarFourWheel && (brake > 0 || handbrake) && state.speed > 1.2) ? -0.0055 : 0;
       const maxHeave = config.isCNG ? 0.014 : (isCarFourWheel ? (isHeavyTall ? 0.042 : 0.032) : 0.032);
@@ -12544,19 +12551,31 @@ export function createDrivableCar(scene, manager, config) {
       state.pedalPhase += pedalRate * dt;
     }
     if (config.isBike) {
-      // Silky-smooth Motorcycle Front Fork + Rear Monoshock Suspension + gentle Rider Weight Sag (ZERO high-frequency road-sine shaking!)
-      const targetRiderSag = state.driving ? -0.011 : 0.0;
-      state.riderSag = THREE.MathUtils.lerp(state.riderSag || 0, targetRiderSag, Math.min(1, dt * 6.5));
+      // Realistic damped Motorcycle Front Telescopic Fork + Rear Nitrox Shock Suspension + Rider Weight Sag
+      const targetRiderSag = state.driving ? -0.010 : 0.0;
+      state.riderSag = THREE.MathUtils.lerp(state.riderSag || 0, targetRiderSag, Math.min(1, dt * 7.5));
 
-      const frontBrakeDive = (brake > 0 || handbrake) && state.speed > 0.9 ? -0.014 : (throttle > 0 ? 0.007 : 0);
+      const frontBrakeDive = (brake > 0 || handbrake) && state.speed > 0.9 ? -0.013 : (throttle > 0 ? 0.006 : 0);
       const rearAccelSquat = throttle > 0 ? -0.010 : ((brake > 0 || handbrake) && state.speed > 0.9 ? 0.004 : 0);
       const targetFrontSusp = THREE.MathUtils.clamp(frontBrakeDive, -0.016, 0.009);
       const targetRearSusp = THREE.MathUtils.clamp(rearAccelSquat, -0.013, 0.007);
 
-      state.frontSuspOffset = THREE.MathUtils.lerp(state.frontSuspOffset, targetFrontSusp, Math.min(1, dt * 8.5));
-      state.rearSuspOffset = THREE.MathUtils.lerp(state.rearSuspOffset, targetRearSusp, Math.min(1, dt * 8.5));
-      state.frontSuspVel = 0;
-      state.rearSuspVel = 0;
+      const stepBikeSpring = (cur, tgt, vel, smoothTime, lim, zeta = 0.85) => {
+        const omega = 2.0 / Math.max(0.05, smoothTime);
+        const x = omega * dt;
+        const exp = 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x);
+        const change = cur - tgt;
+        const temp = (vel + zeta * omega * change) * dt;
+        const nextVel = (vel - omega * temp) * exp;
+        const nextVal = THREE.MathUtils.clamp(tgt + (change + temp) * exp, -lim, lim);
+        return { val: nextVal, vel: nextVel };
+      };
+      const fSpring = stepBikeSpring(state.frontSuspOffset, targetFrontSusp, state.frontSuspVel || 0, 0.13, 0.018, 0.85);
+      const rSpring = stepBikeSpring(state.rearSuspOffset, targetRearSusp, state.rearSuspVel || 0, 0.14, 0.015, 0.86);
+      state.frontSuspOffset = fSpring.val;
+      state.frontSuspVel = fSpring.vel;
+      state.rearSuspOffset = rSpring.val;
+      state.rearSuspVel = rSpring.vel;
     }
     update4WheelTerrainAndSuspension(dt, envRef, groundHeightFn, { accel, turnRate, brake, handbrake, throttle });
 
