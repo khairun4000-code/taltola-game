@@ -3918,6 +3918,9 @@ function rigMotorcycleWheels(orientedWrapper, config) {
       for (const m of wMeshes) spinPivot.attach(m);
       if (spinPivot.children.length > 1) {
         batchStaticCarMeshes(spinPivot, new Set());
+        spinPivot.traverse((ch) => {
+          if (ch.isMesh) usedSet.add(ch);
+        });
       }
       if (Math.abs(ownX) > 0.0001 && Math.abs(ownX) < 0.025) {
         steerPivot.position.x -= ownX;
