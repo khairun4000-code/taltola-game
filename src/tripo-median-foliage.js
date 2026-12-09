@@ -153,7 +153,7 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
   }
 
   function applyVisibility() {
-    const qMult = currentQuality === 'low' ? 0.62 : (currentQuality === 'medium' ? 0.84 : (currentQuality === 'extreme' ? 1.50 : (currentQuality === 'ultra' ? 1.38 : 1.08)));
+    const qMult = currentQuality === 'low' ? 0.62 : (currentQuality === 'medium' ? 0.84 : (currentQuality === 'extreme' ? 1.24 : (currentQuality === 'ultra' ? 1.18 : 1.04)));
     for (let i = 0; i < liveMeshes.length; i++) {
       const e = liveMeshes[i];
       if (!lastPlayerPos) {

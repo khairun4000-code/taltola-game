@@ -3024,7 +3024,7 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
       if (ig.group.visible !== showInt) ig.group.visible = showInt;
     }
 
-    const nearShadow = playerPos.x >= 165 && playerPos.x <= 455 && playerPos.z >= -600 && playerPos.z <= -180;
+    const nearShadow = playerPos.x >= 208 && playerPos.x <= 455 && playerPos.z >= -600 && playerPos.z <= -275;
     if (lastShadowOn !== nearShadow) {
       lastShadowOn = nearShadow;
       exteriorStatic.traverse((o) => {
