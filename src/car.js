@@ -1559,7 +1559,7 @@ export const CAR_FLEET_CONFIGS = [
       'Object_1090', 'Object_1094', 'Object_1096', 'Object_1100', 'Object_1102', 'Object_1104',
       'Object_1106', 'Object_1108', 'Object_1110', 'Object_1114', 'Object_1116', 'Object_1118',
       'Object_1120', 'Object_1122', 'Object_1126', 'Object_1128', 'Object_1130', 'Object_1132',
-      'Object_1136', 'Object_1166', 'Object_1168',
+      'Object_1134', 'Object_1136', 'Object_1166', 'Object_1168',
       'pasted__polySurface4389_582', 'pasted__Retopo_polySurface4421_581',
       'D_Cylinder_14', 'D_polySurface1149.001_15',
     ],
@@ -8617,14 +8617,14 @@ export function createDrivableCar(scene, manager, config) {
           // 2) AAA CNC Machined Stainless-Steel Front Brake Disc + Drilled Ventilation Ring + Anodized Caliper + Ultra Steel Sheen!
           const steelDiscMat = new THREE.MeshPhysicalMaterial({
             name: 'CustomSteelBrakeDisc',
-            color: new THREE.Color('#e2ebf5'),
-            metalness: 0.96,
-            roughness: 0.14,
-            clearcoat: 0.65,
-            clearcoatRoughness: 0.08,
-            envMapIntensity: 2.35,
-            emissive: new THREE.Color('#2c3f57'),
-            emissiveIntensity: currentQuality === 'ultra' ? 0.16 : (currentQuality === 'high' ? 0.07 : 0.0),
+            color: new THREE.Color('#bcc6d4'),
+            metalness: 0.92,
+            roughness: 0.24,
+            clearcoat: 0.35,
+            clearcoatRoughness: 0.14,
+            envMapIntensity: 1.45,
+            emissive: new THREE.Color('#141c28'),
+            emissiveIntensity: currentQuality === 'ultra' ? 0.04 : 0.0,
             side: THREE.DoubleSide,
           });
           steelDiscMat.userData = { isBrakeDisc: true };
@@ -8684,9 +8684,9 @@ export function createDrivableCar(scene, manager, config) {
             }
           });
 
-          // Mount CNC Drilled Stainless-Steel Outer Rotor + Carrier Bolts onto front spinPivot & Metallic Caliper onto front wheelRoot!
+          // Mount CNC Drilled Stainless-Steel Outer Rotor + Carrier Bolts onto front spinPivot & Metallic Caliper onto front wheelRoot (skip on bikes with native discs!)
           const discSpec = config.bikeRig?.frontDisc;
-          if (frontWheelEntry && discSpec) {
+          if (frontWheelEntry && discSpec && !config.nativeBikeLights) {
             const discGroup = new THREE.Group();
             discGroup.name = `BikeSteelBrakeDisc_${config.id}`;
             discGroup.position.set(discSpec.sideX, 0, 0);
@@ -9789,7 +9789,7 @@ export function createDrivableCar(scene, manager, config) {
             const pRearFend = new Set(['Object_863', 'Object_869', 'Object_865', 'Object_274', 'Object_276', 'Object_278', 'Object_104', 'Object_951', 'Object_953', 'Object_955', 'Object_957', 'Object_959', 'Object_961', 'Object_963', 'Object_965', 'Object_979', 'Object_981']);
             const pSaree = new Set(['Object_282', 'Object_284', 'Object_286', 'Object_288', 'Object_290']);
             const pVisor = new Set(['Object_82']);
-            const pFrontFend = new Set(['Object_1168']);
+            const pFrontFend = new Set(['Object_1134', 'Object_1168']);
             const pForks = new Set(['Object_134', 'Object_136', 'Object_550']);
             const pIndLens = new Set(['Object_917', 'Object_937', 'Object_957', 'Object_965']);
             const pIndBulbs = new Set(['Object_845', 'Object_941', 'Object_953', 'Object_961']);
