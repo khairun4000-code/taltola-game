@@ -471,7 +471,15 @@ function createEnterableGoliBuilding(parent, shared, cfg) {
   parent.add(root);
 
   const exteriorStatic = new THREE.Group();
-  root.add(exteriorStatic);
+  if (cfg.sharedExteriorParent) {
+    const extAnchor = new THREE.Group();
+    extAnchor.position.set(cx, 0, cz);
+    extAnchor.rotation.y = rotY;
+    extAnchor.add(exteriorStatic);
+    cfg.sharedExteriorParent.add(extAnchor);
+  } else {
+    root.add(exteriorStatic);
+  }
 
   const dynamicG = new THREE.Group();
   dynamicG.visible = false;
@@ -1218,8 +1226,10 @@ function createEnterableGoliBuilding(parent, shared, cfg) {
     cylinder(exteriorStatic, 0.62, 0.64, 1.38, [-hw + 1.6, roofY + 1.20, -hd + 1.6], shared.waterTank, 10);
   }
 
-  try { dedupeStaticMaterials(exteriorStatic); } catch {}
-  mergeStaticMeshes(exteriorStatic);
+  if (!cfg.sharedExteriorParent) {
+    try { dedupeStaticMaterials(exteriorStatic); } catch {}
+    mergeStaticMeshes(exteriorStatic);
+  }
 
   // ==========================================================================
   // 6) BUILDING RUNTIME API (GROUND HEIGHT, COLLISIONS, INTERACT, LIFT, UPDATE)
@@ -1611,15 +1621,15 @@ function createEnterableGoliBuilding(parent, shared, cfg) {
 
     // 5) Per-floor interior & sliding-window visibility culling (60+ FPS!)
     const distSq = playerPos ? ((playerPos.x - cx) ** 2 + (playerPos.z - cz) ** 2) : 0;
-    const nearDyn = distSq < 82 * 82;
+    const nearDyn = distSq < 54 * 54;
     if (dynamicG.visible !== nearDyn) dynamicG.visible = nearDyn;
-    const nearInt = distSq < 42 * 42;
+    const nearInt = distSq < 28 * 28;
     const pFootY = playerPos ? (playerPos.y - 1.68) : 0;
     const curFl = nearestFloorIndex(pFootY);
     for (let k = 0; k < floors; k++) {
       const grp = floorInteriorGroups[k];
       if (!grp) continue;
-      const want = nearInt && (Math.abs(curFl - k) <= 1 || distSq < 20 * 20);
+      const want = nearInt && (Math.abs(curFl - k) <= 1 || distSq < 18 * 18);
       if (grp.visible !== want) grp.visible = want;
     }
     if (!isLow && nearInt) {
@@ -1812,11 +1822,18 @@ export function buildAltapoleOppositeGoli(parent, m, helpers = {}) {
 
   ];
 
-  const buildings = specs.map((cfg) => createEnterableGoliBuilding(root, shared, cfg));
+  // Batch all 7 alley houses' exterior shells into ONE shared static group (~140 draw calls -> ~24!)
+  const goliExteriorBatch = new THREE.Group();
+  goliExteriorBatch.name = 'AltapoleGoli_ExteriorBatch';
+  root.add(goliExteriorBatch);
+  const buildings = specs.map((cfg) => createEnterableGoliBuilding(root, shared, { ...cfg, sharedExteriorParent: goliExteriorBatch }));
+  try { dedupeStaticMaterials(goliExteriorBatch); } catch {}
+  try { mergeStaticMeshes(goliExteriorBatch); } catch {}
   // Dead-end Cul-de-Sac: User's Grand 5-Story Dream Home (4 Big Flats/Floor, Open Rooftop Garden, Walkable Penthouse Roof & Dual Water Tanks)
   const userDreamHome = createUserDreamHome(root, shared, { cx: 217.8, cz: -404.0, rotY: -Math.PI / 2 });
   buildings.push(userDreamHome);
   const liftBuildings = buildings.filter((b) => b.hasLift && b.liftApi);
+  let lastGoliShadowOn = null;
 
   // Subtle decorative potted palms flanking the alley dead-end
   helpers.addPalm?.(propsDynamic, 208.2, 0, -412.6, 7.4, 0.12, 0.25);
@@ -1920,9 +1937,23 @@ export function buildAltapoleOppositeGoli(parent, m, helpers = {}) {
     },
     update(delta, playerPos = null, isLow = false) {
       const dt = Math.min(delta, 0.05);
-      const nearGoli = !playerPos || ((playerPos.x - 194) ** 2 + (playerPos.z + 404) ** 2) <= 215 * 215;
+      const nearGoli = !playerPos || ((playerPos.x - 194) ** 2 + (playerPos.z + 404) ** 2) <= 178 * 178;
       if (root.visible !== nearGoli) root.visible = nearGoli;
       if (!nearGoli) return;
+      const nearShadow = !playerPos || (playerPos.x >= 145 && playerPos.x <= 252 && playerPos.z >= -448 && playerPos.z <= -360);
+      if (lastGoliShadowOn !== nearShadow) {
+        lastGoliShadowOn = nearShadow;
+        goliExteriorBatch.traverse((o) => {
+          if (!o.isMesh) return;
+          if (o.userData._origCS === undefined) o.userData._origCS = o.castShadow;
+          o.castShadow = nearShadow ? o.userData._origCS : false;
+        });
+        propsStatic.traverse((o) => {
+          if (!o.isMesh) return;
+          if (o.userData._origCS === undefined) o.userData._origCS = o.castShadow;
+          o.castShadow = nearShadow ? o.userData._origCS : false;
+        });
+      }
       for (const b of buildings) {
         b.update(dt, playerPos, isLow);
       }

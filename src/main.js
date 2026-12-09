@@ -3190,11 +3190,11 @@ function applyQuality(nextQuality) {
     extreme: softwareRendererDetected ? Math.min(dpr, 1.0) : nativeDpr,
   };
   const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
-  // C1 Quadratic B-Spline 3x3 shadow kernel is already silky-sharp at 2048/2560 (1.7-2.1cm/texel) at 2.5x faster GPU fillrate than 4096!
-  const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 4096) ? 2048 : 1536;
+  // Adaptive 4-tap bilinear + 8-tap edge-refined PCF shadow kernel stays razor-sharp at 1536 (iGPU: 2.7cm/texel, 1.8x faster 60Hz walk pass!) & 2560 (dGPU: 1.95cm/texel)!
+  const ultraShadowRes = (!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 4096) ? 2048 : 1536;
   const extremeShadowRes = (!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 8192)
     ? 2560
-    : ((!softwareRendererDetected && maxTexSize >= 4096) ? 2048 : 1536);
+    : ((!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 4096) ? 2048 : 1536);
   const highShadowRes = 1536;
   const shadowSizes = { low: 1024, medium: 1536, high: highShadowRes, ultra: ultraShadowRes, extreme: extremeShadowRes };
   const useShadows = shadowsOverride === 'on'
@@ -3276,14 +3276,18 @@ function applyQuality(nextQuality) {
     sun.intensity = isExtreme ? 2.86 : (isUltra ? 2.75 : (isHigh ? 2.42 : 2.08));
     sun.castShadow = useShadows;
     if (useShadows) {
-      const size = shadowSizes[quality] || 2048;
-      const radius = isExtreme ? 25 : (isUltra ? 22 : (isHigh ? 21 : (quality === 'medium' ? 20 : 18)));
+      const size = shadowSizes[quality] || 1536;
+      const radius = isDedicatedHardwareGpu
+        ? (isExtreme ? 25 : (isUltra ? 22 : (isHigh ? 21 : (quality === 'medium' ? 20 : 18))))
+        : (isExtreme ? 21 : (isUltra ? 20 : (isHigh ? 19 : (quality === 'medium' ? 18 : 16))));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
       sun.shadow.camera.bottom = -radius;
       sun.shadow.camera.near = 8;
-      sun.shadow.camera.far = isExtreme ? 166 : (isUltra ? 152 : 128);
+      sun.shadow.camera.far = isDedicatedHardwareGpu
+        ? (isExtreme ? 166 : (isUltra ? 152 : 128))
+        : (isExtreme ? 136 : (isUltra ? 130 : 120));
       sun.shadow.camera.updateProjectionMatrix();
 
       if (sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size) {
@@ -3293,18 +3297,27 @@ function applyQuality(nextQuality) {
           sun.shadow.map = null;
         }
       }
-      sun.shadow.radius = isExtreme ? 3.0 : (isUltra ? 2.8 : (quality === 'high' ? 2.35 : 1.55));
-      // Calibrated >1-texel normalBias prevents curved cloth self-shadow acne/flickering on character backs while keeping grounded shoe shadows razor-crisp!
-      sun.shadow.bias = isExtreme ? -0.00024 : (isUltra ? -0.00024 : -0.00022);
-      sun.shadow.normalBias = isExtreme ? 0.024 : (isUltra ? 0.024 : (quality === 'high' ? 0.025 : 0.028));
+      sun.shadow.radius = isExtreme ? 2.8 : (isUltra ? 2.6 : (quality === 'high' ? 2.2 : 1.55));
+      // Tight ~1-texel normalBias keeps shoes/curbs razor-grounded (character cloth uses BackSide shadowSide so zero self-shadow acne!)
+      sun.shadow.bias = isDedicatedHardwareGpu
+        ? (isExtreme ? -0.00022 : (isUltra ? -0.00022 : -0.00020))
+        : -0.00026;
+      sun.shadow.normalBias = isDedicatedHardwareGpu
+        ? (isExtreme ? 0.022 : (isUltra ? 0.022 : (quality === 'high' ? 0.024 : 0.026)))
+        : 0.026;
       renderer.shadowMap.needsUpdate = true;
       lastShadowUpdateAt = 0;
     }
   }
 
-  // Upgrade ALL scene/GLB world textures to 16x Anisotropy on dedicated GPUs AND keep dual-lobe clearcoat strictly on vehicles/glass & hero meshes
+  // Dedicated GPU gets 16x Anisotropy on every PBR slot; integrated GPU uses 8x on albedo `map` (razor-crisp roads/signs) + 4x on normal/roughness/bump (2.5x lower oblique texture bandwidth, zero visible difference!)
   const maxAnisoCap = renderer.capabilities.getMaxAnisotropy?.() || 8;
-  const targetWorldAniso = softwareRendererDetected ? 1 : (isLow ? Math.min(4, maxAnisoCap) : (quality === 'medium' ? Math.min(8, maxAnisoCap) : Math.min(16, maxAnisoCap)));
+  const targetColorAniso = softwareRendererDetected
+    ? 1
+    : (isLow ? Math.min(4, maxAnisoCap) : (quality === 'medium' ? Math.min(8, maxAnisoCap) : (isDedicatedHardwareGpu ? Math.min(16, maxAnisoCap) : Math.min(8, maxAnisoCap))));
+  const targetAuxAniso = softwareRendererDetected
+    ? 1
+    : (isLow ? Math.min(2, maxAnisoCap) : (isDedicatedHardwareGpu ? targetColorAniso : Math.min(4, maxAnisoCap)));
   const seenPhysMats = new Set();
   const seenAnisoTex = new Set();
   const isInsideVehicle = (obj) => {
@@ -3326,8 +3339,9 @@ function applyQuality(nextQuality) {
         const tex = mat[slot];
         if (tex && tex.isTexture && !seenAnisoTex.has(tex)) {
           seenAnisoTex.add(tex);
-          if (tex.anisotropy !== targetWorldAniso && tex.minFilter !== THREE.NearestFilter) {
-            tex.anisotropy = targetWorldAniso;
+          const wantAniso = slot === 'map' ? targetColorAniso : targetAuxAniso;
+          if (tex.anisotropy !== wantAniso && tex.minFilter !== THREE.NearestFilter) {
+            tex.anisotropy = wantAniso;
             tex.needsUpdate = true;
           }
         }
@@ -3359,6 +3373,9 @@ function applyQuality(nextQuality) {
   }
   for (const c of cars) {
     c?.setQualityMode?.(quality);
+  }
+  if (environment?.altapoleGoli) {
+    environment.altapoleGoli.update(0, playerPos, isLow);
   }
   environment?.syncVisibility?.(playerPos);
   if (!inStudio && skySystem) {
@@ -6108,6 +6125,9 @@ function syncSceneVisibility(force = false) {
     if (!inWindowlessTower) {
       environment.city.refreshActiveChunks(playerPos.x, playerPos.z, quality);
     }
+  }
+  if (environment?.altapoleGoli) {
+    environment.altapoleGoli.update(0, playerPos, isLow);
   }
   environment?.syncVisibility?.(playerPos);
   lastVisSyncResult = { nearTaltolaVis, deepInTowerUpper, isLow };

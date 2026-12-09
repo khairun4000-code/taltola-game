@@ -4389,24 +4389,37 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
     halo.rotation.x = Math.PI * 0.5;
     parentG.add(halo);
   }
+  const _lightSpillMatPool = new Map();
   function addWarmLightSpill(parentG, x, y, z, sx = 5.2, sz = 3.2, rotY = 0, dayOp = 0.14, nightOp = 0.58) {
-    const mat = new THREE.MeshBasicMaterial({
-      map: _warmGlowTex, transparent: true, opacity: dayOp, depthWrite: false,
-      blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    });
-    const msh = new THREE.Mesh(_contactShadowGeo, mat);
+    const key = `${dayOp.toFixed(3)}_${nightOp.toFixed(3)}`;
+    let entry = _lightSpillMatPool.get(key);
+    if (!entry) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: _warmGlowTex, transparent: true, opacity: dayOp, depthWrite: false,
+        blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      });
+      entry = { mat, day: dayOp, night: nightOp, meshes: [] };
+      _lightSpillMatPool.set(key, entry);
+      lightSpillMats.push(entry);
+    }
+    const msh = new THREE.Mesh(_contactShadowGeo, entry.mat);
     msh.scale.set(sx, 1, sz);
     msh.rotation.y = rotY;
     msh.position.set(x, y + 0.018, z);
+    msh.castShadow = false;
+    msh.receiveShadow = false;
+    msh.visible = dayOp > 0.025;
     parentG.add(msh);
-    lightSpillMats.push({ mat, day: dayOp, night: nightOp });
+    entry.meshes.push(msh);
     return msh;
   }
+  const _buntingTriGeo = new THREE.ConeGeometry(0.085, 0.20, 3);
+  _buntingTriGeo.rotateX(Math.PI);
+  const _buntingMats = [0xef4444, 0xfacc15, 0x22c55e, 0x3b82f6, 0xec4899, 0xf97316].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, side: THREE.DoubleSide })
+  );
   /** Hanging festive colorful Bangladeshi shop bunting / pennant string (`রঙিন পতাকা`) */
   function addShopBunting(parentG, p0, p1, sag = 0.24, count = 11) {
-    const bCols = [0xef4444, 0xfacc15, 0x22c55e, 0x3b82f6, 0xec4899, 0xf97316];
-    const triGeo = new THREE.ConeGeometry(0.085, 0.20, 3);
-    triGeo.rotateX(Math.PI);
     const bunGrp = new THREE.Group();
     parentG.add(bunGrp);
     let prev = p0;
@@ -4418,10 +4431,13 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         p0[1] + (p1[1] - p0[1]) * t - drop,
         p0[2] + (p1[2] - p0[2]) * t,
       ];
-      rodBetween(bunGrp, prev, cur, 0.005, bank.steelDark || ironFenceMat, 3);
+      const cord = rodBetween(bunGrp, prev, cur, 0.005, bank.steelDark || ironFenceMat, 3);
+      if (cord) cord.castShadow = false;
       if (i < count) {
-        const fl = new THREE.Mesh(triGeo, new THREE.MeshStandardMaterial({ color: bCols[i % bCols.length], roughness: 0.55, side: THREE.DoubleSide }));
+        const fl = new THREE.Mesh(_buntingTriGeo, _buntingMats[i % _buntingMats.length]);
         fl.position.set(cur[0], cur[1] - 0.10, cur[2]);
+        fl.castShadow = false;
+        fl.receiveShadow = false;
         bunGrp.add(fl);
       }
       prev = cur;
@@ -4444,6 +4460,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
    * Spawns a REAL photorealistic 3D rigged Bangladeshi human (`player-bangladeshi.glb`, `player-kurta-blue.glb`, or MPFB2 `pioneer_student_girl.glb`)
    * with SkeletonUtils.clone + live AnimationMixer (`Idle` / `Walk`) + ground AO contact shadow — ZERO blocky primitive NPCs!
    */
+  const riggedHumanHolders = [];
   function spawnRealisticHumanGLB({
     url = './assets/player-kurta-blue.glb?v=v2hd',
     x = 0, y = 0.16, z = 0, rotY = 0, targetH = 1.72,
@@ -4460,13 +4477,17 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
     sh.position.set(0, 0.015, 0);
     holder.add(sh);
 
+    const hEntry = { holder, meshes: [], isOwnParent: Boolean(parentG) };
+    riggedHumanHolders.push(hEntry);
+
     loadRiggedHumanTemplate(url).then((gltf) => {
       const inst = SkeletonUtils.clone(gltf.scene);
       inst.traverse((ch) => {
         if (!ch.isMesh) return;
-        ch.castShadow = true;
+        ch.castShadow = false;
         ch.receiveShadow = true;
         ch.frustumCulled = false;
+        hEntry.meshes.push(ch);
         const m = ch.material;
         if (m && kurtaTint) {
           const mn = ((m.name || '') + ' ' + (ch.name || '')).toLowerCase();
@@ -4503,7 +4524,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
           restHipsX = hipsBone.position.x;
           restHipsZ = hipsBone.position.z;
         }
-        riggedHumanMixers.push({ mixer, hipsBone, restHipsX, restHipsZ });
+        riggedHumanMixers.push({ mixer, hipsBone, restHipsX, restHipsZ, holder });
       }
 
       inst.updateMatrixWorld(true);
@@ -4794,21 +4815,21 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
     const wg = new THREE.Group();
     wg.position.set(lx, ly, lz);
     wg.rotation.y = rotY;
-    // Concrete sunshade chhajja projecting +Z (outward)
+    // Concrete sunshade chhajja projecting +Z (outward — keeps crisp architectural overhang shadow!)
     box(wg, [w + 0.34, 0.09, 0.50], [0, h * 0.5 + 0.12, 0.22], colonialCreamMat);
-    box(wg, [w + 0.22, 0.08, 0.26], [0, -h * 0.5 - 0.05, 0.08], bank.concrete);
-    // Teak window frame + center mullion
-    box(wg, [w, 0.08, 0.18], [0, h * 0.5 - 0.04, 0], teakWoodMat);
-    box(wg, [w, 0.08, 0.18], [0, -h * 0.5 + 0.04, 0], teakWoodMat);
-    box(wg, [0.08, h, 0.18], [-w * 0.5 + 0.04, 0, 0], teakWoodMat);
-    box(wg, [0.08, h, 0.18], [w * 0.5 - 0.04, 0, 0], teakWoodMat);
-    box(wg, [0.06, h, 0.16], [0, 0, 0], teakWoodMat);
-    // Security iron grille rods
+    box(wg, [w + 0.22, 0.08, 0.26], [0, -h * 0.5 - 0.05, 0.08], bank.concrete, { castShadow: false });
+    // Recessed Teak window frame + center mullion (flush inside wall — skip sun shadow pass!)
+    box(wg, [w, 0.08, 0.18], [0, h * 0.5 - 0.04, 0], teakWoodMat, { castShadow: false });
+    box(wg, [w, 0.08, 0.18], [0, -h * 0.5 + 0.04, 0], teakWoodMat, { castShadow: false });
+    box(wg, [0.08, h, 0.18], [-w * 0.5 + 0.04, 0, 0], teakWoodMat, { castShadow: false });
+    box(wg, [0.08, h, 0.18], [w * 0.5 - 0.04, 0, 0], teakWoodMat, { castShadow: false });
+    box(wg, [0.06, h, 0.16], [0, 0, 0], teakWoodMat, { castShadow: false });
+    // Security iron grille rods (flush recessed 2cm rods — skip sun shadow pass!)
     for (let gx = -w * 0.36; gx <= w * 0.37; gx += 0.26) {
-      box(wg, [0.022, h - 0.12, 0.022], [gx, 0, 0.03], ironFenceMat);
+      box(wg, [0.022, h - 0.12, 0.022], [gx, 0, 0.03], ironFenceMat, { castShadow: false });
     }
     for (const gy of [-h * 0.25, h * 0.25]) {
-      box(wg, [w - 0.12, 0.022, 0.022], [0, gy, 0.03], ironFenceMat);
+      box(wg, [w - 0.12, 0.022, 0.022], [0, gy, 0.03], ironFenceMat, { castShadow: false });
     }
     // Photoreal deep-tinted sky-reflective glass (warm inhabited night glow when lit, zero flat cyan tint!)
     box(wg, [w - 0.12, h - 0.12, 0.03], [0, 0, -0.02], lit ? bank.mezWindowLit : bank.mezWindow, { castShadow: false });
@@ -12448,6 +12469,30 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         skipPredicate: (o) => dynSkip.has(o) || Boolean(o.userData?._keepDynamic) || o.isInstancedMesh,
       });
     } catch {}
+    // Strip sun-shadow casting from flush wall signboards, posters, light spills & tiny street trims inside dynamicG
+    // (solid buildings/walls in staticG already cast all structural shadows; eliminates 300+ wasted shadow draw calls!)
+    const _dBox = new THREE.Box3();
+    const _dSize = new THREE.Vector3();
+    dynamicG.updateMatrixWorld(true);
+    dynamicG.traverse((o) => {
+      if (!o.isMesh || !o.castShadow) return;
+      if (o.material?.transparent || o.material?.isMeshBasicMaterial) {
+        o.castShadow = false;
+        return;
+      }
+      if (o.geometry) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        if (o.geometry.boundingBox) {
+          _dBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+          _dBox.getSize(_dSize);
+          const minDim = Math.min(_dSize.x, _dSize.y, _dSize.z);
+          const maxDim = Math.max(_dSize.x, _dSize.y, _dSize.z);
+          if (minDim <= 0.16 || maxDim < 2.4) {
+            o.castShadow = false;
+          }
+        }
+      }
+    });
     // Start all recessed room/shop interiors hidden until player approaches within 52m
     for (let i = 0; i < interiorGroups.length; i++) {
       interiorGroups[i].group.visible = false;
@@ -13093,7 +13138,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         const inst = tpl.clone(true);
         inst.traverse((ch) => {
           if (!ch.isMesh) return;
-          ch.castShadow = true;
+          ch.castShadow = false;
           ch.receiveShadow = true;
           if (ch.material) {
             const bm = ch.material.clone();
@@ -13101,6 +13146,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
             ch.material = bm;
           }
         });
+        try { mergeStaticMeshes(inst); } catch {}
         inst.scale.setScalar(s);
         inst.position.y = -b3.min.y * s;
         wrap.add(inst);
@@ -13137,7 +13183,8 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
       const b3 = new THREE.Box3().setFromObject(tpl);
       const sz = new THREE.Vector3();
       b3.getSize(sz);
-      tpl.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; } });
+      tpl.traverse((ch) => { if (ch.isMesh) { ch.castShadow = false; ch.receiveShadow = true; } });
+      try { mergeStaticMeshes(tpl); } catch {}
       const s = 0.88 / Math.max(sz.y, 0.1);
       for (const [blx, blz, bry] of [[3.65, -24.5, -Math.PI * 0.5], [3.65, -31.8, -Math.PI * 0.5]]) {
         const [wx, wz] = pwP(blx, blz);
@@ -13440,6 +13487,36 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         const ndz = playerPos.z - np.wz;
         const nWant = (ndx * ndx + ndz * ndz) <= (72 * 72);
         if (np.obj.visible !== nWant) np.obj.visible = nWant;
+      }
+      // Per-pedestrian distance & shadow culling for rigged 43k-65k-tri HD humans (saves ~500k distant skinned tris & mixer CPU!)
+      const humVisDistSq = 74 * 74;
+      const humShadDistSq = 26 * 26;
+      for (let i = 0; i < riggedHumanHolders.length; i++) {
+        const he = riggedHumanHolders[i];
+        if (he.isOwnParent) continue;
+        const hdx = playerPos.x - he.holder.position.x;
+        const hdz = playerPos.z - he.holder.position.z;
+        const hdSq = hdx * hdx + hdz * hdz;
+        const hWant = hdSq <= humVisDistSq;
+        if (he.holder.visible !== hWant) he.holder.visible = hWant;
+        if (hWant && he.meshes.length) {
+          const wantShad = hdSq <= humShadDistSq && currentQuality !== 'low';
+          if (he.meshes[0].castShadow !== wantShad) {
+            for (let m = 0; m < he.meshes.length; m++) he.meshes[m].castShadow = wantShad;
+          }
+        }
+      }
+      // Distance-cull ~50 small 0.4m dynamic street props (buckets, stools, cones, pots) beyond 64m when stationary!
+      const propVisDistSq = 64 * 64;
+      for (let i = 0; i < dynamicProps.length; i++) {
+        const dp = dynamicProps[i];
+        const pdx = playerPos.x - dp.x;
+        const pdz = playerPos.z - dp.z;
+        const pWant = (pdx * pdx + pdz * pdz) <= propVisDistSq;
+        if (dp.pivot.visible !== pWant) {
+          dp.pivot.visible = pWant;
+          if (dp.shadowDisc) dp.shadowDisc.visible = pWant;
+        }
       }
       for (let i = 0; i < interiorGroups.length; i++) {
         const ig = interiorGroups[i];
@@ -14179,6 +14256,12 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         } else {
           ls.mat.opacity = val;
         }
+        if (ls.meshes) {
+          const vis = val > 0.025;
+          for (let i = 0; i < ls.meshes.length; i++) {
+            if (ls.meshes[i].visible !== vis) ls.meshes[i].visible = vis;
+          }
+        }
       }
     },
     syncVisibility,
@@ -14273,9 +14356,10 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
             npc.leftArm.rotation.x = -0.10 - Math.sin(w * 0.8) * 0.12;
           }
         }
-        // Step real skeletal AnimationMixers for HD 3D Bangladeshi shopkeepers & pedestrians (clamp hips XZ root motion!)
+        // Step real skeletal AnimationMixers ONLY for visible HD 3D Bangladeshi shopkeepers & pedestrians!
         for (let mi = 0; mi < riggedHumanMixers.length; mi++) {
           const rm = riggedHumanMixers[mi];
+          if (rm.holder && !rm.holder.visible) continue;
           rm.mixer.update(dt);
           if (rm.hipsBone) {
             rm.hipsBone.position.x = rm.restHipsX;

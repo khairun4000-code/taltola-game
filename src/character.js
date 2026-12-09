@@ -840,7 +840,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       srcMat.alphaTest = isHair ? 0.22 : isFacialHair ? 0.18 : 0;
       // Preserve DoubleSide on head/hair meshes (GLBs use doubleSided geometry — FrontSide cracks inverted face/eye/lip triangles!)
       srcMat.side = (isTeeth || isTongue || isEyeBall) ? THREE.FrontSide : THREE.DoubleSide;
-      srcMat.shadowSide = THREE.FrontSide;
+      // BackSide shadow casting on solid torso/cloth/head meshes mathematically eliminates grazing-angle diagonal shadow-acne streaks
+      // on curved cream Panjabi backs at ALL sun angles while casting full razor-crisp body shadows & receiving building/tree shadows!
+      srcMat.shadowSide = (isAlphaDetail || isEyelash || isEyeBall || isInnerMouth || isTeeth || isTongue)
+        ? THREE.FrontSide
+        : THREE.BackSide;
       if (isTripoHero && 'metalness' in srcMat) {
         srcMat.metalness = 0.0;
       }

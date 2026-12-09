@@ -2974,6 +2974,27 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     try {
       mergeStaticMeshes(dynamicG, { skipPredicate: (o) => dynSkip.has(o) || o.isInstancedMesh });
     } catch {}
+    // Strip sun-shadow casting from flush wall signboards, plaques, lights & small trims inside dynamicG
+    const _plBox = new THREE.Box3();
+    const _plSize = new THREE.Vector3();
+    dynamicG.updateMatrixWorld(true);
+    dynamicG.traverse((o) => {
+      if (!o.isMesh || !o.castShadow) return;
+      if (o.material?.transparent || o.material?.isMeshBasicMaterial) {
+        o.castShadow = false;
+        return;
+      }
+      if (o.geometry) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        if (o.geometry.boundingBox) {
+          _plBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+          _plBox.getSize(_plSize);
+          if (Math.min(_plSize.x, _plSize.y, _plSize.z) <= 0.16 || Math.max(_plSize.x, _plSize.y, _plSize.z) < 2.2) {
+            o.castShadow = false;
+          }
+        }
+      }
+    });
     for (let i = 0; i < interiorGroups.length; i++) {
       interiorGroups[i].group.visible = false;
     }
@@ -3051,7 +3072,8 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
       if (ig.group.visible !== showInt) ig.group.visible = showInt;
     }
 
-    const nearShadow = playerPos.x >= 208 && playerPos.x <= 455 && playerPos.z >= -600 && playerPos.z <= -275;
+    // Tightened to Police Lines compound + 24m perimeter so distant Madrasah (x=208, z=-303) never submits Police Lines shadow casters!
+    const nearShadow = playerPos.x >= 220 && playerPos.x <= 430 && playerPos.z >= -565 && playerPos.z <= -328;
     if (lastShadowOn !== nearShadow) {
       lastShadowOn = nearShadow;
       root.traverse((o) => {

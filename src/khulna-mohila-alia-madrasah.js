@@ -2439,37 +2439,37 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
   // Lush Corner Tree right between 3-Story Blue Building & 5-Story Academic Building (`step_26_shot_1.png`!)
   addLocalFoliage(TRIPO_BAKUL_URL, -4.6, 0.08, -29.8, 6.4, 0.8, { scaleXZ: 0.88 });
 
-  // Dense Lush Cluster of 14 Terracotta Potted Plants + Bougainvillea along the 3-Story Blue GF Colonnade (`step_26_shot_3.png` bottom-right!)
+  // Dense Lush Cluster of 12 Terracotta Potted Plants + Bougainvillea along the 3-Story Blue GF Colonnade (`step_26_shot_3.png` bottom-right!)
   for (let p = 0; p < 12; p++) {
     const pz = -4.6 - p * 2.15;
     const px = p % 2 === 0 ? -5.62 : -5.18;
-    addLocalFoliage(KHULNA_POT_PLANT_URL, px, 0.08, pz, 0.86 + (p % 3) * 0.16, p * 0.85, { scaleXZ: 1.04, maxDist: 175 });
+    addLocalFoliage(KHULNA_POT_PLANT_URL, px, 0.08, pz, 0.86 + (p % 3) * 0.16, p * 0.85, { scaleXZ: 1.04, maxDist: 62, castShadow: false });
   }
-  addLocalFoliage(KHULNA_BOUGAINVILLEA_URL, -5.4, 0.08, -10.2, 1.65, 0.4, { scaleXZ: 1.05, maxDist: 175 });
-  addLocalFoliage(KHULNA_BOUGAINVILLEA_URL, 21.8, 0.08, -2.1, 2.25, 2.1, { scaleXZ: 1.15, maxDist: 175 });
-  addLocalFoliage(KHULNA_BOUGAINVILLEA_URL, -17.0, 0.08, -2.0, 2.05, 1.1, { scaleXZ: 1.05, maxDist: 175 });
+  addLocalFoliage(KHULNA_BOUGAINVILLEA_URL, -5.4, 0.08, -10.2, 1.65, 0.4, { scaleXZ: 1.05, maxDist: 75, castShadow: false });
+  addLocalFoliage(KHULNA_BOUGAINVILLEA_URL, 21.8, 0.08, -2.1, 2.25, 2.1, { scaleXZ: 1.15, maxDist: 75, castShadow: false });
+  addLocalFoliage(KHULNA_BOUGAINVILLEA_URL, -17.0, 0.08, -2.0, 2.05, 1.1, { scaleXZ: 1.05, maxDist: 75, castShadow: false });
 
-  // Campus Benches, KCC Dustbins, Guardhouse Water Bucket & Plastic Stool + Ixora Garden Bushes
+  // Campus Benches, KCC Dustbins, Guardhouse Water Bucket & Plastic Stool + Ixora Garden Bushes (small props skip sun shadow pass!)
   for (const [bx, bz, br] of [[21.4, -10.5, -Math.PI * 0.5], [21.4, -20.5, -Math.PI * 0.5], [10.6, -2.0, Math.PI]]) {
-    addLocalFoliage(KHULNA_CAMPUS_BENCH_URL, bx, 0.08, bz, 0.92, br, { scaleXZ: 1.0, maxDist: 175 });
+    addLocalFoliage(KHULNA_CAMPUS_BENCH_URL, bx, 0.08, bz, 0.92, br, { scaleXZ: 1.0, maxDist: 65, castShadow: false });
     seats.push({ lx: bx, ly: 0.52, lz: bz, yaw: br, label: 'Madrasah Courtyard Bench' });
   }
-  addLocalFoliage(KHULNA_KCC_DUSTBIN_URL, 3.2, 0.08, -1.6, 0.95, 0.3, { maxDist: 160 });
-  addLocalFoliage(KHULNA_KCC_DUSTBIN_URL, 13.8, 0.08, -31.8, 0.95, -0.4, { maxDist: 160 });
-  addLocalFoliage(KHULNA_WATER_BUCKET_URL, 7.5, 0.08, -2.6, 0.48, 0.7, { maxDist: 140 });
-  addLocalFoliage(KHULNA_PLASTIC_STOOL_URL, 3.3, 0.08, -2.9, 0.52, 0.4, { maxDist: 140 });
-  addLocalFoliage(KHULNA_CLASSROOM_CHAIR_URL, -5.2, 0.08, -6.2, 0.88, 1.2, { maxDist: 140 });
+  addLocalFoliage(KHULNA_KCC_DUSTBIN_URL, 3.2, 0.08, -1.6, 0.95, 0.3, { maxDist: 60, castShadow: false });
+  addLocalFoliage(KHULNA_KCC_DUSTBIN_URL, 13.8, 0.08, -31.8, 0.95, -0.4, { maxDist: 60, castShadow: false });
+  addLocalFoliage(KHULNA_WATER_BUCKET_URL, 7.5, 0.08, -2.6, 0.48, 0.7, { maxDist: 55, castShadow: false });
+  addLocalFoliage(KHULNA_PLASTIC_STOOL_URL, 3.3, 0.08, -2.9, 0.52, 0.4, { maxDist: 55, castShadow: false });
+  addLocalFoliage(KHULNA_CLASSROOM_CHAIR_URL, -5.2, 0.08, -6.2, 0.88, 1.2, { maxDist: 55, castShadow: false });
   for (let ix = 0; ix < 6; ix++) {
-    addLocalFoliage(TRIPO_IXORA_URL, 7.6 + ix * 2.5, 0.08, -1.2, 1.08, ix * 1.1, { scaleXZ: 1.08, maxDist: 175 });
+    addLocalFoliage(TRIPO_IXORA_URL, 7.6 + ix * 2.5, 0.08, -1.2, 1.08, ix * 1.1, { scaleXZ: 1.08, maxDist: 65, castShadow: false });
   }
 
-  // 195 GPU-Instanced 3D Durba Grass Clumps (smart 62m draw distance so distant Khulna city stays locked 60+ FPS!)
+  // 195 GPU-Instanced 3D Durba Grass Clumps (smart 42m draw distance so South Central Rd stays locked 60+ FPS while courtyard stays 100% lush!)
   const grassRng = seededRandom(198605);
   for (let g = 0; g < 195; g++) {
     const gx = -3.2 + grassRng() * 24.8;
     const gz = -31.8 + grassRng() * 23.6;
     addLocalFoliage(DURBA_GRASS_3D_URL, gx, 0.09, gz, 0.20 + grassRng() * 0.20, grassRng() * Math.PI * 2, {
-      scaleXZ: 1.1 + grassRng() * 0.7, maxDist: 62, swayAmp: 0.016, castShadow: false,
+      scaleXZ: 1.1 + grassRng() * 0.7, maxDist: 42, swayAmp: 0.016, castShadow: false,
     });
   }
   // Wild roadside grass tufts sprouting naturally along the East ochre wall sidewalk seam (`step_8_shot_2.png` bottom!)
@@ -2515,11 +2515,18 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
   const hijabWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f4f8, roughness: 0.80 });
   allMats.push(abayaDarkMat, abayaPurpleMat, hijabWhiteMat);
 
-  const spawnMadrasahFemaleNPC = ({ lx, ly = 0.09, lz, rotY = 0, url, outfit = 'madrasah_purple' }) => {
+  const courtyardNpcG = new THREE.Group();
+  courtyardNpcG.name = 'MohilaAlia_CourtyardStudents';
+  npcG.add(courtyardNpcG);
+  const innerCourtyardNpcG = new THREE.Group();
+  innerCourtyardNpcG.name = 'MohilaAlia_InnerCourtyardStudents';
+  npcG.add(innerCourtyardNpcG);
+
+  const spawnMadrasahFemaleNPC = ({ lx, ly = 0.09, lz, rotY = 0, url, outfit = 'madrasah_purple', visibleFromGate = false }) => {
     const fg = new THREE.Group();
     fg.position.set(lx, ly, lz);
     fg.rotation.y = rotY;
-    npcG.add(fg);
+    (visibleFromGate ? courtyardNpcG : innerCourtyardNpcG).add(fg);
 
     const sh = new THREE.Mesh(_contactShadowGeo, _contactShadowMat);
     sh.scale.set(0.66, 1, 0.66);
@@ -2609,9 +2616,9 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
   const STUDENT_SEATED_URL = './assets/commerce_college/pioneer_student_seated.glb';
   const GUARDIAN_URL = './assets/commerce_college/pioneer_seated_guardian.glb';
 
-  // Group 1: 3 students chatting in entry courtyard walkway (`step_26_shot_3.png`)
-  spawnMadrasahFemaleNPC({ lx: -1.8, lz: -9.2, rotY: 0.75, url: STUDENT_URL, outfit: 'madrasah_purple' });
-  spawnMadrasahFemaleNPC({ lx: -0.7, lz: -8.6, rotY: -2.1, url: STUDENT_URL, outfit: 'abaya_black' });
+  // Group 1: 3 students chatting in entry courtyard walkway (`step_26_shot_3.png` — center 2 visible straight through main gate!)
+  spawnMadrasahFemaleNPC({ lx: -1.8, lz: -9.2, rotY: 0.75, url: STUDENT_URL, outfit: 'madrasah_purple', visibleFromGate: true });
+  spawnMadrasahFemaleNPC({ lx: -0.7, lz: -8.6, rotY: -2.1, url: STUDENT_URL, outfit: 'abaya_black', visibleFromGate: true });
   spawnMadrasahFemaleNPC({ lx: -1.3, lz: -10.1, rotY: 0.15, url: STUDENT_URL, outfit: 'default' });
   // Group 2: 2 students walking along the 3-Story Blue Building GF Colonnade (`step_26_shot_3.png` right)
   spawnMadrasahFemaleNPC({ lx: -4.4, lz: -15.4, rotY: 0.25, url: STUDENT_URL, outfit: 'madrasah_purple' });
@@ -2720,14 +2727,21 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     if (root.visible !== wantVis) root.visible = wantVis;
     if (wantVis) {
       const { lx, lz } = mohilaAliaWorldToLocalXZ(playerPos.x, playerPos.z);
-      const inCourtyardOrNear = (lz < -2.0 && lx >= -22.0 && lx <= 26.0 && lz >= -48.0) || dSq <= 24 * 24;
-      const wantInt = dSq <= intDistSq && inCourtyardOrNear;
+      // Strictly gate 8 stories of enclosed classrooms & behind-wall students until inside campus courtyard (zero wasted behind-wall polygons on South Central Rd!)
+      const inCourtyard = lz < -0.5 && lx >= -22.0 && lx <= 26.0 && lz >= -48.0;
+      const atGateOpening = lz < 1.2 && lx >= -8.0 && lx <= 10.0 && lz >= -48.0;
+      const wantBlueInt = dSq <= intDistSq && inCourtyard;
+      const wantAcadInt = dSq <= intDistSq && (lz < -4.0 && lx >= -22.0 && lx <= 26.0 && lz >= -48.0);
       const wantNpc = dSq <= npcDistSq;
-      if (blueIntG.visible !== wantInt) blueIntG.visible = wantInt;
-      if (acadIntG.visible !== wantInt) acadIntG.visible = wantInt;
+      const wantGateNpcs = wantNpc && (inCourtyard || dSq <= 34 * 34);
+      const wantInnerNpcs = wantNpc && (inCourtyard || atGateOpening);
+      if (blueIntG.visible !== wantBlueInt) blueIntG.visible = wantBlueInt;
+      if (acadIntG.visible !== wantAcadInt) acadIntG.visible = wantAcadInt;
       if (npcG.visible !== wantNpc) npcG.visible = wantNpc;
-      // 75m Shadow-Caster Range Gating: sun shadow frustum is +-25m around player, so disable shadow submission beyond 75m (0% visual diff, huge FPS win!)
-      const wantShadow = dSq <= 75 * 75;
+      if (courtyardNpcG.visible !== wantGateNpcs) courtyardNpcG.visible = wantGateNpcs;
+      if (innerCourtyardNpcG.visible !== wantInnerNpcs) innerCourtyardNpcG.visible = wantInnerNpcs;
+      // 58m Shadow-Caster Range Gating: sun shadow frustum is +-25m around player, so disable shadow submission beyond 58m!
+      const wantShadow = dSq <= 58 * 58;
       if (lastShadowActive !== wantShadow) {
         lastShadowActive = wantShadow;
         exteriorStatic.traverse((o) => {

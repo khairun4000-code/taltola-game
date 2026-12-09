@@ -1315,13 +1315,17 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     rodBetween(exteriorShellG, [-10.98, by, Z_FRONT + 0.34], [-9.42, by, Z_FRONT + 0.34], 0.036, vm.antiqueGold, 8);
     rodBetween(exteriorShellG, [-10.20, by, Z_FRONT + 0.05], [-10.20, by, Z_FRONT + 0.34], 0.026, anodizedMullionMat, 6);
   }
-  // Night-only architectural warm 2600K grazing wall-washer uplight cones on all 5 left concrete pilasters!
+  // Night-only architectural warm 2600K grazing wall-washer uplight cones on all 5 left concrete pilasters (hidden during daylight!)
+  const facadeWashG = new THREE.Group();
+  facadeWashG.visible = false;
+  root.add(facadeWashG);
   for (const px of [-12.90, -10.20, -7.50, -4.80, -2.10]) {
     for (const wy of [11.6, 17.8]) {
       const wash = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 4.6), facadeWashMat);
       wash.position.set(px, wy, Z_FRONT + 0.30);
-      wash.userData.noMerge = true;
-      exteriorShellG.add(wash);
+      wash.castShadow = false;
+      wash.receiveShadow = false;
+      facadeWashG.add(wash);
     }
   }
 
@@ -1373,12 +1377,13 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     const led = box(exteriorShellG, [0.038, 17.4, 0.03], [Math.sin(ang) * 1.905, 14.0, (Z_FRONT - 0.95) + Math.cos(ang) * 1.905], facadeGoldLedMat, { castShadow: false });
     led.rotation.y = ang;
   }
-  // Night-only soft golden architectural uplight cones grazing up the iconic rounded center nose!
+  // Night-only soft golden architectural uplight cones grazing up the iconic rounded center nose (hidden during daylight!)
   for (const ry of [6.9, 15.6, 21.1]) {
     const noseWash = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 4.8), facadeWashMat);
     noseWash.position.set(0, ry, Z_FRONT + 0.94);
-    noseWash.userData.noMerge = true;
-    exteriorShellG.add(noseWash);
+    noseWash.castShadow = false;
+    noseWash.receiveShadow = false;
+    facadeWashG.add(noseWash);
   }
   // Elevated backlit 4-star heritage crest medallion near top of rounded nose
   box(exteriorShellG, [2.15, 0.58, 0.14], [0, 22.9, Z_FRONT + 0.92], vm.antiqueGold, { castShadow: false });
@@ -1688,6 +1693,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
   try { dedupeStaticMaterials(stairwellG, csSkipMats); } catch {}
   try { dedupeStaticMaterials(roofDetailG, csSkipMats); } catch {}
   try { mergeStaticMeshes(exteriorShellG); } catch {}
+  try { mergeStaticMeshes(facadeWashG); } catch {}
   try { mergeStaticMeshes(stairwellG); } catch {}
   try { mergeStaticMeshes(roofDetailG); } catch {}
   for (const fg of floorGroups) {
@@ -2142,6 +2148,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
       e.mat.emissiveIntensity = e.day + (e.night - e.day) * clamped;
     }
     facadeWashMat.opacity = clamped * 0.44;
+    facadeWashG.visible = clamped > 0.02;
     poolCausticsMat.opacity = 0.44 + clamped * 0.38;
   }
 
@@ -2154,9 +2161,9 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     const footY = (playerPos.y ?? 1.68) - 1.68;
     const inside = isInsideBuilding(playerPos) || isInTowerFootprint(playerPos, 4.0);
 
-    const wantRoof = distSq <= Math.min(state.intDistSq * 1.1, 115 * 115);
+    const wantRoof = distSq <= Math.min(state.intDistSq * 1.1, 102 * 102);
     if (roofDetailG.visible !== wantRoof) roofDetailG.visible = wantRoof;
-    const wantExtHero = distSq <= ((state.qualityMode === 'ultra' || state.qualityMode === 'extreme') ? (92 * 92) : (72 * 72));
+    const wantExtHero = distSq <= ((state.qualityMode === 'ultra' || state.qualityMode === 'extreme') ? (82 * 82) : (66 * 66));
     if (exteriorHeroG.visible !== wantExtHero) exteriorHeroG.visible = wantExtHero;
 
     if (!nearBuilding) {
@@ -2173,8 +2180,8 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
       return;
     }
 
-    // Enclosed interior stairwell & elevator shaft only need to render when inside or approaching the glass entrance (<52m)
-    const wantVerticalCore = inside || distSq <= (52 * 52);
+    // Enclosed interior stairwell & elevator shaft only need to render when inside or approaching the glass entrance (<34m)
+    const wantVerticalCore = inside || distSq <= (34 * 34);
     if (liftAnimG.visible !== wantVerticalCore) liftAnimG.visible = wantVerticalCore;
     if (stairwellG.visible !== wantVerticalCore) stairwellG.visible = wantVerticalCore;
     const activeIdx = nearestFloorIndex(footY);
@@ -2182,11 +2189,11 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     for (let i = 0; i < floorGroups.length; i++) {
       const show = inside
         ? (Math.abs(i - activeIdx) <= 1 || i === 5)
-        : ((i === 0 && distSq <= 78 * 78) || (i === 1 && distSq <= 58 * 58) || (i === 5 && distSq <= 98 * 98));
-      // Keep exterior lobby/terrace architecture crisp across Royal Chattar, while culling dense 12k-tri interior furniture beyond 44m outdoors!
+        : ((i === 0 && distSq <= 58 * 58) || (i === 1 && distSq <= 42 * 42) || (i === 5 && distSq <= 88 * 88));
+      // Keep exterior lobby/terrace architecture crisp across Royal Chattar, while culling dense 12k-tri interior furniture beyond 36m outdoors!
       const showHero = inside
         ? show
-        : (((i === 0 || i === 1) && distSq <= 44 * 44) || (i === 5 && footY > 10.0));
+        : (((i === 0 || i === 1) && distSq <= 36 * 36) || (i === 5 && footY > 10.0));
       if (floorGroups[i].visible !== show) floorGroups[i].visible = show;
       if (floorHeroGroups[i].visible !== showHero) floorHeroGroups[i].visible = showHero;
     }
