@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
 import { createUserDreamHome } from './user-dream-home.js';
+import { attachDerivedPBRMaps } from './aaa-shaders.js';
 
 function resolveCircleAABB(pos, radius, minX, maxX, minZ, maxZ) {
   const closestX = THREE.MathUtils.clamp(pos.x, minX, maxX);
@@ -61,42 +62,62 @@ function makeWeatheredPlasterTexture(baseHex, seed = 101, isOld = false) {
     s = (s * 1664525 + 1013904223) >>> 0;
     return s / 4294967296;
   };
+  const S = 512;
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = S;
+  c.height = S;
   const ctx = c.getContext('2d');
   ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, S, S);
 
-  const grains = isOld ? 2400 : 900;
+  // Soft trowel limewash variation patches
+  for (let p = 0; p < 28; p++) {
+    const px = rnd() * S;
+    const py = rnd() * S;
+    const rad = 28 + rnd() * 68;
+    const gr = ctx.createRadialGradient(px, py, 2, px, py, rad);
+    gr.addColorStop(0, rnd() > 0.46 ? `rgba(28,24,18,${isOld ? 0.095 : 0.055})` : 'rgba(255,252,245,0.055)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+  }
+
+  const grains = isOld ? 4800 : 2800;
   for (let i = 0; i < grains; i++) {
     ctx.fillStyle = rnd() > 0.5
-      ? `rgba(255,255,255,${isOld ? 0.05 : 0.03})`
-      : `rgba(38,32,26,${isOld ? 0.08 : 0.025})`;
-    ctx.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 5, 2 + rnd() * 5);
+      ? `rgba(255,255,255,${isOld ? 0.055 : 0.04})`
+      : `rgba(38,32,26,${isOld ? 0.085 : 0.042})`;
+    ctx.fillRect(rnd() * S, rnd() * S, 1.4 + rnd() * 3.6, 1.4 + rnd() * 3.6);
+  }
+  // Subtle horizontal RCC plaster joint reveal
+  for (let y = 128; y < S; y += 128) {
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillRect(0, y - 2, S, 2);
+    ctx.fillStyle = 'rgba(36,30,24,0.12)';
+    ctx.fillRect(0, y, S, 2);
   }
   if (isOld) {
     // Monsoon rain streaks & moss patina near cornice
-    for (let i = 0; i < 34; i++) {
-      const x = rnd() * 256;
-      const h = 28 + rnd() * 96;
+    for (let i = 0; i < 48; i++) {
+      const x = rnd() * S;
+      const h = 44 + rnd() * 165;
       const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, 'rgba(32,38,26,0.26)');
+      g.addColorStop(0, 'rgba(32,38,26,0.24)');
       g.addColorStop(1, 'rgba(32,38,26,0)');
       ctx.fillStyle = g;
-      ctx.fillRect(x, 0, 3 + rnd() * 9, h);
+      ctx.fillRect(x, 0, 3 + rnd() * 10, h);
     }
     // Subtle plaster cracks
     ctx.strokeStyle = 'rgba(42,35,28,0.22)';
-    ctx.lineWidth = 1.2;
-    for (let i = 0; i < 10; i++) {
-      let cx = rnd() * 256;
-      let cy = rnd() * 256;
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 14; i++) {
+      let cx = rnd() * S;
+      let cy = rnd() * S;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       for (let k = 0; k < 5; k++) {
-        cx += (rnd() - 0.5) * 24;
-        cy += rnd() * 22;
+        cx += (rnd() - 0.5) * 32;
+        cy += rnd() * 28;
         ctx.lineTo(cx, cy);
       }
       ctx.stroke();
@@ -105,6 +126,7 @@ function makeWeatheredPlasterTexture(baseHex, seed = 101, isOld = false) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -223,14 +245,35 @@ function makeBikeRampTileTexture() {
 }
 
 function createSharedGoliMaterials(m) {
-  const terracottaTile = new THREE.MeshStandardMaterial({ map: makeTerracottaTileTexture(), roughness: 0.66 });
-  const colorfulTile = new THREE.MeshStandardMaterial({ map: makeColorfulMosaicTileTexture(), roughness: 0.28, metalness: 0.08 });
-  const bikeRampTile = new THREE.MeshStandardMaterial({ map: makeBikeRampTileTexture(), roughness: 0.56 });
-  const garageFloorTile = new THREE.MeshStandardMaterial({ map: makeBikeRampTileTexture(), color: 0xe5e7eb, roughness: 0.46 });
+  const terraTex = makeTerracottaTileTexture();
+  terraTex.anisotropy = 8;
+  const terracottaTile = new THREE.MeshStandardMaterial({ map: terraTex, roughness: 0.66 });
+  attachDerivedPBRMaps(terracottaTile, terraTex, { strength: 2.2, roughBase: 0.66, normalScale: 0.72 });
+
+  const mosaicTex = makeColorfulMosaicTileTexture();
+  mosaicTex.anisotropy = 8;
+  const colorfulTile = new THREE.MeshStandardMaterial({ map: mosaicTex, roughness: 0.26, metalness: 0.08 });
+  attachDerivedPBRMaps(colorfulTile, mosaicTex, { strength: 1.7, roughBase: 0.26, normalScale: 0.54, size: 512 });
+
+  const rampTex = makeBikeRampTileTexture();
+  rampTex.anisotropy = 8;
+  const bikeRampTile = new THREE.MeshStandardMaterial({ map: rampTex, roughness: 0.56 });
+  attachDerivedPBRMaps(bikeRampTile, rampTex, { strength: 2.0, roughBase: 0.56, normalScale: 0.65 });
+  const garageFloorTile = new THREE.MeshStandardMaterial({ map: rampTex, color: 0xe5e7eb, roughness: 0.46 });
+  attachDerivedPBRMaps(garageFloorTile, rampTex, { strength: 1.8, roughBase: 0.46, normalScale: 0.58 });
+
   const greenSteelGate = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.28, metalness: 0.72 });
   const greenSteelAccent = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.25, metalness: 0.76 });
-  const tinRust = new THREE.MeshStandardMaterial({ map: makeCorrugatedTinTexture('#7b4832'), roughness: 0.72, metalness: 0.34 });
-  const tinTeal = new THREE.MeshStandardMaterial({ map: makeCorrugatedTinTexture('#275b6d'), roughness: 0.56, metalness: 0.42 });
+  const tinRustTex = makeCorrugatedTinTexture('#7b4832');
+  tinRustTex.anisotropy = 8;
+  const tinRust = new THREE.MeshStandardMaterial({ map: tinRustTex, roughness: 0.68, metalness: 0.36 });
+  attachDerivedPBRMaps(tinRust, tinRustTex, { strength: 2.3, roughBase: 0.68, normalScale: 0.72 });
+
+  const tinTealTex = makeCorrugatedTinTexture('#275b6d');
+  tinTealTex.anisotropy = 8;
+  const tinTeal = new THREE.MeshStandardMaterial({ map: tinTealTex, roughness: 0.52, metalness: 0.44 });
+  attachDerivedPBRMaps(tinTeal, tinTealTex, { strength: 2.3, roughBase: 0.52, normalScale: 0.72 });
+
   const thaiFrame = new THREE.MeshStandardMaterial({ color: 0xdce3ec, roughness: 0.22, metalness: 0.85 });
   const thaiGlass = new THREE.MeshPhysicalMaterial({
     color: 0x2563eb,
@@ -250,7 +293,9 @@ function createSharedGoliMaterials(m) {
     emissiveIntensity: 0.20,
   });
   const whiteBand = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.42 });
-  const dampPlinth = new THREE.MeshStandardMaterial({ map: makeWeatheredPlasterTexture('#4a4d45', 88, true), roughness: 0.92 });
+  const plinthTex = makeWeatheredPlasterTexture('#4a4d45', 88, true);
+  const dampPlinth = new THREE.MeshStandardMaterial({ map: plinthTex, roughness: 0.90 });
+  attachDerivedPBRMaps(dampPlinth, plinthTex, { strength: 2.4, roughBase: 0.90, normalScale: 0.78, size: 512 });
   const stairConcrete = new THREE.MeshStandardMaterial({ color: 0xd6d3ce, roughness: 0.78 });
   const liftSteel = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.28, metalness: 0.82 });
   const liftInterior = new THREE.MeshStandardMaterial({ color: 0x262d38, roughness: 0.45, metalness: 0.42 });
@@ -287,10 +332,19 @@ function createSharedGoliMaterials(m) {
     shrubMat,
     brassMat,
     makeWall(hex, seed, isOld) {
-      return new THREE.MeshStandardMaterial({
-        map: makeWeatheredPlasterTexture(hex, seed, isOld),
-        roughness: isOld ? 0.88 : 0.66,
+      const wTex = makeWeatheredPlasterTexture(hex, seed, isOld);
+      const wMat = new THREE.MeshStandardMaterial({
+        map: wTex,
+        roughness: isOld ? 0.88 : 0.74,
       });
+      attachDerivedPBRMaps(wMat, wTex, {
+        strength: isOld ? 2.35 : 1.75,
+        roughBase: isOld ? 0.88 : 0.74,
+        roughSpread: 0.20,
+        normalScale: isOld ? 0.74 : 0.54,
+        size: 512,
+      });
+      return wMat;
     },
     m,
   };

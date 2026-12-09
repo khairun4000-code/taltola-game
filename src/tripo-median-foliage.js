@@ -156,7 +156,7 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
 
   function applyVisibility() {
     const isLow = currentQuality === 'low' || currentSoftwareFast;
-    const qMult = isLow ? 0.24 : (currentQuality === 'medium' ? 0.84 : (currentQuality === 'ultra' ? 1.38 : 1.08));
+    const qMult = isLow ? 0.24 : (currentQuality === 'medium' ? 0.84 : (currentQuality === 'extreme' ? 1.50 : (currentQuality === 'ultra' ? 1.38 : 1.08)));
     for (let i = 0; i < liveMeshes.length; i++) {
       const e = liveMeshes[i];
       // Strictly on Low (512MB iGPU), trim ultra-dense (>15K-tri) ground shrub/hedge instance counts & pull in cull radii; Med/High/Ultra render 100% untouched!

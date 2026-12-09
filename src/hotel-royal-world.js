@@ -202,8 +202,13 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
     });
   }
 
-  // Non-blocking background texture warm-up so warping or driving to Royal More has zero GPU upload spike
-  if (renderer && typeof renderer.initTexture === 'function') {
+  // Proximity-triggered texture warm-up (2 textures/frame) so initial boot stays fast and approaching Royal More has zero GPU upload spike
+  let _texWarmList = null;
+  let _texWarmIdx = 0;
+  let _texWarmStarted = false;
+  function warmTextures() {
+    if (_texWarmStarted || !renderer || typeof renderer.initTexture !== 'function') return;
+    _texWarmStarted = true;
     const texList = [];
     const seenTex = new Set();
     for (let i = 0; i < allMats.length; i++) {
@@ -215,15 +220,17 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
         }
       }
     }
-    let tIdx = 0;
+    _texWarmList = texList;
     const warmSlice = () => {
-      const end = Math.min(tIdx + 4, texList.length);
-      for (; tIdx < end; tIdx++) {
-        try { renderer.initTexture(texList[tIdx]); } catch {}
+      if (!_texWarmList) return;
+      const end = Math.min(_texWarmIdx + 2, _texWarmList.length);
+      for (; _texWarmIdx < end; _texWarmIdx++) {
+        try { renderer.initTexture(_texWarmList[_texWarmIdx]); } catch {}
       }
-      if (tIdx < texList.length) requestAnimationFrame(warmSlice);
+      if (_texWarmIdx < _texWarmList.length) requestAnimationFrame(warmSlice);
+      else _texWarmList = null;
     };
-    setTimeout(() => requestAnimationFrame(warmSlice), 180);
+    requestAnimationFrame(warmSlice);
   }
 
   const liftCabinWorld = hotelRoyalLocalToWorld(LIFT_LOCAL_X, 0, LIFT_LOCAL_Z);
@@ -257,10 +264,10 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
     state.softwareFast = Boolean(softwareFast);
     const isLow = q === 'low';
     const isMed = q === 'medium';
-    const isUltra = q === 'ultra';
+    const isUltra = q === 'ultra' || q === 'extreme';
 
-    state.podiumIntDistSq = isLow ? (56 * 56) : (isMed ? (82 * 82) : (isUltra ? (128 * 128) : (104 * 104)));
-    state.towerIntDistSq = isLow ? (38 * 38) : (isMed ? (54 * 54) : (isUltra ? (96 * 96) : (72 * 72)));
+    state.podiumIntDistSq = isLow ? (56 * 56) : (isMed ? (86 * 86) : (isUltra ? (148 * 148) : (112 * 112)));
+    state.towerIntDistSq = isLow ? (38 * 38) : (isMed ? (56 * 56) : (isUltra ? (108 * 108) : (78 * 78)));
 
     const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
     const targetAniso = softwareFast
@@ -1054,6 +1061,7 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
     setEnvironmentMap,
     setNightFactor,
     syncInteriorVisibility,
+    warmTextures,
     isInTowerFootprint,
     isInsideBuilding,
     getPrompt,

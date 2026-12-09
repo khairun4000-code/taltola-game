@@ -1892,14 +1892,14 @@ function buildAltapoleLaneCorridor(staticG, dynamicG, bank, m, helpers, treesG =
     }
   }
 
-  // North & South Entry Street Signpoles
-  addCyl(staticG, 0.06, 0.08, 3.7, [169.1, 1.85, -514.0], bank.darkMetal, 8);
+  // North & South Entry Street Signpoles (placed cleanly inside Altapole Lane clear of Ispahani Sales Center canopy!)
+  addCyl(staticG, 0.06, 0.08, 3.7, [168.4, 1.85, -504.2], bank.darkMetal, 8);
   addIlluminatedSign(dynamicG, bank, {
     title: 'আলতাপোল লেন · লোয়ার যশোর রোড মোড়',
     subtitle: 'ALTAPOLE LANE · WARD 23 · KHULNA',
     bg: '#0f3d2e',
     accent: '#d9ed9c',
-  }, [169.1, 3.45, -514.0], 0, 3.8, 1.12);
+  }, [168.4, 3.45, -504.2], 0, 3.6, 1.05);
 
   addCyl(staticG, 0.06, 0.08, 3.7, [160.2, 1.85, -302.0], bank.darkMetal, 8);
   addIlluminatedSign(dynamicG, bank, {

@@ -1444,8 +1444,7 @@ function buildSouthCentralToAltapole(staticG, dynamicG, bank, phys) {
     { cx: 78.0, cz: -304.2, rotY: scYaw2 + Math.PI * 0.5, w: 16.5, d: 9.5, floors: 4, wall: bank.peachWall, acc: bank.terracottaWall, awn: bank.awningRed, sh: bank.shutterGrey, title: 'খুলনা হোটেল, বিরিয়ানি ও মিষ্টান্ন ঘর', sub: 'SOUTH CENTRAL ROAD · ALTAPOLE LINK', bg: '#991b1b', seed: 739 },
     { cx: 106.0, cz: -297.6, rotY: scYaw2 + Math.PI * 0.5, w: 16.5, d: 9.5, floors: 5, wall: bank.creamWall, acc: bank.mosqueGreen, awn: bank.awningGreen, sh: bank.shutterGreen, title: 'সেন্ট্রাল রেসিডেন্স · সুপার শপ ও ফার্মেসি', sub: 'আবাসিক অ্যাপার্টমেন্ট ও মার্কেট · সাউথ সেন্ট্রাল রোড', bg: '#064e3b', seed: 743 },
     { cx: 134.0, cz: -291.0, rotY: scYaw2 + Math.PI * 0.5, w: 16.5, d: 9.5, floors: 4, wall: bank.paleBlueWall, acc: bank.slateTrim, awn: bank.awningBlue, sh: bank.shutterBlue, title: 'আলতাপোল লেন কর্নার · লাইব্রেরি ও স্টেশনারি', sub: 'ALTAPOLE LANE JUNCTION · SOUTH CENTRAL RD', bg: '#1e3a8a', seed: 747 },
-    // Far East Altapole Lane Terminus Backdrop Plaza (closes open sky gap looking straight East in `haji_06`!)
-    { cx: 184.0, cz: -290.5, rotY: scYaw2 + Math.PI, w: 22.0, d: 9.8, floors: 5, wall: bank.peachWall, acc: bank.slateTrim, awn: bank.awningBlue, sh: bank.shutterBlue, title: 'আলতাপোল সেন্ট্রাল প্লাজা · খুলনা', sub: 'SOUTH CENTRAL RD × ALTAPOLE LANE', bg: '#0c4a6e', seed: 753 },
+    // East of x = 165 opens directly onto 1:1 Khulna Mohila Alia Fazil Model Madrasah (20 South Central Rd), Masjid-e-Tayyeba & District Police Lines!
   ];
 
   for (const b of scBuildings) {

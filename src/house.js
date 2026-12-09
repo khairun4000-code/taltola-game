@@ -1238,13 +1238,18 @@ function buildSideAndRearElevations(staticGroup, m, floors) {
       }
     }
 
-    for (const acY of [4.1, 7.15]) {
+    for (const acY of [4.1, 7.15, 10.2, 13.25]) {
       const acX = side === -1 ? 6.95 : 13.4;
       box(staticGroup, [0.78, 0.54, 0.32], [acX, acY, side * 5.62], m.whiteBand);
       cylinder(staticGroup, 0.19, 0.19, 0.34, [acX - 0.12, acY, side * 5.62], m.darkMetal, 12).rotation.x = Math.PI / 2;
       for (const bx of [-0.3, 0.3]) {
         box(staticGroup, [0.05, 0.35, 0.36], [acX + bx, acY - 0.28, side * 5.58], m.darkMetal);
       }
+    }
+    // Exterior horizontal RCC floor-band drip moldings & damp-proof base plinth along side elevations
+    box(staticGroup, [8.42, 0.24, 0.05], [10.18, 0.12, side * 5.48], m.darkConcrete);
+    for (const bandY of [3.05, 6.10, 9.15, 12.20, 15.25]) {
+      box(staticGroup, [8.46, 0.11, 0.07], [10.18, bandY, side * 5.49], m.whiteBand);
     }
   }
 
@@ -1356,6 +1361,8 @@ export function buildHouse(scene, m) {
       } else {
         balconyRail(staticGroup, m, floorY, zCenter, width, side === -1 && level > 1);
       }
+      // Warm balcony soffit bulkhead sconce light (illuminates Taltola verandas cleanly at night!)
+      box(staticGroup, [0.18, 0.045, 0.28], [5.42, floorY + 2.91, zCenter], m.lamp, { castShadow: false });
     }
     frontWindow(staticGroup, m, { x: 5.53, y: floorY + 1.47, z: 0.72, width: 0.44, height: 2.18, frosted: true, openable: true });
     for (let i = 0; i < 6; i++) {
@@ -1374,11 +1381,21 @@ export function buildHouse(scene, m) {
     staticGroup.add(cloth);
   }
 
-  // Rooftop Parapet Walls (ছাদের রেলিং দেয়াল — leaving Rooftop Lift Entrance open at x=14.28, z=-0.64..+0.64)
+  // Rooftop Parapet Walls & Overhanging Coping Moldings (ছাদের রেলিং দেয়াল — leaving Rooftop Lift Entrance open at x=14.28, z=-0.64..+0.64)
   box(staticGroup, [0.22, 0.92, 11.1], [5.88, 15.72, 0], m.plaster);
-  for (const z of [-5.46, 5.46]) box(staticGroup, [8.48, 0.92, 0.22], [10.12, 15.72, z], m.plaster);
+  box(staticGroup, [0.30, 0.08, 11.22], [5.86, 16.21, 0], m.whiteBand);
+  for (const z of [-5.46, 5.46]) {
+    box(staticGroup, [8.48, 0.92, 0.22], [10.12, 15.72, z], m.plaster);
+    box(staticGroup, [8.58, 0.08, 0.30], [10.12, 16.21, z], m.whiteBand);
+  }
   box(staticGroup, [0.22, 0.92, 4.34], [14.28, 15.72, -3.38], m.plaster);
+  box(staticGroup, [0.30, 0.08, 4.40], [14.30, 16.21, -3.38], m.whiteBand);
   box(staticGroup, [0.22, 0.92, 4.34], [14.28, 15.72, 3.38], m.plaster);
+  box(staticGroup, [0.30, 0.08, 4.40], [14.30, 16.21, 3.38], m.whiteBand);
+  // Ground-floor front porch soffit lights & dark granite plinth skirting
+  box(staticGroup, [0.20, 0.045, 0.34], [5.46, 2.91, 0], m.lamp, { castShadow: false });
+  box(staticGroup, [0.05, 0.24, 4.55], [5.95, 0.12, -3.02], m.darkConcrete);
+  box(staticGroup, [0.05, 0.24, 4.55], [5.95, 0.12, 3.02], m.darkConcrete);
   for (let z = -1.05; z <= 1.06; z += 0.3) {
     rodBetween(staticGroup, [5.48, 15.3, z], [5.48, 16.45, z], 0.035, m.aluminum);
   }
@@ -1404,18 +1421,20 @@ export function buildHouse(scene, m) {
   try {
     bathReflector = new Reflector(new THREE.PlaneGeometry(0.50, 0.70), {
       clipBias: 0.003,
-      textureWidth: 512,
-      textureHeight: 512,
+      textureWidth: 384,
+      textureHeight: 384,
       color: 0xd8e2ec,
+      multisample: 0,
     });
     bathReflector.visible = false;
     group.add(bathReflector);
 
     wardrobeReflector = new Reflector(new THREE.PlaneGeometry(0.46, 1.48), {
       clipBias: 0.003,
-      textureWidth: 512,
-      textureHeight: 512,
+      textureWidth: 384,
+      textureHeight: 384,
       color: 0xd8e2ec,
+      multisample: 0,
     });
     wardrobeReflector.visible = false;
     group.add(wardrobeReflector);

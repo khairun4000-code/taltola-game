@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Reflector } from 'three/addons/objects/Reflector.js';
 import { box, cylinder, rodBetween } from './scene-utils.js';
 
 /**
@@ -166,60 +165,99 @@ function createCastleSmokedMirror(
   width,
   height,
   {
-    res = 512,
     tint = 0xeae0d3,
     baseTint = 0x1f1915,
     reflectMix = 0.37,
     brushedStrength = 0.030,
     etchStrength = 0.0,
     coveGlow = 0.17,
-    maxDist = 11.5,
   } = {},
 ) {
   const geo = new THREE.PlaneGeometry(width, height);
-  const mirror = new Reflector(geo, {
-    clipBias: 0.003,
-    textureWidth: res,
-    textureHeight: res,
-    color: tint,
-    shader: CS_SMOKED_BRONZE_SHADER,
-    multisample: 0,
+  // Physical Clearcoat HDR PMREM Smoked-Bronze Mirror Glass (MSAA-safe: ZERO mid-RenderPass recursive framebuffer unbinds!)
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(baseTint).lerp(new THREE.Color(tint), 0.14),
+    roughness: 0.045,
+    metalness: THREE.MathUtils.clamp(0.54 + reflectMix * 0.85, 0.72, 0.96),
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.024,
+    reflectivity: 1.0,
+    envMapIntensity: 1.85 * (reflectMix / 0.36),
   });
-  mirror.material.uniforms.baseTint.value.setHex(baseTint);
-  mirror.material.uniforms.reflectMix.value = reflectMix;
-  mirror.material.uniforms.brushedStrength.value = brushedStrength;
-  mirror.material.uniforms.etchStrength.value = etchStrength;
-  mirror.material.uniforms.coveGlow.value = coveGlow;
-  mirror.userData.noMerge = true;
-  _csAllMirrors.push(mirror);
-  const origRender = mirror.onBeforeRender;
-  const maxDistSq = maxDist * maxDist;
-
-  mirror.onBeforeRender = function (renderer, scene, camera, geometry, material, group) {
-    if (_csMirrorDepth > 0) return;
-    _csObjPos.setFromMatrixPosition(mirror.matrixWorld);
-    _csCamPos.setFromMatrixPosition(camera.matrixWorld);
-    if (_csObjPos.distanceToSquared(_csCamPos) > maxDistSq) return;
-
-    _csMirrorDepth += 1;
-    const prevTM = renderer.toneMapping;
-    const hiddenSiblings = [];
-    for (let i = 0; i < _csAllMirrors.length; i++) {
-      const m = _csAllMirrors[i];
-      if (m !== mirror && m.visible) {
-        m.visible = false;
-        hiddenSiblings.push(m);
-      }
-    }
-    try {
-      renderer.toneMapping = THREE.NoToneMapping;
-      origRender.call(this, renderer, scene, camera, geometry, material, group);
-    } finally {
-      renderer.toneMapping = prevTM;
-      for (let i = 0; i < hiddenSiblings.length; i++) hiddenSiblings[i].visible = true;
-      _csMirrorDepth -= 1;
-    }
+  const uniforms = {
+    uBaseTint: { value: new THREE.Color(baseTint) },
+    uBrushedStrength: { value: brushedStrength },
+    uEtchStrength: { value: etchStrength },
+    uCoveGlow: { value: coveGlow },
   };
+  mat.customProgramCacheKey = () => 'cs-smoked-bronze-phys-v5';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uBaseTint = uniforms.uBaseTint;
+    shader.uniforms.uBrushedStrength = uniforms.uBrushedStrength;
+    shader.uniforms.uEtchStrength = uniforms.uEtchStrength;
+    shader.uniforms.uCoveGlow = uniforms.uCoveGlow;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vCsLocalUv;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCsLocalUv = uv;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform vec3 uBaseTint;
+        uniform float uBrushedStrength;
+        uniform float uEtchStrength;
+        uniform float uCoveGlow;
+        varying vec2 vCsLocalUv;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        {
+          float softSheen = 0.5 + 0.5 * sin(vCsLocalUv.x * 3.14159 + vCsLocalUv.y * 1.25);
+          float vertGrad = mix(0.86, 1.16, vCsLocalUv.y);
+          vec3 metalBase = uBaseTint * vertGrad + vec3(1.0, 0.88, 0.72) * (softSheen * uBrushedStrength * 0.42);
+          float edgeX = min(vCsLocalUv.x, 1.0 - vCsLocalUv.x);
+          float edgeY = min(vCsLocalUv.y, 1.0 - vCsLocalUv.y);
+          float minEdge = min(edgeX, edgeY);
+          float bevel = smoothstep(0.0, 0.014, minEdge);
+          float trimOuter = smoothstep(0.022, 0.025, minEdge) * (1.0 - smoothstep(0.025, 0.028, minEdge));
+          diffuseColor.rgb = mix(diffuseColor.rgb, metalBase, 0.55) * (0.72 + 0.28 * bevel);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.70, 0.44), trimOuter * 0.55);
+
+          float topWash = pow(smoothstep(0.66, 1.0, vCsLocalUv.y), 2.0) * 0.68;
+          float botWash = pow(smoothstep(0.24, 0.0, vCsLocalUv.y), 2.2) * 0.44;
+          float railWash = exp(-abs(vCsLocalUv.y - 0.34) * 22.0) * 0.24;
+          float sideWash = pow(smoothstep(0.14, 0.0, edgeX), 2.4) * 0.40;
+          totalEmissiveRadiance += vec3(1.0, 0.87, 0.64) * (topWash + botWash + sideWash + railWash) * uCoveGlow;
+          totalEmissiveRadiance += vec3(0.84, 0.70, 0.44) * (trimOuter * 0.24);
+
+          if (uEtchStrength > 0.001) {
+            float innerBorder = smoothstep(0.052, 0.055, minEdge) * (1.0 - smoothstep(0.055, 0.058, minEdge));
+            float inFrame = smoothstep(0.064, 0.082, minEdge);
+            float flutes = (1.0 - smoothstep(0.0, 0.070, abs(fract(vCsLocalUv.x * 11.0) - 0.5))) * inFrame * 0.24;
+            vec2 archP = vec2((vCsLocalUv.x - 0.5) * 1.65, (vCsLocalUv.y - 0.70) * 2.15);
+            float archR = length(archP);
+            float arch1 = (1.0 - smoothstep(0.0, 0.014, abs(archR - 0.45))) * step(0.70, vCsLocalUv.y) * inFrame * 0.68;
+            float arch2 = (1.0 - smoothstep(0.0, 0.012, abs(archR - 0.36))) * step(0.70, vCsLocalUv.y) * inFrame * 0.48;
+            float ang = atan(max(0.0, archP.y), archP.x);
+            float rays = (1.0 - smoothstep(0.0, 0.09, abs(fract(ang * 3.8197) - 0.5)))
+              * smoothstep(0.36, 0.38, archR) * (1.0 - smoothstep(0.44, 0.46, archR)) * step(0.70, vCsLocalUv.y) * inFrame * 0.46;
+            float midBand = (1.0 - smoothstep(0.0, 0.006, abs(vCsLocalUv.y - 0.70))) * inFrame * 0.46;
+            float etchAmt = clamp(
+              (innerBorder * 0.62 + flutes * (1.0 - step(0.70, vCsLocalUv.y) * 0.52) + arch1 + arch2 + rays + midBand) * uEtchStrength,
+              0.0,
+              0.42
+            );
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.72, 0.46), etchAmt);
+            totalEmissiveRadiance += vec3(0.86, 0.72, 0.46) * (etchAmt * 0.42);
+          }
+        }`,
+      );
+  };
+  const mirror = new THREE.Mesh(geo, mat);
+  mirror.castShadow = false;
+  mirror.receiveShadow = false;
+  mirror.userData.noMerge = true;
   return mirror;
 }
 
@@ -2106,10 +2144,8 @@ export function buildCastleSalamElevatorSystem({
   const cd = 2.18;
   const ch = 2.40;
 
-  const cabinLight = new THREE.PointLight(0xffefc8, 2.55, 5.4, 1.45);
-  cabinLight.position.set(0, ch - 0.24, 0.05);
-  cabinLight.castShadow = false;
-  cabinG.add(cabinLight);
+  // Cabin illumination is driven by Castle Salam's pooled scene-root key lights + ceiling cove emissives (ZERO child-group PointLight shader recompiles!)
+  const cabinLight = null;
 
   // a) Waterjet-Cut 16-Point Art-Deco Compass Starburst Marble & Brushed-Gold Floor Medallion!
   box(cabinG, [cw, 0.08, cd], [0, -0.04, 0], vm.emperadorMarble, { uvScale: 1.4 });

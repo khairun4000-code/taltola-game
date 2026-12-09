@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TALTOLA_HOUSE_OFFSET } from './khulna-geo.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
+import { getSharedArchPointLights } from './scene-utils.js';
 
 export const GARAGE_WORLD_POS = {
   x: TALTOLA_HOUSE_OFFSET.x - 13.5, // 50.5 (west side of Taltola Hospital Cross Rd at x = 64.0)
@@ -1247,14 +1248,10 @@ export function buildBangladeshiGarage(parent, options = {}) {
   bayGuideRing.position.set(0, 0.007, 1.05);
   group.add(bayGuideRing);
 
-  // Distance-Culled Real Interior Showroom PointLights (zero GPU cost anywhere else in Khulna!)
-  const bayKeyLight = new THREE.PointLight(0xfff8f2, 0, 18.0, 1.55);
-  bayKeyLight.position.set(0, 3.24, 1.85);
-  group.add(bayKeyLight);
-
-  const benchLight = new THREE.PointLight(0xdbeafe, 0, 12.5, 1.8);
-  benchLight.position.set(0.3, 2.95, -2.55);
-  group.add(benchLight);
+  // Pooled Scene-Root Showroom PointLights (permanently visible=true on Scene -> ZERO mid-drive shader recompiles!)
+  const archLightPool = getSharedArchPointLights(parent);
+  const bayKeyWorld = { x: GARAGE_WORLD_POS.x + 1.85, y: 3.24, z: GARAGE_WORLD_POS.z };
+  const benchWorld = { x: GARAGE_WORLD_POS.x - 2.55, y: 2.95, z: GARAGE_WORLD_POS.z - 0.3 };
 
   const bayWorldCenter = new THREE.Vector3(GARAGE_WORLD_POS.x, 0, GARAGE_WORLD_POS.z);
 
@@ -1335,8 +1332,7 @@ export function buildBangladeshiGarage(parent, options = {}) {
     const wantVis = !cameraPos || inShowroom || distSq <= 240 * 240;
     if (group.visible !== wantVis) group.visible = wantVis;
     if (!wantVis) {
-      if (bayKeyLight.visible) bayKeyLight.visible = false;
-      if (benchLight.visible) benchLight.visible = false;
+      archLightPool?.release('bangla_garage');
       return;
     }
 
@@ -1349,17 +1345,14 @@ export function buildBangladeshiGarage(parent, options = {}) {
     bayGuideMat.opacity = 0.24 + pulse * 0.20;
 
     if (!cameraPos || distSq < 46 * 46 || inShowroom) {
-      if (!bayKeyLight.visible) bayKeyLight.visible = true;
-      if (!benchLight.visible) benchLight.visible = true;
       const atten = cameraPos ? THREE.MathUtils.clamp(1.0 - (Math.sqrt(distSq) - 18) / 28, 0.25, 1.0) : 1.0;
       const boost = inShowroom ? 1.28 : (0.92 + curNightFactor * 0.48);
-      bayKeyLight.intensity = 10.5 * boost * atten;
-      benchLight.intensity = 7.2 * boost * atten;
+      archLightPool?.claim('bangla_garage', [
+        { x: bayKeyWorld.x, y: bayKeyWorld.y, z: bayKeyWorld.z, color: 0xfff8f2, intensity: 10.5 * boost * atten, distance: 18.0, decay: 1.55 },
+        { x: benchWorld.x, y: benchWorld.y, z: benchWorld.z, color: 0xdbeafe, intensity: 7.2 * boost * atten, distance: 12.5, decay: 1.8 },
+      ]);
     } else {
-      bayKeyLight.intensity = 0;
-      benchLight.intensity = 0;
-      if (bayKeyLight.visible) bayKeyLight.visible = false;
-      if (benchLight.visible) benchLight.visible = false;
+      archLightPool?.release('bangla_garage');
     }
   }
 

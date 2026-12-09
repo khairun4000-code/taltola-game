@@ -177,23 +177,53 @@ export function generateNormalAndRoughnessMaps(imageSource, options = {}) {
   return { normalMap, roughnessMap };
 }
 
+const _derivedPbrImageCache = new WeakMap();
+
 /**
  * Attaches Sobel normal + roughness maps derived from a diffuse Texture
- * (either synchronous CanvasTexture or async loaded HTMLImageElement).
+ * (either synchronous CanvasTexture or async loaded HTMLImageElement),
+ * with WeakMap deduplication so shared images never duplicate CPU work or GPU VRAM.
  */
 export function attachDerivedPBRMaps(material, diffuseTex, options = {}) {
   if (!material || !diffuseTex) return;
   const applyFromImage = (img) => {
     if (!img) return;
-    const { normalMap, roughnessMap } = generateNormalAndRoughnessMaps(img, {
-      ...options,
-      repeatX: diffuseTex.repeat?.x || 1,
-      repeatY: diffuseTex.repeat?.y || 1,
-      offsetX: diffuseTex.offset?.x || 0,
-      offsetY: diffuseTex.offset?.y || 0,
-      wrapS: diffuseTex.wrapS ?? THREE.RepeatWrapping,
-      wrapT: diffuseTex.wrapT ?? THREE.RepeatWrapping,
-    });
+    const cacheKey = `${options.size ?? 256}_${(options.strength ?? 2.4).toFixed(2)}_${(options.roughBase ?? 0.74).toFixed(2)}_${(options.roughSpread ?? 0.22).toFixed(2)}_${Boolean(options.invertRough)}`;
+    let perImg = _derivedPbrImageCache.get(img);
+    if (!perImg) {
+      perImg = new Map();
+      _derivedPbrImageCache.set(img, perImg);
+    }
+    const rx = diffuseTex.repeat?.x || 1;
+    const ry = diffuseTex.repeat?.y || 1;
+    const ox = diffuseTex.offset?.x || 0;
+    const oy = diffuseTex.offset?.y || 0;
+    const ws = diffuseTex.wrapS ?? THREE.RepeatWrapping;
+    const wt = diffuseTex.wrapT ?? THREE.RepeatWrapping;
+    let cached = perImg.get(cacheKey);
+    if (!cached) {
+      cached = generateNormalAndRoughnessMaps(img, {
+        ...options,
+        repeatX: 1,
+        repeatY: 1,
+      });
+      perImg.set(cacheKey, cached);
+    }
+    let { normalMap, roughnessMap } = cached;
+    if (Math.abs(rx - 1) > 1e-3 || Math.abs(ry - 1) > 1e-3 || Math.abs(ox) > 1e-3 || Math.abs(oy) > 1e-3 || ws !== normalMap.wrapS || wt !== normalMap.wrapT) {
+      normalMap = normalMap.clone();
+      normalMap.repeat.set(rx, ry);
+      normalMap.offset.set(ox, oy);
+      normalMap.wrapS = ws;
+      normalMap.wrapT = wt;
+      normalMap.needsUpdate = true;
+      roughnessMap = roughnessMap.clone();
+      roughnessMap.repeat.set(rx, ry);
+      roughnessMap.offset.set(ox, oy);
+      roughnessMap.wrapS = ws;
+      roughnessMap.wrapT = wt;
+      roughnessMap.needsUpdate = true;
+    }
     material.userData.pbrNormalMap = normalMap;
     material.userData.pbrRoughnessMap = roughnessMap;
     material.userData._origNormalMap = normalMap;
@@ -1167,24 +1197,24 @@ export const TIME_OF_DAY_PRESETS = {
     label: 'KHULNA NIGHT',
     shortLabel: 'NIGHT',
     sunPos: [-56, 76, -48],
-    sunColor: 0xb4cae8,
-    sunIntensity: 0.86,
-    hemiSky: 0x1c2b48,
-    hemiGround: 0x0f131a,
-    hemiIntensity: 0.68,
-    ambientIntensity: 0.22,
-    skyTop: 0x03060f,
-    skyHorizon: 0x0e1628,
-    skySunGlow: 0x2c4163,
-    fogColor: 0x090e19,
-    exposure: 1.06,
-    bloomStrength: 0.30,
-    bloomThreshold: 0.86,
+    sunColor: 0xc2d8f6,
+    sunIntensity: 0.94,
+    hemiSky: 0x243b63,
+    hemiGround: 0x101622,
+    hemiIntensity: 0.74,
+    ambientIntensity: 0.24,
+    skyTop: 0x020714,
+    skyHorizon: 0x0a1931,
+    skySunGlow: 0x2b4670,
+    fogColor: 0x071122,
+    exposure: 1.07,
+    bloomStrength: 0.23,
+    bloomThreshold: 0.95,
     isNight: true,
     nightFactor: 1.0,
-    starAlpha: 0.96,
-    cloudTint: [0.13, 0.18, 0.27],
-    cloudDensity: 0.38,
+    starAlpha: 0.98,
+    cloudTint: [0.15, 0.21, 0.32],
+    cloudDensity: 0.18,
   },
 };
 
@@ -1363,6 +1393,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
   const skyGeo = new THREE.SphereGeometry(320, 64, 40);
   const skyMat = new THREE.ShaderMaterial({
     uniforms: sharedUniforms,
+    extensions: { derivatives: true },
     side: THREE.BackSide,
     depthTest: false,
     depthWrite: false,
@@ -1488,8 +1519,8 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         col = mix(col, zenithCol, tTop);
         col += beltOfVenus;
 
-        float cityGlow = exp(-hPos * 11.5) * nightW * (1.0 - stormCover * 0.30);
-        col += vec3(0.068, 0.056, 0.075) * cityGlow;
+        float cityGlow = exp(-hPos * 13.0) * nightW * (1.0 - stormCover * 0.35);
+        col += vec3(0.020, 0.036, 0.068) * cityGlow;
 
         // 2. Physical Dual-Lobe Mie Solar Aureole + Limb-Darkened Sun Disc & 3D Cratered Moon (branchless texture fetch)
         float sunClearVis = 1.0 - stormCover * 0.88;
@@ -1526,20 +1557,18 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
           col += vec3(0.58, 0.70, 0.92) * lunarHalo;
         }
 
-        // 3. Night Milky Way Band + Dual-Layer Chromatic Pinpoint Stars
-        float starVis = uStarAlpha * (1.0 - clamp(uCloudDensity * 0.50 + stormCover * 0.88, 0.0, 0.98));
-        vec4 galTex = texture2D(uCloudNoiseTex, d.xz / (max(d.y, 0.02) + 0.42) * 0.45 + vec2(0.31, 0.17));
-        if (starVis > 0.01 && d.y > 0.03) {
-          float galCoord = d.x * 0.62 + d.y * 0.46 - d.z * 0.63;
-          float galBand = exp(-galCoord * galCoord * 11.0);
-          float dustRift = smoothstep(0.44, 0.72, galTex.g);
-          vec3 milkyCol = mix(vec3(0.045, 0.065, 0.115), vec3(0.11, 0.14, 0.22), galTex.r) * (1.0 - dustRift * 0.58);
-          col += milkyCol * galBand * starVis * smoothstep(0.05, 0.36, d.y) * 0.62;
+        // 3. Clean Deep Night Sky + Rare Pinpoint Twinkling Stars (sparse, authentic Khulna city night sky!)
+        float nightClearSky = 1.0 - stormCover * 0.92;
+        float starVis = uStarAlpha * nightClearSky;
+        if (starVis > 0.01 && d.y > 0.04) {
+          // Keep stars hidden inside direct lunar disc/halo glare
+          float moonMask = 1.0 - smoothstep(0.990, 0.9990, sunCosPos) * 0.95;
 
           for (int sLayer = 0; sLayer < 2; sLayer++) {
-            float gridScale = sLayer == 0 ? 155.0 : 265.0;
-            float thresh = sLayer == 0 ? 0.984 : 0.988;
-            vec2 sp = d.xz / (d.y + 0.32) * gridScale + float(sLayer) * 37.3;
+            float gridScale = sLayer == 0 ? 145.0 : 225.0;
+            // Rare, sparse city-sky star threshold (~20-35 scattered stars in view instead of thousands!)
+            float thresh = sLayer == 0 ? 0.99942 : 0.99970;
+            vec2 sp = d.xz / (d.y + 0.36) * gridScale + float(sLayer) * 37.3;
             vec2 starCell = floor(sp);
             vec2 starLocal = fract(sp) - 0.5;
             float starRnd = hash21(starCell);
@@ -1547,17 +1576,20 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
               vec2 off = hash22(starCell + 19.7) - 0.5;
               float dist = length(starLocal - off * 0.56);
               float pin = smoothstep(0.075, 0.012, dist);
-              float tw = 0.72 + 0.28 * sin(uTime * (1.8 + starRnd * 2.4) + starRnd * 62.8);
-              float mag = (sLayer == 0 ? 0.65 : 0.42) * (0.45 + 0.75 * hash21(starCell + 7.1));
+              float tw = 0.68 + 0.32 * sin(uTime * (1.65 + starRnd * 2.25) + starRnd * 62.83);
+              float mag = (sLayer == 0 ? 0.72 : 0.46) * (0.50 + 0.70 * hash21(starCell + 7.1));
               float temp = hash21(starCell + 29.3);
-              vec3 starCol = mix(vec3(0.76, 0.86, 1.00), vec3(1.00, 0.91, 0.78), temp);
-              col += starCol * pin * tw * mag * starVis * smoothstep(0.03, 0.24, d.y);
+              vec3 starCol = mix(vec3(0.76, 0.86, 1.00), vec3(1.00, 0.92, 0.80), temp);
+              col += starCol * pin * tw * mag * starVis * moonMask * smoothstep(0.04, 0.26, d.y);
             }
           }
         }
 
-        // 4. Multi-Altitude Volumetric Cloudscape (100% Unconditional D3D11-Safe Texture Sampling + Street-Level Horizon Cumulus Towers!)
+        // 4. Multi-Altitude Volumetric Cloudscape (100% Unconditional D3D11-Safe Texture Sampling + Clear Starry Fair-Weather Nights!)
         float horizonPerspectiveFade = smoothstep(0.005, 0.046, d.y);
+        // On non-stormy nights, keep the sky crystal-clear overhead so stars & Moon shine cleanly without muddy grey cloud clutter!
+        float nightFairClear = mix(1.0, mix(0.14, 0.95, stormCover), nightW);
+        float effCloudDensity = uCloudDensity * mix(1.0, mix(0.32, 1.0, stormCover), nightW);
         vec2 windMain = vec2(uTime * 0.00042, uTime * 0.00017);
 
         // Deck A (High Cirrus Uncinus wisps)
@@ -1566,24 +1598,26 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
         float cirFine = texture2D(uCloudNoiseTex, cirrusPos * 1.45 - vec2(0.31, 0.12)).a;
         float cirrusMask = smoothstep(0.54, 0.84, cirSample * 0.66 + cirFine * 0.34)
                          * smoothstep(0.025, 0.20, d.y)
-                         * (0.38 + uCloudDensity * 0.30)
-                         * (1.0 - stormCover * 0.68);
+                         * (0.38 + effCloudDensity * 0.30)
+                         * (1.0 - stormCover * 0.68)
+                         * nightFairClear;
         vec3 cirrusDayCol = mix(vec3(0.96, 0.98, 1.04), uSunGlow * 1.14, clamp(twilightW * 0.80 + pow(sunCosPos, 4.0) * 0.36, 0.0, 1.0));
-        col = mix(col, mix(cirrusDayCol, vec3(0.13, 0.17, 0.26), nightW), cirrusMask * 0.48);
+        col = mix(col, mix(cirrusDayCol, vec3(0.09, 0.14, 0.24), nightW), cirrusMask * 0.48);
 
         // Deck B (Mid Altocumulus Mackerel Cloudlets)
         vec2 altoPos = projectSkyShell(d, 0.38, 3.8) * 0.56 + windMain * 0.66 + vec2(0.41, -0.27);
         vec4 altoTex = texture2D(uCloudNoiseTex, altoPos * 0.64);
         float altoSun = texture2D(uCloudNoiseTex, (altoPos + sunNorm.xz * 0.06) * 0.64).g;
         float altoField = altoTex.r * 0.58 + altoTex.g * 0.42;
-        float altoMask = smoothstep(0.70 - uCloudDensity * 0.08, 0.88, altoField)
+        float altoMask = smoothstep(0.70 - effCloudDensity * 0.08, 0.88, altoField)
                        * smoothstep(0.022, 0.14, d.y)
-                       * (0.24 + uCloudDensity * 0.26)
-                       * (1.0 - stormCover * 0.45);
+                       * (0.24 + effCloudDensity * 0.26)
+                       * (1.0 - stormCover * 0.45)
+                       * nightFairClear;
         float altoLit = clamp((altoTex.g - altoSun) * 2.4 + 0.66, 0.0, 1.0);
         vec3 altoShade = mix(vec3(0.40, 0.52, 0.72), uFogColor * 0.82, 0.18);
         vec3 altoBright = uCloudTint * (1.22 + pow(sunCosPos, 5.0) * 0.38);
-        col = mix(col, mix(mix(altoShade, altoBright, altoLit), mix(vec3(0.04, 0.055, 0.085), vec3(0.14, 0.18, 0.27), altoLit), nightW), altoMask * 0.52);
+        col = mix(col, mix(mix(altoShade, altoBright, altoLit), mix(vec3(0.03, 0.05, 0.09), vec3(0.11, 0.16, 0.26), altoLit), nightW), altoMask * 0.52);
 
         // Deck C: Hero 6-Layer Fixed-Unrolled Volumetric Cumulus Congestus & Towering Street-Horizon Cloud Banks (ZERO jitter screen-door dots!)
         vec2 pBase = projectSkyShell(d, 0.16, 3.2) * 0.86 + windMain;
@@ -1606,8 +1640,8 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
           vec2 sampleUv = mix(pBase, pTop, hFrac);
           float sunH1 = clamp(hFrac + max(sunNorm.y, 0.14) * 0.34, 0.06, 0.99);
 
-          float dens = sampleCumulusDensityFast(sampleUv, hFrac, uCloudDensity, stormCover, uTime);
-          float occ1 = sampleCumulusDensityFast(sampleUv + sunHorizStep * 1.15, sunH1, uCloudDensity, stormCover, uTime);
+          float dens = sampleCumulusDensityFast(sampleUv, hFrac, effCloudDensity, stormCover, uTime) * nightFairClear;
+          float occ1 = sampleCumulusDensityFast(sampleUv + sunHorizStep * 1.15, sunH1, effCloudDensity, stormCover, uTime) * nightFairClear;
 
           float sunOpticalDepth = occ1 * 1.05 * mix(1.0, 2.35, uCloudDarkness);
           float beer = mix(0.36, 1.0, exp(-sunOpticalDepth * 1.45));
@@ -1628,9 +1662,9 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
                          + vec3(0.74, 0.86, 1.00) * uLightningFlash * smoothstep(0.18, 0.75, dens) * (1.55 - hFrac * 0.55);
           vec3 dayVoxel = mix(whiteVoxel, darkVoxel, uCloudDarkness);
 
-          vec3 cityUnderGlow = vec3(0.092, 0.070, 0.084) * (1.0 - hFrac) * (1.0 - stormCover * 0.25);
-          vec3 moonDirect = vec3(0.44, 0.54, 0.72) * directLit * (0.48 + pow(sunCosPos, 6.0) * 0.68);
-          vec3 nightWhiteVoxel = vec3(0.030, 0.042, 0.068) + cityUnderGlow * 0.55 + moonDirect * 0.60;
+          vec3 cityUnderGlow = vec3(0.032, 0.048, 0.082) * (1.0 - hFrac) * (1.0 - stormCover * 0.25);
+          vec3 moonDirect = vec3(0.46, 0.58, 0.78) * directLit * (0.46 + pow(sunCosPos, 6.0) * 0.68);
+          vec3 nightWhiteVoxel = vec3(0.022, 0.036, 0.064) + cityUnderGlow * 0.42 + moonDirect * 0.58;
           vec3 nightDarkVoxel = mix(vec3(0.012, 0.016, 0.026), vec3(0.052, 0.066, 0.096), hFrac * 0.7 + directLit * 0.3)
                               + cityUnderGlow * 0.35
                               + vec3(0.72, 0.84, 1.00) * uLightningFlash * smoothstep(0.20, 0.76, dens) * 1.75;
@@ -1713,12 +1747,12 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
                             + vec3(0.74, 0.86, 1.00) * uLightningFlash * (0.45 + hdriCloudMask * 0.95);
         vec3 hdriWeather = mix(hdriDayOrGold, mix(col, hdriStormCloud, 0.35 + hdriCloudMask * 0.45), stormCover * 0.86);
 
-        // Night preserves pinpoint stars, Milky Way & cratered Moon while keeping faint moonlit real cloud silhouettes
-        vec3 nightCloudSilhouette = mix(col, col + vec3(0.030, 0.044, 0.075) * hdriCloudMask, (1.0 - stormCover * 0.65));
+        // Night preserves crystal-clear stars, Milky Way & cratered Moon without daytime HDRI cloud haze obscuring the night sky
+        vec3 nightCloudSilhouette = mix(col, col + vec3(0.014, 0.024, 0.045) * hdriCloudMask * (1.0 - smoothstep(0.05, 0.22, d.y)), (1.0 - stormCover * 0.70));
         vec3 hdriFinal = mix(hdriWeather, nightCloudSilhouette, nightW);
 
-        // Preserve pure 4K real HDRI sky (with 5% subtle dynamic wind godray highlights)
-        float hdriMix = uHdriReady * (1.0 - nightW * 0.85) * (1.0 - stormCover * 0.25);
+        // Preserve pure 4K real HDRI sky by day, and pure crisp procedural astronomical sky at night!
+        float hdriMix = uHdriReady * (1.0 - nightW * 0.96) * (1.0 - stormCover * 0.25);
         col = mix(col, mix(hdriFinal, col, 0.04), hdriMix);
 
         // 7. Authentic Humid Sub-Tropical Khulna Horizon Mist (soft airy May-afternoon atmospheric haze matching Street View!)
@@ -2042,15 +2076,15 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
   const DAY_CYCLE_START_HOUR = 9.5;     // Start Day 1 in bright crisp morning daylight (09:30 AM)
 
   const DAY_KEYFRAMES = [
-    { h: 0.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.06, bloomStrength: 0.32, bloomThreshold: 0.85, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
-    { h: 4.5, sunPos: [62, 24, 18], sunColor: 0x9ab0cf, sunIntensity: 0.84, hemiSky: 0x2a395c, hemiGround: 0x171b24, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x0b1328, skyHorizon: 0x3b3d5c, skySunGlow: 0x5c4f6e, fogColor: 0x1d2334, exposure: 1.06, bloomStrength: 0.28, bloomThreshold: 0.88, nightFactor: 0.82, starAlpha: 0.48, cloudTint: [0.24, 0.28, 0.38] },
-    { h: 6.0, sunPos: [104, 16, -24], sunColor: 0xffab76, sunIntensity: 1.95, hemiSky: 0x7ea2d4, hemiGround: 0x4b3b34, hemiIntensity: 0.84, ambientIntensity: 0.22, skyTop: 0x1d4682, skyHorizon: 0xf0b28c, skySunGlow: 0xff935c, fogColor: 0xc29e8f, exposure: 1.05, bloomStrength: 0.24, bloomThreshold: 0.95, nightFactor: 0.18, starAlpha: 0.04, cloudTint: [0.98, 0.84, 0.76] },
-    { h: 9.5, sunPos: [88, 60, -72], sunColor: 0xfff1d6, sunIntensity: 3.02, hemiSky: 0x99ccff, hemiGround: 0x766450, hemiIntensity: 1.02, ambientIntensity: 0.24, skyTop: 0x0d4da3, skyHorizon: 0xb8dcf8, skySunGlow: 0xffe4bc, fogColor: 0xc2dced, exposure: 1.05, bloomStrength: 0.14, bloomThreshold: 1.06, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.99, 0.97] },
-    { h: 13.0, sunPos: [18, 114, -34], sunColor: 0xfff7e8, sunIntensity: 3.16, hemiSky: 0x99ccff, hemiGround: 0x7c6a56, hemiIntensity: 1.06, ambientIntensity: 0.25, skyTop: 0x0a499e, skyHorizon: 0xc2e2fa, skySunGlow: 0xfff0d6, fogColor: 0xc8e0f2, exposure: 1.05, bloomStrength: 0.14, bloomThreshold: 1.08, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 1.00, 1.00] },
-    { h: 16.5, sunPos: [-78, 48, -56], sunColor: 0xffd199, sunIntensity: 2.55, hemiSky: 0x9ec8f2, hemiGround: 0x5c4f3d, hemiIntensity: 1.02, ambientIntensity: 0.26, skyTop: 0x255a96, skyHorizon: 0xf4c898, skySunGlow: 0xffb368, fogColor: 0xdccbb6, exposure: 1.05, bloomStrength: 0.24, bloomThreshold: 0.94, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.00, 0.93, 0.83] },
-    { h: 18.2, sunPos: [-106, 14, -34], sunColor: 0xff8c5a, sunIntensity: 2.10, hemiSky: 0x7b6ea8, hemiGround: 0x3b2c32, hemiIntensity: 0.88, ambientIntensity: 0.25, skyTop: 0x1a2248, skyHorizon: 0xe67a5c, skySunGlow: 0xff6e38, fogColor: 0x946c70, exposure: 1.06, bloomStrength: 0.30, bloomThreshold: 0.88, nightFactor: 0.65, starAlpha: 0.20, cloudTint: [0.92, 0.60, 0.54] },
-    { h: 19.6, sunPos: [-74, 34, 18], sunColor: 0x9fb5d6, sunIntensity: 0.95, hemiSky: 0x223152, hemiGround: 0x151822, hemiIntensity: 0.70, ambientIntensity: 0.24, skyTop: 0x070d1e, skyHorizon: 0x1b233a, skySunGlow: 0x3b486e, fogColor: 0x141a2b, exposure: 1.06, bloomStrength: 0.32, bloomThreshold: 0.85, nightFactor: 0.95, starAlpha: 0.72, cloudTint: [0.16, 0.20, 0.28] },
-    { h: 24.0, sunPos: [-52, 74, 48], sunColor: 0xa8bdd8, sunIntensity: 0.76, hemiSky: 0x1c2942, hemiGround: 0x101318, hemiIntensity: 0.66, ambientIntensity: 0.23, skyTop: 0x04070e, skyHorizon: 0x111724, skySunGlow: 0x2a3b56, fogColor: 0x0b101a, exposure: 1.06, bloomStrength: 0.32, bloomThreshold: 0.85, nightFactor: 1.0, starAlpha: 0.88, cloudTint: [0.11, 0.15, 0.22] },
+    { h: 0.0, sunPos: [-56, 76, -48], sunColor: 0xc2d8f6, sunIntensity: 0.94, hemiSky: 0x243b63, hemiGround: 0x101622, hemiIntensity: 0.74, ambientIntensity: 0.24, skyTop: 0x020714, skyHorizon: 0x0a1931, skySunGlow: 0x2b4670, fogColor: 0x071122, exposure: 1.07, bloomStrength: 0.23, bloomThreshold: 0.95, nightFactor: 1.0, starAlpha: 0.98, cloudTint: [0.15, 0.21, 0.32] },
+    { h: 4.5, sunPos: [-68, 24, 22], sunColor: 0x9eb5d4, sunIntensity: 0.90, hemiSky: 0x2a3b60, hemiGround: 0x171b24, hemiIntensity: 0.70, ambientIntensity: 0.23, skyTop: 0x0a1328, skyHorizon: 0x3d3f60, skySunGlow: 0x625275, fogColor: 0x1d2334, exposure: 1.06, bloomStrength: 0.26, bloomThreshold: 0.92, nightFactor: 0.80, starAlpha: 0.52, cloudTint: [0.26, 0.30, 0.40] },
+    { h: 6.0, sunPos: [-92, 20, -48], sunColor: 0xffad78, sunIntensity: 2.15, hemiSky: 0x7ea4d8, hemiGround: 0x58463d, hemiIntensity: 0.98, ambientIntensity: 0.29, skyTop: 0x143e7c, skyHorizon: 0xf2b28a, skySunGlow: 0xff9259, fogColor: 0xc49f8f, exposure: 1.06, bloomStrength: 0.22, bloomThreshold: 1.08, nightFactor: 0.16, starAlpha: 0.04, cloudTint: [1.00, 0.85, 0.76] },
+    { h: 9.5, sunPos: [-64, 72, -82], sunColor: 0xfff6e5, sunIntensity: 2.76, hemiSky: 0x8cc6ff, hemiGround: 0x6f6150, hemiIntensity: 1.08, ambientIntensity: 0.31, skyTop: 0x083482, skyHorizon: 0x9fd0f8, skySunGlow: 0xffe2b5, fogColor: 0xbdd8f0, exposure: 1.06, bloomStrength: 0.16, bloomThreshold: 1.26, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.03, 1.01, 0.99] },
+    { h: 13.0, sunPos: [-36, 108, -56], sunColor: 0xfff8ec, sunIntensity: 2.86, hemiSky: 0x92caff, hemiGround: 0x746554, hemiIntensity: 1.10, ambientIntensity: 0.32, skyTop: 0x073284, skyHorizon: 0xaad6fa, skySunGlow: 0xfff0d6, fogColor: 0xc4ddf2, exposure: 1.06, bloomStrength: 0.15, bloomThreshold: 1.28, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.04, 1.03, 1.01] },
+    { h: 16.5, sunPos: [-78, 42, -84], sunColor: 0xffc985, sunIntensity: 2.62, hemiSky: 0x94c4f7, hemiGround: 0x6d5a46, hemiIntensity: 1.10, ambientIntensity: 0.32, skyTop: 0x0d3c7c, skyHorizon: 0xf2ba82, skySunGlow: 0xff9f4d, fogColor: 0xdcc3a8, exposure: 1.05, bloomStrength: 0.20, bloomThreshold: 1.18, nightFactor: 0.0, starAlpha: 0.0, cloudTint: [1.05, 0.93, 0.80] },
+    { h: 18.2, sunPos: [-108, 17, -68], sunColor: 0xff7e4a, sunIntensity: 2.26, hemiSky: 0x7869ab, hemiGround: 0x3b2a30, hemiIntensity: 0.88, ambientIntensity: 0.24, skyTop: 0x101942, skyHorizon: 0xee6d4a, skySunGlow: 0xff5a26, fogColor: 0x9c686c, exposure: 1.06, bloomStrength: 0.26, bloomThreshold: 0.96, nightFactor: 0.65, starAlpha: 0.28, cloudTint: [0.98, 0.58, 0.48] },
+    { h: 19.6, sunPos: [-74, 38, -24], sunColor: 0xb4ccf0, sunIntensity: 1.00, hemiSky: 0x263b64, hemiGround: 0x131926, hemiIntensity: 0.74, ambientIntensity: 0.24, skyTop: 0x03091a, skyHorizon: 0x10203c, skySunGlow: 0x354d78, fogColor: 0x0b1426, exposure: 1.07, bloomStrength: 0.23, bloomThreshold: 0.95, nightFactor: 0.95, starAlpha: 0.86, cloudTint: [0.17, 0.23, 0.34] },
+    { h: 24.0, sunPos: [-56, 76, -48], sunColor: 0xc2d8f6, sunIntensity: 0.94, hemiSky: 0x243b63, hemiGround: 0x101622, hemiIntensity: 0.74, ambientIntensity: 0.24, skyTop: 0x020714, skyHorizon: 0x0a1931, skySunGlow: 0x2b4670, fogColor: 0x071122, exposure: 1.07, bloomStrength: 0.23, bloomThreshold: 0.95, nightFactor: 1.0, starAlpha: 0.98, cloudTint: [0.15, 0.21, 0.32] },
   ];
 
   const _cA = new THREE.Color();
@@ -2147,8 +2181,8 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     sharedUniforms.uCloudTint.value.set(...preset.cloudTint);
     sharedUniforms.uStarAlpha.value = preset.starAlpha;
     sharedUniforms.uNightFactor.value = preset.nightFactor;
-    const isUltraQuality = quality === 'ultra';
-    sharedUniforms.uQualityUltra.value = isUltraQuality ? 1.0 : 0.0;
+    const isUltraQuality = quality === 'ultra' || quality === 'extreme';
+    sharedUniforms.uQualityUltra.value = quality === 'extreme' ? 1.15 : (isUltraQuality ? 1.0 : 0.0);
 
     const lowFillMult = quality === 'low' ? 1.12 : (quality === 'medium' ? 1.06 : 1.04);
     baseSunIntensity = preset.sunIntensity * (isUltraQuality ? 1.06 : (quality === 'high' ? 1.02 : 1.0));
@@ -2236,7 +2270,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
       const dayVis = 1.0 - nightW;
       const horizonFade = THREE.MathUtils.smoothstep(sharedUniforms.uSunDir.value.y, -0.02, 0.14);
       const stormVis = 1.0 - THREE.MathUtils.smoothstep(stormCover, 0.18, 0.84);
-      const isUltra = quality === 'ultra';
+      const isUltra = quality === 'ultra' || quality === 'extreme';
       const strength = dayVis * horizonFade * stormVis * (isUltra ? 0.34 : (quality === 'high' ? 0.20 : 0.10));
       if (strength <= 0.01) {
         solarCoronaMesh.visible = false;
@@ -2417,8 +2451,14 @@ export function upgradeReflectiveBuildingFacade(material, skySharedUniforms, opt
       .replace(
         '#include <worldpos_vertex>',
         `#include <worldpos_vertex>
-        vBldgWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-        vBldgWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`
+        vec4 _bldgInstPos = vec4(transformed, 1.0);
+        vec3 _bldgInstNrm = objectNormal;
+        #ifdef USE_INSTANCING
+          _bldgInstPos = instanceMatrix * _bldgInstPos;
+          _bldgInstNrm = mat3(instanceMatrix) * _bldgInstNrm;
+        #endif
+        vBldgWorldPos = (modelMatrix * _bldgInstPos).xyz;
+        vBldgWorldNormal = normalize(mat3(modelMatrix) * _bldgInstNrm);`
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -2492,44 +2532,48 @@ export function upgradeReflectiveBuildingFacade(material, skySharedUniforms, opt
           float rndRoom = hashBldg3(blockSeed);
           float rndTone = hashBldg3(blockSeed + 7.31);
 
-          // Warm vs cool daylight fluorescent Khulna office/apartment palette
-          vec3 warmBulb = vec3(1.00, 0.80, 0.52);
-          vec3 coolTube = vec3(0.82, 0.93, 1.00);
-          vec3 lightTint = mix(warmBulb, coolTube, step(0.58, rndTone));
+          // Warm family bedroom/living bulb vs crisp daylight LED tube vs soft TV glow
+          vec3 warmBulb = vec3(1.00, 0.78, 0.48);
+          vec3 cozyAmber = vec3(0.98, 0.68, 0.38);
+          vec3 coolTube = vec3(0.84, 0.93, 1.00);
+          vec3 lightTint = rndTone < 0.36 ? warmBulb : (rndTone < 0.66 ? cozyAmber : coolTube);
 
           bool hitCeiling = (tWallV <= tBack && tWallV <= tWallU && rV > 0.0);
           bool hitFloor = (tWallV <= tBack && tWallV <= tWallU && rV <= 0.0);
 
-          vec3 roomCol = lightTint * (0.28 + 0.24 * (1.0 - hitLocal.z * 0.55));
+          vec3 roomCol = lightTint * (0.24 + 0.22 * (1.0 - hitLocal.z * 0.55));
           if (hitCeiling) {
-            // Dual recessed ceiling LED panels in 3D perspective
-            float p1 = step(abs(hitLocal.x - 0.32), 0.095) * step(abs(fract(hitLocal.z * 1.6) - 0.5), 0.30);
-            float p2 = step(abs(hitLocal.x - 0.68), 0.095) * step(abs(fract(hitLocal.z * 1.6) - 0.5), 0.30);
+            // Recessed ceiling LED panel / tube-light fixture in 3D perspective
+            float p1 = step(abs(hitLocal.x - 0.34), 0.09) * step(abs(fract(hitLocal.z * 1.5) - 0.5), 0.28);
+            float p2 = step(abs(hitLocal.x - 0.66), 0.09) * step(abs(fract(hitLocal.z * 1.5) - 0.5), 0.28);
             float panel = max(p1, p2);
-            roomCol = mix(lightTint * 0.22, lightTint * 1.65, panel);
+            roomCol = mix(lightTint * 0.20, lightTint * 1.25, panel);
           } else if (hitFloor) {
-            roomCol = lightTint * 0.14;
+            roomCol = lightTint * 0.13;
           } else {
-            // Back/side interior walls with subtle desk/shelf band & window blinds
-            float deskShadow = smoothstep(0.28, 0.36, hitLocal.y);
-            float blinds = 0.88 + 0.12 * sin(roomFrac.y * 42.0);
-            float curtain = step(0.35, rndTone) * smoothstep(0.45, 0.85, roomFrac.y) * 0.12;
-            roomCol = lightTint * (0.18 + 0.36 * deskShadow + curtain) * blinds;
+            // Back/side interior walls with furniture silhouette, framed wall art & Bangladeshi fabric drapes
+            float furnitureSil = smoothstep(0.26, 0.36, hitLocal.y);
+            float drapeEdge = (1.0 - smoothstep(0.04, 0.22, roomFrac.x)) + smoothstep(0.78, 0.96, roomFrac.x);
+            float drapeFold = 0.84 + 0.16 * sin(roomFrac.x * 58.0);
+            float hasDrape = step(0.28, rndTone);
+            vec3 wallBase = lightTint * (0.16 + 0.32 * furnitureSil);
+            vec3 drapeCol = mix(vec3(0.62, 0.44, 0.30), vec3(0.32, 0.48, 0.56), step(0.64, rndRoom)) * lightTint * 0.68 * drapeFold;
+            roomCol = mix(wallBase, drapeCol, clamp(drapeEdge * hasDrape * 0.72, 0.0, 0.75));
           }
 
-          // Active room occupancy: subtle sunlit/interior depth by day, vibrant warm city windows at sunset/night!
-          float litDay = step(0.44, rndRoom) * 0.48 + 0.14;
-          float litNight = step(0.32, rndRoom) * 1.28 + 0.05;
+          // Natural lived-in occupancy: subtle room depth by day, ~62% warm/cool lit flats & ~38% dark sleeping rooms at night!
+          float litDay = step(0.46, rndRoom) * 0.36 + 0.10;
+          float litNight = step(0.38, rndRoom) * (0.62 + 0.34 * fract(rndRoom * 13.7)) + 0.025;
           float roomActivity = mix(litDay, litNight, smoothstep(0.15, 0.85, uBldgNight));
 
-          // Crisp architectural glass reflection boost + solar specular glint
+          // Crisp architectural glass reflection boost + solar/lunar specular glint
           vec3 reflDir = reflect(viewRay, wN);
           vec3 skyRefl = mix(uBldgSkyHorizon, uBldgSkyTop, clamp(reflDir.y * 0.85 + 0.15, 0.0, 1.0));
-          float sunGlint = pow(max(dot(reflDir, normalize(uBldgSunDir)), 1e-4), 48.0) * (1.0 - uBldgNight * 0.85);
-          vec3 glassSheen = skyRefl * (0.16 + fresnel * 0.52) * (1.0 - uBldgNight * 0.65) + uBldgSunColor * sunGlint * (1.35 + uBldgUltra * 0.28);
+          float sunGlint = pow(max(dot(reflDir, normalize(uBldgSunDir)), 1e-4), 48.0) * (1.0 - uBldgNight * 0.72);
+          vec3 glassSheen = skyRefl * (0.16 + fresnel * 0.50) * (1.0 - uBldgNight * 0.45) + uBldgSunColor * sunGlint * (1.25 + uBldgUltra * 0.25);
 
-          // Grazing angles turn glass into a sky mirror; straight-on view reveals 3D interior rooms
-          vec3 interiorVisible = roomCol * roomActivity * (1.0 - fresnel * 0.76);
+          // Grazing angles turn glass into a sky/moonlight mirror; straight-on view reveals lived-in 3D interior rooms
+          vec3 interiorVisible = min(roomCol * roomActivity * (1.0 - fresnel * 0.74), vec3(0.88));
           totalEmissiveRadiance += (interiorVisible + glassSheen) * bldgGlassMask;
         }`
       );
@@ -3101,7 +3145,7 @@ export function createSunFlareSystem(skySharedUniforms) {
       const stormCover = Math.max((skySharedUniforms.uCloudDarkness?.value || 0) * 0.85, skySharedUniforms.uRainFactor?.value || 0);
       const stormVis = 1.0 - THREE.MathUtils.smoothstep(stormCover, 0.18, 0.82);
       const centerFocus = Math.pow(Math.max(0, sunLookCos), 2.0);
-      const qualMult = quality === 'ultra' ? 0.96 : (quality === 'high' ? 0.68 : 0.42);
+      const qualMult = (quality === 'ultra' || quality === 'extreme') ? 0.96 : (quality === 'high' ? 0.68 : 0.42);
       const targetInt = dayVis * edgeFade * horizonFade * smoothOcclusionVis * stormVis * qualMult * (0.24 + centerFocus * 0.76);
       const intRate = targetInt < smoothIntensity ? 44.0 : 9.5;
       smoothIntensity += (targetInt - smoothIntensity) * Math.min(1, dt * intRate);

@@ -15,6 +15,9 @@ import { buildKhulnaCircuitHouse } from './khulna-circuit-house.js';
 import { buildKhulnaCircuitHouseMaidan } from './khulna-circuit-house-maidan.js';
 import { buildKhulnaZillaSchool } from './khulna-zilla-school.js';
 import { buildKhulnaTownMosque } from './khulna-town-mosque.js';
+import { buildKhulnaPoliceLines } from './khulna-police-lines.js';
+import { buildKhulnaIspahaniHouse } from './khulna-ispahani-house.js';
+import { buildKhulnaMohilaAliaMadrasah } from './khulna-mohila-alia-madrasah.js';
 import { buildKhulnaNewMarketAndHubs } from './khulna-new-market.js';
 import { buildKhulnaUniversityDistrict } from './khulna-university.js';
 import { buildGollamariBazarDistrict } from './gollamari-bazar.js';
@@ -1586,6 +1589,9 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   const judgeCourt = buildKhulnaJudgeCourt(group, m, renderer);
   const zillaSchool = buildKhulnaZillaSchool(group, m, renderer, botanicalFoliage);
   const townMosque = buildKhulnaTownMosque(group, m, renderer, botanicalFoliage);
+  const policeLines = buildKhulnaPoliceLines(group, m, renderer, botanicalFoliage, waterHub);
+  const ispahaniHouse = buildKhulnaIspahaniHouse(group, m, renderer, botanicalFoliage);
+  const mohilaAliaMadrasah = buildKhulnaMohilaAliaMadrasah(group, m, renderer, botanicalFoliage);
   const aliaMadrasah = buildAliaMadrasahDistrict(group, m, waterHub, botanicalFoliage);
   const royalMore = buildRoyalMoreDistrict(group, m, botanicalFoliage, waterHub, renderer);
   const ptiMore = buildPtiMoreDistrict(group, m);
@@ -1626,6 +1632,9 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     judgeCourt.syncVisibility(playerPos);
     zillaSchool.syncVisibility(playerPos);
     townMosque.syncVisibility(playerPos);
+    policeLines.syncVisibility(playerPos);
+    ispahaniHouse.syncVisibility(playerPos);
+    mohilaAliaMadrasah.syncVisibility(playerPos);
     aliaMadrasah.syncVisibility(playerPos);
     royalMore.syncVisibility(playerPos);
     ptiMore.syncVisibility(playerPos);
@@ -1646,6 +1655,9 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     judgeCourt.setQualityMode?.(q);
     zillaSchool.setQualityMode?.(q, softwareFast);
     townMosque.setQualityMode?.(q, softwareFast);
+    policeLines.setQualityMode?.(q, softwareFast);
+    ispahaniHouse.setQualityMode?.(q, softwareFast);
+    mohilaAliaMadrasah.setQualityMode?.(q, softwareFast);
     royalMore.setQualityMode?.(q, softwareFast);
     satrastaMore.setQualityMode?.(q, softwareFast);
     commerceDistrict.setQualityMode?.(q, softwareFast);
@@ -1655,6 +1667,9 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     circuitHouseMaidan.setEnvironmentMap?.(envTex);
     zillaSchool.setEnvironmentMap?.(envTex);
     townMosque.setEnvironmentMap?.(envTex);
+    policeLines.setEnvironmentMap?.(envTex);
+    ispahaniHouse.setEnvironmentMap?.(envTex);
+    mohilaAliaMadrasah.setEnvironmentMap?.(envTex);
     royalMore.setEnvironmentMap?.(envTex);
     satrastaMore.setEnvironmentMap?.(envTex);
     commerceDistrict.setEnvironmentMap?.(envTex);
@@ -1667,6 +1682,9 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     judgeCourt,
     zillaSchool,
     townMosque,
+    policeLines,
+    ispahaniHouse,
+    mohilaAliaMadrasah,
     aliaMadrasah,
     royalMore,
     ptiMore,
@@ -1713,6 +1731,9 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
         judgeCourt.getGroundHeight?.(pos) ?? 0,
         zillaSchool.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         townMosque.getGroundHeight?.(pos) ?? 0,
+        policeLines.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
+        ispahaniHouse.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
+        mohilaAliaMadrasah.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         aliaMadrasah.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         royalMore.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         ptiMore.getGroundHeight?.(pos) ?? 0,
@@ -1748,6 +1769,9 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       judgeCourt.applyCollisions?.(pos, radius, footY, isVehicle);
       zillaSchool.applyCollisions?.(pos, radius, footY, isVehicle);
       townMosque.applyCollisions?.(pos, radius, footY);
+      policeLines.applyCollisions?.(pos, radius, footY, isVehicle);
+      ispahaniHouse.applyCollisions?.(pos, radius, footY, isVehicle);
+      mohilaAliaMadrasah.applyCollisions?.(pos, radius, footY, isVehicle);
       aliaMadrasah.applyCollisions?.(pos, radius, footY, isVehicle);
       royalMore.applyCollisions?.(pos, radius, footY, isVehicle);
       ptiMore.applyCollisions?.(pos, radius, footY);
@@ -1765,6 +1789,9 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       judgeCourt.setNightFactor(nf);
       zillaSchool.setNightFactor(nf);
       townMosque.setNightFactor(nf);
+      policeLines.setNightFactor(nf);
+      ispahaniHouse.setNightFactor(nf);
+      mohilaAliaMadrasah.setNightFactor(nf);
       aliaMadrasah.setNightFactor(nf);
       royalMore.setNightFactor(nf);
       ptiMore.setNightFactor(nf);
@@ -1783,6 +1810,9 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       judgeCourt.update(time, playerPos, skipSyncVisibility);
       zillaSchool.update(time, playerPos, skipSyncVisibility);
       townMosque.update(time, playerPos, skipSyncVisibility);
+      policeLines.update(time, playerPos, skipSyncVisibility);
+      ispahaniHouse.update(time, playerPos, skipSyncVisibility);
+      mohilaAliaMadrasah.update(time, playerPos, skipSyncVisibility);
       aliaMadrasah.update(time, playerPos);
       royalMore.update(time, playerPos);
       ptiMore.update(time, playerPos);

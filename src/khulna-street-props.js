@@ -475,6 +475,7 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
         const inCircuitHouse = px > 82 && px < 142 && pz > -718 && pz < -638;
         const inZillaSchool = px > 318 && px < 522 && pz > -678 && pz < -520;
         const inTownMosque = px > 272 && px < 342 && pz > -754 && pz < -668;
+        const inPoliceLines = px > 210 && px < 392 && pz > -526 && pz < -248;
         const inNewStadium = (((px - 78.0) / 86.0) ** 2 + ((pz + 834.0) / 98.0) ** 2) <= 1.0;
         const nearMajorJunction = (
           ((px + 716.8) ** 2 + (pz + 291.8) ** 2 < 122 * 122) // Royal More (clean wire-free streetscape!)
@@ -487,7 +488,7 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
         const onRupshaBridgeCorridor = px >= 978 && px <= 1815 && Math.abs(pz - 758.0) <= 26.0;
         const onKdaHeroCorridor = px >= -1152 && px <= -715 && pz >= -316 && pz <= -266;
         const inPioneerCommerceCorridor = px >= -246 && px <= -114 && pz >= -528 && pz <= -302;
-        if (!nearHaji && !nearTaltola && !inAliaCampus && !inAltapole && !inJudgeCourt && !inCircuitHouse && !inZillaSchool && !inTownMosque && !inNewStadium && !nearMajorJunction && !inKhulnaUniversity && !onRupshaBridgeCorridor && !onKdaHeroCorridor && !inPioneerCommerceCorridor && !isInsideAnyRoad(px, pz)) {
+        if (!nearHaji && !nearTaltola && !inAliaCampus && !inAltapole && !inJudgeCourt && !inCircuitHouse && !inZillaSchool && !inTownMosque && !inPoliceLines && !inNewStadium && !nearMajorJunction && !inKhulnaUniversity && !onRupshaBridgeCorridor && !onKdaHeroCorridor && !inPioneerCommerceCorridor && !isInsideAnyRoad(px, pz)) {
           const cx = Math.floor(px / chunkSize);
           const cz = Math.floor(pz / chunkSize);
           const key = `${cx},${cz}`;
@@ -648,8 +649,9 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
   function refreshActiveChunks(px, pz, quality = 'high') {
     const cx = Math.floor(px / chunkSize);
     const cz = Math.floor(pz / chunkSize);
-    const rad = quality === 'ultra' ? 2 : 1;
-    const maxR = (quality === 'low' || quality === 'medium') ? 195 : (quality === 'ultra' ? 320 : 250);
+    const isTop = quality === 'ultra' || quality === 'extreme';
+    const rad = isTop ? 2 : 1;
+    const maxR = (quality === 'low' || quality === 'medium') ? 195 : (quality === 'extreme' ? 350 : (isTop ? 320 : 250));
     const key = `${cx},${cz},${maxR}`;
     if (key === lastChunkKey) return;
     lastChunkKey = key;

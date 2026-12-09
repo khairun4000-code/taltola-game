@@ -335,14 +335,14 @@ export function createMaterials(renderer, manager) {
 
   const materials = {
     road: new THREE.MeshStandardMaterial({ map: asphalt, color: 0xffffff, roughness: 0.86, metalness: 0.01, envMapIntensity: 0.24 }),
-    brick: tiledMaterial(brick, { color: 0xd6856c, uvScale: 2.3, roughness: 0.84, normalStrength: 3.1, normalScale: 1.02 }),
-    plaster: tiledMaterial(plaster, { color: 0xf4ead8, uvScale: 3.4, roughness: 0.82, normalStrength: 1.7, normalScale: 0.62 }),
-    warmPlaster: tiledMaterial(plaster, { color: 0xe6dac8, emissive: 0x221e18, emissiveIntensity: 0.50, uvScale: 3.0, roughness: 0.80, normalStrength: 1.6, normalScale: 0.58 }),
-    whiteBand: tiledMaterial(plaster, { color: 0xf7f6f2, uvScale: 2.8, roughness: 0.70, normalStrength: 1.4, normalScale: 0.50 }),
-    concrete: tiledMaterial(concrete, { color: 0xdad7cc, uvScale: 3.2, roughness: 0.86, normalStrength: 2.6, normalScale: 0.88 }),
-    trim: tiledMaterial(plaster, { color: 0xe5dcc4, uvScale: 2.8, roughness: 0.72, normalStrength: 1.5, normalScale: 0.54 }),
-    wall: tiledMaterial(plaster, { color: 0xece3d2, uvScale: 2.4, roughness: 0.82, normalStrength: 1.7, normalScale: 0.60 }),
-    darkConcrete: tiledMaterial(concrete, { color: 0x929992, uvScale: 2.5, roughness: 0.88, normalStrength: 2.7, normalScale: 0.92 }),
+    brick: tiledMaterial(brick, { color: 0xd6856c, uvScale: 2.3, roughness: 0.84, normalStrength: 3.2, normalScale: 1.05, pbrSize: 512, envMapIntensity: 0.24 }),
+    plaster: tiledMaterial(plaster, { color: 0xf4ead8, uvScale: 3.4, roughness: 0.82, normalStrength: 1.95, normalScale: 0.68, pbrSize: 512, envMapIntensity: 0.26 }),
+    warmPlaster: tiledMaterial(plaster, { color: 0xe6dac8, emissive: 0x221e18, emissiveIntensity: 0.42, uvScale: 3.0, roughness: 0.80, normalStrength: 1.90, normalScale: 0.65, pbrSize: 512, envMapIntensity: 0.26 }),
+    whiteBand: tiledMaterial(plaster, { color: 0xf7f6f2, uvScale: 2.8, roughness: 0.68, normalStrength: 1.60, normalScale: 0.54, pbrSize: 512, envMapIntensity: 0.32 }),
+    concrete: tiledMaterial(concrete, { color: 0xdad7cc, uvScale: 3.2, roughness: 0.86, normalStrength: 2.75, normalScale: 0.92, pbrSize: 512, envMapIntensity: 0.26 }),
+    trim: tiledMaterial(plaster, { color: 0xe5dcc4, uvScale: 2.8, roughness: 0.70, normalStrength: 1.70, normalScale: 0.58, pbrSize: 512, envMapIntensity: 0.30 }),
+    wall: tiledMaterial(plaster, { color: 0xece3d2, uvScale: 2.4, roughness: 0.82, normalStrength: 1.90, normalScale: 0.66, pbrSize: 512, envMapIntensity: 0.24 }),
+    darkConcrete: tiledMaterial(concrete, { color: 0x929992, uvScale: 2.5, roughness: 0.88, normalStrength: 2.85, normalScale: 0.95, pbrSize: 512, envMapIntensity: 0.24 }),
     pillarTile: new THREE.MeshStandardMaterial({
       map: pillarTile,
       emissive: 0x353128,
@@ -436,6 +436,10 @@ export function createMaterials(renderer, manager) {
     materials.lamp.emissiveIntensity = 1.15 + nf * 2.35;
     materials.hallWall.emissiveIntensity = 0.55 + nf * 0.40;
     materials.roomWall.emissiveIntensity = 0.55 + nf * 0.40;
+    // Scale down daytime-only exterior fill emissives at night so ground-floor walls, gate pillars & window frames look natural under moonlight!
+    materials.warmPlaster.emissiveIntensity = 0.42 * (1.0 - nf * 0.92);
+    materials.pillarTile.emissiveIntensity = 0.38 * (1.0 - nf * 0.80);
+    materials.aluminum.emissiveIntensity = 0.22 * (1.0 - nf * 0.86);
   };
 
   let lastWetnessVal = 0.0;
@@ -459,13 +463,14 @@ export function createMaterials(renderer, manager) {
   };
 
   materials.setQualityMode = (quality, softwareFast = false) => {
-    cachedIsUltra = quality === 'ultra';
+    const isExtreme = quality === 'extreme';
+    const isUltra = quality === 'ultra' || isExtreme;
+    cachedIsUltra = isUltra;
     cachedSoftFast = Boolean(softwareFast);
     const isLow = quality === 'low';
-    const isUltra = quality === 'ultra';
     const nextAniso = softwareFast ? 1 : (isLow ? Math.min(4, anisotropy) : (quality === 'medium' ? Math.min(8, anisotropy) : anisotropy));
-    const normMult = isUltra ? 1.18 : 1.0;
-    const envMult = softwareFast ? 0.0 : (isUltra ? 1.22 : (isLow ? 0.65 : 1.0));
+    const normMult = isExtreme ? 1.26 : (isUltra ? 1.18 : 1.0);
+    const envMult = softwareFast ? 0.0 : (isExtreme ? 1.32 : (isUltra ? 1.22 : (isLow ? 0.65 : 1.0)));
     for (const mat of allMaterials) {
       if (!mat || typeof mat !== 'object' || !mat.isMaterial) continue;
       if (mat.userData && mat.userData.pbrNormalMap) {
@@ -495,16 +500,22 @@ export function createMaterials(renderer, manager) {
         mat.map.needsUpdate = true;
       }
     }
-    materials.road.roughness = (isUltra ? 0.78 : 0.86) - lastWetnessVal * 0.64;
-    materials.road.envMapIntensity = softwareFast ? 0.0 : ((isUltra ? 0.34 : 0.24) + lastWetnessVal * 1.15);
-    materials.leaf.roughness = isUltra ? 0.62 : 0.68;
-    materials.leaf.envMapIntensity = softwareFast ? 0.0 : (isUltra ? 0.75 : 0.65);
+    materials.road.roughness = (isExtreme ? 0.74 : (isUltra ? 0.78 : 0.86)) - lastWetnessVal * 0.64;
+    materials.road.envMapIntensity = softwareFast ? 0.0 : ((isExtreme ? 0.42 : (isUltra ? 0.34 : 0.24)) + lastWetnessVal * 1.20);
+    materials.leaf.roughness = isExtreme ? 0.58 : (isUltra ? 0.62 : 0.68);
+    materials.leaf.envMapIntensity = softwareFast ? 0.0 : (isExtreme ? 0.82 : (isUltra ? 0.75 : 0.65));
   };
 
   const reflectiveMaterials = [
     materials.road,
     materials.grass,
     materials.courtyard,
+    materials.brick,
+    materials.plaster,
+    materials.warmPlaster,
+    materials.whiteBand,
+    materials.trim,
+    materials.wall,
     materials.concrete,
     materials.darkConcrete,
     materials.pillarTile,

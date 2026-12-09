@@ -673,6 +673,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if (x >= 318 && x <= 518 && z >= -678 && z <= -520) return true;
     // 2c. Town Jaam-E-Mosque north frontage along K.D. Ghosh Rd (custom red-terracotta sidewalk & storm drain; keep south Zilla School striped curb intact!)
     if (x >= 274 && x <= 340 && z >= -756 && z <= (-675.9 + (x - 284.0) * 0.2545 - 1.4)) return true;
+    // 2d. District Police Lines Khulna, Police Line Road & Ispahani House 1:1 Frontage (custom striped curbs & zigzag pavers!)
+    if (x >= 166 && x <= 390 && z >= -526.5 && z <= -248) return true;
     // 3. Khulna District Stadium
     if (((x - 78.0) / 88.0) ** 2 + ((z + 834.0) / 99.0) ** 2 <= 1.0) return true;
     // 4. Shaheed Hadis Park compound + its existing north-side brick footpath
