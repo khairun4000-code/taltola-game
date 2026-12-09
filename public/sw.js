@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gab-one-v10-royal';
+const CACHE_NAME = 'gab-one-v24-castle-salam-flagship';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

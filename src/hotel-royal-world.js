@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeStaticMeshes } from './scene-utils.js';
 import { buildHotelRoyalStandalone3D } from './hotel-royal-standalone.js';
+import { createElevatorAudioSynth } from './hotel-royal-vertical.js';
 
 /**
  * HOTEL ROYAL INTERNATIONAL KHULNA — IN-WORLD OPTIMIZED & WALKABLE INTEGRATION
@@ -44,9 +45,9 @@ const LIFT_STOPS = [
   { code: 'RF', label: 'RF · Rooftop Terrace, Utilities & View', y: 35.45 },
 ];
 
-// Local elevator lobby coordinates (Tower Double Elevator Lobby at z = -26.4, x = -9.2)
-const LIFT_LOCAL_X = -9.2;
-const LIFT_LOCAL_Z = -26.4;
+// Local elevator cabin & lobby coordinates (Car 1 centered at x = -10.2, z = -26.40 inside the 11-stop hollow shaft!)
+const LIFT_LOCAL_X = -10.2;
+const LIFT_LOCAL_Z = -26.40;
 const PODIUM_LIFT_LOCAL_X = -6.4;
 const PODIUM_LIFT_LOCAL_Z = -8.7;
 
@@ -97,7 +98,7 @@ function resolveCircleAABBLocal(pt, r, minX, maxX, minZ, maxZ) {
 
 export function buildHotelRoyalWorld(parent, renderer = null) {
   const hotel = buildHotelRoyalStandalone3D({ inWorld: true });
-  const { root, exteriorG, interiorG, towerShellG, towerIntG, spinFans = [], physics = null } = hotel;
+  const { root, exteriorG, interiorG, towerShellG, towerIntG, spinFans = [], physics = null, elevatorSystem = null } = hotel;
 
   root.position.set(CX, 0, CZ);
   root.rotation.y = ROT_Y;
@@ -116,10 +117,10 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
   root.updateMatrixWorld(true);
   const tagGroup = (grp, isExteriorShell) => {
     grp.traverse((obj) => {
-      if (!obj.isMesh || !obj.material) return;
+      if (!obj.isMesh || !obj.material || obj.isReflector) return;
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const mat of mats) {
-        if (!mat || seenMats.has(mat)) continue;
+        if (!mat || mat.isShaderMaterial || seenMats.has(mat)) continue;
         seenMats.add(mat);
         mat.userData._origNormalMap = mat.normalMap || null;
         mat.userData._origRoughnessMap = mat.roughnessMap || null;
@@ -182,7 +183,11 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
     grp.updateMatrix();
     grp.traverse((obj) => {
       if (obj.isMesh) {
-        if (!obj.userData?.noMerge) {
+        let isDynamic = false;
+        for (let cur = obj; cur && cur !== grp; cur = cur.parent) {
+          if (cur.userData?.noMerge) { isDynamic = true; break; }
+        }
+        if (!isDynamic) {
           obj.matrixAutoUpdate = false;
           obj.updateMatrix();
         }
@@ -220,7 +225,10 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
   }
 
   const liftCabinWorld = hotelRoyalLocalToWorld(LIFT_LOCAL_X, 0, LIFT_LOCAL_Z);
-  const liftExitWorld = hotelRoyalLocalToWorld(LIFT_LOCAL_X, 0, LIFT_LOCAL_Z + 1.45);
+  const liftExitWorld = hotelRoyalLocalToWorld(LIFT_LOCAL_X, 0, -24.15);
+
+  // Full realistic procedural elevator audio suite (tactile button beep, sliding door glide, quiet motor hum & E5->C5 arrival chime!)
+  const liftAudio = createElevatorAudioSynth();
 
   const state = {
     qualityMode: 'high',
@@ -233,6 +241,8 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
     liftPhase: 'idle',
     liftDirection: 0,
     liftDoorOpen: 1,
+    podiumDoorOpen: 0,
+    podiumFloorY: 0.25,
     lastTime: 0,
     prevLX: null,
     prevLZ: null,
@@ -365,17 +375,17 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
   function isInsideLift(pos) {
     if (!pos) return false;
     const footY = pos.y - 1.68;
-    if (Math.abs(footY - state.liftY) > 2.45) return false;
+    if (Math.abs(footY - state.liftY) > 2.35) return false;
     const { lx, lz } = hotelRoyalWorldToLocalXZ(pos.x, pos.z);
-    return Math.abs(lx - LIFT_LOCAL_X) <= 1.55 && Math.abs(lz - LIFT_LOCAL_Z) <= 1.15;
+    return Math.abs(lx - LIFT_LOCAL_X) <= 0.96 && lz >= -27.45 && lz <= -25.30;
   }
 
   function isNearLiftLobby(pos) {
     if (!pos) return false;
     const footY = pos.y - 1.68;
     const { lx, lz } = hotelRoyalWorldToLocalXZ(pos.x, pos.z);
-    // Near Tower Double Elevators (all 11 floors)
-    if (Math.hypot(lx - LIFT_LOCAL_X, lz - LIFT_LOCAL_Z) <= 3.1) return true;
+    // Near Tower Double Elevators (all 11 floors including RF Penthouse Vestibule!)
+    if (lx >= -11.9 && lx <= -6.8 && lz >= -26.8 && lz <= -22.2) return true;
     // Near Podium Reception Elevator (Floors 1–3)
     if (footY <= 9.2 && Math.hypot(lx - PODIUM_LIFT_LOCAL_X, lz - PODIUM_LIFT_LOCAL_Z) <= 2.6) return true;
     return false;
@@ -388,13 +398,20 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
   function goToFloor(targetIdx) {
     const idx = THREE.MathUtils.clamp(Math.round(targetIdx), 0, LIFT_STOPS.length - 1);
     state.liftTargetIndex = idx;
+    liftAudio.playButtonBeep();
     if (idx === state.liftFloorIndex && Math.abs(state.liftY - LIFT_STOPS[idx].y) < 0.05) {
       state.liftPhase = 'opening';
       state.liftDirection = 0;
+      liftAudio.playDoorGlide(true);
       return;
     }
     state.liftDirection = idx > state.liftFloorIndex ? 1 : -1;
-    state.liftPhase = state.liftDoorOpen > 0.05 ? 'closing' : 'moving';
+    if (state.liftDoorOpen > 0.05) {
+      state.liftPhase = 'closing';
+      liftAudio.playDoorGlide(false);
+    } else {
+      state.liftPhase = 'moving';
+    }
   }
 
   function openDoors() {
@@ -652,12 +669,16 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
           block(2.28, 3.32, 2.08, 3.12);      // Right mirrored column & brick planter
           block(-9.62, -8.38, -4.80, 2.00);   // Glossy black reception desk
           blockCircle(0.20, -0.80, 0.72);      // Central two-tier marble floral centerpiece table
+        } else {
+          // 2F & 3F Podium Stairwell Atrium Tempered-Glass Safety Guardrails (keeps stair landing x = -2.28..-0.52 open!)
+          block(-0.58, -0.42, -9.58, -3.58);
+          block(-4.12, -2.30, -3.68, -3.52);
         }
       }
     }
 
-    // 2) 10-Story Rear Tower (x = -16.2..+5.8, z = -27.8..-9.8, y up to 36.7m)
-    if (footY < 36.7 && pt.lx >= -18.3 && pt.lx <= 6.4 && pt.lz >= -28.4 && pt.lz <= -9.3) {
+    // 2) 10-Story Rear Tower (x = -16.2..+5.8, z = -27.8..-9.8, y up to 38.6m including Hollow Penthouse!)
+    if (footY < 38.6 && pt.lx >= -18.3 && pt.lx <= 6.4 && pt.lz >= -28.4 && pt.lz <= -9.3) {
       // Rear (-Z = -27.8) & Right (+X = +5.8) Exterior Walls + Rooftop Parapets
       block(-16.4, 6.0, -28.02, -27.58);
       block(5.60, 6.02, -28.0, -9.6);
@@ -696,11 +717,49 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
         block(-16.42, -16.00, -28.0, -9.7);
       }
 
-      // 10F Rooftop Mechanical Structures (keep penthouse stair exit door x = -12.7..-10.7 walkable!)
+      // Working 3D Elevator Shaft & Walk-In Luxury Cabin Collisions (All 11 Stops GF..10F..RF Penthouse!)
+      const inCar1 = (
+        Math.abs(pt.lx - LIFT_LOCAL_X) <= 0.96 &&
+        pt.lz >= -27.45 && pt.lz <= -25.30 &&
+        Math.abs(footY - state.liftY) <= 2.35
+      );
+      if (inCar1) {
+        const minX = -11.12 + radius;
+        const maxX = -9.28 - radius;
+        const minZ = -27.36 + radius;
+        if (pt.lx < minX) { pt.lx = minX; moved = true; }
+        if (pt.lx > maxX) { pt.lx = maxX; moved = true; }
+        if (pt.lz < minZ) { pt.lz = minZ; moved = true; }
+        if (!isLiftOpenAtY(footY)) {
+          const maxZ = -25.44 - radius;
+          if (pt.lz > maxZ) { pt.lz = maxZ; moved = true; }
+        }
+      } else {
+        // Static companion Car 2 shaft + Car 1 shaft rear/side walls
+        block(-9.24, -6.95, -27.72, -25.20);
+        block(-11.45, -11.12, -27.72, -25.20);
+        block(-11.45, -9.16, -27.72, -27.36);
+        if (isLiftOpenAtY(footY)) {
+          // Open Car 1 doorway (`x = -10.88 .. -9.52`) -> walk right into the 3D cabin!
+          block(-11.45, -10.88, -25.42, -25.20);
+          block(-9.52, -9.16, -25.42, -25.20);
+        } else {
+          // Closed brushed-stainless landing doors protect the shaft
+          block(-11.45, -9.16, -25.42, -25.20);
+        }
+      }
+
+      // Tower Stairwell Upper-Floor Safety Guardrails (`2F..10F..RF Penthouse`, keeps stair exit open!)
+      if (footY >= 3.6) {
+        block(-12.42, -12.26, -27.55, -22.35);
+        block(-15.96, -14.15, -22.42, -22.28);
+      }
+
+      // 10F Rooftop Mechanical Structures (hollow Penthouse Vestibule open at doorway `x = -12.75..-10.75`!)
       if (footY >= 34.8) {
-        block(-16.10, -12.75, -21.40, -21.02);
-        block(-10.75, -6.70, -21.40, -21.02);
-        block(-6.98, -6.65, -27.70, -21.02);
+        block(-16.10, -12.75, -21.44, -21.14);
+        block(-10.75, -6.70, -21.44, -21.14);
+        block(-7.04, -6.72, -27.70, -21.14);
         block(-5.78, 0.68, -26.35, -23.58); // Commercial HVAC/VRF chiller bank & piping
         block(1.18, 5.32, -26.62, -24.38);  // Elevated 5000L black ribbed HDPE water tank bank
       }
@@ -779,7 +838,13 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
         state.liftFloorIndex = state.liftTargetIndex;
         state.liftDirection = 0;
         state.liftPhase = 'opening';
+        liftAudio.setMotorHum(false);
+        if (playerPos && (isNearLiftLobby(playerPos) || isInsideLift(playerPos))) {
+          liftAudio.playArrivalChime();
+          liftAudio.playDoorGlide(true);
+        }
       } else {
+        liftAudio.setMotorHum(Boolean(playerPos && (isInsideLift(playerPos) || isNearLiftLobby(playerPos))));
         state.liftY += Math.sign(diff) * liftSpeed * dt;
         state.liftFloorIndex = nearestFloorIndex(state.liftY);
       }
@@ -789,6 +854,36 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
         state.liftDoorOpen = 1;
         state.liftPhase = 'idle';
       }
+    }
+
+    // Smooth auto-opening doors on Podium Reception Lift (`GF..3F`) when player walks near!
+    let wantPodiumOpen = 0;
+    if (playerPos) {
+      const pFootY = (playerPos.y ?? 1.68) - 1.68;
+      if (pFootY <= 9.2) {
+        const pt = hotelRoyalWorldToLocalXZ(playerPos.x, playerPos.z);
+        if (Math.hypot(pt.lx - PODIUM_LIFT_LOCAL_X, pt.lz - PODIUM_LIFT_LOCAL_Z) <= 2.35) {
+          wantPodiumOpen = 1;
+          state.podiumFloorY = pFootY > 6.0 ? 7.85 : (pFootY > 2.2 ? 4.05 : 0.25);
+        }
+      }
+    }
+    const pDiff = wantPodiumOpen - state.podiumDoorOpen;
+    if (Math.abs(pDiff) > 0.002) {
+      state.podiumDoorOpen = THREE.MathUtils.clamp(state.podiumDoorOpen + Math.sign(pDiff) * 1.65 * dt, 0, 1);
+    }
+
+    // Sync real 3D moving elevator cabin, biparting sliding stainless doors & dynamic red LED floor indicators!
+    if (elevatorSystem && (interiorG.visible || towerIntG.visible)) {
+      elevatorSystem.sync(
+        state.liftY,
+        state.liftDoorOpen,
+        state.liftFloorIndex,
+        state.liftDirection,
+        time,
+        state.podiumDoorOpen,
+        state.podiumFloorY,
+      );
     }
   }
 
@@ -833,12 +928,17 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
         if (TOWER_FLOORS[i] > groundY + 1.5) return TOWER_FLOORS[i] - 0.36;
       }
     }
+    // Inside Hollow Rooftop Penthouse Vestibule (y = 35.45 .. 38.65m)
+    if (groundY >= 34.8 && lx >= -16.0 && lx <= -6.8 && lz >= -27.6 && lz <= -21.2) {
+      return 38.62;
+    }
     return null;
   }
 
   return {
     root,
     physics,
+    elevatorSystem,
     liftController,
     setQualityMode,
     setEnvironmentMap,

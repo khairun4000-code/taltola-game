@@ -662,6 +662,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     // 2. Existing Circuit House & Judge Court compound & entrance aprons along K.D. Ghosh Rd
     if (x >= 82 && x <= 145 && z >= -716 && z <= -642) return true;
     if (x >= 145 && x <= 206 && z >= -728 && z <= -622) return true;
+    // 2b. Khulna Zilla School 1:1 Campus & Back Road K.D. Ghos Rd (custom Herringbone Paver Footpaths & Striped Curbs!)
+    if (x >= 318 && x <= 518 && z >= -678 && z <= -520) return true;
     // 3. Khulna District Stadium
     if (((x - 78.0) / 88.0) ** 2 + ((z + 834.0) / 99.0) ** 2 <= 1.0) return true;
     // 4. Shaheed Hadis Park compound + its existing north-side brick footpath

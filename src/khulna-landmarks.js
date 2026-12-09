@@ -13,6 +13,7 @@ import { buildCommerceCollegeDistrict } from './commerce-college-district.js';
 import { buildKhulnaJudgeCourt } from './khulna-judge-court.js';
 import { buildKhulnaCircuitHouse } from './khulna-circuit-house.js';
 import { buildKhulnaCircuitHouseMaidan } from './khulna-circuit-house-maidan.js';
+import { buildKhulnaZillaSchool } from './khulna-zilla-school.js';
 import { buildKhulnaNewMarketAndHubs } from './khulna-new-market.js';
 import { buildKhulnaUniversityDistrict } from './khulna-university.js';
 import { buildGollamariBazarDistrict } from './gollamari-bazar.js';
@@ -1582,6 +1583,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   const circuitHouse = buildKhulnaCircuitHouse(group, m, renderer, botanicalFoliage);
   const circuitHouseMaidan = buildKhulnaCircuitHouseMaidan(group, m, renderer);
   const judgeCourt = buildKhulnaJudgeCourt(group, m, renderer);
+  const zillaSchool = buildKhulnaZillaSchool(group, m, renderer, botanicalFoliage);
   const aliaMadrasah = buildAliaMadrasahDistrict(group, m, waterHub, botanicalFoliage);
   const royalMore = buildRoyalMoreDistrict(group, m, botanicalFoliage, waterHub, renderer);
   const ptiMore = buildPtiMoreDistrict(group, m);
@@ -1620,6 +1622,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     circuitHouse.syncVisibility(playerPos);
     circuitHouseMaidan.syncVisibility(playerPos);
     judgeCourt.syncVisibility(playerPos);
+    zillaSchool.syncVisibility(playerPos);
     aliaMadrasah.syncVisibility(playerPos);
     royalMore.syncVisibility(playerPos);
     ptiMore.syncVisibility(playerPos);
@@ -1638,12 +1641,14 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     circuitHouse.setQualityMode?.(q);
     circuitHouseMaidan.setQualityMode?.(q);
     judgeCourt.setQualityMode?.(q);
+    zillaSchool.setQualityMode?.(q, softwareFast);
     royalMore.setQualityMode?.(q, softwareFast);
     satrastaMore.setQualityMode?.(q, softwareFast);
     commerceDistrict.setQualityMode?.(q, softwareFast);
   }
 
   function setEnvironmentMap(envTex = null) {
+    zillaSchool.setEnvironmentMap?.(envTex);
     royalMore.setEnvironmentMap?.(envTex);
     satrastaMore.setEnvironmentMap?.(envTex);
     commerceDistrict.setEnvironmentMap?.(envTex);
@@ -1654,6 +1659,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     circuitHouse,
     circuitHouseMaidan,
     judgeCourt,
+    zillaSchool,
     aliaMadrasah,
     royalMore,
     ptiMore,
@@ -1698,6 +1704,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
         circuitHouse.getGroundHeight?.(pos) ?? 0,
         circuitHouseMaidan.getGroundHeight?.(pos) ?? 0,
         judgeCourt.getGroundHeight?.(pos) ?? 0,
+        zillaSchool.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         aliaMadrasah.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         royalMore.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         ptiMore.getGroundHeight?.(pos) ?? 0,
@@ -1731,6 +1738,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       circuitHouse.applyCollisions?.(pos, radius, footY, isVehicle);
       circuitHouseMaidan.applyCollisions?.(pos, radius, footY, isVehicle);
       judgeCourt.applyCollisions?.(pos, radius, footY, isVehicle);
+      zillaSchool.applyCollisions?.(pos, radius, footY, isVehicle);
       aliaMadrasah.applyCollisions?.(pos, radius, footY, isVehicle);
       royalMore.applyCollisions?.(pos, radius, footY, isVehicle);
       ptiMore.applyCollisions?.(pos, radius, footY);
@@ -1746,6 +1754,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       circuitHouse.setNightFactor(nf);
       circuitHouseMaidan.setNightFactor(nf);
       judgeCourt.setNightFactor(nf);
+      zillaSchool.setNightFactor(nf);
       aliaMadrasah.setNightFactor(nf);
       royalMore.setNightFactor(nf);
       ptiMore.setNightFactor(nf);
@@ -1762,6 +1771,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       circuitHouse.update(time, playerPos, skipSyncVisibility);
       circuitHouseMaidan.update(time, playerPos, skipSyncVisibility);
       judgeCourt.update(time, playerPos, skipSyncVisibility);
+      zillaSchool.update(time, playerPos, skipSyncVisibility);
       aliaMadrasah.update(time, playerPos);
       royalMore.update(time, playerPos);
       ptiMore.update(time, playerPos);

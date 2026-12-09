@@ -159,6 +159,18 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       lookZ: -548.0,
     },
     {
+      id: 'zilla_school_back_road',
+      n: '🛣️ K.D. Ghos Rd (Zilla School Back Road) · জিলা স্কুলের পিছনের রাস্তা',
+      bn: 'কে.ডি. ঘোষ রোড · লাল ভবনের পিছনের রাস্তা, ডিসি বাংলো ও লেক',
+      c: 'hero',
+      x: 416.0,
+      z: -656.0,
+      spawnX: 382.0,
+      spawnZ: -659.6,
+      lookX: 440.0,
+      lookZ: -654.8,
+    },
+    {
       id: 'khulna_model_mosque',
       n: 'Khulna District Model Mosque',
       bn: 'খুলনা জেলা মডেল মসজিদ (আলিয়া মাদ্রাসা ক্যাম্পাস)',

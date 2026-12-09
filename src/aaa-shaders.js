@@ -1105,26 +1105,26 @@ export const TIME_OF_DAY_PRESETS = {
     id: 'daylight',
     label: 'BSN KHULNA DAY',
     shortLabel: 'BSN DAY',
-    // Sculptural diagonal tropical sun angle: illuminates Taltola House, street facades & characters without flat mirror glare on -X signs
-    sunPos: [-64, 72, -82],
-    sunColor: 0xfff6e5,
-    sunIntensity: 2.82,
-    hemiSky: 0x98ccff,
-    hemiGround: 0x736350,
-    hemiIntensity: 1.04,
-    ambientIntensity: 0.27,
-    skyTop: 0x0e428f,
-    skyHorizon: 0xa6d2f5,
-    skySunGlow: 0xffe4bd,
-    fogColor: 0xc2daf0,
-    exposure: 1.04,
-    bloomStrength: 0.19,
-    bloomThreshold: 1.16,
+    // Sculptural 47-degree late-morning tropical Khulna sun angle: rich blue sky behind Commerce College gate + crisp sunlit relief on both corridors!
+    sunPos: [58, 92, -62],
+    sunColor: 0xfff3dc,
+    sunIntensity: 3.16,
+    hemiSky: 0x9ed0ff,
+    hemiGround: 0x86725c,
+    hemiIntensity: 1.12,
+    ambientIntensity: 0.26,
+    skyTop: 0x0d4da3,
+    skyHorizon: 0xb8dcf8,
+    skySunGlow: 0xffe4bc,
+    fogColor: 0xc2dced,
+    exposure: 1.05,
+    bloomStrength: 0.14,
+    bloomThreshold: 1.06,
     isNight: false,
     nightFactor: 0.0,
     starAlpha: 0.0,
-    cloudTint: [1.02, 1.01, 0.99],
-    cloudDensity: 0.66,
+    cloudTint: [1.00, 0.99, 0.97],
+    cloudDensity: 0.48,
   },
   golden: {
     id: 'golden',
@@ -1361,9 +1361,9 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     uSunGlow: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.skySunGlow) },
     uFogColor: { value: new THREE.Color(TIME_OF_DAY_PRESETS.daylight.fogColor) },
     uCloudTint: { value: new THREE.Vector3(0.99, 1.00, 1.01) },
-    uCloudDensity: { value: 0.72 },
+    uCloudDensity: { value: 0.48 },
     uCloudDarkness: { value: 0.0 },
-    uSkyBlueBoost: { value: 0.85 },
+    uSkyBlueBoost: { value: 0.94 },
     uRainFactor: { value: 0.0 },
     uWetness: SHARED_WET_UNIFORMS.uWetness,
     uLightningFlash: { value: 0.0 },
@@ -2003,9 +2003,9 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
   let lastCycleShadowUpdateAt = 0;
   let weatherMode = 'white_clouds';
   let rainEnabled = false;
-  let curCloudDensity = 0.72;
+  let curCloudDensity = 0.48;
   let curCloudDarkness = 0.0;
-  let curSkyBlueBoost = 0.85;
+  let curSkyBlueBoost = 0.94;
   let curRainFactor = 0.0;
   let curWetness = 0.0;
   let curLightning = 0.0;
@@ -2022,7 +2022,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
 
   const WEATHER_TARGETS = {
     blue: { density: 0.16, darkness: 0.0, blueBoost: 1.0, rain: 0.0 },
-    white_clouds: { density: 0.72, darkness: 0.0, blueBoost: 0.86, rain: 0.0 },
+    white_clouds: { density: 0.48, darkness: 0.0, blueBoost: 0.94, rain: 0.0 },
     dark_clouds: { density: 0.89, darkness: 0.94, blueBoost: 0.0, rain: 0.0 },
     rain: { density: 0.95, darkness: 1.0, blueBoost: 0.0, rain: 1.0 },
   };
@@ -2079,12 +2079,12 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     shortLabel: 'AUTO 09:30',
     clockLabel: '09:30 AM',
     sunPos: [88, 60, -72],
-    sunColor: 0xfff3dc,
-    sunIntensity: 2.52,
-    hemiSky: 0x96caf7,
-    hemiGround: 0x766757,
+    sunColor: 0xfff1d6,
+    sunIntensity: 3.02,
+    hemiSky: 0x99ccff,
+    hemiGround: 0x766450,
     hemiIntensity: 1.02,
-    ambientIntensity: 0.34,
+    ambientIntensity: 0.24,
     skyTop: 0x1a56a2,
     skyHorizon: 0xd4e6f5,
     skySunGlow: 0xffe4bd,

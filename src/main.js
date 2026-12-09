@@ -155,7 +155,7 @@ renderer.shadowMap.autoUpdate = false;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x18211e);
-scene.fog = new THREE.Fog(0xcfe0e6, 160, 480);
+scene.fog = new THREE.Fog(0xc2dced, 92, 420);
 
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.18, 1050);
 
@@ -230,9 +230,9 @@ function setupPostProcessing() {
       Math.max(240, Math.floor(window.innerWidth * 0.20)),
       Math.max(135, Math.floor(window.innerHeight * 0.20))
     ),
-    0.18,
-    0.40,
-    0.96
+    0.14,
+    0.42,
+    1.14
   );
   // Guard HalfFloat HDR bloom extraction against any NaN/Inf pixel so blur mips never black out the screen
   if (bloomPass.materialHighPassFilter?.fragmentShader) {
@@ -368,32 +368,32 @@ function setupPostProcessing() {
         col = mix(col, airScatter, aerial);
         lum = dot(col, lumaW);
 
-        // 2. Photographic Filmic Contrast + Natural Highlight Shoulder (eliminates cartoon crush!)
-        col = col / (1.0 + max(col - 1.02, 0.0) * 0.10);
+        // 1. Silky-Smooth Cinema Filmic Contrast + Natural Highlight Shoulder (ZERO artificial CAS/unsharp-mask halos or noisy pixel grain!)
+        col = col / (1.0 + max(col - 1.02, 0.0) * 0.11);
         float pivot = 0.20;
-        col = max(vec3(0.0), (col - pivot) * mix(1.022, 1.038, uUltra) + pivot);
+        col = max(vec3(0.0), (col - pivot) * mix(1.022, 1.036, uUltra) + pivot);
         float toeDepth = smoothstep(0.0, 0.18, lum);
-        col *= mix(0.972, 1.0, toeDepth);
+        col *= mix(0.974, 1.0, toeDepth);
         lum = dot(col, lumaW);
 
-        // 3. Natural Photorealistic Color Vibrance (preserves authentic skin, fabric & sky tones without cartoon over-saturation)
+        // 2. Natural Photorealistic Color Vibrance (preserves authentic skin, marble, fabric & sky tones without over-saturated crunch)
         float maxC = max(col.r, max(col.g, col.b));
         float minC = min(col.r, min(col.g, col.b));
         float sat = (maxC - minC) / (maxC + 0.001);
-        float vibAmt = mix(mix(1.030, 1.055, uUltra), 1.0, smoothstep(0.18, 0.80, sat));
+        float vibAmt = mix(mix(1.030, 1.052, uUltra), 1.0, smoothstep(0.18, 0.82, sat));
         col = max(vec3(0.0), mix(vec3(lum), col, vibAmt));
 
-        // 4. Subtle Atmospheric Split-Toning (measured golden warmth & gentle cool fill — never tinting clouds or characters!)
+        // 3. Subtle Atmospheric Split-Toning (measured golden warmth & gentle cool fill)
         float hiMask = smoothstep(0.48, 1.38, lum);
         float loMask = 1.0 - smoothstep(0.0, 0.28, lum);
-        vec3 warmHighlight = mix(vec3(1.0), mix(vec3(1.015, 1.003, 0.980), uSunTint * 0.12 + vec3(0.91), 0.25), 0.14 * (1.0 - uNight * 0.75));
+        vec3 warmHighlight = mix(vec3(1.0), mix(vec3(1.016, 1.004, 0.980), uSunTint * 0.12 + vec3(0.91), 0.25), 0.15 * (1.0 - uNight * 0.72));
         vec3 coolShadow = mix(vec3(1.0), vec3(0.972, 0.990, 1.018), 0.28);
-        col *= mix(vec3(1.0), warmHighlight, hiMask) * mix(vec3(1.0), coolShadow, loMask * 0.55);
+        col *= mix(vec3(1.0), warmHighlight, hiMask) * mix(vec3(1.0), coolShadow, loMask * 0.52);
 
-        // 5. Subtle optical lens vignette
+        // 4. Whisper-light optical lens vignette (clean, noise-free smoothness)
         vec2 vd = (vUv - 0.5) * 1.414;
-        float vig = 1.0 - smoothstep(0.66, 1.42, dot(vd, vd)) * 0.055;
-        col *= vig;
+        float vig = 1.0 - smoothstep(0.66, 1.42, dot(vd, vd)) * 0.052;
+        col = max(vec3(0.0), col * vig);
 
         gl_FragColor = vec4(col, c.a);
       }
@@ -576,8 +576,7 @@ function renderActiveScene() {
   }
   skySystem?.syncCorona?.(camera, quality, inStudio);
 
-  // Engage HDR UnrealBloomPass + GTA-VI Cinematic Grading ALWAYS in Ultra preset (all day + golden + sunset + night),
-  // during golden/sunset/night in High preset, or inside luxury architectural interiors (Hotel Castle Salam)!
+  // Engage HDR UnrealBloomPass + GTA-VI Filmic Grading & Micro-Clarity across BOTH High & Ultra presets (day, golden, sunset, night)!
   const isUltraQ = quality === 'ultra';
   const liveNightFactor = skySystem?.getActivePreset?.()?.nightFactor ?? 0;
   const wantEveningBloom = (timeOfDayId === 'auto' ? liveNightFactor > 0.18 : timeOfDayId !== 'daylight');
@@ -589,7 +588,7 @@ function renderActiveScene() {
     && composer
     && bloomPass
     && wantComposerQuality
-    && (isUltraQ || quality === 'high' || wantEveningBloom)
+    && (isUltraQ || quality === 'high' || wantEveningBloom || castleSalamIndoorActive)
   );
   skySystem?.setComposerActive?.(useComposer);
   if (useComposer) {
@@ -613,7 +612,8 @@ function renderActiveScene() {
       }
     }
     if (fxaaPass) {
-      fxaaPass.enabled = Boolean(!renderer.capabilities.isWebGL2);
+      // Hybrid 2x Hardware MSAA + gentle sRGB sub-pixel FXAA eliminates shader/normal-map/specular jaggies for silky smoothness!
+      fxaaPass.enabled = Boolean(!softwareRendererDetected && quality !== 'low');
     }
     composer.render();
   } else {
@@ -4538,7 +4538,7 @@ function handleDoorInteraction(allowClimbFallback = false) {
     environment?.landmarks?.satrastaMore?.hasPriorityService?.(playerPos)
     || environment?.landmarks?.commerceDistrict?.hasPriorityService?.(playerPos),
   );
-  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
+  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
   const seatOverrideRadius = satPriorityService ? 0.68 : 1.25;
   if (nearSeat && (!hasDoorOrLiftPrompt || nearSeat.dist < seatOverrideRadius)) {
     sitOnSeat(nearSeat);
@@ -4547,6 +4547,12 @@ function handleDoorInteraction(allowClimbFallback = false) {
   const circuitRes = environment?.landmarks?.circuitHouse?.interact?.(playerPos);
   if (circuitRes) {
     if (circuitRes.message) gtaPhoneUI?.showToast?.(`🏛️ ${circuitRes.message}`);
+    syncHUDButtons(false, true);
+    return true;
+  }
+  const zillaRes = environment?.landmarks?.zillaSchool?.interact?.(playerPos);
+  if (zillaRes) {
+    if (zillaRes.message) gtaPhoneUI?.showToast?.(`🏫 ${zillaRes.message}`);
     syncHUDButtons(false, true);
     return true;
   }
@@ -6068,6 +6074,16 @@ function warpToLandmark(lm, lockControls = false) {
     sz = -520.2;
     lx = 40.0;
     lz = -548.0;
+  } else if (lm.id === 'khulna_zilla_school') {
+    sx = 508.2;
+    sz = -594.0;
+    lx = 496.0;
+    lz = -594.0;
+  } else if (lm.id === 'zilla_school_back_road') {
+    sx = 382.0;
+    sz = -659.6;
+    lx = 440.0;
+    lz = -654.8;
   } else if (lm.id === 'khulna_new_market') {
     sx = -885.0;
     sz = -1011.0;
@@ -6780,6 +6796,7 @@ window.addEventListener('keydown', (event) => {
       }
       environment?.landmarks?.circuitHouse?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.judgeCourt?.toggleGate?.(activeCar.state.pos);
+      environment?.landmarks?.zillaSchool?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.aliaMadrasah?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.ptiMore?.toggleGate?.(activeCar.state.pos);
       syncHUDButtons();
@@ -6930,6 +6947,7 @@ window.addEventListener('keydown', (event) => {
       }
       environment?.landmarks?.circuitHouse?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.judgeCourt?.toggleGate?.(activeCar.state.pos);
+      environment?.landmarks?.zillaSchool?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.aliaMadrasah?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.ptiMore?.toggleGate?.(activeCar.state.pos);
       syncHUDButtons();
@@ -7381,6 +7399,8 @@ function findNearestSeat(pos) {
   if (goliSeat) return goliSeat;
   const judgeSeat = environment?.landmarks?.judgeCourt?.findNearestSeat?.(pos);
   if (judgeSeat) return judgeSeat;
+  const zillaSeat = environment?.landmarks?.zillaSchool?.findNearestSeat?.(pos);
+  if (zillaSeat) return zillaSeat;
   const mosqueSeat = environment?.landmarks?.aliaMadrasah?.findNearestModelMosqueSeat?.(pos);
   if (mosqueSeat) return mosqueSeat;
   const satrastaSeat = environment?.landmarks?.satrastaMore?.findNearestSeat?.(pos)
@@ -8035,7 +8055,7 @@ function updateHUDPrompt(force = true) {
           ? '🔴 ON AIR · কথা বলুন (ইকো চালু) — [M] মাইক বন্ধ করুন'
           : '🎙️ [M] প্রিন্সিপালের মাইক অন করুন (পুরো আলিয়া মাদ্রাসায় ইকো শোনা যাবে)')
         : null;
-      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
+      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
       if (micPrompt) {
         promptText = micPrompt;
       } else if (carPrompt && !doorOrLiftPrompt && !nearSeat) {
@@ -8857,6 +8877,7 @@ function updateMovement(delta) {
     || Boolean(environment?.altapoleGoli?.isInsideAnyRoom?.(playerPos))
     || Boolean(environment?.landmarks?.circuitHouse?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.judgeCourt?.isInsideBuilding?.(playerPos))
+    || Boolean(environment?.landmarks?.zillaSchool?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.royalMore?.isInsideHotelRoyal?.(playerPos))
     || Boolean(environment?.landmarks?.aliaMadrasah?.isInsideModelMosque?.(playerPos))
     || Boolean(environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('KDA AVENUE'))

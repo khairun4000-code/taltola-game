@@ -179,18 +179,43 @@ function makePlasterTexture(baseHex, seedVal = 421, { brick = false, streak = 0.
   return tex;
 }
 
-function makeCurbStripeTexture(c1 = '#facc15', c2 = '#18181b') {
+function makeCurbStripeTexture(c1 = '#c8962a', c2 = '#22262b') {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 64;
+  c.width = 512;
+  c.height = 128;
   const ctx = c.getContext('2d');
-  for (let x = 0; x < 256; x += 64) {
-    ctx.fillStyle = (x / 64) % 2 === 0 ? c1 : c2;
-    ctx.fillRect(x, 0, 64, 64);
+  const rnd = seeded(c1 === '#c8962a' ? 4097 : 4099);
+  for (let x = 0; x < 512; x += 128) {
+    const isFirst = (x / 128) % 2 === 0;
+    ctx.fillStyle = isFirst ? c1 : c2;
+    ctx.fillRect(x, 0, 128, 128);
+    // Subtle sun-bleached top bevel & gritty gutter dust along base
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, 'rgba(255,250,235,0.14)');
+    g.addColorStop(0.28, 'rgba(0,0,0,0)');
+    g.addColorStop(0.75, 'rgba(24,22,18,0.16)');
+    g.addColorStop(1, 'rgba(14,14,14,0.42)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, 128, 128);
+    // Concrete block expansion seam
+    ctx.fillStyle = 'rgba(18,18,16,0.52)';
+    ctx.fillRect(x, 0, 3, 128);
+    ctx.fillStyle = 'rgba(225,218,205,0.14)';
+    ctx.fillRect(x + 3, 0, 2, 128);
+  }
+  // Weathered aggregate speckles, concrete chips & tire scuff streaks
+  for (let i = 0; i < 1600; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? `rgba(218,210,194,${0.05 + rnd() * 0.12})` : `rgba(20,22,24,${0.06 + rnd() * 0.14})`;
+    ctx.fillRect(rnd() * 512, rnd() * 128, 1.5 + rnd() * 3.2, 1.5 + rnd() * 3.0);
+  }
+  for (let s = 0; s < 14; s++) {
+    ctx.fillStyle = `rgba(18,18,20,${0.10 + rnd() * 0.14})`;
+    ctx.fillRect(rnd() * 480, 44 + rnd() * 72, 12 + rnd() * 28, 3 + rnd() * 7);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -199,17 +224,32 @@ function makeShutterTexture(baseHex = '#566473') {
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d');
+  const rnd = seeded(baseHex.charCodeAt(1) * 31 + baseHex.charCodeAt(3) * 17);
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 256; y += 10) {
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.fillRect(0, y, 256, 3);
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    ctx.fillRect(0, y + 6, 256, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(0, y, 256, 2.5);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(0, y + 6.5, 256, 3.0);
+  }
+  // Subtle monsoon base splash grime & vertical guide-rail wear
+  const bg = ctx.createLinearGradient(0, 175, 0, 256);
+  bg.addColorStop(0, 'rgba(18,16,14,0)');
+  bg.addColorStop(1, 'rgba(18,16,14,0.34)');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 175, 256, 81);
+  ctx.fillStyle = 'rgba(12,14,18,0.24)';
+  ctx.fillRect(0, 0, 9, 256);
+  ctx.fillRect(247, 0, 9, 256);
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(15,15,18,0.08)';
+    ctx.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 4, 2 + rnd() * 3);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -258,11 +298,44 @@ function makeSignTexture({
   return tex;
 }
 
+function applyCorridorWallWeathering(material) {
+  if (!material || material.userData?._corridorWeatherPatched) return material;
+  material.userData._corridorWeatherPatched = true;
+  const prevCompile = material.onBeforeCompile;
+  const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}khulna-corridor-weather-v1`;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prevCompile) prevCompile(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCorrWPos;\nvarying vec3 vCorrWNorm;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vCorrWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vCorrWNorm = normalize(mat3(modelMatrix) * objectNormal);`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCorrWPos;\nvarying vec3 vCorrWNorm;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float _cVert = 1.0 - abs(vCorrWNorm.y);
+        float _cMac = sin(vCorrWPos.x * 0.17 + vCorrWPos.z * 0.15) * cos(vCorrWPos.y * 0.22 - vCorrWPos.z * 0.08);
+        float _cStr = sin(vCorrWPos.x * 2.0 + vCorrWPos.z * 1.8) * 0.5 + 0.5;
+        float _cDamp = (1.0 - smoothstep(0.16, 1.05 + 0.22 * _cStr, vCorrWPos.y)) * _cVert;
+        diffuseColor.rgb *= clamp(1.0 + _cMac * 0.045 - _cDamp * 0.18, 0.74, 1.06);`,
+      );
+  };
+  material.needsUpdate = true;
+  return material;
+}
+
 function createCorridorBank(m) {
   const mkPlaster = (hex, seedVal, rough = 0.80, opts = {}) => {
     const tex = makePlasterTexture(hex, seedVal, opts);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: 0.03, envMapIntensity: 0.65 });
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: 0.03, envMapIntensity: 0.68 });
     attachDerivedPBRMaps(mat, tex, { strength: opts.brick ? 2.1 : 1.5, roughBase: rough, normalScale: 0.60 });
+    applyCorridorWallWeathering(mat);
     return mat;
   };
 
@@ -287,19 +360,26 @@ function createCorridorBank(m) {
   const pitchJunction = mkPitch({ seedVal: 407, centerStripe: null, edgeStripe: null }, -3);
   pitchJunction.map.repeat.set(3.5, 3.5);
 
-  const brickWalkTex = createHexPaverSidewalkTex(8);
-  brickWalkTex.repeat.set(2.0, 2.0);
-  const footpathMat = new THREE.MeshStandardMaterial({ map: brickWalkTex, roughness: 0.80, metalness: 0.02, envMapIntensity: 0.45 });
-  attachDerivedPBRMaps(footpathMat, brickWalkTex, { strength: 2.1, roughBase: 0.80, normalScale: 0.62 });
+  const brickWalkTex = makeRedBrickFootpathTexture(409);
+  brickWalkTex.repeat.set(1.6, 1.6);
+  const footpathMat = new THREE.MeshStandardMaterial({ map: brickWalkTex, roughness: 0.84, metalness: 0.02, envMapIntensity: 0.45 });
+  attachDerivedPBRMaps(footpathMat, brickWalkTex, { strength: 2.15, roughBase: 0.84, normalScale: 0.62 });
 
-  const curbYB = makeCurbStripeTexture('#facc15', '#18181b');
-  curbYB.repeat.set(6, 1);
-  const curbRW = makeCurbStripeTexture('#dc2626', '#f8fafc');
-  curbRW.repeat.set(6, 1);
+  const curbYB = makeCurbStripeTexture('#c8962a', '#22262b');
+  curbYB.repeat.set(4.5, 1);
+  const curbRW = makeCurbStripeTexture('#a43c33', '#dad4c8');
+  curbRW.repeat.set(4.5, 1);
+  const curbYellowBlackMat = new THREE.MeshStandardMaterial({ map: curbYB, roughness: 0.86, metalness: 0.02 });
+  attachDerivedPBRMaps(curbYellowBlackMat, curbYB, { strength: 2.0, roughBase: 0.86, normalScale: 0.60 });
+  const curbRedWhiteMat = new THREE.MeshStandardMaterial({ map: curbRW, roughness: 0.86, metalness: 0.02 });
+  attachDerivedPBRMaps(curbRedWhiteMat, curbRW, { strength: 2.0, roughBase: 0.86, normalScale: 0.60 });
 
-  const shutterBlueTex = makeShutterTexture('#2e4c6d');
-  const shutterGreyTex = makeShutterTexture('#586370');
-  const shutterGreenTex = makeShutterTexture('#1f5a44');
+  const mkPbrShutter = (hex, rough = 0.48, metal = 0.48) => {
+    const tex = makeShutterTexture(hex);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: metal, envMapIntensity: 0.88 });
+    attachDerivedPBRMaps(mat, tex, { strength: 1.9, roughBase: rough, normalScale: 0.56 });
+    return mat;
+  };
 
   const taltolaRoad = m?.road || pitchHighway;
   const bank = {
@@ -308,12 +388,12 @@ function createCorridorBank(m) {
     pitchLane: taltolaRoad,
     pitchJunction: taltolaRoad,
     footpath: footpathMat,
-    curbYellowBlack: new THREE.MeshStandardMaterial({ map: curbYB, roughness: 0.76 }),
-    curbRedWhite: new THREE.MeshStandardMaterial({ map: curbRW, roughness: 0.76 }),
+    curbYellowBlack: curbYellowBlackMat,
+    curbRedWhite: curbRedWhiteMat,
     roadLineWhite: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.78, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
-    shutterBlue: new THREE.MeshStandardMaterial({ map: shutterBlueTex, roughness: 0.48, metalness: 0.56 }),
-    shutterGrey: new THREE.MeshStandardMaterial({ map: shutterGreyTex, roughness: 0.50, metalness: 0.54 }),
-    shutterGreen: new THREE.MeshStandardMaterial({ map: shutterGreenTex, roughness: 0.48, metalness: 0.56 }),
+    shutterBlue: mkPbrShutter('#2e4c6d', 0.48, 0.48),
+    shutterGrey: mkPbrShutter('#586370', 0.50, 0.46),
+    shutterGreen: mkPbrShutter('#1f5a44', 0.48, 0.48),
     concrete: m.concrete || mkPlaster('#a7a59d', 411, 0.86),
     darkConcrete: m.darkConcrete || mkPlaster('#4c5054', 412, 0.88),
     brick: m.brick || mkPlaster('#9e4736', 413, 0.86, { brick: true }),
@@ -339,24 +419,34 @@ function createCorridorBank(m) {
     awningOrange: new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.64 }),
     glassCurtain: (() => {
       const c = document.createElement('canvas');
-      c.width = 128; c.height = 128;
+      c.width = 256; c.height = 256;
       const ctx = c.getContext('2d');
-      const g = ctx.createLinearGradient(0, 0, 52, 128);
-      g.addColorStop(0, '#5a90cb');
-      g.addColorStop(0.35, '#2e5d94');
-      g.addColorStop(0.75, '#193961');
-      g.addColorStop(1, '#0f223d');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
-      ctx.fillStyle = 'rgba(225, 242, 255, 0.28)';
-      ctx.beginPath(); ctx.moveTo(-10, 48); ctx.lineTo(138, 12); ctx.lineTo(138, 42); ctx.lineTo(-10, 78); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(225, 242, 255, 0.16)';
-      ctx.beginPath(); ctx.moveTo(-10, 96); ctx.lineTo(138, 66); ctx.lineTo(138, 82); ctx.lineTo(-10, 112); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#cfd8e3'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, 120, 120);
-      ctx.fillStyle = '#cfd8e3'; ctx.fillRect(61, 0, 6, 128);
-      ctx.fillStyle = 'rgba(10, 18, 30, 0.45)'; ctx.fillRect(8, 8, 112, 12);
+      // Realistic Bangladeshi Thai-aluminum multi-pane reflective sky-glass with subtle interior curtain depth
+      const g = ctx.createLinearGradient(0, 0, 72, 256);
+      g.addColorStop(0.0, '#6298cc');
+      g.addColorStop(0.28, '#2d5a8c');
+      g.addColorStop(0.62, '#173454');
+      g.addColorStop(1.0, '#0c1c30');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+      // Warm veiled interior curtain shadow in left/right edges behind glass
+      ctx.fillStyle = 'rgba(218, 198, 170, 0.14)';
+      ctx.fillRect(14, 24, 34, 212);
+      ctx.fillRect(208, 24, 34, 212);
+      // Crisp diagonal bright sky-cloud reflection streaks across panes
+      ctx.fillStyle = 'rgba(232, 245, 255, 0.30)';
+      ctx.beginPath(); ctx.moveTo(-16, 92); ctx.lineTo(272, 22); ctx.lineTo(272, 68); ctx.lineTo(-16, 138); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(220, 240, 255, 0.15)';
+      ctx.beginPath(); ctx.moveTo(-16, 184); ctx.lineTo(272, 128); ctx.lineTo(272, 154); ctx.lineTo(-16, 210); ctx.closePath(); ctx.fill();
+      // Brushed silver Thai-aluminum outer frame, center sliding mullion & upper transom bar
+      ctx.strokeStyle = '#d4dce6'; ctx.lineWidth = 14; ctx.strokeRect(7, 7, 242, 242);
+      ctx.fillStyle = '#c8d2de'; ctx.fillRect(123, 0, 10, 256);
+      ctx.fillStyle = '#c8d2de'; ctx.fillRect(0, 68, 256, 8);
+      // Deep inner reveal drop-shadow under upper frame
+      ctx.fillStyle = 'rgba(6, 12, 22, 0.48)'; ctx.fillRect(14, 14, 228, 18);
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
-      return new THREE.MeshPhysicalMaterial({ map: tex, color: 0xffffff, roughness: 0.14, metalness: 0.42, clearcoat: 0.90 });
+      tex.anisotropy = 8;
+      return new THREE.MeshPhysicalMaterial({ map: tex, color: 0xffffff, roughness: 0.09, metalness: 0.28, clearcoat: 0.96, clearcoatRoughness: 0.06, envMapIntensity: 1.55 });
     })(),
     glassShop: new THREE.MeshPhysicalMaterial({ color: 0x22516e, roughness: 0.08, metalness: 0.16, clearcoat: 0.90 }),
     acBox: mkPlaster('#e2e6ea', 491, 0.48, { streak: 0.03 }),
@@ -713,14 +803,18 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
     // Concrete structural column between shops
     box(g, [0.28, gfH, 0.34], [bx - bayW * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5], trimMat);
     if (isGlassBay) {
-      // Modern Illuminated Glass-Front Shop / Pharmacy / Clinic Bay
-      box(g, [bayW - 0.28, 0.72, 0.18], [bx, FOOTPATH_H + 0.36, d * 0.5 + 0.02], accentMat);
-      box(dg, [bayW - 0.30, 1.95, 0.14], [bx, FOOTPATH_H + 1.70, d * 0.5 + 0.03], bank.warmWindowLit, { castShadow: false });
+      // Modern Illuminated Glass-Front Shop / Pharmacy / Clinic Bay with aluminum mullions & warm storefront tube!
+      box(g, [bayW - 0.28, 0.62, 0.18], [bx, FOOTPATH_H + 0.31, d * 0.5 + 0.02], accentMat);
+      box(dg, [bayW - 0.30, 2.02, 0.14], [bx, FOOTPATH_H + 1.66, d * 0.5 + 0.03], bank.warmWindowLit, { castShadow: false });
       box(g, [bayW - 0.24, 0.08, 0.24], [bx, FOOTPATH_H + 2.70, d * 0.5 + 0.04], bank.aluminum);
+      box(g, [0.06, 2.04, 0.18], [bx, FOOTPATH_H + 1.66, d * 0.5 + 0.05], bank.aluminum);
+      box(dg, [bayW * 0.58, 0.04, 0.06], [bx, FOOTPATH_H + 2.62, d * 0.5 + 0.22], bank.lampGlow, { castShadow: false });
     } else {
-      // Authentic Corrugated Roller Shutter Shop Bay (half or full closed)
+      // Authentic Corrugated Roller Shutter Shop Bay with steel guide rails, bottom lock-bar & padlock plate!
       box(g, [bayW - 0.28, 2.55, 0.14], [bx, FOOTPATH_H + 1.32, d * 0.5 + 0.04], sMat);
       box(g, [bayW - 0.20, 0.18, 0.24], [bx, FOOTPATH_H + 2.66, d * 0.5 + 0.08], bank.steelDark);
+      box(g, [bayW - 0.26, 0.07, 0.16], [bx, FOOTPATH_H + 0.08, d * 0.5 + 0.06], bank.steelDark);
+      box(g, [0.14, 0.16, 0.06], [bx, FOOTPATH_H + 0.24, d * 0.5 + 0.10], bank.aluminum);
     }
   }
   box(g, [0.28, gfH, 0.34], [(w - 0.6) * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5], trimMat);
@@ -747,10 +841,13 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
         (lit ? dg : g).add(fPane);
         box(g, [uBayW * 0.64, 0.08, 0.22], [bx, fy + 0.67, d * 0.5 + 0.08], trimMat);
         if ((b + f) % 2 === 0) {
-          // Cantilevered Residential Balcony + Parapet + Iron Rail
+          // Cantilevered Residential Balcony + Parapet + Iron Rail + Vertical Balusters
           box(g, [uBayW * 0.78, 0.15, 0.85], [bx, fy + 0.12, d * 0.5 + 0.38], trimMat);
-          box(g, [uBayW * 0.78, 0.72, 0.12], [bx, fy + 0.50, d * 0.5 + 0.78], accentMat);
-          box(g, [uBayW * 0.78, 0.06, 0.06], [bx, fy + 0.94, d * 0.5 + 0.78], bank.steelDark);
+          box(g, [uBayW * 0.78, 0.62, 0.12], [bx, fy + 0.46, d * 0.5 + 0.78], accentMat);
+          box(g, [uBayW * 0.78, 0.06, 0.06], [bx, fy + 0.96, d * 0.5 + 0.78], bank.steelDark);
+          for (const rb of [-0.32, -0.10, 0.10, 0.32]) {
+            box(g, [0.03, 0.32, 0.03], [bx + uBayW * rb, fy + 0.80, d * 0.5 + 0.78], bank.steelDark);
+          }
         } else {
           // Window Sunshade (Chajja) + Split AC Outdoor Box
           box(g, [uBayW * 0.68, 0.12, 0.34], [bx, fy + 2.32, d * 0.5 + 0.16], trimMat);
@@ -1155,7 +1252,7 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
     [0.0, -337.0],
   ];
   const hajiNorthClear = [
-    [0.0, -337.0, 11.4], [0.0, -326.0, 5.0],
+    [0.0, -337.0, 13.2], [0.0, -324.8, 4.6],
     [6.2, -80.0, 3.2], [6.2, -136.0, 3.2], [6.2, -194.0, 3.2], [6.2, -252.0, 3.2],
     [-6.2, -60.0, 3.2], [-6.2, -116.0, 3.2], [-6.2, -212.0, 3.2], [-6.2, -270.0, 3.2],
   ];
@@ -1298,7 +1395,7 @@ function buildSouthCentralToAltapole(staticG, dynamicG, bank, phys) {
     [182.0, -290.5],
   ];
   addPitchRoadAlongPolyline(staticG, scPts, 4.4, bank.pitchRoad, 0.002);
-  const scClear = [[0.0, -337.0, 11.4], [0.0, -326.0, 5.0], [157.4, -296.2, 9.2], [158.2, -305.0, 4.8]];
+  const scClear = [[0.0, -337.0, 13.2], [0.0, -324.8, 4.6], [157.4, -296.2, 9.2], [158.2, -305.0, 4.8]];
   addSidewalkAlongPolyline(staticG, bank, phys, scPts, 4.2, 1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack, clearanceDiscs: scClear });
   addSidewalkAlongPolyline(staticG, bank, phys, scPts, 4.2, -1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack, clearanceDiscs: scClear });
 
