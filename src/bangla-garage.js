@@ -1249,7 +1249,7 @@ export function buildBangladeshiGarage(parent, options = {}) {
   group.add(bayGuideRing);
 
   // Pooled Scene-Root Showroom PointLights (permanently visible=true on Scene -> ZERO mid-drive shader recompiles!)
-  const archLightPool = getSharedArchPointLights(scene);
+  const archLightPool = getSharedArchPointLights(parent);
   const bayKeyWorld = { x: GARAGE_WORLD_POS.x + 1.85, y: 3.24, z: GARAGE_WORLD_POS.z };
   const benchWorld = { x: GARAGE_WORLD_POS.x - 2.55, y: 2.95, z: GARAGE_WORLD_POS.z - 0.3 };
 

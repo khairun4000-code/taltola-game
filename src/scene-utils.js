@@ -271,7 +271,8 @@ export function dedupeStaticMaterials(root, skipMats = null) {
 export function getSharedArchPointLights(nodeOrScene, count = 2) {
   let root = nodeOrScene;
   while (root && root.parent) root = root.parent;
-  if (!root) return null;
+  if (!root || !root.isObject3D || typeof root.add !== 'function') return null;
+  if (!root.userData) root.userData = {};
   if (!root.userData._sharedArchPointLightPool) {
     const slots = [];
     for (let i = 0; i < count; i++) {
