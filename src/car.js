@@ -5970,9 +5970,9 @@ export function createDrivableCar(scene, manager, config) {
           }
         });
       }
-      // Remove opaque flat indicator cards & blank plate overlay on Bajaj Pulsar 150 so 3D amber LED bulbs & Khulna plate shine cleanly
+      // Remove blank plate overlay on Bajaj Pulsar 150 so Khulna plate shines cleanly (keep indicator reflector plates!)
       if (baseCfgId === 'pulsar_150') {
-        const hidePulsarBlockers = new Set(['Object_843', 'Object_869', 'Object_943', 'Object_951', 'Object_959']);
+        const hidePulsarBlockers = new Set(['Object_869']);
         model.traverse((ch) => {
           if (hidePulsarBlockers.has(ch.name || '')) {
             ch.visible = false;
@@ -8968,11 +8968,13 @@ export function createDrivableCar(scene, manager, config) {
             const pForks = new Set(['Object_134', 'Object_136', 'Object_550']);
             const pIndLens = new Set(['Object_917', 'Object_937', 'Object_957', 'Object_965']);
             const pIndBulbs = new Set(['Object_845', 'Object_941', 'Object_953', 'Object_961']);
+            const pIndReflectors = new Set(['Object_843', 'Object_943', 'Object_951', 'Object_959']);
             const pBelly = new Set(['Object_234', 'Object_254']);
             const pLowerCables = new Set(['Object_202', 'Object_504', 'Object_506', 'Object_879', 'Object_1124']);
             let exMainMesh = null;
             let pIndLensMat = null;
             let pIndBulbMat = null;
+            let pIndReflMat = null;
 
             orientedWrapper.traverse((ch) => {
               if (!ch.isMesh || !ch.visible) return;
@@ -9044,22 +9046,59 @@ export function createDrivableCar(scene, manager, config) {
                 registerBikeTintMat(bikeHeadlightGlossMats, ch.material);
                 dynamicNodes.add(ch);
               }
+              if (pIndReflectors.has(nm) && ch.material && !Array.isArray(ch.material)) {
+                if (!pIndReflMat) {
+                  pIndReflMat = ch.material.clone();
+                  pIndReflMat.name = 'Pulsar_Indicator_Reflector';
+                  pIndReflMat.color?.set?.('#ffffff');
+                  pIndReflMat.metalness = 0.25;
+                  pIndReflMat.roughness = 0.20;
+                  pIndReflMat.emissive = new THREE.Color('#ffb84d');
+                  pIndReflMat.emissiveMap = pIndReflMat.map || null;
+                  pIndReflMat.emissiveIntensity = 0.34;
+                  pIndReflMat.side = THREE.DoubleSide;
+                  registerBikeTintMat(bikeIndicatorGlossMats, pIndReflMat);
+                }
+                ch.material = pIndReflMat;
+                ch.castShadow = false;
+                ch.receiveShadow = false;
+                dynamicNodes.add(ch);
+              }
               if (pIndLens.has(nm) && ch.material && !Array.isArray(ch.material)) {
                 if (!pIndLensMat) {
                   pIndLensMat = ch.material.clone();
                   pIndLensMat.name = 'Pulsar_Indicator_Glass';
+                  pIndLensMat.color?.set?.('#fff9ed');
+                  pIndLensMat.metalness = 0.04;
+                  pIndLensMat.roughness = 0.04;
+                  pIndLensMat.transparent = true;
+                  pIndLensMat.opacity = 0.18;
+                  pIndLensMat.depthWrite = false;
+                  pIndLensMat.side = THREE.DoubleSide;
                   registerBikeTintMat(bikeIndicatorGlossMats, pIndLensMat);
                 }
                 ch.material = pIndLensMat;
+                ch.renderOrder = 2;
+                ch.castShadow = false;
+                ch.receiveShadow = false;
                 dynamicNodes.add(ch);
               }
               if (pIndBulbs.has(nm) && ch.material && !Array.isArray(ch.material)) {
                 if (!pIndBulbMat) {
                   pIndBulbMat = ch.material.clone();
                   pIndBulbMat.name = 'Pulsar_Indicator_Bulb';
+                  pIndBulbMat.color?.set?.('#ffb72b');
+                  pIndBulbMat.emissive?.set?.('#ff8c00');
+                  pIndBulbMat.emissiveIntensity = 0.65;
+                  pIndBulbMat.metalness = 0.12;
+                  pIndBulbMat.roughness = 0.14;
+                  pIndBulbMat.side = THREE.DoubleSide;
                   registerBikeTintMat(bikeIndicatorGlossMats, pIndBulbMat, { isIndicatorBulb: true });
                 }
                 ch.material = pIndBulbMat;
+                ch.renderOrder = 1;
+                ch.castShadow = false;
+                ch.receiveShadow = false;
                 dynamicNodes.add(ch);
               }
               if (pBelly.has(nm) && ch.material && !Array.isArray(ch.material)) {
