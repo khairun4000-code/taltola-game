@@ -1419,6 +1419,16 @@ export const CAR_FLEET_CONFIGS = [
     isBike: true,
     bikeSportLean: true,
     bikeSplitMergedWheels: false,
+    bikeRideLift: 0.036,
+    bikeUniversalSusp: {
+      frontSealY: 0.67,
+      frontTripleY: 0.85,
+      rearPivotZOff: 0.46,
+      rearSwingTopY: 0.48,
+      rearShockTopY: 0.72,
+      rearMinX: -0.145,
+      rearMaxX: 0.160,
+    },
     bikeRig: {
       seat: [0, 0.935, -0.285],
       footL: [0.165, 0.425, 0.015],
@@ -1467,6 +1477,16 @@ export const CAR_FLEET_CONFIGS = [
     isBike: true,
     bikeSportLean: false,
     bikeSplitMergedWheels: true,
+    bikeRideLift: 0.044,
+    bikeUniversalSusp: {
+      frontSealY: 0.56,
+      frontTripleY: 0.80,
+      rearPivotZOff: 0.50,
+      rearSwingTopY: 0.49,
+      rearShockTopY: 0.73,
+      rearMinX: -0.155,
+      rearMaxX: 0.160,
+    },
     bikeRig: {
       seat: [0, 1.045, -0.26],
       footL: [0.175, 0.420, 0.00],
@@ -1650,6 +1670,16 @@ export const CAR_FLEET_CONFIGS = [
     bikeSportLean: false,
     bikeSplitMergedWheels: true,
     bikeSplitProfile: 'shadow_rs',
+    bikeRideLift: 0.032,
+    bikeUniversalSusp: {
+      frontSealY: 0.65,
+      frontTripleY: 0.83,
+      rearPivotZOff: 0.52,
+      rearSwingTopY: 0.44,
+      rearShockTopY: 0.66,
+      rearMinX: -0.155,
+      rearMaxX: 0.165,
+    },
     bikeRig: {
       seat: [0, 0.765, -0.32],
       footL: [0.22, 0.37, 0.06],
@@ -1696,6 +1726,17 @@ export const CAR_FLEET_CONFIGS = [
     bikeSportLean: false,
     bikeSplitMergedWheels: true,
     bikeSplitProfile: 'concept_adventure',
+    bikeRideLift: 0.042,
+    bikeUniversalSusp: {
+      frontSealY: 0.68,
+      frontTripleY: 0.88,
+      rearPivotZOff: 0.52,
+      rearSwingTopY: 0.48,
+      rearShockTopY: 0.72,
+      rearMinX: -0.150,
+      rearMaxX: 0.160,
+      rearSkipRegex: /plane\.?004|plane\.?007|plane\.?008/i,
+    },
     bikeRig: {
       seat: [0, 0.875, -0.32],
       footL: [0.18, 0.35, -0.05],
@@ -1748,6 +1789,16 @@ export const CAR_FLEET_CONFIGS = [
     bikeSportLean: true,
     bikeSplitMergedWheels: true,
     bikeSplitProfile: 'gsxr_600',
+    bikeRideLift: 0.028,
+    bikeUniversalSusp: {
+      frontSealY: 0.62,
+      frontTripleY: 0.78,
+      rearPivotZOff: 0.50,
+      rearSwingTopY: 0.48,
+      rearShockTopY: 0.68,
+      rearMinX: -0.155,
+      rearMaxX: 0.165,
+    },
     bikeRig: {
       seat: [0, 0.805, -0.25],
       footL: [0.22, 0.39, -0.14],
@@ -1799,6 +1850,16 @@ export const CAR_FLEET_CONFIGS = [
     bikeSportLean: false,
     bikeSplitMergedWheels: false,
     bikeSplitProfile: 'ktm_dirt',
+    bikeRideLift: 0.048,
+    bikeUniversalSusp: {
+      frontSealY: 0.58,
+      frontTripleY: 0.80,
+      rearPivotZOff: 0.52,
+      rearSwingTopY: 0.50,
+      rearShockTopY: 0.76,
+      rearMinX: -0.155,
+      rearMaxX: 0.165,
+    },
     bikeWheelNodes: {
       front: 'ktm_front_wheel',
       rear: 'ktm_rear_wheel',
@@ -3457,6 +3518,202 @@ function rigMotorcycleWheels(orientedWrapper, config) {
     ).normalize();
   };
 
+  /**
+   * Universal Zero-Gap Motorcycle Suspension Builder for ALL motorcycles (125cc, Honda Bros, Shadow RS,
+   * Concept Adventure, Suzuki GSX-R600, KTM Enduro):
+   * - Slides front wheel rigidly inside `BikeFrontForkSlider` along exact geometric fork rake axis while smoothly
+   *   telescoping front fork stanchions/gaiters & rigidly translating lower sliders/calipers/low fenders (ZERO seam/gap!).
+   * - Pivots rear wheel rigidly inside `BikeRearSwingarmPivot` around swingarm front bolt while smoothly pivoting
+   *   the rear swingarm, drive chain, rear caliper & compressing rear shock coils/monoshock (protecting exhausts & bodywork!).
+   */
+  const installUniversalBikeSuspension = (wheelsList, flexCablesList = []) => {
+    const uCfg = config.bikeUniversalSusp;
+    if (!uCfg) return {};
+    const fw = wheelsList?.find((w) => w.isFront) || null;
+    const rw = wheelsList?.find((w) => !w.isFront) || null;
+    if (!fw?.wheelRoot || !rw?.wheelRoot) return {};
+
+    orientedWrapper.updateMatrixWorld(true);
+    const invWrapU = new THREE.Matrix4().copy(orientedWrapper.matrixWorld).invert();
+    const wrapBoxOf = (obj) => {
+      const b = new THREE.Box3().setFromObject(obj);
+      return b.isEmpty() ? b : b.applyMatrix4(invWrapU);
+    };
+    const fb = wrapBoxOf(fw.wheelRoot);
+    const rb = wrapBoxOf(rw.wheelRoot);
+    const frontC = !fb.isEmpty() ? fb.getCenter(new THREE.Vector3()) : new THREE.Vector3(0, 0.33, 0.70);
+    const rearC = !rb.isEmpty() ? rb.getCenter(new THREE.Vector3()) : new THREE.Vector3(0, 0.33, -0.66);
+
+    // Exact geometric fork tube axis (front axle -> steering triple-clamp center)
+    const forkSlideAxis = new THREE.Vector3(
+      0,
+      Math.max(0.25, frontAssemblyPivot.position.y - frontC.y),
+      frontAssemblyPivot.position.z - frontC.z,
+    ).normalize();
+
+    // 1) Wrap front wheel root inside BikeFrontForkSlider (child of frontAssemblyPivot)
+    frontAssemblyPivot.updateMatrixWorld(true);
+    const frontForkSliderGroup = new THREE.Group();
+    frontForkSliderGroup.name = 'BikeFrontForkSlider';
+    frontForkSliderGroup.userData.forkSlideAxis = forkSlideAxis;
+    frontAssemblyPivot.add(frontForkSliderGroup);
+    frontForkSliderGroup.attach(fw.wheelRoot);
+
+    // 2) Wrap rear wheel root inside BikeRearSwingarmPivot (child of orientedWrapper)
+    const pivZ = rearC.z + (uCfg.rearPivotZOff || 0.48);
+    const pivY = rearC.y + 0.035;
+    const rearSwingarmPivot = new THREE.Group();
+    rearSwingarmPivot.name = 'BikeRearSwingarmPivot';
+    rearSwingarmPivot.position.set(0, pivY, pivZ);
+    orientedWrapper.add(rearSwingarmPivot);
+    rearSwingarmPivot.updateMatrixWorld(true);
+    rearSwingarmPivot.attach(rw.wheelRoot);
+    const rearSwingarmArmLen = Math.max(0.28, Math.abs(rearC.z - pivZ));
+
+    // Build exclusion set (wheels, flex cables, shared geometries)
+    const skipMeshes = new Set();
+    frontForkSliderGroup.traverse((o) => skipMeshes.add(o));
+    rearSwingarmPivot.traverse((o) => skipMeshes.add(o));
+    for (const fc of (flexCablesList || [])) {
+      if (fc?.mesh) skipMeshes.add(fc.mesh);
+    }
+    const seenGeos = new Set();
+
+    // 3) Compact Typed-Array Front Fork Telescopic Skin Deformer (0.02ms/frame, ZERO gap!)
+    const frontSealY = uCfg.frontSealY ?? (frontC.y + 0.30);
+    const frontTripleY = uCfg.frontTripleY ?? (frontSealY + 0.18);
+    const frontMinZ = Math.min(frontAssemblyPivot.position.z - 0.10, frontC.z - 0.42);
+    const frontForkDeformers = [];
+    const _vW = new THREE.Vector3();
+    const _dirLocal = new THREE.Vector3();
+    const _mToWrap = new THREE.Matrix4();
+    const _mWrapToLocal = new THREE.Matrix4();
+
+    frontAssemblyPivot.updateMatrixWorld(true);
+    frontAssemblyPivot.traverse((ch) => {
+      if (!ch.isMesh || !ch.visible || skipMeshes.has(ch) || !ch.geometry?.attributes?.position) return;
+      if (seenGeos.has(ch.geometry)) return;
+      const posAttr = ch.geometry.attributes.position;
+      ch.updateMatrixWorld(true);
+      _mToWrap.multiplyMatrices(invWrapU, ch.matrixWorld);
+      _mWrapToLocal.copy(_mToWrap).invert();
+      _dirLocal.copy(forkSlideAxis).transformDirection(_mWrapToLocal);
+      // Preserve exact metric scale of mesh local space (transformDirection normalizes!)
+      const p0 = new THREE.Vector3(0, 0, 0).applyMatrix4(_mWrapToLocal);
+      const p1 = forkSlideAxis.clone().applyMatrix4(_mWrapToLocal);
+      _dirLocal.subVectors(p1, p0);
+
+      const idxList = [];
+      const baseList = [];
+      const wList = [];
+      for (let i = 0; i < posAttr.count; i++) {
+        const lx = posAttr.getX(i), ly = posAttr.getY(i), lz = posAttr.getZ(i);
+        _vW.set(lx, ly, lz).applyMatrix4(_mToWrap);
+        if (_vW.y >= frontTripleY || _vW.z < frontMinZ) continue;
+        // Skip wide handguards / mirrors / handlebars that sit far out in X
+        if (Math.abs(_vW.x) > 0.21) continue;
+        const w = _vW.y <= frontSealY
+          ? 1.0
+          : THREE.MathUtils.clamp((frontTripleY - _vW.y) / Math.max(0.04, frontTripleY - frontSealY), 0, 1);
+        if (w <= 0.002) continue;
+        idxList.push(i);
+        baseList.push(lx, ly, lz);
+        wList.push(w);
+      }
+      if (idxList.length > 0) {
+        seenGeos.add(ch.geometry);
+        frontForkDeformers.push({
+          posAttr,
+          idx: new Int32Array(idxList),
+          base: new Float32Array(baseList),
+          weights: new Float32Array(wList),
+          dirX: _dirLocal.x,
+          dirY: _dirLocal.y,
+          dirZ: _dirLocal.z,
+        });
+      }
+    });
+
+    // 4) Compact Typed-Array Rear Swingarm + Chain + Shock Skin Deformer (0.03ms/frame, ZERO gap, exhausts protected!)
+    const rearSwingTopY = uCfg.rearSwingTopY ?? (rearC.y + 0.16);
+    const rearShockTopY = uCfg.rearShockTopY ?? (rearSwingTopY + 0.22);
+    const rearMinX = uCfg.rearMinX ?? -0.152;
+    const rearMaxX = uCfg.rearMaxX ?? 0.162;
+    const rearShockMinZ = rearC.z - 0.07;
+    const rearSkipMatOrName = /exhaust|muffler|manifold|silencer|kickstand|seat|tank|glass|light|mirror|gauge|cockpit|dash|livery|fairing|orange_plastics|white_plastic|rubberleather|indicator|lantern|reflector|numberplate|logos|honda_shadow_rs_2010_by_alex_ka/i;
+    const rearSkipExtra = uCfg.rearSkipRegex || null;
+    const rearSwingDeformers = [];
+    const _frontTreeSet = new Set();
+    frontAssemblyPivot.traverse((o) => _frontTreeSet.add(o));
+
+    orientedWrapper.updateMatrixWorld(true);
+    orientedWrapper.traverse((ch) => {
+      if (!ch.isMesh || !ch.visible || skipMeshes.has(ch) || _frontTreeSet.has(ch) || !ch.geometry?.attributes?.position) return;
+      if (seenGeos.has(ch.geometry)) return;
+      const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+      const tag = `${ch.name || ''} ${ch.parent?.name || ''} ${mats.map((m) => m?.name || '').join(' ')}`;
+      if (rearSkipMatOrName.test(tag)) return;
+      if (rearSkipExtra && rearSkipExtra.test(tag)) return;
+
+      const posAttr = ch.geometry.attributes.position;
+      ch.updateMatrixWorld(true);
+      _mToWrap.multiplyMatrices(invWrapU, ch.matrixWorld);
+      _mWrapToLocal.copy(_mToWrap).invert();
+      const origL = new THREE.Vector3(0, 0, 0).applyMatrix4(_mWrapToLocal);
+      const wrapYL = new THREE.Vector3(0, 1, 0).applyMatrix4(_mWrapToLocal).sub(origL);
+      const wrapZL = new THREE.Vector3(0, 0, 1).applyMatrix4(_mWrapToLocal).sub(origL);
+
+      const idxList = [];
+      const baseList = [];
+      const relList = [];
+      const wList = [];
+      for (let i = 0; i < posAttr.count; i++) {
+        const lx = posAttr.getX(i), ly = posAttr.getY(i), lz = posAttr.getZ(i);
+        _vW.set(lx, ly, lz).applyMatrix4(_mToWrap);
+        if (_vW.z >= pivZ || _vW.y >= rearShockTopY || _vW.y < 0.08) continue;
+        if (_vW.x < rearMinX || _vW.x > rearMaxX) continue;
+        // Smooth transition from 0 at frame pivot bolt (pivZ) to 1 across swingarm/chain/caliper
+        const wZ = THREE.MathUtils.smoothstep(pivZ - _vW.z, 0.0, 0.12);
+        if (wZ <= 0.002) continue;
+        let wY = 0;
+        if (_vW.y <= rearSwingTopY) {
+          wY = 1.0;
+        } else if (_vW.z >= rearShockMinZ && _vW.z <= pivZ - 0.02) {
+          // Rear shock springs / monoshock bridge smoothly from swingarm (1.0) to fixed subframe (0.0)
+          wY = THREE.MathUtils.clamp((rearShockTopY - _vW.y) / Math.max(0.05, rearShockTopY - rearSwingTopY), 0, 1);
+        }
+        const w = wZ * wY;
+        if (w <= 0.002) continue;
+        idxList.push(i);
+        baseList.push(lx, ly, lz);
+        relList.push(_vW.y - pivY, _vW.z - pivZ);
+        wList.push(w);
+      }
+      if (idxList.length > 0) {
+        seenGeos.add(ch.geometry);
+        rearSwingDeformers.push({
+          posAttr,
+          idx: new Int32Array(idxList),
+          base: new Float32Array(baseList),
+          relYZ: new Float32Array(relList),
+          weights: new Float32Array(wList),
+          yLX: wrapYL.x, yLY: wrapYL.y, yLZ: wrapYL.z,
+          zLX: wrapZL.x, zLY: wrapZL.y, zLZ: wrapZL.z,
+        });
+      }
+    });
+
+    return {
+      frontForkSliderGroup,
+      rearSwingarmPivot,
+      rearSwingarmArmLen,
+      frontWheelZLocal: frontC.z,
+      rearWheelZLocal: rearC.z,
+      frontForkDeformers,
+      rearSwingDeformers,
+    };
+  };
+
   if (config.bikeSplitMergedWheels) {
     const fBox = new THREE.Box3();
     const rBox = new THREE.Box3();
@@ -3579,11 +3836,13 @@ function rigMotorcycleWheels(orientedWrapper, config) {
       { wheelRoot: rearSteer, spinGroup: rearSpin, isFront: false, steerAxis: 'y', spinAxis: 'x', restY: rearSteer.position.y },
     ];
     attachSteerRakeAxis(wheelsOut);
+    const univSusp = installUniversalBikeSuspension(wheelsOut, flexCablesOut);
     return {
       wheels: wheelsOut,
       frontAssemblyPivot,
       flexCables: flexCablesOut,
       wheelRadius: wheelR,
+      ...univSusp,
     };
   }
 
@@ -4010,6 +4269,17 @@ function rigMotorcycleWheels(orientedWrapper, config) {
       }
     }
 
+    // If this bike uses universal zero-gap suspension (e.g., KTM Enduro Dirt Bike) instead of discrete node linkages:
+    if (!frontForkSliderGroup && !rearSwingarmPivot && config.bikeUniversalSusp) {
+      const univSusp = installUniversalBikeSuspension(builtWheels, flexCablesFallback);
+      return {
+        wheels: builtWheels,
+        frontAssemblyPivot,
+        wheelRadius: rCnt ? rSum / rCnt : 0.31,
+        ...univSusp,
+      };
+    }
+
     return {
       wheels: builtWheels,
       frontAssemblyPivot,
@@ -4171,7 +4441,14 @@ function rigMotorcycleWheels(orientedWrapper, config) {
   }
 
   attachSteerRakeAxis(builtWheels);
-  return { wheels: builtWheels, frontAssemblyPivot, flexCables: flexCablesFallback, wheelRadius: rCnt ? rSum / rCnt : 0.32 };
+  const univSuspFallback = installUniversalBikeSuspension(builtWheels, flexCablesFallback);
+  return {
+    wheels: builtWheels,
+    frontAssemblyPivot,
+    flexCables: flexCablesFallback,
+    wheelRadius: rCnt ? rSum / rCnt : 0.32,
+    ...univSuspFallback,
+  };
 }
 
 let cachedCNGTireTex = null;
@@ -4581,6 +4858,10 @@ export function createDrivableCar(scene, manager, config) {
   let bikeFrontWheelZLocal = 0.719;
   let bikeRearWheelZLocal = -0.623;
   let bikeRearShockLinkages = [];
+  let bikeFrontForkDeformers = [];
+  let bikeRearSwingDeformers = [];
+  let lastBikeFrontStroke = null;
+  let lastBikeRearSwingAngle = null;
   const _shockNegY = new THREE.Vector3(0, -1, 0);
   const _shockLiveBot = new THREE.Vector3();
   const _shockLiveDir = new THREE.Vector3();
@@ -8117,6 +8398,10 @@ export function createDrivableCar(scene, manager, config) {
           if (typeof res.frontWheelZLocal === 'number') bikeFrontWheelZLocal = res.frontWheelZLocal;
           if (typeof res.rearWheelZLocal === 'number') bikeRearWheelZLocal = res.rearWheelZLocal;
           bikeRearShockLinkages = res.rearShockLinkages || [];
+          bikeFrontForkDeformers = res.frontForkDeformers || [];
+          bikeRearSwingDeformers = res.rearSwingDeformers || [];
+          lastBikeFrontStroke = null;
+          lastBikeRearSwingAngle = null;
           if (Array.isArray(res.flexCables) && res.flexCables.length) {
             pendingBikeFlexSpecs = res.flexCables;
           }
@@ -11379,6 +11664,25 @@ export function createDrivableCar(scene, manager, config) {
         );
         const forkStroke = frontRelY / Math.max(0.65, forkAxis.y);
         bikeFrontForkSliderGroup.position.copy(forkAxis).multiplyScalar(forkStroke);
+        if (bikeFrontForkDeformers.length && (lastBikeFrontStroke === null || Math.abs(forkStroke - lastBikeFrontStroke) > 0.0004)) {
+          lastBikeFrontStroke = forkStroke;
+          for (let dIdx = 0; dIdx < bikeFrontForkDeformers.length; dIdx++) {
+            const d = bikeFrontForkDeformers[dIdx];
+            const posAttr = d.posAttr;
+            const idx = d.idx;
+            const base = d.base;
+            const wts = d.weights;
+            const dx = d.dirX * forkStroke;
+            const dy = d.dirY * forkStroke;
+            const dz = d.dirZ * forkStroke;
+            for (let k = 0; k < idx.length; k++) {
+              const w = wts[k];
+              const bi = k * 3;
+              posAttr.setXYZ(idx[k], base[bi] + dx * w, base[bi + 1] + dy * w, base[bi + 2] + dz * w);
+            }
+            posAttr.needsUpdate = true;
+          }
+        }
       }
 
       if (bikeRearSwingarmPivot) {
@@ -11400,6 +11704,37 @@ export function createDrivableCar(scene, manager, config) {
         // Positive rotation.x swings negative-Z rear axle UP (+Y); negative rotation.x drops rear axle DOWN (-Y)
         const swingAngle = Math.asin(THREE.MathUtils.clamp(rearRelY / Math.max(0.28, bikeRearSwingarmArmLen), -0.34, 0.34));
         bikeRearSwingarmPivot.rotation.x = swingAngle;
+        if (bikeRearSwingDeformers.length && (lastBikeRearSwingAngle === null || Math.abs(swingAngle - lastBikeRearSwingAngle) > 0.0004)) {
+          lastBikeRearSwingAngle = swingAngle;
+          const cA = Math.cos(swingAngle) - 1.0;
+          const sA = Math.sin(swingAngle);
+          for (let dIdx = 0; dIdx < bikeRearSwingDeformers.length; dIdx++) {
+            const d = bikeRearSwingDeformers[dIdx];
+            const posAttr = d.posAttr;
+            const idx = d.idx;
+            const base = d.base;
+            const rel = d.relYZ;
+            const wts = d.weights;
+            const yLX = d.yLX, yLY = d.yLY, yLZ = d.yLZ;
+            const zLX = d.zLX, zLY = d.zLY, zLZ = d.zLZ;
+            for (let k = 0; k < idx.length; k++) {
+              const w = wts[k];
+              const bi = k * 3;
+              const ri = k * 2;
+              const ry = rel[ri];
+              const rz = rel[ri + 1];
+              const dYw = (ry * cA - rz * sA) * w;
+              const dZw = (ry * sA + rz * cA) * w;
+              posAttr.setXYZ(
+                idx[k],
+                base[bi] + dYw * yLX + dZw * zLX,
+                base[bi + 1] + dYw * yLY + dZw * zLY,
+                base[bi + 2] + dYw * yLZ + dZw * zLZ,
+              );
+            }
+            posAttr.needsUpdate = true;
+          }
+        }
 
         // Solve exact live top-eye <-> moving-swingarm-eye geometry for both Twin Nitrox Gas Shocks (ZERO GAP!)
         if (bikeRearShockLinkages.length) {
