@@ -13365,7 +13365,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
     if (root.visible !== want) root.visible = want;
     if (want) {
       tripoFoliage.syncVisibility(playerPos);
-      const vehDistSq = currentQuality === 'ultra' ? (185 * 185) : (currentQuality === 'high' ? (150 * 150) : (115 * 115));
+      const vehDistSq = (currentQuality === 'ultra' || currentQuality === 'extreme') ? (185 * 185) : (currentQuality === 'high' ? (150 * 150) : (115 * 115));
       for (let i = 0; i < parkedVehicleEntries.length; i++) {
         const pv = parkedVehicleEntries[i];
         const vdx = playerPos.x - pv.x;

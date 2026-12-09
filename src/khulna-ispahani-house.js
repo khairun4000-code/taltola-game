@@ -3,6 +3,7 @@ import { box, cylinder, rodBetween, mergeStaticMeshes, seededRandom } from './sc
 import {
   attachDerivedPBRMaps,
   applyRainWetSurfaceShader,
+  applyRealisticTerrainShader,
 } from './aaa-shaders.js';
 import { createTripoFoliageBatcher } from './tripo-median-foliage.js';
 
@@ -46,6 +47,7 @@ export const ISPAHANI_HOUSE_SPAWN = {
 const TRIPO_IXORA_URL = './assets/kda_median_ixora_bush.glb';
 const KHULNA_POT_PLANT_URL = './assets/commerce_college/khulna_terracotta_pot_plant.glb';
 const KHULNA_KCC_DUSTBIN_URL = './assets/commerce_college/khulna_kcc_dustbin.glb';
+const DURBA_GRASS_3D_URL = './assets/durba_grass_3d.glb';
 
 // Upper/Lower Jessore Rd centerline interpolation across x = 166..234
 function jessoreCenterZ(x) {
@@ -92,36 +94,6 @@ function resolveCircleAABB(pos, r, minX, maxX, minZ, maxZ) {
     return true;
   }
   return false;
-}
-
-function makeHeritagePlasterTex(hex, seedVal = 5101, { patina = 0.14, roughness = 0.72 } = {}) {
-  const S = 512;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const ctx = c.getContext('2d');
-  const rnd = seededRandom(seedVal);
-  ctx.fillStyle = hex;
-  ctx.fillRect(0, 0, S, S);
-  for (let i = 0; i < 4200; i++) {
-    ctx.fillStyle = rnd() > 0.5
-      ? `rgba(255,255,255,${0.025 + rnd() * 0.04})`
-      : `rgba(24,18,16,${0.03 + rnd() * 0.045})`;
-    ctx.fillRect(rnd() * S, rnd() * S, 1.5 + rnd() * 3.5, 1.5 + rnd() * 3.5);
-  }
-  for (let k = 0; k < 24; k++) {
-    const sx = rnd() * S;
-    const sh = 32 + rnd() * 140;
-    const g = ctx.createLinearGradient(0, 0, 0, sh);
-    g.addColorStop(0, `rgba(26,20,18,${patina})`);
-    g.addColorStop(1, 'rgba(26,20,18,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(sx, 0, 3 + rnd() * 8, sh);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
-  return { tex, roughness };
 }
 
 function makeForestShutterTex(baseHex = '#0f7337') {
@@ -355,44 +327,6 @@ function makeCheckeredMarbleTex() {
   return tex;
 }
 
-function makeZigzagPaverTex() {
-  const S = 512;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const ctx = c.getContext('2d');
-  const rnd = seededRandom(6081);
-  ctx.fillStyle = '#5c5854';
-  ctx.fillRect(0, 0, S, S);
-  const rows = 16, cols = 8;
-  const rw = S / cols, rh = S / rows;
-  for (let r = 0; r < rows; r++) {
-    const shift = (r % 2) * (rw * 0.5);
-    const isRed = (Math.floor(r / 4) % 2) === 0;
-    for (let col = -1; col <= cols; col++) {
-      const x = col * rw + shift;
-      const y = r * rh;
-      const v = (rnd() - 0.5) * 16;
-      ctx.fillStyle = isRed
-        ? `rgb(${Math.round(170 + v)},${Math.round(80 + v * 0.5)},${Math.round(72 + v * 0.5)})`
-        : `rgb(${Math.round(174 + v)},${Math.round(170 + v)},${Math.round(164 + v)})`;
-      ctx.beginPath();
-      ctx.moveTo(x + 2, y + 2);
-      ctx.lineTo(x + rw * 0.5, y + 5);
-      ctx.lineTo(x + rw - 2, y + 2);
-      ctx.lineTo(x + rw - 2, y + rh - 2);
-      ctx.lineTo(x + rw * 0.5, y + rh + 1);
-      ctx.lineTo(x + 2, y + rh - 2);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 12;
-  return tex;
-}
-
 function makeWallPosterTex({ title, subtitle, bg, fg, accent }) {
   const c = document.createElement('canvas');
   c.width = 512;
@@ -521,6 +455,8 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
   root.add(roadStatic, exteriorStatic, dynamicG);
 
   const tripoFoliage = createTripoFoliageBatcher(root);
+  const texLoader = new THREE.TextureLoader();
+  const maxAniso = Math.min(16, renderer?.capabilities?.getMaxAnisotropy?.() || 12);
 
   const staticColliders = []; // { minX, maxX, minZ, maxZ, minY?, maxY }
   const interactiveDoors = [];
@@ -577,30 +513,71 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
     return material;
   };
 
-  const makePlasterMat = (hex, seed, opts = {}) => {
-    const { tex, roughness } = makeHeritagePlasterTex(hex, seed, opts);
+  const createPhotoPBR = (url, {
+    color = 0xffffff,
+    roughness = 0.76,
+    metalness = 0.04,
+    envMapIntensity = 0.44,
+    pbrStrength = 2.0,
+    normalScale = 0.60,
+    weather = false,
+    rainWet = false,
+    rainTag = 'isp_wet',
+  } = {}) => {
     const mat = new THREE.MeshStandardMaterial({
-      map: tex,
+      color,
       roughness,
-      metalness: 0.03,
-      envMapIntensity: 0.36,
+      metalness,
+      envMapIntensity,
     });
-    attachDerivedPBRMaps(mat, tex, { strength: 1.9, roughBase: roughness, normalScale: 0.56, size: 512 });
-    applyWallWeathering(mat);
+    const tex = texLoader.load(url, (loadedTex) => {
+      attachDerivedPBRMaps(mat, loadedTex, {
+        strength: pbrStrength,
+        roughBase: roughness,
+        normalScale,
+        size: 512,
+      });
+      mat.needsUpdate = true;
+    });
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = maxAniso;
+    mat.map = tex;
+    if (weather) applyWallWeathering(mat);
+    if (rainWet) applyRainWetSurfaceShader(mat, { darkScale: 0.60, puddleBias: 0.12, maxSpecularWet: 0.68, cacheTag: rainTag });
     pbrMats.push(mat);
     return mat;
   };
 
-  const terracottaMat = makePlasterMat('#962825', 5101, { patina: 0.14, roughness: 0.72 });
-  const maroonTrimMat = makePlasterMat('#7d1f1f', 5111, { patina: 0.12, roughness: 0.68 });
-  const whiteQuoinMat = makePlasterMat('#f5f2eb', 5119, { patina: 0.09, roughness: 0.66 });
-  const slateWallMat = makePlasterMat('#91979f', 5127, { patina: 0.04, roughness: 0.80 });
-  const interiorCreamMat = makePlasterMat('#f6f1e6', 5133, { patina: 0.02, roughness: 0.68 });
-  const verandaWarmMat = makePlasterMat('#dccbb8', 5137, { patina: 0.05, roughness: 0.72 });
-  const creamCounterMat = new THREE.MeshStandardMaterial({ color: 0xf4f0e8, roughness: 0.20, metalness: 0.06 });
+  // REAL 2K Photographed Khulna Stucco / Plaster / Marble / Hardwood / Paver / Durba Grass PBR Materials!
+  const terracottaMat = createPhotoPBR('./assets/castle_salam/textures/mauve_khulna_stucco.webp', {
+    color: 0xb63934, roughness: 0.70, envMapIntensity: 0.40, pbrStrength: 2.1, normalScale: 0.64, weather: true,
+  });
+  const maroonTrimMat = createPhotoPBR('./assets/castle_salam/textures/mauve_khulna_stucco.webp', {
+    color: 0x982929, roughness: 0.66, envMapIntensity: 0.42, pbrStrength: 2.0, normalScale: 0.60, weather: true,
+  });
+  const whiteQuoinMat = createPhotoPBR('./assets/commerce_college/textures/khulna_wall_plaster.webp', {
+    color: 0xfbf8f2, roughness: 0.64, envMapIntensity: 0.44, pbrStrength: 1.9, normalScale: 0.54, weather: true,
+  });
+  const slateWallMat = createPhotoPBR('./assets/commerce_college/textures/khulna_aged_plaster_facade.webp', {
+    color: 0xa2a9b2, roughness: 0.78, envMapIntensity: 0.36, pbrStrength: 2.1, normalScale: 0.62, weather: true,
+  });
+  const interiorCreamMat = createPhotoPBR('./assets/commerce_college/textures/khulna_wall_plaster.webp', {
+    color: 0xfbf6ec, roughness: 0.66, envMapIntensity: 0.42, pbrStrength: 1.6, normalScale: 0.42,
+  });
+  const verandaWarmMat = createPhotoPBR('./assets/commerce_college/textures/khulna_wall_plaster.webp', {
+    color: 0xe6d6c3, roughness: 0.70, envMapIntensity: 0.40, pbrStrength: 1.8, normalScale: 0.48,
+  });
+  const creamCounterMat = createPhotoPBR('./assets/castle_salam/textures/cream_porcelain_marble.webp', {
+    color: 0xfaf7f0, roughness: 0.20, metalness: 0.06, envMapIntensity: 0.85, pbrStrength: 1.3, normalScale: 0.32,
+  });
   const ceilingWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8f6f0, roughness: 0.82 });
-  const mintNeighborMat = makePlasterMat('#7ea892', 5141, { patina: 0.22, roughness: 0.82 });
-  const dbblPinkMat = makePlasterMat('#d48b84', 5149, { patina: 0.16, roughness: 0.78 });
+  const mintNeighborMat = createPhotoPBR('./assets/commerce_college/textures/khulna_aged_plaster_facade.webp', {
+    color: 0x8fbca5, roughness: 0.80, envMapIntensity: 0.34, pbrStrength: 2.1, normalScale: 0.62, weather: true,
+  });
+  const dbblPinkMat = createPhotoPBR('./assets/castle_salam/textures/mauve_khulna_stucco.webp', {
+    color: 0xe49f97, roughness: 0.76, envMapIntensity: 0.38, pbrStrength: 2.0, normalScale: 0.58, weather: true,
+  });
 
   const greenShutterTex = makeForestShutterTex('#0f7a3a');
   const greenShutterMat = new THREE.MeshStandardMaterial({
@@ -625,17 +602,22 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
   const marbleTex = makeCheckeredMarbleTex();
   const marbleFloorMat = new THREE.MeshStandardMaterial({
     map: marbleTex,
-    roughness: 0.22,
+    roughness: 0.20,
     metalness: 0.08,
-    envMapIntensity: 0.88,
+    envMapIntensity: 0.92,
   });
+  attachDerivedPBRMaps(marbleFloorMat, marbleTex, { strength: 1.2, roughBase: 0.20, normalScale: 0.32, size: 512 });
   pbrMats.push(marbleFloorMat);
 
-  const zigzagTex = makeZigzagPaverTex();
-  const zigzagMat = new THREE.MeshStandardMaterial({ map: zigzagTex, roughness: 0.78, metalness: 0.04 });
-  attachDerivedPBRMaps(zigzagMat, zigzagTex, { strength: 2.3, roughBase: 0.78, normalScale: 0.68, size: 512 });
-  applyRainWetSurfaceShader(zigzagMat, { darkScale: 0.60, puddleBias: 0.10, maxSpecularWet: 0.58, cacheTag: 'isp_zigzag' });
-  pbrMats.push(zigzagMat);
+  const zigzagMat = createPhotoPBR('./assets/boro_maath_hex_paver_albedo.png', {
+    color: 0xf4f0ea, roughness: 0.74, metalness: 0.04, envMapIntensity: 0.46, pbrStrength: 2.4, normalScale: 0.76, rainWet: true, rainTag: 'isp_real_hex_paver',
+  });
+  const drainGrateMat = createPhotoPBR('./assets/boro_maath_drain_grate.png', {
+    color: 0xbac2ca, roughness: 0.46, metalness: 0.74, envMapIntensity: 0.78, pbrStrength: 2.4, normalScale: 0.80,
+  });
+  const visicoolerPhotoMat = createPhotoPBR('./assets/commerce_college/textures/khulna_visicooler.webp', {
+    color: 0xffffff, roughness: 0.22, metalness: 0.12, envMapIntensity: 0.86, pbrStrength: 1.0, normalScale: 0.24,
+  });
 
   const gateMaroonSteel = new THREE.MeshStandardMaterial({ color: 0x5c1718, roughness: 0.38, metalness: 0.52, envMapIntensity: 0.72 });
   const gateCreamSteel = new THREE.MeshStandardMaterial({ color: 0xeee9dc, roughness: 0.36, metalness: 0.42, envMapIntensity: 0.68 });
@@ -645,13 +627,19 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
   const darkMetalMat = m.darkMetal || new THREE.MeshStandardMaterial({ color: 0x22272f, roughness: 0.44, metalness: 0.68 });
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.90 });
   const brassGoldMat = new THREE.MeshStandardMaterial({ color: 0xd9a73e, roughness: 0.24, metalness: 0.88, envMapIntensity: 1.15 });
-  const teakWoodMat = new THREE.MeshStandardMaterial({ color: 0x5a3118, roughness: 0.46, metalness: 0.08, envMapIntensity: 0.55 });
-  const mahoganyMat = new THREE.MeshStandardMaterial({ color: 0x421d11, roughness: 0.38, metalness: 0.10, envMapIntensity: 0.62 });
+  const teakWoodMat = createPhotoPBR('./assets/castle_salam/textures/walnut_hardwood_planks.webp', {
+    color: 0xbe8962, roughness: 0.44, metalness: 0.08, envMapIntensity: 0.58, pbrStrength: 1.9, normalScale: 0.56,
+  });
+  const mahoganyMat = createPhotoPBR('./assets/castle_salam/textures/walnut_hardwood_planks.webp', {
+    color: 0x8f563e, roughness: 0.36, metalness: 0.10, envMapIntensity: 0.64, pbrStrength: 1.8, normalScale: 0.50,
+  });
   const crimsonCarpetMat = new THREE.MeshStandardMaterial({ color: 0x8b1c22, roughness: 0.90 });
   const burgundySofaMat = new THREE.MeshStandardMaterial({ color: 0x6b1a23, roughness: 0.76 });
   const creamLinenMat = new THREE.MeshStandardMaterial({ color: 0xf8f5ee, roughness: 0.86 });
   const persianRugMat = new THREE.MeshStandardMaterial({ color: 0x7c2d26, roughness: 0.92 });
-  const bathAquaTileMat = new THREE.MeshStandardMaterial({ color: 0xcbe6e2, roughness: 0.26, metalness: 0.06 });
+  const bathAquaTileMat = createPhotoPBR('./assets/castle_salam/textures/teal_pool_mosaic.webp', {
+    color: 0xd8f4f0, roughness: 0.22, metalness: 0.08, envMapIntensity: 0.88, pbrStrength: 2.0, normalScale: 0.56,
+  });
   const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.18, metalness: 0.06 });
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0x1c3a4c,
@@ -670,10 +658,15 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
     transparent: true,
     opacity: 0.36,
   });
-  const lawnMat = new THREE.MeshStandardMaterial({ color: 0x357232, roughness: 0.90 });
+  const lawnMat = createPhotoPBR('./assets/commerce_college/textures/khulna_durba_grass.webp', {
+    color: 0xdce8d2, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.28, pbrStrength: 2.4, normalScale: 0.76, rainWet: true, rainTag: 'isp_durba_lawn',
+  });
+  applyRealisticTerrainShader(lawnMat, { mode: 'grass', bumpAmp: 0.26, cacheTag: 'isp_lawn_terrain' });
   const lineWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
   const netMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55, wireframe: false });
-  const courtyardMat = m.courtyard || makePlasterMat('#aba69c', 5171, { patina: 0.16, roughness: 0.84 });
+  const courtyardMat = createPhotoPBR('./assets/castle_salam/textures/khulna_forecourt_pavers.webp', {
+    color: 0xe8e4dc, roughness: 0.74, metalness: 0.05, envMapIntensity: 0.48, pbrStrength: 2.2, normalScale: 0.68, rainWet: true, rainTag: 'isp_forecourt',
+  });
   const yellowSignSideMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.36 });
   const teaGreenMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.42 });
   const teaRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42 });
@@ -757,13 +750,10 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
       }
       idx++;
     }
-    // Flush rectangular cast-iron storm-drain grates flanking gate apron (exact detail from final_step_202.png!)
+    // Flush rectangular cast-iron storm-drain grates flanking gate apron (real photographed Khulna PBR grate!)
     for (const gx of [187.8, 196.6, 173.5]) {
       const gz = jessoreCenterZ(gx) + 4.55;
-      box(roadStatic, [1.05, 0.035, 0.62], [gx, 0.162, gz], darkMetalMat, { castShadow: false });
-      for (let s = -0.42; s <= 0.42; s += 0.12) {
-        box(roadStatic, [0.03, 0.04, 0.54], [gx + s, 0.167, gz], chromeMat, { castShadow: false });
-      }
+      box(roadStatic, [1.08, 0.04, 0.66], [gx, 0.162, gz], drainGrateMat, { castShadow: false, uvScale: 1.0 });
     }
     // Concrete utility poles & sagging multi-strand wires right where seen in final_step_202.png!
     const poleXs = [171.2, 204.2, 224.0];
@@ -974,10 +964,12 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
         }
       }
     }
-    // Glass Beverage & Iced-Tea Cooler on West Wall
+    // Glass Beverage & Iced-Tea Visicooler on West Wall (real 2K photo front panel!)
     box(shopInt, [0.74, 2.05, 0.88], [x0 + 0.68, fy + 1.03, cz + 0.8], whiteQuoinMat);
-    box(shopInt, [0.06, 1.56, 0.74], [x0 + 1.06, fy + 1.14, cz + 0.8], glassShowcaseMat);
-    box(shopInt, [0.55, 0.18, 0.76], [x0 + 0.68, fy + 1.94, cz + 0.8], teaGreenMat);
+    const coolerFront = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 1.94), visicoolerPhotoMat);
+    coolerFront.position.set(x0 + 1.06, fy + 1.03, cz + 0.8);
+    coolerFront.rotation.y = Math.PI * 0.5;
+    shopInt.add(coolerFront);
     // Stacked Burlap/Jute Raw Sylhet Tea Sacks in West Front Corner
     for (let i = 0; i < 3; i++) {
       box(shopInt, [0.88, 0.34, 0.62], [x0 + 0.92, fy + 0.18 + i * 0.34, z0 + 1.65], juteMat);
@@ -1221,8 +1213,8 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
       castShadow: false,
       uvScale: 4.2,
     });
-    // Manicured East Lawn with Terracotta Brick Border
-    box(roadStatic, [3.8, 0.08, 13.4], [207.2, 0.06, -506.2], lawnMat, { castShadow: false });
+    // Manicured East Lawn with Real 2K Durba Grass + Terracotta Brick Border
+    box(roadStatic, [3.8, 0.08, 13.4], [207.2, 0.06, -506.2], lawnMat, { castShadow: false, uvScale: 4.5 });
     box(exteriorStatic, [0.22, 0.24, 13.6], [205.2, 0.14, -506.2], terracottaMat);
 
     // Crisp White Painted Badminton Court + 3D Badminton Net & Steel Posts in Forecourt (z = -511.2..-501.4)
@@ -1806,6 +1798,12 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
     tripoFoliage.add(KHULNA_POT_PLANT_URL, 194.3, 0.08, -499.1, 1.15, 1.8, { maxDist: 95 });
     tripoFoliage.add(TRIPO_IXORA_URL, 206.8, 0.12, -510.2, 0.88, 0.9, { maxDist: 95 });
     tripoFoliage.add(TRIPO_IXORA_URL, 206.8, 0.12, -502.5, 0.88, 2.2, { maxDist: 95 });
+    // Real GPU-instanced 3D Durba grass tufts across Ispahani East Lawn!
+    for (let g = 0; g < 14; g++) {
+      const gx = 205.8 + (g % 2) * 2.2 + ((g * 37) % 10) * 0.06;
+      const gz = -512.2 + g * 0.92;
+      tripoFoliage.add(DURBA_GRASS_3D_URL, gx, 0.09, gz, 0.26 + (g % 3) * 0.04, g * 1.4, { maxDist: 58 });
+    }
     tripoFoliage.add(KHULNA_KCC_DUSTBIN_URL, 180.4, 0.16, -515.1, 0.92, 0.3, { maxDist: 90 });
     tripoFoliage.build();
   }
@@ -2042,24 +2040,37 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
   }
 
   function setQualityMode(q = 'high', softwareFast = false) {
-    const d = q === 'low' ? 230 : (q === 'medium' ? 310 : (q === 'high' ? 400 : 490));
+    const isExtreme = q === 'extreme';
+    const d = q === 'low' ? 230 : (q === 'medium' ? 310 : (q === 'high' ? 400 : (isExtreme ? 540 : 490)));
     visDistSq = d * d;
     tripoFoliage.setQualityMode?.(q, softwareFast);
     const isLow = q === 'low';
+    const normBoost = isExtreme ? 1.18 : (q === 'ultra' ? 1.08 : 1.0);
+    const envBoost = isExtreme ? 1.24 : (q === 'ultra' ? 1.12 : 1.0);
     for (const mat of pbrMats) {
-      if (!mat?.userData?.pbrNormalMap) continue;
-      mat.normalMap = isLow ? null : mat.userData.pbrNormalMap;
-      mat.roughnessMap = (isLow || q === 'medium') ? null : (mat.userData.pbrRoughnessMap || null);
+      if (mat?.userData?.pbrNormalMap) {
+        mat.normalMap = isLow ? null : mat.userData.pbrNormalMap;
+        mat.roughnessMap = (isLow || q === 'medium') ? null : (mat.userData.pbrRoughnessMap || null);
+        if (mat.normalScale && mat.normalMap) {
+          if (mat.userData._ispBaseNS === undefined) mat.userData._ispBaseNS = mat.normalScale.x;
+          const ns = mat.userData._ispBaseNS * normBoost;
+          mat.normalScale.set(ns, ns);
+        }
+      }
+      if (typeof mat?.envMapIntensity === 'number') {
+        if (mat.userData._ispBaseEnv === undefined) mat.userData._ispBaseEnv = mat.envMapIntensity;
+        mat.envMapIntensity = isLow ? mat.userData._ispBaseEnv * 0.65 : mat.userData._ispBaseEnv * envBoost;
+      }
       mat.needsUpdate = true;
     }
   }
 
   function setEnvironmentMap(envTex = null) {
     tripoFoliage.setEnvironmentMap?.(envTex);
-    glassMat.envMap = envTex || null;
-    glassMat.needsUpdate = true;
-    marbleFloorMat.envMap = envTex || null;
-    marbleFloorMat.needsUpdate = true;
+    for (const em of [glassMat, marbleFloorMat, creamCounterMat, bathAquaTileMat, greenShutterMat]) {
+      em.envMap = envTex || null;
+      em.needsUpdate = true;
+    }
   }
 
   function setNightFactor(nf = 0) {

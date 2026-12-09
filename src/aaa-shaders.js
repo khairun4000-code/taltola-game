@@ -2158,8 +2158,8 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
     sharedUniforms.uCloudTint.value.set(...preset.cloudTint);
     sharedUniforms.uStarAlpha.value = preset.starAlpha;
     sharedUniforms.uNightFactor.value = preset.nightFactor;
-    const isUltraQuality = quality === 'ultra';
-    sharedUniforms.uQualityUltra.value = isUltraQuality ? 1.0 : 0.0;
+    const isUltraQuality = quality === 'ultra' || quality === 'extreme';
+    sharedUniforms.uQualityUltra.value = quality === 'extreme' ? 1.15 : (isUltraQuality ? 1.0 : 0.0);
 
     const lowFillMult = quality === 'low' ? 1.12 : (quality === 'medium' ? 1.06 : 1.04);
     baseSunIntensity = preset.sunIntensity * (isUltraQuality ? 1.06 : (quality === 'high' ? 1.02 : 1.0));
@@ -2247,7 +2247,7 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
       const dayVis = 1.0 - nightW;
       const horizonFade = THREE.MathUtils.smoothstep(sharedUniforms.uSunDir.value.y, -0.02, 0.14);
       const stormVis = 1.0 - THREE.MathUtils.smoothstep(stormCover, 0.18, 0.84);
-      const isUltra = quality === 'ultra';
+      const isUltra = quality === 'ultra' || quality === 'extreme';
       const strength = dayVis * horizonFade * stormVis * (isUltra ? 0.34 : (quality === 'high' ? 0.20 : 0.10));
       if (strength <= 0.01) {
         solarCoronaMesh.visible = false;
@@ -3119,7 +3119,7 @@ export function createSunFlareSystem(skySharedUniforms) {
       const stormCover = Math.max((skySharedUniforms.uCloudDarkness?.value || 0) * 0.85, skySharedUniforms.uRainFactor?.value || 0);
       const stormVis = 1.0 - THREE.MathUtils.smoothstep(stormCover, 0.18, 0.82);
       const centerFocus = Math.pow(Math.max(0, sunLookCos), 2.0);
-      const qualMult = quality === 'ultra' ? 0.96 : (quality === 'high' ? 0.68 : 0.42);
+      const qualMult = (quality === 'ultra' || quality === 'extreme') ? 0.96 : (quality === 'high' ? 0.68 : 0.42);
       const targetInt = dayVis * edgeFade * horizonFade * smoothOcclusionVis * stormVis * qualMult * (0.24 + centerFocus * 0.76);
       const intRate = targetInt < smoothIntensity ? 44.0 : 9.5;
       smoothIntensity += (targetInt - smoothIntensity) * Math.min(1, dt * intRate);

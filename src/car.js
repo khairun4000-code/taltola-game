@@ -13506,7 +13506,8 @@ export function createDrivableCar(scene, manager, config) {
 
   function setQualityMode(nextQuality) {
     currentQuality = nextQuality;
-    const envIntensity = nextQuality === 'ultra' ? 1.34 : (nextQuality === 'high' ? 1.18 : (nextQuality === 'medium' ? 0.98 : 0.78));
+    const isTop = nextQuality === 'ultra' || nextQuality === 'extreme';
+    const envIntensity = nextQuality === 'extreme' ? 1.44 : (isTop ? 1.34 : (nextQuality === 'high' ? 1.18 : (nextQuality === 'medium' ? 0.98 : 0.78)));
     const clearcoatVal = nextQuality === 'low' ? 0.65 : 1.0;
 
     syncShadowCasters();
@@ -13542,13 +13543,13 @@ export function createDrivableCar(scene, manager, config) {
       }
     });
     if (bikeSteelDiscMat) {
-      // Crisp metallic CNC stainless-steel sheen on Ultra/High!
-      bikeSteelDiscMat.envMapIntensity = nextQuality === 'ultra' ? 1.55 : (nextQuality === 'high' ? 1.35 : 1.0);
-      bikeSteelDiscMat.emissiveIntensity = nextQuality === 'ultra' ? 0.12 : (nextQuality === 'high' ? 0.05 : 0.0);
+      // Crisp metallic CNC stainless-steel sheen on Extreme/Ultra/High!
+      bikeSteelDiscMat.envMapIntensity = isTop ? 1.58 : (nextQuality === 'high' ? 1.35 : 1.0);
+      bikeSteelDiscMat.emissiveIntensity = isTop ? 0.12 : (nextQuality === 'high' ? 0.05 : 0.0);
       bikeSteelDiscMat.needsUpdate = true;
     }
     contactShadow.visible = true;
-    contactShadowBaseOpacity = (nextQuality === 'ultra' || nextQuality === 'high') ? 0.38 : 0.66;
+    contactShadowBaseOpacity = (isTop || nextQuality === 'high') ? 0.38 : 0.66;
     if (contactShadow.material) {
       contactShadow.material.opacity = contactShadowBaseOpacity;
     }

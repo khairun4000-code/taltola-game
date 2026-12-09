@@ -262,7 +262,7 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
     state.softwareFast = Boolean(softwareFast);
     const isLow = q === 'low';
     const isMed = q === 'medium';
-    const isUltra = q === 'ultra';
+    const isUltra = q === 'ultra' || q === 'extreme';
 
     state.podiumIntDistSq = isLow ? (56 * 56) : (isMed ? (86 * 86) : (isUltra ? (148 * 148) : (112 * 112)));
     state.towerIntDistSq = isLow ? (38 * 38) : (isMed ? (56 * 56) : (isUltra ? (108 * 108) : (78 * 78)));

@@ -6402,7 +6402,7 @@ export function buildRoyalMoreDistrict(parent, m, botanicalFoliage = null, water
       currentSoftwareFast = Boolean(softwareFast);
       const isLow = q === 'low';
       const isMed = q === 'medium';
-      const isUltra = q === 'ultra';
+      const isUltra = q === 'ultra' || q === 'extreme';
       const dist = isLow ? 260 : (isMed ? 320 : (isUltra ? 460 : 365));
       maxDistSq = dist * dist;
       const castShad = !isLow && !softwareFast;

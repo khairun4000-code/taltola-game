@@ -463,13 +463,14 @@ export function createMaterials(renderer, manager) {
   };
 
   materials.setQualityMode = (quality, softwareFast = false) => {
-    cachedIsUltra = quality === 'ultra';
+    const isExtreme = quality === 'extreme';
+    const isUltra = quality === 'ultra' || isExtreme;
+    cachedIsUltra = isUltra;
     cachedSoftFast = Boolean(softwareFast);
     const isLow = quality === 'low';
-    const isUltra = quality === 'ultra';
     const nextAniso = softwareFast ? 1 : (isLow ? Math.min(4, anisotropy) : (quality === 'medium' ? Math.min(8, anisotropy) : anisotropy));
-    const normMult = isUltra ? 1.18 : 1.0;
-    const envMult = softwareFast ? 0.0 : (isUltra ? 1.22 : (isLow ? 0.65 : 1.0));
+    const normMult = isExtreme ? 1.26 : (isUltra ? 1.18 : 1.0);
+    const envMult = softwareFast ? 0.0 : (isExtreme ? 1.32 : (isUltra ? 1.22 : (isLow ? 0.65 : 1.0)));
     for (const mat of allMaterials) {
       if (!mat || typeof mat !== 'object' || !mat.isMaterial) continue;
       if (mat.userData && mat.userData.pbrNormalMap) {
@@ -499,10 +500,10 @@ export function createMaterials(renderer, manager) {
         mat.map.needsUpdate = true;
       }
     }
-    materials.road.roughness = (isUltra ? 0.78 : 0.86) - lastWetnessVal * 0.64;
-    materials.road.envMapIntensity = softwareFast ? 0.0 : ((isUltra ? 0.34 : 0.24) + lastWetnessVal * 1.15);
-    materials.leaf.roughness = isUltra ? 0.62 : 0.68;
-    materials.leaf.envMapIntensity = softwareFast ? 0.0 : (isUltra ? 0.75 : 0.65);
+    materials.road.roughness = (isExtreme ? 0.74 : (isUltra ? 0.78 : 0.86)) - lastWetnessVal * 0.64;
+    materials.road.envMapIntensity = softwareFast ? 0.0 : ((isExtreme ? 0.42 : (isUltra ? 0.34 : 0.24)) + lastWetnessVal * 1.20);
+    materials.leaf.roughness = isExtreme ? 0.58 : (isUltra ? 0.62 : 0.68);
+    materials.leaf.envMapIntensity = softwareFast ? 0.0 : (isExtreme ? 0.82 : (isUltra ? 0.75 : 0.65));
   };
 
   const reflectiveMaterials = [

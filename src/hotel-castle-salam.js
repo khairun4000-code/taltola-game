@@ -2079,7 +2079,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
     state.softwareFast = Boolean(softwareFast);
     const isLow = q === 'low';
     const isMed = q === 'medium';
-    const isUltra = q === 'ultra';
+    const isUltra = q === 'ultra' || q === 'extreme';
     state.intDistSq = isLow ? (56 * 56) : (isMed ? (86 * 86) : (isUltra ? (165 * 165) : (120 * 120)));
 
     const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
@@ -2151,7 +2151,7 @@ export function buildHotelCastleSalamWorld(parent, waterHub = null, renderer = n
 
     const wantRoof = distSq <= state.intDistSq * 1.35;
     if (roofDetailG.visible !== wantRoof) roofDetailG.visible = wantRoof;
-    const wantExtHero = distSq <= (state.qualityMode === 'ultra' ? (185 * 185) : (130 * 130));
+    const wantExtHero = distSq <= ((state.qualityMode === 'ultra' || state.qualityMode === 'extreme') ? (185 * 185) : (130 * 130));
     if (exteriorHeroG.visible !== wantExtHero) exteriorHeroG.visible = wantExtHero;
 
     if (!nearBuilding) {
