@@ -1489,6 +1489,8 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     if (x > -78 - pad && x < 222 + pad && z > -944 - pad && z < -482 + pad) return true;
     // 5b. Khulna Zilla School (1885), Back Road K.D. Ghos Rd, DC/SP Residence Frontage & East Collectorate Block
     if (x > 316 - pad && x < 538 + pad && z > -702 - pad && z < -520 + pad) return true;
+    // 5c. District Police Lines Khulna, Police Line Road (Upper Jessore -> South Central Rd) & Ispahani House Transition
+    if (x > 210 - pad && x < 394 + pad && z > -526 - pad && z < -246 + pad) return true;
     // 6. Shaheed Hadis Park
     if (x > -394 - pad && x < -256 + pad && z > -972 - pad && z < -826 + pad) return true;
     // 7. PTI More, Govt. Coronation School & PTI Mosque

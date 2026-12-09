@@ -873,6 +873,9 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     if (x >= 203.2 && x <= 237.8 && z >= 178.2 && z <= 198.3) {
       return { inWater: true, surfaceY: 0.024, kind: 'algae' };
     }
+    if (x >= 238.5 && x <= 262.6 && z >= -410.0 && z <= -360.0) {
+      return { inWater: true, surfaceY: 0.02, kind: 'pond' };
+    }
     for (let i = 0; i < pondPolys.length; i++) {
       const p = pondPolys[i];
       if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
@@ -963,6 +966,8 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     else if (x < -720 && z < -620) district = 'SHIB BARI MORE · KDA AVE';
     else if (x < -680 && z < -420) district = 'CITY HOSPITAL · KDA AVENUE';
     else if (x >= 316 && x <= 526 && z >= -685 && z <= -520) district = 'KHULNA ZILLA SCHOOL · K.D. GHOS RD';
+    else if (x >= 230 && x <= 390 && z >= -526 && z <= -248) district = 'DISTRICT POLICE LINES · POLICE LINE RD';
+    else if (x >= 167 && x <= 228 && z >= -520 && z <= -465) district = 'ISPAHANI HOUSE · 28 LOWER JASHORE RD';
     else if (z < -420) district = x < -200 ? 'HADIS PARK · JESSORE RD' : 'CIRCUIT HOUSE & BORO MAATH';
     else if (x < -210) district = z < -210 ? 'ROYAL MORE · TALTOLA LN' : 'PTI MORE · BABU KHAN RD';
     else if (x > 90 && z > 20 && z < 450) district = 'ALIA MADRASAH · KABORKHANA';
