@@ -484,10 +484,11 @@ export function createKhulnaStreetPropsSystem(scene, worldData, shaderUniforms =
           || ((px + 1065.0) ** 2 + (pz - 225.0) ** 2 < 30 * 30) // Gollamari More
         );
         const inKhulnaUniversity = px >= -1366 && px <= -1114 && pz >= 400 && pz <= 588;
+        const inHotelCityInn = ((px + 894.0) ** 2 + (pz + 680.0) ** 2) < 32 * 32;
         const onRupshaBridgeCorridor = px >= 978 && px <= 1815 && Math.abs(pz - 758.0) <= 26.0;
         const onKdaHeroCorridor = px >= -1152 && px <= -715 && pz >= -316 && pz <= -266;
         const inPioneerCommerceCorridor = px >= -246 && px <= -114 && pz >= -528 && pz <= -302;
-        if (!nearHaji && !nearTaltola && !inAliaCampus && !inAltapole && !inJudgeCourt && !inCircuitHouse && !inZillaSchool && !inPoliceLines && !inNewStadium && !nearMajorJunction && !inKhulnaUniversity && !onRupshaBridgeCorridor && !onKdaHeroCorridor && !inPioneerCommerceCorridor && !isInsideAnyRoad(px, pz)) {
+        if (!nearHaji && !nearTaltola && !inAliaCampus && !inAltapole && !inJudgeCourt && !inCircuitHouse && !inZillaSchool && !inPoliceLines && !inNewStadium && !nearMajorJunction && !inKhulnaUniversity && !inHotelCityInn && !onRupshaBridgeCorridor && !onKdaHeroCorridor && !inPioneerCommerceCorridor && !isInsideAnyRoad(px, pz)) {
           const cx = Math.floor(px / chunkSize);
           const cz = Math.floor(pz / chunkSize);
           const key = `${cx},${cz}`;

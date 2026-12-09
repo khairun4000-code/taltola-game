@@ -25,6 +25,7 @@ import { CAR_FLEET_CONFIGS, createDrivableCar, createDrivableCarFleet } from './
 import { buildBangladeshiGarage, GARAGE_WORLD_POS, GARAGE_FACING_YAW } from './bangla-garage.js';
 import { convertPlateTextLang, toBanglaDigits, toLatinDigits } from './brta-plate.js';
 import { getSharedArchPointLights } from './scene-utils.js';
+import { HOTEL_CITY_INN_SPAWN } from './hotel-city-inn.js';
 import './style.css';
 
 installUltraSmoothShadows();
@@ -3482,6 +3483,9 @@ function getActiveLiftTower() {
   if (environment?.landmarks?.judgeCourt?.isInTowerFootprint?.(playerPos, 6.0)) {
     return environment.landmarks.judgeCourt;
   }
+  if (environment?.landmarks?.cityInn?.liftController?.isInTowerFootprint?.(playerPos, 5.0)) {
+    return environment.landmarks.cityInn.liftController;
+  }
   const royalLift = environment?.landmarks?.royalMore?.getActiveLiftController?.(playerPos);
   if (royalLift) {
     return royalLift;
@@ -4597,7 +4601,7 @@ function handleDoorInteraction(allowClimbFallback = false) {
     environment?.landmarks?.satrastaMore?.hasPriorityService?.(playerPos)
     || environment?.landmarks?.commerceDistrict?.hasPriorityService?.(playerPos),
   );
-  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.policeLines?.getPrompt?.(playerPos) || environment?.landmarks?.ispahaniHouse?.getPrompt?.(playerPos) || environment?.landmarks?.mohilaAliaMadrasah?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
+  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.policeLines?.getPrompt?.(playerPos) || environment?.landmarks?.ispahaniHouse?.getPrompt?.(playerPos) || environment?.landmarks?.cityInn?.getPrompt?.(playerPos) || environment?.landmarks?.mohilaAliaMadrasah?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
   const seatOverrideRadius = satPriorityService ? 0.68 : 1.25;
   if (nearSeat && (!hasDoorOrLiftPrompt || nearSeat.dist < seatOverrideRadius)) {
     sitOnSeat(nearSeat);
@@ -4624,6 +4628,13 @@ function handleDoorInteraction(allowClimbFallback = false) {
   const ispahaniRes = environment?.landmarks?.ispahaniHouse?.interact?.(playerPos);
   if (ispahaniRes) {
     if (ispahaniRes.message) gtaPhoneUI?.showToast?.(`🏛️ ${ispahaniRes.message}`);
+    syncHUDButtons(false, true);
+    return true;
+  }
+  const cityInnRes = environment?.landmarks?.cityInn?.interact?.(playerPos);
+  if (cityInnRes) {
+    if (cityInnRes === 'open_lift_keypad') openLiftKeypad();
+    else if (cityInnRes.message) gtaPhoneUI?.showToast?.(`🏨 ${cityInnRes.message}`);
     syncHUDButtons(false, true);
     return true;
   }
@@ -4914,6 +4925,7 @@ function bindGtaPauseSettingsUI() {
     environment?.altapoleGoli?.toggleAllDoors?.();
     environment?.landmarks?.policeLines?.toggleGate?.(playerPos);
     environment?.landmarks?.ispahaniHouse?.toggleGate?.(playerPos);
+    environment?.landmarks?.cityInn?.toggleGate?.(playerPos);
     environment?.landmarks?.mohilaAliaMadrasah?.toggleGate?.(playerPos);
     syncHUDButtons(false, true);
     gtaPhoneUI?.showToast?.('🚪 All doors & gates toggled!');
@@ -6208,6 +6220,11 @@ function warpToLandmark(lm, lockControls = false) {
     sz = -518.6;
     lx = 189.0;
     lz = -498.0;
+  } else if (lm.id === 'city_inn') {
+    sx = HOTEL_CITY_INN_SPAWN.x;
+    sz = HOTEL_CITY_INN_SPAWN.z;
+    lx = HOTEL_CITY_INN_SPAWN.lookX;
+    lz = HOTEL_CITY_INN_SPAWN.lookZ;
   } else if (lm.id === 'mohila_alia_madrasah') {
     sx = 192.9;
     sz = -286.6;
@@ -6928,6 +6945,7 @@ window.addEventListener('keydown', (event) => {
       environment?.landmarks?.zillaSchool?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.policeLines?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.ispahaniHouse?.toggleGate?.(activeCar.state.pos);
+      environment?.landmarks?.cityInn?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.mohilaAliaMadrasah?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.aliaMadrasah?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.ptiMore?.toggleGate?.(activeCar.state.pos);
@@ -7082,6 +7100,7 @@ window.addEventListener('keydown', (event) => {
       environment?.landmarks?.zillaSchool?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.policeLines?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.ispahaniHouse?.toggleGate?.(activeCar.state.pos);
+      environment?.landmarks?.cityInn?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.mohilaAliaMadrasah?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.aliaMadrasah?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.ptiMore?.toggleGate?.(activeCar.state.pos);
@@ -7229,6 +7248,7 @@ window.addEventListener('keydown', (event) => {
     house?.toggleAllDoors();
     environment?.landmarks?.policeLines?.toggleGate?.(playerPos);
     environment?.landmarks?.ispahaniHouse?.toggleGate?.(playerPos);
+    environment?.landmarks?.cityInn?.toggleGate?.(playerPos);
     environment?.landmarks?.mohilaAliaMadrasah?.toggleGate?.(playerPos);
     syncHUDButtons();
   } else if (event.code === 'KeyV' || event.code === 'KeyB') {
@@ -7543,6 +7563,8 @@ function findNearestSeat(pos) {
   if (policeSeat) return policeSeat;
   const ispahaniSeat = environment?.landmarks?.ispahaniHouse?.findNearestSeat?.(pos);
   if (ispahaniSeat) return ispahaniSeat;
+  const cityInnSeat = environment?.landmarks?.cityInn?.findNearestSeat?.(pos);
+  if (cityInnSeat) return cityInnSeat;
   const mohilaAliaSeat = environment?.landmarks?.mohilaAliaMadrasah?.findNearestSeat?.(pos);
   if (mohilaAliaSeat) return mohilaAliaSeat;
   const mosqueSeat = environment?.landmarks?.aliaMadrasah?.findNearestModelMosqueSeat?.(pos);
@@ -8199,7 +8221,7 @@ function updateHUDPrompt(force = true) {
           ? '🔴 ON AIR · কথা বলুন (ইকো চালু) — [M] মাইক বন্ধ করুন'
           : '🎙️ [M] প্রিন্সিপালের মাইক অন করুন (পুরো আলিয়া মাদ্রাসায় ইকো শোনা যাবে)')
         : null;
-      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.policeLines?.getPrompt?.(playerPos) || environment?.landmarks?.ispahaniHouse?.getPrompt?.(playerPos) || environment?.landmarks?.mohilaAliaMadrasah?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
+      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.policeLines?.getPrompt?.(playerPos) || environment?.landmarks?.ispahaniHouse?.getPrompt?.(playerPos) || environment?.landmarks?.cityInn?.getPrompt?.(playerPos) || environment?.landmarks?.mohilaAliaMadrasah?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
       if (micPrompt) {
         promptText = micPrompt;
       } else if (carPrompt && !doorOrLiftPrompt && !nearSeat) {
@@ -8820,10 +8842,12 @@ function updateMovement(delta) {
   const groundY = computeGroundHeight(playerPos);
   const targetEyeY = groundY + EYE_HEIGHT;
 
-  // Detect water entry (Hadis Park Lake, Alia Madrasah Ponds, City Ponds, Rupsha River — only when not standing high on piers/bridges!)
-  const wInfoNow = environment?.city?.getWaterInfo
-    ? environment.city.getWaterInfo(playerPos.x, playerPos.z)
-    : { inWater: Boolean(environment?.city?.isInWater?.(playerPos.x, playerPos.z)), surfaceY: -0.012 };
+  // Detect water entry (Hadis Park Lake, Alia Madrasah Ponds, City Ponds, Rupsha River, AND Hotel City Inn 8F Rooftop Pool!)
+  const cityInnPoolInfo = environment?.landmarks?.cityInn?.getWaterInfo?.(playerPos.x, playerPos.z, playerPos.y - EYE_HEIGHT);
+  const wInfoNow = cityInnPoolInfo
+    || (environment?.city?.getWaterInfo
+      ? environment.city.getWaterInfo(playerPos.x, playerPos.z)
+      : { inWater: Boolean(environment?.city?.isInWater?.(playerPos.x, playerPos.z)), surfaceY: -0.012 });
   const overWaterPoly = Boolean(wInfoNow.inWater);
   curWaterSurfaceY = wInfoNow.surfaceY ?? -0.012;
   const prevVertVelBeforeWater = verticalVelocity;
@@ -9024,6 +9048,7 @@ function updateMovement(delta) {
     || Boolean(environment?.landmarks?.zillaSchool?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.policeLines?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.ispahaniHouse?.isInsideBuilding?.(playerPos))
+    || Boolean(environment?.landmarks?.cityInn?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.mohilaAliaMadrasah?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.royalMore?.isInsideHotelRoyal?.(playerPos))
     || Boolean(environment?.landmarks?.aliaMadrasah?.isInsideModelMosque?.(playerPos))
@@ -9031,7 +9056,10 @@ function updateMovement(delta) {
     || Boolean(environment?.landmarks?.commerceDistrict?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.commerceDistrict?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('ROAD'))
     || Boolean(environment?.landmarks?.khulnaUniversity?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.khulnaUniversity?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('KHULNA UNIVERSITY'));
 
-  const insideCastleSalam = Boolean(environment?.landmarks?.royalMore?.castleSalam?.isInsideBuilding?.(playerPos));
+  const insideCastleSalam = Boolean(
+    environment?.landmarks?.royalMore?.castleSalam?.isInsideBuilding?.(playerPos)
+    || environment?.landmarks?.cityInn?.isInsideBuilding?.(playerPos),
+  );
   syncCastleSalamIndoorAtmosphere(insideCastleSalam);
 
   if (indoorLight) {

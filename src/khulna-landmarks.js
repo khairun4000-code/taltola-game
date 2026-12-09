@@ -18,6 +18,7 @@ import { buildKhulnaPoliceLines } from './khulna-police-lines.js';
 import { buildKhulnaIspahaniHouse } from './khulna-ispahani-house.js';
 import { buildKhulnaMohilaAliaMadrasah } from './khulna-mohila-alia-madrasah.js';
 import { buildKhulnaNewMarketAndHubs } from './khulna-new-market.js';
+import { buildKhulnaCityInn } from './hotel-city-inn.js';
 import { buildKhulnaUniversityDistrict } from './khulna-university.js';
 import { buildGollamariBazarDistrict } from './gollamari-bazar.js';
 
@@ -1617,6 +1618,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   const hajiKaborkhana = registerLandmarkShadowGate(() => buildHajiKaborkhanaCorridor(group, m), -25, 185, -365, -265);
   const commerceDistrict = registerLandmarkShadowGate(() => buildCommerceCollegeDistrict(group, m, renderer), -252, 38, -538, -280);
   const newMarketHubs = registerLandmarkShadowGate(() => buildKhulnaNewMarketAndHubs(group, renderer), -950, 350, -1450, -650);
+  const cityInn = registerLandmarkShadowGate(() => buildKhulnaCityInn(group, m, renderer, waterHub, group), -925, -848, -715, -635);
   const khulnaUniversity = registerLandmarkShadowGate(() => buildKhulnaUniversityDistrict(group, m, botanicalFoliage, waterHub, renderer), -1640, -1100, -700, 140);
   const gollamariBazar = registerLandmarkShadowGate(() => buildGollamariBazarDistrict(group), -1315, -1045, -395, -145);
 
@@ -1659,6 +1661,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     hajiKaborkhana.syncVisibility(playerPos);
     commerceDistrict.syncVisibility(playerPos);
     newMarketHubs.syncVisibility(playerPos);
+    cityInn.syncVisibility(playerPos);
     khulnaUniversity.syncVisibility(playerPos);
     gollamariBazar.syncVisibility(playerPos);
 
@@ -1719,6 +1722,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     royalMore.setQualityMode?.(q, softwareFast);
     satrastaMore.setQualityMode?.(q, softwareFast);
     commerceDistrict.setQualityMode?.(q, softwareFast);
+    cityInn.setQualityMode?.(q, softwareFast);
   }
 
   function setEnvironmentMap(envTex = null) {
@@ -1729,6 +1733,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     royalMore.setEnvironmentMap?.(envTex);
     satrastaMore.setEnvironmentMap?.(envTex);
     commerceDistrict.setEnvironmentMap?.(envTex);
+    cityInn.setEnvironmentMap?.(envTex);
   }
 
   return {
@@ -1748,6 +1753,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     hajiKaborkhana,
     commerceDistrict,
     newMarketHubs,
+    cityInn,
     khulnaUniversity,
     gollamariBazar,
     setQualityMode(q = 'medium', softwareFast = false) {
@@ -1803,6 +1809,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
         hajiKaborkhana.getGroundHeight?.(pos) ?? 0,
         commerceDistrict.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         newMarketHubs.getGroundHeight?.(pos) ?? 0,
+        cityInn.getGroundHeight?.(pos, isGrounded, velY) ?? 0,
         khulnaUniversity.getGroundHeight?.(pos) ?? 0,
         gollamariBazar.getGroundHeight?.(pos) ?? 0,
       );
@@ -1840,6 +1847,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       hajiKaborkhana.applyCollisions?.(pos, radius, footY);
       commerceDistrict.applyCollisions?.(pos, radius, footY);
       newMarketHubs.applyCollisions?.(pos, radius, footY);
+      cityInn.applyCollisions?.(pos, radius, footY, isVehicle);
       khulnaUniversity.applyCollisions?.(pos, radius, footY);
       gollamariBazar.applyCollisions?.(pos, radius, footY);
     },
@@ -1859,6 +1867,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       hajiKaborkhana.setNightFactor(nf);
       commerceDistrict.setNightFactor(nf);
       newMarketHubs.setNightFactor(nf);
+      cityInn.setNightFactor(nf);
       khulnaUniversity.setNightFactor(nf);
       gollamariBazar.setNightFactor(nf);
     },
@@ -1879,6 +1888,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
       hajiKaborkhana.update(time, playerPos, skipSyncVisibility);
       commerceDistrict.update(time, playerPos, skipSyncVisibility);
       newMarketHubs.update(time, playerPos, skipSyncVisibility);
+      cityInn.update(time, playerPos, skipSyncVisibility);
       khulnaUniversity.update(time, playerPos, skipSyncVisibility);
       gollamariBazar.update(time, playerPos, skipSyncVisibility);
     },

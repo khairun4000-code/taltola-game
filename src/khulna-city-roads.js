@@ -689,6 +689,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if ((x + 1030.0) ** 2 + (z + 292.0) ** 2 < 106 * 106) return true;
     if (x >= -1150 && x <= -710 && z >= -318 && z <= -264) return true; // Full 315m KDA Avenue custom footpaths
     if ((x + 855.0) ** 2 + (z + 765.0) ** 2 < 22 * 22) return true; // Shib Bari More Roundabout
+    if ((x + 904.8) ** 2 + (z + 686.4) ** 2 < 15.2 * 15.2) return true; // Hotel City Inn Ltd. Forecourt Lay-By on Majid Sarani
+    if ((x + 885.8) ** 2 + (z + 673.73) ** 2 < 25 * 25) return true; // Hotel City Inn Ltd. 1:1 Footprint & Side Lane
     if (x >= -1018 && x <= -746 && z >= -1208 && z <= -966) return true; // Khulna New Market 1:1 District (custom hex sidewalks & curbs!)
     if (x >= -812 && x <= -772 && z >= -504 && z <= -466) return true; // Khulna City Medical College Hospital
     if ((x + 1077.5) ** 2 + (z - 290.0) ** 2 < 26 * 26) return true; // Gollamari Twin Steel Arch Bridge over Mayur Canal

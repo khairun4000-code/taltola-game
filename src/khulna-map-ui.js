@@ -207,6 +207,18 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       lookZ: -498.0,
     },
     {
+      id: 'city_inn',
+      n: '🏨 Hotel City Inn Ltd. · হোটেল সিটি ইন (Shib Bari)',
+      bn: 'হোটেল সিটি ইন লিমিটেড (বি-১ মজিদ সরণি · ১০-তলা লবি, রেস্টুরেন্ট, রুম, লিফট ও ৮ম তলা রুফটপ সুইমিং পুল)',
+      c: 'hero',
+      x: -885.8,
+      z: -673.73,
+      spawnX: -908.96,
+      spawnZ: -692.17,
+      lookX: -891.63,
+      lookZ: -679.42,
+    },
+    {
       id: 'mohila_alia_madrasah',
       n: '🕌 Khulna Mohila Alia Madrasah · সবুরুন নেসা মহিলা ফাজিল মাদ্রাসা',
       bn: 'খুলনা মহিলা আলিয়া ফাজিল মডেল মাদ্রাসা / সবুরুন নেসা মহিলা ফাজিল মাদ্রাসা (স্থাপিত ১৯৮৬ · ২০ সাউথ সেন্ট্রাল রোড)',
