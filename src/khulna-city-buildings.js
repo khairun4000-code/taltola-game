@@ -1485,6 +1485,8 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     if (x > 120 - pad && x < 270 + pad && z > 42 - pad && z < 252 + pad) return true;
     // 4. Altapole Lane, Enterable Houses, 6-Story Head Tower & Opposite Goli
     if (x > 134 - pad && x < 234 + pad && z > -532 - pad && z < -278 + pad) return true;
+    // 4b. Khulna Mohila Alia Fazil Model Madrasah (Saburun Nesa Madrasah) & Opposite Masjid-e-Tayyeba on South Central Rd
+    if (x > 172 - pad && x < 229 + pad && z > -346 - pad && z < -262 + pad) return true;
     // 5. Khulna Circuit House, Circuit House Maidan (.glb), Judge Court & District Stadium
     if (x > -78 - pad && x < 222 + pad && z > -944 - pad && z < -482 + pad) return true;
     // 5b. Khulna Zilla School (1885), Back Road K.D. Ghos Rd, DC/SP Residence Frontage & East Collectorate Block
@@ -1992,7 +1994,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     activeQualityMode = qualityMode;
     activeSoftwareFast = Boolean(softwareFast);
     const isLow = qualityMode === 'low';
-    const isUltra = qualityMode === 'ultra';
+    const isUltra = qualityMode === 'ultra' || qualityMode === 'extreme';
     const envMult = isUltra ? 2.25 : (qualityMode === 'high' ? 1.85 : (isLow ? 0.0 : 1.35));
     curtainMat.envMapIntensity = envMult;
     residentialMat.envMapIntensity = envMult * 0.86;

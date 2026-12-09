@@ -207,6 +207,18 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       lookZ: -498.0,
     },
     {
+      id: 'mohila_alia_madrasah',
+      n: '🕌 Khulna Mohila Alia Madrasah · সবুরুন নেসা মহিলা ফাজিল মাদ্রাসা',
+      bn: 'খুলনা মহিলা আলিয়া ফাজিল মডেল মাদ্রাসা / সবুরুন নেসা মহিলা ফাজিল মাদ্রাসা (স্থাপিত ১৯৮৬ · ২০ সাউথ সেন্ট্রাল রোড)',
+      c: 'hero',
+      x: 196.0,
+      z: -314.0,
+      spawnX: 192.9,
+      spawnZ: -286.6,
+      lookX: 194.2,
+      lookZ: -312.0,
+    },
+    {
       id: 'khulna_model_mosque',
       n: 'Khulna District Model Mosque',
       bn: 'খুলনা জেলা মডেল মসজিদ (আলিয়া মাদ্রাসা ক্যাম্পাস)',

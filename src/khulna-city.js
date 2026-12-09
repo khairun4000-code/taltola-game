@@ -968,6 +968,7 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     else if (x >= 316 && x <= 526 && z >= -685 && z <= -520) district = 'KHULNA ZILLA SCHOOL · K.D. GHOS RD';
     else if (x >= 230 && x <= 390 && z >= -526 && z <= -248) district = 'DISTRICT POLICE LINES · POLICE LINE RD';
     else if (x >= 167 && x <= 228 && z >= -520 && z <= -465) district = 'ISPAHANI HOUSE · 28 LOWER JASHORE RD';
+    else if (x >= 172 && x <= 229 && z >= -346 && z <= -266) district = 'KHULNA MOHILA ALIA MADRASAH · 20 SOUTH CENTRAL RD';
     else if (z < -420) district = x < -200 ? 'HADIS PARK · JESSORE RD' : 'CIRCUIT HOUSE & BORO MAATH';
     else if (x < -210) district = z < -210 ? 'ROYAL MORE · TALTOLA LN' : 'PTI MORE · BABU KHAN RD';
     else if (x > 90 && z > 20 && z < 450) district = 'ALIA MADRASAH · KABORKHANA';

@@ -596,8 +596,9 @@ function renderActiveScene() {
   }
   skySystem?.syncCorona?.(camera, quality, inStudio);
 
-  // Engage HDR UnrealBloomPass + GTA-VI Filmic Grading & Micro-Clarity across BOTH High & Ultra presets (day, golden, sunset, night)!
-  const isUltraQ = quality === 'ultra';
+  // Engage HDR UnrealBloomPass + GTA-VI Filmic Grading & Micro-Clarity across High, Ultra & EXTREME GPU presets!
+  const isExtremeQ = quality === 'extreme';
+  const isUltraQ = quality === 'ultra' || isExtremeQ;
   const liveNightFactor = skySystem?.getActivePreset?.()?.nightFactor ?? 0;
   const wantEveningBloom = (timeOfDayId === 'auto' ? liveNightFactor > 0.18 : timeOfDayId !== 'daylight');
   const wantComposerQuality = isUltraQ || quality === 'high' || (castleSalamIndoorActive && quality !== 'low');
@@ -618,7 +619,7 @@ function renderActiveScene() {
     if (ultraGradePass) {
       ultraGradePass.enabled = isUltraQ || quality === 'high';
       if (ultraGradePass.enabled) {
-        ultraGradePass.uniforms.uUltra.value = isUltraQ ? 1.0 : 0.45;
+        ultraGradePass.uniforms.uUltra.value = isExtremeQ ? 1.18 : (isUltraQ ? 1.0 : 0.45);
         ultraGradePass.uniforms.tDepth.value = composer.readBuffer?.depthTexture || composerDepthTex1;
         ultraGradePass.uniforms.uCamNear.value = camera.near;
         ultraGradePass.uniforms.uCamFar.value = camera.far;
@@ -756,10 +757,23 @@ const studioOrbit = {
 };
 
 const hasManualQualityPref = Boolean(localStorage.getItem('taltola_quality_manual'));
+const VALID_QUALITIES = ['low', 'medium', 'high', 'ultra', 'extreme'];
 let quality = hasManualQualityPref
-  ? (localStorage.getItem('taltola_quality') || (isDedicatedHardwareGpu ? 'ultra' : 'high'))
-  : (isDedicatedHardwareGpu ? 'ultra' : (localStorage.getItem('taltola_quality') || 'high'));
-if (!['low', 'medium', 'high', 'ultra'].includes(quality)) quality = isDedicatedHardwareGpu ? 'ultra' : 'high';
+  ? (localStorage.getItem('taltola_quality') || (isDedicatedHardwareGpu ? 'extreme' : 'high'))
+  : (isDedicatedHardwareGpu ? 'extreme' : (localStorage.getItem('taltola_quality') || 'high'));
+// Auto-upgrade prior default 'ultra' users on dedicated GPUs once to the new EXTREME GPU ★★ (60+ FPS) preset
+if (isDedicatedHardwareGpu && !isEarlySoftwareGpu && quality === 'ultra' && !localStorage.getItem('taltola_extreme_promoted_v1')) {
+  quality = 'extreme';
+  try {
+    localStorage.setItem('taltola_quality', 'extreme');
+    localStorage.setItem('taltola_extreme_promoted_v1', '1');
+  } catch {}
+}
+if (!VALID_QUALITIES.includes(quality)) quality = isDedicatedHardwareGpu ? 'extreme' : 'high';
+let extremePixelScale = 1.0;
+let extremeMsaaCap = 4;
+let extremeLowFpsTicks = 0;
+let extremeHighFpsTicks = 0;
 let baseWalkFov = THREE.MathUtils.clamp(Number(localStorage.getItem('taltola_fov')) || 60, 48, 75);
 let mouseSensitivity = THREE.MathUtils.clamp(Number(localStorage.getItem('taltola_mouse_sens')) || 1.0, 0.4, 2.4);
 let shadowsOverride = localStorage.getItem('taltola_shadows') || 'auto'; // 'auto' | 'on' | 'off'
@@ -3081,7 +3095,7 @@ function setUltraFastPerf(enabled) {
 
 function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynamic = false) {
   if (!sun || inStudio) return;
-  const radius = quality === 'ultra' ? 22 : (quality === 'high' ? 21 : (quality === 'medium' ? 20 : 18));
+  const radius = quality === 'extreme' ? 25 : (quality === 'ultra' ? 22 : (quality === 'high' ? 21 : (quality === 'medium' ? 20 : 18)));
   const mapSize = sun.shadow.mapSize.x || 2048;
   const texel = (radius * 2) / mapSize;
 
@@ -3131,7 +3145,7 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
   const anchorMoved = Math.abs(snapX - lastSunAnchorX) > 1e-4 || Math.abs(snapZ - lastSunAnchorZ) > 1e-4;
   const shadowCadenceMs = isMovingNow
     ? (softwareRendererDetected ? 24 : 16)
-    : (quality === 'low' ? 99999 : (quality === 'ultra' ? (softwareRendererDetected ? 60 : 52) : (quality === 'high' ? 65 : 140)));
+    : (quality === 'low' ? 99999 : (quality === 'extreme' ? (softwareRendererDetected ? 68 : 72) : (quality === 'ultra' ? (softwareRendererDetected ? 60 : 52) : (quality === 'high' ? 65 : 140))));
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
 
   if (lastShadowUpdateAt === 0 || (isMovingNow && elapsedSinceShadow >= shadowCadenceMs) || (anchorMoved && elapsedSinceShadow >= shadowCadenceMs)) {
@@ -3162,27 +3176,36 @@ function applyQuality(nextQuality) {
   } catch {}
   const dpr = window.devicePixelRatio || 1;
   const isLow = quality === 'low';
-  const isUltra = quality === 'ultra';
+  const isExtreme = quality === 'extreme';
+  const isUltra = quality === 'ultra' || isExtreme;
   const isHigh = quality === 'high';
-  // 4 Distinct Non-Mixed Presets:
-  // - Low Smooth: 100% native 1.0x crisp resolution (NEVER blurry <1.0 scaling!) + fast CPU/iGPU shaders for zero-GPU smooth play
-  // - Medium / High: balanced 1.0x–1.5x sharp PBR + real shadows & reflections
-  // - Ultra 4K: true dedicated-GPU AAA showcase (crisp high-DPI 1.0x–1.08x, 2x Hardware MSAA HDR Bloom, 2560 soft C1 B-Spline shadows, 16x anisotropy & full clearcoat)
+  // 5 Distinct Presets up to EXTREME GPU ★★ (60+ FPS Governor):
+  // - Low Smooth: 100% native 1.0x crisp resolution + fast CPU/iGPU shaders
+  // - Medium / High: balanced 1.0x–1.05x sharp PBR + real shadows & reflections
+  // - Ultra 4K: 2x Hardware MSAA HDR Bloom, 2560 soft PCF shadows, 16x anisotropy & full clearcoat
+  // - EXTREME GPU ★★: Max GPU power (4096/3072 crisp PCFSoft shadows, 4x/2x Hardware MSAA, 16x anisotropy, 1.32x supersampling,
+  //   enhanced GTA-VI filmic grading & PBR micro-relief) with automatic 60+ FPS GPU headroom governor!
+  const extremeBaseRatio = softwareRendererDetected
+    ? Math.max(1.0, Math.min(dpr, 1.0))
+    : Math.max(1.0, Math.min(Math.max(dpr, 1.0), isDedicatedHardwareGpu ? 1.30 : 1.12));
   const ratios = {
     low: Math.min(dpr, 1.0),
     medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.0)),
     high: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.max(1.0, Math.min(dpr, 1.02)),
-    // Locked 60+ FPS Extreme GPU showcase: high-DPI supersampling on dedicated GPUs + 2x Hardware MSAA + 2560 C1 B-Spline Shadows + 16x Anisotropy!
     ultra: softwareRendererDetected
       ? Math.max(1.0, Math.min(dpr, 1.0))
       : Math.max(1.0, Math.min(Math.max(dpr, 1.0), isDedicatedHardwareGpu ? 1.18 : 1.06)),
+    extreme: Math.max(0.95, extremeBaseRatio * extremePixelScale),
   };
   const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
   const ultraShadowRes = (!softwareRendererDetected && maxTexSize >= 8192)
     ? 2560
     : ((!softwareRendererDetected && maxTexSize >= 4096) ? 2048 : 1536);
+  const extremeShadowRes = (!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 16384)
+    ? 4096
+    : ((!softwareRendererDetected && maxTexSize >= 8192) ? 3072 : 2048);
   const highShadowRes = 1536;
-  const shadowSizes = { low: 1024, medium: 1536, high: highShadowRes, ultra: ultraShadowRes };
+  const shadowSizes = { low: 1024, medium: 1536, high: highShadowRes, ultra: ultraShadowRes, extreme: extremeShadowRes };
   const useShadows = shadowsOverride === 'on'
     ? true
     : (shadowsOverride === 'off' ? false : !isLow);
@@ -3191,10 +3214,12 @@ function applyQuality(nextQuality) {
   renderer.setPixelRatio(activeRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = isUltra ? 1.07 : (isHigh ? 1.05 : 1.03);
+  renderer.toneMappingExposure = isExtreme ? 1.08 : (isUltra ? 1.07 : (isHigh ? 1.05 : 1.03));
   if (composer) {
     const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2)
-      ? (isDedicatedHardwareGpu ? 2 : (activeRatio < 1.35 ? 2 : 0))
+      ? (isExtreme && isDedicatedHardwareGpu
+        ? Math.min(extremeMsaaCap, 4)
+        : (isDedicatedHardwareGpu ? 2 : (activeRatio < 1.35 ? 2 : 0)))
       : 0;
     if (composer.renderTarget1 && composer.renderTarget1.samples !== wantSamples) {
       composer.renderTarget1.samples = wantSamples;
@@ -3225,9 +3250,9 @@ function applyQuality(nextQuality) {
 
   if (!inStudio) {
     const softFast = softwareRendererDetected && !urlForcedQuality && isLow;
-    scene.fog.near = softFast ? 170 : (isLow ? 200 : (quality === 'medium' ? 280 : (isUltra ? 450 : 350)));
-    scene.fog.far = softFast ? 410 : (isLow ? 460 : (quality === 'medium' ? 640 : (isUltra ? 1080 : 860)));
-    camera.far = softFast ? 450 : (isLow ? 500 : (quality === 'medium' ? 700 : (isUltra ? 1150 : 920)));
+    scene.fog.near = softFast ? 170 : (isLow ? 200 : (quality === 'medium' ? 280 : (isExtreme ? 500 : (isUltra ? 450 : 350))));
+    scene.fog.far = softFast ? 410 : (isLow ? 460 : (quality === 'medium' ? 640 : (isExtreme ? 1180 : (isUltra ? 1080 : 860))));
+    camera.far = softFast ? 450 : (isLow ? 500 : (quality === 'medium' ? 700 : (isExtreme ? 1240 : (isUltra ? 1150 : 920))));
     camera.updateProjectionMatrix();
     environment?.setFogBounds?.(scene.fog.near, scene.fog.far);
   }
@@ -3255,17 +3280,17 @@ function applyQuality(nextQuality) {
   }
   if (sun) {
     sun.visible = true;
-    sun.intensity = isUltra ? 2.75 : (isHigh ? 2.42 : 2.08);
+    sun.intensity = isExtreme ? 2.86 : (isUltra ? 2.75 : (isHigh ? 2.42 : 2.08));
     sun.castShadow = useShadows;
     if (useShadows) {
       const size = shadowSizes[quality] || 2048;
-      const radius = isUltra ? 22 : (isHigh ? 21 : (quality === 'medium' ? 20 : 18));
+      const radius = isExtreme ? 25 : (isUltra ? 22 : (isHigh ? 21 : (quality === 'medium' ? 20 : 18)));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
       sun.shadow.camera.bottom = -radius;
       sun.shadow.camera.near = 8;
-      sun.shadow.camera.far = isUltra ? 152 : 128;
+      sun.shadow.camera.far = isExtreme ? 166 : (isUltra ? 152 : 128);
       sun.shadow.camera.updateProjectionMatrix();
 
       if (sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size) {
@@ -3275,9 +3300,9 @@ function applyQuality(nextQuality) {
           sun.shadow.map = null;
         }
       }
-      sun.shadow.radius = isUltra ? 3.0 : (quality === 'high' ? 2.35 : 1.55);
-      sun.shadow.bias = isUltra ? -0.00014 : -0.00020;
-      sun.shadow.normalBias = isUltra ? 0.009 : (quality === 'high' ? 0.015 : 0.024);
+      sun.shadow.radius = isExtreme ? 3.2 : (isUltra ? 3.0 : (quality === 'high' ? 2.35 : 1.55));
+      sun.shadow.bias = isExtreme ? -0.00012 : (isUltra ? -0.00014 : -0.00020);
+      sun.shadow.normalBias = isExtreme ? 0.008 : (isUltra ? 0.009 : (quality === 'high' ? 0.015 : 0.024));
       renderer.shadowMap.needsUpdate = true;
       lastShadowUpdateAt = 0;
     }
@@ -4561,7 +4586,7 @@ function handleDoorInteraction(allowClimbFallback = false) {
     environment?.landmarks?.satrastaMore?.hasPriorityService?.(playerPos)
     || environment?.landmarks?.commerceDistrict?.hasPriorityService?.(playerPos),
   );
-  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.policeLines?.getPrompt?.(playerPos) || environment?.landmarks?.ispahaniHouse?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
+  const hasDoorOrLiftPrompt = Boolean(environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.policeLines?.getPrompt?.(playerPos) || environment?.landmarks?.ispahaniHouse?.getPrompt?.(playerPos) || environment?.landmarks?.mohilaAliaMadrasah?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house?.getPrompt(playerPos));
   const seatOverrideRadius = satPriorityService ? 0.68 : 1.25;
   if (nearSeat && (!hasDoorOrLiftPrompt || nearSeat.dist < seatOverrideRadius)) {
     sitOnSeat(nearSeat);
@@ -4588,6 +4613,12 @@ function handleDoorInteraction(allowClimbFallback = false) {
   const ispahaniRes = environment?.landmarks?.ispahaniHouse?.interact?.(playerPos);
   if (ispahaniRes) {
     if (ispahaniRes.message) gtaPhoneUI?.showToast?.(`🏛️ ${ispahaniRes.message}`);
+    syncHUDButtons(false, true);
+    return true;
+  }
+  const mohilaAliaRes = environment?.landmarks?.mohilaAliaMadrasah?.interact?.(playerPos);
+  if (mohilaAliaRes) {
+    if (mohilaAliaRes.message) gtaPhoneUI?.showToast?.(`🕌 ${mohilaAliaRes.message}`);
     syncHUDButtons(false, true);
     return true;
   }
@@ -4872,6 +4903,7 @@ function bindGtaPauseSettingsUI() {
     environment?.altapoleGoli?.toggleAllDoors?.();
     environment?.landmarks?.policeLines?.toggleGate?.(playerPos);
     environment?.landmarks?.ispahaniHouse?.toggleGate?.(playerPos);
+    environment?.landmarks?.mohilaAliaMadrasah?.toggleGate?.(playerPos);
     syncHUDButtons(false, true);
     gtaPhoneUI?.showToast?.('🚪 All doors & gates toggled!');
   });
@@ -5533,7 +5565,7 @@ async function initialize() {
 
   const params = new URLSearchParams(window.location.search);
   const qParam = params.get('quality');
-  if (qParam && ['low', 'medium', 'high', 'ultra'].includes(qParam)) {
+  if (qParam && VALID_QUALITIES.includes(qParam)) {
     quality = qParam;
     try {
       localStorage.setItem('taltola_quality', quality);
@@ -5983,7 +6015,7 @@ function syncSceneVisibility(force = false) {
   lastVisSyncZ = playerPos.z;
   const isLow = quality === 'low';
   const fyNow = playerPos.y - EYE_HEIGHT;
-  const isUltraVis = quality === 'ultra';
+  const isUltraVis = quality === 'ultra' || quality === 'extreme';
   const isHighVis = quality === 'high';
   const distHouseSq = (playerPos.x - TALTOLA_HOUSE_OFFSET.x) ** 2 + (playerPos.z - TALTOLA_HOUSE_OFFSET.z) ** 2;
   const nearTaltolaVis = distHouseSq < (isUltraVis ? 380 * 380 : (isHighVis ? 285 * 285 : 215 * 215));
@@ -6136,6 +6168,11 @@ function warpToLandmark(lm, lockControls = false) {
     sz = -518.6;
     lx = 189.0;
     lz = -498.0;
+  } else if (lm.id === 'mohila_alia_madrasah') {
+    sx = 192.9;
+    sz = -286.6;
+    lx = 194.2;
+    lz = -312.0;
   } else if (lm.id === 'khulna_new_market') {
     sx = -885.0;
     sz = -1011.0;
@@ -6851,6 +6888,7 @@ window.addEventListener('keydown', (event) => {
       environment?.landmarks?.zillaSchool?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.policeLines?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.ispahaniHouse?.toggleGate?.(activeCar.state.pos);
+      environment?.landmarks?.mohilaAliaMadrasah?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.aliaMadrasah?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.ptiMore?.toggleGate?.(activeCar.state.pos);
       syncHUDButtons();
@@ -7004,6 +7042,7 @@ window.addEventListener('keydown', (event) => {
       environment?.landmarks?.zillaSchool?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.policeLines?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.ispahaniHouse?.toggleGate?.(activeCar.state.pos);
+      environment?.landmarks?.mohilaAliaMadrasah?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.aliaMadrasah?.toggleGate?.(activeCar.state.pos);
       environment?.landmarks?.ptiMore?.toggleGate?.(activeCar.state.pos);
       syncHUDButtons();
@@ -7150,6 +7189,7 @@ window.addEventListener('keydown', (event) => {
     house?.toggleAllDoors();
     environment?.landmarks?.policeLines?.toggleGate?.(playerPos);
     environment?.landmarks?.ispahaniHouse?.toggleGate?.(playerPos);
+    environment?.landmarks?.mohilaAliaMadrasah?.toggleGate?.(playerPos);
     syncHUDButtons();
   } else if (event.code === 'KeyV' || event.code === 'KeyB') {
     event.preventDefault();
@@ -7463,6 +7503,8 @@ function findNearestSeat(pos) {
   if (policeSeat) return policeSeat;
   const ispahaniSeat = environment?.landmarks?.ispahaniHouse?.findNearestSeat?.(pos);
   if (ispahaniSeat) return ispahaniSeat;
+  const mohilaAliaSeat = environment?.landmarks?.mohilaAliaMadrasah?.findNearestSeat?.(pos);
+  if (mohilaAliaSeat) return mohilaAliaSeat;
   const mosqueSeat = environment?.landmarks?.aliaMadrasah?.findNearestModelMosqueSeat?.(pos);
   if (mosqueSeat) return mosqueSeat;
   const satrastaSeat = environment?.landmarks?.satrastaMore?.findNearestSeat?.(pos)
@@ -8117,7 +8159,7 @@ function updateHUDPrompt(force = true) {
           ? '🔴 ON AIR · কথা বলুন (ইকো চালু) — [M] মাইক বন্ধ করুন'
           : '🎙️ [M] প্রিন্সিপালের মাইক অন করুন (পুরো আলিয়া মাদ্রাসায় ইকো শোনা যাবে)')
         : null;
-      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.policeLines?.getPrompt?.(playerPos) || environment?.landmarks?.ispahaniHouse?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
+      const doorOrLiftPrompt = micPrompt || environment?.corridors?.getTollPrompt?.(playerPos) || environment?.tower?.getPrompt(playerPos) || environment?.altapoleTower?.getPrompt(playerPos) || environment?.altapoleGoli?.getPrompt(playerPos) || environment?.landmarks?.circuitHouse?.getPrompt?.(playerPos) || environment?.landmarks?.judgeCourt?.getPrompt?.(playerPos) || environment?.landmarks?.zillaSchool?.getPrompt?.(playerPos) || environment?.landmarks?.policeLines?.getPrompt?.(playerPos) || environment?.landmarks?.ispahaniHouse?.getPrompt?.(playerPos) || environment?.landmarks?.mohilaAliaMadrasah?.getPrompt?.(playerPos) || environment?.landmarks?.royalMore?.getPrompt?.(playerPos) || environment?.landmarks?.aliaMadrasah?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.ptiMore?.getNearbyPrompt?.(playerPos) || environment?.landmarks?.satrastaMore?.getPrompt?.(playerPos) || environment?.landmarks?.commerceDistrict?.getPrompt?.(playerPos) || environment?.landmarks?.khulnaUniversity?.getPrompt?.(playerPos) || environment?.altapole?.getPrompt(playerPos) || house.getPrompt(playerPos);
       if (micPrompt) {
         promptText = micPrompt;
       } else if (carPrompt && !doorOrLiftPrompt && !nearSeat) {
@@ -8942,6 +8984,7 @@ function updateMovement(delta) {
     || Boolean(environment?.landmarks?.zillaSchool?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.policeLines?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.ispahaniHouse?.isInsideBuilding?.(playerPos))
+    || Boolean(environment?.landmarks?.mohilaAliaMadrasah?.isInsideBuilding?.(playerPos))
     || Boolean(environment?.landmarks?.royalMore?.isInsideHotelRoyal?.(playerPos))
     || Boolean(environment?.landmarks?.aliaMadrasah?.isInsideModelMosque?.(playerPos))
     || Boolean(environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY) && !environment?.landmarks?.satrastaMore?.getZoneName?.(playerPos.x, playerPos.z, camFootY)?.includes('KDA AVENUE'))
@@ -9351,6 +9394,48 @@ function animateFrame() {
       cornerFpsEl.classList.toggle('fps-mid', currentFps >= 35 && currentFps < 50);
       cornerFpsEl.classList.toggle('fps-low', currentFps < 35);
     }
+    // EXTREME GPU ★★ 60+ FPS Live Adaptive Headroom Governor:
+    // Preserves 100% of Extreme shadows, 16x anisotropy, PBR normal/roughness, bloom & filmic grading while smoothly tuning
+    // MSAA/pixelRatio fillrate whenever FPS dips below 57 so hardware GPUs stay locked above 60 FPS!
+    if (quality === 'extreme' && !softwareRendererDetected && ready && !inStudio && playStartedAt > 0 && (now - playStartedAt) > 3500 && (now - lastWarpAt) > 2500) {
+      if (currentFps < 57) {
+        extremeLowFpsTicks++;
+        extremeHighFpsTicks = 0;
+        if (extremeLowFpsTicks >= 3) {
+          extremeLowFpsTicks = 0;
+          if (extremeMsaaCap > 2) {
+            extremeMsaaCap = 2;
+            applyQuality('extreme');
+          } else if (extremePixelScale > 0.86) {
+            extremePixelScale = Math.max(0.86, +(extremePixelScale - 0.07).toFixed(2));
+            const curBase = Math.max(1.0, Math.min(Math.max(window.devicePixelRatio || 1, 1.0), isDedicatedHardwareGpu ? 1.30 : 1.12));
+            const nextPr = Math.max(0.95, curBase * extremePixelScale);
+            renderer.setPixelRatio(nextPr);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer?.setPixelRatio?.(nextPr);
+            composer?.setSize?.(window.innerWidth, window.innerHeight);
+            updateFxaaResolution();
+          }
+        }
+      } else if (currentFps >= 72) {
+        extremeHighFpsTicks++;
+        extremeLowFpsTicks = 0;
+        if (extremeHighFpsTicks >= 6 && extremePixelScale < 1.0) {
+          extremeHighFpsTicks = 0;
+          extremePixelScale = Math.min(1.0, +(extremePixelScale + 0.05).toFixed(2));
+          const curBase = Math.max(1.0, Math.min(Math.max(window.devicePixelRatio || 1, 1.0), isDedicatedHardwareGpu ? 1.30 : 1.12));
+          const nextPr = Math.max(0.95, curBase * extremePixelScale);
+          renderer.setPixelRatio(nextPr);
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          composer?.setPixelRatio?.(nextPr);
+          composer?.setSize?.(window.innerWidth, window.innerHeight);
+          updateFxaaResolution();
+        }
+      } else {
+        extremeLowFpsTicks = 0;
+        extremeHighFpsTicks = 0;
+      }
+    }
     // Smooth GPU/UI perf adaptation ONLY when user has NOT manually locked quality & after shader warmup + deferred fleet load
     const manualQualityLock = Boolean(localStorage.getItem('taltola_quality_manual'));
     const allStarterVehsLoaded = cars.length === 0 || cars.every((c) => c?.state?.loaded !== false);
@@ -9358,7 +9443,7 @@ function animateFrame() {
       if (currentFps < 26 && quality !== 'low') {
         lowFpsStreak++;
         if (lowFpsStreak >= 8) {
-          const nextQ = quality === 'ultra' ? 'high' : (quality === 'high' ? 'medium' : 'low');
+          const nextQ = quality === 'extreme' ? 'ultra' : (quality === 'ultra' ? 'high' : (quality === 'high' ? 'medium' : 'low'));
           if (nextQ === 'low') {
             softwareRendererDetected = true;
             ultraFastMode = true;
