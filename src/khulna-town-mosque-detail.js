@@ -7,9 +7,9 @@ import { box, cylinder, rodBetween } from './scene-utils.js';
  * Modular 4K detail layer mounted inside `ultraDetailG` (auto-hidden on Low Smooth for 60 FPS;
  * rendered in full crisp glory on Medium / High / Ultra 4K with merged static batches!):
  *  1. 2-Tier Ornate Brass & Frosted-Glass Mosque Chandeliers (6 chandeliers across GF & 2F)
- *  2. Sculpted 3D Recessed Carved-Teak Mihrab w/ Colonnettes, Brass Sconces, Rehal & Open Mushaf
+ *  2. Sculpted 3D Recessed Carved-Teak Mihrab w/ Colonnettes & Brass Sconces
  *  3. Authentic 4-Step Carved-Teak Khutbah Mimbar w/ Balusters, Canopy Dome & Finial
- *  4. Qur'an Bookshelves w/ Colored Hardcover Volumes, Analog Wall Clock, Framed Rosette Plaques
+ *  4. Analog Wall Clock & Framed Geometric Rosette Plaques (zero sacred books/Mushafs inside game)
  *  5. Split AC Indoor Units, Window Air-Coolers, Exterior Condenser Units & PVC Rainwater Downpipes
  *  6. Veranda Marble Heritage Plaque, Stocked Shoe Racks, Drinking Water Cooler & Padlocked Donation Box
  *  7. Octagonal Wudu Pavilion Seating Stools, Ceramic Splash Trim & Caged Bulkhead Lamps
@@ -180,55 +180,6 @@ export function addMosqueChandelier(parent, x, ceilY, z, M) {
       g.add(globe);
     }
   }
-  parent.add(g);
-}
-
-/**
- * Detailed Carved-Teak Qur'an & Religious Bookshelf stocked with colorful hardcover volumes
- */
-export function addQuranBookshelf(parent, x, fy, z, rotY, M, aoMat) {
-  const g = new THREE.Group();
-  g.position.set(x, fy, z);
-  g.rotation.y = rotY;
-  addContactAO(g, aoMat, 1.35, 0.65, 0, 0.008, 0);
-  // Side panels, back panel, crown cornice & 4 shelves
-  box(g, [0.05, 1.56, 0.34], [-0.56, 0.78, 0], M.carvedTeakMat);
-  box(g, [0.05, 1.56, 0.34], [0.56, 0.78, 0], M.carvedTeakMat);
-  box(g, [1.14, 1.56, 0.03], [0, 0.78, -0.155], M.carvedTeakMat);
-  box(g, [1.22, 0.07, 0.38], [0, 1.58, 0.01], M.carvedTeakMat);
-  box(g, [1.18, 0.025, 0.38], [0, 1.52, 0.01], M.goldAccentMat);
-
-  const bookMats = [M.bookGreenMat, M.bookBurgundyMat, M.bookNavyMat, M.goldAccentMat];
-  for (let s = 0; s < 4; s++) {
-    const sy = 0.14 + s * 0.36;
-    box(g, [1.08, 0.035, 0.31], [0, sy, 0], M.carvedTeakMat);
-    // Rows of standing Qur'an & Hadith hardcover volumes
-    for (let b = 0; b < 11; b++) {
-      const bx = -0.46 + b * 0.092;
-      const bh = 0.21 + ((b * 7 + s * 3) % 4) * 0.018;
-      box(g, [0.052, bh, 0.19], [bx, sy + 0.02 + bh * 0.5, 0.02], bookMats[(b + s) % bookMats.length]);
-    }
-  }
-  parent.add(g);
-}
-
-/**
- * Carved Wooden Rehal (Qur'an Stand) with Open Ivory Mushaf Pages
- */
-export function addRehalAndMushaf(parent, x, fy, z, rotY, M) {
-  const g = new THREE.Group();
-  g.position.set(x, fy, z);
-  g.rotation.y = rotY;
-  // Crossed X-shaped wooden Rehal boards
-  const b1 = box(g, [0.32, 0.36, 0.024], [0, 0.16, 0], M.carvedTeakMat);
-  b1.rotation.x = 0.68;
-  const b2 = box(g, [0.32, 0.36, 0.024], [0, 0.16, 0], M.carvedTeakMat);
-  b2.rotation.x = -0.68;
-  // Open Mushaf hardcover + cream pages
-  const pL = box(g, [0.28, 0.022, 0.18], [0, 0.26, -0.075], M.fanWhiteMat);
-  pL.rotation.x = -0.52;
-  const pR = box(g, [0.28, 0.022, 0.18], [0, 0.26, 0.075], M.fanWhiteMat);
-  pR.rotation.x = 0.52;
   parent.add(g);
 }
 
@@ -445,7 +396,7 @@ export function populateTownMosque4KDetails(ultraG, M, cfg) {
 
     // (Front 5 Saf prayer carpet rows & Imam Mihrab rug live in staticG so BOTH Low Smooth & 4K stay richly textured!)
 
-    // C) Sculpted 4K Mihrab Ornate Colonnettes, Brass Sconces, Rehal & Open Mushaf framing the wide 3-Cusped Trefoil Mihrab!
+    // C) Sculpted 4K Mihrab Ornate Colonnettes & Brass Sconces framing the wide 3-Cusped Trefoil Mihrab (zero sacred books/Rehals inside game)
     const mihZ = -10.5;
     for (const sz of [-2.18, 2.18]) {
       cylinder(ultraG, 0.095, 0.11, 3.15, [HALL_X0 + 0.88, fy + 1.60, mihZ + sz], M.whitePlasterMat, 12);
@@ -457,7 +408,6 @@ export function populateTownMosque4KDetails(ultraG, M, cfg) {
       bulb.position.set(HALL_X0 + 0.44, fy + 2.48, mihZ + sz * 1.15);
       ultraG.add(bulb);
     }
-    addRehalAndMushaf(ultraG, HALL_X0 + 0.78, fy, mihZ - 0.85, Math.PI * 0.5, M);
 
     // Framed Royal Glazed Zellige Mosaic Medallion Panels flanking Mihrab on West Qibla wall
     for (const rz of [-17.8, -3.2]) {
@@ -500,12 +450,7 @@ export function populateTownMosque4KDetails(ultraG, M, cfg) {
       addWindowAirCooler(ultraG, -11.4, fy, HALL_Z0 + 0.56, 0, M, aoMat);
     }
 
-    // D) 4 Stocked Carved-Teak Qur'an Bookshelves + 4 Split AC Wall Units + Column Floor Contact AO Decals!
-    addQuranBookshelf(ultraG, -7.0, fy, HALL_Z1 - 0.40, Math.PI, M, aoMat);
-    addQuranBookshelf(ultraG, -2.6, fy, HALL_Z1 - 0.40, Math.PI, M, aoMat);
-    addQuranBookshelf(ultraG, -7.0, fy, HALL_Z0 + 0.40, 0, M, aoMat);
-    addQuranBookshelf(ultraG, -2.6, fy, HALL_Z0 + 0.40, 0, M, aoMat);
-
+    // D) 4 Split AC Wall Units + Column Floor Contact AO Decals (no sacred bookshelves inside game prayer hall!)
     addSplitACIndoor(ultraG, -9.2, fy + 3.38, HALL_Z1 - 0.28, Math.PI, M);
     addSplitACIndoor(ultraG, -4.8, fy + 3.38, HALL_Z1 - 0.28, Math.PI, M);
     addSplitACIndoor(ultraG, -9.2, fy + 3.38, HALL_Z0 + 0.28, 0, M);

@@ -1057,34 +1057,19 @@ export function buildKhulnaModelMosque3D(outerStaticG, outerDynamicG, bank) {
     cylinder(staticG, 0.38, 0.38, 0.16, [X_VERANDA - 0.35, Y1 - 0.14, cz], mats.brassMat, 16);
   }
 
-  // A) Quran & Hifz Room (North-West: x = 160.4..174.5, z = 154.4..163.8) — Pure Mosque Study Room!
+  // A) Study & Discussion Room (North-West: x = 160.4..174.5, z = 154.4..163.8 — zero sacred books/Mushafs inside game!)
   box(staticG, [14.0, gH, 0.22], [167.4, gMidY, 163.8], mats.interiorWall);
   box(staticG, [0.22, gH, 3.1], [174.5, gMidY, 155.95], mats.interiorWall);
   box(staticG, [0.22, gH, 2.6], [174.5, gMidY, 162.5], mats.interiorWall);
   box(staticG, [0.22, 0.95, 3.7], [174.5, Y1 - 0.48, 159.35], mats.interiorWall);
   box(staticG, [13.4, 0.03, 8.8], [167.4, Y0 + 0.015, 159.1], mats.carpet, { castShadow: false });
-  addMosqueSignPlaque(dynamicG, makeRoomSignTexture('কুরআন শিক্ষা ও হিফজ কক্ষ', 'QURAN & HIFZ ROOM · MODEL MOSQUE'), [174.66, Y0 + 2.85, 159.35], Math.PI * 0.5, 2.5, 0.56, false);
+  addMosqueSignPlaque(dynamicG, makeRoomSignTexture('পাঠ ও আলোচনা কক্ষ', 'STUDY & MEETING ROOM · MODEL MOSQUE'), [174.66, Y0 + 2.85, 159.35], Math.PI * 0.5, 2.5, 0.56, false);
 
-  // Quran Bookshelves + Low Hifz Study Desks (Rehals) + Reading Tables
-  const bookColors = [bank.emeraldMat, bank.flowerRed, bank.awningBlue, mats.brassMat, bank.terracotta];
-  for (let shelfIdx = 0; shelfIdx < 3; shelfIdx++) {
-    const bx = 162.4 + shelfIdx * 3.4;
-    box(staticG, [2.6, 2.25, 0.48], [bx, Y0 + 1.125, 154.9], mats.teakWood);
-    for (let row = 0; row < 4; row++) {
-      const sy = Y0 + 0.36 + row * 0.46;
-      for (let bi = 0; bi < 8; bi++) {
-        box(staticG, [0.24, 0.32, 0.28], [bx - 1.05 + bi * 0.30, sy, 155.02], bookColors[(shelfIdx + row + bi) % bookColors.length]);
-      }
-    }
-  }
+  // Clean wooden study tables & chairs (no sacred books or bookshelves inside mosque game area)
   for (const tx of [164.6, 170.2]) {
     box(staticG, [2.8, 0.06, 1.15], [tx, Y0 + 0.76, 159.4], mats.lightWood);
     for (const [lx, lz] of [[-1.25, -0.48], [1.25, -0.48], [-1.25, 0.48], [1.25, 0.48]]) {
       box(staticG, [0.07, 0.74, 0.07], [tx + lx, Y0 + 0.37, 159.4 + lz], mats.teakWood);
-    }
-    // Open Quran books on study tables
-    for (const qx of [-0.7, 0.7]) {
-      box(staticG, [0.42, 0.05, 0.32], [tx + qx, Y0 + 0.81, 159.4], bank.chalkLine);
     }
     for (const cxOff of [-0.72, 0.72]) {
       for (const czSign of [-1, 1]) {
@@ -1344,19 +1329,7 @@ export function buildKhulnaModelMosque3D(outerStaticG, outerDynamicG, bank) {
   addMosqueSoundBox(staticG, dynamicG, mats, MX, spkY, Z_NORTH + 0.60, 0);                           // 5. Mid North Upper Side Wall
   addMosqueSoundBox(staticG, dynamicG, mats, MX, spkY, Z_SOUTH - 0.60, Math.PI);                     // 6. Mid South Upper Side Wall
 
-  // Wooden Quran Rehal Stands + Wall-Mounted Quran Shelves + Wall Clocks + Bengali Prayer Time Board
-  for (const rz of [157.4, 159.4, 161.0, 170.2, 172.0, 173.8]) {
-    box(staticG, [0.42, 0.28, 0.52], [X_WEST + 2.35, Y1 + 0.16, rz], mats.teakWood);
-    box(staticG, [0.34, 0.045, 0.42], [X_WEST + 2.35, Y1 + 0.33, rz], bank.chalkLine);
-  }
-  // Wall-mounted wooden Quran racks along Qibla side bays
-  for (const qz of [156.2, 171.6]) {
-    box(staticG, [0.34, 0.92, 1.65], [X_WEST + 0.56, Y1 + 1.05, qz], mats.teakWood);
-    for (let bi = 0; bi < 6; bi++) {
-      box(staticG, [0.24, 0.30, 0.18], [X_WEST + 0.64, Y1 + 1.24, qz - 0.55 + bi * 0.22], bookColors[bi % bookColors.length]);
-    }
-  }
-  // Digital Bengali Prayer Time Board + Classic Mosque Wall Clocks
+  // Digital Bengali Prayer Time Board + Classic Mosque Wall Clocks (zero sacred books or Rehals inside game!)
   addMosqueSignPlaque(dynamicG, makePrayerTimeBoardTexture(), [X_WEST + 0.46, Y1 + 2.30, 158.6], Math.PI * 0.5, 1.48, 1.85, true, bank.emissiveList);
   const clockTex = makeClockFaceTexture();
   for (const cz of [155.8, 174.4]) {
@@ -1855,7 +1828,7 @@ export function getModelMosqueZoneName(x, z, footY = 0) {
     return 'KHULNA DISTRICT MODEL MOSQUE · 2ND FLOOR MAIN PRAYER HALL';
   }
   if (lx >= 160.0 && lx <= 174.5 && lz >= 154.0 && lz <= 163.8) {
-    return 'KHULNA DISTRICT MODEL MOSQUE · QURAN & HIFZ ROOM';
+    return 'KHULNA DISTRICT MODEL MOSQUE · STUDY & MEETING ROOM';
   }
   if (lx >= 169.4 && lx <= 176.2 && lz >= 167.8 && lz <= 178.0) {
     return 'KHULNA DISTRICT MODEL MOSQUE · OZU KHANA';
@@ -1940,8 +1913,8 @@ export function findNearestModelMosqueSeat(pos) {
   for (const tx of [164.6, 170.2]) {
     for (const cxOff of [-0.72, 0.72]) {
       seats.push(
-        { seatX: tx + cxOff, seatZ: 158.56, seatY: 0.46, yaw: 0, fy: Y0, label: 'Quran Study Chair' },
-        { seatX: tx + cxOff, seatZ: 160.24, seatY: 0.46, yaw: Math.PI, fy: Y0, label: 'Quran Study Chair' },
+        { seatX: tx + cxOff, seatZ: 158.56, seatY: 0.46, yaw: 0, fy: Y0, label: 'Study Room Chair' },
+        { seatX: tx + cxOff, seatZ: 160.24, seatY: 0.46, yaw: Math.PI, fy: Y0, label: 'Study Room Chair' },
       );
     }
   }

@@ -745,11 +745,11 @@ function makeMosqueCalligraphyTex() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fef08a';
-  ctx.font = '800 54px "Amiri", "Segoe UI", serif';
-  ctx.fillText('لَا إِلٰهَ إِلَّا اللهُ مُحَمَّدٌ رَسُولُ اللهِ', W * 0.5, 96, W - 180);
+  ctx.font = '800 44px "Noto Sans Bengali", "Segoe UI", sans-serif';
+  ctx.fillText('পুলিশ লাইনস্ জামে মসজিদ · খুলনা জেলা', W * 0.5, 102, W - 180);
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 36px "Noto Sans Bengali", "Segoe UI", sans-serif';
-  ctx.fillText('পুলিশ লাইনস্ জামে মসজিদ · খুলনা জেলা', W * 0.5, 182, W - 180);
+  ctx.font = '700 28px "Manrope", "Segoe UI", sans-serif';
+  ctx.fillText('KHULNA DISTRICT POLICE LINES JAME MOSJID', W * 0.5, 174, W - 180);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 12;
@@ -2284,8 +2284,6 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
         cylinder(mosqInt, 0.022, 0.024, 0.64, [x0 + 0.58, flY + 1.40, rz], teakMimbarMat, 6);
       }
       cylinder(mosqInt, 0.015, 0.02, 1.35, [x0 + 1.25, flY + 0.68, cz + 0.45], chromeMat, 6);
-      // Warm Golden-Teak Quran Rehal bookstands
-      for (const rz of [cz + 2.4, cz + 3.8]) box(mosqInt, [0.42, 0.36, 0.48], [x0 + 1.15, flY + 0.20, rz], teakMimbarMat);
       // Glowing Bengali Digital Jamaat Prayer Time LED Board mounted right beside Mihrab!
       const jb = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.45), jamaatBoardMat);
       jb.position.set(x0 + 0.42, flY + 2.05, cz + 3.2);
@@ -2306,10 +2304,9 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
         { x: 257.0, y: flY + 0.18, z: cz, yaw: -Math.PI * 0.5, label: flY < 2 ? 'Mosque GF Prayer Mat (জায়নামাজ)' : 'Mosque 2F Prayer Mat (জায়নামাজ)' },
       );
     }
-    // Open 3-Tier Warm Golden-Teak Shoe Rack along GF East Veranda + Carved Quran Bookshelf + 2F Central Dome Oculus!
+    // Open 3-Tier Warm Golden-Teak Shoe Rack along GF East Veranda + 2F Central Dome Oculus (no sacred bookshelves inside game!)
     for (const sy of [0.16, 0.48, 0.80]) box(mosqInt, [0.42, 0.045, 2.75], [xInnerE + 0.34, gfY + sy, z0 + 2.2], teakMimbarMat);
     for (const sz of [z0 + 0.86, z0 + 2.2, z0 + 3.54]) box(mosqInt, [0.44, 0.92, 0.06], [xInnerE + 0.34, gfY + 0.46, sz], teakMimbarMat);
-    box(mosqInt, [0.46, 1.85, 1.35], [x0 + 0.62, gfY + 0.94, z0 + 2.4], teakMimbarMat);
     const oculusRing = new THREE.Mesh(new THREE.TorusGeometry(2.65, 0.10, 8, 24), brassGoldMat);
     oculusRing.rotation.x = Math.PI * 0.5;
     oculusRing.position.set(cx, roofY - 0.14, cz);

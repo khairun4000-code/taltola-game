@@ -2949,7 +2949,7 @@ export function buildKhulnaTownMosque(parent, sharedMats = null, renderer = null
         return { handled: true, message: interiorLightsOn ? '💡 মসজিদের লাইট জ্বালানো হয়েছে।' : '💡 মসজিদের লাইট নিভানো হয়েছে।' };
       }
       if (util.type === 'water') {
-        return { handled: true, message: '🥤 ওয়ান-টাইম গ্লাসে ঠাণ্ডা বিশুদ্ধ পানি পান করেছেন — আলহামদুলিল্লাহ!' };
+        return { handled: true, message: '🥤 ওয়ান-টাইম গ্লাসে ঠাণ্ডা বিশুদ্ধ পানি পান করেছেন!' };
       }
     }
     const dr = doorSystem.interact(pos);

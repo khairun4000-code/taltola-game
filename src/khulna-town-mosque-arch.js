@@ -10,7 +10,7 @@ import { box, cylinder, rodBetween } from './scene-utils.js';
  *  1. Authentic Wide 3-Cusped (Trefoil) Recessed Emerald-Marble & Carved-Teak Mihrab Alcove
  *  2. Preserved 1842 Original 3-Story Single-Dome Historic Heritage Wing on West/SW Side
  *  3. Authentic Circular (`গোলাকার`) Radial-Spoke Wudu Khana (shifted East & North clear of promenade):
- *     - Full-height central circular water-tank pillar with KCC Marble Plaque & `ওযুর নিয়ত` plaque
+ *     - Full-height central circular water-tank pillar with KCC Marble Plaque
  *     - 6 radiating ceramic-tiled tap walls forming 6 walk-in V-shaped ablution bays (36 taps & 36 stools)
  *     - Clean two-tone marble risers + Terrazzo mosaic treads + brass anti-slip nosing
  *  4. Real Outdoor 2F Switchback Staircase beside NE Washroom Corridor (smooth sloped stringer walls,
@@ -36,48 +36,24 @@ function makeWuduKccPlaqueTex() {
   ctx.lineWidth = 3;
   ctx.strokeRect(22, 22, 468, 340);
   ctx.textAlign = 'center';
+  ctx.fillStyle = '#9a7a38';
+  ctx.fillRect(156, 56, 200, 3);
   ctx.fillStyle = '#1b5e3d';
-  ctx.font = '700 22px "Traditional Arabic", serif';
-  ctx.fillText('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', 256, 62);
+  ctx.font = '700 18px "Manrope", sans-serif';
+  ctx.fillText('খুলনা সিটি কর্পোরেশন · স্থাপনা স্মারক', 256, 84);
   ctx.fillStyle = '#292524';
   ctx.font = '700 20px "Manrope", sans-serif';
-  ctx.fillText('খুলনা সিটি কর্পোরেশনের অর্থায়নে নির্মিত', 256, 106);
+  ctx.fillText('খুলনা সিটি কর্পোরেশনের অর্থায়নে নির্মিত', 256, 120);
   ctx.fillStyle = '#0f5132';
   ctx.font = '900 30px "Manrope", sans-serif';
-  ctx.fillText('টাউন জামে মসজিদের অজুখানা', 256, 152);
+  ctx.fillText('টাউন জামে মসজিদের অজুখানা', 256, 166);
   ctx.fillStyle = '#44403c';
   ctx.font = '700 18px "Manrope", sans-serif';
-  ctx.fillText('শুভ উদ্বোধন · মেয়র, খুলনা সিটি কর্পোরেশন', 256, 204);
-  ctx.fillText('উদ্বোধন: ৩রা অক্টোবর, ২০০২ / ১৮ই আশ্বিন, ১৪০৯ বঙ্গাব্দ', 256, 246);
+  ctx.fillText('শুভ উদ্বোধন · মেয়র, খুলনা সিটি কর্পোরেশন', 256, 214);
+  ctx.fillText('উদ্বোধন: ৩রা অক্টোবর, ২০০২ / ১৮ই আশ্বিন, ১৪০৯ বঙ্গাব্দ', 256, 254);
   ctx.fillStyle = '#78716c';
   ctx.font = '600 16px "Manrope", sans-serif';
-  ctx.fillText('ঐতিহাসিক টাউন জামে মসজিদ · স্থাপিত ১৮৪২ · খুলনা', 256, 310);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeWuduNiyatPlaqueTex() {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#0d4a31';
-  ctx.fillRect(0, 0, 512, 256);
-  ctx.strokeStyle = '#d9b55c';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(8, 8, 496, 240);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#f8e096';
-  ctx.font = '900 32px "Manrope", sans-serif';
-  ctx.fillText('ওযুর নিয়ত', 256, 68);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '700 21px "Manrope", sans-serif';
-  ctx.fillText('"নাওয়াইতু আন আতাওয়াদ্দাআ লিল্লাহি তায়ালা', 256, 128);
-  ctx.fillText('লি-রাফইল হাদাসি ওয়াস্তিবাহাতিস সালাহ"', 256, 166);
-  ctx.fillStyle = '#bbf7d0';
-  ctx.font = '600 18px "Manrope", sans-serif';
-  ctx.fillText('অযথা পানির অপচয় করবেন না', 256, 214);
+  ctx.fillText('ঐতিহাসিক টাউন জামে মসজিদ · স্থাপিত ১৮৪২ · খুলনা', 256, 314);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -654,25 +630,25 @@ export function resolveCircleSegmentLocal(pt, r, x0, z0, x1, z1, halfThick = 0.1
   return false;
 }
 
-let _sharedMihrabCalligMat = null;
-function getMihrabCenterCalligraphyMat() {
-  if (_sharedMihrabCalligMat) return _sharedMihrabCalligMat;
+let _sharedMihrabRosetteMat = null;
+function getMihrabCenterRosetteMat() {
+  if (_sharedMihrabRosetteMat) return _sharedMihrabRosetteMat;
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d');
   const cx = 128;
   const cy = 128;
-  // Deep carved emerald-teak glowing medallion field
-  const bg = ctx.createRadialGradient(cx, cy - 12, 14, cx, cy, 124);
-  bg.addColorStop(0.0, '#145a41');
+  // Purely geometric antique-gold & emerald architectural rosette medallion (zero text or sacred names!)
+  const bg = ctx.createRadialGradient(cx, cy - 10, 12, cx, cy, 124);
+  bg.addColorStop(0.0, '#166146');
   bg.addColorStop(0.62, '#0c3b2a');
   bg.addColorStop(1.0, '#072419');
   ctx.fillStyle = bg;
   ctx.beginPath();
   ctx.arc(cx, cy, 124, 0, Math.PI * 2);
   ctx.fill();
-  // Scalloped antique-gold 16-lobe Islamic starburst border
+  // Scalloped antique-gold 16-lobe geometric starburst outer border
   ctx.strokeStyle = '#e6c268';
   ctx.lineWidth = 4;
   ctx.beginPath();
@@ -689,42 +665,50 @@ function getMihrabCenterCalligraphyMat() {
   ctx.strokeStyle = '#cfa345';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(cx, cy, 95, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 94, 0, Math.PI * 2);
   ctx.stroke();
-  // Delicate inner gold dot rosette ring
-  ctx.fillStyle = '#f2d482';
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.arc(cx + Math.cos(a) * 86, cy + Math.sin(a) * 86, 2.6, 0, Math.PI * 2);
-    ctx.fill();
+  // Interlaced 12-point symmetrical geometric star filigree
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (let k = 0; k < 3; k++) {
+    ctx.save();
+    ctx.rotate((k * Math.PI) / 6);
+    ctx.strokeStyle = '#f2d482';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(-52, -52, 104, 104);
+    ctx.restore();
   }
-  // Crisp warm antique-gold Arabic calligraphy ("الله")
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.font = 'bold 88px "Times New Roman", "Georgia", serif';
-  ctx.fillText('الله', cx + 2, cy - 2);
-  const tg = ctx.createLinearGradient(0, 72, 0, 168);
-  tg.addColorStop(0, '#fff2bd');
-  tg.addColorStop(0.5, '#e6bd5c');
-  tg.addColorStop(1, '#c4932e');
-  ctx.fillStyle = tg;
-  ctx.fillText('الله', cx, cy - 5);
-  ctx.font = 'bold 20px "Times New Roman", serif';
-  ctx.fillStyle = '#f3d98b';
-  ctx.fillText('جل جلاله', cx, cy + 56);
+  // Inner 8-petal floral geometric boss
+  for (let p = 0; p < 8; p++) {
+    const a = (p / 8) * Math.PI * 2;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.fillStyle = '#e5be5e';
+    ctx.beginPath();
+    ctx.ellipse(26, 0, 14, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, 15, 0, Math.PI * 2);
+  ctx.fillStyle = '#f7df96';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, 0, 7, 0, Math.PI * 2);
+  ctx.fillStyle = '#0e4a34';
+  ctx.fill();
+  ctx.restore();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  _sharedMihrabCalligMat = new THREE.MeshStandardMaterial({
+  _sharedMihrabRosetteMat = new THREE.MeshStandardMaterial({
     map: tex,
     emissive: 0xffe094,
     emissiveMap: tex,
-    emissiveIntensity: 0.24,
+    emissiveIntensity: 0.22,
     roughness: 0.30,
     metalness: 0.14,
   });
-  return _sharedMihrabCalligMat;
+  return _sharedMihrabRosetteMat;
 }
 
 let _sharedWuduDampMat = null;
@@ -820,11 +804,11 @@ export function buildTrefoilMihrabAlcove(parent, xFront, fy, mihZ, M) {
   innerDisc.rotation.x = Math.PI * 0.5;
   innerDisc.position.set(0, 2.15, -recessD + 0.09);
   g.add(innerDisc);
-  // Crisp gilded Arabic "الله" circular calligraphy medallion inside central Mihrab boss (visible on BOTH Low & Ultra 4K!)
-  const calligFace = new THREE.Mesh(new THREE.CircleGeometry(0.58, 24), getMihrabCenterCalligraphyMat());
-  calligFace.position.set(0, 2.15, -recessD + 0.132);
-  g.add(calligFace);
-  // Crown calligraphy frieze ribbon, twin antique-gold bead rails & stepped marble cornice header capping Mihrab portal
+  // Purely geometric gilded star-rosette medallion inside central Mihrab boss (zero sacred text!)
+  const rosetteFace = new THREE.Mesh(new THREE.CircleGeometry(0.58, 24), getMihrabCenterRosetteMat());
+  rosetteFace.position.set(0, 2.15, -recessD + 0.132);
+  g.add(rosetteFace);
+  // Crown geometric mosaic frieze ribbon, twin antique-gold bead rails & stepped marble cornice header capping Mihrab portal
   box(g, [totalW + 0.08, 0.24, 0.28], [0, totalH - 0.12, 0.02], M.mosaicFriezeMat || M.emeraldTileMat);
   box(g, [totalW + 0.14, 0.044, 0.32], [0, totalH - 0.25, 0.03], M.goldAccentMat);
   box(g, [totalW + 0.14, 0.044, 0.32], [0, totalH + 0.015, 0.03], M.goldAccentMat);
@@ -913,7 +897,6 @@ export function buildCircularRadialWuduKhana(staticG, dynamicG, spinFans, fanKit
   const stepStartX = wx - wR - 1.15;
 
   const kccPlaqueMat = new THREE.MeshStandardMaterial({ map: makeWuduKccPlaqueTex(), roughness: 0.34 });
-  const niyatPlaqueMat = new THREE.MeshStandardMaterial({ map: makeWuduNiyatPlaqueTex(), roughness: 0.36 });
 
   // 1) Raised Smooth Circular (`24-seg`) Terrazzo Mosaic Deck framed w/ glazed emerald dado skirt, brass belt & crisp marble drip coping!
   cylinder(staticG, wR, wR + 0.10, WUDU_Y - 0.05, [wx, (WUDU_Y + 0.05) * 0.5, wz], M.pillarMarbleMat, 24);
@@ -997,7 +980,7 @@ export function buildCircularRadialWuduKhana(staticG, dynamicG, spinFans, fanKit
     }
   }
 
-  // 3) Full-Height Central Circular Water Tank Pillar + KCC Marble & `ওযুর নিয়ত` Plaques
+  // 3) Full-Height Central Circular Water Tank Pillar + KCC Civic Marble Inauguration Plaque (zero religious dua plaques!)
   cylinder(staticG, tankR, tankR + 0.02, 1.06, [wx, WUDU_Y + 0.53, wz], M.dadoTileMat, 24);
   cylinder(staticG, tankR + 0.04, tankR + 0.04, 0.045, [wx, WUDU_Y + 1.07, wz], M.goldAccentMat, 24);
   cylinder(staticG, tankR - 0.03, tankR - 0.01, 1.74, [wx, WUDU_Y + 1.94, wz], M.interiorPlasterMat, 24);
@@ -1005,14 +988,11 @@ export function buildCircularRadialWuduKhana(staticG, dynamicG, spinFans, fanKit
 
   const plaqueAng = Math.PI * 0.90;
   const pg = new THREE.Group();
-  pg.position.set(wx + Math.cos(plaqueAng) * (tankR + 0.01), WUDU_Y + 1.72, wz + Math.sin(plaqueAng) * (tankR + 0.01));
+  pg.position.set(wx + Math.cos(plaqueAng) * (tankR + 0.01), WUDU_Y + 1.78, wz + Math.sin(plaqueAng) * (tankR + 0.01));
   pg.rotation.y = -plaqueAng + Math.PI * 0.5;
-  const kccM = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.52), kccPlaqueMat);
-  kccM.position.set(0, 0.22, 0.02);
+  const kccM = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.54), kccPlaqueMat);
+  kccM.position.set(0, 0.0, 0.02);
   pg.add(kccM);
-  const niyatM = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.29), niyatPlaqueMat);
-  niyatM.position.set(0, -0.25, 0.02);
-  pg.add(niyatM);
   staticG.add(pg);
 
   // 4) 6 Radiating Ceramic-Tiled Tap Walls forming 6 walk-in V-shaped ablution bays (36 taps & 36 stools)

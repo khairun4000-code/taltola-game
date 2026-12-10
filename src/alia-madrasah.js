@@ -274,11 +274,11 @@ function makeChalkboardTexture() {
   ctx.fillStyle = '#fef08a';
   ctx.textAlign = 'center';
   ctx.font = 'bold 34px "Noto Sans Bengali", "Segoe UI", sans-serif';
-  ctx.fillText('বিসমিল্লাহির রাহমানির রাহিম', W * 0.5, 62);
+  ctx.fillText('খুলনা আলিয়া কামিল মাদ্রাসা', W * 0.5, 62);
 
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 30px "Noto Sans Bengali", "Segoe UI", sans-serif';
-  ctx.fillText('খুলনা আলিয়া কামিল মাদ্রাসা · আজকের পাঠ', W * 0.5, 114);
+  ctx.fillText('আজকের শ্রেণিকক্ষ পাঠ ও অনুশীলনী', W * 0.5, 114);
 
   ctx.strokeStyle = 'rgba(248,250,252,0.45)';
   ctx.lineWidth = 2;
@@ -290,7 +290,7 @@ function makeChalkboardTexture() {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#e2e8f0';
   ctx.font = '26px "Noto Sans Bengali", "Segoe UI", sans-serif';
-  ctx.fillText('১। আল-কুরআন ও তাফসীর: সূরা আল-বাকারা (আয়াত ১–৫)', 68, 194);
+  ctx.fillText('১। বাংলা ও ইংরেজি সাহিত্য: প্রবন্ধ ও ব্যাকরণ', 68, 194);
   ctx.fillText('২। আরবি ব্যাকরণ ও সাহিত্য: ইলমুস সরফ ও নাহু', 68, 244);
   ctx.fillText('৩। গণিত ও বিজ্ঞান: (a + b)² = a² + 2ab + b²', 68, 294);
   ctx.fillStyle = '#bae6fd';

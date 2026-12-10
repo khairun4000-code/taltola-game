@@ -3100,14 +3100,6 @@ export function createHotelPrayerRoomKit(mats) {
     cylinder(g, 0.04, 0.15, 0.10, [-0.45, 2.45, lz], mats.goldTrim, 8);
   }
 
-  // Carved Mahogany Quran & Rehal (`কুরআন শরীফ ও রেহাল`) Bookshelf flush against Rear Wall facing +Z!
-  box(g, [1.85, 1.72, 0.36], [0.45, 0.86, -2.95], mats.mahogany);
-  for (const sy of [0.48, 0.92, 1.36]) {
-    box(g, [1.75, 0.03, 0.34], [0.45, sy, -2.92], mats.goldTrim);
-    for (let bx = -0.32; bx <= 1.22; bx += 0.14) {
-      box(g, [0.09, 0.25, 0.22], [bx, sy + 0.14, -2.86], Math.round(bx * 10) % 2 === 0 ? ft.emeraldFeltMat : ft.burgundyRunnerMat);
-    }
-  }
   const ladiesDiv = createCarvedJaliDividerScreen(mats, 2.4, 2.05);
   ladiesDiv.position.set(2.15, 0, 1.15);
   g.add(ladiesDiv);

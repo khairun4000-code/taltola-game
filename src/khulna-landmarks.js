@@ -434,8 +434,8 @@ function addAliaClassroomFurniture(staticG, dynamicG, lm, cx, cz, fy, roomName) 
   addSignBoard(
     dynamicG,
     {
-      title: 'বিসমিল্লাহির রাহমানির রাহিম · আল-কুরআন ও হাদিস',
-      subtitle: 'খুলনা আলিয়া কামিল মাদ্রাসা · আজকের পাঠ ও তারিখ',
+      title: 'খুলনা আলিয়া কামিল মাদ্রাসা · শ্রেণিকক্ষ পাঠ',
+      subtitle: 'আজকের পাঠ ও নিয়মিত উপস্থিতি',
       bg: '#134e3a',
       fg: '#f8fafc',
       accent: '#fde68a',

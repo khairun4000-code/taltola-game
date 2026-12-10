@@ -793,7 +793,7 @@ function makeSignTex({
 }
 
 /** Rich Classroom Chalkboard Texture with Authentic Madrasah Curriculum Notes */
-function makeChalkboardTex(titleText, subText, lessonLine = 'বিসমিল্লাহির রাহমানির রাহিম · আল-কুরআন ও হাদিস শরিফ') {
+function makeChalkboardTex(titleText, subText, lessonLine = 'বাংলা, ইংরেজি ও সাধারণ বিজ্ঞান · আজকের পাঠ') {
   const c = document.createElement('canvas');
   c.width = 640;
   c.height = 320;
@@ -1372,8 +1372,8 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
   }
   // East street wall (`lx = +2.76 .. +23.2`) with BOTH exact faded teal Bengali Hadith quotes (`step_8_shot_2.png`)!
   addOchreWallRun(2.76, 0.0, 23.2, 0.0, 2.04, true, [
-    { offsetX: -4.4, w: 7.4, l1: 'যে ব্যক্তি জ্ঞান অর্জনের পথে চলতে থাকে,', l2: 'আল্লাহ তাআলা তার জন্য বেহেস্তের পথ সুগম করে দেন।' },
-    { offsetX: 5.2, w: 7.4, l1: 'সৎ কাজ ও আল্লাহর ভীতির ব্যাপারে', l2: 'একে অপরকে সাহায্য কর। — আল-কুরআন' },
+    { offsetX: -4.4, w: 7.4, l1: 'শিক্ষাই জাতির মেরুদণ্ড,', l2: 'শৃঙ্খলা ও অধ্যবসায় সাফল্যের মূল চাবিকাঠি।' },
+    { offsetX: 5.2, w: 7.4, l1: 'সৎ চরিত্র ও নৈতিক শিক্ষাই', l2: 'আদর্শ মানুষ গঠনের প্রথম সোপান।' },
   ]);
   // East & West rear campus boundary walls
   addOchreWallRun(23.2, 0.0, 23.2, -45.2, 2.28, true);

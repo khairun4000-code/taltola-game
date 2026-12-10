@@ -14,21 +14,21 @@ import { box, cylinder, rodBetween } from './scene-utils.js';
  *     Cupola & Crescent Finial + 8 Hanging Brass Eave Lanterns)
  *  4. Full Wall-to-Wall 10-Row Woven Emerald-Gold Saf Prayer Carpets w/ Brass Divider Strips,
  *     Coffered Gypsum Ceiling w/ Hidden Warm LED Cove Strips & Gilded Rosette Medallions,
- *     Grand 3-Tier Crystal & Brass Centerpiece Chandelier, Calligraphic `الله` / `محمد` Medallions,
+ *     Grand 3-Tier Crystal & Brass Centerpiece Chandelier, Ornamental Geometric Star Medallions,
  *     Jewel Stained-Glass Pointed-Arch Fanlights & Tied-Back Emerald Velvet Window Drapery
  *  5. Royal Inlaid Marble Courtyard Promenade, Flowering Rose/Marigold/Bougainvillea Planter Beds,
  *     Royal Ghosh Pukur Twin-Chhatri Heritage Ghat w/ Blooming Pink & White Shapla/Lotus Water Lilies,
  *     Volumetric Golden Window Sunbeams (Day/Sunset) & Flock of 18 Animated White Mosque Pigeons!
  */
 
-function makeCalligraphyMedallionTex(arabicText, subLabel) {
+function makeOrnamentalRosetteMedallionTex(starPoints = 12) {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 512, 512);
 
-  // Rich radial emerald-jade medallion background
+  // Rich radial emerald-jade architectural medallion background (pure geometric art — zero sacred names or letters!)
   const g = ctx.createRadialGradient(256, 256, 30, 256, 256, 244);
   g.addColorStop(0.0, '#146c47');
   g.addColorStop(0.68, '#0b442c');
@@ -38,7 +38,7 @@ function makeCalligraphyMedallionTex(arabicText, subLabel) {
   ctx.arc(256, 256, 246, 0, Math.PI * 2);
   ctx.fill();
 
-  // Outer antique-gold concentric rings & 16-point geometric star border
+  // Outer antique-gold concentric rings & geometric dot border
   ctx.strokeStyle = '#eac66b';
   ctx.lineWidth = 14;
   ctx.beginPath();
@@ -60,22 +60,50 @@ function makeCalligraphyMedallionTex(arabicText, subLabel) {
     ctx.arc(Math.cos(a) * 225, Math.sin(a) * 225, 5.5, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.restore();
-
-  // Luminous golden Arabic sacred calligraphy
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(255, 215, 110, 0.55)';
-  ctx.shadowBlur = 16;
-  ctx.fillStyle = '#fbe298';
-  ctx.font = '900 168px "Traditional Arabic", "Amiri", "Times New Roman", serif';
-  ctx.fillText(arabicText, 256, 246);
-  ctx.shadowBlur = 0;
-  if (subLabel) {
-    ctx.fillStyle = '#e7c46a';
-    ctx.font = '700 22px "Manrope", sans-serif';
-    ctx.fillText(subLabel, 256, 392);
+  // Symmetrical geometric star polygon + petal rosette centerpiece
+  ctx.strokeStyle = '#f6dc8e';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  const steps = starPoints * 2;
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2 - Math.PI * 0.5;
+    const r = i % 2 === 0 ? 182 : 114;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
   }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(230, 190, 92, 0.14)';
+  ctx.fill();
+  ctx.stroke();
+
+  for (let k = 0; k < 3; k++) {
+    ctx.save();
+    ctx.rotate((k * Math.PI) / 6);
+    ctx.strokeStyle = '#dfba5c';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(-86, -86, 172, 172);
+    ctx.restore();
+  }
+  for (let p = 0; p < 8; p++) {
+    ctx.save();
+    ctx.rotate((p / 8) * Math.PI * 2);
+    ctx.fillStyle = '#ebd07e';
+    ctx.beginPath();
+    ctx.ellipse(54, 0, 28, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, 32, 0, Math.PI * 2);
+  ctx.fillStyle = '#fbe39a';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, 0, 16, 0, Math.PI * 2);
+  ctx.fillStyle = '#0e4c34';
+  ctx.fill();
+  ctx.restore();
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -102,18 +130,25 @@ function makeRoyalGateBannerTex() {
   ctx.lineWidth = 4;
   ctx.strokeRect(24, 24, 976, 208);
 
-  ctx.textAlign = 'center';
+  // Pure ornamental antique-gold geometric divider & diamond accent at top (zero sacred text!)
+  ctx.fillStyle = '#e8c364';
+  ctx.fillRect(280, 56, 206, 3);
+  ctx.fillRect(538, 56, 206, 3);
+  ctx.save();
+  ctx.translate(512, 57);
+  ctx.rotate(Math.PI * 0.25);
   ctx.fillStyle = '#fae199';
-  ctx.font = '700 42px "Traditional Arabic", "Times New Roman", serif';
-  ctx.fillText('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', 512, 68);
+  ctx.fillRect(-9, -9, 18, 18);
+  ctx.restore();
 
+  ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 50px "Manrope", sans-serif';
-  ctx.fillText('ঐতিহাসিক টাউন জামে মসজিদ · খুলনা', 512, 138);
+  ctx.font = '900 52px "Manrope", sans-serif';
+  ctx.fillText('ঐতিহাসিক টাউন জামে মসজিদ · খুলনা', 512, 134);
 
   ctx.fillStyle = '#ebd07e';
   ctx.font = '800 25px "Manrope", sans-serif';
-  ctx.fillText('HISTORIC TOWN JAAM-E-MOSQUE · K.D. GHOSH ROAD, KHULNA', 512, 196);
+  ctx.fillText('HISTORIC TOWN JAAM-E-MOSQUE · K.D. GHOSH ROAD, KHULNA', 512, 194);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -594,16 +629,16 @@ export function populateTownMosqueRoyalMasterpiece(ultraG, dynamicG, M, cfg) {
   const hallCX = (HALL_X0 + HALL_X1) * 0.5; // -7.0
   const hallCZ = (HALL_Z0 + HALL_Z1) * 0.5; // -10.5
 
-  const allahMedallionMat = new THREE.MeshStandardMaterial({
-    map: makeCalligraphyMedallionTex('الله', 'ALLAH · جل جلاله'),
+  const rosetteMedallionMatA = new THREE.MeshStandardMaterial({
+    map: makeOrnamentalRosetteMedallionTex(12),
     emissive: 0xffe49c,
     emissiveIntensity: 0.18,
     roughness: 0.28,
     metalness: 0.25,
     transparent: true,
   });
-  const muhammadMedallionMat = new THREE.MeshStandardMaterial({
-    map: makeCalligraphyMedallionTex('محمد', 'MUHAMMAD · ﷺ'),
+  const rosetteMedallionMatB = new THREE.MeshStandardMaterial({
+    map: makeOrnamentalRosetteMedallionTex(16),
     emissive: 0xffe49c,
     emissiveIntensity: 0.18,
     roughness: 0.28,
@@ -828,7 +863,7 @@ export function populateTownMosqueRoyalMasterpiece(ultraG, dynamicG, M, cfg) {
     // C) Grand 3-Tier Crystal & Brass Centerpiece Chandelier in the Central Nave (linked to interior light switch!)
     addGrandCrystalChandelier(ultraG, hallCX, ceilY - 0.02, -10.5, inRM);
 
-    // D) Monumental Royal Mihrab Glazed Mosaic Crown above 3-Cusped Trefoil Portal + `الله` & `محمد` Medallions!
+    // D) Monumental Royal Mihrab Glazed Mosaic Crown above 3-Cusped Trefoil Portal + Symmetrical Ornamental Star Medallions!
     const mihZ = -10.5;
     box(ultraG, [0.16, 0.44, 4.72], [HALL_X0 + 0.78, fy + 4.10, mihZ], M.goldAccentMat);
     const mihCrown = new THREE.Mesh(new THREE.PlaneGeometry(4.56, 0.34), M.mosaicFriezeMat);
@@ -836,10 +871,10 @@ export function populateTownMosqueRoyalMasterpiece(ultraG, dynamicG, M, cfg) {
     mihCrown.rotation.y = Math.PI * 0.5;
     ultraG.add(mihCrown);
 
-    // Twin Circular Royal Calligraphic Medallions (`محمد` at z=-15.55, `الله` at z=-5.15 — clean symmetry beside wider Trefoil Mihrab!)
+    // Twin Circular Ornamental Geometric Star Medallions (purely decorative geometry — zero sacred names!)
     const medSpecs = [
-      [-5.15, allahMedallionMat],
-      [-15.55, muhammadMedallionMat],
+      [-5.15, rosetteMedallionMatA],
+      [-15.55, rosetteMedallionMatB],
     ];
     for (const [mz, mMat] of medSpecs) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.038, 8, 24), M.goldAccentMat);
@@ -1246,8 +1281,8 @@ export function populateTownMosqueRoyalMasterpiece(ultraG, dynamicG, M, cfg) {
 
   return {
     crystalMat,
-    allahMedallionMat,
-    muhammadMedallionMat,
+    rosetteMedallionMatA,
+    rosetteMedallionMatB,
     royalGateBannerMat,
     sunbeamGroup,
     pigeonGroup,
@@ -1257,8 +1292,8 @@ export function populateTownMosqueRoyalMasterpiece(ultraG, dynamicG, M, cfg) {
       sunbeamGroup.visible = showAtmos && nf < 0.72;
       sunbeamMat.opacity = THREE.MathUtils.clamp((1.0 - nf * 1.35) * 0.85, 0, 0.85);
       const em = THREE.MathUtils.lerp(0.18, 0.92, nf);
-      allahMedallionMat.emissiveIntensity = em;
-      muhammadMedallionMat.emissiveIntensity = em;
+      rosetteMedallionMatA.emissiveIntensity = em;
+      rosetteMedallionMatB.emissiveIntensity = em;
       royalGateBannerMat.emissiveIntensity = THREE.MathUtils.lerp(0.22, 0.95, nf);
     },
     updateRoyal(time, tier, nf) {

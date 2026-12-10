@@ -11205,8 +11205,8 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
           box(mqS, [0.98, 2.42, 0.07], [-1.32, mqY + 1.21, 2.28], mqMahoganyMat);
           box(mqS, [0.98, 2.42, 0.07], [1.32, mqY + 1.21, 2.28], mqMahoganyMat);
           addSignBox(mqD, bank, {
-            title: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-            subtitle: 'মসজিদে প্রবেশের দোয়া · নীরবতা বজায় রাখুন',
+            title: 'নীরবতা ও পরিচ্ছন্নতা বজায় রাখুন',
+            subtitle: 'জুতা নির্ধারিত র‍্যাকে রাখুন · মোবাইল সাইলেন্ট রাখুন',
             bg: '#f4f6f8', fg: '#064e3b', accent: '#d97706', width: 420, height: 96, align: 'center',
             dayEmissive: 0.02, nightEmissive: 0.24,
           }, [0, mqY + 2.82, 3.00], 0, 2.35, 0.42);
