@@ -144,6 +144,8 @@ const gpuRendererInfo = (() => {
 })();
 const isEarlySoftwareGpu = gpuRendererInfo.isSoftware;
 const isDedicatedHardwareGpu = gpuRendererInfo.isDedicated;
+const isAppleSiliconGpu = !isEarlySoftwareGpu && /Apple\s*M[1-9]|Apple GPU/i.test(gpuRendererInfo.name);
+const isDiscreteDesktopGpu = isDedicatedHardwareGpu && !isAppleSiliconGpu;
 let webglContextLost = false;
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
@@ -205,8 +207,8 @@ function updateFxaaResolution() {
 
 function setupPostProcessing() {
   const initDpr = window.devicePixelRatio || 1;
-  const initSamples = (renderer.capabilities.isWebGL2 && !isEarlySoftwareGpu)
-    ? (isDedicatedHardwareGpu ? 2 : (initDpr < 1.35 ? 2 : 0))
+  const initSamples = (renderer.capabilities.isWebGL2 && !isEarlySoftwareGpu && isDiscreteDesktopGpu)
+    ? 2
     : 0;
   const initW = Math.max(1, window.innerWidth);
   const initH = Math.max(1, window.innerHeight);
@@ -634,6 +636,7 @@ function renderActiveScene() {
   const liveNightFactor = skySystem?.getActivePreset?.()?.nightFactor ?? 0;
   const wantEveningBloom = (timeOfDayId === 'auto' ? liveNightFactor > 0.18 : timeOfDayId !== 'daylight');
   const wantComposerQuality = isUltraQ || quality === 'high' || (castleSalamIndoorActive && quality !== 'low');
+  const allowComposerGpu = (!softwareRendererDetected && !isEarlySoftwareGpu) || (urlForcedQuality && (isUltraQ || quality === 'high'));
   // In bright outdoor daylight when HDR bloom is not active, render DIRECTLY to the native hardware-MSAA backbuffer
   // (`renderer.render(scene, camera)`): 100% full native DPR, native 4x hardware MSAA, identical ACESFilmic sRGB output,
   // and eliminates ~145 MB/frame of offscreen HalfFloat16 + DepthTexture MSAA resolve bandwidth (+60-120% FPS everywhere)!
@@ -657,7 +660,7 @@ function renderActiveScene() {
       bloomPass.enabled = needHdrBloom;
     }
     const hasHwMsaa = Boolean(renderer.capabilities.isWebGL2 && (composer.renderTarget2?.samples || 0) >= 2);
-    const wantFxaa = Boolean(!softwareRendererDetected && quality !== 'low' && !hasHwMsaa);
+    const wantFxaa = Boolean(!softwareRendererDetected && quality !== 'low' && !hasHwMsaa && (window.devicePixelRatio || 1) < 1.75);
     if (fxaaPass) {
       fxaaPass.enabled = wantFxaa;
     }
@@ -3275,7 +3278,7 @@ function applyQuality(nextQuality) {
   if (composer) {
     // Dedicated GPU EXTREME gets crisp 4x Hardware WebGL2 MSAA on geometry target; High/Ultra/iGPU use 2x MSAA (zero FXAA smear, 60+ FPS!)
     const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2)
-      ? ((isExtreme && isDedicatedHardwareGpu) ? 4 : 2)
+      ? (isLow ? 0 : ((isExtreme && isDiscreteDesktopGpu) ? 4 : (isDiscreteDesktopGpu ? 2 : 0)))
       : 0;
     if (composer.renderTarget1 && composer.renderTarget1.samples !== 0) {
       composer.renderTarget1.samples = 0;
@@ -3290,7 +3293,7 @@ function applyQuality(nextQuality) {
     composer.writeBuffer = composer.renderTarget1;
     composer.setPixelRatio(activeRatio);
     composer.setSize(window.innerWidth, window.innerHeight);
-    const bloomScale = isUltra ? 0.50 : (isHigh ? 0.35 : 0.22);
+    const bloomScale = isUltra ? (isAppleSiliconGpu ? 0.28 : 0.50) : (isHigh ? (isAppleSiliconGpu ? 0.24 : 0.35) : 0.22);
     bloomPass?.setSize?.(
       Math.max(256, Math.floor(window.innerWidth * bloomScale)),
       Math.max(144, Math.floor(window.innerHeight * bloomScale))
