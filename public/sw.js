@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gab-one-v40-mosque-respectful-clean';
+const CACHE_NAME = 'gab-one-v43-police-lines-real-trees';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

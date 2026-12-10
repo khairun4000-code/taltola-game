@@ -767,8 +767,12 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
   for (const pw of pondWaters) {
     const pName = (pw.n || '').toLowerCase();
     // Alia ponds are built inside Alia Campus; Ghosh Pukur behind Town Jaam-E-Mosque no longer exists in 2026!
+    // Police Line Pond (`x=232..278, z=-422..-371`) is custom-built with masonry embankments inside khulna-police-lines.js
+    // so skip the wider OSM polygon that otherwise bleeds across the internal avenue toward the Barracks!
     if (pName.includes('alia') || pName.includes('ghosh pukur')) continue;
-    pondPolys.push(computeFlatPolyBounds(pw.p));
+    const pb = computeFlatPolyBounds(pw.p);
+    if (pb.minX >= 228 && pb.maxX <= 284 && pb.minZ >= -430 && pb.maxZ <= -352) continue;
+    pondPolys.push(pb);
     const s = buildFlatPolygonShape(pw.p);
     if (s) {
       const basePondGeo = new THREE.ShapeGeometry(s);
