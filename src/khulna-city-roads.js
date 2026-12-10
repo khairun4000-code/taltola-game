@@ -635,6 +635,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     const stDx = (x - 78.0) / 84.0;
     const stDz = (z + 834.0) / 96.0;
     if (stDx * stDx + stDz * stDz <= 1.0) return true;
+    // Rupsha Bridge West/East Climb Ramps & Approach Connector (prevents flat Shipyard Road cutting through the rising ramp!)
+    if (x >= 984 && x <= 1820 && z >= 730 && z <= 788) return true;
     return false;
   };
 

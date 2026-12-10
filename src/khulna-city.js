@@ -417,6 +417,8 @@ function buildMergedRoadGeometry(roadList, tierPredicate, yHeight, extraWidth = 
     const stDx = (x - 78.0) / 84.0;
     const stDz = (z + 834.0) / 96.0;
     if (stDx * stDx + stDz * stDz <= 1.0) return true;
+    // 7) Rupsha Bridge Climb/Descent Ramps & Approach Connector (skip flat OSM Shipyard Rd along z=764!)
+    if (x >= 984 && x <= 1820 && z >= 730 && z <= 788) return true;
     return false;
   };
 

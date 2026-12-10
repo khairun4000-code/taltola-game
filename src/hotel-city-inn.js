@@ -635,6 +635,9 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
   const acWhiteMat = new THREE.MeshStandardMaterial({ color: 0xeaecee, roughness: 0.38, metalness: 0.22 });
   const loungeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.48, metalness: 0.06 });
   const vineGreenMat = new THREE.MeshStandardMaterial({ color: 0x2d7a36, roughness: 0.84 });
+  const carpetRoyalMat = new THREE.MeshStandardMaterial({ color: 0x7c1d2c, roughness: 0.90, metalness: 0.02 });
+  const towelTealMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.86 });
+  const porcelainWhiteMat = new THREE.MeshStandardMaterial({ color: 0xfafaf9, roughness: 0.18, metalness: 0.05 });
   const plaidClothMat = new THREE.MeshStandardMaterial({ map: makePlaidTableclothTex(), roughness: 0.84 });
   const curtainFabricMat = new THREE.MeshStandardMaterial({ map: makeGreekKeyCurtainTex(), roughness: 0.88, side: THREE.DoubleSide });
   const skylineMuralTex = makeRestaurantSkylineMuralTex();
@@ -745,9 +748,12 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
         }
       }
       localColliders.push({ minX: fx - 0.28, maxX: fx + 0.28, minZ: -17.5, maxZ: 11.8, minY: 0, maxY: 1.7 });
-      // Lush pink/magenta bougainvillea lining the OUTER side of the NE orange planter fence (1.6m clear of interior walls!)
+      // Lush pink/magenta bougainvillea & tropical palms lining the OUTER side of the NE orange planter fence (1.6m clear of interior walls!)
       for (const bz of [10.4, 6.2, 1.8, -3.5, -9.0, -14.5]) {
         addLocalGLB(GLB_BOUGAINVILLEA_URL, fx - 0.18, 0.65, bz, 1.48, bz * 0.4, { maxDist: 95 });
+      }
+      for (const pz of [8.2, -1.0, -11.8]) {
+        addLocalGLB(GLB_PALM_URL, fx - 0.42, 0.06, pz, 2.35, pz * 0.5, { maxDist: 95 });
       }
     }
 
@@ -755,6 +761,8 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
     {
       const sx = -4.2, sz = 11.4;
       addLocalSolidBox(exteriorStatic, sx - 0.85, sx + 0.85, sz - 0.85, sz + 0.85, 0.08, 0.78, darkGraniteMat);
+      // Warm architectural uplight collar washing the stainless sculpture!
+      box(exteriorStatic, [1.56, 0.04, 1.56], [sx, 0.80, sz], warmCoveMat, { castShadow: false });
       const scG = new THREE.Group();
       scG.position.set(sx, 1.88, sz);
       for (const [rx, ry, rz] of [[0.45, 0.30, 0.65], [-0.50, 0.85, 0.35], [0.25, -0.55, 0.78]]) {
@@ -778,14 +786,17 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
       localColliders.push({ minX: gx0, maxX: gx1, minZ: 11.8, maxZ: 12.1, minY: 0, maxY: 1.4 });
     }
 
-    // Street Utility Pole & Small White "HOTEL RESTAURANT · City Inn" Pole Sign on NW Majid Sarani Edge!
-    cylinder(exteriorStatic, 0.14, 0.19, 8.6, [-11.8, 4.3, 18.2], darkMetalMat, 8);
+    // Street Utility Pole & Small White "HOTEL RESTAURANT · City Inn" Pole Sign cleanly framing NE Corner on Majid Sarani!
+    cylinder(exteriorStatic, 0.13, 0.18, 8.8, [-14.8, 4.4, 18.4], darkMetalMat, 8);
+    rodBetween(exteriorStatic, [-14.8, 8.2, 18.4], [-14.8, 8.65, 20.1], 0.045, chromeMat, 6);
+    box(exteriorStatic, [0.34, 0.12, 0.65], [-14.8, 8.68, 20.25], darkMetalMat, { castShadow: false });
+    box(exteriorStatic, [0.24, 0.04, 0.45], [-14.8, 8.60, 20.25], warmCoveMat, { castShadow: false });
     const poleSignMat = new THREE.MeshStandardMaterial({
       map: makeHotelSignTex({ title: 'City Inn Ltd.', subtitle: 'HOTEL · RESTAURANT · RESORT', bg: '#ffffff', fg: '#b91c1c', accent: '#15803d', w: 512, h: 192 }),
       roughness: 0.36,
     });
-    const poleSign = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.62, 0.08), poleSignMat);
-    poleSign.position.set(-10.8, 3.65, 18.2);
+    const poleSign = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.64, 0.08), poleSignMat);
+    poleSign.position.set(-13.8, 3.65, 18.4);
     dynamicG.add(poleSign);
 
     // Planted Ixora median greenery directly across Majid Sarani (echoing final_step_89.png foreground!)
@@ -799,11 +810,33 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
   // =========================================================================
   {
     // --- A) GROUND FLOOR ARRIVAL PORTICO (y = 0.08..4.60) ---
-    // Wide Black Granite Entrance Steps ascending 0.08 -> GF_Y (0.60)
+    // Wide Black Granite Entrance Steps ascending 0.08 -> GF_Y (0.60) + Brushed Stainless Handrails & Marble Planters!
     box(exteriorStatic, [14.6, 0.13, 2.2], [-0.4, 0.145, 10.6], darkGraniteMat, { uvScale: 2.0 });
     box(exteriorStatic, [14.4, 0.13, 1.65], [-0.4, 0.275, 10.25], darkGraniteMat, { uvScale: 2.0 });
     box(exteriorStatic, [14.2, 0.13, 1.10], [-0.4, 0.405, 9.95], darkGraniteMat, { uvScale: 2.0 });
     box(exteriorStatic, [14.0, 0.13, 0.58], [-0.4, 0.535, 9.70], darkGraniteMat, { uvScale: 2.0 });
+    // Sleek stainless-steel arrival handrails & flanking black-gold marble urn planters
+    for (const rx of [-6.9, 6.1]) {
+      cylinder(exteriorStatic, 0.032, 0.032, 0.92, [rx, 0.56, 11.45], chromeMat, 8);
+      cylinder(exteriorStatic, 0.032, 0.032, 0.92, [rx, 1.05, 9.55], chromeMat, 8);
+      rodBetween(exteriorStatic, [rx, 1.00, 11.45], [rx, 1.48, 9.55], 0.032, chromeMat, 8);
+    }
+    for (const [px, pz] of [[-2.6, 9.25], [2.6, 9.25]]) {
+      box(exteriorStatic, [0.76, 0.72, 0.76], [px, GF_Y + 0.36, pz], emperadorMarbleMat);
+      box(exteriorStatic, [0.82, 0.07, 0.82], [px, GF_Y + 0.74, pz], mirrorGoldMat);
+      addLocalGLB(GLB_PALM_URL, px, GF_Y + 0.74, pz, 1.65, px * 0.8, { maxDist: 68 });
+    }
+    // Luxury Brass & Velvet Bellboy Luggage Trolley parked neatly under left portico bay!
+    {
+      const tx = -8.2, tz = 10.2;
+      box(exteriorStatic, [1.15, 0.12, 0.68], [tx, GF_Y + 0.18, tz], carpetRoyalMat);
+      box(exteriorStatic, [1.22, 0.05, 0.74], [tx, GF_Y + 0.12, tz], mirrorGoldMat);
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.028, 8, 18, Math.PI), mirrorGoldMat);
+      arch.position.set(tx, GF_Y + 1.48, tz);
+      exteriorStatic.add(arch);
+      cylinder(exteriorStatic, 0.028, 0.028, 1.32, [tx - 0.54, GF_Y + 0.84, tz], mirrorGoldMat, 8);
+      cylinder(exteriorStatic, 0.028, 0.028, 1.32, [tx + 0.54, GF_Y + 0.84, tz], mirrorGoldMat, 8);
+    }
     // Raised Ground Floor Plinth Base
     box(exteriorStatic, [24.4, GF_Y, 28.0], [0, GF_Y * 0.5, -4.5], darkGraniteMat, { uvScale: 2.4 });
 
@@ -843,10 +876,17 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
     // Warm recessed golden-amber soffit accent ribbon matching final_step_89.png lobby ceiling glow!
     box(exteriorStatic, [17.8, 0.06, 0.16], [-0.4, 4.40, 9.05], warmCoveMat, { castShadow: false });
 
-    // Ground Floor Recessed Glass Lobby Entrance Wall (lz = 8.4) + Openable Double Glass Lobby Doors!
+    // Ground Floor Recessed Glass Lobby Entrance Wall (lz = 8.4) + Illuminated Transom Plaque + Openable Double Glass Lobby Doors!
     addLocalSolidBox(exteriorStatic, -HALF_W, -2.0, 8.20, 8.55, GF_Y, F2_Y, curtainGlassMat);
     addLocalSolidBox(exteriorStatic, 2.0, HALF_W, 8.20, 8.55, GF_Y, F2_Y, curtainGlassMat);
     box(exteriorStatic, [4.1, 1.15, 0.30], [0, F2_Y - 0.58, 8.38], acpCharcoalMat);
+    const doorTransomTex = makeHotelSignTex({ title: 'HOTEL CITY INN LTD.', subtitle: 'B-1 MAJID SARANI · KHULNA · WELCOME', bg: '#0c4a2e', fg: '#ffffff', accent: '#facc15', w: 768, h: 192 });
+    const doorTransom = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.75, 0.84),
+      new THREE.MeshStandardMaterial({ map: doorTransomTex, emissive: 0xffffff, emissiveMap: doorTransomTex, emissiveIntensity: 0.62, roughness: 0.24 }),
+    );
+    doorTransom.position.set(0, F2_Y - 0.56, 8.55);
+    dynamicG.add(doorTransom);
     // Double Glass Lobby Entrance Doors (starts OPEN so player walks straight into the grand lobby!)
     const makeGlassDoorLeaf = (hx, dir, w) => {
       const piv = new THREE.Group();
@@ -1012,12 +1052,12 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
         bkMesh.position.set(curveCx, fy + (floorH - 0.54) * 0.5, curveCz);
         exteriorStatic.add(bkMesh);
       }
-      // 7 Vertical Black Aluminum Mullions tracing the convex curve!
+      // 7 Crisp Bright Silver-Aluminum Vertical Mullions tracing the convex curve (exact final_step_89.png gleam!)
       for (let mIdx = 0; mIdx <= 6; mIdx++) {
         const a = -arcHalf + (mIdx / 6) * (arcHalf * 2);
         const mx = curveCx + Math.sin(a) * (curveGlassR + 0.04);
         const mz = curveCz + Math.cos(a) * (curveGlassR + 0.04);
-        box(exteriorStatic, [0.08, floorH - 0.52, 0.08], [mx, fy + (floorH - 0.52) * 0.5, mz], darkMetalMat, { castShadow: false });
+        box(exteriorStatic, [0.065, floorH - 0.52, 0.075], [mx, fy + (floorH - 0.52) * 0.5, mz], chromeMat, { castShadow: false });
       }
       // Projecting Curved White ACP Spandrel Eyebrow Band cleanly fused from cylindrical column to central white fin pier!
       const spShape = new THREE.Shape();
@@ -1217,9 +1257,15 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
     const fg = floorGroups[0];
     // Polished Cream & Emperador Marble Lobby Floor
     box(fg, [23.8, 0.08, 26.8], [0, GF_Y + 0.02, -5.0], creamMarbleMat, { uvScale: 2.2, castShadow: false });
-    // Dark Emperador inlaid lobby rug border around central arrival hall
+    // Dark Emperador inlaid lobby rug border & gold trim medallion around central arrival hall
     box(fg, [9.2, 0.02, 7.2], [0, GF_Y + 0.065, 4.4], emperadorMarbleMat, { uvScale: 1.8, castShadow: false });
-    // Circular Backlit Warm-Amber Recessed Tray Ceiling & Gold Chandelier Ring (exact Google Maps lobby photo!)
+    box(fg, [9.38, 0.025, 0.08], [0, GF_Y + 0.07, 8.02], mirrorGoldMat, { castShadow: false });
+    box(fg, [9.38, 0.025, 0.08], [0, GF_Y + 0.07, 0.78], mirrorGoldMat, { castShadow: false });
+    // Grand Centerpiece Marble & Gold Floral Urn Pedestal at Lobby Focal Point!
+    addLocalSolidBox(fg, -0.58, 0.58, 3.82, 4.98, GF_Y + 0.04, GF_Y + 1.02, emperadorMarbleMat);
+    cylinder(fg, 0.44, 0.30, 0.52, [0, GF_Y + 1.28, 4.4], mirrorGoldMat, 14);
+    addLocalGLB(GLB_BOUGAINVILLEA_URL, 0, GF_Y + 1.48, 4.4, 0.85, 0.4, { maxDist: 48 });
+    // Circular Backlit Warm-Amber Recessed Tray Ceiling & 3-Tier Crystal-Gold Grand Chandelier!
     const trayRing = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.14, 8, 28), mirrorGoldMat);
     trayRing.rotation.x = Math.PI * 0.5;
     trayRing.position.set(0, F2_Y - 0.24, 4.4);
@@ -1228,20 +1274,51 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
     trayGlow.rotation.x = Math.PI * 0.5;
     trayGlow.position.set(0, F2_Y - 0.26, 4.4);
     fg.add(trayGlow);
+    for (const [rTier, yDrop] of [[1.35, 0.55], [0.95, 0.88], [0.55, 1.18]]) {
+      const chRing = new THREE.Mesh(new THREE.TorusGeometry(rTier, 0.045, 8, 22), mirrorGoldMat);
+      chRing.rotation.x = Math.PI * 0.5;
+      chRing.position.set(0, F2_Y - yDrop, 4.4);
+      fg.add(chRing);
+      const chGlow = new THREE.Mesh(new THREE.TorusGeometry(rTier - 0.04, 0.03, 6, 22), warmCoveMat);
+      chGlow.rotation.x = Math.PI * 0.5;
+      chGlow.position.set(0, F2_Y - yDrop - 0.04, 4.4);
+      fg.add(chGlow);
+    }
+    cylinder(fg, 0.03, 0.03, 0.96, [0, F2_Y - 0.72, 4.4], mirrorGoldMat, 8);
 
     // Grand Marble & Gold Reception Counter along West/NE Lobby Wing (`lx = -9.2, lz = 1.5..6.8`)
     addLocalSolidBox(fg, -10.2, -8.8, 1.4, 6.8, GF_Y, GF_Y + 1.08, emperadorMarbleMat);
     box(fg, [1.55, 0.08, 5.55], [-9.5, GF_Y + 1.12, 4.1], creamMarbleMat);
-    // Warm recessed architectural LED fascia & toe-kick lighting across reception desk front!
+    // Warm recessed architectural LED fascia & toe-kick lighting + Front-Desk Computers, Brass Bell & World Clocks!
     box(fg, [0.06, 0.07, 5.3], [-8.76, GF_Y + 0.96, 4.1], warmCoveMat, { castShadow: false });
     box(fg, [0.06, 0.06, 5.3], [-8.76, GF_Y + 0.14, 4.1], warmCoveMat, { castShadow: false });
+    for (const mz of [2.8, 5.3]) {
+      box(fg, [0.08, 0.36, 0.58], [-9.55, GF_Y + 1.38, mz], darkMetalMat);
+      box(fg, [0.04, 0.30, 0.52], [-9.50, GF_Y + 1.38, mz], coolLedMat, { castShadow: false });
+      box(fg, [0.16, 0.12, 0.16], [-9.55, GF_Y + 1.18, mz], darkMetalMat);
+    }
+    cylinder(fg, 0.07, 0.09, 0.06, [-9.05, GF_Y + 1.18, 4.1], mirrorGoldMat, 10); // Brass reception bell
+    // Wood acoustic slats framing the backlit green-gold feature wall + 3 World Clocks (Khulna · Dubai · London)!
+    for (let sz = 1.2; sz <= 7.0; sz += 0.34) {
+      box(fg, [0.06, 3.4, 0.08], [-11.84, GF_Y + 1.80, sz], woodWalnutMat, { castShadow: false });
+    }
+    for (const cz of [2.5, 4.1, 5.7]) {
+      const clkRim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 16), mirrorGoldMat);
+      clkRim.rotation.z = Math.PI * 0.5;
+      clkRim.position.set(-11.74, GF_Y + 3.38, cz);
+      fg.add(clkRim);
+      const clkFace = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.06, 16), coolLedMat);
+      clkFace.rotation.z = Math.PI * 0.5;
+      clkFace.position.set(-11.73, GF_Y + 3.38, cz);
+      fg.add(clkFace);
+    }
     // Backlit Green & Gold "HOTEL CITY INN LTD. · RECEPTION" Feature Backdrop Wall behind Reception!
     const recSignTex = makeHotelSignTex({ title: 'HOTEL CITY INN LTD.', subtitle: 'WELCOME TO KHULNA · 24/7 FRONT DESK', bg: '#0c4a2e', fg: '#ffffff', accent: '#facc15', w: 1024, h: 256 });
     const recSignMat = new THREE.MeshStandardMaterial({
       map: recSignTex, emissive: 0xffffff, emissiveMap: recSignTex, emissiveIntensity: 0.75, roughness: 0.24,
     });
     const recPanel = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.35), recSignMat);
-    recPanel.position.set(-11.75, GF_Y + 2.35, 4.1);
+    recPanel.position.set(-11.72, GF_Y + 2.30, 4.1);
     recPanel.rotation.y = Math.PI * 0.5;
     fg.add(recPanel);
 
@@ -1265,14 +1342,31 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
     addLocalGLB(GLB_PALM_URL, 2.5, GF_Y + 0.04, 7.4, 1.95, 1.9, { maxDist: 58 });
     addLocalSeat(8.8, GF_Y + 0.48, 6.1, Math.PI, 'City Inn Lobby Chesterfield Sofa');
 
-    // Rear Lobby Café Lounge & Pastry Bar (`lz = -12.0 .. -5.0`)
+    // Rear Lobby Café Lounge & Pastry Bar (`lz = -12.0 .. -5.0`) w/ Espresso Machine, Illuminated Pastry Showcase & Menu Board!
     addLocalSolidBox(fg, -10.5, -5.2, -13.5, -12.3, GF_Y, GF_Y + 1.05, woodWalnutMat);
     box(fg, [5.4, 0.08, 1.3], [-7.85, GF_Y + 1.10, -12.9], creamMarbleMat);
+    box(fg, [5.1, 0.05, 0.06], [-7.85, GF_Y + 0.95, -12.26], warmCoveMat, { castShadow: false });
     box(fg, [2.2, 0.62, 0.72], [-6.8, GF_Y + 1.42, -12.9], clearGlassMat);
+    // Colorful layered pastries inside glass display + chrome espresso machine!
+    for (const [px, pyOff, pMat] of [[-7.4, 1.24, leatherCaramelMat], [-6.8, 1.24, carpetRoyalMat], [-6.2, 1.24, mirrorGoldMat], [-7.1, 1.46, porcelainWhiteMat], [-6.4, 1.46, orangeFenceMat]]) {
+      cylinder(fg, 0.14, 0.16, 0.12, [px, GF_Y + pyOff, -12.9], pMat, 10);
+    }
+    box(fg, [0.76, 0.54, 0.52], [-9.2, GF_Y + 1.40, -12.9], chromeMat); // Chrome espresso machine
+    box(fg, [0.68, 0.10, 0.44], [-9.2, GF_Y + 1.18, -12.9], darkMetalMat);
+    const cafeSignTex = makeHotelSignTex({ title: 'CITY INN CAFÉ & PASTRY LOUNGE', subtitle: 'ESPRESSO · ARTISAN CAKES · FRESH JUICE', bg: '#3b1d0c', fg: '#fffbeb', accent: '#facc15', w: 768, h: 176 });
+    const cafeSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 0.92),
+      new THREE.MeshStandardMaterial({ map: cafeSignTex, emissive: 0xffffff, emissiveMap: cafeSignTex, emissiveIntensity: 0.55, roughness: 0.28 }),
+    );
+    cafeSign.position.set(-7.85, GF_Y + 2.58, -18.08);
+    fg.add(cafeSign);
     for (const [tx, tz] of [[-5.0, -7.8], [-1.0, -7.8], [3.5, -7.8], [7.8, -7.8]]) {
       cylinder(fg, 0.62, 0.62, 0.06, [tx, GF_Y + 0.76, tz], creamMarbleMat, 14);
       cylinder(fg, 0.06, 0.16, 0.74, [tx, GF_Y + 0.37, tz], chromeMat, 8);
+      cylinder(fg, 0.07, 0.06, 0.10, [tx - 0.18, GF_Y + 0.84, tz], porcelainWhiteMat, 8); // Coffee cup
+      cylinder(fg, 0.07, 0.06, 0.10, [tx + 0.18, GF_Y + 0.84, tz], porcelainWhiteMat, 8);
       box(fg, [0.48, 0.46, 0.48], [tx, GF_Y + 0.24, tz + 0.85], leatherCaramelMat);
+      box(fg, [0.48, 0.46, 0.48], [tx, GF_Y + 0.24, tz - 0.85], leatherCaramelMat);
       addLocalSeat(tx, GF_Y + 0.48, tz + 0.85, Math.PI, 'City Inn Café Lounge Seat');
     }
     // Ceiling recessed LED light panels across GF
@@ -1300,13 +1394,23 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
     domeRing.position.set(-5.9, F3_Y - 0.26, 5.5);
     fg.add(domeRing);
 
-    // Iconic Sky-Blue Cloud Mural Feature Wall w/ 3D Dark-Blue City Skyline & White Suspension-Bridge Wave Ribs!
+    // Iconic Sky-Blue Cloud Mural Feature Wall w/ TRUE 3D White Suspension-Bridge Wave Ribs & Sky-Blue Base Cove Light!
     const muralPlane = new THREE.Mesh(new THREE.PlaneGeometry(16.0, 3.25), skylineMuralMat);
     muralPlane.position.set(HALF_W - 0.38, F2_Y + 1.82, -4.5);
     muralPlane.rotation.y = -Math.PI * 0.5;
     fg.add(muralPlane);
+    box(fg, [0.06, 0.08, 16.0], [HALF_W - 0.44, F2_Y + 0.18, -4.5], aquaLedMat, { castShadow: false });
+    // Sculpted 3D proud white wave arch cables across the skyline mural (exact Hotel City Inn 2F Restaurant photo!)
+    for (let wi = 0; wi < 12; wi++) {
+      const zA = -12.2 + wi * 1.28;
+      const zB = zA + 1.28;
+      const yA = F2_Y + 1.45 + Math.sin(wi * 0.55) * 0.72;
+      const yB = F2_Y + 1.45 + Math.sin((wi + 1) * 0.55) * 0.72;
+      rodBetween(fg, [HALF_W - 0.45, yA, zA], [HALF_W - 0.45, yB, zB], 0.042, acpWhiteMat, 6);
+      rodBetween(fg, [HALF_W - 0.45, yA - 0.32, zA], [HALF_W - 0.45, yB - 0.32, zB], 0.024, chromeMat, 5);
+    }
 
-    // Yellow-and-Green Plaid Dining Tables & Carved Dark-Wood Chairs (exact Google Maps photo!)
+    // Yellow-and-Green Plaid Dining Tables w/ Porcelain Fine-Dining Plates, Golden Candles & Carved Dark-Wood Chairs!
     for (const [tx, tz] of [
       [-8.5, 8.8], [-3.2, 9.2], [2.8, 9.2], [8.2, 8.8],
       [-7.8, -6.5], [-2.0, -6.5], [4.0, -6.5], [8.5, -6.5],
@@ -1314,6 +1418,14 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
     ]) {
       box(fg, [2.2, 0.12, 1.15], [tx, F2_Y + 0.78, tz], plaidClothMat);
       box(fg, [2.15, 0.42, 1.10], [tx, F2_Y + 0.52, tz], plaidClothMat);
+      // Center table candle lantern + 4 white porcelain dinner plates & crystal goblets
+      cylinder(fg, 0.055, 0.065, 0.16, [tx, F2_Y + 0.92, tz], warmCoveMat, 8);
+      for (const czOff of [-0.34, 0.34]) {
+        for (const cxOff of [-0.55, 0.55]) {
+          cylinder(fg, 0.15, 0.12, 0.025, [tx + cxOff, F2_Y + 0.855, tz + czOff], porcelainWhiteMat, 10);
+          cylinder(fg, 0.032, 0.026, 0.11, [tx + cxOff + 0.20, F2_Y + 0.90, tz + czOff], clearGlassMat, 6);
+        }
+      }
       for (const czOff of [-0.85, 0.85]) {
         for (const cxOff of [-0.55, 0.55]) {
           box(fg, [0.46, 0.45, 0.46], [tx + cxOff, F2_Y + 0.24, tz + czOff], woodWalnutMat);
@@ -1322,11 +1434,16 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
       }
       if (Math.abs(tx) < 5) addLocalSeat(tx, F2_Y + 0.48, tz + 0.85, Math.PI, 'City Inn Restaurant Dining Chair');
     }
-    // Multi-Cuisine Buffet Chafing-Dish Counter along Rear Wall (`lz = -17.0`)
+    // Multi-Cuisine Buffet Chafing-Dish Counter w/ Glass Sneeze-Guard Canopy & Warmers (`lz = -17.0`)
     addLocalSolidBox(fg, -8.5, 6.5, -17.8, -16.4, F2_Y, F2_Y + 0.96, emperadorMarbleMat);
     box(fg, [15.2, 0.08, 1.52], [-1.0, F2_Y + 1.0, -17.1], creamMarbleMat);
+    box(fg, [14.8, 0.05, 0.72], [-1.0, F2_Y + 1.62, -16.95], clearGlassMat, { castShadow: false });
     for (let bx = -7.2; bx <= 5.2; bx += 1.8) {
       box(fg, [0.68, 0.28, 0.46], [bx, F2_Y + 1.18, -17.1], chromeMat);
+      box(fg, [0.32, 0.04, 0.20], [bx, F2_Y + 1.04, -17.1], warmCoveMat, { castShadow: false });
+    }
+    for (const px of [-8.0, -3.5, 1.0, 5.8]) {
+      cylinder(fg, 0.025, 0.025, 0.62, [px, F2_Y + 1.32, -16.65], chromeMat, 6);
     }
     // Restaurant Signboard + Coffered Recessed Tray Ceiling & Warm Gold Chandeliers across 2F Dining Hall!
     const restSignTex = makeHotelSignTex({ title: 'CITY INN MULTI-CUISINE RESTAURANT', subtitle: 'CHINESE · INDIAN · CONTINENTAL · BUFFET', bg: '#0c4a2e', fg: '#ffffff', accent: '#facc15' });
@@ -1367,14 +1484,43 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
     const fg = floorGroups[2];
     addFloorSlabWithCutouts(fg, Z_BACK + 0.2, Z_PODIUM - 0.15, F3_Y, emperadorMarbleMat, true, 2.2);
 
-    // Grand Conference Stage & Podium facing NW panoramic podium glass (`lz = -16.8`)
+    // Grand Conference Stage, Draped Curtains, VIP Red Carpet & Illuminated Ballroom Screen (`lz = -16.8`)
     addLocalSolidBox(fg, -6.5, 6.5, -17.8, -14.8, F3_Y, F3_Y + 0.46, woodWalnutMat);
+    box(fg, [2.8, 0.02, 11.2], [0, F3_Y + 0.02, -9.2], carpetRoyalMat, { castShadow: false });
     box(fg, [0.78, 1.16, 0.56], [0, F3_Y + 1.04, -15.3], woodWalnutMat);
-    box(fg, [6.4, 2.5, 0.08], [0, F3_Y + 2.0, -18.08], coolLedMat);
-    // Conference Banquet Tables & Executive Seating
-    for (const [tx, tz] of [[-6.5, -8.5], [0.0, -8.5], [6.5, -8.5], [-6.5, 6.8], [5.5, 6.8]]) {
+    rodBetween(fg, [0, F3_Y + 1.62, -15.25], [0, F3_Y + 1.88, -15.05], 0.015, chromeMat, 5); // Gooseneck mic
+    const stageSignTex = makeHotelSignTex({ title: 'CITY INN GRAND BALLROOM', subtitle: 'BANQUET · CORPORATE CONFERENCE · WEDDING HALL', bg: '#0b2545', fg: '#ffffff', accent: '#facc15', w: 1024, h: 320 });
+    const stageScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.2, 2.35),
+      new THREE.MeshStandardMaterial({ map: stageSignTex, emissive: 0xffffff, emissiveMap: stageSignTex, emissiveIntensity: 0.65, roughness: 0.22 }),
+    );
+    stageScreen.position.set(0, F3_Y + 2.02, -18.06);
+    fg.add(stageScreen);
+    for (const cx of [-4.6, 4.6]) {
+      box(fg, [1.55, 3.2, 0.14], [cx, F3_Y + 1.8, -17.95], cityGreenMat);
+      box(fg, [0.16, 3.2, 0.18], [cx - Math.sign(cx) * 0.72, F3_Y + 1.8, -17.92], mirrorGoldMat);
+    }
+    // Dedicated Glass-Framed Executive Boardroom (`lx = -11.4 .. -3.4, lz = 4.2 .. 11.4`)!
+    box(fg, [4.8, 0.09, 1.55], [-7.4, F3_Y + 0.78, 7.6], woodWalnutMat);
+    box(fg, [4.2, 0.72, 0.24], [-7.4, F3_Y + 0.38, 7.6], emperadorMarbleMat);
+    for (const bx of [-9.0, -7.4, -5.8]) {
+      for (const bz of [6.45, 8.75]) {
+        box(fg, [0.52, 0.46, 0.50], [bx, F3_Y + 0.24, bz], leatherCaramelMat);
+        box(fg, [0.52, 0.56, 0.09], [bx, F3_Y + 0.72, bz + (bz > 7.6 ? 0.22 : -0.22)], leatherCaramelMat);
+      }
+    }
+    addLocalSeat(-7.4, F3_Y + 0.48, 8.75, Math.PI, '3F Executive Boardroom Chair');
+    // Dressed Conference Banquet Round Tables w/ 4 Chairs & Gold Centerpieces!
+    for (const [tx, tz] of [[-6.5, -8.5], [0.0, -8.5], [6.5, -8.5], [5.8, 6.8]]) {
       cylinder(fg, 1.35, 1.35, 0.08, [tx, F3_Y + 0.78, tz], creamMarbleMat, 16);
       cylinder(fg, 0.14, 0.34, 0.74, [tx, F3_Y + 0.37, tz], mirrorGoldMat, 10);
+      cylinder(fg, 0.18, 0.12, 0.28, [tx, F3_Y + 0.96, tz], mirrorGoldMat, 10); // Centerpiece vase
+      for (let ci = 0; ci < 4; ci++) {
+        const ca = ci * Math.PI * 0.5 + 0.4;
+        const chx = tx + Math.cos(ca) * 1.62;
+        const chz = tz + Math.sin(ca) * 1.62;
+        box(fg, [0.46, 0.46, 0.46], [chx, F3_Y + 0.24, chz], leatherCaramelMat);
+      }
       addLocalSeat(tx, F3_Y + 0.48, tz + 1.55, Math.PI, 'Grand Banquet Hall Chair');
     }
     // 3 Grand Gold Ring Chandeliers across Banquet Hall
@@ -1419,12 +1565,30 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
     addLocalHingedDoor({ lx: -2.12, ly: F5_Y + 0.02, lz: -12.95, width: 1.25, height: 2.30, axis: 'Z', swingSign: -1, label: 'Room 503 · Classic Deluxe Room', startOpen: true, minY: F5_Y });
     addLocalHingedDoor({ lx: 5.78, ly: F5_Y + 0.02, lz: -12.95, width: 1.25, height: 2.30, axis: 'Z', swingSign: 1, label: 'Room 504 · City Deluxe Room', startOpen: true, minY: F5_Y });
 
-    // Furnish Rooms 501, 502 (Curved Front Bay Suites!) & 503, 504 (Rear Deluxe Rooms) — EXACT Google Maps Guestroom Photo!
+    // Luxury Royal Burgundy Corridor Carpet Runner & Warm Wall Sconces (`lx = -1.6 .. +5.4, lz = -17.5 .. +3.6`)!
+    box(fg, [2.8, 0.018, 13.8], [1.8, F5_Y + 0.02, -10.4], carpetRoyalMat, { castShadow: false });
+    for (const sz of [-15.2, -9.4, -3.5]) {
+      box(fg, [0.10, 0.32, 0.16], [-1.92, F5_Y + 2.18, sz], warmCoveMat, { castShadow: false });
+      box(fg, [0.10, 0.32, 0.16], [5.58, F5_Y + 2.18, sz], warmCoveMat, { castShadow: false });
+    }
+    // Glowing Brass Room Number Plaques beside guestroom entrances
+    for (const [px, pz, num] of [[-1.96, -3.6, '501'], [-1.96, -11.4, '503'], [5.62, -11.4, '504']]) {
+      const numMat = new THREE.MeshStandardMaterial({
+        map: makeHotelSignTex({ title: `ROOM ${num}`, subtitle: 'DELUXE SUITE', bg: '#1e1b18', fg: '#facc15', accent: '#eab308', w: 256, h: 128 }),
+        emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.25,
+      });
+      const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.22), numMat);
+      plaque.position.set(px, F5_Y + 1.72, pz);
+      plaque.rotation.y = px < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+      fg.add(plaque);
+    }
+
+    // Furnish Rooms 501, 502 (Curved Front Bay Suites!) & 503, 504 (Rear Deluxe Rooms) — EXACT Google Maps Guestroom Photo + En-Suite Baths!
     const roomSpecs = [
-      { cx: -6.8, cz: 7.4, bedX: -6.8, bedZ: 5.6, yaw: 0, lbl: 'Room 501 King Bed' },
-      { cx: 8.6, cz: 7.4, bedX: 8.8, bedZ: 5.6, yaw: 0, lbl: 'Room 502 King Bed' },
-      { cx: -7.0, cz: -10.5, bedX: -9.8, bedZ: -10.5, yaw: Math.PI * 0.5, lbl: 'Room 503 King Bed' },
-      { cx: 8.8, cz: -10.5, bedX: 10.0, bedZ: -10.5, yaw: -Math.PI * 0.5, lbl: 'Room 504 King Bed' },
+      { cx: -6.8, cz: 7.4, bedX: -6.8, bedZ: 5.6, yaw: 0, lbl: 'Room 501 King Bed', bathX: -10.8, bathZ: 5.5 },
+      { cx: 8.6, cz: 7.4, bedX: 8.8, bedZ: 5.6, yaw: 0, lbl: 'Room 502 King Bed', bathX: 6.4, bathZ: 5.5 },
+      { cx: -7.0, cz: -10.5, bedX: -9.8, bedZ: -10.5, yaw: Math.PI * 0.5, lbl: 'Room 503 King Bed', bathX: -4.2, bathZ: -15.8 },
+      { cx: 8.8, cz: -10.5, bedX: 10.0, bedZ: -10.5, yaw: -Math.PI * 0.5, lbl: 'Room 504 King Bed', bathX: 7.6, bathZ: -15.8 },
     ];
     for (const r of roomSpecs) {
       // Geometric Warm LED Cove Recessed Tray Ceiling (signature City Inn guestroom ceiling!)
@@ -1432,12 +1596,29 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
       box(fg, [3.6, 0.05, 0.14], [r.cx, F6_Y - 0.24, r.cz + 1.6], warmCoveMat, { castShadow: false });
       box(fg, [0.14, 0.05, 3.2], [r.cx - 1.75, F6_Y - 0.24, r.cz], warmCoveMat, { castShadow: false });
       box(fg, [0.14, 0.05, 3.2], [r.cx + 1.75, F6_Y - 0.24, r.cz], warmCoveMat, { castShadow: false });
-      // Real 3D Luxury King Bed GLB + Espresso Wardrobe + Curved Wood TV Shelf + Flat-Screen TV + Split AC!
+      // Real 3D Luxury King Bed GLB + Bedside Nightstands w/ Warm Glowing Lamps + Study Desk w/ Laptop + Wardrobe + TV + Split AC!
       addLocalGLB(GLB_BED_URL, r.bedX, F5_Y + 0.04, r.bedZ, 1.25, r.yaw, { maxDist: 42 });
       addLocalSeat(r.bedX, F5_Y + 0.62, r.bedZ, r.yaw, r.lbl);
+      // Flanking nightstands & warm fabric bedside lamps
+      for (const sOff of [-1.45, 1.45]) {
+        const nx = r.yaw === 0 ? r.bedX + sOff : r.bedX;
+        const nz = r.yaw === 0 ? r.bedZ - 0.55 : r.bedZ + sOff;
+        box(fg, [0.52, 0.54, 0.46], [nx, F5_Y + 0.27, nz], woodWalnutMat);
+        cylinder(fg, 0.04, 0.06, 0.28, [nx, F5_Y + 0.68, nz], mirrorGoldMat, 8);
+        cylinder(fg, 0.14, 0.18, 0.22, [nx, F5_Y + 0.90, nz], warmCoveMat, 10);
+      }
+      // Curved Wood TV Console + Flat-Screen TV + Study Desk w/ Laptop + Kettle Mini-Bar + Split AC
       box(fg, [1.55, 0.10, 0.44], [r.cx, F5_Y + 0.78, r.cz + 2.8], woodWalnutMat);
       box(fg, [1.32, 0.78, 0.07], [r.cx, F5_Y + 1.52, r.cz + 2.95], darkMetalMat);
       box(fg, [0.92, 0.28, 0.24], [r.cx, F5_Y + 2.85, r.cz + 2.85], acWhiteMat);
+      // Espresso Wardrobe + Mini-Bar Counter
+      box(fg, [1.35, 2.25, 0.58], [r.cx - 2.35, F5_Y + 1.12, r.cz - 1.2], woodWalnutMat);
+      box(fg, [0.40, 0.03, 0.28], [r.cx + 1.15, F5_Y + 0.85, r.cz + 2.75], chromeMat); // Silver laptop on desk corner
+      // Walk-In Glass-Partitioned Tiled En-Suite Bathroom Vanity & Rain Shower!
+      box(fg, [0.06, 2.45, 1.95], [r.bathX, F5_Y + 1.24, r.bathZ], clearGlassMat, { castShadow: false });
+      box(fg, [1.10, 0.84, 0.54], [r.bathX + (r.bathX < 0 ? 0.65 : -0.65), F5_Y + 0.42, r.bathZ - 0.65], emperadorMarbleMat);
+      cylinder(fg, 0.24, 0.18, 0.14, [r.bathX + (r.bathX < 0 ? 0.65 : -0.65), F5_Y + 0.88, r.bathZ - 0.65], porcelainWhiteMat, 10);
+      box(fg, [0.95, 1.05, 0.04], [r.bathX + (r.bathX < 0 ? 0.65 : -0.65), F5_Y + 1.56, r.bathZ - 0.90], chromeMat);
       // Grey Greek-Key Patterned Curtains framing guestroom windows!
       box(fg, [0.55, 2.5, 0.08], [r.cx - 1.85, F5_Y + 1.65, r.cz + 3.2], curtainFabricMat, { castShadow: false });
       box(fg, [0.55, 2.5, 0.08], [r.cx + 1.85, F5_Y + 1.65, r.cz + 3.2], curtainFabricMat, { castShadow: false });
@@ -1456,6 +1637,11 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
     // Executive Platinum Suite Furniture overlooking curved NW Majid Sarani window!
     addLocalGLB(GLB_BED_URL, -6.5, F8_Y + 0.04, 6.2, 1.32, 0, { maxDist: 44 });
     addLocalGLB(GLB_SOFA_URL, 7.6, F8_Y + 0.04, 6.2, 0.94, Math.PI, { maxDist: 44 });
+    box(fg, [1.60, 0.42, 0.95], [7.6, F8_Y + 0.21, 4.4], emperadorMarbleMat);
+    for (const sOff of [-1.5, 1.5]) {
+      box(fg, [0.52, 0.54, 0.46], [-6.5 + sOff, F8_Y + 0.27, 5.5], woodWalnutMat);
+      cylinder(fg, 0.14, 0.18, 0.22, [-6.5 + sOff, F8_Y + 0.72, 5.5], warmCoveMat, 10);
+    }
     addLocalSeat(-6.5, F8_Y + 0.62, 6.2, 0, '8F Platinum Suite King Bed');
     addLocalSeat(7.6, F8_Y + 0.48, 6.2, Math.PI, '8F Executive Lounge Sofa');
     for (const lx of [-6.5, 0.0, 7.5]) box(fg, [2.0, 0.05, 0.22], [lx, F9_Y - 0.22, 6.0], warmCoveMat, { castShadow: false });
@@ -1558,22 +1744,55 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
         const dropH = 0.55 + (v % 4) * 0.26;
         cylinder(fg, 0.055, 0.025, dropH, [pavCx + Math.cos(ang) * 1.84, py + pavH - dropH * 0.45, pavCz + Math.sin(ang) * 1.84], vineGreenMat, 5);
       }
-      // Poolside Bar Counter & Lounging Seating under the Oculus Pavilion
+      // Poolside Bar Counter, High Bar Stools, Backlit Mocktail Shelf & Warm Oculus Hanging Bulbs under the Pavilion!
       addLocalSolidBox(fg, pavCx + 1.8, pavCx + 2.8, pavCz - 2.2, pavCz + 2.2, py, py + 1.05, travertineStoneMat);
       box(fg, [1.12, 0.08, 4.5], [pavCx + 2.3, py + 1.09, pavCz], creamMarbleMat);
+      box(fg, [0.06, 0.06, 4.3], [pavCx + 1.76, py + 0.96, pavCz], warmCoveMat, { castShadow: false });
+      for (const bz of [-1.5, -0.5, 0.5, 1.5]) {
+        cylinder(fg, 0.20, 0.20, 0.08, [pavCx + 1.15, py + 0.72, pavCz + bz], leatherCaramelMat, 12);
+        cylinder(fg, 0.04, 0.14, 0.70, [pavCx + 1.15, py + 0.35, pavCz + bz], chromeMat, 8);
+        cylinder(fg, 0.045, 0.032, 0.14, [pavCx + 2.05, py + 1.20, pavCz + bz], aquaLedMat, 8); // Tropical mocktail glass
+        if (bz === -0.5 || bz === 0.5) addLocalSeat(pavCx + 1.15, py + 0.74, pavCz + bz, Math.PI * 0.5, '8F Poolside Bar Stool');
+      }
+      // Warm Edison pendant globes suspended softly around the vine-draped circular oculus!
+      for (let p = 0; p < 6; p++) {
+        const ang = (p / 6) * Math.PI * 2 + 0.25;
+        const gx = pavCx + Math.cos(ang) * 1.45;
+        const gz = pavCz + Math.sin(ang) * 1.45;
+        cylinder(fg, 0.012, 0.012, 0.52, [gx, py + pavH - 0.26, gz], darkMetalMat, 5);
+        cylinder(fg, 0.07, 0.07, 0.12, [gx, py + pavH - 0.55, gz], warmCoveMat, 8);
+      }
     }
 
-    // 5) White Curved Slatted S-Frame Sun Loungers along Pool Deck (completely clear of circular Jacuzzi at cz=-14.8!)
+    // 5) White Curved Slatted S-Frame Sun Loungers w/ Turquoise Pool Towels & White Canvas Resort Umbrellas!
     for (const [lx, lz, flipX] of [
       [-1.15, -6.2, 1], [-1.15, -8.3, 1], [-1.15, -10.4, 1],
       [-10.2, -8.2, -1], [-10.2, -11.4, -1],
     ]) {
       box(fg, [1.85, 0.10, 0.72], [lx, py + 0.36, lz], loungeWhiteMat);
+      box(fg, [0.58, 0.05, 0.62], [lx - flipX * 0.36, py + 0.43, lz], towelTealMat, { castShadow: false }); // Folded pool towel
       const back = box(fg, [0.72, 0.09, 0.70], [lx + flipX * 0.78, py + 0.56, lz], loungeWhiteMat);
       back.rotation.z = flipX * 0.48;
       box(fg, [1.65, 0.04, 0.05], [lx, py + 0.22, lz - 0.32], chromeMat, { castShadow: false });
       box(fg, [1.65, 0.04, 0.05], [lx, py + 0.22, lz + 0.32], chromeMat, { castShadow: false });
       if (lz === -8.3 || lz === -10.4) addLocalSeat(lx, py + 0.44, lz, -Math.PI * 0.5, 'City Inn Rooftop Pool Sun Lounger');
+    }
+    // 3 White Canvas Resort Umbrellas + Brushed Chrome Outdoor Poolside Rain Shower!
+    for (const [ux, uz] of [[-0.4, -7.25], [-0.4, -9.35], [-10.8, -9.8]]) {
+      cylinder(fg, 0.032, 0.038, 2.55, [ux, py + 1.28, uz], chromeMat, 8);
+      cylinder(fg, 0.28, 0.32, 0.10, [ux, py + 0.05, uz], darkGraniteMat, 10);
+      const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.48, 8), loungeWhiteMat);
+      canopy.position.set(ux, py + 2.52, uz);
+      fg.add(canopy);
+    }
+    // Outdoor poolside stainless rain shower beside NE deck corner
+    cylinder(fg, 0.04, 0.04, 2.35, [-10.8, py + 1.18, -5.8], chromeMat, 8);
+    rodBetween(fg, [-10.8, py + 2.32, -5.8], [-10.35, py + 2.32, -5.8], 0.025, chromeMat, 6);
+    cylinder(fg, 0.14, 0.12, 0.04, [-10.32, py + 2.26, -5.8], chromeMat, 10);
+    // Warm architectural glowing deck bollards around pool perimeter!
+    for (const [bx, bz] of [[-11.4, -7.2], [-11.4, -14.2], [-5.5, -17.8], [4.0, -17.8], [11.4, -14.2], [11.4, -6.5]]) {
+      cylinder(fg, 0.075, 0.085, 0.62, [bx, py + 0.31, bz], darkMetalMat, 8);
+      cylinder(fg, 0.068, 0.068, 0.14, [bx, py + 0.68, bz], warmCoveMat, 8);
     }
 
     // 6) Black Horizontal-Bar Metal Perimeter Safety Railings + Potted Palms & Warm Bollards!
@@ -1629,12 +1848,24 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
         minY: RF_Y, maxY: RF_Y + 1.3,
       });
     }
-    // Sky Observatory Coffee Tables & Panoramic Lounge Seating under the Curved White Pergola!
-    for (const [tx, tz] of [[-6.2, 6.2], [5.8, 6.2]]) {
+    // Sky Observatory Coffee Tables, Sky Café Bar, Lounge Sofas, Potted Palms & Panoramic Brass Telescope!
+    addLocalSolidBox(fg, -8.8, -4.4, 2.2, 3.1, RF_Y, RF_Y + 1.04, emperadorMarbleMat);
+    box(fg, [4.55, 0.08, 1.05], [-6.6, RF_Y + 1.08, 2.65], creamMarbleMat);
+    box(fg, [4.3, 0.05, 0.06], [-6.6, RF_Y + 0.94, 3.14], warmCoveMat, { castShadow: false });
+    addLocalGLB(GLB_SOFA_URL, 6.2, RF_Y + 0.04, 3.8, 0.94, 0, { maxDist: 65 });
+    addLocalSeat(6.2, RF_Y + 0.48, 3.8, 0, 'Level 10 Sky Lounge Chesterfield Sofa');
+    for (const [tx, tz] of [[-6.2, 6.8], [5.8, 6.8]]) {
       cylinder(fg, 0.72, 0.72, 0.06, [tx, RF_Y + 0.72, tz], creamMarbleMat, 14);
       cylinder(fg, 0.08, 0.18, 0.70, [tx, RF_Y + 0.35, tz], chromeMat, 8);
+      cylinder(fg, 0.07, 0.08, 0.20, [tx, RF_Y + 0.85, tz], warmCoveMat, 8); // Table lantern
       addLocalGLB(GLB_CHAIR_URL, tx - 1.0, RF_Y + 0.04, tz, 0.94, Math.PI * 0.5, { maxDist: 65 });
       addLocalSeat(tx - 1.0, RF_Y + 0.48, tz, Math.PI * 0.5, 'City Inn Sky Observatory Seat');
+    }
+    // Panoramic Brass Viewing Telescope aimed across Majid Sarani & Shib Bari More!
+    cylinder(fg, 0.05, 0.12, 1.25, [-2.4, RF_Y + 0.62, 10.2], darkMetalMat, 10);
+    rodBetween(fg, [-2.4, RF_Y + 1.28, 9.95], [-2.4, RF_Y + 1.38, 10.68], 0.055, mirrorGoldMat, 10);
+    for (const [px, pz] of [[-11.0, 9.8], [10.8, 9.8], [-11.0, -1.6], [10.8, -1.6]]) {
+      addLocalGLB(GLB_PALM_URL, px, RF_Y + 0.04, pz, 1.85, px * 0.4, { maxDist: 75 });
     }
   }
 

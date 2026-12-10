@@ -3090,7 +3090,7 @@ function setUltraFastPerf(enabled) {
 
 function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynamic = false) {
   if (!sun || inStudio) return;
-  const radius = quality === 'extreme' ? 25 : (quality === 'ultra' ? 22 : (quality === 'high' ? 21 : (quality === 'medium' ? 20 : 18)));
+  const radius = Math.abs(sun.shadow.camera.right || 25);
   const mapSize = sun.shadow.mapSize.x || 2048;
   const texel = (radius * 2) / mapSize;
 
@@ -3194,8 +3194,8 @@ function applyQuality(nextQuality) {
   // Adaptive 4-tap bilinear + 8-tap edge-refined PCF shadow kernel stays razor-sharp at 1536 (iGPU: 2.7cm/texel, 1.8x faster 60Hz walk pass!) & 2560 (dGPU: 1.95cm/texel)!
   const ultraShadowRes = (!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 4096) ? 2048 : 1536;
   const extremeShadowRes = (!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 8192)
-    ? 2560
-    : ((!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 4096) ? 2048 : 1536);
+    ? 3072
+    : ((!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 4096) ? 2560 : 1536);
   const highShadowRes = 1536;
   const shadowSizes = { low: 1024, medium: 1536, high: highShadowRes, ultra: ultraShadowRes, extreme: extremeShadowRes };
   const useShadows = shadowsOverride === 'on'
@@ -3206,11 +3206,11 @@ function applyQuality(nextQuality) {
   renderer.setPixelRatio(activeRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = isExtreme ? 1.08 : (isUltra ? 1.07 : (isHigh ? 1.05 : 1.03));
+  renderer.toneMappingExposure = isExtreme ? 1.10 : (isUltra ? 1.07 : (isHigh ? 1.05 : 1.03));
   if (composer) {
-    // 2x Hardware WebGL2 MSAA strictly on renderTarget2 (the geometry RenderPass buffer); renderTarget1 stays 0-sample!
+    // Dedicated GPU EXTREME gets crisp 4x Hardware WebGL2 MSAA on geometry target; High/Ultra/iGPU use 2x MSAA (zero FXAA smear, 60+ FPS!)
     const wantSamples = (!isEarlySoftwareGpu && !softwareRendererDetected && renderer.capabilities.isWebGL2)
-      ? 2
+      ? ((isExtreme && isDedicatedHardwareGpu) ? 4 : 2)
       : 0;
     if (composer.renderTarget1 && composer.renderTarget1.samples !== 0) {
       composer.renderTarget1.samples = 0;
@@ -3268,27 +3268,27 @@ function applyQuality(nextQuality) {
   }
   if (hemisphereLight) {
     hemisphereLight.visible = true;
-    hemisphereLight.intensity = isLow && !inStudio ? 1.22 : (isUltra ? 1.12 : 1.04);
+    hemisphereLight.intensity = isLow && !inStudio ? 1.22 : (isExtreme ? 1.18 : (isUltra ? 1.12 : 1.04));
     hemisphereLight.color.setHex(0xbad9f7);
     hemisphereLight.groundColor.setHex(0x685b4a);
   }
   if (sun) {
     sun.visible = true;
-    sun.intensity = isExtreme ? 2.86 : (isUltra ? 2.75 : (isHigh ? 2.42 : 2.08));
+    sun.intensity = isExtreme ? 2.95 : (isUltra ? 2.75 : (isHigh ? 2.42 : 2.08));
     sun.castShadow = useShadows;
     if (useShadows) {
       const size = shadowSizes[quality] || 1536;
       const radius = isDedicatedHardwareGpu
-        ? (isExtreme ? 25 : (isUltra ? 22 : (isHigh ? 21 : (quality === 'medium' ? 20 : 18))))
-        : (isExtreme ? 21 : (isUltra ? 20 : (isHigh ? 19 : (quality === 'medium' ? 18 : 16))));
+        ? (isExtreme ? 28 : (isUltra ? 22 : (isHigh ? 21 : (quality === 'medium' ? 20 : 18))))
+        : (isExtreme ? 22 : (isUltra ? 20 : (isHigh ? 19 : (quality === 'medium' ? 18 : 16))));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
       sun.shadow.camera.bottom = -radius;
       sun.shadow.camera.near = 8;
       sun.shadow.camera.far = isDedicatedHardwareGpu
-        ? (isExtreme ? 166 : (isUltra ? 152 : 128))
-        : (isExtreme ? 136 : (isUltra ? 130 : 120));
+        ? (isExtreme ? 176 : (isUltra ? 152 : 128))
+        : (isExtreme ? 140 : (isUltra ? 130 : 120));
       sun.shadow.camera.updateProjectionMatrix();
 
       if (sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size) {
