@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
-import { box, cylinder, rodBetween, mergeStaticMeshes, seededRandom } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials, seededRandom } from './scene-utils.js';
 import {
   attachDerivedPBRMaps,
   applyRainWetSurfaceShader,
@@ -1305,8 +1305,35 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     }
     return pivot;
   };
+    // Yellow & black painted roadside guard bollards flanking gate driveway apron (`step_6_shot_1.png`)
+  const bollardYellowMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.56 });
+  allMats.push(bollardYellowMat);
+  for (const bx of [-2.44, 2.44]) {
+    cylinder(exteriorStatic, 0.09, 0.10, 0.62, [bx, 0.36, 1.56], bollardYellowMat, 10);
+    cylinder(exteriorStatic, 0.095, 0.095, 0.16, [bx, 0.24, 1.56], darkSteelMat, 10);
+    cylinder(exteriorStatic, 0.095, 0.095, 0.14, [bx, 0.52, 1.56], darkSteelMat, 10);
+  }
+  // Authentic weathered roadside green-and-yellow wooden book/photocopy corner signboard & tin eaves on far West wall (`step_6_shot_1.png` left!)
+  {
+    const SX = -6.8;
+    const SZ = 0.26;
+    const stallRoof = box(exteriorStatic, [2.65, 0.06, 0.92], [SX, 2.38, SZ + 0.30], rustedTinMat, { castShadow: false });
+    stallRoof.rotation.x = 0.24;
+    const stallBoard = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.85, 0.72),
+      new THREE.MeshBasicMaterial({
+        map: makeSignTex({ title: 'সবুরুন নেসা বুক স্টল ও ফটোকপি', subtitle: 'দাখিল · আলিম · ফাজিল গাইড ও খাতা', bg: '#166534', fg: '#fef08a', accent: '#ffffff', border: '#facc15', width: 512, height: 160 }),
+      }),
+    );
+    stallBoard.position.set(SX, 1.68, SZ - 0.08);
+    dynamicG.add(stallBoard);
+  }
+
+  // Merge each movable stainless steel gate leaf (~100 rods/spheres/rings -> 2 batched draw calls!) while keeping 100% identical 3D geometry & smooth [E] swing!
   const gateLeafLeft = buildStainlessGateLeaf(-2.08, 2.04, 1, false);
   const gateLeafRight = buildStainlessGateLeaf(2.08, 2.04, -1, true);
+  try { mergeStaticMeshes(gateLeafLeft); } catch {}
+  try { mergeStaticMeshes(gateLeafRight); } catch {}
 
   // Ochre-Yellow Paneled Boundary Walls with Corrugated Rusted Tin Coping + Wall-Base Monsoon AO (`step_8_shot_2.png`)
   const addOchreWallRun = (x0, z0, x1, z1, height = 2.04, addPosts = true, quotes = null) => {
@@ -1415,9 +1442,11 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     addCatenaryWire(exteriorStatic, [-8.8, wy, poleZ + dz], [16.2, wy, poleZ + dz], sag, 0.013, darkSteelMat, 8);
     addCatenaryWire(exteriorStatic, [16.2, wy, poleZ + dz], [23.4, wy, poleZ + dz], sag * 0.45, 0.013, darkSteelMat, 5);
   }
-  // Cross-road overhead cables visible in `step_26_shot_3.png` spanning over the Madrasa gate toward Masjid-e-Tayyeba!
+  // Cross-road overhead cables visible in `step_26_shot_3.png` + realistic black service drop-wires feeding into Guardhouse & 3F Blue Building!
   addCatenaryWire(exteriorStatic, [-8.8, 7.68, poleZ + 0.4], [-4.5, 7.45, 10.2], 0.56, 0.012, darkSteelMat, 6);
   addCatenaryWire(exteriorStatic, [16.2, 7.68, poleZ + 0.4], [5.8, 7.45, 10.2], 0.62, 0.012, darkSteelMat, 6);
+  addCatenaryWire(exteriorStatic, [-8.8, 7.62, poleZ - 0.1], [-6.6, 6.85, -3.2], 0.36, 0.010, darkSteelMat, 5);
+  addCatenaryWire(exteriorStatic, [16.2, 7.62, poleZ - 0.1], [6.4, 3.05, -2.2], 0.54, 0.010, darkSteelMat, 5);
 
   // Solar Campus Pole Lamp peeking cleanly above East yellow wall (`step_8_shot_2.png`)
   cylinder(exteriorStatic, 0.045, 0.065, 4.5, [4.6, 2.25, -1.6], darkSteelMat, 8);
@@ -1673,23 +1702,41 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     }
   }
 
-  // Rooftop Slab + Iconic Notched/Stepped Blue Parapet Columns (`step_26_shot_3.png` top-right!) + Stair Mumty & Water Tank
+  // Rooftop Slab + Iconic Notched/Stepped Blue Parapet Columns (`step_26_shot_3.png` top-right!) + Coping Cap, Stair Mumty, Dual Tanks & Dish
   const blueRoofY = BLUE_FLOORS[3];
   box(exteriorStatic, [BLUE_X1 - BLUE_X0, 0.22, BLUE_Z1 - BLUE_Z0], [(BLUE_X0 + BLUE_X1) * 0.5, blueRoofY - 0.11, (BLUE_Z0 + BLUE_Z1) * 0.5], courtyardConcreteMat);
   box(exteriorStatic, [0.20, 0.76, BLUE_Z1 - BLUE_Z0], [BLUE_X1 - 0.10, blueRoofY + 0.38, (BLUE_Z0 + BLUE_Z1) * 0.5], ceruleanBlueMat);
   box(exteriorStatic, [0.20, 0.76, BLUE_Z1 - BLUE_Z0], [BLUE_X0 + 0.10, blueRoofY + 0.38, (BLUE_Z0 + BLUE_Z1) * 0.5], ceruleanBlueMat);
   box(exteriorStatic, [BLUE_X1 - BLUE_X0, 0.76, 0.20], [(BLUE_X0 + BLUE_X1) * 0.5, blueRoofY + 0.38, BLUE_Z1 - 0.10], ceruleanBlueMat);
   box(exteriorStatic, [BLUE_X1 - BLUE_X0, 0.76, 0.20], [(BLUE_X0 + BLUE_X1) * 0.5, blueRoofY + 0.38, BLUE_Z0 + 0.10], ceruleanBlueMat);
+  // Crisp coral-red coping cap running atop all 4 parapet walls
+  box(exteriorStatic, [0.28, 0.08, BLUE_Z1 - BLUE_Z0 + 0.08], [BLUE_X1 - 0.10, blueRoofY + 0.78, (BLUE_Z0 + BLUE_Z1) * 0.5], coralRedTrimMat);
+  box(exteriorStatic, [0.28, 0.08, BLUE_Z1 - BLUE_Z0 + 0.08], [BLUE_X0 + 0.10, blueRoofY + 0.78, (BLUE_Z0 + BLUE_Z1) * 0.5], coralRedTrimMat);
+  box(exteriorStatic, [BLUE_X1 - BLUE_X0 + 0.08, 0.08, 0.28], [(BLUE_X0 + BLUE_X1) * 0.5, blueRoofY + 0.78, BLUE_Z1 - 0.10], coralRedTrimMat);
+  box(exteriorStatic, [BLUE_X1 - BLUE_X0 + 0.08, 0.08, 0.28], [(BLUE_X0 + BLUE_X1) * 0.5, blueRoofY + 0.78, BLUE_Z0 + 0.10], coralRedTrimMat);
   // Stepped column piers rising above the East roof parapet with coral-red front caps (`step_26_shot_3.png`!)
   for (let b = 0; b <= BLUE_BAYS; b++) {
     const pz = BLUE_Z0 + b * BLUE_BAY_LEN;
     box(exteriorStatic, [0.46, 0.46, 0.46], [BLUE_X1 - 0.23, blueRoofY + 0.96, pz], ceruleanBlueMat);
     box(exteriorStatic, [0.09, 0.46, 0.22], [BLUE_X1 + 0.03, blueRoofY + 0.96, pz], coralRedTrimMat);
   }
-  // Staircase rooftop mumty + raised black PVC overhead water tank
+  // Painted brick-edged flowerbed curbing along GF Blue Colonnade holding the 14 terracotta potted plants + wall suggestion box & electricity meter board!
+  box(exteriorStatic, [0.96, 0.14, 24.4], [-5.52, 0.14, -16.2], acadMaroonMat, { castShadow: false });
+  box(exteriorStatic, [0.82, 0.15, 24.1], [-5.52, 0.145, -16.2], earthenPathMat, { castShadow: false });
+  box(exteriorStatic, [0.16, 0.46, 0.34], [BLUE_VER_X + 0.14, 1.56, -5.2], guardTealMat, { castShadow: false });
+  box(exteriorStatic, [0.14, 0.52, 0.42], [BLUE_VER_X + 0.14, 1.72, -24.2], channelGateGreyMat, { castShadow: false });
+  // Staircase rooftop mumty with door + dual raised Sintex overhead water tanks + PVC supply pipe + rooftop TV dish!
   box(exteriorStatic, [4.6, 2.55, 4.9], [-14.8, blueRoofY + 1.275, -27.9], ceruleanBlueMat);
+  box(exteriorStatic, [0.08, 2.02, 0.98], [-12.48, blueRoofY + 1.02, -26.8], darkSteelMat);
   box(exteriorStatic, [4.95, 0.18, 5.25], [-14.8, blueRoofY + 2.64, -27.9], coralRedTrimMat);
-  cylinder(exteriorStatic, 0.70, 0.70, 1.38, [-14.8, blueRoofY + 3.42, -28.2], darkSteelMat, 12);
+  cylinder(exteriorStatic, 0.70, 0.70, 1.38, [-14.8, blueRoofY + 3.42, -28.6], darkSteelMat, 12);
+  cylinder(exteriorStatic, 0.58, 0.58, 1.18, [-14.8, blueRoofY + 3.32, -27.0], guardTealMat, 12);
+  cylinder(exteriorStatic, 0.035, 0.035, 1.05, [-9.6, blueRoofY + 0.54, -9.5], darkSteelMat, 6);
+  const tvDish = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.35), alumFrameMat);
+  tvDish.position.set(-9.6, blueRoofY + 1.12, -9.5);
+  tvDish.rotation.x = 1.05;
+  tvDish.rotation.z = -0.45;
+  exteriorStatic.add(tvDish);
 
   // South 2F Bengali Frieze Signboard on Blue Building (`step_11_shot_1.png`)
   const blueFrieze = new THREE.Mesh(
@@ -1810,15 +1857,27 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     exteriorStatic.add(hipRoof);
   }
 
-  // 8 Proud Continuous Vertical Brick-Terracotta Structural Pilasters + Overhanging Roof Cornice (`step_26_shot_1.png`)
+  // 8 Proud Continuous Vertical Brick-Terracotta Structural Pilasters + Sculpted Floor Capital Collars (`step_26_shot_1.png`)
   const fullAcadH = ACAD_FLOORS[5] - ACAD_FLOORS[0] + 0.96;
   for (let p = 0; p <= ACAD_BAYS; p++) {
     const px = ACAD_STAIR_X1 + p * ACAD_BAY_W;
     box(exteriorStatic, [0.36, fullAcadH, 0.48], [px, ACAD_FLOORS[0] + fullAcadH * 0.5, ACAD_Z1 - 0.04], acadMaroonMat);
+    for (let fl = 1; fl <= 5; fl++) {
+      box(exteriorStatic, [0.46, 0.12, 0.56], [px, ACAD_FLOORS[fl] - 0.04, ACAD_Z1 - 0.02], acadMaroonMat, { castShadow: false });
+    }
   }
-  // Stepped overhanging terracotta roofline cornice + continuous roof parapet
-  box(exteriorStatic, [ACAD_X1 - ACAD_X0 + 0.72, 0.34, ACAD_Z1 - ACAD_Z0 + 0.72], [(ACAD_X0 + ACAD_X1) * 0.5, ACAD_FLOORS[5] + 0.92, (ACAD_Z0 + ACAD_Z1) * 0.5], acadMaroonMat);
-  box(exteriorStatic, [ACAD_X1 - ACAD_X0 + 0.36, 0.20, ACAD_Z1 - ACAD_Z0 + 0.36], [(ACAD_X0 + ACAD_X1) * 0.5, ACAD_FLOORS[5] + 0.68, (ACAD_Z0 + ACAD_Z1) * 0.5], acadCreamMat);
+  // HOLLOW 4-Sided Overhanging Terracotta Roofline Cornice Rim (reveals realistic walkable concrete 5F roof terrace instead of a flat red box!)
+  {
+    const rW = ACAD_X1 - ACAD_X0 + 0.72;
+    const rD = ACAD_Z1 - ACAD_Z0 + 0.72;
+    const rCX = (ACAD_X0 + ACAD_X1) * 0.5;
+    const rCZ = (ACAD_Z0 + ACAD_Z1) * 0.5;
+    const cornY = ACAD_FLOORS[5] + 0.92;
+    box(exteriorStatic, [rW, 0.28, 0.58], [rCX, cornY, ACAD_Z1 + 0.12], acadMaroonMat);
+    box(exteriorStatic, [rW, 0.28, 0.58], [rCX, cornY, ACAD_Z0 - 0.12], acadMaroonMat);
+    box(exteriorStatic, [0.58, 0.28, rD], [ACAD_X0 - 0.12, cornY, rCZ], acadMaroonMat);
+    box(exteriorStatic, [0.58, 0.28, rD], [ACAD_X1 + 0.12, cornY, rCZ], acadMaroonMat);
+  }
   // PVC Rainwater Downpipes tucked neatly behind East & West pilasters
   for (const rpx of [ACAD_STAIR_X1 + 0.26, ACAD_X1 - 0.26]) {
     cylinder(exteriorStatic, 0.045, 0.045, 17.8, [rpx, 9.4, ACAD_Z1 - 0.32], pvcPipeMat, 6);
@@ -1972,12 +2031,22 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     dynamicG.add(wm);
   }
 
-  // 5F Roof Slab & Parapet
+  // 5F Walkable Weathered-Concrete Roof Terrace + 4-Sided Parapet + Elevated Twin Water Tanks & PVC Supply Manifold!
   const acadRoofY = ACAD_FLOORS[5];
   box(exteriorStatic, [ACAD_X1 - ACAD_X0, 0.22, ACAD_Z1 - ACAD_Z0], [(ACAD_X0 + ACAD_X1) * 0.5, acadRoofY - 0.11, (ACAD_Z0 + ACAD_Z1) * 0.5], courtyardConcreteMat);
-  box(exteriorStatic, [ACAD_X1 - ACAD_X0, 0.85, 0.22], [(ACAD_X0 + ACAD_X1) * 0.5, acadRoofY + 0.425, ACAD_Z0 + 0.11], acadCreamMat);
-  box(exteriorStatic, [0.22, 0.85, ACAD_Z1 - ACAD_Z0], [ACAD_X0 + 0.11, acadRoofY + 0.425, (ACAD_Z0 + ACAD_Z1) * 0.5], acadCreamMat);
-  box(exteriorStatic, [0.22, 0.85, ACAD_Z1 - ACAD_Z0], [ACAD_X1 - 0.11, acadRoofY + 0.425, (ACAD_Z0 + ACAD_Z1) * 0.5], acadCreamMat);
+  box(exteriorStatic, [ACAD_X1 - ACAD_X0, 0.85, 0.24], [(ACAD_X0 + ACAD_X1) * 0.5, acadRoofY + 0.425, ACAD_Z0 + 0.12], acadCreamMat);
+  box(exteriorStatic, [ACAD_X1 - ACAD_X0, 0.85, 0.24], [(ACAD_X0 + ACAD_X1) * 0.5, acadRoofY + 0.425, ACAD_Z1 - 0.12], acadCreamMat);
+  box(exteriorStatic, [0.24, 0.85, ACAD_Z1 - ACAD_Z0], [ACAD_X0 + 0.12, acadRoofY + 0.425, (ACAD_Z0 + ACAD_Z1) * 0.5], acadCreamMat);
+  box(exteriorStatic, [0.24, 0.85, ACAD_Z1 - ACAD_Z0], [ACAD_X1 - 0.12, acadRoofY + 0.425, (ACAD_Z0 + ACAD_Z1) * 0.5], acadCreamMat);
+  // Elevated Rooftop Water Tanks on concrete piers + PVC distribution pipes (real Khulna academic skyline detail!)
+  box(exteriorStatic, [4.4, 0.48, 2.2], [14.8, acadRoofY + 0.24, -41.6], concreteCurbMat);
+  cylinder(exteriorStatic, 0.82, 0.82, 1.65, [13.7, acadRoofY + 1.30, -41.6], darkSteelMat, 12);
+  cylinder(exteriorStatic, 0.82, 0.82, 1.65, [15.9, acadRoofY + 1.30, -41.6], guardTealMat, 12);
+  rodBetween(exteriorStatic, [13.7, acadRoofY + 0.72, -41.6], [15.9, acadRoofY + 0.72, -41.6], 0.04, pvcPipeMat, 6);
+  // Concrete rooftop rainwater gutter outlets along East edge
+  for (let sp = 0; sp < 4; sp++) {
+    box(exteriorStatic, [0.42, 0.10, 0.14], [ACAD_X1 + 0.16, acadRoofY + 0.14, ACAD_Z0 + 2.2 + sp * 2.6], concreteCurbMat, { castShadow: false });
+  }
 
   // Attached Southeast Stepped Brick-Red Gabled Entrance Portico (`step_26_shot_1.png` & `step_30_shot_3.png`!)
   const PORT_X0 = 14.6;
@@ -2053,6 +2122,8 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     }
     box(porticoGateGroup, [0.06, 0.14, 0.06], [gw * 0.5, 1.32, 0.03], brassMat);
   }
+  // Collapse 183 individual scissor rods/bars into 2 batched draw calls while keeping smooth [E] collapsible fold animation!
+  try { mergeStaticMeshes(porticoGateGroup); } catch {}
 
   addLocalCollider(ACAD_X0, ACAD_X0 + 0.28, ACAD_Z0, ACAD_Z1, 0, acadRoofY + 1.2);
   addLocalCollider(ACAD_X1 - 0.28, ACAD_X1, ACAD_Z0, ACAD_Z1, 0, acadRoofY + 1.2);
@@ -2223,8 +2294,10 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     }
     addWallBaseAOStrip(exteriorStatic, MW, 0.65, [MCX, 0.06, MZ0 - 0.08], Math.PI);
 
-    // Dark polished granite grand ground entrance portal + warm glowing recessed prayer hall interior!
+    // Dark polished granite grand ground entrance portal + entrance steps + warm glowing recessed prayer hall interior!
     box(exteriorStatic, [6.6, 4.35, 0.38], [MCX, 2.175, MZ0 - 0.16], mosquePortalDarkMat);
+    box(exteriorStatic, [5.4, 0.16, 0.65], [MCX, 0.08, MZ0 - 0.48], mosquePortalDarkMat, { castShadow: false });
+    box(exteriorStatic, [1.45, 0.62, 0.34], [MCX - 2.35, 0.44, MZ0 - 0.42], teakWoodMat, { castShadow: false }); // Mosque wooden shoe rack!
     box(exteriorStatic, [3.6, 2.75, 0.18], [MCX, 1.38, MZ0 - 0.28], warmPrayerGlowMat, { castShadow: false });
     // Decorative black vertical grillwork across mosque doorway
     for (let dg = -4; dg <= 4; dg++) {
@@ -2240,24 +2313,38 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     mosqueSign.rotation.y = Math.PI;
     dynamicG.add(mosqueSign);
 
-    // Iconic Twin Vertical Columns of Reflective Sky-Blue Multi-Pane Windows on Floors 2–5 (`step_26_shot_3.png`)!
+    // Iconic Twin Vertical Columns of Reflective Sky-Blue Multi-Pane Windows on North + Side Facades (Floors 2–5, `step_26_shot_3.png`)!
     for (let fl = 1; fl < 5; fl++) {
       const wy = 1.72 + fl * 3.48;
       for (const [wx, isAjar] of [[MCX - 4.2, fl === 4], [MCX + 4.2, fl === 3]]) {
         box(exteriorStatic, [2.85, 2.38, 0.14], [wx, wy, MZ0 - 0.06], mosqueBlueGlassMat);
-        // White multi-pane aluminum grid mullions (2×2 panes!)
         box(exteriorStatic, [2.92, 0.09, 0.20], [wx, wy + 1.19, MZ0 - 0.10], blueColWhiteMat);
         box(exteriorStatic, [2.92, 0.09, 0.20], [wx, wy - 1.19, MZ0 - 0.10], blueColWhiteMat);
         box(exteriorStatic, [2.92, 0.07, 0.18], [wx, wy, MZ0 - 0.10], blueColWhiteMat);
         box(exteriorStatic, [0.09, 2.42, 0.20], [wx - 1.42, wy, MZ0 - 0.10], blueColWhiteMat);
         box(exteriorStatic, [0.09, 2.42, 0.20], [wx + 1.42, wy, MZ0 - 0.10], blueColWhiteMat);
         box(exteriorStatic, [0.07, 2.40, 0.18], [wx, wy, MZ0 - 0.10], blueColWhiteMat);
-        // Slightly open dark shaded pane matching `step_26_shot_3.png`!
         if (isAjar) {
           box(exteriorStatic, [1.28, 1.06, 0.18], [wx - 0.68, wy - 0.56, MZ0 - 0.09], darkInteriorDepthMat);
         }
       }
+      // East & West side facade reflective sky-blue windows so mosque is 360-degree detailed from aerial & road views!
+      for (const sideX of [MX0 - 0.05, MX1 + 0.05]) {
+        for (const wz of [MZ0 + 3.2, MZ0 + 7.6]) {
+          box(exteriorStatic, [0.12, 2.15, 2.45], [sideX, wy, wz], mosqueBlueGlassMat, { castShadow: false });
+          box(exteriorStatic, [0.16, 0.08, 2.52], [sideX, wy, wz], blueColWhiteMat, { castShadow: false });
+          box(exteriorStatic, [0.16, 2.20, 0.08], [sideX, wy, wz], blueColWhiteMat, { castShadow: false });
+        }
+      }
     }
+    // Decorative Islamic Roofline Parapet Pillars around 5F Mosque Terrace
+    for (let mp = 0; mp <= 6; mp++) {
+      const mpx = MX0 + (mp / 6) * MW;
+      box(exteriorStatic, [0.36, 0.92, 0.36], [mpx, MH + 0.46, MZ0 + 0.18], blueColWhiteMat, { castShadow: false });
+      box(exteriorStatic, [0.36, 0.92, 0.36], [mpx, MH + 0.46, MZ1 - 0.18], blueColWhiteMat, { castShadow: false });
+    }
+    box(exteriorStatic, [MW, 0.16, 0.24], [MCX, MH + 0.72, MZ0 + 0.18], mosqueGreyMat, { castShadow: false });
+    box(exteriorStatic, [MW, 0.16, 0.24], [MCX, MH + 0.72, MZ1 - 0.18], mosqueGreyMat, { castShadow: false });
 
     // Iconic Central Square Minaret Tower + Chamfered Cantilevered Balcony + Ribbed White Onion Dome + Rooftop Stair Rail (`step_26_shot_3.png`!)
     const minY0 = 4.35;
@@ -2352,44 +2439,44 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
   // Lush Corner Tree right between 3-Story Blue Building & 5-Story Academic Building (`step_26_shot_1.png`!)
   addLocalFoliage(TRIPO_BAKUL_URL, -4.6, 0.08, -29.8, 6.4, 0.8, { scaleXZ: 0.88 });
 
-  // Dense Lush Cluster of 14 Terracotta Potted Plants + Bougainvillea along the 3-Story Blue GF Colonnade (`step_26_shot_3.png` bottom-right!)
+  // Dense Lush Cluster of 12 Terracotta Potted Plants + Bougainvillea along the 3-Story Blue GF Colonnade (`step_26_shot_3.png` bottom-right!)
   for (let p = 0; p < 12; p++) {
     const pz = -4.6 - p * 2.15;
     const px = p % 2 === 0 ? -5.62 : -5.18;
-    addLocalFoliage(KHULNA_POT_PLANT_URL, px, 0.08, pz, 0.86 + (p % 3) * 0.16, p * 0.85, { scaleXZ: 1.04, maxDist: 175 });
+    addLocalFoliage(KHULNA_POT_PLANT_URL, px, 0.08, pz, 0.86 + (p % 3) * 0.16, p * 0.85, { scaleXZ: 1.04, maxDist: 62, castShadow: false });
   }
-  addLocalFoliage(KHULNA_BOUGAINVILLEA_URL, -5.4, 0.08, -10.2, 1.65, 0.4, { scaleXZ: 1.05, maxDist: 175 });
-  addLocalFoliage(KHULNA_BOUGAINVILLEA_URL, 21.8, 0.08, -2.1, 2.25, 2.1, { scaleXZ: 1.15, maxDist: 175 });
-  addLocalFoliage(KHULNA_BOUGAINVILLEA_URL, -17.0, 0.08, -2.0, 2.05, 1.1, { scaleXZ: 1.05, maxDist: 175 });
+  addLocalFoliage(KHULNA_BOUGAINVILLEA_URL, -5.4, 0.08, -10.2, 1.65, 0.4, { scaleXZ: 1.05, maxDist: 75, castShadow: false });
+  addLocalFoliage(KHULNA_BOUGAINVILLEA_URL, 21.8, 0.08, -2.1, 2.25, 2.1, { scaleXZ: 1.15, maxDist: 75, castShadow: false });
+  addLocalFoliage(KHULNA_BOUGAINVILLEA_URL, -17.0, 0.08, -2.0, 2.05, 1.1, { scaleXZ: 1.05, maxDist: 75, castShadow: false });
 
-  // Campus Benches, KCC Dustbins, Guardhouse Water Bucket & Plastic Stool + Ixora Garden Bushes
+  // Campus Benches, KCC Dustbins, Guardhouse Water Bucket & Plastic Stool + Ixora Garden Bushes (small props skip sun shadow pass!)
   for (const [bx, bz, br] of [[21.4, -10.5, -Math.PI * 0.5], [21.4, -20.5, -Math.PI * 0.5], [10.6, -2.0, Math.PI]]) {
-    addLocalFoliage(KHULNA_CAMPUS_BENCH_URL, bx, 0.08, bz, 0.92, br, { scaleXZ: 1.0, maxDist: 175 });
+    addLocalFoliage(KHULNA_CAMPUS_BENCH_URL, bx, 0.08, bz, 0.92, br, { scaleXZ: 1.0, maxDist: 65, castShadow: false });
     seats.push({ lx: bx, ly: 0.52, lz: bz, yaw: br, label: 'Madrasah Courtyard Bench' });
   }
-  addLocalFoliage(KHULNA_KCC_DUSTBIN_URL, 3.2, 0.08, -1.6, 0.95, 0.3, { maxDist: 160 });
-  addLocalFoliage(KHULNA_KCC_DUSTBIN_URL, 13.8, 0.08, -31.8, 0.95, -0.4, { maxDist: 160 });
-  addLocalFoliage(KHULNA_WATER_BUCKET_URL, 7.5, 0.08, -2.6, 0.48, 0.7, { maxDist: 140 });
-  addLocalFoliage(KHULNA_PLASTIC_STOOL_URL, 3.3, 0.08, -2.9, 0.52, 0.4, { maxDist: 140 });
-  addLocalFoliage(KHULNA_CLASSROOM_CHAIR_URL, -5.2, 0.08, -6.2, 0.88, 1.2, { maxDist: 140 });
+  addLocalFoliage(KHULNA_KCC_DUSTBIN_URL, 3.2, 0.08, -1.6, 0.95, 0.3, { maxDist: 60, castShadow: false });
+  addLocalFoliage(KHULNA_KCC_DUSTBIN_URL, 13.8, 0.08, -31.8, 0.95, -0.4, { maxDist: 60, castShadow: false });
+  addLocalFoliage(KHULNA_WATER_BUCKET_URL, 7.5, 0.08, -2.6, 0.48, 0.7, { maxDist: 55, castShadow: false });
+  addLocalFoliage(KHULNA_PLASTIC_STOOL_URL, 3.3, 0.08, -2.9, 0.52, 0.4, { maxDist: 55, castShadow: false });
+  addLocalFoliage(KHULNA_CLASSROOM_CHAIR_URL, -5.2, 0.08, -6.2, 0.88, 1.2, { maxDist: 55, castShadow: false });
   for (let ix = 0; ix < 6; ix++) {
-    addLocalFoliage(TRIPO_IXORA_URL, 7.6 + ix * 2.5, 0.08, -1.2, 1.08, ix * 1.1, { scaleXZ: 1.08, maxDist: 175 });
+    addLocalFoliage(TRIPO_IXORA_URL, 7.6 + ix * 2.5, 0.08, -1.2, 1.08, ix * 1.1, { scaleXZ: 1.08, maxDist: 65, castShadow: false });
   }
 
-  // 220 GPU-Instanced 3D Durba Grass Clumps across Courtyard Lawn + Roadside Wall-Base Crack Weeds (`step_8_shot_2.png`, `step_30_shot_3.png`)!
+  // 195 GPU-Instanced 3D Durba Grass Clumps (smart 42m draw distance so South Central Rd stays locked 60+ FPS while courtyard stays 100% lush!)
   const grassRng = seededRandom(198605);
   for (let g = 0; g < 195; g++) {
     const gx = -3.2 + grassRng() * 24.8;
     const gz = -31.8 + grassRng() * 23.6;
     addLocalFoliage(DURBA_GRASS_3D_URL, gx, 0.09, gz, 0.20 + grassRng() * 0.20, grassRng() * Math.PI * 2, {
-      scaleXZ: 1.1 + grassRng() * 0.7, maxDist: 145, swayAmp: 0.016,
+      scaleXZ: 1.1 + grassRng() * 0.7, maxDist: 42, swayAmp: 0.016, castShadow: false,
     });
   }
   // Wild roadside grass tufts sprouting naturally along the East ochre wall sidewalk seam (`step_8_shot_2.png` bottom!)
   for (let rw = 0; rw < 25; rw++) {
     const gx = 3.2 + rw * 0.78 + (grassRng() - 0.5) * 0.25;
     addLocalFoliage(DURBA_GRASS_3D_URL, gx, 0.14, 0.24, 0.16 + grassRng() * 0.12, grassRng() * Math.PI * 2, {
-      scaleXZ: 0.9 + grassRng() * 0.45, maxDist: 110, swayAmp: 0.014,
+      scaleXZ: 0.9 + grassRng() * 0.45, maxDist: 55, swayAmp: 0.014, castShadow: false,
     });
   }
   tripoFoliage.setGroundResolver(() => 0.09);
@@ -2428,11 +2515,18 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
   const hijabWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f4f8, roughness: 0.80 });
   allMats.push(abayaDarkMat, abayaPurpleMat, hijabWhiteMat);
 
-  const spawnMadrasahFemaleNPC = ({ lx, ly = 0.09, lz, rotY = 0, url, outfit = 'madrasah_purple' }) => {
+  const courtyardNpcG = new THREE.Group();
+  courtyardNpcG.name = 'MohilaAlia_CourtyardStudents';
+  npcG.add(courtyardNpcG);
+  const innerCourtyardNpcG = new THREE.Group();
+  innerCourtyardNpcG.name = 'MohilaAlia_InnerCourtyardStudents';
+  npcG.add(innerCourtyardNpcG);
+
+  const spawnMadrasahFemaleNPC = ({ lx, ly = 0.09, lz, rotY = 0, url, outfit = 'madrasah_purple', visibleFromGate = false }) => {
     const fg = new THREE.Group();
     fg.position.set(lx, ly, lz);
     fg.rotation.y = rotY;
-    npcG.add(fg);
+    (visibleFromGate ? courtyardNpcG : innerCourtyardNpcG).add(fg);
 
     const sh = new THREE.Mesh(_contactShadowGeo, _contactShadowMat);
     sh.scale.set(0.66, 1, 0.66);
@@ -2459,6 +2553,11 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
             ch.material = hijabWhiteMat;
           }
         }
+      });
+      // Merge static sub-meshes per NPC (12 draw calls -> ~4) & rely on crisp AO contact disc + close-range shadow!
+      try { mergeStaticMeshes(inst); } catch {}
+      inst.traverse((ch) => {
+        if (ch.isMesh) { ch.castShadow = false; ch.receiveShadow = true; }
       });
       fg.add(inst);
     }).catch(() => {});
@@ -2517,9 +2616,9 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
   const STUDENT_SEATED_URL = './assets/commerce_college/pioneer_student_seated.glb';
   const GUARDIAN_URL = './assets/commerce_college/pioneer_seated_guardian.glb';
 
-  // Group 1: 3 students chatting in entry courtyard walkway (`step_26_shot_3.png`)
-  spawnMadrasahFemaleNPC({ lx: -1.8, lz: -9.2, rotY: 0.75, url: STUDENT_URL, outfit: 'madrasah_purple' });
-  spawnMadrasahFemaleNPC({ lx: -0.7, lz: -8.6, rotY: -2.1, url: STUDENT_URL, outfit: 'abaya_black' });
+  // Group 1: 3 students chatting in entry courtyard walkway (`step_26_shot_3.png` — center 2 visible straight through main gate!)
+  spawnMadrasahFemaleNPC({ lx: -1.8, lz: -9.2, rotY: 0.75, url: STUDENT_URL, outfit: 'madrasah_purple', visibleFromGate: true });
+  spawnMadrasahFemaleNPC({ lx: -0.7, lz: -8.6, rotY: -2.1, url: STUDENT_URL, outfit: 'abaya_black', visibleFromGate: true });
   spawnMadrasahFemaleNPC({ lx: -1.3, lz: -10.1, rotY: 0.15, url: STUDENT_URL, outfit: 'default' });
   // Group 2: 2 students walking along the 3-Story Blue Building GF Colonnade (`step_26_shot_3.png` right)
   spawnMadrasahFemaleNPC({ lx: -4.4, lz: -15.4, rotY: 0.25, url: STUDENT_URL, outfit: 'madrasah_purple' });
@@ -2536,20 +2635,26 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
   spawnRiggedBangladeshiNPC({ lx: 3.1, ly: 0.09, lz: -3.2, rotY: -0.45, targetH: 1.71, timeOffset: 0.4, kurtaTint: 0xdbeafe });
   spawnRiggedBangladeshiNPC({ lx: -4.6, ly: 0.14, lz: 1.15, rotY: 1.52, targetH: 1.69, timeOffset: 1.8, kurtaTint: 0x64748b });
 
-  // Ambient Drifting Courtyard Blossom Petals & High Circling Khulna Sky Birds (Pioneer-style living atmosphere!)
+  // Ambient Drifting Courtyard Blossom Petals (1 GPU InstancedMesh instead of 14 draw calls!) & High Circling Khulna Sky Birds
   const petalMat = new THREE.MeshBasicMaterial({ color: 0xffe4e6, side: THREE.DoubleSide });
   const birdMat = new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide });
   allMats.push(petalMat, birdMat);
   const pRng = seededRandom(198688);
+  const petalInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.09, 0.06), petalMat, 14);
+  petalInst.frustumCulled = false;
+  const _petalDummy = new THREE.Object3D();
   for (let i = 0; i < 14; i++) {
-    const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.06), petalMat);
     const bx = -4.0 + pRng() * 24.0;
     const bz = -30.0 + pRng() * 26.0;
     const by = 1.6 + pRng() * 7.5;
-    pm.position.set(bx, by, bz);
-    dynamicG.add(pm);
-    driftingPetals.push({ mesh: pm, bx, bz, by, phase: pRng() * Math.PI * 2, speed: 0.35 + pRng() * 0.35 });
+    _petalDummy.position.set(bx, by, bz);
+    _petalDummy.rotation.set(0, 0, 0);
+    _petalDummy.updateMatrix();
+    petalInst.setMatrixAt(i, _petalDummy.matrix);
+    driftingPetals.push({ idx: i, bx, bz, by, phase: pRng() * Math.PI * 2, speed: 0.35 + pRng() * 0.35 });
   }
+  petalInst.instanceMatrix.needsUpdate = true;
+  dynamicG.add(petalInst);
   for (let b = 0; b < 4; b++) {
     const bg = new THREE.Group();
     const lw = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.12), birdMat);
@@ -2561,11 +2666,32 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     skyBirds.push({ grp: bg, lw, rw, rad: 14 + b * 4.5, y: 24 + b * 2.4, phase: b * 1.6, spd: 0.24 + b * 0.04 });
   }
 
-  // Merge ALL static architectural groups for minimal draw calls & locked 60+ FPS!
+  // Deduplicate identical static materials FIRST (protecting animated emissive lamp/prayer materials!) then merge all static groups!
+  const madrasahSkipMats = new Set([warmLampGlowMat, tubeLightMat, warmPrayerGlowMat]);
+  for (const grp of [roadStatic, exteriorStatic, dynamicG, blueIntG, acadIntG]) {
+    try { dedupeStaticMaterials(grp, madrasahSkipMats); } catch {}
+  }
+  for (const fp of spinFans) {
+    try { mergeStaticMeshes(fp); } catch {}
+  }
   try { mergeStaticMeshes(roadStatic); } catch {}
   try { mergeStaticMeshes(exteriorStatic); } catch {}
+  {
+    const dynSkip = new Set([bannerPivot, gateLeafLeft, gateLeafRight, porticoGateGroup, petalInst]);
+    for (const fs of flagStrips) if (fs?.mesh) dynSkip.add(fs.mesh);
+    for (const bd of skyBirds) if (bd?.grp) dynSkip.add(bd.grp);
+    try {
+      mergeStaticMeshes(dynamicG, { skipPredicate: (o) => dynSkip.has(o) || o.isInstancedMesh });
+    } catch {}
+  }
   try { mergeStaticMeshes(blueIntG, { skipPredicate: (o) => spinFans.includes(o) || spinFans.some((f) => f === o.parent) }); } catch {}
   try { mergeStaticMeshes(acadIntG, { skipPredicate: (o) => spinFans.includes(o) || spinFans.some((f) => f === o.parent) }); } catch {}
+  blueIntG.visible = false;
+  acadIntG.visible = false;
+  // Disable shadow casting on interior furniture/fans & ambient signs/petals (only exterior architectural shells cast sun shadows!)
+  for (const grp of [blueIntG, acadIntG]) {
+    grp.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  }
 
   for (const grp of [roadStatic, exteriorStatic]) {
     grp.matrixAutoUpdate = false;
@@ -2579,12 +2705,13 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
   }
 
   // ============================================================================
-  // 10) VISIBILITY, EXTREME QUALITY, NIGHT GLOW, MULTI-FLOOR WALKABILITY & [E] GATES
+  // 10) VISIBILITY, EXTREME QUALITY, 75m SHADOW GATING, MULTI-FLOOR & [E] GATES
   // ============================================================================
   let currentQuality = 'high';
-  let maxDistSq = 440 * 440;
-  let intDistSq = 105 * 105;
-  let npcDistSq = 115 * 115;
+  let maxDistSq = 430 * 430;
+  let intDistSq = 72 * 72;
+  let npcDistSq = 88 * 88;
+  let lastShadowActive = null;
   let lastTime = 0;
 
   function inLocalCampus(lx, lz, pad = 2.0) {
@@ -2599,11 +2726,30 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     const wantVis = dSq <= maxDistSq;
     if (root.visible !== wantVis) root.visible = wantVis;
     if (wantVis) {
-      const wantInt = dSq <= intDistSq;
+      const { lx, lz } = mohilaAliaWorldToLocalXZ(playerPos.x, playerPos.z);
+      // Strictly gate 8 stories of enclosed classrooms & behind-wall students until inside campus courtyard (zero wasted behind-wall polygons on South Central Rd!)
+      const inCourtyard = lz < -0.5 && lx >= -22.0 && lx <= 26.0 && lz >= -48.0;
+      const atGateOpening = lz < 1.2 && lx >= -8.0 && lx <= 10.0 && lz >= -48.0;
+      const wantBlueInt = dSq <= intDistSq && inCourtyard;
+      const wantAcadInt = dSq <= intDistSq && (lz < -4.0 && lx >= -22.0 && lx <= 26.0 && lz >= -48.0);
       const wantNpc = dSq <= npcDistSq;
-      if (blueIntG.visible !== wantInt) blueIntG.visible = wantInt;
-      if (acadIntG.visible !== wantInt) acadIntG.visible = wantInt;
+      const wantGateNpcs = wantNpc && (inCourtyard || dSq <= 34 * 34);
+      const wantInnerNpcs = wantNpc && (inCourtyard || atGateOpening);
+      if (blueIntG.visible !== wantBlueInt) blueIntG.visible = wantBlueInt;
+      if (acadIntG.visible !== wantAcadInt) acadIntG.visible = wantAcadInt;
       if (npcG.visible !== wantNpc) npcG.visible = wantNpc;
+      if (courtyardNpcG.visible !== wantGateNpcs) courtyardNpcG.visible = wantGateNpcs;
+      if (innerCourtyardNpcG.visible !== wantInnerNpcs) innerCourtyardNpcG.visible = wantInnerNpcs;
+      // 58m Shadow-Caster Range Gating: sun shadow frustum is +-25m around player, so disable shadow submission beyond 58m!
+      const wantShadow = dSq <= 58 * 58;
+      if (lastShadowActive !== wantShadow) {
+        lastShadowActive = wantShadow;
+        exteriorStatic.traverse((o) => {
+          if (!o.isMesh) return;
+          if (o.userData._origCS === undefined) o.userData._origCS = o.castShadow;
+          o.castShadow = wantShadow ? o.userData._origCS : false;
+        });
+      }
       tripoFoliage.syncVisibility(playerPos);
     }
   }
@@ -2613,11 +2759,11 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     const isLow = q === 'low' || softwareFast;
     const isExtreme = q === 'extreme';
     const isUltraOrExtreme = q === 'ultra' || isExtreme;
-    const d = q === 'low' ? 280 : (q === 'medium' ? 350 : (isExtreme ? 560 : (q === 'ultra' ? 470 : 410)));
+    const d = q === 'low' ? 260 : (q === 'medium' ? 340 : (isExtreme ? 470 : (q === 'ultra' ? 430 : 390)));
     maxDistSq = d * d;
-    const iDist = q === 'low' ? 54 : (q === 'medium' ? 76 : (isExtreme ? 155 : (q === 'ultra' ? 130 : 98)));
+    const iDist = q === 'low' ? 38 : (q === 'medium' ? 44 : (isExtreme ? 50 : (q === 'ultra' ? 48 : 46)));
     intDistSq = iDist * iDist;
-    const nDist = q === 'low' ? 58 : (q === 'medium' ? 84 : (isExtreme ? 165 : (q === 'ultra' ? 135 : 108)));
+    const nDist = q === 'low' ? 48 : (q === 'medium' ? 60 : (isExtreme ? 76 : (q === 'ultra' ? 72 : 66)));
     npcDistSq = nDist * nDist;
     const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
     const targetAniso = isLow ? 2 : (isUltraOrExtreme ? maxAniso : Math.min(8, maxAniso));
@@ -2934,13 +3080,16 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
         for (let i = 0; i < driftingPetals.length; i++) {
           const p = driftingPetals[i];
           const cyc = (time * p.speed + p.phase) % 6.5;
-          p.mesh.position.set(
+          _petalDummy.position.set(
             p.bx + Math.sin(time * 1.1 + p.phase) * 0.9,
             Math.max(0.16, p.by - cyc * 1.1),
             p.bz + Math.cos(time * 0.9 + p.phase) * 0.9,
           );
-          p.mesh.rotation.set(time * 1.8 + p.phase, time * 1.3, p.phase);
+          _petalDummy.rotation.set(time * 1.8 + p.phase, time * 1.3, p.phase);
+          _petalDummy.updateMatrix();
+          petalInst.setMatrixAt(p.idx, _petalDummy.matrix);
         }
+        petalInst.instanceMatrix.needsUpdate = true;
       }
       for (let b = 0; b < skyBirds.length; b++) {
         const bd = skyBirds[b];

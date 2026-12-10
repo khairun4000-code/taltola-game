@@ -622,6 +622,18 @@ export function buildKhanJahanAliBridge(options = {}) {
           }
           if ('envMapIntensity' in mat) mat.envMapIntensity = 0.85;
 
+          // Eliminate distance Z-fighting between GLB deck asphalt, white road lines, and steel expansion joints!
+          if (meshNameLower.includes('road_solid') || meshNameLower.includes('expansion_joint')) {
+            mat.polygonOffset = true;
+            mat.polygonOffsetFactor = -3;
+            mat.polygonOffsetUnits = -3;
+            obj.position.y += 0.014;
+          } else if (meshNameLower.includes('deck_asphalt')) {
+            mat.polygonOffset = true;
+            mat.polygonOffsetFactor = 1;
+            mat.polygonOffsetUnits = 1;
+          }
+
           const mName = (mat.name || '').toLowerCase();
           if (mName.includes('cobrahead_led')) {
             mat.emissive = new THREE.Color(0xffd27d);

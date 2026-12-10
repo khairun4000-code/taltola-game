@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials } from './scene-utils.js';
 
 function resolveCircleAABB(pos, radius, minX, maxX, minZ, maxZ) {
   const closestX = THREE.MathUtils.clamp(pos.x, minX, maxX);
@@ -1619,7 +1619,13 @@ export function createUserDreamHome(parent, shared, cfg = {}) {
     { seatX: upperBenchW.x, seatZ: upperBenchW.z, seatY: 0.48, yaw: rotY, fy: upperRoofY, label: 'উপরের ছাদ বাগানের বেঞ্চ' },
   ]);
 
+  try { dedupeStaticMaterials(exteriorStatic); } catch {}
   mergeStaticMeshes(exteriorStatic);
+  dynamicG.visible = false;
+  for (let k = 0; k < floorInteriorGroups.length; k++) {
+    if (floorInteriorGroups[k]) floorInteriorGroups[k].visible = false;
+    if (floorDynamicGroups[k]) floorDynamicGroups[k].visible = false;
+  }
 
   // ==========================================================================
   // 5) RUNTIME API (HILL-CLIMB GARAGE, 4-FLAT COLLISIONS, UPPER ROOF STAIRS, 60 FPS CULLING)
@@ -1955,10 +1961,12 @@ export function createUserDreamHome(parent, shared, cfg = {}) {
     }
 
     const distSq = playerPos ? ((playerPos.x - cx) ** 2 + (playerPos.z - cz) ** 2) : 0;
-    const nearInt = distSq < (isLow ? 54 * 54 : 118 * 118);
+    const nearDyn = distSq < 78 * 78;
+    if (dynamicG.visible !== nearDyn) dynamicG.visible = nearDyn;
+    const nearInt = distSq < (isLow ? 38 * 38 : 54 * 54);
     const pFootY = playerPos ? (playerPos.y - 1.68) : 0;
     const curFl = nearestFloorIndex(pFootY);
-    const streetVisSq = isLow ? (22 * 22) : (98 * 98);
+    const streetVisSq = isLow ? (20 * 20) : (36 * 36);
     for (let k = 0; k < floors; k++) {
       const grp = floorInteriorGroups[k];
       const dGrp = floorDynamicGroups[k];

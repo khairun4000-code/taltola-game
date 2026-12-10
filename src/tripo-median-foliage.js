@@ -12,7 +12,8 @@ import { createConfiguredGLTFLoader } from './gltf-loader.js';
  */
 
 const _modelCache = new Map();
-const SECTOR_SIZE = 36;
+const SECTOR_SIZE = 44;
+const DENSE_MEDIAN_SECTOR_SIZE = 36;
 
 function loadNormalizedGLB(url) {
   if (!_modelCache.has(url)) {
@@ -156,7 +157,8 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
 
   function applyVisibility() {
     const isLow = currentQuality === 'low' || currentSoftwareFast;
-    const qMult = isLow ? 0.24 : (currentQuality === 'medium' ? 0.84 : (currentQuality === 'extreme' ? 1.50 : (currentQuality === 'ultra' ? 1.38 : 1.08)));
+    const lowFast = isLow;
+    const qMult = currentQuality === 'low' ? 0.62 : (currentQuality === 'medium' ? 0.84 : (currentQuality === 'extreme' ? 1.24 : (currentQuality === 'ultra' ? 1.18 : 1.04)));
     for (let i = 0; i < liveMeshes.length; i++) {
       const e = liveMeshes[i];
       // Strictly on Low (512MB iGPU), trim ultra-dense (>15K-tri) ground shrub/hedge instance counts & pull in cull radii; Med/High/Ultra render 100% untouched!
@@ -165,13 +167,18 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
         : e.fullCount;
       if (e.mesh.count !== wantCount) e.mesh.count = wantCount;
       if (!lastPlayerPos) {
-        e.mesh.visible = !isLow;
+        e.mesh.visible = true;
+        e.mesh.castShadow = e.wantCast && !lowFast;
       } else {
         const dx = lastPlayerPos.x - e.cx;
         const dz = lastPlayerPos.z - e.cz;
-        const lowCap = e.isDenseGroundProp ? 24 : 48;
-        const lim = isLow ? Math.min(e.maxDist * qMult, lowCap) : (e.maxDist * qMult);
-        e.mesh.visible = (dx * dx + dz * dz) <= lim * lim;
+        const lim = e.maxDist * qMult;
+        const wantVis = (dx * dx + dz * dz) <= lim * lim;
+        if (e.mesh.visible !== wantVis) e.mesh.visible = wantVis;
+        const inShadowBox = wantVis && !lowFast && e.wantCast
+          && lastPlayerPos.x >= e.sMinX && lastPlayerPos.x <= e.sMaxX
+          && lastPlayerPos.z >= e.sMinZ && lastPlayerPos.z <= e.sMaxZ;
+        if (e.mesh.castShadow !== inShadowBox) e.mesh.castShadow = inShadowBox;
       }
     }
   }
@@ -217,12 +224,15 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
     for (const [url, bucket] of buckets.entries()) {
       if (!bucket.items.length) continue;
 
-      // Group placements into 36m spatial sectors for true camera frustum & distance culling!
+      // Group placements into balanced spatial sectors: 88m for campus trees/grass/props (cuts 4x draw calls!)
+      // and 52m for dense 20k-tri KDA median hedges/ixora for tight street-block culling.
+      const isDenseMedian = /kda_median_(green_hedge|ixora_bush)/i.test(url);
+      const secSize = isDenseMedian ? DENSE_MEDIAN_SECTOR_SIZE : SECTOR_SIZE;
       const sectors = new Map();
       for (let i = 0; i < bucket.items.length; i++) {
         const it = bucket.items[i];
-        const sx = Math.floor(it.x / SECTOR_SIZE);
-        const sz = Math.floor(it.z / SECTOR_SIZE);
+        const sx = Math.floor(it.x / secSize);
+        const sz = Math.floor(it.z / secSize);
         const key = `${sx},${sz}`;
         let list = sectors.get(key);
         if (!list) {
@@ -300,7 +310,19 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
 
               holder.add(inst);
               const isDenseGroundProp = /hedge|ixora|pot_plant|plastic_stool|dustbin|water_bucket|traffic_cone|classroom_chair|campus_bench|bougainvillea/i.test(url);
-              liveMeshes.push({ mesh: inst, wantCast: bucket.castShadow, cx, cz, maxDist: bucket.maxDist, fullCount: count, isDenseGroundProp });
+              liveMeshes.push({
+                mesh: inst,
+                wantCast: bucket.castShadow,
+                cx,
+                cz,
+                sMinX: minX - 38,
+                sMaxX: maxX + 38,
+                sMinZ: minZ - 38,
+                sMaxZ: maxZ + 38,
+                maxDist: bucket.maxDist,
+                fullCount: count,
+                isDenseGroundProp,
+              });
             }
           }
           applyQualityState();

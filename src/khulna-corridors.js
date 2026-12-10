@@ -2579,12 +2579,12 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
   });
   bridgeSlice.dynamicG.add(khanJahanAliBridge.root);
 
-  // Connect West Khulna City Roads (Shipyard Rd [986.5, 759.5] & Rupsha Ghat Rd [1169.3, 733.6]) directly onto Rupsha Bridge West Ramp with unified Bridge/Maidan dry asphalt!
-  addPitchRoadAlongPolyline(bridgeSlice.staticG, [[982.0, 760.5], [1015.0, 758.5], [WEST_RAMP_X0 + 2.5, BRIDGE_Z]], 7.1, bank.pitchMajorRibbon, 0.002, true);
-  addPitchRoadAlongPolyline(bridgeSlice.staticG, [[1170.0, 733.6], [1110.0, 735.0], [1052.0, 742.0], [WEST_RAMP_X0 + 1.0, BRIDGE_Z]], 5.4, bank.pitchMidRibbon, 0.002, true);
-  addPitchJunctionDisc(bridgeSlice.staticG, 988.0, 759.5, 9.6, m.road, 0.003);
-  addPitchJunctionDisc(bridgeSlice.staticG, WEST_RAMP_X0 + 1.0, BRIDGE_Z, 8.2, m.road, 0.003);
-  addPitchJunctionDisc(bridgeSlice.staticG, 1170.0, 733.6, 8.0, m.road, 0.003);
+  // Connect West Khulna City Roads (Shipyard Rd [986.5, 759.5] & Rupsha Ghat Rd [1169.3, 733.6]) cleanly BEFORE West Ramp mouth (zero Z-fighting!)
+  addPitchRoadAlongPolyline(bridgeSlice.staticG, [[982.0, 760.5], [1015.0, 758.5], [WEST_RAMP_X0 + 0.08, BRIDGE_Z]], 7.35, bank.pitchMajorRibbon, -0.004, true);
+  addPitchRoadAlongPolyline(bridgeSlice.staticG, [[1170.0, 733.6], [1106.0, 735.0], [1046.0, 742.0], [1030.0, BRIDGE_Z]], 5.4, bank.pitchMidRibbon, -0.004, true);
+  addPitchJunctionDisc(bridgeSlice.staticG, 988.0, 759.5, 9.6, m.road, -0.002);
+  addPitchJunctionDisc(bridgeSlice.staticG, 1030.0, BRIDGE_Z, 8.0, m.road, -0.002);
+  addPitchJunctionDisc(bridgeSlice.staticG, 1170.0, 733.6, 8.0, m.road, -0.002);
   // Overhead directional gantry marking the Khulna Bridge Entrance
   for (const sz of [-7.6, 7.6]) {
     addCyl(bridgeSlice.staticG, 0.24, 0.30, 6.4, [1032, 3.2, BRIDGE_Z + sz], bank.darkMetal, 8);
@@ -2597,42 +2597,135 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
     accent: '#fde047',
   }, [1032, 5.45, BRIDGE_Z], -Math.PI * 0.5, 10.5, 1.45);
 
-  // Smooth Cosine S-Curve West & East Highway Flyover Ramps + Realistic Weathered Asphalt, Dark Concrete Jersey Barriers & Flush Piers
+  // Polygon offset on bridge road markings so white highway stripes NEVER Z-fight with welded asphalt at any distance!
+  bank.roadLineWhite.polygonOffset = true;
+  bank.roadLineWhite.polygonOffsetFactor = -3;
+  bank.roadLineWhite.polygonOffsetUnits = -3;
+
+  // Welded Continuous 3D Highway Ribbon Builder (ZERO overlapping segment boxes, ZERO Z-fighting on climb & descent!)
+  const addWeldedRibbonStrip = (targetG, samples, getLeftRight, mat, { uvLenScale = 12.0, castShadow = false, receiveShadow = true, flipWinding = false } = {}) => {
+    const pos = [];
+    const uv = [];
+    const idx = [];
+    let runLen = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i];
+      if (i > 0) runLen += Math.hypot(s.x - samples[i - 1].x, s.y - samples[i - 1].y);
+      const [lx, ly, lz, rx, ry, rz] = getLeftRight(s);
+      pos.push(lx, ly, lz, rx, ry, rz);
+      uv.push(0, runLen / uvLenScale, 1, runLen / uvLenScale);
+      if (i > 0) {
+        const b = (i - 1) * 2;
+        if (!flipWinding) idx.push(b, b + 3, b + 2, b, b + 1, b + 3);
+        else idx.push(b, b + 2, b + 3, b, b + 3, b + 1);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = receiveShadow;
+    targetG.add(mesh);
+    return mesh;
+  };
+
   const buildSmoothBridgeRamp = (x0, x1, segs, getHalfW) => {
+    const samples = [];
+    for (let i = 0; i <= segs; i++) {
+      const x = x0 + (i / segs) * (x1 - x0);
+      const y = Math.max(0.008, sampleRupshaCorridorY(x));
+      const hw = getHalfW(x);
+      samples.push({ x, y, hw });
+    }
+
+    // 1) Continuous Welded Pitch-Asphalt Roadway Surface (ZERO overlapping box teeth or flickering!)
+    addWeldedRibbonStrip(bridgeSlice.staticG, samples, (s) => [
+      s.x, s.y, BRIDGE_Z - s.hw * 0.985,
+      s.x, s.y, BRIDGE_Z + s.hw * 0.985,
+    ], bank.pitchMajorRibbon, { uvLenScale: 10.0, castShadow: false, receiveShadow: true });
+
+    // 2) Continuous Welded Structural Concrete Box-Girder Underside & Side Cheeks (cleanly 6cm BELOW asphalt!)
+    addWeldedRibbonStrip(bridgeSlice.staticG, samples, (s) => [
+      s.x, s.y - 0.90, BRIDGE_Z - s.hw * 0.92,
+      s.x, s.y - 0.90, BRIDGE_Z + s.hw * 0.92,
+    ], m.concrete, { uvLenScale: 6.0, castShadow: true, receiveShadow: true, flipWinding: true });
+    for (const sz of [-1, 1]) {
+      addWeldedRibbonStrip(bridgeSlice.staticG, samples, (s) => {
+        const zEdge = BRIDGE_Z + sz * (s.hw * 0.92);
+        return sz > 0
+          ? [s.x, s.y - 0.06, zEdge, s.x, s.y - 0.90, zEdge]
+          : [s.x, s.y - 0.90, zEdge, s.x, s.y - 0.06, zEdge];
+      }, m.concrete, { uvLenScale: 6.0, castShadow: true, receiveShadow: true });
+    }
+
+    // 3) Crisp Non-Z-Fighting Highway Markings (+2.4cm lifted with polygonOffset!)
+    for (const sz of [-1, 1]) {
+      addWeldedRibbonStrip(bridgeSlice.staticG, samples, (s) => {
+        const zLine = BRIDGE_Z + sz * Math.max(4.65, s.hw - 1.25);
+        return [s.x, s.y + 0.024, zLine - 0.075, s.x, s.y + 0.024, zLine + 0.075];
+      }, bank.roadLineWhite, { uvLenScale: 4.0, castShadow: false });
+    }
+    // Non-overlapping dashed center white highway stripes
+    for (let i = 0; i < segs; i += 2) {
+      const a = samples[i];
+      const b = samples[i + 1];
+      addWeldedRibbonStrip(bridgeSlice.staticG, [a, b], (s) => [
+        s.x, s.y + 0.024, BRIDGE_Z - 0.075,
+        s.x, s.y + 0.024, BRIDGE_Z + 0.075,
+      ], bank.roadLineWhite, { uvLenScale: 4.0, castShadow: false });
+    }
+
+    // 4) Continuous Welded Concrete Jersey Crash Barriers, Coping Caps & Gutter Curbs (ZERO corner overlap!)
+    for (const sz of [-1, 1]) {
+      const addBarrierSide = (zInnerOff, zOuterOff, yBotOff, yTopOff, mat, castSh = false) => {
+        // Top face
+        addWeldedRibbonStrip(bridgeSlice.staticG, samples, (s) => {
+          const za = BRIDGE_Z + sz * (s.hw + zInnerOff);
+          const zb = BRIDGE_Z + sz * (s.hw + zOuterOff);
+          return sz > 0
+            ? [s.x, s.y + yTopOff, za, s.x, s.y + yTopOff, zb]
+            : [s.x, s.y + yTopOff, zb, s.x, s.y + yTopOff, za];
+        }, mat, { uvLenScale: 5.0, castShadow: castSh });
+        // Inner face
+        addWeldedRibbonStrip(bridgeSlice.staticG, samples, (s) => {
+          const zIn = BRIDGE_Z + sz * (s.hw + zInnerOff);
+          return sz > 0
+            ? [s.x, s.y + yBotOff, zIn, s.x, s.y + yTopOff, zIn]
+            : [s.x, s.y + yTopOff, zIn, s.x, s.y + yBotOff, zIn];
+        }, mat, { uvLenScale: 5.0, castShadow: castSh });
+        // Outer face
+        addWeldedRibbonStrip(bridgeSlice.staticG, samples, (s) => {
+          const zOut = BRIDGE_Z + sz * (s.hw + zOuterOff);
+          return sz > 0
+            ? [s.x, s.y + yTopOff, zOut, s.x, s.y + yBotOff, zOut]
+            : [s.x, s.y + yBotOff, zOut, s.x, s.y + yTopOff, zOut];
+        }, mat, { uvLenScale: 5.0, castShadow: castSh });
+      };
+      // Rainwater gutter curb + weathered Jersey barrier + dark coping cap
+      addBarrierSide(-0.34, -0.02, -0.02, 0.06, bank.dampPlinth, false);
+      addBarrierSide(-0.12, 0.26, -0.04, 0.74, bank.poleConcrete, true);
+      addBarrierSide(-0.14, 0.28, 0.74, 0.84, bank.dampPlinth, true);
+    }
+
+    // 5) Hazard end/interval reflectors + solid concrete support piers welded into girder soffit
     for (let i = 0; i < segs; i++) {
-      const xa = x0 + ((i / segs) * (x1 - x0));
-      const xb = x0 + (((i + 1) / segs) * (x1 - x0));
-      const ya = sampleRupshaCorridorY(xa);
-      const yb = sampleRupshaCorridorY(xb);
-      const xm = (xa + xb) * 0.5;
-      const ym = (ya + yb) * 0.5;
-      const dx = xb - xa;
-      const dy = yb - ya;
-      const segLen = Math.hypot(dx, dy) + 0.16;
-      const slopeZ = Math.atan2(dy, dx);
-      const hw = getHalfW(xm);
-      // Tucked structural concrete girder (narrower than asphalt so zero white concrete margins poke out!)
-      addBox(bridgeSlice.staticG, [segLen, 0.84, hw * 1.80], [xm, ym - 0.50, BRIDGE_Z], m.concrete, { rotZ: slopeZ, uvScale: 5.0 });
-      // Dark weathered highway pitch asphalt roadway flush at top surface ym
-      addBox(bridgeSlice.staticG, [segLen + 0.08, 0.10, hw * 1.94], [xm, ym - 0.048, BRIDGE_Z], bank.pitchMajorRibbon, { rotZ: slopeZ, uvScale: 8.0, castShadow: false });
-      // Dashed white highway center line + weathered shoulder lane lines
-      addBox(bridgeSlice.staticG, [segLen * 0.52, 0.010, 0.14], [xm, ym + 0.006, BRIDGE_Z], bank.roadLineWhite, { rotZ: slopeZ, castShadow: false });
-      for (const sz of [-1, 1]) {
-        // Dark rainwater-stained asphalt curb gutter along inside of Jersey barrier
-        addBox(bridgeSlice.staticG, [segLen + 0.04, 0.06, 0.34], [xm, ym + 0.02, BRIDGE_Z + sz * (hw - 0.18)], bank.dampPlinth, { rotZ: slopeZ, castShadow: false });
-        addBox(bridgeSlice.staticG, [segLen + 0.04, 0.010, 0.14], [xm, ym + 0.006, BRIDGE_Z + sz * Math.max(4.65, hw - 1.25)], bank.roadLineWhite, { rotZ: slopeZ, castShadow: false });
-        // Weathered dark-grey concrete Jersey crash barrier + dark coping cap + hazard end/interval posts (NO fake white walls!)
-        const wallZ = BRIDGE_Z + sz * (hw + 0.06);
-        addBox(bridgeSlice.staticG, [segLen, 0.78, 0.38], [xm, ym + 0.38, wallZ], bank.poleConcrete, { rotZ: slopeZ, uvScale: 3.5 });
-        addBox(bridgeSlice.staticG, [segLen + 0.02, 0.10, 0.42], [xm, ym + 0.78, wallZ], bank.dampPlinth, { rotZ: slopeZ });
-        if (i === 0 || i === segs - 1 || i % 4 === 2) {
-          addBox(bridgeSlice.staticG, [0.34, 0.86, 0.46], [xm, ym + 0.44, wallZ], bank.hazardBarrier, { rotZ: slopeZ });
+      const a = samples[i];
+      const b = samples[i + 1];
+      const xm = (a.x + b.x) * 0.5;
+      const ym = (a.y + b.y) * 0.5;
+      const hw = (a.hw + b.hw) * 0.5;
+      const slopeZ = Math.atan2(b.y - a.y, b.x - a.x);
+      if (i === 0 || i === segs - 1 || i % 9 === 4) {
+        for (const sz of [-1, 1]) {
+          addBox(bridgeSlice.staticG, [0.32, 0.86, 0.46], [xm, ym + 0.43, BRIDGE_Z + sz * (hw + 0.07)], bank.hazardBarrier, { rotZ: slopeZ });
         }
       }
-      // Support piers welded solidly into girder soffit down to ground foundation (zero vertical gaps!)
-      if (i % 3 === 1 && ym > 0.90) {
-        const pierH = Math.max(0.45, ym - 0.12);
-        const pierY = ym - 0.36 - pierH * 0.5;
+      if (i % 7 === 3 && ym > 1.05) {
+        const pierH = Math.max(0.55, ym - 0.14);
+        const pierY = ym - 0.48 - pierH * 0.5;
         for (const pzOff of [-Math.max(4.2, hw * 0.52), Math.max(4.2, hw * 0.52)]) {
           addBox(bridgeSlice.staticG, [1.85, pierH, 1.55], [xm, pierY, BRIDGE_Z + pzOff], m.concrete, { uvScale: 4.0 });
           addBox(bridgeSlice.staticG, [2.15, 0.45, 1.85], [xm, 0.22, BRIDGE_Z + pzOff], bank.dampPlinth);
@@ -2641,11 +2734,11 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
     }
   };
 
-  buildSmoothBridgeRamp(WEST_RAMP_X0, WEST_DECK_X0, 18, (wx) => {
+  buildSmoothBridgeRamp(WEST_RAMP_X0, WEST_DECK_X0 - 0.02, 44, (wx) => {
     const t = Math.max(0, Math.min(1, (wx - WEST_RAMP_X0) / (WEST_DECK_X0 - WEST_RAMP_X0)));
     return 7.45 - 0.25 * t;
   });
-  buildSmoothBridgeRamp(EAST_DECK_X1, EAST_RAMP_X1, 20, (wx) => {
+  buildSmoothBridgeRamp(EAST_DECK_X1 + 0.02, EAST_RAMP_X1, 48, (wx) => {
     const t = Math.max(0, Math.min(1, (wx - EAST_DECK_X1) / 48.0));
     return 13.45 - 6.25 * t; // tapers seamlessly from wide East Toll Plaza (13.45m) to East Highway (7.2m)
   });
@@ -2661,30 +2754,36 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
     addBridgeRampLamp(bridgeSlice.staticG, bridgeSlice.dynamicG, px, BRIDGE_Z + hw, -1);
   }
 
-  // Seamless Pedestrian Approach Sidewalks (West Ramp -> GLB Sidewalks & GLB Sidewalks -> East Toll Apron) + Bottom Ground Flights for 4 Bridge Staircases
+  // Seamless Welded Pedestrian Approach Sidewalks (ZERO overlapping segments!) + Bottom Ground Flights for 4 Bridge Staircases
   {
     const approachSegs = [
-      { x0: 1110.0, x1: WEST_DECK_X0 + 0.4, n: 10, dir: 1 },
-      { x0: 1602.5, x1: 1620.5, n: 6, dir: -1 },
+      { x0: 1110.0, x1: WEST_DECK_X0 - 0.05, n: 18, dir: 1 },
+      { x0: 1602.5, x1: 1620.5, n: 12, dir: -1 },
     ];
     for (const ap of approachSegs) {
-      for (let i = 0; i < ap.n; i++) {
-        const xa = ap.x0 + (i / ap.n) * (ap.x1 - ap.x0);
-        const xb = ap.x0 + ((i + 1) / ap.n) * (ap.x1 - ap.x0);
-        const xm = (xa + xb) * 0.5;
-        const tRaw = (xm - ap.x0) / (ap.x1 - ap.x0);
+      const sPts = [];
+      for (let i = 0; i <= ap.n; i++) {
+        const x = ap.x0 + (i / ap.n) * (ap.x1 - ap.x0);
+        const tRaw = (x - ap.x0) / (ap.x1 - ap.x0);
         const rampT = ap.dir > 0 ? Math.min(1, tRaw / 0.55) : Math.max(0, 1 - tRaw / 0.72);
-        const sideH = 0.215 * rampT;
-        if (sideH < 0.025) continue;
-        const ya = sampleRupshaCorridorY(xa);
-        const yb = sampleRupshaCorridorY(xb);
-        const ym = (ya + yb) * 0.5;
-        const slopeZ = Math.atan2(yb - ya, xb - xa);
-        const segLen = Math.hypot(xb - xa, yb - ya) + 0.10;
-        for (const sz of [-1, 1]) {
-          addBox(bridgeSlice.staticG, [segLen, sideH + 0.06, 1.72], [xm, ym + sideH * 0.5 - 0.03, BRIDGE_Z + sz * 6.24], m.concrete, { rotZ: slopeZ, uvScale: 4.0 });
-          addBox(bridgeSlice.staticG, [segLen, sideH + 0.075, 0.24], [xm, ym + sideH * 0.5 - 0.025, BRIDGE_Z + sz * 5.42], bank.dampPlinth, { rotZ: slopeZ });
-        }
+        const sideH = Math.max(0.02, 0.215 * rampT);
+        sPts.push({ x, y: sampleRupshaCorridorY(x), sideH });
+      }
+      for (const sz of [-1, 1]) {
+        // Welded sidewalk concrete deck top & inner curb face
+        addWeldedRibbonStrip(bridgeSlice.staticG, sPts, (s) => {
+          const zIn = BRIDGE_Z + sz * 5.36;
+          const zOut = BRIDGE_Z + sz * 7.10;
+          return sz > 0
+            ? [s.x, s.y + s.sideH, zIn, s.x, s.y + s.sideH, zOut]
+            : [s.x, s.y + s.sideH, zOut, s.x, s.y + s.sideH, zIn];
+        }, m.concrete, { uvLenScale: 4.0, castShadow: false });
+        addWeldedRibbonStrip(bridgeSlice.staticG, sPts, (s) => {
+          const zIn = BRIDGE_Z + sz * 5.36;
+          return sz > 0
+            ? [s.x, s.y, zIn, s.x, s.y + s.sideH, zIn]
+            : [s.x, s.y + s.sideH, zIn, s.x, s.y, zIn];
+        }, bank.dampPlinth, { uvLenScale: 4.0, castShadow: false });
       }
     }
     // Lower Riverbank Concrete Access Steps meeting the 4 GLB Switchback Staircases (|localX| 178.5..182.2, localY 2.31 -> 0)
@@ -2710,19 +2809,69 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
   buildCircuitStadiumRoadNetwork(circuitRoadsSlice.staticG, circuitRoadsSlice.dynamicG, bank, m, helpers, circuitRoadsSlice.treesG);
 
   const slices = [hajiSlice, rupshaSlice, bridgeSlice, villageSlice, taltolaSlice, altapoleSlice, circuitRoadsSlice];
+  const _sliceBoxTmp = new THREE.Box3();
+  const sliceShadowPad = 45; // Sun shadow frustum is ±25m; +45m AABB pad keeps 100% of visible shadows intact while dropping invisible distant corridor shadows!
   for (const s of slices) {
     mergeCorridorStatic(s.staticG);
     if (s !== rupshaSlice && s !== bridgeSlice) mergeCorridorStatic(s.dynamicG);
     helpers.finalizeTrees?.(s.treesG);
+    s.root.updateWorldMatrix(true, true);
+    _sliceBoxTmp.setFromObject(s.root);
+    s.shadowBounds = _sliceBoxTmp.isEmpty() ? null : {
+      minX: _sliceBoxTmp.min.x - sliceShadowPad,
+      maxX: _sliceBoxTmp.max.x + sliceShadowPad,
+      minZ: _sliceBoxTmp.min.z - sliceShadowPad,
+      maxZ: _sliceBoxTmp.max.z + sliceShadowPad,
+    };
+    s.shadowCasters = [];
+    s.lastShadowOn = null;
+    s.root.traverse((o) => {
+      if (o.isMesh && o.castShadow) s.shadowCasters.push(o);
+    });
   }
+  let _bridgeShadowRefreshed = false;
+  const _corridorBuildStartMs = (typeof performance !== 'undefined' ? performance.now() : 0);
 
   function syncVisibility(playerPos) {
     if (!playerPos) return;
+    // One-time refresh after 6.5s so async Rupsha Bridge GLB meshes join shadow-gating
+    if (!_bridgeShadowRefreshed && typeof performance !== 'undefined' && (performance.now() - _corridorBuildStartMs) > 6500) {
+      _bridgeShadowRefreshed = true;
+      bridgeSlice.root.updateWorldMatrix(true, true);
+      _sliceBoxTmp.setFromObject(bridgeSlice.root);
+      if (!_sliceBoxTmp.isEmpty()) {
+        bridgeSlice.shadowBounds = {
+          minX: _sliceBoxTmp.min.x - sliceShadowPad,
+          maxX: _sliceBoxTmp.max.x + sliceShadowPad,
+          minZ: _sliceBoxTmp.min.z - sliceShadowPad,
+          maxZ: _sliceBoxTmp.max.z + sliceShadowPad,
+        };
+      }
+      bridgeSlice.shadowCasters.length = 0;
+      bridgeSlice.root.traverse((o) => {
+        if (o.isMesh && (o.castShadow || o.userData?._origCorridorCastShadow)) {
+          o.userData._origCorridorCastShadow = true;
+          bridgeSlice.shadowCasters.push(o);
+        }
+      });
+      bridgeSlice.lastShadowOn = null;
+    }
     for (const s of slices) {
       const dx = playerPos.x - s.cx;
       const dz = playerPos.z - s.cz;
       const want = dx * dx + dz * dz <= s.maxDistSq;
       if (s.root.visible !== want) s.root.visible = want;
+      if (s.shadowBounds && s.shadowCasters.length > 0) {
+        const b = s.shadowBounds;
+        const wantShadow = want
+          && playerPos.x >= b.minX && playerPos.x <= b.maxX
+          && playerPos.z >= b.minZ && playerPos.z <= b.maxZ;
+        if (s.lastShadowOn !== wantShadow) {
+          s.lastShadowOn = wantShadow;
+          const casters = s.shadowCasters;
+          for (let i = 0; i < casters.length; i++) casters[i].castShadow = wantShadow;
+        }
+      }
     }
   }
 
@@ -2784,16 +2933,16 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
   function getGroundHeight(pos) {
     if (!pos) return 0;
     const estFootY = typeof pos.y === 'number' ? pos.y - 1.62 : 0;
-    if (pos.x >= WEST_RAMP_X0 && pos.x <= EAST_RAMP_X1) {
+    if (pos.x >= WEST_RAMP_X0 - 1.5 && pos.x <= EAST_RAMP_X1 + 1.5) {
       const stairY = sampleRupshaStairTowerY(pos.x, pos.z, estFootY);
       if (stairY !== null) return Math.max(0, stairY);
       const halfW = getBridgeHalfWidthAtX(pos.x);
       const absDz = Math.abs(pos.z - BRIDGE_Z);
-      if (absDz <= halfW) {
-        // Ignore high central river span ONLY if explicitly swimming down in the Rupsha River below the bridge
+      if (absDz <= halfW + 0.35) {
+        // Ignore high central river span ONLY if a pedestrian is explicitly swimming down at river level (y < 1.85)
         const onHighRiverSpan = pos.x > WEST_DECK_X0 + 25.0 && pos.x < EAST_DECK_X1 - 65.0;
-        if (onHighRiverSpan && typeof pos.y === 'number' && pos.y < 2.2) return 0;
-        const baseDeckY = sampleRupshaCorridorY(pos.x);
+        if (onHighRiverSpan && typeof pos.y === 'number' && pos.y < 1.85) return 0;
+        const baseDeckY = sampleRupshaCorridorY(Math.max(WEST_RAMP_X0, Math.min(EAST_RAMP_X1, pos.x)));
         // Raised concrete pedestrian footpaths flanking the GLB bridge deck roadways + seamless approach tapers
         if (absDz >= 5.26 && absDz <= 7.82) {
           if (pos.x >= WEST_DECK_X0 - 0.5 && pos.x <= 1604.5) {
@@ -2840,7 +2989,8 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
       const fullHalfW = getBridgeHalfWidthAtX(pos.x);
       if (Math.abs(dzFromCenter) < fullHalfW + radius + 2.0) {
         const deckY = sampleRupshaCorridorY(pos.x);
-        if (footY >= deckY - 1.35) {
+        const vehicleInsideLane = isVehicle && Math.abs(dzFromCenter) <= fullHalfW - 0.25 && (footY >= deckY - 3.5 || deckY < 2.0);
+        if (footY >= deckY - 1.35 || vehicleInsideLane) {
           // Up on deck/ramps: vehicles stay strictly on asphalt inside concrete barriers (~5.08m),
           // pedestrians walk the full GLB bridge sidewalks (up to outer parapet inner wall ±7.52m) and step into riverbank staircases
           const absLocalX = Math.abs(pos.x - BRIDGE_CENTER_X) / BRIDGE_SCALE;
@@ -2877,8 +3027,8 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
           }
           khanJahanAliBridge.applyTollCollision?.(pos, radius, footY, isVehicle);
         } else if (pos.x < WEST_DECK_X0 || pos.x > EAST_DECK_X1) {
-          // On ground beside approach ramp: block clipping sideways into raised solid concrete ramp wall
-          if (deckY > 0.75 && Math.abs(dzFromCenter) < fullHalfW + radius) {
+          // On ground beside approach ramp: block clipping sideways into raised solid concrete ramp wall (never eject vehicles on-ramp!)
+          if (deckY > 1.35 && footY < 0.85 && Math.abs(dzFromCenter) < fullHalfW + radius) {
             pos.z = BRIDGE_Z + Math.sign(dzFromCenter || 1) * (fullHalfW + radius);
           }
         }

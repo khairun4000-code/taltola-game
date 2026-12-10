@@ -840,7 +840,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       srcMat.alphaTest = isHair ? 0.22 : isFacialHair ? 0.18 : 0;
       // Preserve DoubleSide on head/hair meshes (GLBs use doubleSided geometry — FrontSide cracks inverted face/eye/lip triangles!)
       srcMat.side = (isTeeth || isTongue || isEyeBall) ? THREE.FrontSide : THREE.DoubleSide;
-      srcMat.shadowSide = THREE.FrontSide;
+      // BackSide shadow casting on solid torso/cloth/head meshes mathematically eliminates grazing-angle diagonal shadow-acne streaks
+      // on curved cream Panjabi backs at ALL sun angles while casting full razor-crisp body shadows & receiving building/tree shadows!
+      srcMat.shadowSide = (isAlphaDetail || isEyelash || isEyeBall || isInnerMouth || isTeeth || isTongue)
+        ? THREE.FrontSide
+        : THREE.BackSide;
       if (isTripoHero && 'metalness' in srcMat) {
         srcMat.metalness = 0.0;
       }
@@ -4064,13 +4068,12 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         }
         const roadFloorY = root.position.y + 0.0025;
         if (Number.isFinite(minSoleY) && minSoleY < roadFloorY) {
-          const neededLift = THREE.MathUtils.clamp(roadFloorY - minSoleY, 0, 0.048);
-          // Instant upward protection (never sinks a single frame), smooth downward release (zero bobbing/jitter!)
-          soleLiftOffset = neededLift >= soleLiftOffset
-            ? neededLift
-            : THREE.MathUtils.lerp(soleLiftOffset, neededLift, Math.min(1, dt * 16.0));
+          const neededLift = THREE.MathUtils.clamp(roadFloorY - minSoleY, 0, 0.022);
+          // Smooth damped upward & downward vertical tracking (eliminates step-to-step torso/back vertical bounce while keeping soles flush on asphalt!)
+          const liftRate = neededLift >= soleLiftOffset ? 11.0 : 8.5;
+          soleLiftOffset = THREE.MathUtils.lerp(soleLiftOffset, neededLift, Math.min(1, dt * liftRate));
         } else {
-          soleLiftOffset = THREE.MathUtils.lerp(soleLiftOffset, 0, Math.min(1, dt * 14.0));
+          soleLiftOffset = THREE.MathUtils.lerp(soleLiftOffset, 0, Math.min(1, dt * 8.5));
           if (soleLiftOffset < 0.0005) soleLiftOffset = 0;
         }
         modelHolder.position.y = baseHolderY + soleLiftOffset;

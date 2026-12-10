@@ -469,8 +469,9 @@ export function createMaterials(renderer, manager) {
     cachedSoftFast = Boolean(softwareFast);
     const isLow = quality === 'low';
     const nextAniso = softwareFast ? 1 : (isLow ? Math.min(4, anisotropy) : (quality === 'medium' ? Math.min(8, anisotropy) : anisotropy));
-    const normMult = isExtreme ? 1.26 : (isUltra ? 1.18 : 1.0);
-    const envMult = softwareFast ? 0.0 : (isExtreme ? 1.32 : (isUltra ? 1.22 : (isLow ? 0.65 : 1.0)));
+    // Smooth natural tactile normal-map depth (avoid over-cranked 1.26 micro-grain sharpening!)
+    const normMult = isUltra ? 1.12 : 1.0;
+    const envMult = softwareFast ? 0.0 : (isExtreme ? 1.24 : (isUltra ? 1.20 : (isLow ? 0.65 : 1.0)));
     for (const mat of allMaterials) {
       if (!mat || typeof mat !== 'object' || !mat.isMaterial) continue;
       if (mat.userData && mat.userData.pbrNormalMap) {

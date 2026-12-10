@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cylinder, rodBetween, mergeStaticMeshes, seededRandom } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials, seededRandom } from './scene-utils.js';
 import {
   attachDerivedPBRMaps,
   applyRainWetSurfaceShader,
@@ -2912,9 +2912,56 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     registerMat,
   );
 
+  const plSkipMats = new Set(nightGlowMats);
+  try { dedupeStaticMaterials(roadStatic, plSkipMats); } catch {}
+  try { dedupeStaticMaterials(exteriorStatic, plSkipMats); } catch {}
+  try { dedupeStaticMaterials(dynamicG, plSkipMats); } catch {}
   mergeStaticMeshes(roadStatic);
   mergeStaticMeshes(exteriorStatic);
   mergeStaticMeshes(ultraDetailG);
+  // Batch static signs, boards, bulbs & facade plaques inside dynamicG (skipping animated gates, fans, flags, instanced rotors & pond!)
+  {
+    const dynSkip = new Set([fanRotorsG]);
+    for (const d of interactiveDoors) if (d?.pivot) dynSkip.add(d.pivot);
+    for (const f of animatedFans) {
+      if (f) { dynSkip.add(f); if (f.parent) dynSkip.add(f.parent); }
+    }
+    for (const fl of animatedFlags) {
+      if (fl?.mesh) dynSkip.add(fl.mesh);
+      if (fl?.group) dynSkip.add(fl.group);
+    }
+    dynamicG.traverse((o) => {
+      if (o.isMesh && o.name && /pond|water/i.test(o.name)) dynSkip.add(o);
+      if (o.material && o.material.isShaderMaterial) dynSkip.add(o);
+    });
+    try {
+      mergeStaticMeshes(dynamicG, { skipPredicate: (o) => dynSkip.has(o) || o.isInstancedMesh });
+    } catch {}
+    // Strip sun-shadow casting from flush wall signboards, plaques, lights & small trims inside dynamicG
+    const _plBox = new THREE.Box3();
+    const _plSize = new THREE.Vector3();
+    dynamicG.updateMatrixWorld(true);
+    dynamicG.traverse((o) => {
+      if (!o.isMesh || !o.castShadow) return;
+      if (o.material?.transparent || o.material?.isMeshBasicMaterial) {
+        o.castShadow = false;
+        return;
+      }
+      if (o.geometry) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        if (o.geometry.boundingBox) {
+          _plBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+          _plBox.getSize(_plSize);
+          if (Math.min(_plSize.x, _plSize.y, _plSize.z) <= 0.16 || Math.max(_plSize.x, _plSize.y, _plSize.z) < 2.2) {
+            o.castShadow = false;
+          }
+        }
+      }
+    });
+    for (let i = 0; i < interiorGroups.length; i++) {
+      interiorGroups[i].group.visible = false;
+    }
+  }
 
   // =========================================================================
   // 6B. ULTRA-FAST GPU INSTANCED MICRO-DETAILS (2 TOTAL DRAW CALLS FOR 350+ 3D PROPS!)
@@ -2994,10 +3041,11 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     const wantFans = currentIsLow ? anyInteriorVisible : true;
     if (fanRotorsG.visible !== wantFans) fanRotorsG.visible = wantFans;
 
-    const nearShadow = !currentIsLow && playerPos.x >= 165 && playerPos.x <= 455 && playerPos.z >= -600 && playerPos.z <= -180;
+    // Tightened to Police Lines compound + 24m perimeter so distant Madrasah (x=208, z=-303) never submits Police Lines shadow casters!
+    const nearShadow = !currentIsLow && playerPos.x >= 220 && playerPos.x <= 430 && playerPos.z >= -565 && playerPos.z <= -328;
     if (lastShadowOn !== nearShadow) {
       lastShadowOn = nearShadow;
-      exteriorStatic.traverse((o) => {
+      root.traverse((o) => {
         if (!o.isMesh) return;
         if (o.userData._origCS === undefined) o.userData._origCS = o.castShadow;
         o.castShadow = nearShadow ? o.userData._origCS : false;

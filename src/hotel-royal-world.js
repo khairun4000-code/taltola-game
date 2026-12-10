@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeStaticMeshes } from './scene-utils.js';
+import { mergeStaticMeshes, dedupeStaticMaterials } from './scene-utils.js';
 import { buildHotelRoyalStandalone3D } from './hotel-royal-standalone.js';
 import { createElevatorAudioSynth } from './hotel-royal-vertical.js';
 import { createHotelDoorSystem } from './hotel-door-system.js';
@@ -172,7 +172,12 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
   tagGroup(interiorG, false);
   tagGroup(towerIntG, false);
 
-  // Merge static geometry into 3 separate culled buckets (keep animated ceiling fan rotors live!)
+  // Deduplicate identical static materials first (protecting night-animated emissive materials!) then merge into culled buckets
+  const hrSkipMats = new Set();
+  for (const e of emissiveEntries) if (e?.mat) hrSkipMats.add(e.mat);
+  for (const grp of [exteriorG, towerShellG, interiorG, towerIntG]) {
+    try { dedupeStaticMaterials(grp, hrSkipMats); } catch {}
+  }
   const keepLive = { skipPredicate: (o) => Boolean(o.userData?.noMerge) };
   try { mergeStaticMeshes(exteriorG, keepLive); } catch {}
   try { mergeStaticMeshes(towerShellG, keepLive); } catch {}
@@ -266,8 +271,8 @@ export function buildHotelRoyalWorld(parent, renderer = null) {
     const isMed = q === 'medium';
     const isUltra = q === 'ultra' || q === 'extreme';
 
-    state.podiumIntDistSq = isLow ? (56 * 56) : (isMed ? (86 * 86) : (isUltra ? (148 * 148) : (112 * 112)));
-    state.towerIntDistSq = isLow ? (38 * 38) : (isMed ? (56 * 56) : (isUltra ? (108 * 108) : (78 * 78)));
+    state.podiumIntDistSq = isLow ? (34 * 34) : (isMed ? (40 * 40) : (isUltra ? (48 * 48) : (44 * 44)));
+    state.towerIntDistSq = isLow ? (30 * 30) : (isMed ? (38 * 38) : (isUltra ? (48 * 48) : (42 * 42)));
 
     const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 16;
     const targetAniso = softwareFast
