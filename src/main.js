@@ -319,6 +319,7 @@ function setupPostProcessing() {
         float isSky = smoothstep(0.99985, 0.99999, rawD);
         float hasDepth = step(0.0005, rawD);
         float linD = linearDepthMeters(rawD);
+        float rawLinD = linD;
         // Keep 0-380m buildings 100% razor-sharp native pixels; apply lightweight 4-tap bilateral optical horizon softness strictly beyond 380m!
         float farCoC = smoothstep(380.0, 900.0, linD) * (1.0 - isSky) * hasDepth * clamp(uUltra * 0.80, 0.16, 0.80);
 
@@ -351,40 +352,31 @@ function setupPostProcessing() {
         // Smooth blend toward distant optical diffusion (zero aggressive screen-space CAS/cavity moiré flickering when walking!)
         col = mix(col, dofCol, farCoC * 0.85);
 
-        // 0B. True Multi-Radius Interleaved-Gradient-Noise (IGN) Horizon GTAO SSAO (GTA-VI / UE5 architectural crevice occlusion!)
-        //     Active ONLY on High (0.58x) & Ultra 4K (1.0x) — ZERO cost on Low Smooth!
-        if (isSky < 0.99 && hasDepth > 0.5 && rawLinD > 0.45 && rawLinD < 120.0) {
-          float aoDistFade = 1.0 - smoothstep(68.0, 120.0, rawLinD);
+        // 0B. Fast 4-Tap IGN Horizon GTAO SSAO (GTA-VI architectural crevice occlusion at 60 FPS!)
+        if (isSky < 0.99 && hasDepth > 0.5 && rawLinD > 0.45 && rawLinD < 80.0) {
+          float aoDistFade = 1.0 - smoothstep(48.0, 80.0, rawLinD);
           float aoScale = mix(0.58, 1.0, clamp(uUltra, 0.0, 1.0)) * aoDistFade * (1.0 - uNight * 0.32);
           if (aoScale > 0.02) {
             float occ = 0.0;
-            float rNear = clamp(2.8 / max(rawLinD * 0.14, 0.55), 1.45, 3.8);
-            float rWide = clamp(9.2 / max(rawLinD * 0.14, 0.55), 3.6, 12.2);
-            float maxDZNear = clamp(0.18 + rawLinD * 0.018, 0.18, 1.65);
-            float maxDZWide = clamp(0.55 + rawLinD * 0.045, 0.55, 3.8);
-            // Per-pixel Interleaved Gradient Noise angle rotation eliminates directional spoke patterns in 4K close-ups!
+            float rNear = clamp(2.8 / max(rawLinD * 0.14, 0.55), 1.45, 3.6);
+            float rWide = clamp(8.6 / max(rawLinD * 0.14, 0.55), 3.4, 11.0);
+            float maxDZNear = clamp(0.18 + rawLinD * 0.018, 0.18, 1.55);
+            float maxDZWide = clamp(0.55 + rawLinD * 0.045, 0.55, 3.5);
             float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-            float baseAng = ign * 1.04719755;
-            // 6 balanced IGN-rotated directional taps across 2 physical radii (12 depth fetches total, zero halo on silhouettes!)
-            for (int i = 0; i < 6; i++) {
-              float ang = baseAng + float(i) * 1.04719755;
-              vec2 dir = vec2(cos(ang), sin(ang));
-              float d1 = linearDepthMeters(texture2D(tDepth, vUv + dir * uTexel * rNear).r);
-              float d2 = linearDepthMeters(texture2D(tDepth, vUv - dir * uTexel * rNear).r);
-              float diff1 = rawLinD - d1;
-              float diff2 = rawLinD - d2;
-              if (diff1 > 0.024 && diff1 < maxDZNear) occ += smoothstep(0.024, maxDZNear * 0.36, diff1) * (1.0 - smoothstep(maxDZNear * 0.55, maxDZNear, diff1)) * 0.58;
-              if (diff2 > 0.024 && diff2 < maxDZNear) occ += smoothstep(0.024, maxDZNear * 0.36, diff2) * (1.0 - smoothstep(maxDZNear * 0.55, maxDZNear, diff2)) * 0.58;
-
-              float w1d = linearDepthMeters(texture2D(tDepth, vUv + dir * uTexel * rWide).r);
-              float w2d = linearDepthMeters(texture2D(tDepth, vUv - dir * uTexel * rWide).r);
-              float wd1 = rawLinD - w1d;
-              float wd2 = rawLinD - w2d;
-              if (wd1 > 0.055 && wd1 < maxDZWide) occ += smoothstep(0.055, maxDZWide * 0.40, wd1) * (1.0 - smoothstep(maxDZWide * 0.60, maxDZWide, wd1)) * 0.48;
-              if (wd2 > 0.055 && wd2 < maxDZWide) occ += smoothstep(0.055, maxDZWide * 0.40, wd2) * (1.0 - smoothstep(maxDZWide * 0.60, maxDZWide, wd2)) * 0.48;
-            }
-            float aoAmt = clamp((occ / 6.2) * aoScale, 0.0, 0.44);
-            // Sky-bounce tinted crevice occlusion (cool natural atmospheric shadow fill — grounds counters, walls & curbs!)
+            float baseAng = ign * 1.5707963;
+            vec2 dir0 = vec2(cos(baseAng), sin(baseAng));
+            vec2 dir1 = vec2(-dir0.y, dir0.x);
+            float n1 = linearDepthMeters(texture2D(tDepth, vUv + dir0 * uTexel * rNear).r);
+            float n2 = linearDepthMeters(texture2D(tDepth, vUv - dir0 * uTexel * rNear).r);
+            float w1 = linearDepthMeters(texture2D(tDepth, vUv + dir1 * uTexel * rWide).r);
+            float w2 = linearDepthMeters(texture2D(tDepth, vUv - dir1 * uTexel * rWide).r);
+            float dn1 = rawLinD - n1; float dn2 = rawLinD - n2;
+            float dw1 = rawLinD - w1; float dw2 = rawLinD - w2;
+            if (dn1 > 0.024 && dn1 < maxDZNear) occ += smoothstep(0.024, maxDZNear * 0.36, dn1) * (1.0 - smoothstep(maxDZNear * 0.55, maxDZNear, dn1)) * 0.62;
+            if (dn2 > 0.024 && dn2 < maxDZNear) occ += smoothstep(0.024, maxDZNear * 0.36, dn2) * (1.0 - smoothstep(maxDZNear * 0.55, maxDZNear, dn2)) * 0.62;
+            if (dw1 > 0.050 && dw1 < maxDZWide) occ += smoothstep(0.050, maxDZWide * 0.40, dw1) * (1.0 - smoothstep(maxDZWide * 0.60, maxDZWide, dw1)) * 0.52;
+            if (dw2 > 0.050 && dw2 < maxDZWide) occ += smoothstep(0.050, maxDZWide * 0.40, dw2) * (1.0 - smoothstep(maxDZWide * 0.60, maxDZWide, dw2)) * 0.52;
+            float aoAmt = clamp((occ / 1.12) * aoScale, 0.0, 0.44);
             vec3 aoTint = mix(vec3(0.75, 0.79, 0.86), vec3(0.76, 0.79, 0.88), uNight);
             col *= mix(vec3(1.0), aoTint, aoAmt);
           }
@@ -634,17 +626,17 @@ function renderActiveScene() {
   const isExtremeQ = quality === 'extreme';
   const isUltraQ = quality === 'ultra' || isExtremeQ;
   const liveNightFactor = skySystem?.getActivePreset?.()?.nightFactor ?? 0;
-  const wantEveningBloom = (timeOfDayId === 'auto' ? liveNightFactor > 0.18 : timeOfDayId !== 'daylight');
+  const wantEveningBloom = (timeOfDayId === 'auto' ? liveNightFactor > 0.30 : (timeOfDayId === 'sunset' || timeOfDayId === 'night'));
   const wantComposerQuality = isUltraQ || quality === 'high' || (castleSalamIndoorActive && quality !== 'low');
   const allowComposerGpu = (!softwareRendererDetected && !isEarlySoftwareGpu) || (urlForcedQuality && (isUltraQ || quality === 'high'));
-  // In bright outdoor daylight when HDR bloom is not active, render DIRECTLY to the native hardware-MSAA backbuffer
-  // (`renderer.render(scene, camera)`): 100% full native DPR, native 4x hardware MSAA, identical ACESFilmic sRGB output,
+  // In bright outdoor daylight & golden hour when HDR bloom is not active, render DIRECTLY to the native hardware-MSAA backbuffer
+  // (`renderer.render(scene, camera)`): 100% full native DPR, native hardware MSAA, identical ACESFilmic sRGB output,
   // and eliminates ~145 MB/frame of offscreen HalfFloat16 + DepthTexture MSAA resolve bandwidth (+60-120% FPS everywhere)!
-  // Automatically engages full HDR UnrealBloomPass + Fused Filmic Grade at golden hour, sunset, night & Castle Salam indoors!
+  // Automatically engages full HDR UnrealBloomPass + Fused Filmic Grade at sunset, night & Castle Salam indoors!
   const needHdrBloom = Boolean(
     bloomPass
     && bloomPass.strength > 0.015
-    && (wantEveningBloom || castleSalamIndoorActive || liveNightFactor > 0.10)
+    && (wantEveningBloom || castleSalamIndoorActive || liveNightFactor > 0.28)
   );
   const useComposer = Boolean(
     !inStudio
@@ -655,6 +647,17 @@ function renderActiveScene() {
     && needHdrBloom
   );
   skySystem?.setComposerActive?.(useComposer);
+  if (isAppleSiliconGpu && composer && !inStudio) {
+    const basePr = Math.max(1.0, Math.min(window.devicePixelRatio || 1, 1.35));
+    const targetPr = useComposer ? Math.min(basePr, 1.05) : basePr;
+    if (Math.abs((renderer.getPixelRatio?.() || basePr) - targetPr) > 0.02) {
+      renderer.setPixelRatio(targetPr);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setPixelRatio(targetPr);
+      composer.setSize(window.innerWidth, window.innerHeight);
+      updateFxaaResolution();
+    }
+  }
   if (useComposer) {
     if (bloomPass) {
       bloomPass.enabled = needHdrBloom;
@@ -3209,7 +3212,7 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
   // 1:1 lockstep shadow refresh while walking/running/driving so the character NEVER walks into a stale 1-frame-old
   // shadow on their back (eliminates 30Hz back-shadow jumping/flickering!), while still caching shadows cleanly when still!
   const shadowCadenceMs = isMovingNow
-    ? (softwareRendererDetected ? 33 : 0)
+    ? (softwareRendererDetected ? 33 : (isAppleSiliconGpu && isActivelyDriving ? 16 : 0))
     : (quality === 'low' ? 99999 : (softwareRendererDetected ? 420 : 350));
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
 
@@ -3250,7 +3253,7 @@ function applyQuality(nextQuality) {
   // - High / Ultra 4K / EXTREME GPU ★★: 100% full native devicePixelRatio (up to 2.0x — never reduced!),
   //   Hardware WebGL2 MSAA (crisp geometric AA with zero FXAA texture smear!), 16x Anisotropy,
   //   velvet C1 B-Spline 2048/2560 soft shadows & silky 60+ FPS GPU headroom!
-  const nativeDpr = Math.max(1.0, Math.min(dpr, 2.0));
+  const nativeDpr = Math.max(1.0, Math.min(dpr, isDiscreteDesktopGpu ? 2.0 : 1.35));
   const ratios = {
     low: Math.min(dpr, 1.0),
     medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.min(nativeDpr, 1.25),
@@ -3261,9 +3264,9 @@ function applyQuality(nextQuality) {
   const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
   // Adaptive 4-tap bilinear + 8-tap edge-refined PCF shadow kernel stays razor-sharp at 1536 (iGPU: 2.7cm/texel, 1.8x faster 60Hz walk pass!) & 2560 (dGPU: 1.95cm/texel)!
   const ultraShadowRes = (!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 4096) ? 2048 : 1536;
-  const extremeShadowRes = (!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 8192)
+  const extremeShadowRes = (!softwareRendererDetected && isDiscreteDesktopGpu && maxTexSize >= 8192)
     ? 3072
-    : ((!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 4096) ? 2560 : 1536);
+    : ((!softwareRendererDetected && isDedicatedHardwareGpu && maxTexSize >= 4096) ? (isAppleSiliconGpu ? 2048 : 2560) : 1536);
   const highShadowRes = 1536;
   const shadowSizes = { low: 1024, medium: 1536, high: highShadowRes, ultra: ultraShadowRes, extreme: extremeShadowRes };
   const useShadows = shadowsOverride === 'on'
@@ -3293,7 +3296,7 @@ function applyQuality(nextQuality) {
     composer.writeBuffer = composer.renderTarget1;
     composer.setPixelRatio(activeRatio);
     composer.setSize(window.innerWidth, window.innerHeight);
-    const bloomScale = isUltra ? (isAppleSiliconGpu ? 0.28 : 0.50) : (isHigh ? (isAppleSiliconGpu ? 0.24 : 0.35) : 0.22);
+    const bloomScale = isUltra ? (isAppleSiliconGpu ? 0.18 : 0.50) : (isHigh ? (isAppleSiliconGpu ? 0.16 : 0.35) : 0.22);
     bloomPass?.setSize?.(
       Math.max(256, Math.floor(window.innerWidth * bloomScale)),
       Math.max(144, Math.floor(window.innerHeight * bloomScale))
@@ -3347,17 +3350,17 @@ function applyQuality(nextQuality) {
     sun.castShadow = useShadows;
     if (useShadows) {
       const size = shadowSizes[quality] || 1536;
-      const radius = isDedicatedHardwareGpu
+      const radius = isDiscreteDesktopGpu
         ? (isExtreme ? 28 : (isUltra ? 22 : (isHigh ? 21 : (quality === 'medium' ? 20 : 18))))
-        : (isExtreme ? 22 : (isUltra ? 20 : (isHigh ? 19 : (quality === 'medium' ? 18 : 16))));
+        : (isExtreme ? 21 : (isUltra ? 20 : (isHigh ? 19 : (quality === 'medium' ? 18 : 16))));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
       sun.shadow.camera.bottom = -radius;
       sun.shadow.camera.near = 8;
-      sun.shadow.camera.far = isDedicatedHardwareGpu
+      sun.shadow.camera.far = isDiscreteDesktopGpu
         ? (isExtreme ? 176 : (isUltra ? 152 : 128))
-        : (isExtreme ? 140 : (isUltra ? 130 : 120));
+        : (isExtreme ? 144 : (isUltra ? 132 : 120));
       sun.shadow.camera.updateProjectionMatrix();
 
       if (sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size) {
@@ -3387,7 +3390,7 @@ function applyQuality(nextQuality) {
     : (isLow ? Math.min(4, maxAnisoCap) : (quality === 'medium' ? Math.min(8, maxAnisoCap) : (isDedicatedHardwareGpu ? Math.min(16, maxAnisoCap) : Math.min(8, maxAnisoCap))));
   const targetAuxAniso = softwareRendererDetected
     ? 1
-    : (isLow ? Math.min(2, maxAnisoCap) : (isDedicatedHardwareGpu ? targetColorAniso : Math.min(4, maxAnisoCap)));
+    : (isLow ? Math.min(2, maxAnisoCap) : (isDiscreteDesktopGpu ? targetColorAniso : Math.min(4, maxAnisoCap)));
   const seenPhysMats = new Set();
   const seenAnisoTex = new Set();
   const seenLowWorldMats = new Set();
@@ -9405,7 +9408,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   const dpr = window.devicePixelRatio || 1;
-  const nativeDpr = Math.max(1.0, Math.min(dpr, 2.0));
+  const nativeDpr = Math.max(1.0, Math.min(dpr, isDiscreteDesktopGpu ? 2.0 : 1.35));
   const activeRatio = (quality === 'low' || softwareRendererDetected)
     ? Math.min(dpr, 1.0)
     : (quality === 'medium' ? Math.min(nativeDpr, 1.25) : nativeDpr);

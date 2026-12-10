@@ -2922,9 +2922,10 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
   // Batch static signs, boards, bulbs & facade plaques inside dynamicG (skipping animated gates, fans, flags, instanced rotors & pond!)
   {
     const dynSkip = new Set([fanRotorsG]);
+    if (cinemaAtmos?.atmosGroup) dynSkip.add(cinemaAtmos.atmosGroup);
     for (const d of interactiveDoors) if (d?.pivot) dynSkip.add(d.pivot);
-    for (const f of animatedFans) {
-      if (f) { dynSkip.add(f); if (f.parent) dynSkip.add(f.parent); }
+    for (const f of spinFans) {
+      if (f?.pivot) dynSkip.add(f.pivot);
     }
     for (const fl of animatedFlags) {
       if (fl?.mesh) dynSkip.add(fl.mesh);
