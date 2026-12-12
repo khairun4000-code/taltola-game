@@ -47,44 +47,63 @@ function loadKuWebp(url, srgb = true, repeatX = 1, repeatY = 1) {
 }
 
 /**
- * World-space Manicured Campus Lawn & Stadium Turf Shader (`onBeforeCompile` v4):
- * Multi-octave organic Khulna tropical Durba grass variation — sunlit golden-emerald meadow patches,
- * cool deep-emerald canopy shade pockets, fine clover micro-texture & velvety grazing-angle sunlit sheen!
+ * World-space Manicured Campus Lawn & Stadium Turf Shader (`onBeforeCompile` v5):
+ * True rotated value-noise micro-blade Khulna Durba turf — ZERO regular stripe/grid bands,
+ * sunlit golden-emerald meadow pockets, cool deep-emerald canopy shade, fine clover & backlit velvet sheen!
  */
 function applyKuCampusLawnShader(material, stripeStrength = 0.032) {
   if (!material || material.userData?._kuLawnPatched) return material;
   material.userData._kuLawnPatched = true;
   const prevCompile = material.onBeforeCompile;
   const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
-  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-real-lawn-v4-${stripeStrength.toFixed(3)}`;
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-real-lawn-v5-${stripeStrength.toFixed(3)}`;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vKuLawnPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKuLawnPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vKuLawnPos;')
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vKuLawnPos;
+        float _kuLnHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+        float _kuLnNoise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(_kuLnHash(i), _kuLnHash(i + vec2(1.0, 0.0)), u.x),
+                     mix(_kuLnHash(i + vec2(0.0, 1.0)), _kuLnHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }`,
+      )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         vec2 lp = vKuLawnPos.xz;
-        float _kuStripe = sin(lp.x * 0.45) * ${stripeStrength.toFixed(4)};
-        float _kuMacro = sin(lp.x * 0.044 + lp.y * 0.036) * cos(lp.y * 0.056 - lp.x * 0.041);
-        float _kuMid = sin(lp.x * 0.21 - lp.y * 0.17) * cos(lp.x * 0.14 + lp.y * 0.25);
-        float _kuBlade = sin(lp.x * 3.6 + sin(lp.y * 4.3)) * cos(lp.y * 3.9 - sin(lp.x * 3.1)) * 0.064;
-        float _kuFine = sin(lp.x * 11.4 + lp.y * 9.8) * cos(lp.y * 12.1 - lp.x * 8.7) * 0.026;
-        float _kuClover = smoothstep(0.66, 0.95, sin(lp.x * 0.74 + lp.y * 0.56) * cos(lp.x * 0.60 - lp.y * 0.83)) * 0.085;
-        float _kuSunWarm = smoothstep(0.16, 0.86, _kuMacro * 0.65 + _kuMid * 0.48) * 0.115;
-        float _kuLushDeep = smoothstep(-0.88, -0.16, _kuMacro) * 0.095;
-        // Soft velvety backlit grass-blade sheen at grazing camera angles (like real sunlit tropical turf!)
+        mat2 _lRot = mat2(0.80, -0.60, 0.60, 0.80);
+        float _kuStripe = sin(lp.x * 0.42) * ${stripeStrength.toFixed(4)};
+        float _kuMacro = (_kuLnNoise(lp * 0.045) - 0.5) * 1.4 + (_kuLnNoise(_lRot * lp * 0.11) - 0.5) * 0.85;
+        float _kuMid = (_kuLnNoise(_lRot * lp * 0.42) - 0.5) * 0.16;
+        // High-frequency crisp individual grass-blade grain + tiny clover tufts (eliminates smooth carpet look at 4K!)
+        float _kuBlade = (_kuLnNoise(lp * 4.8) - 0.5) * 0.15 + (_kuLnNoise(_lRot * lp * 13.5) - 0.5) * 0.095;
+        float _kuDryTip = smoothstep(0.68, 0.96, _kuLnNoise(_lRot * lp * 2.1)) * 0.085;
+        float _kuClover = smoothstep(0.68, 0.94, _kuLnNoise(lp * 0.85 + vec2(7.3, -4.1))) * 0.075;
+        float _kuSunWarm = smoothstep(0.10, 0.78, _kuMacro * 0.68 + _kuMid * 1.4) * 0.125;
+        float _kuLushDeep = smoothstep(-0.82, -0.10, _kuMacro) * 0.115;
+        // Soft velvety backlit Durba grass sheen at grazing camera angles!
         vec3 _lView = normalize(cameraPosition - vKuLawnPos);
-        float _velvet = pow(1.0 - clamp(abs(_lView.y), 0.0, 1.0), 3.2) * 0.095;
+        float _velvet = pow(1.0 - clamp(abs(_lView.y), 0.0, 1.0), 3.4) * 0.095;
         vec3 _kuTint = vec3(
-          0.92 + _kuStripe + _kuMacro * 0.062 + _kuSunWarm * 1.24 - _kuLushDeep * 0.62 + _kuBlade + _kuFine + _velvet * 1.05,
-          1.02 + _kuStripe + _kuMacro * 0.052 + _kuSunWarm * 0.64 - _kuLushDeep * 0.26 + _kuClover * 0.72 + _kuBlade * 0.96 + _kuFine + _velvet * 1.15,
-          0.85 + _kuMacro * 0.025 - _kuSunWarm * 0.44 - _kuLushDeep * 0.36 + _kuBlade * 0.46 + _velvet * 0.42
+          0.89 + _kuStripe + _kuMacro * 0.058 + _kuSunWarm * 1.28 + _kuDryTip * 1.35 - _kuLushDeep * 0.68 + _kuBlade + _velvet * 1.08,
+          1.00 + _kuStripe + _kuMacro * 0.048 + _kuSunWarm * 0.62 + _kuDryTip * 0.72 - _kuLushDeep * 0.24 + _kuClover * 0.78 + _kuBlade * 0.94 + _velvet * 1.12,
+          0.80 + _kuMacro * 0.022 - _kuSunWarm * 0.46 - _kuLushDeep * 0.38 + _kuBlade * 0.44 + _velvet * 0.36
         );
         diffuseColor.rgb *= _kuTint;`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        float _lRgh = (_kuLnNoise(vKuLawnPos.xz * 2.6) - 0.5) * 0.12;
+        roughnessFactor = clamp(roughnessFactor + _lRgh, 0.72, 0.98);`,
       );
   };
   material.needsUpdate = true;
@@ -92,14 +111,15 @@ function applyKuCampusLawnShader(material, stripeStrength = 0.032) {
 }
 
 /**
- * AAA World-Space Hyper-Photoreal Botanical Emerald Mirror Water Shader (`onBeforeCompile` v7):
- * Multi-scale domain-warped waves + fine capillary ripples + glossy overhanging tropical canopy mirror reflections +
- * deep emerald-jade subsurface water body + Schlick Fresnel Day/Sunset/Night sky reflection & crisp diamond glints!
+ * AAA World-Space Hyper-Photoreal Botanical Emerald Mirror Water Shader (`onBeforeCompile` v8):
+ * True golden-angle rotated 4-octave FBM noise micro-ripples (ZERO regular parallel wave stripes!) +
+ * deep natural Sundarbans/Bengal emerald-olive water depth + organic overhanging canopy mirror reflections +
+ * Schlick Fresnel Day/Sunset/Night sky reflection, diamond sun glints & shimmering night-lamp reflections!
  */
 function applyKuPhotorealWaterShader(material, uTime, uNight, uSunset, uFresnelScale) {
   if (!material || material.userData?._kuWaterPatched) return material;
   material.userData._kuWaterPatched = true;
-  material.customProgramCacheKey = () => 'ku-photoreal-fresnel-water-v7';
+  material.customProgramCacheKey = () => 'ku-photoreal-fresnel-water-v8';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uKuWTime = uTime;
     shader.uniforms.uKuWNight = uNight;
@@ -111,57 +131,84 @@ function applyKuPhotorealWaterShader(material, uTime, uNight, uSunset, uFresnelS
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform float uKuWTime;\nuniform float uKuWNight;\nuniform float uKuWSunset;\nuniform float uKuWFres;\nvarying vec3 vKuWaterPos;',
+        `#include <common>
+        uniform float uKuWTime;
+        uniform float uKuWNight;
+        uniform float uKuWSunset;
+        uniform float uKuWFres;
+        varying vec3 vKuWaterPos;
+        float _kuWHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+        float _kuWNoise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(_kuWHash(i), _kuWHash(i + vec2(1.0, 0.0)), u.x),
+                     mix(_kuWHash(i + vec2(0.0, 1.0)), _kuWHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }
+        float _kuWFbm(vec2 p, float t) {
+          mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+          float v = 0.0;
+          v += (_kuWNoise(p * 0.72 + vec2(t * 0.24, -t * 0.19)) - 0.5) * 0.44;
+          p = rot * p;
+          v += (_kuWNoise(p * 1.65 + vec2(-t * 0.38, t * 0.31)) - 0.5) * 0.30;
+          p = rot * p;
+          v += (_kuWNoise(p * 3.85 + vec2(t * 0.54, t * 0.46)) - 0.5) * 0.17;
+          p = rot * p;
+          v += (_kuWNoise(p * 8.40 + vec2(-t * 0.78, -t * 0.64)) - 0.5) * 0.09;
+          return v;
+        }`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         vec2 wp = vKuWaterPos.xz;
-        float wt = uKuWTime * 0.80;
-        vec2 warp = vec2(sin(wp.y * 0.40 + wt * 0.44), cos(wp.x * 0.36 - wt * 0.40)) * 0.56;
-        vec2 p = wp + warp;
-        float r1 = sin(p.x * 1.40 + p.y * 1.10 + wt) * 0.24;
-        float r2 = cos(p.x * 2.55 - p.y * 2.15 - wt * 1.16) * 0.22;
-        float r3 = sin(p.x * 5.05 + p.y * 4.20 + wt * 1.62) * 0.20;
-        float r4 = cos(p.x * 9.10 - p.y * 7.50 - wt * 2.18) * 0.18;
-        float r5 = sin((p.x * 14.8 - p.y * 12.4) + wt * 2.85) * 0.14;
-        float r6 = cos((p.x * 20.4 + p.y * 17.2) - wt * 3.20) * 0.09;
-        float waveFacet = r1 - r2 + r3 * 1.12 + r4 * 1.16 - r5 + r6;
-        float gx = waveFacet * 0.068;
-        float gz = (r1 * 0.85 + r2 - r3 * 0.95 + r4 + r5 * 1.1 - r6) * 0.068;
-        vec3 wn = normalize(vec3(gx, 1.0, gz));
+        float wt = uKuWTime * 0.85;
+        // Organic non-repeating 4-octave FBM wave height & analytical finite-difference normal (ZERO parallel bands!)
+        float h0 = _kuWFbm(wp, wt);
+        float hx = _kuWFbm(wp + vec2(0.085, 0.0), wt);
+        float hz = _kuWFbm(wp + vec2(0.0, 0.085), wt);
+        vec3 wn = normalize(vec3((h0 - hx) * 1.45, 1.0, (h0 - hz) * 1.45));
         vec3 wv = normalize(cameraPosition - vKuWaterPos);
         float ndv = clamp(dot(wn, wv), 0.0, 1.0);
-        float fres = (0.06 + 0.90 * pow(1.0 - ndv, 3.1)) * uKuWFres;
+        // True water Schlick Fresnel (F0 = 0.025 -> mirror-crisp sky & canopy at grazing view, deep translucent olive-emerald looking down!)
+        float fres = (0.04 + 0.92 * pow(1.0 - ndv, 3.5)) * clamp(uKuWFres * 1.38, 0.28, 1.0);
         vec3 reflDir = reflect(-wv, wn);
-        float cloudBand = 0.5 + 0.5 * sin(reflDir.x * 6.8 + reflDir.z * 5.4 + wp.x * 0.04) * cos(reflDir.y * 7.8 - reflDir.z * 4.2);
-        // Glossy overhanging Khulna rain-tree emerald canopy mirror patches broken gently by ripples!
-        float canopyMask = smoothstep(0.10, 0.84, 0.5 + 0.5 * sin(wp.x * 0.21 + wp.y * 0.15 + waveFacet * 1.05) * cos(wp.y * 0.16 - wp.x * 0.12));
-        vec3 canopyTint = mix(vec3(0.018, 0.105, 0.046), vec3(0.008, 0.024, 0.018), uKuWNight);
-        // Crisp atmospheric sky-blue & soft sunlit cumulus cloud mirror reflections (never flat pastel cyan!)
-        vec3 daySky = (mix(vec3(0.11, 0.25, 0.36), vec3(0.05, 0.16, 0.34), clamp(reflDir.y * 1.45, 0.0, 1.0)) + vec3(0.14, 0.15, 0.16) * smoothstep(0.54, 0.90, cloudBand)) * (0.86 + waveFacet * 0.30);
-        daySky = mix(daySky, canopyTint * 1.45, canopyMask * 0.48);
-        vec3 sunsetSky = mix(vec3(0.96, 0.54, 0.26), vec3(0.22, 0.25, 0.48), clamp(reflDir.y * 1.5, 0.0, 1.0)) * (0.88 + waveFacet * 0.28);
-        vec3 nightSky = vec3(0.018, 0.044, 0.105);
+        // Organic cumulus cloud & sky reflection across ripples
+        float cloudN = _kuWNoise(reflDir.xz * 2.6 + wp * 0.015 + vec2(wt * 0.02, 0.0)) * 0.65
+                     + _kuWNoise(reflDir.xz * 5.8 - wp * 0.025) * 0.35;
+        // Organic overhanging Bengal Rain-Tree / Krishnachura canopy reflection patches (NON-grid!)
+        float canopyN = _kuWNoise(wp * 0.095 + wn.xz * 1.6) * 0.65 + _kuWNoise(wp * 0.22 - wn.xz * 2.2) * 0.35;
+        float canopyMask = smoothstep(0.42, 0.74, canopyN);
+        vec3 canopyTint = mix(vec3(0.015, 0.072, 0.032), vec3(0.005, 0.016, 0.014), uKuWNight);
+        vec3 daySky = mix(vec3(0.16, 0.28, 0.38), vec3(0.06, 0.17, 0.34), clamp(reflDir.y * 1.45, 0.0, 1.0))
+                    + vec3(0.22, 0.23, 0.24) * smoothstep(0.56, 0.84, cloudN);
+        daySky = mix(daySky, canopyTint * 1.65, canopyMask * 0.56);
+        vec3 sunsetSky = mix(vec3(0.95, 0.50, 0.22), vec3(0.18, 0.22, 0.44), clamp(reflDir.y * 1.5, 0.0, 1.0));
+        vec3 nightSky = vec3(0.012, 0.030, 0.075);
         vec3 skyRefl = mix(daySky, nightSky, uKuWNight);
         skyRefl = mix(skyRefl, sunsetSky, uKuWSunset * 0.90);
-        // Rich deep botanical Khulna emerald-jade pond water + delicate shallow-water caustic shimmer
-        vec3 deepCol = mix(vec3(0.008, 0.058, 0.044), vec3(0.007, 0.020, 0.036), uKuWNight);
-        vec3 shallowJade = mix(vec3(0.020, 0.108, 0.076), vec3(0.010, 0.030, 0.046), uKuWNight);
-        float caustic = smoothstep(0.68, 0.96, sin(p.x * 3.8 + wt * 1.3) * cos(p.y * 3.5 - wt * 1.1)) * (1.0 - uKuWNight) * 0.035;
-        float rippleShade = clamp(0.80 + waveFacet * 0.40, 0.56, 1.30);
-        vec3 baseWater = mix(deepCol, mix(shallowJade, diffuseColor.rgb * 0.36, 0.24), 0.48) * rippleShade + vec3(0.08, 0.22, 0.16) * caustic;
-        baseWater = mix(baseWater, canopyTint, canopyMask * 0.38);
-        // Evening warm fairy-light & lamp reflections shimmering across ripples at sunset/night!
-        float lampShimmer = pow(clamp(0.5 + 0.5 * sin(wp.x * 2.5 + waveFacet * 4.6) * cos(wp.y * 1.9 - wt * 1.9), 0.0, 1.0), 7.0);
-        vec3 nightLampRefl = vec3(1.0, 0.78, 0.36) * lampShimmer * (uKuWNight * 0.26 + uKuWSunset * 0.18);
+        // Deep natural Khulna campus lake olive-jade body (authentic organic water, zero bright neon turquoise!)
+        vec3 deepCol = mix(vec3(0.009, 0.042, 0.034), vec3(0.005, 0.014, 0.028), uKuWNight);
+        vec3 shallowJade = mix(vec3(0.022, 0.082, 0.058), vec3(0.008, 0.022, 0.036), uKuWNight);
+        float depthVar = _kuWNoise(wp * 0.065 + vec2(3.1, -5.7));
+        float caustic = smoothstep(0.64, 0.92, _kuWNoise(wp * 1.9 + wn.xz * 2.4 + vec2(wt * 0.35, -wt * 0.28))) * (1.0 - uKuWNight) * 0.028;
+        vec3 baseWater = mix(deepCol, shallowJade, depthVar * 0.65) * (0.88 + h0 * 0.52) + vec3(0.06, 0.16, 0.11) * caustic;
+        baseWater = mix(baseWater, canopyTint, canopyMask * 0.44);
+        // Warm shimmering campus lamp reflections on ripples at dusk/night!
+        float lampShimmer = pow(clamp(_kuWNoise(wp * 1.35 + wn.xz * 5.2 + vec2(0.0, -wt * 0.65)), 0.0, 1.0), 5.5);
+        vec3 nightLampRefl = vec3(1.0, 0.76, 0.34) * lampShimmer * (uKuWNight * 0.34 + uKuWSunset * 0.20);
+        // Crisp sunlit diamond sparkles dancing across wave crests
         vec3 sunDir = normalize(mix(vec3(0.48, 0.55, -0.68), vec3(-0.78, 0.16, -0.58), uKuWSunset));
         float rDotV = clamp(dot(reflect(-sunDir, wn), wv), 0.0, 1.0);
-        float silkGlint = pow(rDotV, 24.0) * 0.28;
-        float diamondGlint = pow(rDotV, 195.0) * 1.95;
-        float glint = (silkGlint + diamondGlint) * (1.0 - uKuWNight * 0.85) * (0.78 + uKuWSunset * 0.82);
-        vec3 glintCol = mix(vec3(1.0, 0.98, 0.90), vec3(1.0, 0.74, 0.34), uKuWSunset);
-        diffuseColor.rgb = mix(baseWater, skyRefl, clamp(fres, 0.10, 0.74)) + glintCol * glint + nightLampRefl;`,
+        float silkGlint = pow(rDotV, 28.0) * 0.26;
+        float diamondGlint = pow(rDotV, 220.0) * 2.25;
+        float glint = (silkGlint + diamondGlint) * (1.0 - uKuWNight * 0.86) * (0.80 + uKuWSunset * 0.85);
+        vec3 glintCol = mix(vec3(1.0, 0.98, 0.90), vec3(1.0, 0.72, 0.30), uKuWSunset);
+        diffuseColor.rgb = mix(baseWater, skyRefl, clamp(fres, 0.08, 0.78)) + glintCol * glint + nightLampRefl;`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(0.07 + abs(_kuWFbm(vKuWaterPos.xz * 1.8, uKuWTime * 0.85)) * 0.18, 0.05, 0.22);`,
       );
   };
   material.needsUpdate = true;
@@ -169,14 +216,14 @@ function applyKuPhotorealWaterShader(material, uTime, uNight, uSunset, uFresnelS
 }
 
 /**
- * AAA Transparent Architectural Float-Glass Fresnel Shader (`onBeforeCompile` v1):
- * Turns flat pastel-blue walk-in glass (Main Gate cabin, Central Mosque walls, Admin Lobby, Halls)
- * into dark-tinted crystal float glass with view-dependent sky reflection & crisp diagonal sky-glint!
+ * AAA Transparent Architectural Float-Glass Fresnel Shader (`onBeforeCompile` v3):
+ * Calibrated deep emerald-charcoal tempered float glass (Main Gate cabin, Central Mosque walls, Admin Lobby)
+ * with realistic view-dependent sky/canopy reflection & crystal interior visibility!
  */
 function applyKuTransparentGlassFresnel(material, uNight, uSunset) {
   if (!material || material.userData?._kuTransGlassPatched) return material;
   material.userData._kuTransGlassPatched = true;
-  material.customProgramCacheKey = () => 'ku-trans-float-glass-v2';
+  material.customProgramCacheKey = () => 'ku-trans-float-glass-v3';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uKuTGNight = uNight;
     shader.uniforms.uKuTGSunset = uSunset;
@@ -197,17 +244,18 @@ function applyKuTransparentGlassFresnel(material, uNight, uSunset) {
         vec3 _tgn = normalize(vKuTGNrm);
         vec3 _tgv = normalize(cameraPosition - vKuTGPos);
         float _tgNdv = clamp(abs(dot(_tgn, _tgv)), 0.0, 1.0);
-        float _tgFres = 0.14 + 0.76 * pow(1.0 - _tgNdv, 2.8);
+        float _tgFres = 0.08 + 0.82 * pow(1.0 - _tgNdv, 3.2);
         vec3 _tgRefl = reflect(-_tgv, _tgn);
-        float _tgCloud = 0.5 + 0.5 * sin(_tgRefl.x * 5.0 + _tgRefl.z * 4.2 + vKuTGPos.x * 0.05) * cos(_tgRefl.y * 6.0 - _tgRefl.z * 3.0);
-        float _tgSheen = smoothstep(0.74, 0.96, sin((vKuTGPos.x + vKuTGPos.z) * 0.65 - vKuTGPos.y * 0.92)) * (1.0 - uKuTGNight) * 0.24;
-        vec3 _tgDay = (mix(vec3(0.20, 0.34, 0.46), vec3(0.10, 0.22, 0.38), clamp(_tgRefl.y * 0.9 + 0.3, 0.0, 1.0)) + vec3(0.14) * smoothstep(0.55, 0.90, _tgCloud) + vec3(_tgSheen));
-        vec3 _tgSun = mix(vec3(0.84, 0.46, 0.26), vec3(0.22, 0.26, 0.44), clamp(_tgRefl.y * 0.9 + 0.3, 0.0, 1.0));
-        vec3 _tgNgt = vec3(0.025, 0.05, 0.095);
+        float _tgCloud = 0.5 + 0.5 * sin(_tgRefl.x * 4.8 + _tgRefl.z * 4.0 + vKuTGPos.x * 0.04) * cos(_tgRefl.y * 5.8 - _tgRefl.z * 2.8);
+        float _tgSheen = smoothstep(0.78, 0.97, sin((vKuTGPos.x + vKuTGPos.z) * 0.58 - vKuTGPos.y * 0.88)) * (1.0 - uKuTGNight) * 0.16;
+        vec3 _tgDay = mix(vec3(0.08, 0.16, 0.24), vec3(0.04, 0.10, 0.20), clamp(_tgRefl.y * 0.9 + 0.3, 0.0, 1.0))
+                    + vec3(0.08) * smoothstep(0.56, 0.90, _tgCloud) + vec3(_tgSheen);
+        vec3 _tgSun = mix(vec3(0.52, 0.26, 0.12), vec3(0.10, 0.13, 0.24), clamp(_tgRefl.y * 0.9 + 0.3, 0.0, 1.0));
+        vec3 _tgNgt = vec3(0.012, 0.025, 0.052);
         vec3 _tgEnv = mix(mix(_tgDay, _tgNgt, uKuTGNight), _tgSun, uKuTGSunset * 0.78);
-        vec3 _tgTint = mix(vec3(0.045, 0.105, 0.15), vec3(0.02, 0.045, 0.075), uKuTGNight);
+        vec3 _tgTint = mix(vec3(0.018, 0.046, 0.064), vec3(0.008, 0.018, 0.032), uKuTGNight);
         diffuseColor.rgb = mix(_tgTint, _tgEnv, _tgFres);
-        diffuseColor.a = clamp(diffuseColor.a + _tgFres * 0.30, 0.24, 0.76);`,
+        diffuseColor.a = clamp(diffuseColor.a + _tgFres * 0.28, 0.18, 0.72);`,
       )
       .replace(
         '#include <emissivemap_fragment>',
@@ -270,14 +318,25 @@ function applyKuCampusRoadShader(material, triplanarScale = 0) {
   material.userData._kuRoadPatched = true;
   const prevCompile = material.onBeforeCompile;
   const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
-  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-campus-road-v4-${triplanarScale}`;
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-campus-road-v5-${triplanarScale}`;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vKuRoadPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKuRoadPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vKuRoadPos;');
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vKuRoadPos;
+        float _kuRdHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+        float _kuRdNoise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(_kuRdHash(i), _kuRdHash(i + vec2(1.0, 0.0)), u.x),
+                     mix(_kuRdHash(i + vec2(0.0, 1.0)), _kuRdHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }`,
+      );
     if (triplanarScale > 0) {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <map_fragment>',
@@ -292,20 +351,20 @@ function applyKuCampusRoadShader(material, triplanarScale = 0) {
         '#include <color_fragment>',
         `#include <color_fragment>
         vec2 rp = vKuRoadPos.xz;
-        float rMacro = sin(rp.x * 0.062 + rp.y * 0.047) * cos(rp.y * 0.078 - rp.x * 0.039) * 0.072;
-        float rMid = sin(rp.x * 0.24 - rp.y * 0.29) * cos(rp.x * 0.17 + rp.y * 0.21) * 0.040;
-        float rMicro = sin(rp.x * 3.1 + sin(rp.y * 3.7)) * cos(rp.y * 2.9 - sin(rp.x * 3.3)) * 0.036;
-        float rSpark = smoothstep(0.92, 1.0, sin(rp.x * 19.3 + rp.y * 17.1) * cos(rp.y * 21.7 - rp.x * 15.9)) * 0.09;
-        float rTone = 1.0 + rMacro + rMid + rMicro + rSpark;
+        float rMacro = (_kuRdNoise(rp * 0.075) - 0.5) * 0.16;
+        float rMid = (_kuRdNoise(rp * 0.34 + vec2(5.1, -2.3)) - 0.5) * 0.10;
+        float rGrit = (_kuRdNoise(rp * 8.5) - 0.5) * 0.095 + (_kuRdNoise(rp * 22.0) - 0.5) * 0.06;
+        float rSpark = smoothstep(0.91, 0.99, _kuRdNoise(rp * 34.0)) * 0.13;
+        float rTone = 1.0 + rMacro + rMid + rGrit + rSpark;
         diffuseColor.rgb *= vec3(rTone * 1.01, rTone, rTone * 0.985);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
         vec2 _rrp = vKuRoadPos.xz;
-        float _rWear = 0.5 + 0.5 * sin(_rrp.x * 0.14 + _rrp.y * 0.11) * cos(_rrp.y * 0.19 - _rrp.x * 0.09);
-        float _rGrit = sin(_rrp.x * 6.2 + _rrp.y * 5.8) * 0.055;
-        roughnessFactor = clamp(roughnessFactor * (0.76 + _rWear * 0.26 + _rGrit), 0.48, 0.98);`,
+        float _rWear = _kuRdNoise(_rrp * 0.16);
+        float _rGrit = (_kuRdNoise(_rrp * 9.2) - 0.5) * 0.12;
+        roughnessFactor = clamp(roughnessFactor * (0.72 + _rWear * 0.34 + _rGrit), 0.42, 0.96);`,
       );
   };
   material.needsUpdate = true;
@@ -378,10 +437,10 @@ function applyKuBuildingWeatherShader(material, opts = {}) {
 }
 
 /**
- * AAA World-Space Photoreal Architectural Window Shader (`onBeforeCompile`):
- * Eliminates repeated static blue cloud stamps & flat-yellow night blocks!
- * Renders crisp anodized aluminum mullions, recessed dark interior depth, varied room blinds/curtains,
- * view-dependent Schlick Fresnel Day/Sunset/Night sky reflection & deterministic per-room night glow!
+ * AAA World-Space Photoreal 3D Interior-Parallax Architectural Glass Shader (`onBeforeCompile` v4):
+ * Physically calibrated deep tempered architectural glass (ZERO blown-out baby-blue boxes under direct sun!)
+ * with true ray-cast 3D interior room parallax (recessed ceiling lights, bookshelves/partitions, wooden floors,
+ * blinds & curtains), crisp dark anodized aluminum mullions, mirror-gloss PBR sky reflections & warm night rooms!
  */
 function applyKuPhotorealWindowShader(material, uNight, uSunset, opts = {}) {
   if (!material || material.userData?._kuWinPatched) return material;
@@ -391,7 +450,7 @@ function applyKuPhotorealWindowShader(material, uNight, uSunset, opts = {}) {
   const isCurtain = opts.tint === 'curtain';
   const prevCompile = material.onBeforeCompile;
   const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
-  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-photoreal-win-v3-${isCurtain ? 'curt' : 'acad'}-${mullX.toFixed(2)}`;
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-photoreal-win-v4-${isCurtain ? 'curt' : 'acad'}-${mullX.toFixed(2)}`;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
     shader.uniforms.uKuWinNight = uNight;
@@ -411,37 +470,79 @@ function applyKuPhotorealWindowShader(material, uNight, uSunset, opts = {}) {
         '#include <color_fragment>',
         `#include <color_fragment>
         vec3 _wn = normalize(vKuWinNrm);
-        float _wu = abs(_wn.x) > abs(_wn.z) ? vKuWinPos.z : vKuWinPos.x;
+        float _isXWall = step(abs(_wn.z), abs(_wn.x));
+        float _wu = mix(vKuWinPos.x, vKuWinPos.z, _isXWall);
         float _wv = vKuWinPos.y;
         float _fx = fract(_wu / ${mullX.toFixed(2)});
         float _fy = fract(_wv / ${mullY.toFixed(2)});
-        float _mull = clamp(step(_fx, 0.044) + step(0.956, _fx) + step(_fy, 0.048) + step(0.952, _fy), 0.0, 1.0);
-        // Subtle recessed inner bevel shadow right inside each anodized aluminum mullion
+        float _mull = clamp(step(_fx, 0.046) + step(0.954, _fx) + step(_fy, 0.050) + step(0.950, _fy), 0.0, 1.0);
         float _innerAO = smoothstep(0.04, 0.14, _fx) * smoothstep(0.04, 0.14, 1.0 - _fx) * smoothstep(0.04, 0.16, _fy);
         vec2 _cell = vec2(floor(_wu / ${(mullX * 2.0).toFixed(2)}), floor(_wv / 3.10));
         float _rh1 = fract(sin(dot(_cell, vec2(127.1, 311.7))) * 43758.5453);
         float _rh2 = fract(sin(dot(_cell + vec2(19.0, 7.0), vec2(269.5, 183.3))) * 43758.5453);
         vec3 _wview = normalize(cameraPosition - vKuWinPos);
         float _ndv = clamp(abs(dot(_wn, _wview)), 0.0, 1.0);
-        float _fres = 0.20 + 0.72 * pow(1.0 - _ndv, 2.6);
+        // True 3D ray-cast interior room parallax (recessed walls, ceiling light strip, floor & shelving behind glass!)
+        vec3 _tDir = _isXWall > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+        vec3 _rayW = -_wview;
+        float _rU = dot(_rayW, _tDir);
+        float _rV = _rayW.y;
+        float _rD = max(abs(dot(_rayW, _wn)), 0.18);
+        vec2 _roomUv = vec2(fract(_wu / ${(mullX * 2.0).toFixed(2)}), fract(_wv / 3.10));
+        float _tBack = 0.85 / _rD;
+        float _tY = _rV > 0.001 ? ((1.0 - _roomUv.y) / _rV) : (_rV < -0.001 ? (-_roomUv.y / _rV) : 99.0);
+        float _tX = _rU > 0.001 ? ((1.0 - _roomUv.x) / _rU) : (_rU < -0.001 ? (-_roomUv.x / _rU) : 99.0);
+        float _tHit = min(_tBack, min(_tY, _tX));
+        vec2 _hitUv = clamp(_roomUv + vec2(_rU, _rV) * _tHit, 0.0, 1.0);
+        float _isCeil = step(_tY, _tBack - 0.001) * step(_tY, _tX) * step(0.0, _rV);
+        float _isFloor = step(_tY, _tBack - 0.001) * step(_tY, _tX) * step(_rV, 0.0);
+        float _isBack = step(_tBack, min(_tY, _tX) + 0.001);
+        // Subtle classroom/library interior details: bookshelves, dark wood desks, acoustic ceiling panels
+        float _shelf = _isBack * step(0.18, _hitUv.y) * step(_hitUv.y, 0.72) * (0.65 + 0.35 * sin(_hitUv.y * 28.0) * sin(_hitUv.x * 16.0 + _rh2 * 6.0));
+        float _ceilLamp = _isCeil * smoothstep(0.32, 0.42, _hitUv.x) * smoothstep(0.68, 0.58, _hitUv.x);
+        vec3 _backCol = mix(vec3(0.048, 0.056, 0.068), vec3(0.062, 0.052, 0.042), _rh2) * (0.72 + 0.28 * _hitUv.y) * (1.0 - _shelf * 0.28);
+        vec3 _ceilCol = vec3(0.075, 0.082, 0.088) + vec3(0.08, 0.08, 0.075) * _ceilLamp;
+        vec3 _floorCol = vec3(0.036, 0.032, 0.028) * (0.75 + 0.25 * fract(_hitUv.x * 4.0));
+        vec3 _roomCol3D = _backCol * _isBack + _ceilCol * _isCeil + _floorCol * _isFloor + vec3(0.038, 0.044, 0.052) * (1.0 - clamp(_isBack + _isCeil + _isFloor, 0.0, 1.0));
+        // Subtle venetian blinds & window curtains near upper half of selected classrooms
+        float _blind = step(0.56 + _rh1 * 0.36, _fy) * (0.70 + 0.30 * sin(_fy * 58.0));
+        vec3 _intFinal = mix(_roomCol3D, vec3(0.095, 0.098, 0.096), _blind * (1.0 - uKuWinNight * 0.85) * 0.55);
+        // Physically calibrated Fresnel sky + cloud + tree-canopy reflection (deep realistic glass, NEVER milky baby-blue!)
+        float _fres = 0.07 + 0.84 * pow(1.0 - _ndv, 3.4);
         vec3 _refl = reflect(-_wview, _wn);
-        float _cloud = 0.5 + 0.5 * sin(_refl.x * 5.2 + _refl.z * 4.4 + vKuWinPos.x * 0.06) * cos(_refl.y * 6.5 - _refl.z * 3.1);
+        float _cloud = 0.5 + 0.5 * sin(_refl.x * 4.8 + _refl.z * 4.1 + vKuWinPos.x * 0.05) * cos(_refl.y * 6.0 - _refl.z * 2.9);
         float _skyH = clamp(_refl.y * 0.85 + 0.35, 0.0, 1.0);
-        // Crisp architectural diagonal glass sky-glint & warm sunlit cloud reflection across window panes
-        float _glint = smoothstep(0.72, 0.96, sin((_fx * 1.45 - _fy * 1.15 + _rh2 * 0.65) * 3.14159)) * (1.0 - uKuWinNight) * 0.22;
-        vec3 _dayRefl = mix(vec3(0.30, 0.48, 0.66), vec3(0.14, 0.34, 0.58), _skyH) + vec3(0.19, 0.20, 0.22) * smoothstep(0.50, 0.88, _cloud) + vec3(_glint);
-        vec3 _sunRefl = mix(vec3(0.95, 0.54, 0.30), vec3(0.28, 0.31, 0.50), _skyH) + vec3(0.28, 0.15, 0.06) * _glint;
-        vec3 _ngtRefl = vec3(0.025, 0.05, 0.095);
-        vec3 _envCol = mix(_dayRefl, _ngtRefl, uKuWinNight);
-        _envCol = mix(_envCol, _sunRefl, uKuWinSunset * 0.82);
-        // Overhanging concrete chajja sunshade shadow + recessed classroom ceiling-beam & venetian blinds!
-        float _eaveAO = mix(1.0, 0.52, smoothstep(0.70, 0.98, _fy));
-        float _blind = step(0.46 + _rh1 * 0.42, _fy) * (0.72 + 0.28 * sin(_fy * 54.0));
-        float _roomDepth = (0.35 + 0.65 * smoothstep(0.18, 0.55, _fy)) * (0.85 + 0.15 * step(0.35, fract(_fx * 2.0 + _rh2)));
-        vec3 _intBase = (${isCurtain ? 'vec3(0.024, 0.068, 0.13)' : 'vec3(0.018, 0.036, 0.058)'} * _roomDepth) + vec3(0.15, 0.16, 0.17) * _blind * (1.0 - uKuWinNight * 0.88) * 0.52;
-        vec3 _glassCol = mix(_intBase, _envCol, _fres * ${isCurtain ? '0.84' : '0.70'}) * _eaveAO * mix(0.74, 1.0, _innerAO);
-        vec3 _frameCol = mix(vec3(0.09, 0.11, 0.14), vec3(0.03, 0.04, 0.06), uKuWinNight);
+        float _glint = smoothstep(0.76, 0.97, sin((_fx * 1.45 - _fy * 1.15 + _rh2 * 0.65) * 3.14159)) * (1.0 - uKuWinNight) * 0.14;
+        vec3 _dayRefl = mix(vec3(0.10, 0.18, 0.27), vec3(0.04, 0.12, 0.25), _skyH) + vec3(0.09, 0.10, 0.11) * smoothstep(0.52, 0.88, _cloud) + vec3(_glint);
+        vec3 _sunRefl = mix(vec3(0.58, 0.28, 0.13), vec3(0.12, 0.14, 0.26), _skyH) + vec3(0.16, 0.09, 0.04) * _glint;
+        vec3 _ngtRefl = vec3(0.012, 0.024, 0.048);
+        vec3 _envCol = mix(mix(_dayRefl, _ngtRefl, uKuWinNight), _sunRefl, uKuWinSunset * 0.82);
+        // Overhanging concrete chajja sunshade shadow right along top of window bay
+        float _eaveAO = mix(1.0, 0.46, smoothstep(0.72, 0.98, _fy));
+        vec3 _tintBase = ${isCurtain ? 'vec3(0.016, 0.046, 0.088)' : 'vec3(0.014, 0.028, 0.044)'};
+        vec3 _glassCol = mix(_tintBase + _intFinal * 0.85, _envCol, _fres * ${isCurtain ? '0.82' : '0.68'}) * _eaveAO * mix(0.72, 1.0, _innerAO);
+        vec3 _frameCol = mix(vec3(0.055, 0.068, 0.082), vec3(0.02, 0.025, 0.035), uKuWinNight);
         diffuseColor.rgb = mix(_glassCol, _frameCol, _mull);`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        vec3 _rwn = normalize(vKuWinNrm);
+        float _rwu = abs(_rwn.x) > abs(_rwn.z) ? vKuWinPos.z : vKuWinPos.x;
+        float _rfx = fract(_rwu / ${mullX.toFixed(2)});
+        float _rfy = fract(vKuWinPos.y / ${mullY.toFixed(2)});
+        float _rmull = clamp(step(_rfx, 0.046) + step(0.954, _rfx) + step(_rfy, 0.050) + step(0.950, _rfy), 0.0, 1.0);
+        roughnessFactor = mix(${isCurtain ? '0.055' : '0.075'}, 0.58, _rmull);`,
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        `#include <metalnessmap_fragment>
+        vec3 _mwn = normalize(vKuWinNrm);
+        float _mwu = abs(_mwn.x) > abs(_mwn.z) ? vKuWinPos.z : vKuWinPos.x;
+        float _mfx = fract(_mwu / ${mullX.toFixed(2)});
+        float _mfy = fract(vKuWinPos.y / ${mullY.toFixed(2)});
+        float _mmull = clamp(step(_mfx, 0.046) + step(0.954, _mfx) + step(_mfy, 0.050) + step(0.950, _mfy), 0.0, 1.0);
+        metalnessFactor = mix(${isCurtain ? '0.28' : '0.20'}, 0.65, _mmull);`,
       )
       .replace(
         '#include <emissivemap_fragment>',
@@ -451,16 +552,16 @@ function applyKuPhotorealWindowShader(material, uNight, uSunset, opts = {}) {
         float _ewv = vKuWinPos.y;
         float _efx = fract(_ewu / ${mullX.toFixed(2)});
         float _efy = fract(_ewv / ${mullY.toFixed(2)});
-        float _emull = clamp(step(_efx, 0.042) + step(0.958, _efx) + step(_efy, 0.046) + step(0.954, _efy), 0.0, 1.0);
+        float _emull = clamp(step(_efx, 0.046) + step(0.954, _efx) + step(_efy, 0.050) + step(0.950, _efy), 0.0, 1.0);
         vec2 _ecell = vec2(floor(_ewu / ${(mullX * 2.0).toFixed(2)}), floor(_ewv / 3.10));
         float _erh1 = fract(sin(dot(_ecell, vec2(127.1, 311.7))) * 43758.5453);
         float _erh2 = fract(sin(dot(_ecell + vec2(19.0, 7.0), vec2(269.5, 183.3))) * 43758.5453);
-        float _lit = smoothstep(0.42, 0.47, _erh1);
-        float _ceilGrad = 0.58 + 0.42 * _efy;
-        float _blindMask = 1.0 - 0.35 * step(0.55 + _erh2 * 0.35, _efy) * (0.5 + 0.5 * sin(_efy * 44.0));
-        vec3 _roomCol = mix(vec3(1.0, 0.78, 0.46), vec3(0.92, 0.94, 0.86), step(0.58, _erh2));
-        float _glowAmt = max(uKuWinNight, uKuWinSunset * 0.38) * (1.0 - _emull) * _lit * (0.45 + 0.55 * _erh2) * _ceilGrad * _blindMask;
-        totalEmissiveRadiance += _roomCol * _glowAmt * ${isCurtain ? '0.68' : '0.92'};`,
+        float _lit = smoothstep(0.40, 0.45, _erh1);
+        float _ceilGrad = 0.56 + 0.44 * _efy;
+        float _blindMask = 1.0 - 0.38 * step(0.56 + _erh2 * 0.34, _efy) * (0.5 + 0.5 * sin(_efy * 54.0));
+        vec3 _roomCol = mix(vec3(1.0, 0.78, 0.46), vec3(0.92, 0.95, 0.88), step(0.56, _erh2));
+        float _glowAmt = max(uKuWinNight, uKuWinSunset * 0.40) * (1.0 - _emull) * _lit * (0.48 + 0.52 * _erh2) * _ceilGrad * _blindMask;
+        totalEmissiveRadiance += _roomCol * _glowAmt * ${isCurtain ? '0.72' : '0.96'};`,
       );
   };
   material.needsUpdate = true;
@@ -1701,8 +1802,8 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     color: 0xdcc4b4, map: redJaliBrickDiff, roughness: 0.84, metalness: 0.02,
   }), { triplanarScale: 1.6, baseAoMin: 0.80, baseAoHeight: 1.2 }));
   const kuStainedArchMat = registerEmissive(new THREE.MeshStandardMaterial({
-    color: 0xeaf4f8, map: stainedArchDiff, emissive: 0xffd688, roughness: 0.24, metalness: 0.08,
-  }), 0.08, 0.85);
+    color: 0xeaf4f8, map: stainedArchDiff, emissive: 0xffd27a, emissiveMap: stainedArchDiff, roughness: 0.24, metalness: 0.10,
+  }), 0.04, 0.56);
   const kuSolarPanelMat = registerEnv(new THREE.MeshStandardMaterial({
     color: 0xd0dcec, map: solarPanelDiff, roughness: 0.16, metalness: 0.35, envMapIntensity: 1.2,
   }));
@@ -1804,7 +1905,7 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
 
   // World-Space Photoreal Architectural Windows (Mullions, Blinds, Day/Sunset/Night Fresnel + Per-Room Night Glow — ZERO Cartoon Blocks!)
   const kuModernGlass = registerEnv(applyKuPhotorealWindowShader(new THREE.MeshStandardMaterial({
-    color: 0xffffff, roughness: 0.18, metalness: 0.12, envMapIntensity: 1.25,
+    color: 0xffffff, roughness: 0.08, metalness: 0.22, envMapIntensity: 1.85,
   }), kuWaterNightU, kuSunsetU, { tint: 'academic', mullionX: 1.38, mullionY: 1.62 }));
   const kuModernGlassLit = kuModernGlass;
   const applyGentleBladeSway = (mat, key, ampScale = 1.0) => {
@@ -2197,10 +2298,10 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
               if (mat.isMeshStandardMaterial) {
                 mat.map = null;
                 mat.color.setHex(0xffffff);
-                mat.metalness = 0.14;
-                mat.roughness = 0.16;
+                mat.metalness = 0.28;
+                mat.roughness = 0.06;
                 registerEnv(mat);
-                mat.envMapIntensity = 1.35;
+                mat.envMapIntensity = 2.05;
                 applyKuPhotorealWindowShader(mat, kuWaterNightU, kuSunsetU, { tint: 'curtain', mullionX: 1.55, mullionY: 1.85 });
                 mat.needsUpdate = true;
               }
@@ -2210,10 +2311,10 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
               if (mat.isMeshStandardMaterial) {
                 mat.map = null;
                 mat.color.setHex(0xffffff);
-                mat.metalness = 0.12;
-                mat.roughness = 0.18;
+                mat.metalness = 0.22;
+                mat.roughness = 0.08;
                 registerEnv(mat);
-                mat.envMapIntensity = 1.25;
+                mat.envMapIntensity = 1.85;
                 applyKuPhotorealWindowShader(mat, kuWaterNightU, kuSunsetU, { tint: 'academic', mullionX: 1.36, mullionY: 1.58 });
                 mat.needsUpdate = true;
               }
@@ -2847,10 +2948,20 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     }
     addTree(ixoraList, GX + 3.15, GZ - 0.42, 0.46, 0.5, 0.44, false);
     addTree(ixoraList, GX + 3.15, GZ + 0.42, 0.46, 2.1, 0.44, false);
-    // Subtle Architectural Bronze LED Grazing Uplight Bars illuminating the Main Gate monument lettering at sunset & night!
-    box(staticG, [0.14, 0.07, 4.8], [GX + 2.80, 0.90, GZ - 12.6], kuSteelDark);
-    box(staticG, [0.07, 0.04, 4.5], [GX + 2.80, 0.95, GZ - 12.6], kuCafeBulbMat, { castShadow: false });
-    addNightGlowHalo(GX + 2.82, 1.35, GZ - 12.6, 2.1);
+    // Subtle Architectural Bronze LED Grazing Uplight Bars illuminating BOTH Main Gate monument letterings at sunset & night!
+    for (const [uz, len] of [[-12.6, 4.8], [15.4, 5.2]]) {
+      box(staticG, [0.14, 0.07, len], [GX + 2.80, 0.90, GZ + uz], kuSteelDark);
+      box(staticG, [0.07, 0.04, len - 0.3], [GX + 2.80, 0.95, GZ + uz], kuCafeBulbMat, { castShadow: false });
+      addNightGlowHalo(GX + 2.82, 1.35, GZ + uz, 2.1);
+    }
+    // Highway-front brick-and-veined-marble Ixora planters flanking the Main Gate North & South approach ramps (`highDetailG`!)
+    for (const sgn of [-1, 1]) {
+      box(staticG, [1.85, 0.34, 2.85], [GX + 5.65, 0.17, GZ + sgn * 22.8], kuMutedBrick);
+      box(staticG, [1.96, 0.06, 2.96], [GX + 5.65, 0.36, GZ + sgn * 22.8], kuVeinedMarbleMat);
+      box(staticG, [1.50, 0.38, 2.45], [GX + 5.65, 0.20, GZ + sgn * 22.8], kuGardenSoilMat);
+      addTree(ixoraList, GX + 5.65, GZ + sgn * 22.1, 0.96, sgn * 0.6, 0.36, false);
+      addTree(ixoraList, GX + 5.65, GZ + sgn * 23.5, 0.96, sgn * 1.9, 0.36, false);
+    }
     addUltraNightLight(GX + 3.0, 6.2, GZ, 0xffe4b5, 24.0, 12.0);
     addUltraNightLight(GX + 2.8, 3.2, GZ - 12.4, 0xffe4aa, 14.0, 9.5);
     addUltraNightLight(GX + 2.8, 5.2, GZ + 15.6, 0xffe4aa, 16.0, 9.5);
@@ -3320,7 +3431,6 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       addTree(ixoraList, vcX + 10.0, vcZ + sgn * 4.2, 0.88, sgn * 0.6, 0.32, false);
       addTree(ixoraList, vcX + 10.0, vcZ + sgn * 5.4, 0.88, sgn * 1.9, 0.32, false);
     }
-    addHeritageLantern(vcX + 14.2, vcZ - 4.2, 0.02, false);
     // Open Columned East Duplex Entrance Veranda Porch + Upper Balcony Terrace & Carved Teak Double Doors!
     box(staticG, [3.2, 0.36, 6.4], [vcX + 10.8, 0.18, vcZ], kuVeinedMarbleMat, { castShadow: false });
     box(staticG, [3.4, 0.26, 6.6], [vcX + 10.8, 3.92, vcZ], kuWhiteConc);
@@ -3330,7 +3440,42 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     }
     box(staticG, [0.16, 0.82, 6.4], [vcX + 12.35, 4.46, vcZ], kuRedJaliMat);
     box(staticG, [0.18, 2.55, 2.2], [vcX + 9.36, 1.70, vcZ], kuDarkWood);
-    box(staticG, [5.6, 0.04, 5.8], [vcX + 14.8, 0.022, vcZ], kuHerringboneMat, { castShadow: false, uvScale: 2.0 });
+    // Cleanly framed Herringbone Brick & Veined-Marble Driveway Apron ending flush at West road curb (`x = -1211.7`)!
+    box(staticG, [2.75, 0.04, 6.2], [vcX + 13.0, 0.024, vcZ], kuHerringboneMat, { castShadow: false, uvScale: 2.0 });
+    box(staticG, [0.24, 0.052, 6.4], [vcX + 14.32, 0.028, vcZ], kuVeinedMarbleMat, { castShadow: false });
+    for (const sgn of [-1, 1]) {
+      box(staticG, [2.90, 0.052, 0.22], [vcX + 13.0, 0.028, vcZ + sgn * 3.15], kuVeinedMarbleMat, { castShadow: false });
+    }
+    // Heritage Brick-and-Veined-Marble Garden Compound Dwarf Wall, Gate Pillars w/ Warm Globe Lanterns & Blooming Ixora Garden!
+    const vcWallX = vcX + 13.85;
+    for (const sgn of [-1, 1]) {
+      // Twin brick & marble entrance gate pillars flanking the 6.6m driveway opening
+      box(staticG, [0.76, 1.92, 0.76], [vcWallX, 0.96, vcZ + sgn * 3.55], kuMutedBrick);
+      box(staticG, [0.88, 0.12, 0.88], [vcWallX, 1.98, vcZ + sgn * 3.55], kuVeinedMarbleMat);
+      cylinder(staticG, 0.045, 0.055, 0.26, [vcWallX, 2.16, vcZ + sgn * 3.55], kuSteelDark, 8);
+      const vgGlobe = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), kuCafeBulbMat);
+      vgGlobe.position.set(vcWallX, 2.38, vcZ + sgn * 3.55); staticG.add(vgGlobe);
+      addNightGlowHalo(vcWallX, 2.38, vcZ + sgn * 3.55, 1.9);
+      // Low brick-and-plaster garden wall segments extending North & South along the road edge (`vcZ ± 3.9 .. ± 12.2`)
+      box(staticG, [0.34, 0.92, 8.2], [vcWallX, 0.46, vcZ + sgn * 8.05], kuMutedBrick);
+      box(staticG, [0.44, 0.10, 8.35], [vcWallX, 0.96, vcZ + sgn * 8.05], kuVeinedMarbleMat);
+      // Corner garden pier & decorative wrought-iron fence top rail (`highDetailG` — 0 cost on Low!)
+      box(staticG, [0.64, 1.38, 0.64], [vcWallX, 0.69, vcZ + sgn * 12.2], kuMutedBrick);
+      box(staticG, [0.74, 0.10, 0.74], [vcWallX, 1.42, vcZ + sgn * 12.2], kuVeinedMarbleMat);
+      box(highDetailG, [0.06, 0.05, 8.0], [vcWallX, 1.34, vcZ + sgn * 8.05], kuSteelDark, { castShadow: false });
+      // Return garden wall running West along North & South lawn edges (`vcX - 11 .. vcWallX`)
+      box(staticG, [24.6, 0.86, 0.34], [vcX + 1.5, 0.43, vcZ + sgn * 12.2], kuMutedBrick);
+      box(staticG, [24.8, 0.09, 0.42], [vcX + 1.5, 0.90, vcZ + sgn * 12.2], kuVeinedMarbleMat);
+      // Lush emerald boxwood & scarlet Ixora garden border tucked along the inner compound wall!
+      for (const gz of [5.4, 7.6, 9.8]) {
+        addTree(gz === 7.6 ? hedgeList : ixoraList, vcWallX - 0.85, vcZ + sgn * gz, gz === 7.6 ? 0.92 : 1.08, gz * sgn, 0.0, false);
+      }
+    }
+    // Shady North garden seating nook (white-and-teak garden bench + flowering corner planter!)
+    addCampusBench(vcX + 4.8, vcZ - 10.6, 0, 'উপাচার্য বাসভবন বাগান বেঞ্চ (VC Residence Garden)', 0.0);
+    addTree(ixoraList, vcX + 9.4, vcZ - 10.4, 1.15, 0.8, 0.0, false);
+    addTree(hedgeList, vcX + 0.8, vcZ - 10.6, 0.95, 1.6, 0.0, false);
+    addTree(mangoList, vcX - 4.8, vcZ - 9.8, 7.8, 1.1, 0.0, true);
     urnList.push([vcX + 12.4, vcZ - 3.6, 1.12, 0, 0.02], [vcX + 12.4, vcZ + 3.6, 1.12, 0, 0.02]);
     for (let fl = 0; fl < 2; fl++) {
       const fy = 2.1 + fl * 3.4;
@@ -3653,7 +3798,9 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     const smZ = 548.0;
     box(staticG, [18.0, 0.16, 20.0], [smX, 0.08, smZ], kuHerringboneMat, { castShadow: false, uvScale: 2.2 });
     box(staticG, [12.4, 0.24, 12.4], [smX, 0.28, smZ], kuBrick);
+    box(staticG, [12.56, 0.045, 12.56], [smX, 0.405, smZ], kuVeinedMarbleMat, { castShadow: false });
     box(staticG, [9.2, 0.24, 9.2], [smX, 0.52, smZ], kuMarbleWhite);
+    box(staticG, [9.34, 0.045, 9.34], [smX, 0.645, smZ], kuVeinedMarbleMat, { castShadow: false });
     box(staticG, [6.2, 0.22, 6.2], [smX, 0.75, smZ], kuObeliskGraniteMat);
     addSlab(smX, smZ, 18.0, 20.0, 0.16);
     addSlab(smX, smZ, 12.4, 12.4, 0.40);
@@ -3682,6 +3829,14 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     // Radiant Textured Crimson Rising Sun (`লাল সূর্য`) framed clearly THROUGH the open central arch — visible from BOTH sides!
     const sunDisc = cylinder(staticG, 2.05, 2.05, 0.16, [smX - 1.15, 5.15, smZ], kuSunRed, 32);
     sunDisc.rotation.z = Math.PI * 0.5;
+    addNightGlowHalo(smX - 0.95, 5.15, smZ, 3.6);
+    // Ceremonial Brass Tribute Urns flanking the Shaheed Minar marble podium steps cleanly outside the signboard (`highDetailG`!)
+    for (const sgn of [-1, 1]) {
+      box(highDetailG, [0.54, 0.34, 0.54], [smX + 4.95, 0.58, smZ + sgn * 3.65], kuVeinedMarbleMat);
+      cylinder(highDetailG, 0.22, 0.14, 0.36, [smX + 4.95, 0.92, smZ + sgn * 3.65], kuGold, 12);
+      const uRim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.025, 6, 14), kuGold);
+      uRim.rotation.x = Math.PI * 0.5; uRim.position.set(smX + 4.95, 1.10, smZ + sgn * 3.65); highDetailG.add(uRim);
+    }
     // Authentic Ceremonial Floral Tribute Stands (`পুষ্পস্তবক`) w/ woven fern greenery & layered blooms (ZERO plastic donuts!)
     const fernMat = new THREE.MeshStandardMaterial({ color: 0x244c26, map: grassDiff, roughness: 0.88 });
     const petalMarigold = new THREE.MeshStandardMaterial({ color: 0xe8941a, map: plasterDiff, roughness: 0.76 });
@@ -3904,12 +4059,17 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     domeGoldRing.rotation.x = Math.PI * 0.5;
     domeGoldRing.position.set(MX, 7.69, MZ);
     staticG.add(domeGoldRing);
-    // Authentic Wooden Mosque Shoe Rack (`জুতা রাখার র‍্যাক`) neatly placed beside the Mosque Veranda + 2 Worshippers on the Sahn!
+    // Authentic Wooden Mosque Shoe Rack (`জুতা রাখার র‍্যাক`) w/ neat pairs of sandals (`highDetailG`) beside Mosque Veranda + 2 Worshippers on the Sahn!
     {
       const rx = MX + 10.75, rz = MZ - 5.2;
       box(staticG, [0.44, 0.96, 1.85], [rx, 0.64, rz], kuDarkWood);
       for (const sy of [0.34, 0.64, 0.94]) {
         box(staticG, [0.46, 0.04, 1.76], [rx + 0.02, sy, rz], kuWarmTeak);
+        for (let si = 0; si < 4; si++) {
+          const sz = rz - 0.62 + si * 0.41;
+          box(highDetailG, [0.22, 0.055, 0.09], [rx + 0.04, sy + 0.048, sz - 0.06], si % 2 === 0 ? kuSteelDark : kuDarkWood, { castShadow: false });
+          box(highDetailG, [0.22, 0.055, 0.09], [rx + 0.04, sy + 0.048, sz + 0.06], si % 2 === 0 ? kuSteelDark : kuDarkWood, { castShadow: false });
+        }
       }
       addOBB(rx, rz, 0.50, 1.90, 0, 1.2);
     }
@@ -3957,6 +4117,18 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       box(staticG, [0.14, 2.55, 1.42], [MX + 9.46, 2.05, MZ + sgn * 6.95], kuStainedArchMat, { castShadow: false });
       box(staticG, [0.22, 2.75, 0.16], [MX + 9.48, 2.05, MZ + sgn * 6.18], kuVeinedMarbleMat);
       box(staticG, [0.22, 2.75, 0.16], [MX + 9.48, 2.05, MZ + sgn * 7.72], kuVeinedMarbleMat);
+      box(staticG, [0.24, 0.16, 1.72], [MX + 9.48, 3.42, MZ + sgn * 6.95], kuVeinedMarbleMat);
+      // Intricate dark-teak & brass Mashrabiya lattice mullion bars framing the backlit stained-glass Mosque panels (`highDetailG`!)
+      for (const lz of [-0.36, 0.0, 0.36]) {
+        box(highDetailG, [0.06, 2.52, 0.045], [MX + 9.55, 2.05, MZ + sgn * 6.95 + lz], kuDarkWood, { castShadow: false });
+      }
+      for (const ly of [1.22, 1.88, 2.54, 3.05]) {
+        box(highDetailG, [0.06, 0.045, 1.40], [MX + 9.55, ly, MZ + sgn * 6.95], kuGold, { castShadow: false });
+      }
+      // Warm Islamic brass lantern sconces flanking the Mosque entrance porch columns!
+      box(highDetailG, [0.18, 0.36, 0.18], [MX + 12.16, 2.68, MZ + sgn * 2.55], kuGold, { castShadow: false });
+      const mSconce = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), kuCafeBulbMat);
+      mSconce.position.set(MX + 12.22, 2.68, MZ + sgn * 2.55); highDetailG.add(mSconce);
       // Gleaming brass entrance handrails guiding worshippers onto the Mosque veranda
       rodBetween(staticG, [MX + 12.15, 0.96, MZ + sgn * 2.55], [MX + 10.45, 1.18, MZ + sgn * 2.55], 0.024, kuGold, 6);
       cylinder(staticG, 0.022, 0.022, 0.85, [MX + 12.15, 0.56, MZ + sgn * 2.55], kuGold, 6);
@@ -4277,6 +4449,15 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     box(staticG, [0.58, 0.52, 1.35], [gpX - 2.65, 1.62, gpZ - 1.6], kuGlass, { castShadow: false });
     box(staticG, [0.60, 0.06, 1.38], [gpX - 2.65, 1.90, gpZ - 1.6], kuWarmTeak, { castShadow: false });
     cylinder(staticG, 0.14, 0.18, 0.34, [gpX - 2.65, 1.54, gpZ + 1.4], kuChrome, 10);
+    // Exposed Natural Bamboo Veranda Rafters & Eave Purlins tucked cleanly underneath the curved Golpata thatched dome (`highDetailG`!)
+    cylinder(highDetailG, 0.060, 0.060, 15.6, [gpX + 5.85, 2.92, gpZ], kuWarmTeak, 8).rotation.x = Math.PI * 0.5;
+    cylinder(highDetailG, 0.060, 0.060, 15.6, [gpX - 3.75, 2.92, gpZ], kuWarmTeak, 8).rotation.x = Math.PI * 0.5;
+    for (let rz = -7.2; rz <= 7.2; rz += 2.4) {
+      rodBetween(highDetailG, [gpX + 1.05, 4.18, gpZ + rz], [gpX + 5.95, 2.88, gpZ + rz], 0.038, kuWarmTeak, 6);
+      rodBetween(highDetailG, [gpX + 1.05, 4.18, gpZ + rz], [gpX - 3.85, 2.88, gpZ + rz], 0.038, kuWarmTeak, 6);
+    }
+    // Crisp veined-marble terrace threshold edging along Golpata front veranda steps
+    box(staticG, [0.28, 0.10, 22.8], [gpX + 7.18, 0.08, gpZ], kuVeinedMarbleMat, { castShadow: false });
     // Iconic Bangladeshi Woven-Bamboo / Rattan Conical Hanging Lamps (`বাঁশের ল্যাম্পশেড`) along Golpata dining aisle & veranda eaves!
     for (const [lx, lz] of [
       [gpX + 1.8, gpZ - 6.0], [gpX + 1.8, gpZ], [gpX + 1.8, gpZ + 6.0],
@@ -4385,8 +4566,18 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     addCircle(ktX, ktZ, 2.15, 2.2);
     // Grand Real 1:1 Bakul/Kathal Shade Tree rooted right in the Kathaltola planter + 4 Heritage Fairy-Light Perimeter Posts, Footpath, Clay Teacups & Acoustic Guitar!
     addTree(bakulList, ktX, ktZ, 11.8, 0.5, 0.82, false);
-    // Clean interlocking-brick approach footpath linking Kathaltola podium to Golpata Avenue!
+    // Clean interlocking-brick approach footpath w/ brick-and-veined-marble border curbs linking Kathaltola podium to Golpata Avenue!
     box(staticG, [5.8, 0.04, 3.2], [ktX - 7.8, 0.024, ktZ], kuHerringboneMat, { castShadow: false, uvScale: 2.0 });
+    for (const sgn of [-1, 1]) {
+      box(staticG, [5.9, 0.075, 0.22], [ktX - 7.8, 0.042, ktZ + sgn * 1.66], kuVeinedMarbleMat, { castShadow: false });
+    }
+    // Woven terracotta-and-gold Bangladeshi campus adda mat (`শীতল পাটি`), steel tea thermos & stacked notebooks on the circular bench (`highDetailG`!)
+    const shitalMat = new THREE.MeshStandardMaterial({ color: 0xc98b4e, map: kuHerringboneMat.map, roughness: 0.88 });
+    addRotBox(highDetailG, [1.15, 0.018, 0.72], [ktX + 2.85, 0.538, ktZ + 0.35], shitalMat, -0.35, { castShadow: false });
+    cylinder(highDetailG, 0.055, 0.060, 0.28, [ktX + 3.05, 0.67, ktZ + 0.18], kuChrome, 8);
+    cylinder(highDetailG, 0.056, 0.056, 0.05, [ktX + 3.05, 0.83, ktZ + 0.18], kuSunRed, 8);
+    addRotBox(highDetailG, [0.24, 0.028, 0.18], [ktX + 2.75, 0.562, ktZ - 0.15], kuBusYellow, 0.18, { castShadow: false });
+    addRotBox(highDetailG, [0.22, 0.026, 0.17], [ktX + 2.78, 0.588, ktZ - 0.14], kuWhite, -0.12, { castShadow: false });
     const kClayMat = new THREE.MeshStandardMaterial({ color: 0xb65c36, roughness: 0.78 });
     for (let pi = 0; pi < 4; pi++) {
       const pa = (pi / 4) * Math.PI * 2 + Math.PI * 0.25;
@@ -4632,6 +4823,23 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     box(staticG, [6.4, 2.85, 0.18], [libX, 2.38, libZ + 8.86], kuSteelDark, { castShadow: false });
     box(staticG, [6.0, 2.55, 0.14], [libX, 2.38, libZ + 8.92], kuModernGlassLit);
     box(staticG, [6.6, 0.12, 0.34], [libX, 0.96, libZ + 8.94], kuVeinedMarbleMat, { castShadow: false });
+    // Architectural Brushed-Steel & Tempered-Glass Entrance Canopy, Dark Granite Podium Joint Lines & Digital Catalog/Book-Return Kiosk on Central Library!
+    box(highDetailG, [7.6, 0.12, 2.65], [libX, 4.18, libZ - 10.25], kuSteelDark, { castShadow: false });
+    box(highDetailG, [7.2, 0.06, 2.35], [libX, 4.21, libZ - 10.25], kuModernGlass, { castShadow: false });
+    for (const sx of [-3.4, 3.4]) {
+      rodBetween(highDetailG, [libX + sx, 4.22, libZ - 11.35], [libX + sx, 5.25, libZ - 9.05], 0.025, kuChrome, 6);
+      // Warm architectural bronze wall sconces on the entrance colonnade pillars
+      box(highDetailG, [0.16, 0.34, 0.16], [libX + sx * 1.15, 2.55, libZ - 9.08], kuSteelDark, { castShadow: false });
+      const lsBulb = new THREE.Mesh(new THREE.SphereGeometry(0.072, 8, 6), kuCafeBulbMat);
+      lsBulb.position.set(libX + sx * 1.15, 2.55, libZ - 9.18); highDetailG.add(lsBulb);
+    }
+    // Crisp dark-granite terrazzo inlay strips breaking the wide Library marble podium into refined 4m stone bays!
+    for (let jx = -12.0; jx <= 12.0; jx += 4.0) {
+      box(staticG, [0.065, 0.015, 3.1], [libX + jx, 0.648, libZ - 10.85], kuBlackGalaxyMat, { castShadow: false });
+    }
+    // Library Book-Return Drop Box (`বই ফেরত বক্স`) beside entrance stairs
+    box(highDetailG, [0.68, 1.18, 0.56], [libX + 4.45, 1.23, libZ - 11.2], kuSteelDark);
+    box(highDetailG, [0.54, 0.10, 0.08], [libX + 4.45, 1.56, libZ - 11.49], kuGold, { castShadow: false });
     // Official Granite & Gold Library Foundation Plaque (`ভিত্তিপ্রস্তর`) mounted cleanly beside entrance steps!
     box(staticG, [1.55, 1.15, 0.22], [libX - 5.4, 1.25, libZ - 11.45], kuBlackGalaxyMat);
     addSign(dynamicG, { title: 'কাজী নজরুল ইসলাম কেন্দ্রীয় গ্রন্থাগার', subtitle: 'ভিত্তিপ্রস্তর · খুলনা বিশ্ববিদ্যালয়', bg: '#111827', accent: '#fde047', width: 512, height: 220 }, [libX - 5.4, 1.28, libZ - 11.58], Math.PI, 1.38, 0.92);
@@ -4974,6 +5182,11 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         box(staticG, [0.16, 1.78, 3.15], [HX + 15.04, fy, wz], kuSteelDark, { castShadow: false });
         box(staticG, [0.14, 1.56, 2.90], [HX + 15.10, fy, wz], fl % 2 === 0 ? kuModernGlass : kuModernGlassLit);
         box(staticG, [0.54, 0.14, 3.35], [HX + 15.28, fy + 0.96, wz], kuWhite);
+        // Exterior split-AC condenser unit & steel balcony rail on upper dorm wings (`highDetailG`!)
+        if (fl >= 1) {
+          box(highDetailG, [0.34, 0.52, 0.72], [HX + 15.22, fy - 0.58, wz + sgn * 1.95], kuAcBodyMat, { castShadow: false });
+          cylinder(highDetailG, 0.18, 0.18, 0.04, [HX + 15.40, fy - 0.58, wz + sgn * 1.95], kuSteelDark, 10).rotation.z = Math.PI * 0.5;
+        }
       }
       // Entrance brick-and-marble Ixora planters, floral urns & heritage garden lanterns framing Khan Jahan Ali Hall's East forecourt!
       box(staticG, [1.05, 0.32, 4.4], [HX + 14.8, 0.16, HZ + sgn * 5.6], kuMutedBrick);
@@ -5007,8 +5220,17 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     for (const sgn of [-1, 1]) {
       box(staticG, [4.6, 0.14, 0.52], [ahX + sgn * 8.4, 3.16, ahZ + 10.54], kuWhite);
       box(staticG, [4.6, 0.14, 0.52], [ahX + sgn * 8.4, 6.66, ahZ + 10.54], kuWhite);
+      // Authentic Hall exterior split-AC condensers, horizontal balcony steel louver rails & copper drain pipes (`highDetailG` — 0 cost on Low!)
+      box(highDetailG, [0.76, 0.54, 0.34], [ahX + sgn * 12.1, 5.45, ahZ + 10.48], kuAcBodyMat, { castShadow: false });
+      cylinder(highDetailG, 0.18, 0.18, 0.04, [ahX + sgn * 12.1, 5.45, ahZ + 10.66], kuSteelDark, 10).rotation.x = Math.PI * 0.5;
+      cylinder(highDetailG, 0.025, 0.025, 5.1, [ahX + sgn * 12.55, 2.85, ahZ + 10.42], kuPvcPipeMat, 6);
+      box(highDetailG, [4.5, 0.05, 0.05], [ahX + sgn * 8.4, 5.02, ahZ + 10.62], kuSteelDark, { castShadow: false });
     }
     box(staticG, [8.6, 0.15, 0.54], [ahX, 6.76, ahZ + 10.54], kuWhite);
+    // Veined-marble side curb borders along the Ahsanullah Hall interlocking-brick entrance driveway!
+    for (const sgn of [-1, 1]) {
+      box(staticG, [0.24, 0.055, 13.8], [ahX + sgn * 6.68, 0.030, ahZ + 17.5], kuVeinedMarbleMat, { castShadow: false });
+    }
     addUltraNightLight(ahX, 4.2, ahZ + 14.5, 0xffe2a8, 18.0, 9.5);
     // Iconic semicircular brick-and-veined-marble 3D flowering garden bed right in front of Ahsanullah Hall (`19_ahsanullah_hall.jpg`!)
     const ahGarden = new THREE.Mesh(new THREE.CylinderGeometry(4.25, 4.45, 0.22, 26), kuBrick);
@@ -6024,6 +6246,12 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
   }
 
   mergeStaticMeshes(staticG);
+  // Batch all static High/4K micro-detail architecture into minimal GPU draw calls while keeping animated atmosphere live!
+  const skipHighMerge = new Set([fireflyGroup, sunbeamGroup]);
+  for (let i = 0; i < campusDoves.length; i++) skipHighMerge.add(campusDoves[i].grp);
+  for (let i = 0; i < butterflies.length; i++) skipHighMerge.add(butterflies[i].grp);
+  for (let i = 0; i < driftingBlossoms.length; i++) skipHighMerge.add(driftingBlossoms[i].mesh);
+  mergeStaticMeshes(highDetailG, { skipPredicate: (o) => skipHighMerge.has(o) });
 
   let maxVisDistSq = 920 * 920;
   let currentQuality = 'high';
