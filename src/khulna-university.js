@@ -3260,11 +3260,30 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     }
     addCampusBench(AX - 11.5, AZ - 16.5, Math.PI, 'প্রশাসন ভবন লন বেঞ্চ (KU Admin)', 0.02);
     addCampusBench(AX + 11.5, AZ - 16.5, Math.PI, 'প্রশাসন ভবন লন বেঞ্চ (KU Admin)', 0.02);
-    // Ceremonial Interlocking-Brick Admin Forecourt Promenade + Veined-Marble Portico Steps, Stainless Handrails & Soffit Downlights!
+    // Ceremonial Interlocking-Brick Admin Forecourt Promenade + Veined-Marble Portico Steps, Crimson Welcome Carpet Runner, Stainless Handrails & Column Uplights!
     box(staticG, [15.5, 0.035, 22.0], [AX, 0.018, AZ - 24.5], kuHerringboneMat, { castShadow: false, uvScale: 2.2 });
+    for (const sgn of [-1, 1]) {
+      box(staticG, [0.24, 0.048, 22.2], [AX + sgn * 7.82, 0.026, AZ - 24.5], kuVeinedMarbleMat, { castShadow: false });
+    }
     box(staticG, [11.4, 0.14, 1.35], [AX, 0.07, AZ - 13.45], kuVeinedMarbleMat, { castShadow: false });
     box(staticG, [11.8, 0.07, 1.95], [AX, 0.035, AZ - 13.75], kuWarmConcrete, { castShadow: false });
+    // Dignified crimson-and-gold ceremonial university welcome runner leading up the Admin portico steps (`highDetailG`!)
+    box(highDetailG, [2.75, 0.022, 4.6], [AX, 0.275, AZ - 10.6], kuSunRed, { castShadow: false });
     for (const sgn of [-1, 1]) {
+      box(highDetailG, [0.09, 0.025, 4.6], [AX + sgn * 1.34, 0.277, AZ - 10.6], kuGold, { castShadow: false });
+      // Warm architectural floor uplights grazing the 4 grand Admin portico columns at dusk/night!
+      for (const px of [2.7, 5.1]) {
+        cylinder(highDetailG, 0.11, 0.14, 0.10, [AX + sgn * px, 0.30, AZ - 12.68], kuSteelDark, 8);
+        const upl = new THREE.Mesh(new THREE.CircleGeometry(0.085, 8), kuCafeBulbMat);
+        upl.rotation.x = -Math.PI * 0.5; upl.position.set(AX + sgn * px, 0.355, AZ - 12.68); highDetailG.add(upl);
+      }
+      // Manicured brick-and-marble Ixora rose garden troughs hugging BOTH ground-floor wings cleanly behind the Ashok trees!
+      box(staticG, [6.2, 0.32, 1.05], [AX + sgn * 10.6, 0.16, AZ - 11.9], kuMutedBrick);
+      box(staticG, [6.32, 0.06, 1.15], [AX + sgn * 10.6, 0.34, AZ - 11.9], kuVeinedMarbleMat);
+      box(staticG, [5.8, 0.36, 0.72], [AX + sgn * 10.6, 0.19, AZ - 11.9], kuGardenSoilMat);
+      for (const ox of [-2.0, 0.0, 2.0]) {
+        addTree(ixoraList, AX + sgn * 10.6 + ox, AZ - 11.9, 0.90, ox + sgn, 0.34, false);
+      }
       // Polished black-galaxy granite entrance plinth piers & stainless-steel portico handrails
       box(staticG, [0.85, 0.56, 0.85], [AX + sgn * 5.1, 0.52, AZ - 12.1], kuBlackGalaxyMat);
       box(staticG, [0.85, 0.56, 0.85], [AX + sgn * 2.7, 0.52, AZ - 12.1], kuBlackGalaxyMat);
@@ -4684,6 +4703,28 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       addNightGlowHalo(bx, 0.78, apcZ - 12.2, 1.5);
     }
     addCampusBench(apcX + 7.5, apcZ - 14.2, Math.PI, 'এপিসি রায় গবেষণাগার চত্বর বেঞ্চ (APC Lab · KU)', 0.04);
+    // Outdoor Research Study Table w/ Open Laptop & Lab Notebooks + Glass Research Showcase Board + Curtain-Wall Grazing Uplights (`highDetailG`!)
+    {
+      const stX = apcX + 3.4, stZ = apcZ - 16.5;
+      box(highDetailG, [1.85, 0.07, 0.92], [stX, 0.78, stZ], kuWarmTeak);
+      for (const lx of [-0.74, 0.74]) {
+        box(highDetailG, [0.08, 0.74, 0.78], [stX + lx, 0.39, stZ], kuSteelDark);
+      }
+      // Open silver research laptop + lab notebook + coffee mug on study table!
+      addRotBox(highDetailG, [0.34, 0.02, 0.24], [stX - 0.32, 0.825, stZ], kuChrome, 0.22, { castShadow: false });
+      const lapScr = addRotBox(highDetailG, [0.34, 0.22, 0.018], [stX - 0.35, 0.93, stZ + 0.10], kuSteelDark, 0.22, { castShadow: false });
+      lapScr.rotation.x = -0.22;
+      addRotBox(highDetailG, [0.24, 0.03, 0.18], [stX + 0.34, 0.83, stZ - 0.08], kuBusRoyalBlue, -0.30, { castShadow: false });
+      cylinder(highDetailG, 0.042, 0.038, 0.09, [stX + 0.12, 0.86, stZ + 0.22], kuWhite, 8);
+      // Warm architectural curtain-wall LED uplight bars along APC glass atrium base
+      for (let ux = -0.5; ux <= 8.5; ux += 3.0) {
+        cylinder(highDetailG, 0.10, 0.12, 0.09, [apcX + ux, 0.44, apcZ - 8.65], kuSteelDark, 8);
+        const au = new THREE.Mesh(new THREE.CircleGeometry(0.08, 8), kuCafeBulbMat);
+        au.rotation.x = -Math.PI * 0.5; au.position.set(apcX + ux, 0.49, apcZ - 8.65); highDetailG.add(au);
+        addNightGlowHalo(apcX + ux, 0.75, apcZ - 8.65, 1.45);
+      }
+    }
+    addCampusDeyalika(apcX + 8.8, apcZ - 18.2, Math.PI, 'এপিসি গবেষণাগার · প্রকাশনা ও সেমিনার');
     addUltraNightLight(apcX - 6.0, 4.6, apcZ - 10.5, 0xffe4b0, 20.0, 11.5);
     zoneBoxes.push({ minX: apcX - 16, maxX: apcX + 16, minZ: apcZ - 12, maxZ: apcZ + 12, minY: 0, maxY: 16, label: 'আচার্য প্রফুল্লচন্দ্র রায় কেন্দ্রীয় গবেষণাগার (APC Central Lab · KU)' });
 
@@ -4899,8 +4940,16 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     dynamicG.add(kPool);
     box(staticG, [2.25, 0.34, 1.85], [ktmx, 0.35, ktmz], kuMarbleWhite);
     box(staticG, [1.82, 0.32, 1.42], [ktmx, 0.68, ktmz], kuObeliskGraniteMat);
+    box(staticG, [1.90, 0.06, 1.50], [ktmx, 0.86, ktmz], kuGold);
     box(staticG, [1.50, 5.45, 1.10], [ktmx, 3.55, ktmz], kuObeliskGraniteMat);
     box(staticG, [1.58, 0.16, 1.18], [ktmx, 6.32, ktmz], kuGold);
+    // 4 Recessed Bronze Architectural Floor Uplights framing Katka Obelisk inside its reflective granite water basin (`highDetailG`!)
+    for (const [ux, uz] of [[-1.65, -1.45], [1.65, -1.45], [-1.65, 1.45], [1.65, 1.45]]) {
+      cylinder(highDetailG, 0.11, 0.14, 0.12, [ktmx + ux, 0.38, ktmz + uz], kuSteelDark, 8);
+      const kl = new THREE.Mesh(new THREE.CircleGeometry(0.085, 8), kuCafeBulbMat);
+      kl.rotation.x = -Math.PI * 0.5; kl.position.set(ktmx + ux, 0.445, ktmz + uz); highDetailG.add(kl);
+      addNightGlowHalo(ktmx + ux, 0.72, ktmz + uz, 1.45);
+    }
     addUltraNightLight(ktmx, 3.2, ktmz + 1.8, 0xffe4a8, 15.0, 9.5);
     addSign(dynamicG, { title: 'কটকা স্মৃতিস্তম্ভ', subtitle: '১৩ মার্চ ২০০৪ · চিরস্মরণীয়', bg: '#111827', accent: '#fde047', width: 512, height: 140 }, [ktmx, 2.15, ktmz + 0.58], 0, 1.32, 0.42);
     for (const [bx, bz] of [[ktmx - 6.8, ktmz - 5.8], [ktmx + 6.8, ktmz - 5.8], [ktmx - 6.8, ktmz + 5.8], [ktmx + 6.8, ktmz + 5.8]]) {
@@ -4953,6 +5002,13 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     box(staticG, [5.6, 0.92, 0.28], [ktmx, 0.98, ktmz + 6.32], kuBlackGalaxyMat);
     box(staticG, [5.86, 0.08, 0.38], [ktmx, 1.48, ktmz + 6.32], kuVeinedMarbleMat);
     box(staticG, [3.2, 0.04, 12.6], [ktmx, 0.022, ktmz + 13.0], kuHerringboneMat, { castShadow: false, uvScale: 2.2 });
+    // Veined-marble edge curbs & low granite tribute bollards flanking Katka Memorial's interlocking-brick approach walkway!
+    for (const sgn of [-1, 1]) {
+      box(staticG, [0.22, 0.06, 12.6], [ktmx + sgn * 1.68, 0.032, ktmz + 13.0], kuVeinedMarbleMat, { castShadow: false });
+      box(highDetailG, [0.42, 0.42, 0.42], [ktmx + sgn * 1.85, 0.21, ktmz + 11.4], kuVeinedMarbleMat);
+      const ktOrb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), kuCafeBulbMat);
+      ktOrb.position.set(ktmx + sgn * 1.85, 0.50, ktmz + 11.4); highDetailG.add(ktOrb);
+    }
     urnList.push([ktmx - 3.6, ktmz + 6.35, 1.05, 0, 0.16], [ktmx + 3.6, ktmz + 6.35, 1.05, 0, 0.16]);
     studentPanjabiList.push([ktmx - 1.2, ktmz + 2.5, 1.74, Math.PI - 0.3, 0.16]);
     addSign(dynamicG, { title: 'কটকা স্মৃতিসৌধ · KATKA MEMORIAL', subtitle: '২০০৪ কটকা ট্র্যাজেডিতে নিহত শিক্ষার্থীদের স্মরণে · KU', bg: '#0f172a', accent: '#fde047' }, [ktmx, 1.00, ktmz + 6.48], 0, 5.4, 0.80);
@@ -5339,6 +5395,15 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
           if (fl > 0) {
             box(staticG, [5.9, 0.76, 0.56], [gx + wx, fy - 0.80, gz - D * 0.5 - 0.34], fl === 2 && wx === 0 ? kuRedJaliMat : kuWhiteConc);
             box(staticG, [5.9, 0.06, 0.06], [gx + wx, fy - 0.30, gz - D * 0.5 - 0.60], kuSteelDark, { castShadow: false });
+            // Charming terracotta balcony flower boxes w/ blooming pink & crimson balcony flowers (`highDetailG` — 0 cost on Low!)
+            if (wx !== 0) {
+              box(highDetailG, [2.15, 0.22, 0.24], [gx + wx, fy - 0.32, gz - D * 0.5 - 0.64], kuMutedBrick, { castShadow: false });
+              for (let fi = -2; fi <= 2; fi++) {
+                const blm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), fi % 2 === 0 ? kuSunRed : kuBusYellow);
+                blm.position.set(gx + wx + fi * 0.40, fy - 0.16, gz - D * 0.5 - 0.64);
+                highDetailG.add(blm);
+              }
+            }
           }
         }
         // Side-wall (`+X` & `-X`) architectural stairwell & dorm windows + AC condensers so side walls NEVER look blank!
@@ -5365,8 +5430,10 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         addHeritageLantern(gx + sgn * 12.6, gz - D * 0.5 - 5.2, 0.0, false);
       }
       box(staticG, [8.6, 0.24, 2.2], [gx - 8.2, 0.12, gz - D * 0.5 - 4.4], kuMutedBrick);
+      box(staticG, [8.72, 0.06, 2.32], [gx - 8.2, 0.26, gz - D * 0.5 - 4.4], kuVeinedMarbleMat);
       box(staticG, [8.0, 0.26, 1.7], [gx - 8.2, 0.14, gz - D * 0.5 - 4.4], kuGardenSoilMat);
       box(staticG, [8.6, 0.24, 2.2], [gx + 8.2, 0.12, gz - D * 0.5 - 4.4], kuMutedBrick);
+      box(staticG, [8.72, 0.06, 2.32], [gx + 8.2, 0.26, gz - D * 0.5 - 4.4], kuVeinedMarbleMat);
       box(staticG, [8.0, 0.26, 1.7], [gx + 8.2, 0.14, gz - D * 0.5 - 4.4], kuGardenSoilMat);
       for (const dx of [-10.6, -8.2, -5.8, 5.8, 8.2, 10.6]) {
         addTree(ixoraList, gx + dx, gz - D * 0.5 - 4.4, 1.18 + (Math.abs(dx) % 2) * 0.18, dx * 0.5, 0.24, false);
@@ -5375,8 +5442,11 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       addDrainPipe(gx + W * 0.5 + 0.06, gz - D * 0.5 - 0.06, H);
       addCampusBench(gx - 8.2, gz - D * 0.5 - 6.6, Math.PI, `${title} গার্ডেন বেঞ্চ`, 0.02);
       addCampusBench(gx + 8.2, gz - D * 0.5 - 6.6, Math.PI, `${title} গার্ডেন বেঞ্চ`, 0.02);
-      // Interlocking Clay-Brick Entrance Walkway, Sculpted Gate Pillars w/ Overhead Warm Fairy-Light Arch & Flanking Floral Urns!
+      // Interlocking Clay-Brick Entrance Walkway w/ Veined-Marble Curbs, Sculpted Gate Pillars w/ Overhead Warm Fairy-Light Arch & Flanking Floral Urns!
       box(staticG, [5.4, 0.04, 9.6], [gx, 0.025, gz - D * 0.5 - 7.8], kuHerringboneMat, { castShadow: false, uvScale: 2.2 });
+      for (const sgn of [-1, 1]) {
+        box(staticG, [0.22, 0.055, 9.6], [gx + sgn * 2.78, 0.032, gz - D * 0.5 - 7.8], kuVeinedMarbleMat, { castShadow: false });
+      }
       urnList.push([gx - 3.6, gz - D * 0.5 - 3.6, 1.15, 0, 0.0], [gx + 3.6, gz - D * 0.5 - 3.6, 1.15, 0, 0.0]);
       // Warm draped fairy-light strand spanning cleanly across the twin Girls' Hall entrance gate pillars!
       const gPz = gz - D * 0.5 - 10.6;
@@ -5404,6 +5474,63 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     };
     buildGirlsHall(-1434.0, 656.0, 'অপরাজিতা হল · APARAJITA HALL', 'ছাত্রী আবাসিক হল · খুলনা বিশ্ববিদ্যালয়');
     buildGirlsHall(-1488.0, 656.0, 'বিজয় ২৪ হল · BIJOY \'24 HALL', 'ছাত্রী আবাসিক হল · খুলনা বিশ্ববিদ্যালয়');
+    // Enchanting Girls' Hall Fairy-Light Bougainvillea Photo-Swing Garden Courtyard (`ফুলের দোলনা ও বাগান চত্বর` @ [-1461, 642])!
+    {
+      const swX = -1461.0, swZ = 642.5;
+      const swPatio = new THREE.Mesh(new THREE.CylinderGeometry(4.15, 4.30, 0.10, 26), kuMutedBrick);
+      swPatio.position.set(swX, 0.05, swZ); staticG.add(swPatio);
+      const swTop = new THREE.Mesh(new THREE.CylinderGeometry(3.85, 3.85, 0.115, 26), kuHerringboneMat);
+      swTop.position.set(swX, 0.058, swZ); swTop.receiveShadow = true; staticG.add(swTop);
+      const swRim = new THREE.Mesh(new THREE.RingGeometry(3.80, 4.18, 26), kuVeinedMarbleMat);
+      swRim.rotation.x = -Math.PI * 0.5; swRim.position.set(swX, 0.118, swZ); staticG.add(swRim);
+      addSlab(swX, swZ, 8.2, 8.2, 0.12);
+      // White-painted wooden floral A-frame pergola swing (`দোলনা`) suspended on gleaming brass chains w/ cozy blush cushions!
+      for (const sgn of [-1, 1]) {
+        rodBetween(staticG, [swX + sgn * 1.45, 0.12, swZ - 0.85], [swX + sgn * 1.35, 2.75, swZ], 0.055, kuWhite, 8);
+        rodBetween(staticG, [swX + sgn * 1.45, 0.12, swZ + 0.85], [swX + sgn * 1.35, 2.75, swZ], 0.055, kuWhite, 8);
+        rodBetween(staticG, [swX + sgn * 0.88, 2.72, swZ], [swX + sgn * 0.88, 0.82, swZ], 0.014, kuGold, 6);
+      }
+      box(staticG, [3.2, 0.12, 0.14], [swX, 2.78, swZ], kuWhite);
+      // Swing seat plank, backrest & blush-pink cushions (`seats.push` interactive!)
+      box(staticG, [1.85, 0.08, 0.62], [swX, 0.78, swZ], kuWarmTeak);
+      box(staticG, [1.85, 0.56, 0.07], [swX, 1.06, swZ + 0.28], kuWarmTeak);
+      const blushMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.78 });
+      box(highDetailG, [0.46, 0.34, 0.14], [swX - 0.52, 0.98, swZ + 0.16], blushMat, { castShadow: false });
+      box(highDetailG, [0.46, 0.34, 0.14], [swX + 0.52, 0.98, swZ + 0.16], blushMat, { castShadow: false });
+      // Climbing magenta bougainvillea blooms draping over the top pergola beam!
+      for (let bi = -5; bi <= 5; bi++) {
+        const bFl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14 + (Math.abs(bi) % 2) * 0.04, 0), bi % 2 === 0 ? blushMat : kuSunRed);
+        bFl.position.set(swX + bi * 0.28, 2.90 + Math.sin(bi) * 0.08, swZ + Math.cos(bi) * 0.12);
+        highDetailG.add(bFl);
+      }
+      // 4 Slender Fairy-Light Garden Posts encircling the swing courtyard w/ warm glowing festoon strands!
+      for (let pi = 0; pi < 4; pi++) {
+        const a = (pi / 4) * Math.PI * 2 + Math.PI * 0.25;
+        const na = ((pi + 1) / 4) * Math.PI * 2 + Math.PI * 0.25;
+        const px = swX + Math.cos(a) * 3.55, pz = swZ + Math.sin(a) * 3.55;
+        const nx = swX + Math.cos(na) * 3.55, nz = swZ + Math.sin(na) * 3.55;
+        cylinder(staticG, 0.036, 0.046, 3.05, [px, 1.62, pz], kuSteelDark, 7);
+        const pg = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), kuCafeBulbMat);
+        pg.position.set(px, 3.18, pz); staticG.add(pg);
+        addNightGlowHalo(px, 3.18, pz, 1.55);
+        rodBetween(highDetailG, [px, 3.05, pz], [nx, 3.05, nz], 0.009, kuSteelDark, 4);
+        for (let fi = 1; fi <= 3; fi++) {
+          const u = fi / 4;
+          const fb = new THREE.Mesh(new THREE.SphereGeometry(0.062, 7, 6), kuCafeBulbMat);
+          fb.position.set(px + (nx - px) * u, 3.02 - Math.sin(u * Math.PI) * 0.20, pz + (nz - pz) * u);
+          highDetailG.add(fb);
+        }
+      }
+      for (let gi = 0; gi < 6; gi++) {
+        const ga = (gi / 6) * Math.PI * 2;
+        addTree(gi % 2 === 0 ? ixoraList : hedgeList, swX + Math.cos(ga) * 4.65, swZ + Math.sin(ga) * 4.65, gi % 2 === 0 ? 1.15 : 0.88, ga, 0.0, false);
+      }
+      urnList.push([swX - 2.6, swZ - 2.6, 1.08, 0, 0.12], [swX + 2.6, swZ - 2.6, 1.08, 0, 0.12]);
+      studentGirlTealList.push([swX - 1.9, swZ - 1.4, 1.63, 0.65, 0.12]);
+      studentGirlMaroonList.push([swX + 2.0, swZ - 1.2, 1.63, -0.75, 0.12]);
+      seats.push({ seatX: swX, seatZ: swZ, seatY: 0.86, yaw: Math.PI, fy: 0.12, label: 'ছাত্রী হল ফুলের দোলনা (Girls\' Hall Garden Swing · KU)' });
+      addUltraNightLight(swX, 3.1, swZ, 0xffd699, 15.0, 9.5);
+    }
     zoneBoxes.push({ minX: -1505, maxX: -1418, minZ: 636, maxZ: 670, minY: 0, maxY: 14, label: 'অপরাজিতা হল ও বিজয় ২৪ ছাত্রী হল (Girls\' Halls · KU)' });
 
     // E. ACADEMIC BUILDING 4 (`একাডেমিক ভবন-৪` — Iconic 8-Storey Modern H-Plan Architectural Landmark w/ Brick Vertical Fins, Twin Glass Skybridges & Crown Pergola!)
@@ -5571,13 +5698,19 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       bg: '#0f3d2e', accent: '#fde047', width: 780, height: 150,
     }, [-1312.0, 2.75, 395.2], 0, 2.65, 0.58);
     addCircle(-1312.0, 395.2, 0.16, 3.2);
-    // Additional Coconut Palms around Fishery Ponds, Research Pond & Katka Memorial (`13_katka_memorial.jpg`!)
+    // Additional Coconut Palms around Fishery Ponds, Research Pond & Katka Memorial (`13_katka_memorial.jpg`!) w/ matching brick & veined-marble collars!
     for (const [cx, cz] of [
       [-1152, 430], [-1152, 468], [-1236, 430], [-1236, 388],
       [-1372, 436], [-1384, 438], [-1386, 456],
       [-1404, 574], [-1404, 608], [-1446, 576], [-1446, 610],
     ]) {
-      addTree(coconutList, cx, cz, 11.0 + rng() * 2.0, rng() * 6.28, 0.0, true);
+      addTree(coconutList, cx, cz, 11.0 + rng() * 2.0, rng() * 6.28, 0.18, true);
+      cylinder(staticG, 0.72, 0.78, 0.22, [cx, 0.11, cz], kuMutedBrick, 14);
+      cylinder(staticG, 0.58, 0.58, 0.24, [cx, 0.125, cz], kuGardenSoilMat, 14);
+      const cpCap = new THREE.Mesh(new THREE.RingGeometry(0.56, 0.74, 16), kuVeinedMarbleMat);
+      cpCap.rotation.x = -Math.PI * 0.5;
+      cpCap.position.set(cx, 0.226, cz);
+      staticG.add(cpCap);
     }
 
     // 3) Grand Spreading Raintrees & Krishnachura framing Odommo Bangla, Hadi Chattar & Shaheed Minar (`04_odommo_plaza.jpg`!)
