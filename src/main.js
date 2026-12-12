@@ -3763,11 +3763,18 @@ function standUpFromSeat() {
     }
   }
   if (seat) {
-    // Step slightly forward from the seat when standing up so the player is clear
-    const stepDist = 0.42;
-    playerPos.x = seat.seatX + Math.sin(seat.yaw) * stepDist;
-    playerPos.z = seat.seatZ + Math.cos(seat.yaw) * stepDist;
-    playerPos.y = seat.fy + EYE_HEIGHT;
+    seat._occupied = false;
+    if (typeof seat.exitX === 'number' && typeof seat.exitZ === 'number') {
+      playerPos.x = seat.exitX;
+      playerPos.z = seat.exitZ;
+      playerPos.y = (typeof seat.exitY === 'number' ? seat.exitY : seat.fy) + EYE_HEIGHT;
+    } else {
+      // Step slightly forward from the seat when standing up so the player is clear
+      const stepDist = 0.42;
+      playerPos.x = seat.seatX + Math.sin(seat.yaw) * stepDist;
+      playerPos.z = seat.seatZ + Math.cos(seat.yaw) * stepDist;
+      playerPos.y = seat.fy + EYE_HEIGHT;
+    }
   }
   syncEmoteUI(null);
   syncHUDButtons(false, true);
@@ -3778,6 +3785,7 @@ function sitOnSeat(seat) {
   if (!seat) return false;
   sittingState.active = true;
   sittingState.seat = seat;
+  seat._occupied = true;
   horizontalVelocity.set(0, 0);
   verticalVelocity = 0;
   grounded = true;
@@ -4827,7 +4835,10 @@ function handleDoorInteraction(allowClimbFallback = false) {
     syncHUDButtons(false, true);
     return true;
   }
-  if (environment?.landmarks?.khulnaUniversity?.interact?.(playerPos)) {
+  const kuRes = environment?.landmarks?.khulnaUniversity?.interact?.(playerPos, camera);
+  if (kuRes) {
+    if (kuRes.message) gtaPhoneUI?.showToast?.(kuRes.message);
+    if (kuRes.heal && healthSystem?.heal) healthSystem.heal(kuRes.heal);
     syncHUDButtons(false, true);
     return true;
   }
@@ -5777,6 +5788,10 @@ async function initialize() {
   renderActiveScene();
   await loadingShowcase.waitForAllSlides();
   ready = true;
+  window.addEventListener('ku-toast', (ev) => {
+    const msg = ev?.detail?.message;
+    if (msg) gtaPhoneUI?.showToast?.(msg);
+  });
   window.__TALTOLA__ = {
     scene,
     camera,
@@ -8347,9 +8362,13 @@ function updateHUDPrompt(force = true) {
         promptText = environment?.corridors?.getTollPrompt?.(drivingNow.state.pos) || null;
       }
     } else if (sittingState.active) {
-      promptText = sittingState.seat?.shopServiceId
-        ? `☕ [K] চা / খাবার অর্ডার করুন · [E / SPACE] উঠে দাঁড়ান — ${sittingState.seat?.label || 'Seat'}`
-        : `[E / F / SPACE] Stand Up — ${sittingState.seat?.label || 'Seat'}`;
+      promptText = sittingState.seat?.isSwing
+        ? `🎠 দোল খাচ্ছেন! [E / SPACE] দোলনা থেকে নামুন — ${sittingState.seat?.label || 'Swing'}`
+        : (sittingState.seat?.isBoat
+          ? `🚣 লেকে নৌকা ভ্রমণ! [E / SPACE] পাড়ে নামুন — ${sittingState.seat?.label || 'Boat'}`
+          : (sittingState.seat?.shopServiceId
+            ? `☕ [K] চা / খাবার অর্ডার করুন · [E / SPACE] উঠে দাঁড়ান — ${sittingState.seat?.label || 'Seat'}`
+            : `[E / F / SPACE] উঠে দাঁড়ান — ${sittingState.seat?.label || 'Seat'}`));
     } else {
       const nearSeat = findNearestSeat(playerPos);
       const satPriorityService = Boolean(
