@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
-import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials, getSharedArchPointLights } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { decorateCorridorPole } from './khulna-street-props.js';
 import { createTripoFoliageBatcher } from './tripo-median-foliage.js';
@@ -4854,15 +4854,15 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
   const dynamicG = new THREE.Group();
   const liveG = new THREE.Group();
   liveG.name = 'CommerceCollege_LiveActors';
-  // High / Ultra-4K Exclusive Micro-Detailing & Real-Time Dynamic PointLights (OFF on Low Smooth -> 0 extra triangles & 0 extra lights on laptops!)
+  // High / Ultra-4K Exclusive Micro-Detailing & Shared Scene-Root Arch Night Lights (ZERO local PointLights -> ZERO shader recompiles!)
   const highDetailG = new THREE.Group();
   highDetailG.name = 'CommerceCollege_HighUltra4KDetail';
-  const ultraLightsG = new THREE.Group();
-  ultraLightsG.name = 'CommerceCollege_UltraDynamicLights';
   const ultraPointLights = [];
+  let commerceNightFactor = 0;
+  let _commerceLightsClaimed = false;
   const ultraReflectiveMats = [];
   const campusButterflies = [];
-  root.add(staticG, dynamicG, liveG, highDetailG, ultraLightsG);
+  root.add(staticG, dynamicG, liveG, highDetailG);
   parent.add(root);
 
   const bank = createSatrastaKit(m);
@@ -6688,10 +6688,8 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
               pk % 2 === 0 ? bank.acpRed : bank.acpYellow, { castShadow: false });
           }
         }
-        // High / Ultra-4K Exclusive Warm Tungsten Storefront PointLight on Mudir Dokan (0 cost on Low!)
-        const groPt = new THREE.PointLight(0xffcb78, 0.0, 12.0, 2.0);
-        groPt.position.set(groX, 2.25, frontZ + 1.15); groPt.castShadow = false;
-        ultraLightsG.add(groPt); ultraPointLights.push({ light: groPt, day: 0.0, night: 7.2 });
+        // Shared warm tungsten storefront light descriptor (claimed via global arch light pool at night)
+        ultraPointLights.push({ x: groX, y: 2.25, z: frontZ + 1.15, color: 0xffcb78, dist: 12.0, day: 0.0, night: 7.2 });
         addSignBox(dynamicG, bank, {
           title: 'আপার যশোর রোড স্টোর ও কনফেকশনারী', subtitle: 'মুদি মালামাল · কোল্ড ড্রিংকস · বিস্কুট · চিপস',
           bg: '#065f46', fg: '#ffffff', accent: '#fde047', width: 512, height: 104, align: 'center',
@@ -6932,12 +6930,8 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         cylinder(staticG, 0.012, 0.012, 0.30, [teaX + 0.15, 2.40, teaZ - 0.42], bank.steelDark, 6);
         const bulbT = new THREE.Mesh(new THREE.SphereGeometry(0.062, 8, 6), bank.lampGlow);
         bulbT.position.set(teaX + 0.15, 2.24, teaZ - 0.42); dynamicG.add(bulbT);
-        // Dedicated warm tungsten tea-stall PointLight (`ultraLightsG` — 0 cost on Low Smooth!)
-        const teaPt = new THREE.PointLight(0xffbe66, 0.0, 11.5, 2.0);
-        teaPt.position.set(teaX, 2.05, teaZ - 0.85);
-        teaPt.castShadow = false;
-        ultraLightsG.add(teaPt);
-        ultraPointLights.push({ light: teaPt, day: 0.0, night: 7.5 });
+        // Dedicated warm tungsten tea-stall shared light descriptor
+        ultraPointLights.push({ x: teaX, y: 2.05, z: teaZ - 0.85, color: 0xffbe66, dist: 11.5, day: 0.0, night: 7.5 });
         // Animated rising tea-boiler steam puffs (`animatedSteamPuffs`!)
         const steamMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.36, depthWrite: false });
         for (let sp = 0; sp < 3; sp++) {
@@ -7351,11 +7345,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
       [-38.0,  5.2, -516.0, 0xffe0a2, 26.0, 11.8], // Circuit House Maidan SW Corner / Fire Brigade More
       [40.0,   5.4, -522.0, 0xffe6b0, 28.0, 12.6], // Khulna Circuit House Maidan (বড় মাঠ) Main Gate arrival glow
     ]) {
-      const uPt = new THREE.PointLight(colL, 0.0, distL, 2.0);
-      uPt.position.set(pxL, pyL, pzL);
-      uPt.castShadow = false;
-      ultraLightsG.add(uPt);
-      ultraPointLights.push({ light: uPt, day: 0.0, night: nightI });
+      ultraPointLights.push({ x: pxL, y: pyL, z: pzL, color: colL, dist: distL, day: 0.0, night: nightI });
     }
   }
 
@@ -10468,7 +10458,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
       const pHDStatic = new THREE.Group();
       pHD.add(pHDStatic);
 
-      // (1) 8 Real-Time Dynamic Pioneer Campus PBR PointLights (`ultraLightsG` — warm architectural night cinema!)
+      // (1) Pioneer Campus Night Light Descriptors (claimed via shared scene-root arch pool — ZERO shader recompiles!)
       for (const [lxL, lyL, lzL, colL, distL, dayI, nightI] of [
         [0.0,   3.55, wallZ + 0.40, 0xffd28a, 20.5, 0.0, 12.2], // Dark-Teal Granite Portal Gate & 3D Gold Bangla Title
         [8.6,   3.05, wallZ + 1.60, 0xfff1d6, 15.5, 0.0,  7.8], // SMC "জয়া" Waiting Shed & Royal-Blue Notice Cabinet
@@ -10480,11 +10470,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         [6.8,   3.85, -27.2,        0xffd288, 22.0, 0.0,  9.8], // Rear 4F Blue-Grey Wing Cantilevered Porch & Ashok Lawn
       ]) {
         const wL = pWorld(lxL, lzL);
-        const pt = new THREE.PointLight(colL, dayI, distL, 2.0);
-        pt.position.set(wL.x, lyL, wL.z);
-        pt.castShadow = false;
-        ultraLightsG.add(pt);
-        ultraPointLights.push({ light: pt, day: dayI, night: nightI });
+        ultraPointLights.push({ x: wL.x, y: lyL, z: wL.z, color: colL, dist: distL, day: dayI, night: nightI });
       }
 
       // (2) Dark-Teal Granite Portal Gate 4K Finishing: brushed-brass plinth/capital trims, hinge bolts, dome CCTV & drip flashing!
@@ -13315,7 +13301,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
       const hdStatic = new THREE.Group();
       highDetailG.add(hdStatic);
 
-      // (1) 6 Real-Time Dynamic Campus PBR PointLights (`ultraLightsG`, warm evening/night diffuse & specular highlights!)
+      // (1) Campus Shared Night Light Descriptors (claimed dynamically near player)
       for (const [lxP, lyP, lzP, colP, distP, dayI, nightI] of [
         [-163.5, 4.35, -456.5, 0xffcf86, 20.0, 0.0, 10.5],  // Main Gate archway overhead LED pool
         [-153.5, 2.35, -464.0, 0xffd79e, 18.0, 0.0, 8.2],   // Shaheed Minar steps & white columns uplight
@@ -13324,11 +13310,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         [-86.0,  3.70, -426.5, 0xffda9e, 22.0, 0.0, 9.4],   // South 4F Arched Academic Building Portico & Walkway
         [-59.2,  3.30, -471.0, 0xffcf84, 17.5, 0.0, 7.6],   // Campus Canteen & Covered Cycle Shed Night Spill
       ]) {
-        const ptL = new THREE.PointLight(colP, dayI, distP, 2.0);
-        ptL.position.set(lxP, lyP, lzP);
-        ptL.castShadow = false;
-        ultraLightsG.add(ptL);
-        ultraPointLights.push({ light: ptL, day: dayI, night: nightI });
+        ultraPointLights.push({ x: lxP, y: lyP, z: lzP, color: colP, dist: distP, day: dayI, night: nightI });
       }
 
       // (2) 3D Terracotta Cornice Dentil Blocks & Roof Drip Moldings on 4F NW Wing, 4F South Arched Bldg & Historic 2F NE Wing!
@@ -15895,9 +15877,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         cylinder(g, 0.19, 0.19, 0.07, [3.85, 0.72, hd + 0.42], bank.modernWhite, 10);
         // Nighttime warm clinic reception pool (`ultraLightsG` — 0 cost on Low!) + footpath light spill
         const onuPtPos = toW(1.45, hd + 1.05);
-        const onuPt = new THREE.PointLight(0xfff1d6, 0, 11.5, 1.7);
-        onuPt.position.set(onuPtPos.x, 2.65, onuPtPos.z);
-        ultraLightsG.add(onuPt); ultraPointLights.push({ light: onuPt, day: 0.0, night: 6.2 });
+        ultraPointLights.push({ x: onuPtPos.x, y: 2.65, z: onuPtPos.z, color: 0xfff1d6, dist: 11.5, day: 0.0, night: 6.2 });
         addWarmLightSpill(gd, 1.45, 0.165, hd + 1.35, 4.8, 2.8, 0, 0.04, 0.44);
         addBkGooseneckLamps(b, [-0.15, 3.05], 3.74, hd + 0.08);
         addBkDownspout(b, len * 0.5 - 0.14, hd + 0.06, 15.2);
@@ -16177,9 +16157,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         });
         // Nighttime warm bakery tungsten PointLight (`ultraLightsG` — 0 cost on Low!) + front footpath light spill
         const zPtW = toW(0.55, hd - 0.15);
-        const zPt = new THREE.PointLight(0xffdca3, 0, 13.0, 1.6);
-        zPt.position.set(zPtW.x, 2.72, zPtW.z);
-        ultraLightsG.add(zPt); ultraPointLights.push({ light: zPt, day: 0.0, night: 8.0 });
+        ultraPointLights.push({ x: zPtW.x, y: 2.72, z: zPtW.z, color: 0xffdca3, dist: 13.0, day: 0.0, night: 8.0 });
         addWarmLightSpill(gd, 0.45, 0.168, hd + 1.45, 5.8, 3.2, 0, 0.08, 0.56);
         addBkGooseneckLamps(b, [-1.85, 0.0, 1.85], 4.46, hd + 0.10);
         // Collisions on back + side walls ONLY (front 3 bays stay 100% OPEN & WALK-IN!)
@@ -16306,9 +16284,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
           bg: '#fff7ed', fg: '#b91c1c', accent: '#1e3a8a',
         });
         const thyPtPos = toW(-0.45, hd + 1.15);
-        const thyPt = new THREE.PointLight(0xfff1d6, 0, 11.5, 1.7);
-        thyPt.position.set(thyPtPos.x, 2.65, thyPtPos.z);
-        ultraLightsG.add(thyPt); ultraPointLights.push({ light: thyPt, day: 0.0, night: 6.2 });
+        ultraPointLights.push({ x: thyPtPos.x, y: 2.65, z: thyPtPos.z, color: 0xfff1d6, dist: 11.5, day: 0.0, night: 6.2 });
         addWarmLightSpill(gd, -0.35, 0.165, hd + 1.35, 4.4, 2.8, 0, 0.04, 0.44);
         addBkGooseneckLamps(b, [-1.45, 1.75], 3.74, hd + 0.12);
         addBkDownspout(b, -len * 0.5 + 0.12, hd + 0.06, 16.8);
@@ -16402,9 +16378,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
           bg: '#1e3a8a', fg: '#ffffff', accent: '#fde047',
         });
         const eyePtPos = toW(0.10, hd + 1.25);
-        const eyePt = new THREE.PointLight(0xeef6ff, 0, 12.0, 1.6);
-        eyePt.position.set(eyePtPos.x, 2.75, eyePtPos.z);
-        ultraLightsG.add(eyePt); ultraPointLights.push({ light: eyePt, day: 0.0, night: 6.5 });
+        ultraPointLights.push({ x: eyePtPos.x, y: 2.75, z: eyePtPos.z, color: 0xeef6ff, dist: 12.0, day: 0.0, night: 6.5 });
         addWarmLightSpill(gd, 0.10, 0.165, hd + 1.40, 5.2, 2.8, 0, 0.04, 0.46);
         addBkGooseneckLamps(b, [-2.2, 0.1, 2.4], 4.04, hd + 0.10);
         addBkDownspout(b, len * 0.5 - 0.14, hd + 0.06, 12.6);
@@ -16472,9 +16446,7 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
           dayEmissive: 0.02, nightEmissive: 0.34,
         }, [0, 3.35, hd + 0.24], 0, 7.65, 0.96);
         const sanPtPos = toW(0, hd + 1.35);
-        const sanPt = new THREE.PointLight(0xeef8ff, 0, 13.5, 1.5);
-        sanPt.position.set(sanPtPos.x, 2.78, sanPtPos.z);
-        ultraLightsG.add(sanPt); ultraPointLights.push({ light: sanPt, day: 0.0, night: 7.5 });
+        ultraPointLights.push({ x: sanPtPos.x, y: 2.78, z: sanPtPos.z, color: 0xeef8ff, dist: 13.5, day: 0.0, night: 7.5 });
         addWarmLightSpill(gd, 0, 0.165, hd + 1.55, 6.6, 3.2, 0, 0.06, 0.52);
         addBkGooseneckLamps(b, [-2.4, 0.0, 2.4], 3.88, hd + 0.14);
         addBkDownspout(b, -len * 0.5 + 0.14, hd + 0.08, 19.8);
@@ -17851,8 +17823,8 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         if (np.obj.visible !== nWant) np.obj.visible = nWant;
       }
       // Per-pedestrian distance & shadow culling for rigged 43k-65k-tri HD humans (saves ~500k distant skinned tris & mixer CPU!)
-      const humVisDistSq = 74 * 74;
-      const humShadDistSq = 26 * 26;
+      const humVisDistSq = 56 * 56;
+      const humShadDistSq = 24 * 24;
       for (let i = 0; i < riggedHumanHolders.length; i++) {
         const he = riggedHumanHolders[i];
         if (he.isOwnParent) continue;
@@ -17899,13 +17871,12 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
     currentSoftwareFast = Boolean(softwareFast);
     if (q !== 'low') flushMegaPolyLoaders();
     // 320m radius around (-115, -425) spans full South Central / Babu Khan / Haji Mohasin skyline while culling hidden blocks from Madrasah/Police Lines!
-    const d = q === 'low' ? 240 : (q === 'medium' ? 285 : 320);
+    const d = q === 'low' ? 220 : (q === 'medium' ? 265 : 310);
     maxDistSq = d * d;
     const isMaxTier = q === 'ultra' || q === 'extreme';
     const lowFast = q === 'low' || currentSoftwareFast;
     const wantUltraTier = !lowFast && (q === 'high' || isMaxTier);
     highDetailG.visible = wantUltraTier;
-    ultraLightsG.visible = wantUltraTier;
     const aniso = lowFast ? 2 : (q === 'medium' ? 4 : (isMaxTier ? 16 : 8));
     const envMult = lowFast ? 0.0 : (isMaxTier ? 1.15 : 1.0);
     for (const mt of bank.pbrMats) {
@@ -18680,17 +18651,44 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
           }
         }
       }
-      // Scale High/Ultra-4K real-time dynamic PointLights smoothly into golden-hour & night (0 on Low Smooth!)
-      const lGain = currentQuality === 'ultra' ? 1.15 : 0.92;
-      for (const pl of ultraPointLights) {
-        pl.light.intensity = (pl.day + (pl.night - pl.day) * n) * lGain;
-      }
+      commerceNightFactor = n;
     },
     syncVisibility,
     update(time = 0, playerPos = null, delta = 0.016) {
       if (playerPos) {
         syncVisibility(playerPos);
         if (root.visible) applyLowDistanceCulling(playerPos);
+      }
+      const archPool = getSharedArchPointLights(parent);
+      if (!root.visible || currentQuality === 'low' || currentSoftwareFast || commerceNightFactor <= 0.04 || !playerPos) {
+        if (_commerceLightsClaimed) {
+          archPool?.release('commerce_district');
+          _commerceLightsClaimed = false;
+        }
+        if (!root.visible) return;
+      } else if (archPool) {
+        const lGain = (currentQuality === 'ultra' || currentQuality === 'extreme') ? 1.15 : 0.92;
+        const nearest = [];
+        for (let i = 0; i < ultraPointLights.length; i++) {
+          const pl = ultraPointLights[i];
+          const dx = pl.x - playerPos.x;
+          const dz = pl.z - playerPos.z;
+          const dSq = dx * dx + dz * dz;
+          if (dSq <= 36 * 36) {
+            const intensity = (pl.day + (pl.night - pl.day) * commerceNightFactor) * lGain;
+            if (intensity > 0.02) {
+              nearest.push({ x: pl.x, y: pl.y, z: pl.z, color: pl.color, intensity, distance: pl.dist, decay: 1.8, dSq });
+            }
+          }
+        }
+        if (nearest.length > 0) {
+          nearest.sort((a, b) => a.dSq - b.dSq);
+          archPool.claim('commerce_district', nearest.slice(0, 2));
+          _commerceLightsClaimed = true;
+        } else if (_commerceLightsClaimed) {
+          archPool.release('commerce_district');
+          _commerceLightsClaimed = false;
+        }
       }
       if (!root.visible) return;
       _lowFrameTick++;
@@ -18800,11 +18798,18 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
           }
         }
         // Step real skeletal AnimationMixers ONLY for visible HD 3D Bangladeshi shopkeepers & pedestrians!
+        // Distant humans (>20m) step smoothly at 30Hz to halve SkinnedMesh bone matrix overhead while keeping <20m 60Hz silky!
         for (let mi = 0; mi < riggedHumanMixers.length; mi++) {
           const rm = riggedHumanMixers[mi];
           if (rm.holder && !rm.holder.visible) continue;
-          if (isLowPerf && ((mi + _lowFrameTick) & 1) === 1) continue;
-          rm.mixer.update(isLowPerf ? dt * 2.0 : dt);
+          let stepTwice = isLowPerf;
+          if (!stepTwice && playerPos && rm.holder) {
+            const dxM = playerPos.x - rm.holder.position.x;
+            const dzM = playerPos.z - rm.holder.position.z;
+            if ((dxM * dxM + dzM * dzM) > 400) stepTwice = true;
+          }
+          if (stepTwice && ((mi + _lowFrameTick) & 1) === 1) continue;
+          rm.mixer.update(stepTwice ? dt * 2.0 : dt);
           if (rm.hipsBone) {
             rm.hipsBone.position.x = rm.restHipsX;
             rm.hipsBone.position.z = rm.restHipsZ;

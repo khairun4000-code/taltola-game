@@ -648,7 +648,7 @@ function renderActiveScene() {
   );
   skySystem?.setComposerActive?.(useComposer);
   if (isAppleSiliconGpu && composer && !inStudio) {
-    const basePr = Math.max(1.0, Math.min(window.devicePixelRatio || 1, 1.35));
+    const basePr = Math.max(1.0, Math.min(window.devicePixelRatio || 1, 1.22));
     const targetPr = useComposer ? Math.min(basePr, 1.05) : basePr;
     if (Math.abs((renderer.getPixelRatio?.() || basePr) - targetPr) > 0.02) {
       renderer.setPixelRatio(targetPr);
@@ -3213,7 +3213,7 @@ function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynam
   // shadow on their back (eliminates 30Hz back-shadow jumping/flickering!), while still caching shadows cleanly when still!
   const shadowCadenceMs = isMovingNow
     ? (softwareRendererDetected ? 33 : (isAppleSiliconGpu && isActivelyDriving ? 16 : 0))
-    : (quality === 'low' ? 99999 : (softwareRendererDetected ? 420 : 350));
+    : (quality === 'low' ? 99999 : (softwareRendererDetected ? 750 : 680));
   const elapsedSinceShadow = nowPerf - lastShadowUpdateAt;
 
   if (lastShadowUpdateAt === 0 || (isMovingNow && elapsedSinceShadow >= shadowCadenceMs) || (anchorMoved && elapsedSinceShadow >= shadowCadenceMs)) {
@@ -3253,7 +3253,7 @@ function applyQuality(nextQuality) {
   // - High / Ultra 4K / EXTREME GPU ★★: 100% full native devicePixelRatio (up to 2.0x — never reduced!),
   //   Hardware WebGL2 MSAA (crisp geometric AA with zero FXAA texture smear!), 16x Anisotropy,
   //   velvet C1 B-Spline 2048/2560 soft shadows & silky 60+ FPS GPU headroom!
-  const nativeDpr = Math.max(1.0, Math.min(dpr, isDiscreteDesktopGpu ? 2.0 : 1.35));
+  const nativeDpr = Math.max(1.0, Math.min(dpr, isDiscreteDesktopGpu ? 2.0 : 1.22));
   const ratios = {
     low: Math.min(dpr, 1.0),
     medium: softwareRendererDetected ? Math.min(dpr, 1.0) : Math.min(nativeDpr, 1.25),
@@ -3316,9 +3316,9 @@ function applyQuality(nextQuality) {
 
   if (!inStudio) {
     const softFast = softwareRendererDetected && !urlForcedQuality && isLow;
-    scene.fog.near = softFast ? 170 : (isLow ? 200 : (quality === 'medium' ? 280 : (isExtreme ? 420 : (isUltra ? 380 : 320))));
-    scene.fog.far = softFast ? 410 : (isLow ? 460 : (quality === 'medium' ? 640 : (isExtreme ? 940 : (isUltra ? 880 : 760))));
-    camera.far = softFast ? 450 : (isLow ? 500 : (quality === 'medium' ? 700 : (isExtreme ? 980 : (isUltra ? 920 : 800))));
+    scene.fog.near = softFast ? 170 : (isLow ? 190 : (quality === 'medium' ? 245 : (isExtreme ? 360 : (isUltra ? 330 : 285))));
+    scene.fog.far = softFast ? 390 : (isLow ? 430 : (quality === 'medium' ? 540 : (isExtreme ? 720 : (isUltra ? 680 : 610))));
+    camera.far = softFast ? 430 : (isLow ? 470 : (quality === 'medium' ? 590 : (isExtreme ? 760 : (isUltra ? 720 : 650))));
     camera.updateProjectionMatrix();
     environment?.setFogBounds?.(scene.fog.near, scene.fog.far);
   }
@@ -3333,7 +3333,7 @@ function applyQuality(nextQuality) {
     indoorLight.visible = !isLow;
     if (isLow) indoorLight.intensity = 0;
   }
-  getSharedArchPointLights(scene)?.setEnabled?.(!isLow);
+  getSharedArchPointLights(scene, 4)?.setEnabled?.(!isLow);
   if (ambientLight) {
     ambientLight.visible = true;
     ambientLight.intensity = isLow && !inStudio ? 0.58 : (isUltra ? 0.50 : 0.45);
@@ -6176,7 +6176,7 @@ function syncSceneVisibility(force = false) {
   const isUltraVis = quality === 'ultra' || quality === 'extreme';
   const isHighVis = quality === 'high';
   const distHouseSq = (playerPos.x - TALTOLA_HOUSE_OFFSET.x) ** 2 + (playerPos.z - TALTOLA_HOUSE_OFFSET.z) ** 2;
-  const nearTaltolaVis = distHouseSq < (isUltraVis ? 380 * 380 : (isHighVis ? 285 * 285 : 215 * 215));
+  const nearTaltolaVis = distHouseSq < (isUltraVis ? 305 * 305 : (isHighVis ? 255 * 255 : 195 * 195));
   const deepInTowerUpper = fyNow >= 3.2 && playerPos.x < -5.8 && playerPos.z > 14.7;
   if (house?.group) {
     const wantHouse = nearTaltolaVis && !deepInTowerUpper;
@@ -6198,7 +6198,7 @@ function syncSceneVisibility(force = false) {
   const distHajiSq = playerPos.x * playerPos.x + playerPos.z * playerPos.z;
   const deepInTowerRoom = fyNow >= 3.2 && fyNow < 29.8 && playerPos.x < -7.0 && playerPos.z > 15.0;
   if (environment?.tower?.districtGroup) {
-    const wantHajiDistrict = distHajiSq < (isUltraVis ? 380 * 380 : (isHighVis ? 285 * 285 : 215 * 215));
+    const wantHajiDistrict = distHajiSq < (isUltraVis ? 305 * 305 : (isHighVis ? 255 * 255 : 195 * 195));
     if (environment.tower.districtGroup.visible !== wantHajiDistrict) {
       environment.tower.districtGroup.visible = wantHajiDistrict;
     }
@@ -6217,7 +6217,7 @@ function syncSceneVisibility(force = false) {
     }
   }
   if (environment?.detailsGroup) {
-    const wantDetails = distHajiSq < (isUltraVis ? 340 * 340 : (isHighVis ? 260 * 260 : 195 * 195)) && !deepInTowerRoom;
+    const wantDetails = distHajiSq < (isUltraVis ? 275 * 275 : (isHighVis ? 230 * 230 : 180 * 180)) && !deepInTowerRoom;
     if (environment.detailsGroup.visible !== wantDetails) {
       environment.detailsGroup.visible = wantDetails;
     }
@@ -6233,19 +6233,19 @@ function syncSceneVisibility(force = false) {
     environment.tower.exteriorStaticGroup.visible = !inWindowlessTower;
   }
   if (environment?.roadBaseGroup) {
-    const wantRoadBase = distHajiSq < (isUltraVis ? 340 * 340 : (isHighVis ? 260 * 260 : 195 * 195)) && !inWindowlessTower;
+    const wantRoadBase = distHajiSq < (isUltraVis ? 285 * 285 : (isHighVis ? 240 * 240 : 185 * 185)) && !inWindowlessTower;
     if (environment.roadBaseGroup.visible !== wantRoadBase) {
       environment.roadBaseGroup.visible = wantRoadBase;
     }
   }
   if (environment?.farGroup) {
-    const wantFar = !inWindowlessTower && distHajiSq < (isUltraVis ? 440 * 440 : (isHighVis ? 320 * 320 : 240 * 240));
+    const wantFar = !inWindowlessTower && distHajiSq < (isUltraVis ? 350 * 350 : (isHighVis ? 290 * 290 : 225 * 225));
     if (environment.farGroup.visible !== wantFar) {
       environment.farGroup.visible = wantFar;
     }
   }
-  const parkedCarVisSq = (isUltraVis ? 245 : (isHighVis ? 190 : 145)) ** 2;
-  const cabinVisSq = (isUltraVis ? 68 : (isHighVis ? 52 : 36)) ** 2;
+  const parkedCarVisSq = (isUltraVis ? 195 : (isHighVis ? 165 : 130)) ** 2;
+  const cabinVisSq = (isUltraVis ? 52 : (isHighVis ? 42 : 32)) ** 2;
   const realShadowSq = (isUltraVis ? 29 : (isHighVis ? 26 : (quality === 'medium' ? 20 : 12))) ** 2;
   const proxyShadowSq = (isUltraVis ? 46 : (isHighVis ? 40 : 28)) ** 2;
   for (let i = 0; i < cars.length; i++) {
@@ -9408,7 +9408,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   const dpr = window.devicePixelRatio || 1;
-  const nativeDpr = Math.max(1.0, Math.min(dpr, isDiscreteDesktopGpu ? 2.0 : 1.35));
+  const nativeDpr = Math.max(1.0, Math.min(dpr, isDiscreteDesktopGpu ? 2.0 : 1.22));
   const activeRatio = (quality === 'low' || softwareRendererDetected)
     ? Math.min(dpr, 1.0)
     : (quality === 'medium' ? Math.min(nativeDpr, 1.25) : nativeDpr);

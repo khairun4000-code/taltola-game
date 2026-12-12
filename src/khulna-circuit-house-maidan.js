@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { box, cylinder, worldUV, mergeStaticMeshes } from './scene-utils.js';
+import { box, cylinder, worldUV, mergeStaticMeshes, getSharedArchPointLights } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 
 /**
@@ -29,10 +29,11 @@ export const MAIDAN_SPAWN = {
 };
 
 const QUALITY_VIS_DIST = {
-  low: 270,
-  medium: 360,
-  high: 440,
-  ultra: 520,
+  low: 195,
+  medium: 255,
+  high: 305,
+  ultra: 345,
+  extreme: 360,
 };
 
 function resolveCircleAABB(pos, r, minX, maxX, minZ, maxZ) {
@@ -632,23 +633,52 @@ export function buildKhulnaCircuitHouseMaidan(parent, _m, renderer = null) {
     root.add(hdG);
     state.archHighDetailG = hdG;
 
-    // 4 Dynamic Warm Avenue Night PointLights along Upper Jessore Rd & Boro Math Main Gate (High/Ultra ONLY!)
-    const ulG = new THREE.Group();
-    ulG.name = 'MaidanCorridor_UltraNightLights';
+    // Dynamic Warm Avenue Night Light descriptors along Upper Jessore Rd & Boro Math Main Gate (claimed via shared arch pool — ZERO shader recompiles!)
     for (const [lx, ly, lz, col, dist, nInt] of [
       [-64.0, 5.4, 101.0, 0xffd996, 26.0, 11.2], // SW 10F Tower / Shaheen Block avenue glow
       [-44.0, 5.4, 100.5, 0xffe0a4, 26.0, 11.5], // A. Sattar Mansion & West Maidan walkway glow
       [-14.0, 5.5, 99.0,  0xffdfa0, 28.0, 12.0], // Mid Upper Jessore Rd beside Boro Math
       [0.0,   5.8, 92.5,  0xffe7b8, 30.0, 13.2], // Main Gate (`খুলনা সার্কিট হাউজ ময়দান`) dramatic night wash!
     ]) {
-      const pt = new THREE.PointLight(col, 0.0, dist, 2.0);
-      pt.position.set(lx, ly, lz);
-      pt.castShadow = false;
-      ulG.add(pt);
-      state.ultraLights.push({ light: pt, night: nInt });
+      const wp = localToWorld(lx, ly, lz);
+      state.ultraLights.push({ x: wp.x, y: wp.y, z: wp.z, color: col, distance: dist, night: nInt });
     }
-    root.add(ulG);
-    state.ultraLightsG = ulG;
+  }
+
+  let _maidanLightClaimed = false;
+  function syncMaidanSharedLights(playerPos = null) {
+    const archPool = getSharedArchPointLights(root);
+    if (!archPool) return;
+    const q = state.qualityMode;
+    const isHighOrUltra = q === 'high' || q === 'ultra' || q === 'extreme';
+    const nf = state.nightFactor;
+    if (!root.visible || !isHighOrUltra || nf <= 0.04 || !playerPos) {
+      if (_maidanLightClaimed) {
+        archPool.release('maidan_corridor');
+        _maidanLightClaimed = false;
+      }
+      return;
+    }
+    const specs = [];
+    for (let i = 0; i < state.ultraLights.length; i++) {
+      const u = state.ultraLights[i];
+      const dx = u.x - playerPos.x;
+      const dz = u.z - playerPos.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq <= 42 * 42) {
+        specs.push({ x: u.x, y: u.y, z: u.z, color: u.color, intensity: u.night * nf, distance: u.distance, decay: 1.8, dSq });
+      }
+    }
+    if (specs.length === 0) {
+      if (_maidanLightClaimed) {
+        archPool.release('maidan_corridor');
+        _maidanLightClaimed = false;
+      }
+      return;
+    }
+    specs.sort((a, b) => a.dSq - b.dSq);
+    archPool.claim('maidan_corridor', specs.slice(0, 2));
+    _maidanLightClaimed = true;
   }
 
   function applyNightToLoadedAssets() {
@@ -658,18 +688,14 @@ export function buildKhulnaCircuitHouseMaidan(parent, _m, renderer = null) {
       const e = state.emissiveMats[i];
       e.mat.emissiveIntensity = e.day + (e.night - e.day) * nf;
     }
-    const isHighOrUltra = state.qualityMode === 'high' || state.qualityMode === 'ultra';
-    for (let i = 0; i < state.ultraLights.length; i++) {
-      const u = state.ultraLights[i];
-      u.light.intensity = isHighOrUltra ? u.night * nf : 0.0;
-    }
+    syncMaidanSharedLights();
   }
 
   function applyQualityToLoadedAssets() {
     const q = state.qualityMode;
     const isLow = q === 'low';
     const isMed = q === 'medium';
-    const isUltra = q === 'ultra';
+    const isUltra = q === 'ultra' || q === 'extreme';
     const isHighOrUltra = q === 'high' || isUltra;
     const aniso = isLow ? 1 : (isMed ? 4 : (isUltra ? 16 : 8));
     for (let i = 0; i < state.allMats.length; i++) {
@@ -1058,6 +1084,7 @@ export function buildKhulnaCircuitHouseMaidan(parent, _m, renderer = null) {
     const vis = distSq <= state.visDistSq;
     if (vis && !state.loaded && !state.loading) ensureLoaded();
     if (root.visible !== vis) root.visible = vis;
+    if (state.loaded) syncMaidanSharedLights(playerPos);
   }
 
   function getZoneName(wx, wz) {

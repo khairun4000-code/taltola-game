@@ -1713,7 +1713,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
   }
 
   function setQualityMode(q = 'medium', softwareFast = false) {
-    const d = q === 'low' ? 340 : (q === 'medium' ? 440 : (q === 'high' ? 560 : 680));
+    const d = q === 'low' ? 230 : (q === 'medium' ? 285 : (q === 'high' ? 340 : 385));
     circuitHadisSlice.maxDistSq = d * d;
     circuitHouse.setQualityMode?.(q);
     circuitHouseMaidan.setQualityMode?.(q);

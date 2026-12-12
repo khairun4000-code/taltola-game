@@ -45,10 +45,11 @@ export const ZILLA_SCHOOL_BACK_ROAD_SPAWN = {
 const { x: AX, z: AZ } = ZILLA_SCHOOL_ANCHOR;
 
 const QUALITY_VIS_DIST = {
-  low: 250,
-  medium: 330,
-  high: 430,
-  ultra: 520,
+  low: 195,
+  medium: 250,
+  high: 295,
+  ultra: 335,
+  extreme: 350,
 };
 
 const SHADOW_CAST_DIST_SQ = 72 * 72;

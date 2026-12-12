@@ -2708,7 +2708,7 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
   // 10) VISIBILITY, EXTREME QUALITY, 75m SHADOW GATING, MULTI-FLOOR & [E] GATES
   // ============================================================================
   let currentQuality = 'high';
-  let maxDistSq = 430 * 430;
+  let maxDistSq = 290 * 290;
   let intDistSq = 72 * 72;
   let npcDistSq = 88 * 88;
   let lastShadowActive = null;
@@ -2759,7 +2759,7 @@ export function buildKhulnaMohilaAliaMadrasah(parent, m, renderer = null, botani
     const isLow = q === 'low' || softwareFast;
     const isExtreme = q === 'extreme';
     const isUltraOrExtreme = q === 'ultra' || isExtreme;
-    const d = q === 'low' ? 260 : (q === 'medium' ? 340 : (isExtreme ? 470 : (q === 'ultra' ? 430 : 390)));
+    const d = q === 'low' ? 195 : (q === 'medium' ? 250 : (isExtreme ? 330 : (q === 'ultra' ? 315 : 290)));
     maxDistSq = d * d;
     const iDist = q === 'low' ? 38 : (q === 'medium' ? 44 : (isExtreme ? 50 : (q === 'ultra' ? 48 : 46)));
     intDistSq = iDist * iDist;

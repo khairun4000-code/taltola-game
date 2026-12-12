@@ -2518,12 +2518,12 @@ export function buildKhulnaCorridors(parent, m, helpers = {}) {
   }
 
   const hajiSlice = makeSlice('KhulnaSlice_HajiMohsin', 0, 0, 195);
-  const rupshaSlice = makeSlice('KhulnaSlice_RupshaWaterfront', 1160, 320, 780);
-  const bridgeSlice = makeSlice('KhulnaSlice_KhanJahanAliBridge', 1430, 758, 1500);
-  const villageSlice = makeSlice('KhulnaSlice_EastRupshaVillage', 1970, 758, 1150);
+  const rupshaSlice = makeSlice('KhulnaSlice_RupshaWaterfront', 1160, 320, 580);
+  const bridgeSlice = makeSlice('KhulnaSlice_KhanJahanAliBridge', 1430, 758, 820);
+  const villageSlice = makeSlice('KhulnaSlice_EastRupshaVillage', 1970, 758, 720);
   const taltolaSlice = makeSlice('KhulnaSlice_TaltolaHouse', TALTOLA_HOUSE_OFFSET.x, TALTOLA_HOUSE_OFFSET.z, 255);
   const altapoleSlice = makeSlice('KhulnaSlice_AltapoleLane', 166, -408, 225);
-  const circuitRoadsSlice = makeSlice('KhulnaSlice_CircuitStadiumRoads', -95, -735, 480);
+  const circuitRoadsSlice = makeSlice('KhulnaSlice_CircuitStadiumRoads', -95, -735, 360);
 
   buildHajiMohsinCorridor(hajiSlice.staticG, hajiSlice.dynamicG, bank, m, helpers, hajiSlice.treesG);
   const riverVessels = buildRupshaWaterfrontCorridor(rupshaSlice.staticG, rupshaSlice.dynamicG, bank, m, helpers);

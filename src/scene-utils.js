@@ -268,7 +268,7 @@ export function dedupeStaticMaterials(root, skipMats = null) {
  * `intensity = 0` when idle). Eliminates 100% of mid-drive `NUM_POINT_LIGHTS` shader recompilations
  * and Windows ANGLE D3D11 WDDM TDR stalls across garages, hotels, and night landmarks.
  */
-export function getSharedArchPointLights(nodeOrScene, count = 2) {
+export function getSharedArchPointLights(nodeOrScene, count = 4) {
   let root = nodeOrScene;
   while (root && root.parent) root = root.parent;
   if (!root || !root.isObject3D || typeof root.add !== 'function') return null;
@@ -286,19 +286,39 @@ export function getSharedArchPointLights(nodeOrScene, count = 2) {
     root.userData._sharedArchPointLightPool = {
       slots,
       claim(ownerId, specs) {
+        const list = Array.isArray(specs) ? specs : [];
+        let assigned = 0;
+        // 1) Update slots already owned by this ownerId first
         for (let i = 0; i < slots.length; i++) {
           const slot = slots[i];
-          const s = specs && specs[i];
+          if (slot.owner !== ownerId) continue;
+          const s = assigned < list.length ? list[assigned] : null;
           if (s && s.intensity > 0.001) {
+            slot.light.position.set(s.x, s.y, s.z);
+            slot.light.color.setHex(s.color ?? 0xfff1d6);
+            slot.light.intensity = s.intensity;
+            slot.light.distance = s.distance ?? 22.0;
+            slot.light.decay = s.decay ?? 1.45;
+            assigned++;
+          } else {
+            slot.owner = null;
+            slot.light.intensity = 0;
+          }
+        }
+        // 2) Assign remaining specs into idle slots (or recycle oldest slots if pool saturated)
+        for (let pass = 0; pass < 2 && assigned < list.length; pass++) {
+          for (let i = 0; i < slots.length && assigned < list.length; i++) {
+            const slot = slots[i];
+            if (slot.owner === ownerId) continue;
+            if (pass === 0 && slot.owner && slot.light.intensity > 0.001) continue;
+            const s = list[assigned++];
+            if (!s || s.intensity <= 0.001) continue;
             slot.owner = ownerId;
             slot.light.position.set(s.x, s.y, s.z);
             slot.light.color.setHex(s.color ?? 0xfff1d6);
             slot.light.intensity = s.intensity;
             slot.light.distance = s.distance ?? 22.0;
             slot.light.decay = s.decay ?? 1.45;
-          } else if (slot.owner === ownerId) {
-            slot.owner = null;
-            slot.light.intensity = 0;
           }
         }
       },

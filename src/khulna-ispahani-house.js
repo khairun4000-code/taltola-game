@@ -1827,7 +1827,7 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
   // =========================================================================
   // 10. STREAMING, MULTI-FLOOR WALKABLE HEIGHTS, COLLISIONS & INTERACTIONS
   // =========================================================================
-  let visDistSq = 400 * 400;
+  let visDistSq = 285 * 285;
   let lastShadowOn = null;
   let lastUpdateT = null;
 
@@ -2054,7 +2054,7 @@ export function buildKhulnaIspahaniHouse(parent, m, renderer = null, botanicalFo
 
   function setQualityMode(q = 'high', softwareFast = false) {
     const isExtreme = q === 'extreme';
-    const d = q === 'low' ? 230 : (q === 'medium' ? 310 : (q === 'high' ? 400 : (isExtreme ? 540 : 490)));
+    const d = q === 'low' ? 190 : (q === 'medium' ? 245 : (q === 'high' ? 285 : (isExtreme ? 330 : 315)));
     visDistSq = d * d;
     tripoFoliage.setQualityMode?.(q, softwareFast);
     const isLow = q === 'low';

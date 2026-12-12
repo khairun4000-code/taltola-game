@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, getSharedArchPointLights } from './scene-utils.js';
 import { attachDerivedPBRMaps, applyRainWetSurfaceShader } from './aaa-shaders.js';
 import { createTripoFoliageBatcher } from './tripo-median-foliage.js';
 import { createHotelDoorSystem } from './hotel-door-system.js';
@@ -2166,14 +2166,13 @@ export function buildKhulnaTownMosque(parent, sharedMats = null, renderer = null
     { pos: [4.5, GF_Y + 3.25, -5.5], color: 0xffdf9e, dayI: 6.5, nightI: 13.0, dist: 16, minTier: 3 }, // Veranda Foyer
     { pos: [wx, WUDU_Y + 2.35, wz], color: 0xffe6b6, dayI: 5.5, nightI: 14.0, dist: 16, minTier: 3 }, // Octagonal Wudu Pavilion
   ];
-  const ultraLights = ultraLightDefs.map((ld) => {
-    const ptL = new THREE.PointLight(ld.color, 0, ld.dist, 1.5);
-    ptL.position.set(ld.pos[0], ld.pos[1], ld.pos[2]);
-    ptL.castShadow = false;
-    ptL.visible = false;
-    dynamicG.add(ptL);
-    return { light: ptL, ...ld };
+  // Use shared scene-root PointLight pool instead of local toggled PointLights (ZERO NUM_POINT_LIGHTS shader recompiles!)
+  const ultraLightWorldDefs = ultraLightDefs.map((ld, idx) => {
+    const wp = townMosqueLocalToWorld(ld.pos[0], ld.pos[1], ld.pos[2]);
+    return { x: wp.x, y: wp.y, z: wp.z, color: ld.color, dist: ld.dist, dayI: ld.dayI, nightI: ld.nightI, minTier: ld.minTier, isInterior: idx < 4 };
   });
+  let _mosqueLightsClaimed = false;
+  let _lastMosquePos = null;
 
   // Lightweight Feathered-Alpha AAA Bangladeshi Trees (4,072 tris each — 5x lighter than old blocky 20K-tri GLB!)
   // Mango (`আম`), Feathery Rain-Tree/Neem (`রেইনট্রি`), Bakul (`বকুল`), Courtyard Kamranga Fruit Tree (`কামরাঙ্গা`) & Krishnachura (`কৃষ্ণচূড়া`)!
@@ -2599,7 +2598,7 @@ export function buildKhulnaTownMosque(parent, sharedMats = null, renderer = null
   /* ==========================================================================
    * H. WALKABLE ELEVATIONS, STAIR INTERPOLATION, COLLISIONS & 4-TIER QUALITY API
    * ======================================================================== */
-  let visDistSq = (currentQualityTier === 0 ? 190 : 480) ** 2;
+  let visDistSq = (currentQualityTier === 0 ? 175 : 295) ** 2;
   let ultraDetailDistSq = 115 * 115;
   let currentNightFactor = 0;
   let lastTime = 0;
@@ -2750,20 +2749,39 @@ export function buildKhulnaTownMosque(parent, sharedMats = null, renderer = null
     switchboardCtrl.syncIndicators(fansOn, interiorLightsOn);
   }
 
-  function refreshLightsForQualityAndDist(dSq) {
-    const nearLights = dSq <= 72 * 72;
-    for (let i = 0; i < ultraLights.length; i++) {
-      const ul = ultraLights[i];
-      const isInteriorLight = i < 4;
-      const on = nearLights && currentQualityTier >= ul.minTier && (!isInteriorLight || interiorLightsOn);
-      if (ul.light.visible !== on) ul.light.visible = on;
-      if (on) {
-        const tierMul = currentQualityTier >= 3 ? 1.15 : 0.92;
-        ul.light.intensity = THREE.MathUtils.lerp(ul.dayI, ul.nightI, currentNightFactor) * tierMul;
-      } else {
-        ul.light.intensity = 0;
+  function refreshLightsForQualityAndDist(dSq, playerPos = _lastMosquePos) {
+    if (playerPos) _lastMosquePos = playerPos;
+    const archPool = getSharedArchPointLights(parent);
+    if (!archPool) return;
+    const nearLights = root.visible && dSq <= 72 * 72 && currentQualityTier >= 1;
+    if (!nearLights || !_lastMosquePos) {
+      if (_mosqueLightsClaimed) {
+        archPool.release('town_mosque');
+        _mosqueLightsClaimed = false;
       }
+      return;
     }
+    const tierMul = currentQualityTier >= 3 ? 1.15 : 0.92;
+    const active = [];
+    for (let i = 0; i < ultraLightWorldDefs.length; i++) {
+      const ld = ultraLightWorldDefs[i];
+      if (currentQualityTier < ld.minTier || (ld.isInterior && !interiorLightsOn)) continue;
+      const intensity = THREE.MathUtils.lerp(ld.dayI, ld.nightI, currentNightFactor) * tierMul;
+      if (intensity <= 0.02) continue;
+      const dx = ld.x - _lastMosquePos.x;
+      const dz = ld.z - _lastMosquePos.z;
+      active.push({ x: ld.x, y: ld.y, z: ld.z, color: ld.color, intensity, distance: ld.dist, decay: 1.5, dSq: dx * dx + dz * dz });
+    }
+    if (active.length === 0) {
+      if (_mosqueLightsClaimed) {
+        archPool.release('town_mosque');
+        _mosqueLightsClaimed = false;
+      }
+      return;
+    }
+    active.sort((a, b) => a.dSq - b.dSq);
+    archPool.claim('town_mosque', active.slice(0, 2));
+    _mosqueLightsClaimed = true;
   }
 
   function syncVisibility(playerPos) {
@@ -2779,20 +2797,18 @@ export function buildKhulnaTownMosque(parent, sharedMats = null, renderer = null
     if (ultraDetailG.visible !== wantUltra) ultraDetailG.visible = wantUltra;
     if (want) {
       tripoFoliage.syncVisibility?.(playerPos);
-      refreshLightsForQualityAndDist(dSq);
-    } else {
-      for (let i = 0; i < ultraLights.length; i++) {
-        ultraLights[i].light.visible = false;
-        ultraLights[i].light.intensity = 0;
-      }
+      refreshLightsForQualityAndDist(dSq, playerPos);
+    } else if (_mosqueLightsClaimed) {
+      getSharedArchPointLights(parent)?.release('town_mosque');
+      _mosqueLightsClaimed = false;
     }
   }
 
   function setQualityMode(q = 'high', softwareFast = false) {
     currentSoftwareFast = Boolean(softwareFast);
-    currentQualityTier = (q === 'low' || softwareFast) ? 0 : (q === 'medium' ? 1 : (q === 'ultra' ? 3 : 2));
+    currentQualityTier = (q === 'low' || softwareFast) ? 0 : (q === 'medium' ? 1 : ((q === 'ultra' || q === 'extreme') ? 3 : 2));
     if (currentQualityTier > 0) flushPendingPBR();
-    const d = currentQualityTier === 0 ? 190 : (currentQualityTier === 1 ? 380 : (currentQualityTier === 2 ? 500 : 640));
+    const d = currentQualityTier === 0 ? 175 : (currentQualityTier === 1 ? 245 : (currentQualityTier === 2 ? 295 : 335));
     visDistSq = d * d;
     ultraDetailDistSq = currentQualityTier === 1 ? (74 * 74) : (115 * 115);
     const targetAniso = getTargetAniso();

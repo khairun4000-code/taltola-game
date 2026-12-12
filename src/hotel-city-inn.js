@@ -2371,7 +2371,7 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
     pos.z = backW.z;
   }
 
-  let visDistSq = 430 * 430;
+  let visDistSq = 310 * 310;
   let lastShadowOn = null;
 
   function syncVisibility(playerPos) {
@@ -2402,7 +2402,7 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
       if (floorGroups[i].visible !== show) floorGroups[i].visible = show;
     }
 
-    const wantShadow = distSq <= 95 * 95;
+    const wantShadow = distSq <= 64 * 64;
     if (lastShadowOn !== wantShadow) {
       lastShadowOn = wantShadow;
       exteriorStatic.traverse((o) => {
@@ -2432,7 +2432,7 @@ export function buildKhulnaCityInn(parent, m, renderer = null, waterHub = null, 
   function setQualityMode(q = 'high', softwareFast = false) {
     state.qualityMode = q;
     const isExtreme = q === 'extreme';
-    const d = q === 'low' ? 250 : (q === 'medium' ? 340 : (q === 'high' ? 440 : (isExtreme ? 600 : 520)));
+    const d = q === 'low' ? 200 : (q === 'medium' ? 260 : (q === 'high' ? 310 : (isExtreme ? 360 : 340)));
     visDistSq = d * d;
     tripoBatch.setQualityMode?.(q, softwareFast);
     const isLow = q === 'low';

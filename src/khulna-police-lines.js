@@ -3017,7 +3017,7 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
   // =========================================================================
   // 7. STREAMING, MULTI-FLOOR WALKABLE HEIGHTS, COLLISIONS & TWO-TIER QUALITY
   // =========================================================================
-  let visDistSq = 430 * 430;
+  let visDistSq = 295 * 295;
   let lastShadowOn = null;
   let lastUpdateT = null;
 
@@ -3232,7 +3232,7 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     currentIsLow = isLow;
     currentTier = isLow ? 0 : (q === 'medium' ? 1 : (q === 'ultra' ? 3 : (isExtreme ? 4 : 2)));
 
-    const d = isLow ? 190 : (q === 'medium' ? 330 : (q === 'high' ? 430 : (isExtreme ? 580 : 520)));
+    const d = isLow ? 190 : (q === 'medium' ? 245 : (q === 'high' ? 295 : (isExtreme ? 350 : 335)));
     visDistSq = d * d;
     tripoFoliage.setQualityMode?.(q, softwareFast);
     ultraDetailG.visible = !isLow;
