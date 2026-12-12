@@ -32,9 +32,10 @@ export function makeBlueWhiteMosqueTileTex() {
   c.width = c.height = S;
   const ctx = c.getContext('2d');
   const rnd = seededRandom(55109);
-  ctx.fillStyle = '#dce4ec';
+  ctx.fillStyle = '#c8d2dc';
   ctx.fillRect(0, 0, S, S);
-  const cells = 8;
+  // Authentic fine 12x12 Khulna ceramic mosaic-scale blue-white checkerboard tiles (exact step_94_shot_6!)
+  const cells = 12;
   const cs = S / cells;
   for (let r = 0; r < cells; r++) {
     for (let col = 0; col < cells; col++) {
@@ -43,27 +44,35 @@ export function makeBlueWhiteMosqueTileTex() {
       const isBlue = (r + col) % 2 === 0;
       const g = ctx.createLinearGradient(x, y, x + cs, y + cs);
       if (isBlue) {
-        g.addColorStop(0, '#2a6bb8');
-        g.addColorStop(0.55, '#1d549c');
-        g.addColorStop(1, '#16427d');
+        const v = Math.floor((rnd() - 0.5) * 14);
+        g.addColorStop(0, `rgb(${40 + v}, ${96 + v}, ${172 + v})`);
+        g.addColorStop(0.55, `rgb(${26 + v}, ${74 + v}, ${142 + v})`);
+        g.addColorStop(1, `rgb(${18 + v}, ${58 + v}, ${118 + v})`);
       } else {
-        g.addColorStop(0, '#f5f8fb');
-        g.addColorStop(1, '#e1e8f0');
+        const wv = Math.floor((rnd() - 0.5) * 8);
+        g.addColorStop(0, `rgb(${244 + wv}, ${247 + wv}, ${250 + wv})`);
+        g.addColorStop(1, `rgb(${224 + wv}, ${231 + wv}, ${238 + wv})`);
       }
       ctx.fillStyle = g;
-      ctx.fillRect(x + 2, y + 2, cs - 4, cs - 4);
-      ctx.strokeStyle = isBlue ? 'rgba(186,220,255,0.28)' : 'rgba(42,107,184,0.22)';
-      ctx.lineWidth = 1.6;
+      ctx.fillRect(x + 1.5, y + 1.5, cs - 3, cs - 3);
+      // Crisp beveled tile inner diamond pattern & subtle glaze sheen
+      ctx.strokeStyle = isBlue ? 'rgba(186,220,255,0.26)' : 'rgba(38,94,168,0.20)';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(x + cs * 0.5, y + 9);
-      ctx.lineTo(x + cs - 9, y + cs * 0.5);
-      ctx.lineTo(x + cs * 0.5, y + cs - 9);
-      ctx.lineTo(x + 9, y + cs * 0.5);
+      ctx.moveTo(x + cs * 0.5, y + 6);
+      ctx.lineTo(x + cs - 6, y + cs * 0.5);
+      ctx.lineTo(x + cs * 0.5, y + cs - 6);
+      ctx.lineTo(x + 6, y + cs * 0.5);
       ctx.closePath();
       ctx.stroke();
-      ctx.fillStyle = `rgba(255,255,255,${0.05 + rnd() * 0.04})`;
-      ctx.fillRect(x + 3, y + 3, cs - 6, 6);
+      ctx.fillStyle = `rgba(255,255,255,${0.06 + rnd() * 0.05})`;
+      ctx.fillRect(x + 2, y + 2, cs - 4, 4);
     }
+  }
+  // Subtle Khulna humidity & dust micro-grain across grout lines
+  for (let i = 0; i < 1600; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(110,104,92,0.06)' : 'rgba(255,255,255,0.05)';
+    ctx.fillRect(rnd() * S, rnd() * S, 1.5, 1.5);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -76,45 +85,117 @@ export function makeMosqueFloralFriezeTex() {
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#f2f5f8';
+  const rnd = seededRandom(55211);
+  ctx.fillStyle = '#edf1f5';
   ctx.fillRect(0, 0, S, S);
-  const cols = 4;
-  const rows = 4;
+  const cols = 6;
+  const rows = 6;
   const cw = S / cols;
   const rh = S / rows;
   for (let r = 0; r < rows; r++) {
     for (let col = 0; col < cols; col++) {
       const x = col * cw;
       const y = r * rh;
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#c4cfd9';
+      ctx.lineWidth = 1.6;
       ctx.strokeRect(x + 1, y + 1, cw - 2, rh - 2);
       if ((r + col) % 2 === 0) {
         const cx = x + cw * 0.5;
         const cy = y + rh * 0.5;
         ctx.save();
         ctx.translate(cx, cy);
-        ctx.strokeStyle = 'rgba(30,90,170,0.42)';
-        ctx.fillStyle = 'rgba(59,130,214,0.22)';
-        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = 'rgba(28,84,158,0.44)';
+        ctx.fillStyle = 'rgba(54,122,204,0.22)';
+        ctx.lineWidth = 1.6;
         for (let p = 0; p < 8; p++) {
           ctx.rotate(Math.PI / 4);
           ctx.beginPath();
-          ctx.ellipse(0, -18, 6, 13, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, -12, 4.2, 9.2, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
         ctx.beginPath();
-        ctx.arc(0, 0, 7, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(29,78,160,0.52)';
+        ctx.arc(0, 0, 4.8, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(26,74,152,0.54)';
         ctx.fill();
         ctx.restore();
       }
     }
   }
+  for (let i = 0; i < 1200; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(92,98,108,0.05)' : 'rgba(255,255,255,0.05)';
+    ctx.fillRect(rnd() * S, rnd() * S, 1.5, 1.5);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+export function makeGreyVeinedMarbleTex() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seededRandom(61209);
+  const g = ctx.createLinearGradient(0, 0, S, S);
+  g.addColorStop(0, '#cfd6dc');
+  g.addColorStop(0.5, '#bcc6ce');
+  g.addColorStop(1, '#c9d1d8');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  // Subtle natural grey-white vertical marble veining (step_94_shot_7 porch benches!)
+  for (let i = 0; i < 28; i++) {
+    ctx.strokeStyle = rnd() > 0.45 ? 'rgba(245,248,252,0.34)' : 'rgba(92,106,118,0.22)';
+    ctx.lineWidth = 1.0 + rnd() * 2.4;
+    ctx.beginPath();
+    let vx = rnd() * S;
+    ctx.moveTo(vx, 0);
+    for (let vy = 16; vy <= S; vy += 16) {
+      vx += (rnd() - 0.5) * 14;
+      ctx.lineTo(vx, vy);
+    }
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+export function makeArchedMTSignTex() {
+  const W = 512;
+  const H = 256;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  // Semicircular crimson lunette plaque tucked cleanly inside the arched MT Office portal (step_185_shot_1!)
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(W * 0.5, H - 8, W * 0.47, Math.PI, 0, false);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, 20, 0, H);
+  g.addColorStop(0, '#991b1b');
+  g.addColorStop(0.6, '#b91c1c');
+  g.addColorStop(1, '#7f1d1d');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#f8fafc';
+  ctx.stroke();
+  ctx.restore();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 52px "Noto Sans Bengali", "Nirmala UI", sans-serif';
+  ctx.fillText('এম টি অফিস', W * 0.5, H * 0.60, W * 0.72);
+  ctx.fillStyle = '#fde68a';
+  ctx.font = '700 24px "Noto Sans Bengali", "Nirmala UI", sans-serif';
+  ctx.fillText('খুলনা জেলা পুলিশ', W * 0.5, H * 0.82, W * 0.66);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -307,74 +388,90 @@ export function makeRealBangladeshiFieldTex(size = 2048) {
   const rnd = seededRandom(42719);
 
   // Base organic Khulna sunlit Durba turf
-  ctx.fillStyle = '#5e7c42';
+  ctx.fillStyle = '#5a783e';
   ctx.fillRect(0, 0, S, S);
 
-  // Broad natural moisture/sunlight grass tone variations (lush deep green around margins, warmer olive-green mid)
-  for (let i = 0; i < 220; i++) {
+  // Broad natural moisture/sunlight grass tone variations (deep lush borders, olive-gold sunlit patches, Khulna sandy-clay earth!)
+  for (let i = 0; i < 280; i++) {
     const x = rnd() * S;
     const y = rnd() * S;
-    const r = (80 + rnd() * 260) * k;
+    const r = (70 + rnd() * 250) * k;
     const g = ctx.createRadialGradient(x, y, 8 * k, x, y, r);
     const kind = rnd();
-    if (kind < 0.36) {
-      g.addColorStop(0, 'rgba(64, 96, 42, 0.34)');
-      g.addColorStop(1, 'rgba(64, 96, 42, 0)');
-    } else if (kind < 0.68) {
-      g.addColorStop(0, 'rgba(116, 134, 70, 0.32)');
-      g.addColorStop(1, 'rgba(116, 134, 70, 0)');
-    } else {
+    if (kind < 0.34) {
+      g.addColorStop(0, 'rgba(56, 90, 36, 0.38)');
+      g.addColorStop(1, 'rgba(56, 90, 36, 0)');
+    } else if (kind < 0.62) {
+      g.addColorStop(0, 'rgba(116, 132, 66, 0.34)');
+      g.addColorStop(1, 'rgba(116, 132, 66, 0)');
+    } else if (kind < 0.85) {
       // Natural sun-baked dusty Bangladeshi packed earth patches (`মাঠের মাটি`)
-      g.addColorStop(0, 'rgba(156, 137, 106, 0.42)');
-      g.addColorStop(0.55, 'rgba(142, 126, 96, 0.22)');
-      g.addColorStop(1, 'rgba(142, 126, 96, 0)');
+      g.addColorStop(0, 'rgba(154, 134, 102, 0.48)');
+      g.addColorStop(0.52, 'rgba(138, 122, 92, 0.25)');
+      g.addColorStop(1, 'rgba(138, 122, 92, 0)');
+    } else {
+      // Subtle warm Khulna terracotta-clay earth tint seen in Apr 2026 Hospital photo (step_104_shot_4!)
+      g.addColorStop(0, 'rgba(156, 124, 96, 0.36)');
+      g.addColorStop(1, 'rgba(156, 124, 96, 0)');
     }
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  // Natural worn dusty earth zones near the West (Hospital/road side) & central play area (matches step_104_shot_4!)
+  // Natural worn dusty earth zones near the West (Hospital/road side) & central play area (exact step_104_shot_4!)
   const dirtZones = [
-    [S * 0.24, S * 0.42, 460 * k, 0.54],
-    [S * 0.48, S * 0.52, 500 * k, 0.46],
-    [S * 0.36, S * 0.68, 410 * k, 0.42],
-    [S * 0.14, S * 0.22, 370 * k, 0.50],
-    [S * 0.68, S * 0.34, 350 * k, 0.34],
-    [S * 0.20, S * 0.80, 340 * k, 0.44],
+    [S * 0.22, S * 0.42, 480 * k, 0.62],
+    [S * 0.48, S * 0.52, 520 * k, 0.52],
+    [S * 0.36, S * 0.68, 430 * k, 0.48],
+    [S * 0.14, S * 0.24, 380 * k, 0.56],
+    [S * 0.68, S * 0.36, 360 * k, 0.38],
+    [S * 0.22, S * 0.82, 350 * k, 0.48],
   ];
   for (const [dx, dy, rad, alpha] of dirtZones) {
-    const g = ctx.createRadialGradient(dx, dy, 20 * k, dx, dy, rad);
-    g.addColorStop(0.0, `rgba(164, 144, 114, ${alpha})`);
-    g.addColorStop(0.45, `rgba(148, 132, 102, ${alpha * 0.66})`);
-    g.addColorStop(0.82, `rgba(122, 122, 82, ${alpha * 0.25})`);
-    g.addColorStop(1.0, 'rgba(110, 120, 74, 0)');
+    const g = ctx.createRadialGradient(dx, dy, 18 * k, dx, dy, rad);
+    g.addColorStop(0.0, `rgba(162, 140, 110, ${alpha})`);
+    g.addColorStop(0.45, `rgba(146, 128, 98, ${alpha * 0.68})`);
+    g.addColorStop(0.80, `rgba(116, 118, 76, ${alpha * 0.26})`);
+    g.addColorStop(1.0, 'rgba(104, 116, 68, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(dx - rad, dy - rad, rad * 2, rad * 2);
   }
 
+  // Soft lush dark-green grass border strip hugging the shaded outer road/tree edges (visible right at foreground of step_104_shot_4!)
+  const borderL = ctx.createLinearGradient(0, 0, S * 0.08, 0);
+  borderL.addColorStop(0.0, 'rgba(54, 92, 34, 0.46)');
+  borderL.addColorStop(1.0, 'rgba(54, 92, 34, 0)');
+  ctx.fillStyle = borderL;
+  ctx.fillRect(0, 0, S * 0.08, S);
+
   // Soft organic footpaths worn naturally across the field (classic Bangladeshi maath detail!)
   ctx.save();
-  ctx.strokeStyle = 'rgba(160, 141, 114, 0.26)';
-  ctx.lineWidth = 76 * k;
+  ctx.strokeStyle = 'rgba(158, 138, 110, 0.30)';
+  ctx.lineWidth = 74 * k;
   ctx.lineCap = 'round';
   ctx.filter = `blur(${Math.round(22 * k)}px)`;
   ctx.beginPath();
-  ctx.moveTo(S * 0.05, S * 0.26);
+  ctx.moveTo(S * 0.04, S * 0.26);
   ctx.quadraticCurveTo(S * 0.38, S * 0.44, S * 0.92, S * 0.62);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(S * 0.10, S * 0.78);
+  ctx.quadraticCurveTo(S * 0.46, S * 0.58, S * 0.86, S * 0.18);
   ctx.stroke();
   ctx.restore();
 
-  // Ultra-fine crisp grass-blade & dusty soil micro-grain (ZERO blocky rectangles up close!)
-  const grainCount = Math.round(95000 * k * k);
+  // Ultra-fine crisp grass-blade, sandy grit & tiny red-brick dust micro-grain (ZERO blocky rectangles!)
+  const grainCount = Math.round(125000 * k * k);
   for (let i = 0; i < grainCount; i++) {
     const x = rnd() * S;
     const y = rnd() * S;
     const v = rnd();
-    if (v < 0.42) ctx.fillStyle = 'rgba(42, 68, 26, 0.24)';
-    else if (v < 0.72) ctx.fillStyle = 'rgba(128, 152, 76, 0.20)';
-    else if (v < 0.90) ctx.fillStyle = 'rgba(170, 152, 122, 0.24)';
-    else ctx.fillStyle = 'rgba(92, 78, 58, 0.20)';
-    ctx.fillRect(x, y, 1.2 + rnd() * 1.4, 1.2 + rnd() * 1.8);
+    if (v < 0.38) ctx.fillStyle = 'rgba(36, 64, 22, 0.28)';
+    else if (v < 0.66) ctx.fillStyle = 'rgba(122, 146, 70, 0.22)';
+    else if (v < 0.84) ctx.fillStyle = 'rgba(170, 150, 118, 0.28)';
+    else if (v < 0.94) ctx.fillStyle = 'rgba(92, 76, 56, 0.24)';
+    else ctx.fillStyle = 'rgba(164, 104, 80, 0.22)'; // subtle Khulna brick-earth speck!
+    ctx.fillRect(x, y, 1.1 + rnd() * 1.4, 1.1 + rnd() * 1.8);
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -384,47 +481,56 @@ export function makeRealBangladeshiFieldTex(size = 2048) {
 }
 
 /**
- * Authentic Khulna Dusty Gravel / Weathered Concrete Compound Road (`step_92.png`, `step_104_shot_8.png`):
- * Natural dusty khaki-grey aggregate & packed earth margins — NOT a sterile shiny white highway!
+ * Authentic Photorealistic Khulna Dusty Gravel / Crushed-Brick (`খোয়া`) & Weathered Macadam Compound Road
+ * Matches step_92.png, step_104_shot_8.png & step_185_shot_1.png 1:1!
  */
-export function makeDustyCompoundRoadTex() {
-  const S = 512;
+export function makeDustyCompoundRoadTex(size = 512) {
+  const S = size;
+  const k = S / 512;
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const ctx = c.getContext('2d');
   const rnd = seededRandom(71829);
 
-  ctx.fillStyle = '#aba69c';
+  ctx.fillStyle = '#a8a296';
   ctx.fillRect(0, 0, S, S);
 
-  // Broad uneven weathered gravel / sandy dust blotches
-  for (let i = 0; i < 90; i++) {
+  // Broad uneven weathered gravel, damp grey stone & warm sandy Khulna dust blotches
+  for (let i = 0; i < 120; i++) {
     const x = rnd() * S;
     const y = rnd() * S;
-    const r = 24 + rnd() * 78;
-    const g = ctx.createRadialGradient(x, y, 4, x, y, r);
-    const warm = rnd() > 0.45;
-    g.addColorStop(0, warm ? 'rgba(154, 144, 126, 0.30)' : 'rgba(116, 114, 108, 0.28)');
+    const r = (20 + rnd() * 76) * k;
+    const g = ctx.createRadialGradient(x, y, 4 * k, x, y, r);
+    const roll = rnd();
+    if (roll < 0.42) {
+      g.addColorStop(0, 'rgba(158, 145, 124, 0.34)');
+    } else if (roll < 0.78) {
+      g.addColorStop(0, 'rgba(110, 108, 102, 0.32)');
+    } else {
+      g.addColorStop(0, 'rgba(150, 122, 104, 0.22)'); // crushed brick dust (`খোয়া`) warmth!
+    }
     g.addColorStop(1, 'rgba(130, 126, 118, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  // Soft longitudinal tire tracks
-  for (const tx of [S * 0.30, S * 0.70]) {
-    const g = ctx.createLinearGradient(tx - 48, 0, tx + 48, 0);
-    g.addColorStop(0, 'rgba(84, 80, 74, 0)');
-    g.addColorStop(0.5, 'rgba(84, 80, 74, 0.14)');
-    g.addColorStop(1, 'rgba(84, 80, 74, 0)');
+  // Soft compacted vehicle wheel tracks + dusty road edges
+  for (const tx of [S * 0.28, S * 0.72]) {
+    const g = ctx.createLinearGradient(tx - 48 * k, 0, tx + 48 * k, 0);
+    g.addColorStop(0, 'rgba(78, 74, 68, 0)');
+    g.addColorStop(0.5, 'rgba(78, 74, 68, 0.16)');
+    g.addColorStop(1, 'rgba(78, 74, 68, 0)');
     ctx.fillStyle = g;
-    ctx.fillRect(tx - 48, 0, 96, S);
+    ctx.fillRect(tx - 48 * k, 0, 96 * k, S);
   }
-  // Fine crushed stone / gravel / dust speckle
-  for (let i = 0; i < 14000; i++) {
+  // Fine tactile crushed stone aggregate, pebbles & tiny red `খোয়া` chips (makes close-up ground feel real!)
+  const pebbleCount = Math.round(22000 * k * k);
+  for (let i = 0; i < pebbleCount; i++) {
     const v = rnd();
-    ctx.fillStyle = v < 0.45
-      ? 'rgba(72, 68, 62, 0.22)'
-      : (v < 0.80 ? 'rgba(210, 204, 192, 0.20)' : 'rgba(148, 134, 112, 0.24)');
-    ctx.fillRect(rnd() * S, rnd() * S, 1.5 + rnd() * 2.2, 1.5 + rnd() * 2.2);
+    if (v < 0.38) ctx.fillStyle = 'rgba(64, 60, 54, 0.28)';
+    else if (v < 0.70) ctx.fillStyle = 'rgba(218, 212, 198, 0.24)';
+    else if (v < 0.88) ctx.fillStyle = 'rgba(148, 134, 110, 0.28)';
+    else ctx.fillStyle = 'rgba(164, 96, 74, 0.24)'; // tiny red brick gravel chips!
+    ctx.fillRect(rnd() * S, rnd() * S, (1.2 + rnd() * 2.2) * k, (1.2 + rnd() * 2.0) * k);
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -509,18 +615,24 @@ export function buildRealSingleStoryPoliceMosque({
     metalness: 0.02,
   }));
   const tintedWindowMat = registerMat(new THREE.MeshPhysicalMaterial({
-    color: 0x261d18,
-    roughness: 0.14,
-    metalness: 0.12,
-    clearcoat: 0.72,
+    color: 0x3b2313,
+    roughness: 0.12,
+    metalness: 0.14,
+    clearcoat: 0.78,
     transparent: true,
-    opacity: 0.70,
-    envMapIntensity: 0.90,
+    opacity: 0.68,
+    envMapIntensity: 0.96,
   }));
   const benchMarbleMat = registerMat(new THREE.MeshStandardMaterial({
-    color: 0xcbd2d8,
-    roughness: 0.36,
-    metalness: 0.04,
+    map: makeGreyVeinedMarbleTex(),
+    roughness: 0.28,
+    metalness: 0.06,
+    envMapIntensity: 0.65,
+  }));
+  const cobaltTrimMat = registerMat(new THREE.MeshStandardMaterial({
+    color: 0x1a4ea0,
+    roughness: 0.34,
+    metalness: 0.06,
   }));
 
   // 1) Low Dark-Grey Plinth + Clean Floor + Green Saf Prayer Carpet inside + Tiled Entry Apron
@@ -539,41 +651,45 @@ export function buildRealSingleStoryPoliceMosque({
   box(exteriorStatic, [0.06, 1.05, dFull + 0.06], [x0 - 0.03, gfY + 0.52, cz], M.mosqueBlueCheckMat, { uvScale: 2.2, castShadow: false });
   box(exteriorStatic, [0.06, 2.08, dFull + 0.06], [x0 - 0.03, gfY + 2.10, cz], M.mosqueFloralFriezeMat, { uvScale: 2.0, castShadow: false });
 
-  // Helper for authentic step_92 / step_94_shot_7 tiled waist-wall + wide dark-tinted glass + upper floral frieze wall runs!
+  // Helper for authentic step_92 / step_94_shot_7 fine tiled waist-wall + bronze-tinted glass + upper floral frieze!
   const buildRealMosqueGlassWall = (axis, fixedCoord, a0, a1, bays, skipMidDoor = false) => {
     const total = a1 - a0;
     const step = total / bays;
-    // Continuous upper white floral ceramic frieze beam (`y = 2.74..3.40`)
+    // Continuous upper white floral ceramic frieze beam (`y = 2.74..3.40`) + crisp cobalt-blue top eave border (`step_94_shot_7`!)
     if (axis === 'X') {
-      box(exteriorStatic, [total + 0.12, 0.66, 0.30], [(a0 + a1) * 0.5, wallTopY - 0.33, fixedCoord], M.mosqueFloralFriezeMat, { uvScale: 2.0 });
+      box(exteriorStatic, [total + 0.12, 0.66, 0.30], [(a0 + a1) * 0.5, wallTopY - 0.33, fixedCoord], M.mosqueFloralFriezeMat, { uvScale: 1.55 });
+      box(exteriorStatic, [total + 0.18, 0.08, 0.34], [(a0 + a1) * 0.5, wallTopY - 0.04, fixedCoord], cobaltTrimMat, { castShadow: false });
     } else {
-      box(exteriorStatic, [0.30, 0.66, total + 0.12], [fixedCoord, wallTopY - 0.33, (a0 + a1) * 0.5], M.mosqueFloralFriezeMat, { uvScale: 2.0 });
+      box(exteriorStatic, [0.30, 0.66, total + 0.12], [fixedCoord, wallTopY - 0.33, (a0 + a1) * 0.5], M.mosqueFloralFriezeMat, { uvScale: 1.55 });
+      box(exteriorStatic, [0.34, 0.08, total + 0.18], [fixedCoord, wallTopY - 0.04, (a0 + a1) * 0.5], cobaltTrimMat, { castShadow: false });
     }
     for (let i = 0; i <= bays; i++) {
       const p = a0 + i * step;
       if (axis === 'X') {
-        addSolidBox(exteriorStatic, p - 0.17, p + 0.17, fixedCoord - 0.17, fixedCoord + 0.17, 0, wallTopY, M.mosqueBlueCheckMat, { uvScale: 1.8 });
+        addSolidBox(exteriorStatic, p - 0.17, p + 0.17, fixedCoord - 0.17, fixedCoord + 0.17, 0, wallTopY, M.mosqueBlueCheckMat, { uvScale: 1.25 });
       } else {
-        addSolidBox(exteriorStatic, fixedCoord - 0.17, fixedCoord + 0.17, p - 0.17, p + 0.17, 0, wallTopY, M.mosqueBlueCheckMat, { uvScale: 1.8 });
+        addSolidBox(exteriorStatic, fixedCoord - 0.17, fixedCoord + 0.17, p - 0.17, p + 0.17, 0, wallTopY, M.mosqueBlueCheckMat, { uvScale: 1.25 });
       }
       if (i < bays) {
         const mid = p + step * 0.5;
         const isCenterDoor = skipMidDoor && i === Math.floor(bays / 2);
         if (isCenterDoor) continue;
         const bayW = step - 0.32;
-        // Lower blue-white checkerboard waist wall (`y = gfY .. gfY + 0.96`) + dark marble sill
+        // Lower fine blue-white mosaic-tile waist wall (`y = gfY .. gfY + 0.96`) + dark polished granite sill
         if (axis === 'X') {
-          addSolidBox(exteriorStatic, p + 0.16, p + step - 0.16, fixedCoord - 0.14, fixedCoord + 0.14, 0, gfY + 0.96, M.mosqueBlueCheckMat, { uvScale: 2.0 });
+          addSolidBox(exteriorStatic, p + 0.16, p + step - 0.16, fixedCoord - 0.14, fixedCoord + 0.14, 0, gfY + 0.96, M.mosqueBlueCheckMat, { uvScale: 1.35 });
           box(exteriorStatic, [bayW + 0.04, 0.06, 0.32], [mid, gfY + 0.99, fixedCoord], M.darkPlinthMat, { castShadow: false });
-          // Wide dark-tinted glass window in slim black aluminum frame (`y = 1.24 .. 2.74`)
+          // Wide warm bronze-tinted glass window in slim black aluminum frame (`y = 1.24 .. 2.74`)
           box(exteriorStatic, [bayW, 1.50, 0.05], [mid, 1.99, fixedCoord], tintedWindowMat, { castShadow: false });
           box(exteriorStatic, [bayW, 0.05, 0.09], [mid, 2.73, fixedCoord], M.darkMetalMat, { castShadow: false });
+          box(exteriorStatic, [bayW, 0.045, 0.09], [mid, 1.25, fixedCoord], M.darkMetalMat, { castShadow: false });
           box(exteriorStatic, [0.045, 1.50, 0.08], [mid, 1.99, fixedCoord], M.darkMetalMat, { castShadow: false });
         } else {
-          addSolidBox(exteriorStatic, fixedCoord - 0.14, fixedCoord + 0.14, p + 0.16, p + step - 0.16, 0, gfY + 0.96, M.mosqueBlueCheckMat, { uvScale: 2.0 });
+          addSolidBox(exteriorStatic, fixedCoord - 0.14, fixedCoord + 0.14, p + 0.16, p + step - 0.16, 0, gfY + 0.96, M.mosqueBlueCheckMat, { uvScale: 1.35 });
           box(exteriorStatic, [0.32, 0.06, bayW + 0.04], [fixedCoord, gfY + 0.99, mid], M.darkPlinthMat, { castShadow: false });
           box(exteriorStatic, [0.05, 1.50, bayW], [fixedCoord, 1.99, mid], tintedWindowMat, { castShadow: false });
           box(exteriorStatic, [0.09, 0.05, bayW], [fixedCoord, 2.73, mid], M.darkMetalMat, { castShadow: false });
+          box(exteriorStatic, [0.09, 0.045, bayW], [fixedCoord, 1.25, mid], M.darkMetalMat, { castShadow: false });
           box(exteriorStatic, [0.08, 1.50, 0.045], [fixedCoord, 1.99, mid], M.darkMetalMat, { castShadow: false });
         }
       }
@@ -585,24 +701,34 @@ export function buildRealSingleStoryPoliceMosque({
   // East Front Facade: 5 bays — center bay (index 2) is the real Arched Mahogany Entrance Door in Cream Slatted Surround!
   buildRealMosqueGlassWall('Z', x1 - 0.15, z0 + 0.16, z1 - 0.16, 5, true);
 
-  // Cream Horizontal-Slatted Entrance Door Surround + Openable Arched Mahogany 6-Pane Double Wooden Door (exact step_94_shot_7!)
+  // Cream Horizontal-Slatted Vestibule + Grey Veined-Marble Lower Dado + True Curved Arched Mahogany Entrance Door (exact step_94_shot_7!)
   {
-    const doorHalf = 1.15;
-    for (const sz of [cz - 1.32, cz + 1.32]) {
-      box(exteriorStatic, [0.22, 2.52, 0.34], [x1 - 0.15, gfY + 1.26, sz], creamSlatsMat);
-      for (let sy = gfY + 0.20; sy <= gfY + 2.42; sy += 0.16) {
-        box(exteriorStatic, [0.24, 0.025, 0.36], [x1 - 0.15, sy, sz], M.weatheredConcreteMat, { castShadow: false });
+    const doorHalf = 1.06;
+    for (const sz of [cz - 1.28, cz + 1.28]) {
+      // Lower cool grey veined-marble vestibule dado (`y = gfY .. gfY + 0.96`, exact step_94_shot_7!)
+      box(exteriorStatic, [0.24, 0.96, 0.42], [x1 - 0.14, gfY + 0.48, sz], benchMarbleMat);
+      // Upper pale-cream horizontal-slatted boarding (`y = gfY + 0.96 .. gfY + 2.52`)
+      box(exteriorStatic, [0.22, 1.56, 0.40], [x1 - 0.15, gfY + 1.74, sz], creamSlatsMat);
+      for (let sy = gfY + 1.06; sy <= gfY + 2.44; sy += 0.15) {
+        box(exteriorStatic, [0.24, 0.022, 0.42], [x1 - 0.15, sy, sz], M.weatheredConcreteMat, { castShadow: false });
       }
     }
-    // Arched dark-mahogany wooden door head framing top of opening
-    box(exteriorStatic, [0.26, 0.24, 2.56], [x1 - 0.15, gfY + 2.50, cz], creamSlatsMat);
-    box(exteriorStatic, [0.28, 0.12, doorHalf * 2 + 0.14], [x1 - 0.15, gfY + 2.38, cz], M.teakMimbarMat);
+    // Butter-smooth true semicircular carved mahogany arch trim over the Mosque door (exact step_94_shot_7!)
+    box(exteriorStatic, [0.24, 0.34, 2.74], [x1 - 0.15, gfY + 2.42, cz], creamSlatsMat);
+    const doorArch = new THREE.Mesh(new THREE.TorusGeometry(doorHalf + 0.03, 0.085, 10, 22, Math.PI), M.teakMimbarMat);
+    doorArch.rotation.y = Math.PI * 0.5;
+    doorArch.scale.set(1.0, 0.84, 1.0);
+    doorArch.position.set(x1 - 0.10, gfY + 1.46, cz);
+    exteriorStatic.add(doorArch);
+    // Vertical mahogany door jambs seamlessly joining the smooth curved arch
+    box(exteriorStatic, [0.16, 1.50, 0.14], [x1 - 0.11, gfY + 0.75, cz - doorHalf - 0.02], M.teakMimbarMat);
+    box(exteriorStatic, [0.16, 1.50, 0.14], [x1 - 0.11, gfY + 0.75, cz + doorHalf + 0.02], M.teakMimbarMat);
     addDoubleHingedDoorZ({
       x: x1 - 0.15,
       y: gfY + 0.02,
       zCenter: cz,
       totalWidth: doorHalf * 2,
-      height: 2.34,
+      height: 2.28,
       mat: M.teakMimbarMat,
       label: 'Police Lines Mosque Main Door',
       startOpen: true,
@@ -617,7 +743,6 @@ export function buildRealSingleStoryPoliceMosque({
     const roofEaveY = wallTopY + 0.04;
     const roofPeakH = 2.30;
     const rCx = (x0 + x1) * 0.5;
-    // Build true 4-sided pyramid/hipped roof geometry (`ConeGeometry(r, h, 4)` scaled cleanly to rectangular footprint!)
     const hipGeo = new THREE.ConeGeometry(Math.SQRT1_2, roofPeakH, 4, 1, false);
     hipGeo.rotateY(Math.PI * 0.25);
     hipGeo.scale(roofW, 1.0, roofD);
@@ -626,8 +751,11 @@ export function buildRealSingleStoryPoliceMosque({
     hipMesh.castShadow = true;
     hipMesh.receiveShadow = true;
     exteriorStatic.add(hipMesh);
-    // Horizontal ridge flashing cap & slim perimeter fascia gutter trim
-    box(exteriorStatic, [2.6, 0.10, 0.24], [rCx, roofEaveY + roofPeakH - 0.04, cz], M.whiteSteelMat);
+    // Crisp 3D galvanized corner hip-ridge flashings from all 4 eaves corners up to apex + horizontal cap & perimeter eaves trim!
+    for (const [cxOff, czOff] of [[-roofW * 0.5, -roofD * 0.5], [roofW * 0.5, -roofD * 0.5], [-roofW * 0.5, roofD * 0.5], [roofW * 0.5, roofD * 0.5]]) {
+      rodBetween(exteriorStatic, [rCx + cxOff, roofEaveY + 0.02, cz + czOff], [rCx, roofEaveY + roofPeakH, cz], 0.055, M.whiteSteelMat, 6);
+    }
+    box(exteriorStatic, [2.2, 0.12, 0.24], [rCx, roofEaveY + roofPeakH - 0.02, cz], M.whiteSteelMat);
     box(exteriorStatic, [roofW + 0.08, 0.10, 0.08], [rCx, roofEaveY, z0 - 0.66], M.whiteSteelMat, { castShadow: false });
     box(exteriorStatic, [roofW + 0.08, 0.10, 0.08], [rCx, roofEaveY, z1 + 0.66], M.whiteSteelMat, { castShadow: false });
     box(exteriorStatic, [0.08, 0.10, roofD + 0.08], [x0 - 0.66, roofEaveY, cz], M.whiteSteelMat, { castShadow: false });
@@ -636,7 +764,7 @@ export function buildRealSingleStoryPoliceMosque({
     box(exteriorStatic, [wFull - 0.36, 0.08, dFull - 0.36], [rCx, wallTopY - 0.08, cz], plainCeilMat, { castShadow: false });
   }
 
-  // 4) Projecting Gabled Corrugated-Tin Entrance Porch Canopy + Twin Light-Grey Marble Rose-Tiled Benches (exact step_94_shot_7!)
+  // 4) Projecting Gabled Corrugated-Tin Entrance Porch Canopy + Twin Grey Veined-Marble Sloped-Wing Rose-Tiled Benches + Roadside Drain Slabs!
   {
     const pX0 = x1 + 0.04;
     const pX1 = x1 + 2.25;
@@ -645,17 +773,14 @@ export function buildRealSingleStoryPoliceMosque({
     const pW = pX1 - pX0;
     const benchOffZ = 1.48;
 
-    // 4 slender galvanized steel pipe posts anchored on bench outer corners + red-oxide steel truss beams
     for (const pz of [cz - benchOffZ, cz + benchOffZ]) {
       cylinder(exteriorStatic, 0.036, 0.040, pEaveY - 0.12, [pX1 - 0.16, (pEaveY - 0.12) * 0.5 + 0.12, pz], M.whiteSteelMat, 8);
       box(exteriorStatic, [pW, 0.055, 0.055], [pCx, pEaveY, pz], M.rustBracketMat);
     }
-    // Red-oxide front gable A-frame truss
     box(exteriorStatic, [0.05, 0.055, benchOffZ * 2 + 0.12], [pX1 - 0.16, pEaveY, cz], M.rustBracketMat);
     cylinder(exteriorStatic, 0.025, 0.025, 0.56, [pX1 - 0.16, pEaveY + 0.28, cz], M.rustBracketMat, 6);
     rodBetween(exteriorStatic, [pX1 - 0.16, pEaveY, cz - benchOffZ - 0.32], [pX1 - 0.16, pEaveY + 0.56, cz], 0.028, M.rustBracketMat, 5);
     rodBetween(exteriorStatic, [pX1 - 0.16, pEaveY, cz + benchOffZ + 0.32], [pX1 - 0.16, pEaveY + 0.56, cz], 0.028, M.rustBracketMat, 5);
-    // Twin gabled corrugated-tin canopy roof slopes
     const slopeHalfZ = 2.15;
     const pitch = 0.28;
     const sN = box(exteriorStatic, [pW + 0.42, 0.06, slopeHalfZ], [pCx + 0.06, pEaveY + 0.28, cz - 0.96], M.galvRoofMat, { uvScale: 1.6 });
@@ -664,19 +789,28 @@ export function buildRealSingleStoryPoliceMosque({
     sS.rotation.x = pitch;
     box(exteriorStatic, [pW + 0.44, 0.08, 0.18], [pCx + 0.06, pEaveY + 0.58, cz], M.whiteSteelMat);
 
-    // Twin Built-in Light-Grey Marble Porch Side Benches w/ Sloped Front Cheeks & Single Red-Rose Tile Inset (step_94_shot_7!)
+    // Twin Polished Grey Veined-Marble Porch Benches with Iconic Raised Front Wing Cheeks & Single Red-Rose Tile Inset (step_94_shot_6 & 7!)
     for (const [bz, dir] of [[cz - benchOffZ, -1], [cz + benchOffZ, 1]]) {
-      // Bench seat body + outer low backrest cheek
-      box(exteriorStatic, [1.76, 0.46, 0.52], [x1 + 0.98, 0.30, bz], benchMarbleMat);
-      box(exteriorStatic, [1.80, 0.84, 0.16], [x1 + 0.98, 0.50, bz + dir * 0.24], benchMarbleMat);
-      // Outer side clad in blue-white checkerboard tile (step_94_shot_6!)
-      box(exteriorStatic, [1.74, 0.78, 0.04], [x1 + 0.98, 0.49, bz + dir * 0.34], M.mosqueBlueCheckMat, { uvScale: 1.6, castShadow: false });
+      box(exteriorStatic, [1.76, 0.46, 0.54], [x1 + 0.98, 0.30, bz], benchMarbleMat);
+      box(exteriorStatic, [1.80, 0.72, 0.16], [x1 + 0.98, 0.46, bz + dir * 0.24], benchMarbleMat);
+      // Iconic stepped-up front marble cheek pier framing the red-rose ceramic tile (exact step_94_shot_7 silhouette!)
+      box(exteriorStatic, [0.46, 0.92, 0.58], [x1 + 1.66, 0.54, bz + dir * 0.02], benchMarbleMat);
+      box(exteriorStatic, [0.48, 0.05, 0.60], [x1 + 1.66, 1.01, bz + dir * 0.02], M.darkPlinthMat, { castShadow: false });
+      // Outer side clad in fine blue-white mosaic tile (step_94_shot_6!)
+      box(exteriorStatic, [1.74, 0.72, 0.04], [x1 + 0.98, 0.46, bz + dir * 0.34], M.mosqueBlueCheckMat, { uvScale: 1.25, castShadow: false });
       // Crisp single white ceramic tile with red-rose vase centered on East front cheek!
-      const rosePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.36), roseSingleMat);
-      rosePlane.position.set(x1 + 1.90, 0.50, bz + dir * 0.06);
+      const rosePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.36), roseSingleMat);
+      rosePlane.position.set(x1 + 1.91, 0.56, bz + dir * 0.02);
       rosePlane.rotation.y = Math.PI * 0.5;
       exteriorStatic.add(rosePlane);
       seats.push({ x: x1 + 0.98, y: 0.56, z: bz - dir * 0.04, yaw: dir < 0 ? 0 : Math.PI, label: 'Mosque Front Bench' });
+    }
+
+    // Authentic Precast Covered Concrete Storm-Drain Slabs lining roadside edge of Mosque apron (exact step_94_shot_6!)
+    for (let dz = z0 - 0.6; dz <= z1 + 1.2; dz += 1.24) {
+      if (Math.abs(dz - cz) < 1.85) continue;
+      box(exteriorStatic, [0.76, 0.11, 1.16], [x1 + 2.28, 0.055, dz], M.weatheredConcreteMat, { castShadow: false });
+      box(exteriorStatic, [0.78, 0.025, 0.05], [x1 + 2.28, 0.115, dz + 0.60], M.drainDarkMat, { castShadow: false });
     }
 
     // Authentic Low Freestanding Royal-Blue Mosque Signboard (`পুলিশ লাইনস্ জামে মসজিদ · খুলনা জেলা`, step_94_shot_6!)
@@ -716,14 +850,17 @@ export function buildRealSingleStoryPoliceMosque({
     mosqInt.name = 'PoliceLinesInt_SimpleMosjid1F';
     const ceilY = wallTopY - 0.12;
 
-    // 2 Simple Slim Square Interior Concrete Support Columns
+    // 2 Simple Slim Square Interior Concrete Support Columns + Everyday White Electrical Switchboards & Fan Regulators
     for (const pz of [cz - 3.0, cz + 3.0]) {
       box(mosqInt, [0.32, wallTopY - gfY, 0.32], [254.2, (gfY + wallTopY) * 0.5, pz], plainWallMat);
       box(mosqInt, [0.36, 0.16, 0.36], [254.2, gfY + 0.08, pz], M.darkPlinthMat, { castShadow: false });
+      box(mosqInt, [0.04, 0.24, 0.18], [254.38, gfY + 1.42, pz], M.whiteSteelMat, { castShadow: false });
+      box(mosqInt, [0.05, 0.04, 0.04], [254.39, gfY + 1.47, pz - 0.04], M.darkMetalMat, { castShadow: false });
+      box(mosqInt, [0.05, 0.04, 0.04], [254.39, gfY + 1.47, pz + 0.04], M.darkMetalMat, { castShadow: false });
     }
 
-    // Simple Clean Ceramic Tile Lower Dado along West Qibla interior wall (`1.12m` tall)
-    box(mosqInt, [0.05, 1.12, dFull - 0.60], [x0 + 0.33, gfY + 0.56, cz], M.mosqueBlueCheckMat, { uvScale: 2.0, castShadow: false });
+    // Simple Clean Fine Mosaic Ceramic Tile Lower Dado along West Qibla interior wall (`1.12m` tall)
+    box(mosqInt, [0.05, 1.12, dFull - 0.60], [x0 + 0.33, gfY + 0.56, cz], M.mosqueBlueCheckMat, { uvScale: 1.35, castShadow: false });
 
     // Modest Recessed Qibla Mihrab Niche (genuine shallow 3D alcove framed in clean everyday white-and-blue tile trim — NO gold, NO chandelier!)
     box(mosqInt, [0.34, 2.54, 0.34], [x0 + 0.48, gfY + 1.27, cz - 0.96], plainWallMat);

@@ -405,9 +405,9 @@ function setupPostProcessing() {
               if (wd1 > 0.055 && wd1 < maxDZWide) occ += smoothstep(0.055, maxDZWide * 0.40, wd1) * (1.0 - smoothstep(maxDZWide * 0.60, maxDZWide, wd1)) * 0.48;
               if (wd2 > 0.055 && wd2 < maxDZWide) occ += smoothstep(0.055, maxDZWide * 0.40, wd2) * (1.0 - smoothstep(maxDZWide * 0.60, maxDZWide, wd2)) * 0.48;
             }
-            float aoAmt = clamp((occ / 6.2) * aoScale, 0.0, 0.44);
-            // Sky-bounce tinted crevice occlusion (cool natural atmospheric shadow fill — grounds counters, walls & curbs!)
-            vec3 aoTint = mix(vec3(0.75, 0.79, 0.86), vec3(0.76, 0.79, 0.88), uNight);
+            float aoAmt = clamp((occ / 5.6) * aoScale, 0.0, 0.52);
+            // Sky-bounce tinted crevice occlusion (rich architectural shadow depth — grounds counters, walls, stairs & curbs!)
+            vec3 aoTint = mix(vec3(0.68, 0.73, 0.82), vec3(0.72, 0.76, 0.86), uNight);
             col *= mix(vec3(1.0), aoTint, aoAmt);
           }
         }
@@ -3159,7 +3159,7 @@ function setUltraFastPerf(enabled) {
 
 function updateSunShadowTarget(focusPos, nowPerf = performance.now(), forceDynamic = false) {
   if (!sun || inStudio) return;
-  const radius = quality === 'extreme' ? 25 : (quality === 'ultra' ? 22 : (quality === 'high' ? 21 : (quality === 'medium' ? 20 : 18)));
+  const radius = quality === 'extreme' ? 48 : (quality === 'ultra' ? 38 : (quality === 'high' ? 28 : (quality === 'medium' ? 20 : 18)));
   const mapSize = sun.shadow.mapSize.x || 2048;
   const texel = (radius * 2) / mapSize;
 
@@ -3333,27 +3333,27 @@ function applyQuality(nextQuality) {
   getSharedArchPointLights(scene)?.setEnabled?.(!isLow);
   if (ambientLight) {
     ambientLight.visible = true;
-    ambientLight.intensity = isLow && !inStudio ? 0.58 : (isUltra ? 0.50 : 0.45);
+    ambientLight.intensity = isLow && !inStudio ? 0.58 : (isExtreme ? 0.36 : (isUltra ? 0.40 : 0.45));
   }
   if (hemisphereLight) {
     hemisphereLight.visible = true;
-    hemisphereLight.intensity = isLow && !inStudio ? 1.22 : (isUltra ? 1.12 : 1.04);
+    hemisphereLight.intensity = isLow && !inStudio ? 1.22 : (isExtreme ? 1.04 : (isUltra ? 1.08 : 1.04));
     hemisphereLight.color.setHex(0xbad9f7);
     hemisphereLight.groundColor.setHex(0x685b4a);
   }
   if (sun) {
     sun.visible = true;
-    sun.intensity = isExtreme ? 2.86 : (isUltra ? 2.75 : (isHigh ? 2.42 : 2.08));
+    sun.intensity = isExtreme ? 3.08 : (isUltra ? 2.90 : (isHigh ? 2.42 : 2.08));
     sun.castShadow = useShadows;
     if (useShadows) {
       const size = shadowSizes[quality] || 2048;
-      const radius = isExtreme ? 25 : (isUltra ? 22 : (isHigh ? 21 : (quality === 'medium' ? 20 : 18)));
+      const radius = isExtreme ? 48 : (isUltra ? 38 : (isHigh ? 28 : (quality === 'medium' ? 20 : 18)));
       sun.shadow.camera.left = -radius;
       sun.shadow.camera.right = radius;
       sun.shadow.camera.top = radius;
       sun.shadow.camera.bottom = -radius;
       sun.shadow.camera.near = 8;
-      sun.shadow.camera.far = isExtreme ? 166 : (isUltra ? 152 : 128);
+      sun.shadow.camera.far = isExtreme ? 196 : (isUltra ? 172 : 138);
       sun.shadow.camera.updateProjectionMatrix();
 
       if (sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size) {
@@ -5753,6 +5753,10 @@ async function initialize() {
     sun,
     gpuInfo: gpuRendererInfo,
     getQuality: () => quality,
+    syncSunShadow: (pos) => {
+      if (pos) updateSunShadowTarget(pos, performance.now() + 9999, true);
+      if (renderer?.shadowMap) renderer.shadowMap.needsUpdate = true;
+    },
     renderActiveScene,
     syncCastleSalamIndoorAtmosphere,
     skySystem,

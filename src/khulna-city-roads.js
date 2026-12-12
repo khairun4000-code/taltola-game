@@ -705,7 +705,7 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     if ((x - 982) ** 2 + (z - 598) ** 2 < 14 * 14) return true; // BSN Petrol Pump East
     if ((x - 360) ** 2 + (z - 732) ** 2 < 16 * 16) return true; // BSN Petrol Pump Expressway
     if ((x + 1140) ** 2 + (z - 774) ** 2 < 24 * 24) return true; // Zero Point Roundabout
-    if (x >= -1362 && x <= -1114 && z >= 402 && z <= 586) return true; // Compact Khulna University Campus & Gate Plazas
+    if (x >= -1570 && x <= -1112 && z >= 350 && z <= 710) return true; // Full Real-Scale Khulna University Campus & Gate Plazas
     if ((x + 1174) ** 2 + (z + 565) ** 2 < 28 * 28) return true; // Sonadanga Bus Terminal
     if (x > 968 && Math.abs(z - 758) < 16) return true; // Rupsha Bridge West Climb Apron
     if (x > 1065) return true;

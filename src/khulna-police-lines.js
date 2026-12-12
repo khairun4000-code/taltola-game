@@ -13,6 +13,7 @@ import {
   makeMosqueFloralFriezeTex,
   makePoliceNoEntrySignTex,
   makeMTOfficeCrimsonSignTex,
+  makeArchedMTSignTex,
   makeRealBangladeshiFieldTex,
   makeDustyCompoundRoadTex,
   buildRealSingleStoryPoliceMosque,
@@ -966,12 +967,22 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     pbrStrength: 2.0, normalScale: 0.56, rainWet: true, rainTag: 'pl_real_conc_rd', aniso: maxAniso,
   }, pbrCtx);
 
-  const dustyRoadTex = makeDustyCompoundRoadTex();
+  const dustyRoadTex = makeDustyCompoundRoadTex(currentIsLow ? 512 : 1024);
   const dustyRoadMat = deferCanvasPBR(
-    new THREE.MeshStandardMaterial({ map: dustyRoadTex, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.28 }),
+    new THREE.MeshStandardMaterial({ map: dustyRoadTex, roughness: 0.90, metalness: 0.02, envMapIntensity: 0.24 }),
     dustyRoadTex,
-    { strength: 2.0, roughBase: 0.88, normalScale: 0.56, size: 512 },
+    { strength: 2.2, roughBase: 0.90, normalScale: 0.66, size: 512 },
   );
+  if (currentIsLow) {
+    pendingPBRTasks.push(() => {
+      const hi = makeDustyCompoundRoadTex(1024);
+      hi.anisotropy = maxAniso;
+      const old = dustyRoadMat.map;
+      dustyRoadMat.map = hi;
+      dustyRoadMat.needsUpdate = true;
+      if (old && old !== hi) old.dispose();
+    });
+  }
 
   const realFieldTex = makeRealBangladeshiFieldTex(currentIsLow ? 1024 : 2048);
   const realFieldMat = deferCanvasPBR(
@@ -1028,9 +1039,15 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     color: 0xc6beb2, roughness: 0.84, envMapIntensity: 0.32, pbrStrength: 2.2, normalScale: 0.68, aniso: maxAniso,
   }, pbrCtx);
 
-  // Authentic Warm Terracotta-Peach / Salmon MT & Reserve Office Stucco (step_185_shot_1)
+  // Authentic Warm Terracotta-Peach / Salmon MT & Reserve Office Stucco + Weathered Lower Rose-Pink Return (step_185_shot_1!)
   const salmonBuildingMat = createPhotoPBRMaterial(texLoader, './assets/town_mosque/heritage_stucco_weathered.webp', {
-    color: 0xe3a281, roughness: 0.78, envMapIntensity: 0.36, pbrStrength: 2.0, normalScale: 0.60, weather: true, aniso: maxAniso,
+    color: 0xe3a281, roughness: 0.80, envMapIntensity: 0.34, pbrStrength: 2.1, normalScale: 0.64, weather: true, aniso: maxAniso,
+  }, pbrCtx);
+  const mtPinkLowerMat = createPhotoPBRMaterial(texLoader, './assets/town_mosque/heritage_stucco_weathered.webp', {
+    color: 0xd47488, roughness: 0.82, envMapIntensity: 0.30, pbrStrength: 2.1, normalScale: 0.64, weather: true, aniso: maxAniso,
+  }, pbrCtx);
+  const hospitalShadedRecessMat = createPhotoPBRMaterial(texLoader, './assets/royal_more/textures/weathered_whitewash.webp', {
+    color: 0xc2ccd4, roughness: 0.86, envMapIntensity: 0.24, pbrStrength: 1.9, normalScale: 0.54, weather: true, aniso: maxAniso,
   }, pbrCtx);
 
   const dustyPinkMat = createPhotoPBRMaterial(texLoader, './assets/castle_salam/textures/mauve_khulna_stucco.webp', {
@@ -1239,6 +1256,17 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     emissiveMap: mtCrimsonSignTex,
     emissiveIntensity: 0.16,
     roughness: 0.32,
+    side: THREE.DoubleSide,
+  }));
+  const mtArchedSignTex = makeArchedMTSignTex();
+  const mtArchedSignMat = registerMat(new THREE.MeshStandardMaterial({
+    map: mtArchedSignTex,
+    transparent: true,
+    alphaTest: 0.35,
+    emissive: 0xffffff,
+    emissiveMap: mtArchedSignTex,
+    emissiveIntensity: 0.14,
+    roughness: 0.34,
     side: THREE.DoubleSide,
   }));
 
@@ -2255,34 +2283,55 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     const fy = 0.34, f2Y = 4.05, totH = 7.95;
     const bw = x1 - x0, bd = z1 - z0;
 
-    // Dark plinth + clean mosaic terrazzo office floor + South & West concrete entry steps
+    // Dark plinth + clean mosaic terrazzo office floor + South steps w/ real center ramp (`step_185_shot_1`!) & West steps
     box(exteriorStatic, [bw + 0.5, fy, bd + 0.5], [cx, fy * 0.5, cz], darkPlinthMat);
     box(exteriorStatic, [bw - 0.16, 0.08, bd - 0.16], [cx, fy + 0.04, cz], terrazzoFloorMat, { uvScale: 2.6 });
-    box(exteriorStatic, [3.6, 0.18, 0.95], [cx, 0.09, z1 + 0.48], weatheredConcreteMat);
+    box(exteriorStatic, [3.8, 0.18, 0.98], [cx, 0.09, z1 + 0.49], weatheredConcreteMat);
+    const mtRamp = box(exteriorStatic, [0.95, 0.12, 1.15], [cx, 0.17, z1 + 0.52], weatheredConcreteMat);
+    mtRamp.rotation.x = 0.24;
     box(exteriorStatic, [0.95, 0.18, 2.8], [x0 - 0.48, 0.09, cz], weatheredConcreteMat);
 
-    // Authentic White-and-Red Horizontal-Striped Masonry Planters flanking South MT Entrance (step_185_shot_1!)
+    // Authentic 3-Stripe White-Red-White Masonry Planters flanking South MT Entrance (`step_185_shot_1`!)
     for (const px of [cx - 4.4, cx + 4.4]) {
-      box(exteriorStatic, [3.8, 0.22, 0.68], [px, 0.11, z1 + 0.38], creamPlasterMat);
-      box(exteriorStatic, [3.84, 0.14, 0.70], [px, 0.29, z1 + 0.38], daisRedMat);
-      box(exteriorStatic, [3.86, 0.14, 0.72], [px, 0.43, z1 + 0.38], creamPlasterMat);
-      box(exteriorStatic, [3.55, 0.10, 0.54], [px, 0.53, z1 + 0.38], drainWeedMat, { castShadow: false });
+      box(exteriorStatic, [3.8, 0.14, 0.68], [px, 0.07, z1 + 0.38], creamPlasterMat);
+      box(exteriorStatic, [3.82, 0.12, 0.70], [px, 0.20, z1 + 0.38], daisRedMat);
+      box(exteriorStatic, [3.84, 0.12, 0.72], [px, 0.32, z1 + 0.38], creamPlasterMat);
+      box(exteriorStatic, [3.86, 0.10, 0.74], [px, 0.43, z1 + 0.38], daisRedMat);
+      box(exteriorStatic, [3.88, 0.08, 0.76], [px, 0.52, z1 + 0.38], creamPlasterMat);
+      box(exteriorStatic, [3.55, 0.08, 0.54], [px, 0.57, z1 + 0.38], drainWeedMat, { castShadow: false });
     }
     // Side planters on West Avenue face
     for (const pz of [cz - 3.3, cz + 3.3]) {
-      box(exteriorStatic, [0.64, 0.22, 2.4], [x0 - 0.34, 0.11, pz], creamPlasterMat);
-      box(exteriorStatic, [0.66, 0.14, 2.44], [x0 - 0.34, 0.29, pz], daisRedMat);
-      box(exteriorStatic, [0.68, 0.14, 2.46], [x0 - 0.34, 0.43, pz], creamPlasterMat);
-      box(exteriorStatic, [0.52, 0.10, 2.20], [x0 - 0.34, 0.53, pz], drainWeedMat, { castShadow: false });
+      box(exteriorStatic, [0.64, 0.14, 2.4], [x0 - 0.34, 0.07, pz], creamPlasterMat);
+      box(exteriorStatic, [0.66, 0.12, 2.42], [x0 - 0.34, 0.20, pz], daisRedMat);
+      box(exteriorStatic, [0.68, 0.12, 2.44], [x0 - 0.34, 0.32, pz], creamPlasterMat);
+      box(exteriorStatic, [0.70, 0.10, 2.46], [x0 - 0.34, 0.43, pz], daisRedMat);
+      box(exteriorStatic, [0.72, 0.08, 2.48], [x0 - 0.34, 0.52, pz], creamPlasterMat);
+      box(exteriorStatic, [0.52, 0.08, 2.20], [x0 - 0.34, 0.57, pz], drainWeedMat, { castShadow: false });
     }
 
-    // Hollow 2-Story Salmon Perimeter Walls (South central arched entrance `cx±1.4` + West Reserve doorway `cz±1.1`)
+    // Hollow 2-Story Salmon Perimeter Walls (South central CURVED ARCHED portal `cx±1.4` + West Reserve doorway `cz±1.1`)
     addSolidBox(exteriorStatic, x0, x1, z0, z0 + 0.30, 0, totH, salmonBuildingMat, { uvScale: 3.0 });
     addSolidBox(exteriorStatic, x1 - 0.30, x1, z0, z1, 0, totH, salmonBuildingMat, { uvScale: 3.0 });
-    // South Ground Wall with wide central doorway (`cx - 1.40 .. cx + 1.40`)
+    // South Ground Wall with wide central ARCHED doorway (`cx - 1.40 .. cx + 1.40`)
     addSolidBox(exteriorStatic, x0, cx - 1.40, z1 - 0.30, z1, 0, f2Y, salmonBuildingMat, { uvScale: 3.0 });
     addSolidBox(exteriorStatic, cx + 1.40, x1, z1 - 0.30, z1, 0, f2Y, salmonBuildingMat, { uvScale: 3.0 });
-    box(exteriorStatic, [2.90, 1.35, 0.32], [cx, 3.38, z1 - 0.15], salmonBuildingMat);
+    // True curved semicircular arch span + GF flanking entrance pilasters cleanly stopping at 2F cornice (ZERO 2F window overlap!)
+    buildArchSpan(exteriorStatic, 'X', cx - 1.42, cx + 1.42, 2.42, f2Y + 0.02, z1 - 0.14, 0.34, salmonBuildingMat, { trimMat: creamPlasterMat });
+    for (const pilX of [cx - 2.02, cx + 2.02]) {
+      box(exteriorStatic, [0.56, f2Y, 0.24], [pilX, f2Y * 0.5, z1 + 0.08], salmonBuildingMat, { uvScale: 2.6 });
+    }
+    // Full-height architectural vertical piers positioned cleanly BETWEEN the 2F balcony bays (exact step_185_shot_1 rhythm!)
+    for (const pilX of [cx - 4.4, cx, cx + 4.4]) {
+      box(exteriorStatic, [0.64, totH - f2Y + 0.72, 0.26], [pilX, f2Y + (totH - f2Y + 0.72) * 0.5, z1 + 0.10], salmonBuildingMat, { uvScale: 2.6 });
+    }
+    // Curved crimson lunette `এম টি অফিস` plaque tucked cleanly inside the upper semicircular arch (exact step_185_shot_1!)
+    const archedSign = new THREE.Mesh(new THREE.PlaneGeometry(2.64, 1.32), mtArchedSignMat);
+    archedSign.position.set(cx, 2.98, z1 + 0.04);
+    dynamicG.add(archedSign);
+    // Iconic weathered rose-pink lower SW corner return paint (`step_185_shot_1` left side!)
+    box(exteriorStatic, [4.6, 3.40, 0.06], [x0 + 2.30, fy + 1.70, z1 + 0.02], mtPinkLowerMat, { uvScale: 2.6, castShadow: false });
+    box(exteriorStatic, [0.06, 3.40, 3.6], [x0 - 0.02, fy + 1.70, z1 - 1.80], mtPinkLowerMat, { uvScale: 2.6, castShadow: false });
     // West Ground Wall with openable Reserve doorway (`cz - 1.15 .. cz + 1.15`)
     addSolidBox(exteriorStatic, x0, x0 + 0.30, z0, cz - 1.15, 0, f2Y, salmonBuildingMat, { uvScale: 3.0 });
     addSolidBox(exteriorStatic, x0, x0 + 0.30, cz + 1.15, z1, 0, f2Y, salmonBuildingMat, { uvScale: 3.0 });
@@ -2291,8 +2340,8 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     addSolidBox(exteriorStatic, x0, x1, z1 - 0.30, z1, f2Y, totH, salmonBuildingMat, { uvScale: 3.0 });
     addSolidBox(exteriorStatic, x0, x0 + 0.30, z0, z1, f2Y, totH, salmonBuildingMat, { uvScale: 3.0 });
 
-    // Openable South Steel-Grille Portal Door (swings cleanly inward so doorway is crisp & unobstructed!) & West Wooden Reserve Door
-    addHingedDoor({ x: cx - 1.35, y: fy + 0.04, z: z1 - 0.15, width: 2.68, height: 2.58, axis: 'X', swingSign: 1, mat: darkMetalMat, label: 'MT & Reserve Office Main Gate', startOpen: true });
+    // Openable South Steel-Grille Portal Door (swings cleanly inward) & West Wooden Reserve Door
+    addHingedDoor({ x: cx - 1.35, y: fy + 0.04, z: z1 - 0.15, width: 2.68, height: 2.38, axis: 'X', swingSign: 1, mat: darkMetalMat, label: 'MT & Reserve Office Main Gate', startOpen: true });
     addHingedDoor({ x: x0 + 0.15, y: fy + 0.04, z: cz - 1.10, width: 2.18, height: 2.52, axis: 'Z', swingSign: 1, mat: walnutWoodMat, label: 'Reserve Office West Door', startOpen: true });
 
     // 2F Structural Slab (clean stairwell cutout at SE corner `x = 304.8..309.0, z = -491.8..-489.4`) + Roof Terrace & Parapet
@@ -2320,23 +2369,35 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     resSoffit.rotation.z = Math.atan2(f2Y - fy, 3.6);
     exteriorStatic.add(resSoffit);
 
-    // Authentic Cream Rusticated Corner Quoins (`step_185_shot_1`)
+    // Authentic Rusticated Corner Quoins (`step_185_shot_1` — pink on SW lower corner, warm cream/salmon above!)
     for (const qx of [x0, x1]) for (const qz of [z0, z1]) {
-      for (let qy = 0.55; qy < totH; qy += 0.56) box(exteriorStatic, [0.48, 0.22, 0.48], [qx, qy, qz], creamPlasterMat);
+      for (let qy = 0.55; qy < totH; qy += 0.56) {
+        const isSwLow = qx === x0 && qz === z1 && qy < 3.65;
+        box(exteriorStatic, [0.48, 0.22, 0.48], [qx, qy, qz], isSwLow ? mtPinkLowerMat : creamPlasterMat);
+      }
     }
-    // South Facade (facing Open Field): GF Grilled Windows + 2F Chamfered Balconies w/ Black Diamond-and-Bar Ironwork!
+    // South Facade (facing Open Field): GF Grilled Windows + 2F Deep Shaded Chamfered Verandah Loggias w/ Black Diamond Ironwork!
     for (let wx = x0 + 3.4; wx <= x1 - 3.4; wx += 4.4) {
       if (Math.abs(wx - cx) > 2.4) {
         addDetailedWindow(exteriorStatic, 'X', wx, 1.92, z1 + 0.04, 1.90, 1.44, { withChajja: true, faceSign: 1 });
       }
-      addDetailedWindow(exteriorStatic, 'X', wx, 5.75, z1 + 0.04, 1.90, 1.48, { withChajja: true, faceSign: 1 });
-      box(exteriorStatic, [2.36, 0.08, 0.48], [wx, f2Y + 0.20, z1 + 0.24], creamPlasterMat);
-      box(exteriorStatic, [2.32, 0.045, 0.045], [wx, f2Y + 1.06, z1 + 0.44], darkMetalMat);
+      // Authentic deep shaded 2F verandah recess bay behind black cross-diamond railing (`step_185_shot_1` — zero Z-fighting!)
+      box(exteriorStatic, [2.24, 2.42, 0.08], [wx, f2Y + 1.48, z1 + 0.01], darkPlinthMat, { castShadow: false });
+      box(exteriorStatic, [2.46, 0.16, 0.44], [wx, f2Y + 2.74, z1 + 0.16], salmonBuildingMat);
+      box(exteriorStatic, [0.22, 2.66, 0.36], [wx - 1.24, f2Y + 1.46, z1 + 0.14], salmonBuildingMat);
+      box(exteriorStatic, [0.22, 2.66, 0.36], [wx + 1.24, f2Y + 1.46, z1 + 0.14], salmonBuildingMat);
+      addDetailedWindow(exteriorStatic, 'X', wx, 5.75, z1 + 0.10, 1.68, 1.38, { withChajja: false, faceSign: 1 });
+      box(exteriorStatic, [2.42, 0.09, 0.52], [wx, f2Y + 0.20, z1 + 0.26], creamPlasterMat);
+      box(exteriorStatic, [2.36, 0.048, 0.048], [wx, f2Y + 1.08, z1 + 0.46], darkMetalMat);
       for (let bx = wx - 1.04; bx <= wx + 1.04; bx += 0.26) {
-        box(exteriorStatic, [0.024, 0.84, 0.024], [bx, f2Y + 0.64, z1 + 0.44], darkMetalMat, { castShadow: false });
+        box(exteriorStatic, [0.024, 0.86, 0.024], [bx, f2Y + 0.64, z1 + 0.46], darkMetalMat, { castShadow: false });
       }
-      rodBetween(exteriorStatic, [wx - 0.72, f2Y + 0.28, z1 + 0.44], [wx, f2Y + 1.00, z1 + 0.44], 0.020, darkMetalMat, 5);
-      rodBetween(exteriorStatic, [wx, f2Y + 1.00, z1 + 0.44], [wx + 0.72, f2Y + 0.28, z1 + 0.44], 0.020, darkMetalMat, 5);
+      rodBetween(exteriorStatic, [wx - 0.72, f2Y + 0.28, z1 + 0.46], [wx, f2Y + 1.02, z1 + 0.46], 0.020, darkMetalMat, 5);
+      rodBetween(exteriorStatic, [wx, f2Y + 1.02, z1 + 0.46], [wx + 0.72, f2Y + 0.28, z1 + 0.46], 0.020, darkMetalMat, 5);
+    }
+    // Exterior grey PVC rainwater downpipes on MT Office corners (`step_185_shot_1`)
+    for (const dx of [x0 + 0.55, x1 - 0.55]) {
+      cylinder(exteriorStatic, 0.052, 0.052, totH + 0.2, [dx, totH * 0.5, z1 + 0.14], pvcPipeMat, 8);
     }
     // West Facade (facing Main Gate Avenue): Matching Windows, 2F Balcony Railings & Split AC
     for (const wz of [z0 + 2.8, cz, z1 - 2.8]) {
@@ -2351,11 +2412,7 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     addSplitAC(exteriorStatic, x0 - 0.20, 4.95, z0 + 1.05, -Math.PI * 0.5);
     addRoofTankAndMumty(exteriorStatic, x0, x1, z0, z1, totH, salmonBuildingMat);
 
-    // Iconic Crimson-Red MT Office Signboard centered on South Facade facing the Field (exact step_185_shot_1!)
-    box(exteriorStatic, [8.68, 1.18, 0.08], [cx, 3.68, z1 + 0.16], darkMetalMat);
-    const mtSign = new THREE.Mesh(new THREE.BoxGeometry(8.56, 1.08, 0.09), mtCrimsonSignMat);
-    mtSign.position.set(cx, 3.68, z1 + 0.22);
-    dynamicG.add(mtSign);
+    // Keep South facade 100% authentic to step_185_shot_1 (curved crimson `এম টি অফিস` lunette inside arch — NO oversized billboard covering 2F balconies!)
     // Matching Reserve Office crimson plaque on West Avenue facade cleanly below 2F balcony ledge
     addSign(dynamicG, {
       title: 'রিজার্ভ ও এম টি অফিস · জেলা পুলিশ লাইনস্', subtitle: 'RESERVE & MOTOR VEHICLE BRANCH · KHULNA',
@@ -2409,16 +2466,22 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
     box(exteriorStatic, [0.64, 0.52, 0.66], [x1 + 3.96, 0.26, cz + 3.26], darkPlinthMat);
     box(exteriorStatic, [2.5, 0.18, 4.0], [x1 + 1.15, 0.09, cz], slateTileMat);
 
-    // Wide 34m Walkable Ground-Floor Hospital Wing (z = -479..-445, open glass doors at x=x1, cz±1.65!)
-    // North End Wing: Sky-Blue 1F-3F End Accent + Off-White Core (step_104_shot_4)
-    addSolidBox(exteriorStatic, x0, x1, z0, -479.0, 0, totH, creamPlasterMat, { uvScale: 3.2 });
-    // South End Wing: Iconic Exposed Red-Brown Facing-Brick 1F Corner Bay + Off-White & Sky-Blue Upper Floors!
-    addSolidBox(exteriorStatic, x0, x1, -445.0, z1, 0, gfH, redFacingBrickMat, { uvScale: 2.6 });
-    addSolidBox(exteriorStatic, x0, x1, -445.0, z1, gfH, totH, creamPlasterMat, { uvScale: 3.2 });
+    // Wide 34m Walkable Ground-Floor Hospital Wing (`x = x0..x1`) + GENUINE DEEP-RECESSED 2F & 3F OPEN VERANDAH CORRIDORS (`x = x0..x1 - 1.42`, exact Apr 2026 step_104_shot_4!)
+    const xRecess = x1 - 1.42;
+    // North & South End Structural Wings (full-depth solid wings framing the recessed open verandahs!)
+    addSolidBox(exteriorStatic, x0, x1, z0, z0 + 3.2, 0, totH, hospitalSkyBlueMat, { uvScale: 3.0 });
+    addSolidBox(exteriorStatic, x0, x1, z0 + 3.2, -479.0, 0, gfH, creamPlasterMat, { uvScale: 3.2 });
+    addSolidBox(exteriorStatic, x0, xRecess, z0 + 3.2, -479.0, gfH, totH, hospitalShadedRecessMat, { uvScale: 3.2 });
+    // South End Wing: Iconic Exposed Red-Brown Facing-Brick 1F Corner Bay (`step_104_shot_4`!) + Sky-Blue Upper End Wing!
+    addSolidBox(exteriorStatic, x0, x1, -445.0, z1, 0, gfH, redFacingBrickMat, { uvScale: 2.4 });
+    addSolidBox(exteriorStatic, x0, x1, z1 - 3.2, z1, gfH, totH, hospitalSkyBlueMat, { uvScale: 3.0 });
+    addSolidBox(exteriorStatic, x0, xRecess, -445.0, z1 - 3.2, gfH, totH, hospitalShadedRecessMat, { uvScale: 3.2 });
+    // Central Walkable GF Core (`z = -479..-445`)
     addSolidBox(exteriorStatic, x0, x0 + 0.36, -479.0, -445.0, 0, gfH, creamPlasterMat, { uvScale: 3.2 });
     addSolidBox(exteriorStatic, x1 - 0.36, x1, -479.0, cz - 1.65, 0, gfH, creamPlasterMat, { uvScale: 3.2 });
     addSolidBox(exteriorStatic, x1 - 0.36, x1, cz + 1.65, -445.0, 0, gfH, creamPlasterMat, { uvScale: 3.2 });
-    box(exteriorStatic, [x1 - x0, totH - gfH, 34.4], [cx, gfH + (totH - gfH) * 0.5, cz], creamPlasterMat, { uvScale: 3.2 });
+    // Upper 2F & 3F Recessed Back Wall (`x = x0..xRecess`) creating authentic 1.42m deep shaded gallery verandahs!
+    box(exteriorStatic, [xRecess - x0, totH - gfH, 34.4], [(x0 + xRecess) * 0.5, gfH + (totH - gfH) * 0.5, cz], hospitalShadedRecessMat, { uvScale: 3.2 });
     box(exteriorStatic, [x1 - x0 - 0.6, 0.08, 33.8], [cx, gfH - 0.08, cz], ceilingWhiteMat);
     addDoubleHingedDoorZ({
       x: x1 - 0.18, y: fy + 0.04, zCenter: cz, totalWidth: 3.22, height: 2.68,
@@ -2427,50 +2490,63 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
 
     // TWO ICONIC FULL-HEIGHT VERTICAL EXPOSED RED-BROWN FACING-BRICK PIERS FLANKING CENTRAL BAY (step_104_shot_4 Apr 2026!)
     for (const pierZ of [cz - 4.45, cz + 4.45]) {
-      box(exteriorStatic, [0.58, totH + 0.92, 1.38], [x1 + 0.22, (totH + 0.92) * 0.5, pierZ], redFacingBrickMat, { uvScale: 2.2 });
-      box(exteriorStatic, [0.68, 0.16, 1.48], [x1 + 0.22, totH + 0.98, pierZ], creamPlasterMat);
+      box(exteriorStatic, [1.88, totH + 0.92, 1.42], [x1 - 0.36, (totH + 0.92) * 0.5, pierZ], redFacingBrickMat, { uvScale: 2.0 });
+      box(exteriorStatic, [1.96, 0.16, 1.50], [x1 - 0.36, totH + 0.98, pierZ], creamPlasterMat);
     }
-    // Sky-Blue Top Parapet Band + End Wing Vertical Sky-Blue Framing Accents + Patent-Stone Roof Terrace!
+    // Sky-Blue Top Parapet Band + Patent-Stone Roof Terrace!
     box(exteriorStatic, [x1 - x0 + 0.30, 0.22, z1 - z0 + 0.30], [cx, totH + 0.11, cz], roofPatentMat, { uvScale: 3.0 });
-    box(exteriorStatic, [0.32, 0.96, z1 - z0 + 0.36], [x1 + 0.04, totH + 0.68, cz], hospitalSkyBlueMat);
-    box(exteriorStatic, [0.32, 0.96, z1 - z0 + 0.36], [x0 - 0.04, totH + 0.68, cz], hospitalSkyBlueMat);
-    box(exteriorStatic, [x1 - x0 + 0.36, 0.96, 0.32], [cx, totH + 0.68, z0 - 0.04], hospitalSkyBlueMat);
-    box(exteriorStatic, [x1 - x0 + 0.36, 0.96, 0.32], [cx, totH + 0.68, z1 + 0.04], hospitalSkyBlueMat);
-    // Sky-Blue End Wing Vertical Trim Bands (North & South edges of East facade)
-    box(exteriorStatic, [0.18, totH, 2.6], [x1 + 0.06, totH * 0.5, z0 + 1.3], hospitalSkyBlueMat);
-    box(exteriorStatic, [0.18, totH - gfH, 2.6], [x1 + 0.06, gfH + (totH - gfH) * 0.5, z1 - 1.3], hospitalSkyBlueMat);
+    box(exteriorStatic, [0.34, 0.96, z1 - z0 + 0.36], [x1 + 0.04, totH + 0.68, cz], hospitalSkyBlueMat);
+    box(exteriorStatic, [0.34, 0.96, z1 - z0 + 0.36], [x0 - 0.04, totH + 0.68, cz], hospitalSkyBlueMat);
+    box(exteriorStatic, [x1 - x0 + 0.36, 0.96, 0.34], [cx, totH + 0.68, z0 - 0.04], hospitalSkyBlueMat);
+    box(exteriorStatic, [x1 - x0 + 0.36, 0.96, 0.34], [cx, totH + 0.68, z1 + 0.04], hospitalSkyBlueMat);
+    // Deep Sky-Blue Vertical Structural Bay Columns dividing each wing into 2 wide recessed gallery bays (`step_104_shot_4`!)
+    const hospColZs = [z0 + 11.8, z1 - 11.8];
+    for (const colZ of hospColZs) {
+      box(exteriorStatic, [1.56, totH - gfH + 0.2, 0.72], [x1 - 0.64, gfH + (totH - gfH) * 0.5, colZ], hospitalSkyBlueMat);
+    }
 
-    // 3 Floors: Crisp Sky-Blue Floor Slab Edges + Recessed Open 2F/3F Verandahs w/ White Horizontal Pipe Railings + Grilled Windows!
+    // 3 Floors: Projecting Verandah Slabs, Sky-Blue Beams, Low Concrete Parapets + White Horizontal Pipe Railings + Recessed Shaded Windows!
     for (let fl = 0; fl < 3; fl++) {
       const flY = fl === 0 ? fy : (fl * 3.75);
-      const bandY = fl === 0 ? (gfH + 0.12) : (fl * 3.75 + 3.65);
-      box(exteriorStatic, [0.22, 0.26, z1 - z0 + 0.24], [x1 + 0.08, bandY, cz], hospitalSkyBlueMat);
+      const bandY = fl === 0 ? (gfH + 0.12) : (fl * 3.75 + 3.68);
+      // Full-depth concrete floor slab deck extending to x1 so every open verandah has a real floor & shadowed ceiling!
+      if (fl >= 1) {
+        box(exteriorStatic, [1.85, 0.22, z1 - z0 - 5.8], [x1 - 0.55, flY + 0.05, cz], creamPlasterMat, { castShadow: false });
+      }
+      box(exteriorStatic, [0.28, 0.42, z1 - z0 + 0.24], [x1 + 0.04, bandY, cz], hospitalSkyBlueMat);
       box(exteriorStatic, [0.18, 0.26, z1 - z0 + 0.24], [x0 - 0.06, bandY, cz], hospitalSkyBlueMat);
       box(exteriorStatic, [x1 - x0 + 0.24, 0.26, 0.18], [cx, bandY, z0 - 0.06], hospitalSkyBlueMat);
       box(exteriorStatic, [x1 - x0 + 0.24, 0.26, 0.18], [cx, bandY, z1 + 0.06], hospitalSkyBlueMat);
 
-      // Authentic Open Upper-Floor Verandah Ledges & 3-Bar White Horizontal Steel Pipe Railings on 2F & 3F!
+      // Authentic Recessed Upper-Floor Verandah Low Concrete Dwarf Walls + White Steel Pipe Railings (`step_104_shot_4`!)
       if (fl >= 1) {
-        for (const [vz0, vz1] of [[z0 + 3.2, cz - 5.4], [cz + 5.4, z1 - 3.2]]) {
+        for (const [vz0, vz1] of [[z0 + 3.2, cz - 5.15], [cz - 3.75, cz + 3.75], [cz + 5.15, z1 - 3.2]]) {
           const vLen = vz1 - vz0;
           const vCz = (vz0 + vz1) * 0.5;
-          box(exteriorStatic, [0.76, 0.14, vLen], [x1 + 0.36, flY + 0.08, vCz], creamPlasterMat);
-          for (const ry of [0.36, 0.66, 0.96]) {
-            box(exteriorStatic, [0.036, 0.036, vLen], [x1 + 0.70, flY + ry, vCz], whiteSteelMat, { castShadow: false });
+          box(exteriorStatic, [0.14, 0.54, vLen], [x1 + 0.02, flY + 0.36, vCz], creamPlasterMat, { castShadow: false });
+          for (const ry of [0.74, 0.98]) {
+            box(exteriorStatic, [0.036, 0.036, vLen], [x1 + 0.04, flY + ry, vCz], whiteSteelMat, { castShadow: false });
           }
-          for (let pz = vz0 + 0.4; pz <= vz1 - 0.2; pz += 3.0) {
-            cylinder(exteriorStatic, 0.022, 0.024, 0.96, [x1 + 0.70, flY + 0.52, pz], whiteSteelMat, 6);
+          for (let pz = vz0 + 0.5; pz <= vz1 - 0.3; pz += 2.6) {
+            cylinder(exteriorStatic, 0.020, 0.022, 0.46, [x1 + 0.04, flY + 0.80, pz], whiteSteelMat, 6);
           }
-          // Recessed sky-blue vertical verandah framing piers echoing Apr 2026 Hospital photo (step_104_shot_4!)
-          box(exteriorStatic, [0.68, 3.65, 0.46], [x1 + 0.36, flY + 1.84, vCz], hospitalSkyBlueMat);
         }
       }
-      for (let wz = z0 + 3.8; wz <= z1 - 3.8; wz += 4.6) {
-        if (Math.abs(wz - (cz - 4.45)) < 1.35 || Math.abs(wz - (cz + 4.45)) < 1.35) continue;
+      const hospWinZs = [z0 + 5.6, z0 + 9.2, z0 + 14.8, z0 + 18.6, cz, z1 - 18.6, z1 - 14.8, z1 - 9.2, z1 - 5.6];
+      for (const wz of hospWinZs) {
         if (fl === 0 && Math.abs(wz - cz) < 3.4) continue;
-        addDetailedWindow(exteriorStatic, 'Z', x1 + 0.04, fl * 3.75 + 2.08, wz, 2.22, 1.52, { withChajja: fl === 0, faceSign: 1 });
+        // 1F windows sit on outer face `x1 + 0.04`; 2F & 3F windows sit DEEPLY RECESSED inside the shaded verandah at `xRecess + 0.04`!
+        const winX = fl === 0 ? (x1 + 0.04) : (xRecess + 0.04);
+        addDetailedWindow(exteriorStatic, 'Z', winX, fl * 3.75 + 2.08, wz, 2.22, 1.52, { withChajja: fl === 0, faceSign: 1 });
       }
-      if (fl >= 1) addSplitAC(exteriorStatic, x1 + 0.22, fl * 3.75 + 1.25, z0 + 1.45, Math.PI * 0.5);
+      if (fl >= 1) {
+        addSplitAC(exteriorStatic, xRecess + 0.22, fl * 3.75 + 1.40, z0 + 6.8, Math.PI * 0.5);
+        addSplitAC(exteriorStatic, xRecess + 0.22, fl * 3.75 + 1.40, z1 - 6.8, Math.PI * 0.5);
+      }
+    }
+    // Exterior grey PVC rainwater downpipes on Hospital façade (`step_104_shot_8`)
+    for (const pz of [z0 + 3.0, z1 - 3.0]) {
+      cylinder(exteriorStatic, 0.055, 0.055, totH + 0.4, [x1 + 0.14, totH * 0.5, pz], pvcPipeMat, 8);
     }
     addRoofTankAndMumty(exteriorStatic, x0, x1, z0, z1, totH, creamPlasterMat);
     // Clean authentic Sky-Blue Portico Fascia Signboard (`step_104_shot_4.png` — NO floating 2F red cross!)
@@ -2832,18 +2908,29 @@ export function buildKhulnaPoliceLines(parent, m, renderer = null, botanicalFoli
       leafSpots.push([x, z, h * 0.40, 14, [0x587f34, 0x9b893c, 0x6f9642]]);
     }
 
-    // Authentic Row of 6 Compact Mosque Courtyard Ornamental Kamini Garden Shrubs along Police Lines Mosque Base (1:1 step_92.png!)
+    // Authentic Row of Compact Mosque Courtyard Kamini Shrubs + Leafy Plants inside MT Striped Planters (step_92 & step_185_shot_1!)
     const mosqueShrubSpots = [
       [262.6, -508.8, 1.55, 0.4], [262.6, -506.4, 1.65, 1.9],
       [262.6, -500.4, 1.60, 3.2], [262.6, -498.4, 1.48, 4.6],
       [258.4, -496.0, 1.52, 1.1], [250.2, -496.0, 1.60, 2.8],
-      // Plus neat Kamini shrubs flanking MT & Reserve Office front & Hospital north corner
+      // Neat Kamini shrubs flanking MT & Reserve Office front & Hospital north/south corners
       [281.5, -488.0, 1.50, 0.7], [304.5, -488.0, 1.55, 2.5],
       [261.8, -486.0, 1.65, 3.9], [261.8, -438.0, 1.60, 5.1],
     ];
     for (const [x, z, h, r] of mosqueShrubSpots) {
       add3D(PL_MOSQUE_SHRUB_URL, x, 0.0, z, h, r, { scaleXZ: 1.0, maxDist: 105 });
     }
+    // Lush ornamental green plants growing straight out of the MT & Reserve Office red-and-white striped planters (step_185_shot_1!)
+    for (const [px, pz, r] of [
+      [287.6, -488.62, 0.3], [288.6, -488.62, 1.8], [289.6, -488.62, 3.4],
+      [296.4, -488.62, 0.9], [297.4, -488.62, 2.4], [298.4, -488.62, 4.1],
+      [273.86, -498.3, 1.2], [273.86, -491.7, 3.8],
+    ]) {
+      add3D(PL_MOSQUE_SHRUB_URL, px, 0.54, pz, 0.68, r, { scaleXZ: 0.92, maxDist: 85 });
+    }
+    // Pair of classic red-terracotta potted plants flanking the MT arched entrance ramp (`step_185_shot_1`!)
+    add3D(KHULNA_POT_PLANT_URL, 291.2, 0.14, -488.6, 0.92, 0.7, { maxDist: 85 });
+    add3D(KHULNA_POT_PLANT_URL, 294.8, 0.14, -488.6, 0.92, 2.3, { maxDist: 85 });
 
     // Police Line Road West & East Tree Corridor (rich mix of Mehogoni, Koroi RainTree, Kanthal & Coconut Palms!)
     const roadTreeUrls = [PL_MEHGANI_URL, PL_KOROI_RAINTREE_URL, PL_KANTHAL_URL];

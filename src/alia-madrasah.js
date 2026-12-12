@@ -16,6 +16,7 @@ import {
   findNearestModelMosqueSeat,
 } from './khulna-model-mosque.js';
 import { buildAliaCampusBlockoutAndRoads } from './alia-campus-blockout.js';
+import { createClothFlagMesh, addFlagpoleHalyardHardware, updateClothFlag } from './cloth-flag.js';
 
 /**
  * KHULNA ALIA KAMIL MADRASAH & KHULNA DISTRICT MODEL MOSQUE CAMPUS
@@ -1726,13 +1727,22 @@ export function buildAliaMadrasahDistrict(parent, m, waterHub = null, botanicalF
   box(staticG, [2.6, 0.26, 2.6], [flX, 0.13, flZ], bank.marbleWhite);
   box(staticG, [1.8, 0.24, 1.8], [flX, 0.38, flZ], bank.terracotta);
   cylinder(staticG, 0.06, 0.085, 9.6, [flX, 5.2, flZ], bank.chromeMat, 10);
+  addFlagpoleHalyardHardware(staticG, flX, flZ, 0.50, 9.95, 9.35, 1.36, 0.062, 0.35);
   const flagPivot = new THREE.Group();
   flagPivot.position.set(flX, 9.35, flZ);
-  box(flagPivot, [2.25, 1.35, 0.04], [1.12, 0, 0], bank.emeraldMat);
-  const flagSun = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.40, 0.055, 18), bank.flowerRed);
-  flagSun.rotation.x = Math.PI * 0.5;
-  flagSun.position.set(0.98, 0, 0);
-  flagPivot.add(flagSun);
+  const aliaClothFlag = createClothFlagMesh({
+    width: 2.28,
+    height: 1.36,
+    segX: 30,
+    segY: 18,
+    kind: 'bangladesh',
+    phase: 1.1,
+    baseRotY: 0.35,
+    windStrength: 0.88,
+    castShadow: true,
+    hoistOffset: 0.070,
+  });
+  flagPivot.add(aliaClothFlag.mesh);
   dynamicG.add(flagPivot);
 
   // Real 3D Upgraded Krishnachura (Royal Poinciana / Delonix regia) Trees (cleanly off the main road & gate corner!)
@@ -1980,7 +1990,7 @@ export function buildAliaMadrasahDistrict(parent, m, waterHub = null, botanicalF
         ? dt
         : (lastUpdateTime > 0 ? Math.min(0.05, Math.max(0.001, time - lastUpdateTime)) : 0.016);
       lastUpdateTime = time;
-      flagPivot.rotation.y = Math.sin(time * 2.2) * 0.18 + Math.cos(time * 1.1) * 0.08;
+      updateClothFlag(aliaClothFlag, time);
       if (Math.abs(gateRatio - gateTarget) > 0.002) {
         gateRatio += (gateTarget - gateRatio) * Math.min(1, stepDt * 4.5);
         mainGate.leftLeaf.rotation.y = gateRatio * (Math.PI * 0.46);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
+import { createClothFlagMesh, addFlagpoleHalyardHardware, updateClothFlag } from './cloth-flag.js';
 
 /**
  * KHULNA CIRCUIT HOUSE (খুলনা সার্কিট হাউস) — PHOTOREALISTIC AAA 3D MODEL
@@ -969,13 +970,22 @@ export function buildKhulnaCircuitHouseStandalone3D() {
   addBox(root, [4.6, 0.42, 3.8], [fx, 0.21, fz], mats.redBrick, { uvScale: 1.45 });
   addBox(root, [4.8, 0.08, 4.0], [fx, 0.45, fz], mats.whitePlaster);
   addCyl(root, 0.055, 0.095, 9.8, [fx, 5.35, fz], mats.chromeMat, 14);
+  addFlagpoleHalyardHardware(root, fx, fz, 0.50, 10.2, 9.55, 1.36, 0.06, 0.35);
   const flagPivot = new THREE.Group();
   flagPivot.position.set(fx, 9.55, fz);
-  addBox(flagPivot, [2.2, 1.32, 0.04], [1.12, 0, 0], mats.flagGreen);
-  const flagSun = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.055, 18), mats.flagRed);
-  flagSun.rotation.x = Math.PI * 0.5;
-  flagSun.position.set(0.98, 0, 0);
-  flagPivot.add(flagSun);
+  const clothFlag = createClothFlagMesh({
+    width: 2.28,
+    height: 1.36,
+    segX: 30,
+    segY: 18,
+    kind: 'bangladesh',
+    phase: 0.4,
+    baseRotY: 0.35,
+    windStrength: 0.88,
+    castShadow: true,
+    hoistOffset: 0.068,
+  });
+  flagPivot.add(clothFlag.mesh);
   root.add(flagPivot);
 
   // Ornamental Campus Lamp Posts along the Left-Turning Entrance Driveway
@@ -1009,7 +1019,7 @@ export function buildKhulnaCircuitHouseStandalone3D() {
       roofGroup.visible = !enabled;
     },
     update(time) {
-      flagPivot.rotation.y = Math.sin(time * 2.1) * 0.18 + Math.cos(time * 1.1) * 0.08;
+      updateClothFlag(clothFlag, time);
     },
   };
 }

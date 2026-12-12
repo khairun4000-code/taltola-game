@@ -1661,6 +1661,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     royalMore.setQualityMode?.(q, softwareFast);
     satrastaMore.setQualityMode?.(q, softwareFast);
     commerceDistrict.setQualityMode?.(q, softwareFast);
+    khulnaUniversity.setQualityMode?.(q, softwareFast);
   }
 
   function setEnvironmentMap(envTex = null) {
@@ -1673,6 +1674,7 @@ export function buildKhulnaLandmarks(parent, m, renderer = null, botanicalFoliag
     royalMore.setEnvironmentMap?.(envTex);
     satrastaMore.setEnvironmentMap?.(envTex);
     commerceDistrict.setEnvironmentMap?.(envTex);
+    khulnaUniversity.setEnvironmentMap?.(envTex);
   }
 
   return {

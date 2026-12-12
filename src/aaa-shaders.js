@@ -1553,11 +1553,11 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
             float limb = smoothstep(1.0, 0.86, sqrt(moonR2));
             col += moonAlbedo * phaseLit * limb * (1.38 + uQualityUltra * 0.25) * nightW * (1.0 - stormCover * 0.90);
           }
-          float lunarHalo = exp(-abs(sunCosPos - 0.9945) * 420.0) * 0.085 * nightW * (1.0 - stormCover * 0.85);
-          col += vec3(0.58, 0.70, 0.92) * lunarHalo;
+          float lunarHalo = exp(-abs(sunCosPos - 0.9945) * 340.0) * 0.145 * nightW * (1.0 - stormCover * 0.85);
+          col += vec3(0.62, 0.75, 0.98) * lunarHalo;
         }
 
-        // 3. Clean Deep Night Sky + Rare Pinpoint Twinkling Stars (sparse, authentic Khulna city night sky!)
+        // 3. Clean Deep Bengal Night Sky + Crisp Pinpoint Twinkling Stars (refined poetic starlight!)
         float nightClearSky = 1.0 - stormCover * 0.92;
         float starVis = uStarAlpha * nightClearSky;
         if (starVis > 0.01 && d.y > 0.04) {
@@ -1565,9 +1565,9 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
           float moonMask = 1.0 - smoothstep(0.990, 0.9990, sunCosPos) * 0.95;
 
           for (int sLayer = 0; sLayer < 2; sLayer++) {
-            float gridScale = sLayer == 0 ? 145.0 : 225.0;
-            // Rare, sparse city-sky star threshold (~20-35 scattered stars in view instead of thousands!)
-            float thresh = sLayer == 0 ? 0.99942 : 0.99970;
+            float gridScale = sLayer == 0 ? 140.0 : 215.0;
+            // Tasteful poetic Bengal night starlight (~55-80 crisp stars in view, zero noise clutter!)
+            float thresh = sLayer == 0 ? 0.9978 : 0.9986;
             vec2 sp = d.xz / (d.y + 0.36) * gridScale + float(sLayer) * 37.3;
             vec2 starCell = floor(sp);
             vec2 starLocal = fract(sp) - 0.5;
@@ -1575,12 +1575,12 @@ export function createAtmosphericSkyAndPMREM(scene, renderer) {
             if (starRnd > thresh) {
               vec2 off = hash22(starCell + 19.7) - 0.5;
               float dist = length(starLocal - off * 0.56);
-              float pin = smoothstep(0.075, 0.012, dist);
-              float tw = 0.68 + 0.32 * sin(uTime * (1.65 + starRnd * 2.25) + starRnd * 62.83);
-              float mag = (sLayer == 0 ? 0.72 : 0.46) * (0.50 + 0.70 * hash21(starCell + 7.1));
+              float pin = smoothstep(0.095, 0.014, dist);
+              float tw = 0.72 + 0.28 * sin(uTime * (1.65 + starRnd * 2.25) + starRnd * 62.83);
+              float mag = (sLayer == 0 ? 1.18 : 0.78) * (0.55 + 0.70 * hash21(starCell + 7.1));
               float temp = hash21(starCell + 29.3);
-              vec3 starCol = mix(vec3(0.76, 0.86, 1.00), vec3(1.00, 0.92, 0.80), temp);
-              col += starCol * pin * tw * mag * starVis * moonMask * smoothstep(0.04, 0.26, d.y);
+              vec3 starCol = mix(vec3(0.78, 0.88, 1.00), vec3(1.00, 0.93, 0.82), temp);
+              col += starCol * pin * tw * mag * starVis * moonMask * smoothstep(0.04, 0.24, d.y);
             }
           }
         }

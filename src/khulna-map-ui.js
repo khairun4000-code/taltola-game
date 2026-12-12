@@ -558,9 +558,13 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
       { col: '#4ade80', w: 2.8, pts: [[-188, -286], [-180.3, -388.5], [-174.8, -441.8], [-165, -515], [-161.6, -549.8], [-145.1, -631]] },
       // Seamless Upper Jessore Rd Link: Commerce College (Babu Khan Rd) -> Khulna Circuit House Maidan (বড় মাঠ) & Circuit House Rd!
       { col: '#4ade80', w: 3.1, pts: [[-229.3, -518.7], [-165, -515], [-110, -518], [-38, -516], [40, -522], [109, -521]] },
-      // Compact Khulna University Internal Campus Boulevard & Quad Loops
-      { col: '#f87171', w: 2.2, pts: [[-1115, 495], [-1185, 495], [-1315, 495]] },
-      { col: '#fca5a5', w: 1.4, pts: [[-1108, 424], [-1185, 424], [-1328, 424], [-1328, 566], [-1185, 566], [-1185, 424]] },
+      // Full Real-Scale Khulna University Internal Campus Roads (Main Ave, Hall Road, Academic Loop, Central Field!)
+      { col: '#f87171', w: 2.3, pts: [[-1116, 495], [-1288, 495], [-1386, 495]] },
+      { col: '#fca5a5', w: 1.4, pts: [[-1122, 562], [-1206, 562], [-1206, 495]] },
+      { col: '#fca5a5', w: 1.5, pts: [[-1300, 390], [-1300, 678], [-1536, 678], [-1536, 390], [-1300, 390]] },
+      { col: '#fca5a5', w: 1.4, pts: [[-1246, 390], [-1536, 390]] },
+      { col: '#fca5a5', w: 1.4, pts: [[-1300, 466], [-1505, 466]] },
+      { col: '#fca5a5', w: 1.4, pts: [[-1374, 466], [-1374, 678]] },
     ];
     for (const er of extraRoads) {
       bCtx.strokeStyle = er.col;
@@ -576,13 +580,23 @@ export function createKhulnaMapUI({ onWarpToLandmark, onOpenChange, onSyncSettin
 
     // Visual campus & market compound footprints so New Market & Khulna University read clearly inside the Map!
     {
-      const [kuX0, kuZ0] = worldToBasePx(-1356, 406);
-      const [kuX1, kuZ1] = worldToBasePx(-1120, 582);
-      bCtx.fillStyle = 'rgba(185, 28, 28, 0.22)';
-      bCtx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
+      const [kuX0, kuZ0] = worldToBasePx(-1555, 355);
+      const [kuX1, kuZ1] = worldToBasePx(-1115, 700);
+      bCtx.fillStyle = 'rgba(22, 163, 74, 0.22)';
+      bCtx.strokeStyle = 'rgba(74, 222, 128, 0.85)';
       bCtx.lineWidth = 1.6;
       bCtx.fillRect(kuX0, kuZ0, kuX1 - kuX0, kuZ1 - kuZ0);
       bCtx.strokeRect(kuX0, kuZ0, kuX1 - kuX0, kuZ1 - kuZ0);
+
+      // KU Lake canal + Central Playground visual accents on map!
+      const [lkX0, lkZ0] = worldToBasePx(-1265, 368);
+      const [lkX1, lkZ1] = worldToBasePx(-1251, 672);
+      bCtx.fillStyle = 'rgba(56, 189, 248, 0.42)';
+      bCtx.fillRect(lkX0, lkZ0, lkX1 - lkX0, lkZ1 - lkZ0);
+      const [cfX0, cfZ0] = worldToBasePx(-1498, 398);
+      const [cfX1, cfZ1] = worldToBasePx(-1392, 460);
+      bCtx.fillStyle = 'rgba(34, 197, 94, 0.40)';
+      bCtx.fillRect(cfX0, cfZ0, cfX1 - cfX0, cfZ1 - cfZ0);
 
       const [nmX0, nmZ0] = worldToBasePx(-942, -1140);
       const [nmX1, nmZ1] = worldToBasePx(-828, -1024);

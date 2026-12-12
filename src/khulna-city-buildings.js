@@ -1515,7 +1515,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     if ((x - 360.0) ** 2 + (z - 732.0) ** 2 < (34 + pad) ** 2) return true;
     // 9c. Zero Point, Full Khulna University Campus (Varsity), Gollamari Twin Arch Bridge & Sonadanga Bus Terminal
     if ((x + 1140.0) ** 2 + (z - 774.0) ** 2 < (58 + pad) ** 2) return true;
-    if (x > -1370 - pad && x < -1108 + pad && z > 396 - pad && z < 592 + pad) return true;
+    if (x > -1572 - pad && x < -1108 + pad && z > 348 - pad && z < 710 + pad) return true;
     if ((x + 1077.5) ** 2 + (z - 290.0) ** 2 < (48 + pad) ** 2) return true;
     if ((x + 1065.0) ** 2 + (z - 225.0) ** 2 < (52 + pad) ** 2) return true;
     if ((x + 1174.0) ** 2 + (z + 565.0) ** 2 < (76 + pad) ** 2) return true;

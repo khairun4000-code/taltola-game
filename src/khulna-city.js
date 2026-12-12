@@ -962,9 +962,9 @@ export function buildKhulnaCity(parent, renderer, skySystem = null, shaderUnifor
     }
     let district = 'KHULNA CITY';
     if (x > 1045 && z > 720 && z < 820) district = 'KHAN JAHAN ALI (RUPSHA) BRIDGE';
-    else if (x < -1040 && z > 660) district = 'ZERO POINT · KHULNA BYPASS';
+    else if (x < -1108 && z >= 350 && z <= 710) district = 'KHULNA UNIVERSITY · VARSITY CAMPUS';
+    else if (x < -1040 && z > 710) district = 'ZERO POINT · KHULNA BYPASS';
     else if (z > 680 && x >= -1040 && x <= 1045) district = 'RUPSHA BRICK-MEDIAN EXPRESSWAY';
-    else if (x < -1020 && z >= 390 && z <= 610) district = 'KHULNA UNIVERSITY · VARSITY GATE';
     else if (x < -940 && z >= 90 && z < 340) district = 'GOLLAMARI MORE · SHER-E-BANGLA RD';
     else if (x < -1000 && z < -420 && z >= -700) district = 'SONADANGA BUS TERMINAL · M.A. BARI RD';
     else if (x > 920) district = 'RUPSHA GHAT & STRAND RD';

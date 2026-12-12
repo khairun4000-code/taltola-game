@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gab-one-v43-police-lines-real-trees';
+const CACHE_NAME = 'gab-one-v45-ku-v23-4k-extreme';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

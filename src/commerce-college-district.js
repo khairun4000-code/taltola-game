@@ -5,6 +5,7 @@ import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { decorateCorridorPole } from './khulna-street-props.js';
 import { createTripoFoliageBatcher } from './tripo-median-foliage.js';
+import { createClothFlagMesh, addFlagpoleHalyardHardware, updateClothFlag } from './cloth-flag.js';
 import {
   seeded,
   addRotBox,
@@ -9741,33 +9742,22 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         pG.add(finial);
         const flagW = pWorld(flX, flZ);
         addCircle(flagW.x, flagW.z, 0.25, 8.0);
-        const flagRoot = new THREE.Group();
-        flagRoot.position.set(flagW.x, 7.45, flagW.z);
-        flagRoot.rotation.y = pYaw + 0.45;
-        liveG.add(flagRoot);
-        const fCan = document.createElement('canvas');
-        fCan.width = 512; fCan.height = 307;
-        const fCtx = fCan.getContext('2d');
-        fCtx.fillStyle = '#006a4e'; fCtx.fillRect(0, 0, 512, 307);
-        fCtx.fillStyle = '#f42a41';
-        fCtx.beginPath(); fCtx.arc(512 * 0.45, 307 * 0.5, 512 * 0.20, 0, Math.PI * 2); fCtx.fill();
-        const bdFlagTex = new THREE.CanvasTexture(fCan);
-        bdFlagTex.colorSpace = THREE.SRGBColorSpace;
-        const bdFlagMat = new THREE.MeshStandardMaterial({ map: bdFlagTex, roughness: 0.72, side: THREE.DoubleSide });
-        const nSeg = 7, segW = 1.44 / nSeg;
-        for (let fs = 0; fs < nSeg; fs++) {
-          const strip = new THREE.Group();
-          strip.position.set(fs * segW, 0, 0);
-          const geoS = new THREE.PlaneGeometry(segW + 0.004, 0.86);
-          const u0 = fs / nSeg, u1 = (fs + 1) / nSeg;
-          const uvA = geoS.attributes.uv;
-          uvA.setXY(0, u0, 1); uvA.setXY(1, u1, 1); uvA.setXY(2, u0, 0); uvA.setXY(3, u1, 0);
-          const cloth = new THREE.Mesh(geoS, bdFlagMat);
-          cloth.position.x = segW * 0.5;
-          strip.add(cloth);
-          flagRoot.add(strip);
-          flagStrips.push({ strip, idx: fs });
-        }
+        addFlagpoleHalyardHardware(staticG, flagW.x, flagW.z, 0.40, 7.95, 7.45, 0.90, 0.038, pYaw + 0.45);
+        const pioneerFlag = createClothFlagMesh({
+          width: 1.50,
+          height: 0.90,
+          segX: 26,
+          segY: 16,
+          kind: 'bangladesh',
+          phase: 0.6,
+          baseRotY: pYaw + 0.45,
+          windStrength: 0.90,
+          castShadow: false,
+          hoistOffset: 0.046,
+        });
+        pioneerFlag.mesh.position.set(flagW.x, 7.45, flagW.z);
+        liveG.add(pioneerFlag.mesh);
+        flagStrips.push({ clothFlag: pioneerFlag });
       }
 
       // Walkable Marble Staircase (`lx = +1.5`, `lz = -10.4` -> `-16.0`, climbing GF `0.36m` -> 2F `3.72m`!)
@@ -11667,11 +11657,22 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
       box(staticG, [1.8, 0.22, 1.8], [fx, 0.13, fz], bank.marbleWhite);
       box(staticG, [1.2, 0.20, 1.2], [fx, 0.34, fz], minarBrickRedMat);
       cylinder(staticG, 0.052, 0.082, 9.4, [fx, 4.9, fz], bank.stainlessChrome, 10);
-      box(dynamicG, [2.1, 1.26, 0.04], [fx + 1.08, 8.95, fz], bank.emeraldWall);
-      const redSun = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.055, 16), bank.acpRed);
-      redSun.rotation.x = Math.PI * 0.5;
-      redSun.position.set(fx + 0.95, 8.95, fz);
-      dynamicG.add(redSun);
+      addFlagpoleHalyardHardware(staticG, fx, fz, 0.46, 9.55, 8.95, 1.32, 0.058, 0.38);
+      const minarClothFlag = createClothFlagMesh({
+        width: 2.20,
+        height: 1.32,
+        segX: 30,
+        segY: 18,
+        kind: 'bangladesh',
+        phase: 2.0,
+        baseRotY: 0.38,
+        windStrength: 0.88,
+        castShadow: true,
+        hoistOffset: 0.065,
+      });
+      minarClothFlag.mesh.position.set(fx, 8.95, fz);
+      dynamicG.add(minarClothFlag.mesh);
+      flagStrips.push({ clothFlag: minarClothFlag });
       addCircle(fx, fz, 0.26, 9.8);
     }
 
@@ -13384,32 +13385,22 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
         cylinder(hdStatic, 0.036, 0.056, 8.6, [fpX, 4.92, fpZ], bank.stainlessChrome, 10);
         const fTop = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), bank.brass);
         fTop.position.set(fpX, 9.26, fpZ); hdStatic.add(fTop);
-        // High-res Bangladesh National Flag (`সবুজের বুকে লাল সূর্য`) in 7 breezy animated cloth segments!
-        const fCv = document.createElement('canvas'); fCv.width = 256; fCv.height = 154;
-        const fCtx = fCv.getContext('2d');
-        fCtx.fillStyle = '#006a4e'; fCtx.fillRect(0, 0, 256, 154);
-        fCtx.fillStyle = '#f42a41'; fCtx.beginPath(); fCtx.arc(115, 77, 46, 0, Math.PI * 2); fCtx.fill();
-        const bdCampusFlagTex = new THREE.CanvasTexture(fCv);
-        bdCampusFlagTex.colorSpace = THREE.SRGBColorSpace;
-        const bdCampusFlagMat = new THREE.MeshStandardMaterial({ map: bdCampusFlagTex, roughness: 0.78, metalness: 0.02, side: THREE.DoubleSide });
-        const cFlagRoot = new THREE.Group();
-        cFlagRoot.position.set(fpX + 0.04, 8.62, fpZ);
-        cFlagRoot.rotation.y = 0.28;
-        highDetailG.add(cFlagRoot);
-        const nSegF = 7, segWF = 1.68 / nSegF;
-        for (let fs = 0; fs < nSegF; fs++) {
-          const strip = new THREE.Group();
-          strip.position.set(fs * segWF, 0, 0);
-          const geoS = new THREE.PlaneGeometry(segWF + 0.005, 1.00);
-          const u0 = fs / nSegF, u1 = (fs + 1) / nSegF;
-          const uvA = geoS.attributes.uv;
-          uvA.setXY(0, u0, 1); uvA.setXY(1, u1, 1); uvA.setXY(2, u0, 0); uvA.setXY(3, u1, 0);
-          const cloth = new THREE.Mesh(geoS, bdCampusFlagMat);
-          cloth.position.x = segWF * 0.5;
-          strip.add(cloth);
-          cFlagRoot.add(strip);
-          flagStrips.push({ strip, idx: fs });
-        }
+        addFlagpoleHalyardHardware(hdStatic, fpX, fpZ, 0.62, 9.20, 8.62, 1.05, 0.042, 0.28);
+        const cClothFlag = createClothFlagMesh({
+          width: 1.75,
+          height: 1.05,
+          segX: 26,
+          segY: 16,
+          kind: 'bangladesh',
+          phase: 1.3,
+          baseRotY: 0.28,
+          windStrength: 0.90,
+          castShadow: false,
+          hoistOffset: 0.050,
+        });
+        cClothFlag.mesh.position.set(fpX, 8.62, fpZ);
+        highDetailG.add(cClothFlag.mesh);
+        flagStrips.push({ clothFlag: cClothFlag });
       }
 
       // (3) Realistic Utility Micro-Detail: Stainless Pipe-Clamp Rings along PVC Downspouts + Wall Electrical Sub-Panels & Conduits + AC L-Brackets!
@@ -18565,12 +18556,16 @@ export function buildCommerceCollegeDistrict(parent, m, _renderer = null) {
       if (liveG.visible) {
         stepDynamicPropsAndFoliage(dt, playerPos);
         const nowT = typeof time === 'number' && time > 0 ? time : performance.now() * 0.001;
-        // Animate waving Bangladesh National Flag cloth strips in tropical breeze
+        // Animate physically-based waving Bangladesh National Flags in tropical breeze
         for (let fi = 0; fi < flagStrips.length; fi++) {
           const fs = flagStrips[fi];
-          const wAmp = 0.02 + fs.idx * 0.028;
-          fs.strip.rotation.y = Math.sin(nowT * 4.2 - fs.idx * 0.65) * wAmp;
-          fs.strip.position.z = Math.sin(nowT * 4.2 - fs.idx * 0.65) * (fs.idx * 0.014);
+          if (fs.clothFlag) {
+            updateClothFlag(fs.clothFlag, nowT);
+          } else if (fs.strip) {
+            const wAmp = 0.02 + fs.idx * 0.028;
+            fs.strip.rotation.y = Math.sin(nowT * 4.2 - fs.idx * 0.65) * wAmp;
+            fs.strip.position.z = Math.sin(nowT * 4.2 - fs.idx * 0.65) * (fs.idx * 0.014);
+          }
         }
         // Animate drifting golden-red Krishnachura blossoms over Pioneer Gate & SMC Shed
         for (let pi = 0; pi < driftingPetals.length; pi++) {
