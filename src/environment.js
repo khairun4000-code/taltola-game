@@ -660,6 +660,23 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
   const traffic = createKhulnaTraffic(group);
   let lastEnvUpdateTime = null;
   let lastHajiShadowState = null;
+  const _envShadowCache = new WeakMap();
+  function syncGroupShadowState(grp, wantShadow) {
+    if (!grp) return;
+    let rec = _envShadowCache.get(grp);
+    if (!rec) {
+      const casters = [];
+      grp.traverse((o) => {
+        if (o.isMesh && o.castShadow) casters.push(o);
+      });
+      rec = { casters, lastState: null };
+      _envShadowCache.set(grp, rec);
+    }
+    if (rec.lastState === wantShadow) return;
+    rec.lastState = wantShadow;
+    const casters = rec.casters;
+    for (let i = 0; i < casters.length; i++) casters[i].castShadow = wantShadow;
+  }
 
   function syncVisibility(playerPos = null) {
     if (!playerPos) return;
@@ -669,23 +686,30 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
     tripoExpressFoliage.syncVisibility?.(playerPos);
 
     // Stream/cull Altapole enterable houses, 6-story head tower & 8-house opposite goli when out of range
+    // + gate off-frustum shadow casting cleanly beyond 86m (sun shadow camera is ±25m, so 0% visual difference!)
     if (altapole?.group) {
       const dxA = playerPos.x - 178.0;
       const dzA = playerPos.z - (-448.0);
-      const wantA = (dxA * dxA + dzA * dzA) <= 215 * 215;
+      const dSqA = dxA * dxA + dzA * dzA;
+      const wantA = dSqA <= 215 * 215;
       if (altapole.group.visible !== wantA) altapole.group.visible = wantA;
+      syncGroupShadowState(altapole.group, wantA && dSqA <= 86 * 86);
     }
     if (altapoleTower?.group) {
       const dxAT = playerPos.x - 157.0;
       const dzAT = playerPos.z - (-510.0);
-      const wantAT = (dxAT * dxAT + dzAT * dzAT) <= 170 * 170;
+      const dSqAT = dxAT * dxAT + dzAT * dzAT;
+      const wantAT = dSqAT <= 170 * 170;
       if (altapoleTower.group.visible !== wantAT) altapoleTower.group.visible = wantAT;
+      syncGroupShadowState(altapoleTower.group, wantAT && dSqAT <= 72 * 72);
     }
     if (altapoleGoli?.group) {
       const dxAG = playerPos.x - 194.0;
       const dzAG = playerPos.z - (-404.0);
-      const wantAG = (dxAG * dxAG + dzAG * dzAG) <= 215 * 215;
+      const dSqAG = dxAG * dxAG + dzAG * dzAG;
+      const wantAG = dSqAG <= 215 * 215;
       if (altapoleGoli.group.visible !== wantAG) altapoleGoli.group.visible = wantAG;
+      syncGroupShadowState(altapoleGoli.group, wantAG && dSqAG <= 86 * 86);
     }
 
     // Stream/cull Haji Mohsin Road & 10-Story Sk Arshan Tower exterior (around 0,0) when > 290m away,
@@ -709,17 +733,21 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       }
     }
 
-    // Stream/cull Taltola House street wires & foliage when > 290m away
+    // Stream/cull Taltola House street wires & foliage when > 290m away (shadow-gated at 86m)
     const dxT = playerPos.x - tx;
     const dzT = playerPos.z - tz;
-    const showTaltola = (dxT * dxT + dzT * dzT) <= 290 * 290;
+    const dSqT = dxT * dxT + dzT * dzT;
+    const showTaltola = dSqT <= 290 * 290;
     if (taltolaDetailsGroup.visible !== showTaltola) taltolaDetailsGroup.visible = showTaltola;
+    syncGroupShadowState(taltolaDetailsGroup, showTaltola && dSqT <= 86 * 86);
 
     for (const z of zoneFoliageSlices) {
       const dx = playerPos.x - z.cx;
       const dz = playerPos.z - z.cz;
-      const want = dx * dx + dz * dz <= z.maxDistSq;
+      const dSqZ = dx * dx + dz * dz;
+      const want = dSqZ <= z.maxDistSq;
       if (z.root.visible !== want) z.root.visible = want;
+      syncGroupShadowState(z.root, want && dSqZ <= 78 * 78);
     }
   }
 

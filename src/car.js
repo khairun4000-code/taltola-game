@@ -12114,14 +12114,21 @@ export function createDrivableCar(scene, manager, config) {
   }
 
   const probeVec = new THREE.Vector3();
+  function isOnRupshaBridgeDeckXZ(wx, wz) {
+    return wx >= 1046.0 && wx <= 1787.0 && Math.abs(wz - 758.0) <= 15.2;
+  }
   function sampleWheelGroundY(wx, wz, refFootY, envRef, groundHeightFn) {
     let bestY = null;
     if (envRef?.tower?.state?.gateOpen && wz >= 19.3 && wz <= 22.6 && wx < -2.6 && wx >= -9.2) {
       const rampT = THREE.MathUtils.clamp((-2.6 - wx) / 1.75, 0, 1);
       bestY = rampT * 0.50;
     }
-    probeVec.set(wx, refFootY + 1.68, wz);
-    const maxStepAccept = config.isBus ? 0.58 : (config.isTata2515 ? 0.52 : 0.42);
+    const onRupshaDeck = isOnRupshaBridgeDeckXZ(wx, wz);
+    // On Rupsha Bridge climb/descent ramps & high river span, ALWAYS probe at deck level and NEVER reject steep arch slope!
+    probeVec.set(wx, onRupshaDeck ? Math.max(refFootY + 1.68, 22.0) : (refFootY + 1.68), wz);
+    const maxStepAccept = onRupshaDeck
+      ? 24.0
+      : (config.isBus ? 0.58 : (config.isTata2515 ? 0.52 : 0.42));
     if (typeof groundHeightFn === 'function') {
       const gy = groundHeightFn(probeVec, true, 0);
       if (typeof gy === 'number' && Number.isFinite(gy) && gy <= refFootY + maxStepAccept) {
@@ -12354,9 +12361,19 @@ export function createDrivableCar(scene, manager, config) {
     const targetGroundY = roadBaseY + groundOffset;
 
     // 1) Real Vertical Gravity, Slope Tracking & Landing Physics
+    const onRupshaDeckNow = isOnRupshaBridgeDeckXZ(state.pos.x, state.pos.z);
     const prevGroundY = Number.isFinite(state.lastGroundY) ? state.lastGroundY : targetGroundY;
     const stepDelta = targetGroundY - prevGroundY;
-    if (state.pos.y > targetGroundY + 0.035 || state.velY > 0.08) {
+    if (onRupshaDeckNow) {
+      // Lock vehicles smoothly & solidly onto Rupsha Bridge climb/arch/descent asphalt at ANY speed (zero falling through deck!)
+      const bridgeFollow = Math.min(1, dt * 38.0);
+      state.pos.y = THREE.MathUtils.lerp(state.pos.y, targetGroundY, bridgeFollow);
+      if (state.pos.y < targetGroundY - 0.015 || Math.abs(state.pos.y - targetGroundY) < 0.004) {
+        state.pos.y = targetGroundY;
+      }
+      state.velY = 0;
+      state.grounded = true;
+    } else if (state.pos.y > targetGroundY + 0.035 || state.velY > 0.08) {
       state.grounded = false;
       state.velY -= 19.6 * dt;
       state.pos.y += state.velY * dt;

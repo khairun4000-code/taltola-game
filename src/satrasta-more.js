@@ -283,14 +283,14 @@ export function buildSatrastaMoreDistrict(parent, m, _botanicalFoliage = null) {
           scaleXZ: 1.10 + rnd() * 0.14,
           swayAmp: 0.016,
           castShadow: false,
-          maxDist: 155,
+          maxDist: 86,
         });
         if ((shrubSerial++ % 3) === 1) {
           tripoFoliage.add(TRIPO_IXORA_URL, px + (rnd() - 0.5) * 0.12, 0.24, pz + (rnd() - 0.5) * 0.12, 0.68 + rnd() * 0.16, rnd() * Math.PI * 2, {
             scaleXZ: 0.94 + rnd() * 0.10,
             swayAmp: 0.020,
             castShadow: false,
-            maxDist: 130,
+            maxDist: 76,
           });
         }
       }
@@ -304,7 +304,7 @@ export function buildSatrastaMoreDistrict(parent, m, _botanicalFoliage = null) {
             scaleXZ: 0.85,
             swayAmp: 0.015,
             castShadow: false,
-            maxDist: 90,
+            maxDist: 56,
           });
         }
       }
@@ -319,7 +319,7 @@ export function buildSatrastaMoreDistrict(parent, m, _botanicalFoliage = null) {
           scaleXZ: 0.90,
           swayAmp: 0.018,
           castShadow: false,
-          maxDist: 155,
+          maxDist: 86,
         });
         nextRing += 16.5;
       }
@@ -3294,13 +3294,22 @@ export function buildSatrastaMoreDistrict(parent, m, _botanicalFoliage = null) {
     const dz = playerPos.z - CZ;
     const want = dx * dx + dz * dz <= maxDistSq;
     if (root.visible !== want) root.visible = want;
-    if (want) tripoFoliage.syncVisibility(playerPos);
+    if (want) {
+      tripoFoliage.syncVisibility(playerPos);
+      for (let i = 0; i < interiorGroups.length; i++) {
+        const ig = interiorGroups[i];
+        const idx = playerPos.x - ig.cx;
+        const idz = playerPos.z - ig.cz;
+        const showInt = (idx * idx + idz * idz) <= Math.min(ig.maxDistSq, 52 * 52);
+        if (ig.group.visible !== showInt) ig.group.visible = showInt;
+      }
+    }
   }
 
   function setQualityMode(q = 'high', softwareFast = false) {
     currentQuality = q;
     currentSoftwareFast = Boolean(softwareFast);
-    const d = q === 'low' ? 320 : (q === 'medium' ? 380 : 460);
+    const d = q === 'low' ? 280 : (q === 'medium' ? 320 : 360);
     maxDistSq = d * d;
     const lowFast = q === 'low' || currentSoftwareFast;
 

@@ -1076,9 +1076,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
   function syncGlobalKitInstances(playerX, playerZ, qualityMode = activeQualityMode, force = false) {
     if (!globalKitPools) return;
     const isLow = qualityMode === 'low' || activeSoftwareFast;
-    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 225 : (qualityMode === 'high' ? 300 : 420));
+    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 225 : (qualityMode === 'high' ? 270 : 300));
     const maxDistSq = maxDist * maxDist;
-    const shadowDist = isLow ? 0 : (qualityMode === 'medium' ? 42 : (qualityMode === 'high' ? 48 : 54));
+    const shadowDist = isLow ? 0 : (qualityMode === 'medium' ? 38 : (qualityMode === 'high' ? 42 : 46));
     const shadowDistSq = shadowDist * shadowDist;
     const bxBucket = Math.floor(playerX / 20);
     const bzBucket = Math.floor(playerZ / 20);
@@ -1506,8 +1506,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     if ((x + 716.8) ** 2 + (z + 291.8) ** 2 < (112 + pad) ** 2) return true;
     // 9. Satrasta More (315m West of Royal More along KDA Avenue)
     if ((x + 1030.0) ** 2 + (z + 292.0) ** 2 < (118 + pad) ** 2) return true;
-    // 9b. Shib Bari More, Khulna New Market 1:1 District (+ Baitun Noor Mosque & Eden Plaza), Khulna City Hospital & BSN Petrol Pumps
+    // 9b. Shib Bari More, Hotel City Inn Ltd. (B-1 Majid Sarani), Khulna New Market 1:1 District, Khulna City Hospital & BSN Petrol Pumps
     if ((x + 855.0) ** 2 + (z + 765.0) ** 2 < (54 + pad) ** 2) return true;
+    if ((x + 885.8) ** 2 + (z + 673.73) ** 2 < (34 + pad) ** 2) return true; // Hotel City Inn Ltd. 1:1 Plot & Forecourt!
     if ((x + 885.0) ** 2 + (z + 1082.0) ** 2 < (138 + pad) ** 2) return true;
     if ((x + 792.0) ** 2 + (z + 485.0) ** 2 < (42 + pad) ** 2) return true;
     if ((x + 978.0) ** 2 + (z + 565.0) ** 2 < (28 + pad) ** 2) return true;
@@ -1852,9 +1853,9 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     const cx = Math.floor(playerX / chunkSize);
     const cz = Math.floor(playerZ / chunkSize);
     const rad = (qualityMode === 'low' || qualityMode === 'medium') ? 1 : 2;
-    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 225 : (qualityMode === 'high' ? 300 : 420));
+    const maxDist = qualityMode === 'low' ? 175 : (qualityMode === 'medium' ? 225 : (qualityMode === 'high' ? 270 : 300));
     const maxDistSq = maxDist * maxDist;
-    const shadowCullDistSq = (qualityMode === 'low' || activeSoftwareFast) ? 0 : (qualityMode === 'medium' ? 42 * 42 : 52 * 52);
+    const shadowCullDistSq = (qualityMode === 'low' || activeSoftwareFast) ? 0 : (qualityMode === 'medium' ? 38 * 38 : 46 * 46);
 
     const streamKey = `${cx},${cz},${rad},${maxDist}`;
     const shadowBucket = `${Math.floor(playerX / 48)},${Math.floor(playerZ / 48)}`;

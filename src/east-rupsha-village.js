@@ -505,8 +505,8 @@ export function buildEastRupshaVillage(staticG, dynamicG, treesG, bank, m, helpe
   const colliders = [];
 
   // 1) East-Bank Main Bridge Connector Highway (x = 1785..2210, z = 758) & Rural Brick-Herringbone Village Roads
-  const mainHighwayPts = [[1782, 758], [1890, 758], [2055, 758], [2205, 758]];
-  buildPavedRoad(vGroup, mainHighwayPts, 12.6, m.road, 0.002);
+  const mainHighwayPts = [[1784.8, 758], [1890, 758], [2055, 758], [2205, 758]];
+  buildPavedRoad(vGroup, mainHighwayPts, 12.6, m.road, 0.000);
   addLocalCyl(vGroup, 13.0, 13.0, 0.042, [1890, -0.018, 758], m.road, 24);
   addLocalCyl(vGroup, 4.2, 4.6, 0.34, [1890, 0.17, 758], mats.redBrick, 18);
   addLocalCyl(vGroup, 3.6, 3.9, 0.16, [1890, 0.38, 758], mats.limeWhite, 18);

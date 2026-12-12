@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { decorateCorridorPole, addBigNetaWallPoster } from './khulna-street-props.js';
 import { createHexPaverSidewalkTex } from './khulna-city-roads.js';
@@ -1519,7 +1519,16 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
   buildHajiMohsinRoadExtended(hajiExtSlice.staticG, hajiExtSlice.dynamicG, bank, phys);
   buildSouthCentralToAltapole(southCentralSlice.staticG, southCentralSlice.dynamicG, bank, phys);
 
+  const khSkipMats = new Set();
+  if (Array.isArray(bank.emissiveList)) {
+    for (const e of bank.emissiveList) if (e?.mat) khSkipMats.add(e.mat);
+  }
+  if (Array.isArray(bank.emissiveMaterials)) {
+    for (const e of bank.emissiveMaterials) if (e?.mat) khSkipMats.add(e.mat);
+  }
   for (const s of slices) {
+    try { dedupeStaticMaterials(s.staticG, khSkipMats); } catch {}
+    try { dedupeStaticMaterials(s.dynamicG, khSkipMats); } catch {}
     mergeStaticMeshes(s.staticG);
     mergeStaticMeshes(s.dynamicG);
   }

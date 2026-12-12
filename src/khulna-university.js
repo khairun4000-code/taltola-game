@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
-import { box, cylinder, rodBetween, mergeStaticMeshes } from './scene-utils.js';
+import { box, cylinder, rodBetween, mergeStaticMeshes, getSharedArchPointLights } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { createClothFlagMaterial, createClothFlagMesh, addFlagpoleHalyardHardware, updateClothFlag } from './cloth-flag.js';
 
@@ -1460,7 +1460,8 @@ function addRotBox(parent, size, pos, mat, rotY = 0, opts = {}) {
   return m;
 }
 
-export function buildKhulnaUniversityDistrict(scene, m, renderer = null) {
+export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = null, _waterHub = null, maybeRenderer = null) {
+  const renderer = maybeRenderer || (_botanicalOrRenderer && typeof _botanicalOrRenderer.initTexture === 'function' ? _botanicalOrRenderer : null);
   const root = new THREE.Group();
   root.name = 'KhulnaLandmark_KhulnaUniversity';
   scene.add(root);
@@ -1476,10 +1477,6 @@ export function buildKhulnaUniversityDistrict(scene, m, renderer = null) {
   const highDetailG = new THREE.Group();
   highDetailG.name = 'KU_HighOnlyDetails';
   root.add(highDetailG);
-
-  const ultraLightsG = new THREE.Group();
-  ultraLightsG.name = 'KU_UltraPointLights';
-  root.add(ultraLightsG);
 
   const loadedGLBGroup = new THREE.Group();
   loadedGLBGroup.name = 'KU_ArchitecturalGLBs';
@@ -1511,16 +1508,11 @@ export function buildKhulnaUniversityDistrict(scene, m, renderer = null) {
   const zoneBoxes = [];
   const emissiveList = [];
   const interiorGroups = [];
-  // AAA Dynamic Proximity PointLight Pool (12 fixed GPU PointLights serving 50+ campus night fixtures -> 4x faster 4K GPU & instant HLSL shader compile!)
-  const ULTRA_LIGHT_POOL_SIZE = 12;
+  // AAA Shared Scene-Root Arch PointLight Pool (0 private PointLights -> ZERO mid-drive shader recompiles & 60 FPS EXTREME GPU!)
+  const ULTRA_LIGHT_POOL_SIZE = 4;
   const ultraLightSpecs = [];
-  const ultraLightPool = [];
-  for (let pi = 0; pi < ULTRA_LIGHT_POOL_SIZE; pi++) {
-    const pl = new THREE.PointLight(0xffe4b5, 0.0, 20.0, 1.8);
-    pl.castShadow = false;
-    ultraLightsG.add(pl);
-    ultraLightPool.push(pl);
-  }
+  let kuUltraLightsOn = true;
+  let kuLightsClaimed = false;
   let kuNightFactor = 0;
   let lastPoolX = 1e9;
   let lastPoolZ = 1e9;
@@ -1563,23 +1555,30 @@ export function buildKhulnaUniversityDistrict(scene, m, renderer = null) {
     ultraLightSpecs.push({ x, y, z, color, dist, night: nightIntensity });
   }
   function syncUltraLightPool(px, pz, force = false) {
-    if (!ultraLightsG.visible) return;
-    if (!force && (px - lastPoolX) * (px - lastPoolX) + (pz - lastPoolZ) * (pz - lastPoolZ) < 1.5 && Math.abs(kuNightFactor - lastPoolNF) < 0.008) return;
+    const archPool = getSharedArchPointLights(scene);
+    if (!root.visible || !kuUltraLightsOn || kuNightFactor <= 0.005 || !ultraLightSpecs.length) {
+      if (kuLightsClaimed) {
+        archPool?.release('ku_campus');
+        kuLightsClaimed = false;
+      }
+      lastPoolX = 1e9;
+      lastPoolZ = 1e9;
+      lastPoolNF = -1;
+      return;
+    }
+    if (!archPool) return;
+    if (!force && kuLightsClaimed && (px - lastPoolX) * (px - lastPoolX) + (pz - lastPoolZ) * (pz - lastPoolZ) < 1.5 && Math.abs(kuNightFactor - lastPoolNF) < 0.008) return;
     lastPoolX = px;
     lastPoolZ = pz;
     lastPoolNF = kuNightFactor;
-    if (kuNightFactor <= 0.005 || !ultraLightSpecs.length) {
-      for (let i = 0; i < ULTRA_LIGHT_POOL_SIZE; i++) ultraLightPool[i].intensity = 0;
-      return;
-    }
-    // Select the 12 nearest active night light fixtures around the player/camera with zero GC churn
+    // Select the 4 nearest active night light fixtures around the player/camera using the shared global pool
     const chosen = [];
     for (let i = 0; i < ultraLightSpecs.length; i++) {
       const s = ultraLightSpecs[i];
       const dx = s.x - px;
       const dz = s.z - pz;
       const d2 = dx * dx + dz * dz;
-      if (d2 > 130 * 130) continue;
+      if (d2 > 115 * 115) continue;
       if (chosen.length < ULTRA_LIGHT_POOL_SIZE) {
         chosen.push({ s, d2 });
       } else {
@@ -1590,18 +1589,30 @@ export function buildKhulnaUniversityDistrict(scene, m, renderer = null) {
         if (d2 < chosen[maxIdx].d2) chosen[maxIdx] = { s, d2 };
       }
     }
-    for (let i = 0; i < ULTRA_LIGHT_POOL_SIZE; i++) {
-      const pl = ultraLightPool[i];
-      if (i < chosen.length) {
-        const s = chosen[i].s;
-        pl.position.set(s.x, s.y, s.z);
-        pl.color.setHex(s.color);
-        pl.distance = s.dist;
-        pl.intensity = s.night * kuNightFactor;
-      } else {
-        pl.intensity = 0;
+    if (!chosen.length) {
+      if (kuLightsClaimed) {
+        archPool.release('ku_campus');
+        kuLightsClaimed = false;
       }
+      return;
     }
+    chosen.sort((a, b) => a.d2 - b.d2);
+    const lGain = (currentQuality === 'ultra' || currentQuality === 'extreme') ? 1.14 : 0.96;
+    const specs = [];
+    for (let i = 0; i < chosen.length; i++) {
+      const s = chosen[i].s;
+      specs.push({
+        x: s.x,
+        y: s.y,
+        z: s.z,
+        color: s.color,
+        intensity: s.night * kuNightFactor * lGain,
+        distance: Math.max(s.dist, 22.0),
+        decay: 1.65,
+      });
+    }
+    archPool.claim('ku_campus', specs);
+    kuLightsClaimed = true;
   }
 
   // ============================================================================
@@ -6014,16 +6025,18 @@ export function buildKhulnaUniversityDistrict(scene, m, renderer = null) {
 
   mergeStaticMeshes(staticG);
 
-  const maxVisDistSq = 1280 * 1280;
+  let maxVisDistSq = 920 * 920;
   let currentQuality = 'high';
 
   function setQualityMode(q = 'medium', softwareFast = false) {
     currentQuality = (q || 'medium').toLowerCase();
     const isLow = currentQuality === 'low' || Boolean(softwareFast);
     const isHighPlus = !isLow && (currentQuality === 'high' || currentQuality === 'ultra' || currentQuality === 'extreme');
+    const visDist = isLow ? 720 : (currentQuality === 'medium' ? 820 : 920);
+    maxVisDistSq = visDist * visDist;
     highDetailG.visible = isHighPlus;
-    ultraLightsG.visible = isHighPlus;
-    if (isHighPlus) syncUltraLightPool(lastPoolX < 1e8 ? lastPoolX : KU_CAMPUS_CENTER.x, lastPoolZ < 1e8 ? lastPoolZ : KU_CAMPUS_CENTER.z, true);
+    kuUltraLightsOn = isHighPlus;
+    syncUltraLightPool(lastPoolX < 1e8 ? lastPoolX : KU_CAMPUS_CENTER.x, lastPoolZ < 1e8 ? lastPoolZ : KU_CAMPUS_CENTER.z, true);
     for (let i = 0; i < highShadowCasters.length; i++) {
       highShadowCasters[i].castShadow = isHighPlus;
     }
@@ -6101,7 +6114,7 @@ export function buildKhulnaUniversityDistrict(scene, m, renderer = null) {
         const iVis = vis && (idx * idx + idz * idz <= ig.maxDistSq);
         if (ig.group.visible !== iVis) ig.group.visible = iVis;
       }
-      if (vis) syncUltraLightPool(playerPos.x, playerPos.z, false);
+      if (vis || kuLightsClaimed) syncUltraLightPool(playerPos.x, playerPos.z, !vis);
     },
     getGroundHeight(pos) {
       if (!pos || pos.x > -1096 || pos.x < -1570 || pos.z < 345 || pos.z > 712) return 0;
