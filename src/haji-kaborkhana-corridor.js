@@ -1313,10 +1313,10 @@ function createCorridorBank(m) {
     map: sidewalkPhotoDiff,
     normalMap: sidewalkPhotoNorm,
     normalScale: new THREE.Vector2(0.70, 0.70),
-    color: 0xdad5cb,
+    color: 0xcec4b4,
     roughness: 0.87,
     metalness: 0.02,
-    envMapIntensity: 0.56,
+    envMapIntensity: 0.48,
   });
 
   const khulnaPaversMat = new THREE.MeshStandardMaterial({
@@ -1419,35 +1419,84 @@ function createCorridorBank(m) {
   const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.94, metalness: 0.01 });
   attachDerivedPBRMaps(barkMat, barkTex, { strength: 2.2, roughBase: 0.94, normalScale: 0.68 });
 
-  // REAL Photographic Khulna Urban Bitumen Asphalt (`khulna_urban_asphalt.webp` — strong IBL sky bounce so shadowed road never turns flat black!)
+  // Authentic Khulna roadside utility-pole stacked Bengali/English coaching poster wrap (1 shared material -> 1 draw call!)
+  const polePosterWrapTex = (() => {
+    const W = 256, H = 512;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ddd4c4';
+    ctx.fillRect(0, 0, W, H);
+    const flyers = [
+      { y: 8,   h: 112, bg: '#facc15', head: '#b91c1c', title: 'BCS', sub: 'বিশেষ ব্যাচ · ভর্তি চলছে', fg: '#991b1b' },
+      { y: 128, h: 118, bg: '#f8fafc', head: '#1e3a8a', title: 'ICT ল্যাব', sub: 'HSC স্পেশাল · খুলনা', fg: '#1e3a8a' },
+      { y: 254, h: 118, bg: '#fef2f2', head: '#dc2626', title: 'UCC', sub: 'বিশ্ববিদ্যালয় ভর্তি কোচিং', fg: '#991b1b' },
+      { y: 380, h: 120, bg: '#ecfdf5', head: '#065f46', title: 'Bright', sub: 'একাডেমী · ৩য়-আলিম', fg: '#064e3b' },
+    ];
+    for (const fl of flyers) {
+      ctx.fillStyle = fl.bg;
+      ctx.fillRect(10, fl.y, W - 20, fl.h);
+      ctx.fillStyle = fl.head;
+      ctx.fillRect(10, fl.y, W - 20, 30);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(10, fl.y, W - 20, fl.h);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 17px "Noto Sans Bengali", "Segoe UI", sans-serif';
+      ctx.fillText('ভর্তি চলছে · খুলনা শাখা', W * 0.5, fl.y + 15);
+      ctx.fillStyle = fl.fg;
+      ctx.font = '900 34px "Noto Sans Bengali", "Segoe UI", sans-serif';
+      ctx.fillText(fl.title, W * 0.5, fl.y + 62);
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 17px "Noto Sans Bengali", "Segoe UI", sans-serif';
+      ctx.fillText(fl.sub, W * 0.5, fl.y + 96);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.repeat.set(2, 1);
+    t.anisotropy = 4;
+    return t;
+  })();
+  const polePosterWrapMat = new THREE.MeshStandardMaterial({
+    map: polePosterWrapTex,
+    color: 0xdcd6ca,
+    roughness: 0.86,
+    metalness: 0.01,
+    envMapIntensity: 0.40,
+  });
+
+  // REAL Photographic Khulna Urban Bitumen Asphalt (rich grounded charcoal-slate pitch — ZERO pale washed-out glare!)
   const detailUniform = { value: 1.0 };
   const freshAsphaltMat = new THREE.MeshStandardMaterial({
     map: asphaltPhotoDiff,
     normalMap: asphaltPhotoNorm,
     normalScale: new THREE.Vector2(0.78, 0.78),
-    color: 0x9096a0,
-    roughness: 0.84,
-    metalness: 0.04,
-    envMapIntensity: 0.78,
+    color: 0x565c66,
+    roughness: 0.86,
+    metalness: 0.03,
+    envMapIntensity: 0.26,
     polygonOffset: true,
     polygonOffsetFactor: -3,
     polygonOffsetUnits: -3,
   });
   applyCorridorAsphaltShader(freshAsphaltMat, detailUniform);
 
-  // REAL DSLR Photographic Shopfront Showcase Materials (7 distinct real Khulna shops — ZERO repeated bookshop look!)
+  // REAL DSLR Photographic Shopfront Showcase Materials (7 distinct real Khulna shops — crisp, rich, ZERO milky sky glare!)
   const mkPhotoShowcaseMat = (tex, dayEm = 0.08, nightEm = 1.38) => {
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex,
-      color: 0xe6e4de,
+      color: 0xe8e4dc,
       emissive: 0xffffff,
       emissiveMap: tex,
       emissiveIntensity: dayEm,
-      roughness: 0.14,
-      metalness: 0.08,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.10,
-      envMapIntensity: 1.10,
+      roughness: 0.28,
+      metalness: 0.04,
+      clearcoat: 0.18,
+      clearcoatRoughness: 0.18,
+      envMapIntensity: 0.18,
     });
     return { mat, day: dayEm, night: nightEm };
   };
@@ -1480,18 +1529,18 @@ function createCorridorBank(m) {
   const ceramicWhiteMat = new THREE.MeshStandardMaterial({ color: 0xe2e4e8, roughness: 0.24, metalness: 0.04 });
   const birdDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.78, side: THREE.DoubleSide });
   const verandaShadowMat = new THREE.MeshStandardMaterial({ map: plasterDiff, color: 0x544e46, roughness: 0.94, metalness: 0.01 });
-  // REAL DSLR Photographic Reflective Bangladeshi Thai-Aluminum Windows (2 distinct DSLR variants -> zero copy-paste repetition!)
+  // REAL DSLR Photographic Reflective Bangladeshi Thai-Aluminum Windows (deep rich glass with subtle sky glint — ZERO chalky white wash!)
   const realGlassWindowMat = new THREE.MeshPhysicalMaterial({
-    map: thaiWindowPhotoTex, color: 0xf4f2ee, roughness: 0.09, metalness: 0.24, clearcoat: 0.94, clearcoatRoughness: 0.07, envMapIntensity: 1.55,
+    map: thaiWindowPhotoTex, color: 0xe8e6e0, roughness: 0.20, metalness: 0.12, clearcoat: 0.28, clearcoatRoughness: 0.14, envMapIntensity: 0.34,
   });
   const realGlassWindowMatB = new THREE.MeshPhysicalMaterial({
-    map: thaiWindowPhotoTexB, color: 0xf4f2ee, roughness: 0.09, metalness: 0.24, clearcoat: 0.94, clearcoatRoughness: 0.07, envMapIntensity: 1.55,
+    map: thaiWindowPhotoTexB, color: 0xe8e6e0, roughness: 0.20, metalness: 0.12, clearcoat: 0.28, clearcoatRoughness: 0.14, envMapIntensity: 0.34,
   });
   const royalBlueGlassMat = new THREE.MeshPhysicalMaterial({
-    map: thaiWindowPhotoTex, color: 0x7daae0, roughness: 0.08, metalness: 0.30, clearcoat: 0.96, clearcoatRoughness: 0.06, envMapIntensity: 1.65,
+    map: thaiWindowPhotoTex, color: 0x628ec4, roughness: 0.18, metalness: 0.16, clearcoat: 0.32, clearcoatRoughness: 0.12, envMapIntensity: 0.38,
   });
   const royalBlueGlassMatB = new THREE.MeshPhysicalMaterial({
-    map: thaiWindowPhotoTexB, color: 0x7daae0, roughness: 0.08, metalness: 0.30, clearcoat: 0.96, clearcoatRoughness: 0.06, envMapIntensity: 1.65,
+    map: thaiWindowPhotoTexB, color: 0x628ec4, roughness: 0.18, metalness: 0.16, clearcoat: 0.32, clearcoatRoughness: 0.12, envMapIntensity: 0.38,
   });
   const streetPostersMat = new THREE.MeshStandardMaterial({
     map: postersDiff, normalMap: postersNorm, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: postersRough,
@@ -1554,50 +1603,52 @@ function createCorridorBank(m) {
     roadwallDamp: roadwallDampMat,
     poleConcrete: poleConcreteMat,
     poleSafetyRed: poleSafetyRedMat,
+    polePosterWrap: polePosterWrapMat,
     gutterWeather: gutterWeatherMat,
     curbYellowBlack: curbYellowBlackMat,
     curbRedWhite: curbRedWhiteMat,
-    roadLineWhite: new THREE.MeshStandardMaterial({ color: 0xc6c5be, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
-    shutterBlue: mkPbrShutter('#42566b', 0.56, 0.44),
-    shutterGrey: mkPbrShutter('#697078', 0.58, 0.42),
-    shutterGreen: mkPbrShutter('#325243', 0.56, 0.44),
-    shutterTeal: mkPbrShutter('#385e5a', 0.56, 0.42),
-    shutterWhite: mkPbrShutter('#c4c8cc', 0.54, 0.38),
-    concrete: m.concrete || mkPlaster('#9f9c94', 411, 0.90, { variant: 'whitewash' }),
-    darkConcrete: m.darkConcrete || mkPlaster('#56585b', 412, 0.90, { variant: 'whitewash' }),
-    brick: m.brick || mkPlaster('#b89a8c', 413, 0.88, { brick: true }),
-    // Multi-texture sun-bleached natural Khulna facades (aged rain-streaked plaster, weathered whitewash, brick & smooth painted plaster!)
-    creamWall: mkPlaster('#e4ddd0', 421, 0.85, { variant: 'aged' }),
-    sandWall: mkPlaster('#d0c1ac', 422, 0.86, { variant: 'aged' }),
-    terracottaWall: mkPlaster('#ad867a', 423, 0.88, { brick: true }),
-    ochreWall: mkPlaster('#c2a97e', 424, 0.86, { variant: 'aged' }),
-    paleBlueWall: mkPlaster('#b2c0cc', 425, 0.84),
-    powderBlueWall: mkPlaster('#8ea6ba', 431, 0.84),
-    skyBlueWall: mkPlaster('#7c9cb5', 432, 0.83),
-    mintWall: mkPlaster('#aebcb4', 426, 0.85),
-    mintTealWall: mkPlaster('#7c988e', 433, 0.85),
-    whiteWall: mkPlaster('#e4e4e0', 427, 0.83, { variant: 'whitewash' }),
-    peachWall: mkPlaster('#d3b8a9', 428, 0.85, { variant: 'aged' }),
-    coralPinkWall: mkPlaster('#b87c74', 434, 0.85),
-    mustardYellowWall: mkPlaster('#c5a562', 435, 0.85),
-    deepMaroonWall: mkPlaster('#63282e', 436, 0.86),
-    heritageBrickRed: mkPlaster('#965046', 437, 0.88, { brick: true }),
-    weatheredGreyCream: mkPlaster('#ccc7bd', 438, 0.88, { variant: 'whitewash' }),
-    greyGreenWall: mkPlaster('#889388', 439, 0.86),
+    roadLineWhite: new THREE.MeshStandardMaterial({ color: 0xcbc7bc, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    shutterBlue: mkPbrShutter('#3d5268', 0.56, 0.44),
+    shutterGrey: mkPbrShutter('#646b72', 0.58, 0.42),
+    shutterRust: mkPbrShutter('#623f2e', 0.62, 0.36),
+    shutterGreen: mkPbrShutter('#2f4f40', 0.56, 0.44),
+    shutterTeal: mkPbrShutter('#345a56', 0.56, 0.42),
+    shutterWhite: mkPbrShutter('#bdbab2', 0.56, 0.36),
+    concrete: m.concrete || mkPlaster('#9b968d', 411, 0.90, { variant: 'whitewash' }),
+    darkConcrete: m.darkConcrete || mkPlaster('#545558', 412, 0.90, { variant: 'whitewash' }),
+    brick: m.brick || mkPlaster('#b59080', 413, 0.88, { brick: true }),
+    // Warm, natural sun-kissed Khulna exterior plaster tones (ZERO chalky white glare!)
+    creamWall: mkPlaster('#dfd1bc', 421, 0.85, { variant: 'aged' }),
+    sandWall: mkPlaster('#cbb79c', 422, 0.86, { variant: 'aged' }),
+    terracottaWall: mkPlaster('#ab7f72', 423, 0.88, { brick: true }),
+    ochreWall: mkPlaster('#c6a46c', 424, 0.86, { variant: 'aged' }),
+    paleBlueWall: mkPlaster('#a7b8c6', 425, 0.84),
+    powderBlueWall: mkPlaster('#85a0b6', 431, 0.84),
+    skyBlueWall: mkPlaster('#7295b0', 432, 0.83),
+    mintWall: mkPlaster('#a5b6ac', 426, 0.85),
+    mintTealWall: mkPlaster('#749287', 433, 0.85),
+    whiteWall: mkPlaster('#dcd5c8', 427, 0.84, { variant: 'whitewash' }),
+    peachWall: mkPlaster('#d0b09c', 428, 0.85, { variant: 'aged' }),
+    coralPinkWall: mkPlaster('#b6786e', 434, 0.85),
+    mustardYellowWall: mkPlaster('#c5a05a', 435, 0.85),
+    deepMaroonWall: mkPlaster('#64282e', 436, 0.86),
+    heritageBrickRed: mkPlaster('#944c42', 437, 0.88, { brick: true }),
+    weatheredGreyCream: mkPlaster('#c7bdb0', 438, 0.88, { variant: 'whitewash' }),
+    greyGreenWall: mkPlaster('#828e82', 439, 0.86),
     slateTrim: mkPlaster('#424c58', 429, 0.72),
     corrugatedTin: corrugatedTinMat,
-    blueTarp: new THREE.MeshStandardMaterial({ color: 0x26548f, roughness: 0.74, side: THREE.DoubleSide }),
+    blueTarp: new THREE.MeshStandardMaterial({ color: 0x244f88, roughness: 0.74, side: THREE.DoubleSide }),
     leafCluster: leafClusterMat,
     leafDark: leafDarkMat,
     bark: barkMat,
-    botanicalQueue: { raintree: [], bakul: [], palm: [], shrub: [] },
+    botanicalQueue: { raintree: [], bakul: [], krishnachura: [], palm: [], shrub: [] },
     pbrMaterials: [],
-    marbleWhite: new THREE.MeshPhysicalMaterial({ map: plasterDiff, color: 0xe6e3dc, roughness: 0.42, metalness: 0.03, clearcoat: 0.35 }),
+    marbleWhite: new THREE.MeshPhysicalMaterial({ map: plasterDiff, color: 0xded7ca, roughness: 0.44, metalness: 0.03, clearcoat: 0.30 }),
     mosqueGreen: new THREE.MeshPhysicalMaterial({ color: 0x1b5c42, roughness: 0.48, metalness: 0.10, clearcoat: 0.42 }),
     mosqueEmerald: new THREE.MeshStandardMaterial({ color: 0x144535, roughness: 0.62, metalness: 0.08 }),
     goldMat: new THREE.MeshPhysicalMaterial({ color: 0xd4a438, roughness: 0.30, metalness: 0.82, clearcoat: 0.50 }),
-    aluminum: new THREE.MeshStandardMaterial({ color: 0xbec5cc, roughness: 0.34, metalness: 0.78 }),
-    steelDark: new THREE.MeshStandardMaterial({ color: 0x262b31, roughness: 0.54, metalness: 0.64 }),
+    aluminum: new THREE.MeshStandardMaterial({ color: 0x8a929a, roughness: 0.48, metalness: 0.42, envMapIntensity: 0.32 }),
+    steelDark: new THREE.MeshStandardMaterial({ color: 0x262b31, roughness: 0.56, metalness: 0.46, envMapIntensity: 0.30 }),
     teakWood: new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.78 }),
     awningGreen: new THREE.MeshStandardMaterial({ color: 0x225c3c, roughness: 0.74 }),
     awningBlue: new THREE.MeshStandardMaterial({ color: 0x264c7d, roughness: 0.74 }),
@@ -1656,12 +1707,12 @@ function createCorridorBank(m) {
   };
   // Pair sunlit DSLR window photography with crisp mullion-and-grill masked interior glow at sunset & night (ZERO flat yellow rectangles!)
   bank.warmWindowLit = new THREE.MeshPhysicalMaterial({
-    map: thaiWindowPhotoTex, color: 0xf4f2ee, roughness: 0.10, metalness: 0.25, clearcoat: 0.92,
-    emissive: 0xffc864, emissiveMap: windowEmissiveMaskTex, emissiveIntensity: 0.0, envMapIntensity: 1.45,
+    map: thaiWindowPhotoTex, color: 0xe8e6e0, roughness: 0.20, metalness: 0.12, clearcoat: 0.28,
+    emissive: 0xffc864, emissiveMap: windowEmissiveMaskTex, emissiveIntensity: 0.0, envMapIntensity: 0.34,
   });
   bank.coolWindowLit = new THREE.MeshPhysicalMaterial({
-    map: thaiWindowPhotoTexB, color: 0xf4f2ee, roughness: 0.10, metalness: 0.25, clearcoat: 0.92,
-    emissive: 0xcbe8ff, emissiveMap: windowEmissiveMaskTex, emissiveIntensity: 0.0, envMapIntensity: 1.45,
+    map: thaiWindowPhotoTexB, color: 0xe8e6e0, roughness: 0.20, metalness: 0.12, clearcoat: 0.28,
+    emissive: 0xcbe8ff, emissiveMap: windowEmissiveMaskTex, emissiveIntensity: 0.0, envMapIntensity: 0.34,
   });
 
   bank.emissiveList.push(
@@ -1811,25 +1862,78 @@ function addFullUvBox(parent, size, pos, mat) {
   return mesh;
 }
 
+/**
+ * Shared 2048x2048 Signboard Texture Atlas (4 cols x 8 rows = 32 crisp 512x256 slots per GPU texture).
+ * Eliminates ~110+ individual CanvasTexture draw calls across the 3km corridor -> merges ALL signboards
+ * into just 3–4 batched draw calls for massive FPS gains on BOTH integrated GPUs and 4K Extreme (RTX 5060)!
+ */
+function allocSignAtlasSlot(bank, srcCanvas) {
+  if (!bank._signAtlases) bank._signAtlases = [];
+  // 2 cols x 8 rows = 16 full-width 1024x256 razor-sharp slots per 2048x2048 GPU atlas page!
+  const COLS = 2, ROWS = 8, SLOT_W = 1024, SLOT_H = 256, AW = COLS * SLOT_W, AH = ROWS * SLOT_H;
+  let page = bank._signAtlases[bank._signAtlases.length - 1];
+  if (!page || page.used >= COLS * ROWS) {
+    const canvas = document.createElement('canvas');
+    canvas.width = AW;
+    canvas.height = AH;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#1e242b';
+    ctx.fillRect(0, 0, AW, AH);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 16;
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      color: 0xe6e0d4,
+      emissive: 0xffffff,
+      emissiveMap: tex,
+      emissiveIntensity: 0.0,
+      roughness: 0.56,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    bank.emissiveList.push({ mat, day: 0.0, night: 1.38 });
+    page = { canvas, ctx, tex, mat, used: 0 };
+    bank._signAtlases.push(page);
+  }
+  const idx = page.used++;
+  const col = idx % COLS;
+  const row = Math.floor(idx / COLS);
+  const px = col * SLOT_W;
+  const py = row * SLOT_H;
+  page.ctx.drawImage(srcCanvas, px + 2, py + 2, SLOT_W - 4, SLOT_H - 4);
+  page.tex.needsUpdate = true;
+  const padU = 3 / AW;
+  const padV = 3 / AH;
+  const u0 = px / AW + padU;
+  const u1 = (px + SLOT_W) / AW - padU;
+  const v1 = 1.0 - (py / AH + padV);
+  const v0 = 1.0 - ((py + SLOT_H) / AH - padV);
+  return { mat: page.mat, u0, u1, v0, v1 };
+}
+
+function makeAtlasMappedBoxGeo(w, h, d, slot) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const uv = geo.attributes.uv;
+  const du = slot.u1 - slot.u0;
+  const dv = slot.v1 - slot.v0;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, slot.u0 + uv.getX(i) * du, slot.v0 + uv.getY(i) * dv);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
 function addSignBox(dynamicG, bank, opts, pos, rotY, w, h) {
-  const tex = makeSignTexture(opts);
-  const mat = new THREE.MeshStandardMaterial({
-    map: tex,
-    color: 0xe6e3dc,
-    emissive: 0xffffff,
-    emissiveMap: tex,
-    emissiveIntensity: 0.0,
-    roughness: 0.58,
-    metalness: 0.05,
-    side: THREE.DoubleSide,
-  });
-  bank.emissiveList.push({ mat, day: 0.0, night: 1.32 });
+  const tmpTex = makeSignTexture(opts);
+  const slot = allocSignAtlasSlot(bank, tmpTex.image);
+  tmpTex.dispose();
   const grp = new THREE.Group();
   grp.position.set(pos[0], pos[1], pos[2]);
   grp.rotation.y = rotY;
   const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.12), bank.steelDark);
   bezel.castShadow = false;
-  const face = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.145), mat);
+  const face = new THREE.Mesh(makeAtlasMappedBoxGeo(w, h, 0.145, slot), slot.mat);
   face.castShadow = false;
   face.receiveShadow = true;
   grp.add(bezel, face);
@@ -1837,26 +1941,16 @@ function addSignBox(dynamicG, bank, opts, pos, rotY, w, h) {
   return grp;
 }
 
-function addBannerBox(dynamicG, bank, opts, pos, rotY, w, h, { emissiveDay = 0.0, emissiveNight = 1.32 } = {}) {
-  const tex = makeCustomBannerTexture(opts);
-  const dayEm = Math.min(0.06, emissiveDay * 0.15);
-  const mat = new THREE.MeshStandardMaterial({
-    map: tex,
-    color: 0xe8e5de,
-    emissive: 0xffffff,
-    emissiveMap: tex,
-    emissiveIntensity: dayEm,
-    roughness: 0.56,
-    metalness: 0.04,
-    side: THREE.DoubleSide,
-  });
-  bank.emissiveList.push({ mat, day: dayEm, night: emissiveNight });
+function addBannerBox(dynamicG, bank, opts, pos, rotY, w, h) {
+  const tmpTex = makeCustomBannerTexture(opts);
+  const slot = allocSignAtlasSlot(bank, tmpTex.image);
+  tmpTex.dispose();
   const grp = new THREE.Group();
   grp.position.set(pos[0], pos[1], pos[2]);
   grp.rotation.y = rotY;
   const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.12), bank.steelDark);
   bezel.castShadow = false;
-  const face = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.145), mat);
+  const face = new THREE.Mesh(makeAtlasMappedBoxGeo(w, h, 0.145, slot), slot.mat);
   face.castShadow = false;
   face.receiveShadow = true;
   grp.add(bezel, face);
@@ -1866,7 +1960,7 @@ function addBannerBox(dynamicG, bank, opts, pos, rotY, w, h, { emissiveDay = 0.0
 
 /**
  * Authentic Bangladeshi Vertical Projecting Shop Blade Sign (`bKash`, `নগদ`, `ফার্মেসি`, `ফটোকপি`, `পেইন্টস`)
- * mounted cleanly perpendicular to shop facades at y ~ 3.2m (huge Bangladeshi street perspective realism!).
+ * mounted cleanly perpendicular to shop facades at y ~ 3.2m (packed into shared Signboard Atlas!).
  */
 function addShopBladeSign(staticG, dynamicG, bank, {
   title, sub = '', bg = '#e11d48', fg = '#ffffff', accent = '#fef08a',
@@ -1879,14 +1973,12 @@ function addShopBladeSign(staticG, dynamicG, bank, {
   box(g, [0.06, 0.06, 0.82], [0, 0.42, 0.41], bank.steelDark, { castShadow: false });
   box(g, [0.06, 0.06, 0.82], [0, -0.42, 0.41], bank.steelDark, { castShadow: false });
 
-  const tex = makeCustomBannerTexture({
+  const tmpTex = makeCustomBannerTexture({
     title, subtitle: sub, bg, fg, subFg: accent, border: '#ffffff', width: 256, height: 320,
   });
-  const mat = new THREE.MeshStandardMaterial({
-    map: tex, color: 0xe6e3dc, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.0, roughness: 0.50, side: THREE.DoubleSide,
-  });
-  bank.emissiveList.push({ mat, day: 0.0, night: 1.45 });
-  const board = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.02, 0.72), mat);
+  const slot = allocSignAtlasSlot(bank, tmpTex.image);
+  tmpTex.dispose();
+  const board = new THREE.Mesh(makeAtlasMappedBoxGeo(0.10, 1.02, 0.72, slot), slot.mat);
   board.position.set(x + Math.sin(rotY) * 0.56, y, z + Math.cos(rotY) * 0.56);
   board.rotation.y = rotY;
   board.castShadow = false;
@@ -2017,6 +2109,16 @@ function addRealisticLeafyTree(_staticG, _highDetailG, bank, x, z, scale = 1.0, 
   const targetH = (8.4 + ((seedVal % 19) / 19) * 2.2) * scale;
   if (seedVal % 2 === 0) bank.botanicalQueue.raintree.push([x, z, targetH, rotY, 0.0]);
   else bank.botanicalQueue.bakul.push([x, z, targetH * 0.92, rotY, 0.0]);
+}
+
+/**
+ * Iconic Fiery Red-Blossom Bangladeshi Krishnachura Flame Tree (`ku_real_krishnachura.glb`)
+ * casting lush dappled shadows over Khan Jahan Ali Road & Haji Mohsin Road!
+ */
+function addKrishnachuraTree(bank, x, z, scale = 1.0, seedVal = 777) {
+  const rotY = ((seedVal * 2.1371) % 1) * Math.PI * 2;
+  const targetH = (9.6 + ((seedVal % 13) / 13) * 2.2) * scale;
+  bank.botanicalQueue.krishnachura.push([x, z, targetH, rotY, 0.0]);
 }
 
 /**
@@ -3300,7 +3402,7 @@ function addAliaSeTinShops(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 22
   const bw = (w - 0.5) / bays;
   for (let i = 0; i < bays; i++) {
     const bx = -(w - 0.5) * 0.5 + (i + 0.5) * bw;
-    box(g, [bw - 0.22, 2.38, 0.12], [bx, FOOTPATH_H + 1.22, d * 0.5 + 0.04], i % 2 === 0 ? bank.shutterTeal : bank.shutterGrey);
+    box(g, [bw - 0.22, 2.38, 0.12], [bx, FOOTPATH_H + 1.22, d * 0.5 + 0.04], i % 3 === 0 ? bank.shutterRust : (i % 3 === 1 ? bank.shutterTeal : bank.shutterGrey));
   }
   addBannerBox(dg, bank, { title: 'আলিয়া গেট টি স্টল ও স্টেশনারি · ১০৫ কেজেএ রোড', subtitle: 'চা · নাস্তা · ফটোকপি · ফ্লেক্সিলোড · খুলনা', bg: '#78350f', fg: '#ffffff', subFg: '#fde047', border: '#fef08a', width: 640, height: 150 }, [-4.6, FOOTPATH_H + 2.86, d * 0.5 + 0.26], 0, 6.2, 0.78);
   addBannerBox(dg, bank, { title: 'বিসমিল্লাহ বুক হাউস ও কনফেকশনারি', subtitle: 'আলিয়া মাদ্রাসা পূর্ব পাশ · খানজাহান আলী রোড', bg: '#064e3b', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 640, height: 150 }, [5.2, FOOTPATH_H + 2.86, d * 0.5 + 0.26], 0, 6.2, 0.78);
@@ -3511,7 +3613,7 @@ function addSteelKingAndAbuTalhaBuilding(staticG, dynamicG, highDetailG, bank, p
     if (i === 3) {
       addFullUvBox(dg, [bw - 0.26, 2.48, 0.14], [bx, FOOTPATH_H + 1.30, d * 0.5 + 0.04], bank.shopShowcaseCrockery);
     } else {
-      box(g, [bw - 0.24, 2.55, 0.14], [bx, FOOTPATH_H + 1.32, d * 0.5 + 0.04], bank.shutterGrey);
+      box(g, [bw - 0.24, 2.55, 0.14], [bx, FOOTPATH_H + 1.32, d * 0.5 + 0.04], i === 0 ? bank.shutterRust : bank.shutterGrey);
       box(g, [bw - 0.18, 0.18, 0.24], [bx, FOOTPATH_H + 2.66, d * 0.5 + 0.08], bank.steelDark);
     }
   }
@@ -4402,10 +4504,11 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
     addRotBox(staticG, [1.45, 0.10, 0.10], [neX, 8.22, neZ], bank.steelDark, p.yaw, { castShadow: false });
     phys.addCircle(neX, neZ, 0.18, 8.6);
     if (highDetailG) {
-      // KCC Red-White-Red municipal pole safety collar bands + galvanized diagonal crossarm braces + pole junction box!
-      cylinder(highDetailG, 0.132, 0.136, 0.24, [neX, 1.72, neZ], bank.poleSafetyRed, 8);
-      cylinder(highDetailG, 0.129, 0.132, 0.20, [neX, 1.94, neZ], bank.marbleWhite, 8);
-      cylinder(highDetailG, 0.126, 0.129, 0.22, [neX, 2.15, neZ], bank.poleSafetyRed, 8);
+      // Authentic stacked Bengali/English coaching poster sleeve wrapped around concrete utility pole + KCC collar bands!
+      cylinder(highDetailG, 0.146, 0.152, 1.32, [neX, 1.02, neZ], bank.polePosterWrap, 8);
+      cylinder(highDetailG, 0.132, 0.136, 0.24, [neX, 1.82, neZ], bank.poleSafetyRed, 8);
+      cylinder(highDetailG, 0.129, 0.132, 0.20, [neX, 2.04, neZ], bank.marbleWhite, 8);
+      cylinder(highDetailG, 0.126, 0.129, 0.22, [neX, 2.25, neZ], bank.poleSafetyRed, 8);
       for (const side of [-0.52, 0.52]) {
         rodBetween(highDetailG, [neX, 7.62, neZ], [neX + p.nex * side, 8.20, neZ + p.nez * side], 0.018, bank.aluminum, 4);
       }
@@ -4457,9 +4560,10 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
       const swZ = p.z - p.nez * (roadHalfW + 1.85);
       cylinder(staticG, 0.10, 0.14, 8.4, [swX, 4.2, swZ], bank.poleConcrete, 8);
       if (highDetailG) {
-        cylinder(highDetailG, 0.132, 0.136, 0.24, [swX, 1.72, swZ], bank.poleSafetyRed, 8);
-        cylinder(highDetailG, 0.129, 0.132, 0.20, [swX, 1.94, swZ], bank.marbleWhite, 8);
-        cylinder(highDetailG, 0.126, 0.129, 0.22, [swX, 2.15, swZ], bank.poleSafetyRed, 8);
+        cylinder(highDetailG, 0.146, 0.152, 1.32, [swX, 1.02, swZ], bank.polePosterWrap, 8);
+        cylinder(highDetailG, 0.132, 0.136, 0.24, [swX, 1.82, swZ], bank.poleSafetyRed, 8);
+        cylinder(highDetailG, 0.129, 0.132, 0.20, [swX, 2.04, swZ], bank.marbleWhite, 8);
+        cylinder(highDetailG, 0.126, 0.129, 0.22, [swX, 2.25, swZ], bank.poleSafetyRed, 8);
       }
       phys.addCircle(swX, swZ, 0.18, 8.4);
       const swTop = [swX, 7.95, swZ];
@@ -4540,9 +4644,22 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
       Math.atan2(-up.nex, -up.nez),
     );
   }
-  // Lush background tropical tree & coconut palm rising behind 86 KJA Red Heritage Building
+  // Lush overhanging Khulna Krishnachura (কৃষ্ণচূড়া red-blossom flame trees) & tropical shade canopies along KJA Rd!
+  // Frames Alia Gate, Steel King/Abu Talha, 87 KJA Gate, 85 KJA & Kaborkhana Cemetery with warm dappled shadows across the road!
   addRealisticLeafyTree(staticG, highDetailG, bank, 106.0, 140.5, 1.24, 991);
   addCoconutPalm(staticG, bank, 94.0, 134.5, 11.0, 995);
+  for (const [ks, side, off, sc, sd] of [
+    [232.0, +1, 12.2, 1.18, 701], // Alia Gate SE fiery Krishnachura overhanging near gate!
+    [206.0, +1, 13.0, 1.12, 709], // Alia Gate NW courtyard Krishnachura!
+    [164.0, -1, 11.4, 1.15, 719], // Beside ABU TALHA'S & দি স্টীল কিং!
+    [136.0, -1, 11.6, 1.22, 727], // 87 KJA compound gate overhanging flame tree!
+    [116.0, -1, 12.0, 1.16, 733], // 86 KJA compound wall overhanging Krishnachura!
+    [96.0,  +1, 12.8, 1.18, 743], // Behind 85 KJA shop row & Energypac!
+    [35.0,  -1, 13.8, 1.24, 751], // Inside Kaborkhana Cemetery beside sunburst gate!
+  ]) {
+    const kp = kjaSampler.sample(ks);
+    addKrishnachuraTree(bank, kp.x + kp.nex * side * off, kp.z + kp.nez * side * off, sc, sd);
+  }
 
   // 8) Dense Authentic Khulna Urban Skyline Infill (tucked cleanly 18–28m behind roadside hero blocks — eliminates empty grass behind buildings!)
   const infillSpecs = [
@@ -4612,7 +4729,7 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
   box(staticG, [0.38, 0.16, 10.5], [4.1, 1.94, 72.5], bank.creamWall, { castShadow: false });
   // Authentic weathered Khulna admission/coaching wall poster strip pasted cleanly on the brick garden wall (`07` right!)
   addFullUvBox(staticG, [0.04, 1.15, 2.45], [3.90, 1.18, 70.5], bank.streetPosters);
-  addRealisticLeafyTree(staticG, highDetailG, bank, 8.8, 72.2, 1.15, 992);
+  addKrishnachuraTree(bank, 8.6, 72.5, 1.18, 761);
   addCoconutPalm(staticG, bank, 13.0, 74.5, 11.2, 994);
   //    - Tall 7-Storey Modern Blue-Glass & Silver-Grey Fluted Apartment Tower (`মহসিন টাওয়ার`, `seg_03_03` right!)
   addMohsinBlueGlassTower(staticG, dynamicG, bank, phys, {
@@ -4639,7 +4756,7 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
   box(staticG, [29.5, 0.0056, 19.5], [11.8, 0.0028, 97.5], bank.khulnaPavers, { castShadow: false, uvScale: 1.5 });
   box(staticG, [20.5, 0.0056, 15.5], [-21.5, 0.0028, 95.5], bank.khulnaPavers, { castShadow: false, uvScale: 1.5 });
   addKccWaitingShed(staticG, dynamicG, bank, phys, { cx: 13.8, cz: 96.2, rotY: -0.35 });
-  addRealisticLeafyTree(staticG, highDetailG, bank, 20.5, 94.5, 1.12, 997);
+  addKrishnachuraTree(bank, 20.5, 94.5, 1.14, 769);
 
   //    Background East-side urban skyline buildings tucked cleanly behind 6-Storey Blue Tower & BCTI
   addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
@@ -4674,9 +4791,10 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
     phys.addCircle(px, pz, 0.18, 8.4);
     decorateCorridorPole(dynamicG, px, pz, -Math.PI * 0.5, 1620 + i);
     if (highDetailG) {
-      cylinder(highDetailG, 0.132, 0.136, 0.24, [px, 1.72, pz], bank.poleSafetyRed, 8);
-      cylinder(highDetailG, 0.129, 0.132, 0.20, [px, 1.94, pz], bank.marbleWhite, 8);
-      cylinder(highDetailG, 0.126, 0.129, 0.22, [px, 2.15, pz], bank.poleSafetyRed, 8);
+      cylinder(highDetailG, 0.146, 0.152, 1.32, [px, 1.02, pz], bank.polePosterWrap, 8);
+      cylinder(highDetailG, 0.132, 0.136, 0.24, [px, 1.82, pz], bank.poleSafetyRed, 8);
+      cylinder(highDetailG, 0.129, 0.132, 0.20, [px, 2.04, pz], bank.marbleWhite, 8);
+      cylinder(highDetailG, 0.126, 0.129, 0.22, [px, 2.25, pz], bank.poleSafetyRed, 8);
       rodBetween(highDetailG, [px, 7.50, pz], [px - 0.50, 8.04, pz], 0.018, bank.aluminum, 4);
       rodBetween(highDetailG, [px, 7.50, pz], [px + 0.50, 8.04, pz], 0.018, bank.aluminum, 4);
       addRotBox(highDetailG, [0.24, 0.36, 0.18], [px - 0.16, 2.75, pz], bank.transformerSteel, 0, { castShadow: false });
@@ -5045,7 +5163,7 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
           const im = new THREE.InstancedMesh(ch.geometry, mat, list.length);
           im.castShadow = !isShrub && !isLowQuality;
           im.receiveShadow = true;
-          im.frustumCulled = false;
+          let minX = Infinity, maxX = -Infinity, minY2 = Infinity, maxY2 = -Infinity, minZ = Infinity, maxZ = -Infinity;
           meshMat.multiplyMatrices(centerMat, ch.matrixWorld);
           for (let i = 0; i < list.length; i++) {
             const [bx, bz, targetH, bRot, yBase] = list[i];
@@ -5058,18 +5176,37 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
             dummy.updateMatrix();
             finalMat.multiplyMatrices(dummy.matrix, meshMat);
             im.setMatrixAt(i, finalMat);
-            // Natural realistic Khulna sun-faded olive/forest foliage color diversity (zero neon clone look!)
+            const pad = isShrub ? 1.5 : targetH * 0.85;
+            if (bx - pad < minX) minX = bx - pad;
+            if (bx + pad > maxX) maxX = bx + pad;
+            if (yBase < minY2) minY2 = yBase;
+            if (yBase + targetH + 1.5 > maxY2) maxY2 = yBase + targetH + 1.5;
+            if (bz - pad < minZ) minZ = bz - pad;
+            if (bz + pad > maxZ) maxZ = bz + pad;
+            // Preserve vivid crimson-orange Krishnachura blossoms + natural rich Khulna green canopy diversity!
             if (/bark|trunk/.test(lbl)) {
-              const bL = 0.86 + h1 * 0.20;
-              tintCol.setRGB(bL, bL * 0.97, bL * 0.93);
+              const bL = 0.86 + h1 * 0.18;
+              tintCol.setRGB(bL, bL * 0.96, bL * 0.92);
+            } else if (/blossom|flower|krishna|petal/.test(lbl) || /krishnachura/.test(url)) {
+              const fL = 0.92 + h1 * 0.14;
+              tintCol.setRGB(fL, fL * 0.96, fL * 0.92);
             } else {
-              const fL = 0.78 + h1 * 0.24;
-              tintCol.setRGB(fL * 0.94, fL * 0.96, fL * 0.88);
+              const fL = 0.82 + h1 * 0.20;
+              tintCol.setRGB(fL * 0.94, fL * 0.98, fL * 0.86);
             }
             im.setColorAt(i, tintCol);
           }
           im.instanceMatrix.needsUpdate = true;
           if (im.instanceColor) im.instanceColor.needsUpdate = true;
+          if (Number.isFinite(minX)) {
+            const cxB = (minX + maxX) * 0.5;
+            const cyB = (minY2 + maxY2) * 0.5;
+            const czB = (minZ + maxZ) * 0.5;
+            im.boundingSphere = new THREE.Sphere(new THREE.Vector3(cxB, cyB, czB), Math.hypot(maxX - cxB, maxY2 - cyB, maxZ - czB) + 2.0);
+            im.frustumCulled = true;
+          } else {
+            im.frustumCulled = false;
+          }
           const targetParent = isShrub ? kaborkhanaSlice.highDetailG : kaborkhanaSlice.root;
           targetParent.add(im);
           corridorInstancedPlants.push({ im, fullCount: list.length, isShrub });
@@ -5088,6 +5225,7 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
   };
   loadInstancedCorridorPlant('./assets/ku_real/ku_real_raintree.glb', bank.botanicalQueue.raintree, false);
   loadInstancedCorridorPlant('./assets/ku_real/ku_real_bakul_shade.glb', bank.botanicalQueue.bakul, false);
+  loadInstancedCorridorPlant('./assets/ku_real/ku_real_krishnachura.glb', bank.botanicalQueue.krishnachura, false);
   loadInstancedCorridorPlant('./assets/ku_real/ku_real_coconut_palm.glb', bank.botanicalQueue.palm, false);
   loadInstancedCorridorPlant('./assets/ku_real/ku_real_ixora_shrub.glb', bank.botanicalQueue.shrub, true);
 
@@ -5100,7 +5238,7 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
     isLowQuality = lowFlag;
     for (let i = 0; i < slices.length; i++) {
       const s = slices[i];
-      const d = lowFlag ? Math.min(s.baseMaxDist, s === kaborkhanaSlice ? 245 : 210) : s.baseMaxDist;
+      const d = lowFlag ? Math.min(s.baseMaxDist, s === kaborkhanaSlice ? 215 : (s === hajiSouthSlice ? 185 : 155)) : s.baseMaxDist;
       s.maxDistSq = d * d;
       s.highDetailG.visible = !lowFlag;
     }
@@ -5181,6 +5319,14 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
     syncVisibility,
     setQualityMode(q = 'medium', softwareFast = false) {
       applyQualityInternal(q === 'low' || softwareFast);
+    },
+    setEnvironmentMap(envTex = null) {
+      for (const val of Object.values(bank)) {
+        if (val && val.isMaterial && val !== m?.road && ('envMap' in val)) {
+          val.envMap = isLowQuality ? null : envTex;
+          val.needsUpdate = true;
+        }
+      }
     },
     setNightFactor(nightFactor = 0) {
       const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);

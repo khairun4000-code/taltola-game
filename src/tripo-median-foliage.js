@@ -12,6 +12,10 @@ import { createConfiguredGLTFLoader } from './gltf-loader.js';
  */
 
 const _modelCache = new Map();
+const _allTripoBatchers = new Set();
+let _sharedPlayerPos = null;
+let _lastGlobalSyncX = Infinity;
+let _lastGlobalSyncZ = Infinity;
 const SECTOR_SIZE = 44;
 const DENSE_MEDIAN_SECTOR_SIZE = 36;
 
@@ -158,26 +162,27 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
   function applyVisibility() {
     const isLow = currentQuality === 'low' || currentSoftwareFast;
     const lowFast = isLow;
-    const qMult = currentQuality === 'low' ? 0.62 : (currentQuality === 'medium' ? 0.84 : (currentQuality === 'extreme' ? 1.24 : (currentQuality === 'ultra' ? 1.18 : 1.04)));
+    const qMult = currentQuality === 'low' ? 0.56 : (currentQuality === 'medium' ? 0.80 : (currentQuality === 'extreme' ? 1.15 : (currentQuality === 'ultra' ? 1.10 : 1.00)));
+    const pPos = lastPlayerPos || _sharedPlayerPos;
     for (let i = 0; i < liveMeshes.length; i++) {
       const e = liveMeshes[i];
-      // Strictly on Low (512MB iGPU), trim ultra-dense (>15K-tri) ground shrub/hedge instance counts & pull in cull radii; Med/High/Ultra render 100% untouched!
+      // Strictly on Low (iGPU), trim ultra-dense (>15K-tri) ground shrub/hedge instance counts & pull in cull radii!
       const wantCount = (isLow && e.isDenseGroundProp && e.fullCount > 1)
-        ? Math.max(1, Math.ceil(e.fullCount * 0.45))
+        ? Math.max(1, Math.ceil(e.fullCount * 0.40))
         : e.fullCount;
       if (e.mesh.count !== wantCount) e.mesh.count = wantCount;
-      if (!lastPlayerPos) {
-        e.mesh.visible = true;
-        e.mesh.castShadow = e.wantCast && !lowFast;
+      if (!pPos) {
+        e.mesh.visible = false;
+        e.mesh.castShadow = false;
       } else {
-        const dx = lastPlayerPos.x - e.cx;
-        const dz = lastPlayerPos.z - e.cz;
+        const dx = pPos.x - e.cx;
+        const dz = pPos.z - e.cz;
         const lim = e.maxDist * qMult;
         const wantVis = (dx * dx + dz * dz) <= lim * lim;
         if (e.mesh.visible !== wantVis) e.mesh.visible = wantVis;
         const inShadowBox = wantVis && !lowFast && e.wantCast
-          && lastPlayerPos.x >= e.sMinX && lastPlayerPos.x <= e.sMaxX
-          && lastPlayerPos.z >= e.sMinZ && lastPlayerPos.z <= e.sMaxZ;
+          && pPos.x >= e.sMinX && pPos.x <= e.sMaxX
+          && pPos.z >= e.sMinZ && pPos.z <= e.sMaxZ;
         if (e.mesh.castShadow !== inShadowBox) e.mesh.castShadow = inShadowBox;
       }
     }
@@ -185,7 +190,7 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
 
   function applyQualityState() {
     const lowFast = currentQuality === 'low' || currentSoftwareFast;
-    const wantAniso = lowFast ? 2 : (currentQuality === 'medium' ? 8 : 16);
+    const wantAniso = lowFast ? 4 : (currentQuality === 'medium' ? 8 : 16);
     for (const entry of liveMeshes) {
       entry.mesh.castShadow = entry.wantCast && !lowFast;
       entry.mesh.receiveShadow = !lowFast;
@@ -333,15 +338,28 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
     }
   }
 
-  return {
+  const batcherApi = {
     holder,
     add,
     build,
     setGroundResolver,
-    syncVisibility(playerPos) {
-      if (!playerPos) return;
+    _syncFromGlobal(playerPos) {
       lastPlayerPos = playerPos;
       applyVisibility();
+    },
+    syncVisibility(playerPos) {
+      if (!playerPos) return;
+      _sharedPlayerPos = playerPos;
+      if (Math.hypot(playerPos.x - _lastGlobalSyncX, playerPos.z - _lastGlobalSyncZ) >= 1.5) {
+        _lastGlobalSyncX = playerPos.x;
+        _lastGlobalSyncZ = playerPos.z;
+        for (const b of _allTripoBatchers) {
+          b._syncFromGlobal(playerPos);
+        }
+      } else {
+        lastPlayerPos = playerPos;
+        applyVisibility();
+      }
     },
     setQualityMode(q = 'high', softwareFast = false) {
       currentQuality = q;
@@ -353,4 +371,6 @@ export function createTripoFoliageBatcher(parentGroup, shaderUniforms = null) {
       applyQualityState();
     },
   };
+  _allTripoBatchers.add(batcherApi);
+  return batcherApi;
 }
