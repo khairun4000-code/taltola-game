@@ -454,7 +454,7 @@ function applyKuPhotorealWindowShader(material, uNight, uSunset, opts = {}) {
   const isCurtain = opts.tint === 'curtain';
   const prevCompile = material.onBeforeCompile;
   const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
-  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-photoreal-win-v4-${isCurtain ? 'curt' : 'acad'}-${mullX.toFixed(2)}`;
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-photoreal-win-v5-${isCurtain ? 'curt' : 'acad'}-${mullX.toFixed(2)}`;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
     shader.uniforms.uKuWinNight = uNight;
@@ -501,31 +501,34 @@ function applyKuPhotorealWindowShader(material, uNight, uSunset, opts = {}) {
         float _isCeil = step(_tY, _tBack - 0.001) * step(_tY, _tX) * step(0.0, _rV);
         float _isFloor = step(_tY, _tBack - 0.001) * step(_tY, _tX) * step(_rV, 0.0);
         float _isBack = step(_tBack, min(_tY, _tX) + 0.001);
-        // Subtle classroom/library interior details: bookshelves, dark wood desks, acoustic ceiling panels
+        // Subtle classroom/library interior details: bookshelves, dark wood desks, acoustic ceiling panels & subtle interior warm/cool tube strips
         float _shelf = _isBack * step(0.18, _hitUv.y) * step(_hitUv.y, 0.72) * (0.65 + 0.35 * sin(_hitUv.y * 28.0) * sin(_hitUv.x * 16.0 + _rh2 * 6.0));
-        float _ceilLamp = _isCeil * smoothstep(0.32, 0.42, _hitUv.x) * smoothstep(0.68, 0.58, _hitUv.x);
-        vec3 _backCol = mix(vec3(0.048, 0.056, 0.068), vec3(0.062, 0.052, 0.042), _rh2) * (0.72 + 0.28 * _hitUv.y) * (1.0 - _shelf * 0.28);
-        vec3 _ceilCol = vec3(0.075, 0.082, 0.088) + vec3(0.08, 0.08, 0.075) * _ceilLamp;
-        vec3 _floorCol = vec3(0.036, 0.032, 0.028) * (0.75 + 0.25 * fract(_hitUv.x * 4.0));
-        vec3 _roomCol3D = _backCol * _isBack + _ceilCol * _isCeil + _floorCol * _isFloor + vec3(0.038, 0.044, 0.052) * (1.0 - clamp(_isBack + _isCeil + _isFloor, 0.0, 1.0));
+        float _ceilLamp = _isCeil * smoothstep(0.30, 0.40, _hitUv.x) * smoothstep(0.70, 0.60, _hitUv.x);
+        vec3 _backCol = mix(vec3(0.052, 0.060, 0.072), vec3(0.068, 0.056, 0.044), _rh2) * (0.74 + 0.26 * _hitUv.y) * (1.0 - _shelf * 0.28);
+        vec3 _ceilCol = vec3(0.078, 0.085, 0.092) + mix(vec3(0.10, 0.09, 0.075), vec3(0.085, 0.095, 0.11), _rh1) * _ceilLamp;
+        vec3 _floorCol = vec3(0.038, 0.034, 0.030) * (0.75 + 0.25 * fract(_hitUv.x * 4.0));
+        vec3 _roomCol3D = _backCol * _isBack + _ceilCol * _isCeil + _floorCol * _isFloor + vec3(0.040, 0.046, 0.055) * (1.0 - clamp(_isBack + _isCeil + _isFloor, 0.0, 1.0));
         // Subtle venetian blinds & window curtains near upper half of selected classrooms
         float _blind = step(0.56 + _rh1 * 0.36, _fy) * (0.70 + 0.30 * sin(_fy * 58.0));
-        vec3 _intFinal = mix(_roomCol3D, vec3(0.095, 0.098, 0.096), _blind * (1.0 - uKuWinNight * 0.85) * 0.55);
+        vec3 _intFinal = mix(_roomCol3D, vec3(0.098, 0.102, 0.098), _blind * (1.0 - uKuWinNight * 0.85) * 0.55);
         // Physically calibrated Fresnel sky + cloud + tree-canopy reflection (deep realistic glass, NEVER milky baby-blue!)
-        float _fres = 0.07 + 0.84 * pow(1.0 - _ndv, 3.4);
+        float _fres = 0.075 + 0.84 * pow(1.0 - _ndv, 3.2);
         vec3 _refl = reflect(-_wview, _wn);
         float _cloud = 0.5 + 0.5 * sin(_refl.x * 4.8 + _refl.z * 4.1 + vKuWinPos.x * 0.05) * cos(_refl.y * 6.0 - _refl.z * 2.9);
         float _skyH = clamp(_refl.y * 0.85 + 0.35, 0.0, 1.0);
-        float _glint = smoothstep(0.76, 0.97, sin((_fx * 1.45 - _fy * 1.15 + _rh2 * 0.65) * 3.14159)) * (1.0 - uKuWinNight) * 0.14;
-        vec3 _dayRefl = mix(vec3(0.10, 0.18, 0.27), vec3(0.04, 0.12, 0.25), _skyH) + vec3(0.09, 0.10, 0.11) * smoothstep(0.52, 0.88, _cloud) + vec3(_glint);
-        vec3 _sunRefl = mix(vec3(0.58, 0.28, 0.13), vec3(0.12, 0.14, 0.26), _skyH) + vec3(0.16, 0.09, 0.04) * _glint;
-        vec3 _ngtRefl = vec3(0.012, 0.024, 0.048);
-        vec3 _envCol = mix(mix(_dayRefl, _ngtRefl, uKuWinNight), _sunRefl, uKuWinSunset * 0.82);
+        float _glint = smoothstep(0.74, 0.97, sin((_fx * 1.45 - _fy * 1.15 + _rh2 * 0.65) * 3.14159)) * (1.0 - uKuWinNight) * 0.17;
+        float _horizonBounce = smoothstep(0.28, -0.18, _refl.y) * (1.0 - uKuWinNight);
+        vec3 _dayRefl = mix(vec3(0.10, 0.19, 0.28), vec3(0.04, 0.12, 0.25), _skyH)
+          + vec3(0.03, 0.055, 0.03) * _horizonBounce
+          + vec3(0.095, 0.105, 0.115) * smoothstep(0.50, 0.88, _cloud) + vec3(_glint);
+        vec3 _sunRefl = mix(vec3(0.62, 0.30, 0.13), vec3(0.12, 0.14, 0.26), _skyH) + vec3(0.18, 0.10, 0.04) * _glint;
+        vec3 _ngtRefl = vec3(0.014, 0.026, 0.052);
+        vec3 _envCol = mix(mix(_dayRefl, _ngtRefl, uKuWinNight), _sunRefl, uKuWinSunset * 0.84);
         // Overhanging concrete chajja sunshade shadow right along top of window bay
         float _eaveAO = mix(1.0, 0.46, smoothstep(0.72, 0.98, _fy));
-        vec3 _tintBase = ${isCurtain ? 'vec3(0.016, 0.046, 0.088)' : 'vec3(0.014, 0.028, 0.044)'};
-        vec3 _glassCol = mix(_tintBase + _intFinal * 0.85, _envCol, _fres * ${isCurtain ? '0.82' : '0.68'}) * _eaveAO * mix(0.72, 1.0, _innerAO);
-        vec3 _frameCol = mix(vec3(0.055, 0.068, 0.082), vec3(0.02, 0.025, 0.035), uKuWinNight);
+        vec3 _tintBase = ${isCurtain ? 'vec3(0.016, 0.048, 0.092)' : 'vec3(0.014, 0.029, 0.046)'};
+        vec3 _glassCol = mix(_tintBase + _intFinal * 0.88, _envCol, _fres * ${isCurtain ? '0.84' : '0.70'}) * _eaveAO * mix(0.72, 1.0, _innerAO);
+        vec3 _frameCol = mix(vec3(0.062, 0.076, 0.092), vec3(0.022, 0.028, 0.038), uKuWinNight);
         diffuseColor.rgb = mix(_glassCol, _frameCol, _mull);`,
       )
       .replace(
@@ -1778,6 +1781,12 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
   let adminFountainHighJet = false;
   let adminFountainScale = 1.0;
   let kuCricketBall = null;
+  let kuGoalsScored = 2;
+  let kuSixesHit = 0;
+  let kuScoreboardRedraw = null;
+  const teaSteamPuffs = [];
+  let libraryIntGroupRef = null;
+  let adminIntGroupRef = null;
   const kuStrollerSpecs = [
     {
       urlKey: 'ku_opt_student_panjabi', h: 1.74, name: 'রাফি (CSE · খুবি)', y: 0.02, speed: 1.18,
@@ -3017,6 +3026,28 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
             walkPhase: si * 1.7, talkTimer: 0,
           });
         }
+        // Spawn Living Interior Staff & Reading Students inside distance-culled Library & Admin interiors (ZERO extra GLBs — auto-culled beyond 72m!)
+        const addInteriorCharacter = (parentGrp, x, y, z, targetH, rotY) => {
+          if (!parentGrp) return;
+          const c = proto.clone(true);
+          const sc = targetH / rawH;
+          c.scale.setScalar(sc);
+          c.position.set(x, y - minY * sc, z);
+          c.rotation.y = rotY;
+          c.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = true; } });
+          parentGrp.add(c);
+        };
+        if (url.includes('ku_opt_student_girl_teal')) {
+          // Friendly KU Receptionist behind Admin Building Veined-Marble Reception Counter!
+          addInteriorCharacter(adminIntGroupRef, -1182.0 - 5.2, 0.26, 540.0 - 3.45, 1.63, Math.PI);
+        } else if (url.includes('ku_opt_student_kurta')) {
+          // Friendly KU Librarian behind Central Library Circulation Desk!
+          addInteriorCharacter(libraryIntGroupRef, -1412.0, 0.64, 480.0 - 2.15, 1.72, Math.PI);
+        } else if (url.includes('ku_opt_student_girl_seated')) {
+          // 2 Quiet KU Students studying at the front Central Library Reading Hall tables!
+          addInteriorCharacter(libraryIntGroupRef, -1412.0 - 4.6, 0.64, 480.0 + 0.96, 1.18, Math.PI);
+          addInteriorCharacter(libraryIntGroupRef, -1412.0 + 4.6, 0.64, 480.0 + 0.96, 1.18, Math.PI);
+        }
         if (url.includes('ku_opt_bicycle.glb') && !campusCyclist) {
           const cycGrp = new THREE.Group();
           const bike = proto.clone(true);
@@ -3598,19 +3629,24 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     addUltraNightLight(GX + 2.8, 4.6, GZ, 0xfff2d6, 18.0, 12.0);        // Center KU Crest emblem pedestal & boom-gate wash!
     addUltraNightLight(-1114.2, 2.75, 472.5, 0xffe8b8, 12.0, 8.0);      // Passenger Shed (`যাত্রী ছাউনি`) warm night light!
 
-    // Detailed Red-and-White Striped Interactive [E] Boom Gate w/ Counterweight & Caution Lamp
+    // Detailed Red-and-White Striped Interactive [E] Boom Gate w/ Counterweight & Live Red/Green Status Beacon LED!
     const boomPiv = new THREE.Group();
     boomPiv.position.set(GX - 2.6, 1.05, GZ - 5.6);
     dynamicG.add(boomPiv);
     box(staticG, [0.46, 1.15, 0.46], [GX - 2.6, 0.575, GZ - 5.6], kuWhiteConc);
     box(staticG, [0.50, 0.12, 0.50], [GX - 2.6, 1.18, GZ - 5.6], kuSteelDark);
+    const barrierLedMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.45, roughness: 0.25 });
+    const barrierLed = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), barrierLedMat);
+    barrierLed.position.set(GX - 2.6, 1.32, GZ - 5.6);
+    dynamicG.add(barrierLed);
     box(boomPiv, [0.14, 0.14, 0.65], [0, 0, -0.35], kuSteelDark); // Counterweight arm
     for (let seg = 0; seg < 8; seg++) {
       box(boomPiv, [0.09, 0.09, 0.60], [0, 0, 0.30 + seg * 0.60], seg % 2 === 0 ? kuSunRed : kuWhite);
     }
+    try { mergeStaticMeshes(boomPiv); } catch {}
     boomPiv.rotation.x = -Math.PI * 0.44;
     interactiveDoors.push({
-      x: GX - 2.6, z: GZ - 4.4, pivot: boomPiv, axis: 'x',
+      x: GX - 2.6, z: GZ - 4.4, pivot: boomPiv, axis: 'x', ledMat: barrierLedMat,
       openAngle: -Math.PI * 0.44, closedAngle: 0, isOpen: true, ratio: 1,
       labelOpen: '[E] গেট ব্যারিয়ার নামান (Close KU Gate)',
       labelClosed: '[E] গেট ব্যারিয়ার তুলুন (Open KU Gate)',
@@ -3628,7 +3664,7 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     addKuBinKiosk(-1164.0, 502.4, Math.PI);
     addKuBinKiosk(-1212.0, 502.4, Math.PI);
     addKuBinKiosk(-1275.0, 483.0, 0.4);
-    addKuBinKiosk(-1370.0, 586.0, -Math.PI * 0.5);
+    addKuBinKiosk(-1369.0, 586.0, -Math.PI * 0.5);
     addKuBinKiosk(-1402.5, 471.0, Math.PI, 0.64);
     // Subtle realistic curb gutter weathering & fallen leaf dirt strips along Main Avenue & Golpata Avenue!
     for (const [gz, rotZ] of [[489.95, 0], [500.05, Math.PI]]) {
@@ -3778,6 +3814,7 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     {
       const adminInt = new THREE.Group();
       root.add(adminInt);
+      adminIntGroupRef = adminInt;
       const admVelvetMat = new THREE.MeshStandardMaterial({ color: 0x1e6b4e, roughness: 0.84 });
       const admPalmMat = new THREE.MeshStandardMaterial({ color: 0x2a6a38, roughness: 0.78, side: THREE.DoubleSide });
       const admCeilingMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, emissive: 0xfff8ea, emissiveIntensity: 0.08, roughness: 0.90 });
@@ -3831,7 +3868,19 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       }
       box(adminInt, [2.0, 0.42, 0.76], [AX + 9.0, F1_Y + 0.21, AZ + 1.8], kuWarmTeak, { castShadow: false });
       box(adminInt, [1.85, 0.04, 0.64], [AX + 9.0, F1_Y + 0.44, AZ + 1.8], kuGlass, { castShadow: false });
-      // Grand Rear Atrium Wall Framed KU Backdrop & 4 Lush Multi-Tiered Potted Indoor Decorative Palms!
+      // Grand Rear Atrium Wall Framed KU Backdrop, Warm Teak Wainscoting Rail, 2nd-Floor Glass Mezzanine Balustrade & 2 Floor Directory Pedestals!
+      box(adminInt, [33.2, 0.10, 0.08], [AX, F1_Y + 1.18, AZ + 7.64], kuWarmTeak, { castShadow: false });
+      box(adminInt, [33.2, 0.04, 0.09], [AX, F1_Y + 1.24, AZ + 7.64], kuGold, { castShadow: false });
+      // 2nd-Floor Tempered Glass & Brushed-Gold Mezzanine Balustrade overlooking the central atrium!
+      for (const sgn of [-1, 1]) {
+        box(adminInt, [0.06, 0.92, 6.2], [AX + sgn * 3.16, F2_Y + 0.48, AZ - 0.1], kuGlass, { castShadow: false });
+        box(adminInt, [0.09, 0.06, 6.3], [AX + sgn * 3.16, F2_Y + 0.96, AZ - 0.1], kuGold, { castShadow: false });
+        // Sleek Black-Granite & Gold Floor Directory Pedestals flanking the Grand Marble Staircase!
+        const dxP = AX + sgn * 2.68, dzP = AZ - 1.85;
+        box(adminInt, [0.96, 1.48, 0.14], [dxP, F1_Y + 0.74, dzP], kuBlackGalaxyMat, { castShadow: false });
+        box(adminInt, [1.04, 0.06, 0.18], [dxP, F1_Y + 1.50, dzP], kuGold, { castShadow: false });
+        box(adminInt, [1.04, 0.08, 0.24], [dxP, F1_Y + 0.04, dzP], kuVeinedMarbleMat, { castShadow: false });
+      }
       box(adminInt, [4.6, 2.35, 0.14], [AX, F1_Y + 2.55, AZ + 7.62], kuBlackGalaxyMat, { castShadow: false });
       box(adminInt, [4.76, 0.08, 0.18], [AX, F1_Y + 3.74, AZ + 7.62], kuGold, { castShadow: false });
       box(adminInt, [4.76, 0.08, 0.18], [AX, F1_Y + 1.36, AZ + 7.62], kuGold, { castShadow: false });
@@ -3879,6 +3928,29 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         subtitle: 'খুলনা বিশ্ববিদ্যালয় · স্বাগতম (ADMIN ATRIUM)',
         bg: '#0f2942', accent: '#fde047', width: 1024, height: 170,
       }, [AX, 3.82, AZ - 3.36], Math.PI, 4.4, 0.68);
+      // Floor Directory Plaques flanking the Grand Marble Staircase + Rear Wing Heritage Plaques!
+      addSign(adminInt, {
+        title: '১ম তলা · GROUND FLOOR',
+        subtitle: 'রেজিস্ট্রার অফিস · ভর্তি শাখা',
+        line3: 'তথ্য ও অভ্যর্থনা কেন্দ্র',
+        bg: '#0b1c30', fg: '#ffffff', accent: '#fde047', width: 420, height: 280,
+      }, [AX - 2.68, F1_Y + 0.96, AZ - 1.94], Math.PI, 0.86, 0.72);
+      addSign(adminInt, {
+        title: '২য় তলা · SECOND FLOOR',
+        subtitle: 'উপাচার্য ও উপ-উপাচার্য দপ্তর',
+        line3: 'পরীক্ষা নিয়ন্ত্রক · ছাত্র বিষয়ক দপ্তর',
+        bg: '#0b1c30', fg: '#ffffff', accent: '#fde047', width: 420, height: 280,
+      }, [AX + 2.68, F1_Y + 0.96, AZ - 1.94], Math.PI, 0.86, 0.72);
+      addSign(adminInt, {
+        title: 'খুলনা বিশ্ববিদ্যালয় · স্থাপিত ১৯৯১',
+        subtitle: 'শিক্ষা · গবেষণা · মানবতা',
+        bg: '#123528', fg: '#ffffff', accent: '#fde047', width: 512, height: 180,
+      }, [AX - 9.4, F1_Y + 2.25, AZ + 7.56], Math.PI, 2.6, 0.90);
+      addSign(adminInt, {
+        title: 'প্রশাসনিক সেবা ও একাডেমিক শাখা',
+        subtitle: 'KHULNA UNIVERSITY ADMINISTRATION',
+        bg: '#0f2942', fg: '#ffffff', accent: '#fde047', width: 512, height: 180,
+      }, [AX + 9.4, F1_Y + 2.25, AZ + 7.56], Math.PI, 2.6, 0.90);
       addLogoMedallion(adminInt, [AX, F1_Y + 2.55, AZ + 7.50], Math.PI, 1.55);
       addCeilingFan(AX - 9.5, 3.88, AZ - 1.2, adminInt);
       addCeilingFan(AX + 9.5, 3.88, AZ + 0.5, adminInt);
@@ -4665,6 +4737,14 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       cylinder(staticG, 0.09, 0.10, 2.55, [wX + sx, 1.44, wZ - 0.85], kuVeinedMarbleMat, 8);
     }
     box(staticG, [6.9, 0.14, 1.85], [wX, 2.75, wZ - 0.15], kuWhiteConc);
+    // Ornate Brass Islamic Finials crowning the 4 corners of the Ablution Pavilion (`অজুখানা`) shade canopy!
+    for (const fx of [-3.2, 3.2]) {
+      for (const fz of [-0.95, 0.65]) {
+        cylinder(highDetailG, 0.025, 0.055, 0.24, [wX + fx, 2.94, wZ + fz], kuGold, 8);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), kuGold);
+        orb.position.set(wX + fx, 3.09, wZ + fz); highDetailG.add(orb);
+      }
+    }
     // Warm Ablution Pavilion (`অজুখানা`) canopy downlights & soft water basin night shimmer!
     for (const ax of [-1.6, 1.6]) {
       const abl = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), kuCafeBulbMat);
@@ -4770,6 +4850,14 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     addOBB(MX + 9.2, MZ + 5.3, 0.38, 5.6, 0, 6.2);
     addOBB(MX + 10.6, MZ - 8.2, 2.3, 2.3, 0, 20.0);
     addSign(dynamicG, { title: 'খুলনা বিশ্ববিদ্যালয় কেন্দ্রীয় জামে মসজিদ', subtitle: 'CENTRAL JAME MOSQUE · (ভেতরে প্রবেশযোগ্য)', bg: '#064e3b', accent: '#fde047' }, [MX + 10.65, 5.28, MZ], Math.PI * 0.5, 8.0, 0.96);
+    // Authentic Illuminated Mosque Prayer-Times Board (`নামাজের সময়সূচি`) mounted cleanly beside entrance portico!
+    box(staticG, [0.14, 1.24, 1.66], [MX + 9.52, 2.15, MZ - 3.95], kuSteelDark);
+    addSign(dynamicG, {
+      title: 'নামাজের সময়সূচি · খুবি মসজিদ',
+      subtitle: 'ফজর ৪:৪৫ · যোহর ১:১৫ · আসর ৪:৩০',
+      line3: 'মাগরিব ৬:১৫ · এশা ৭:৪৫ · জুমআ ১:৩০',
+      bg: '#062c22', fg: '#ffffff', accent: '#fde047', width: 512, height: 280,
+    }, [MX + 9.61, 2.15, MZ - 3.95], Math.PI * 0.5, 1.52, 1.08);
     // Ornamental Emerald & Gold Islamic Calligraphy Frieze crowning the Mosque entrance lintel + flanking stained-glass arch accents + brass stair handrails!
     box(staticG, [0.10, 0.54, 15.6], [MX + 9.48, 5.88, MZ], kuMosqueFriezeMat, { castShadow: false });
     for (const sgn of [-1, 1]) {
@@ -4792,7 +4880,7 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       rodBetween(staticG, [MX + 12.15, 0.96, MZ + sgn * 2.55], [MX + 10.45, 1.18, MZ + sgn * 2.55], 0.024, kuGold, 6);
       cylinder(staticG, 0.022, 0.022, 0.85, [MX + 12.15, 0.56, MZ + sgn * 2.55], kuGold, 6);
       cylinder(staticG, 0.022, 0.022, 0.85, [MX + 10.45, 0.78, MZ + sgn * 2.55], kuGold, 6);
-      addHeritageLantern(MX + 20.4, MZ + sgn * 8.8, 0.16, sgn === -1);
+      addHeritageLantern(MX + 19.6, MZ + sgn * 10.8, 0.0, sgn === -1);
       // Symmetrical Islamic-Style Brick & Veined-Marble Rose/Ixora Mosque Garden Beds densely filled with blooming shrubs & emerald boxwood!
       const mgX = MX + 12.6, mgZ = MZ + sgn * 14.8;
       box(staticG, [5.4, 0.24, 3.6], [mgX, 0.12, mgZ], kuMutedBrick);
@@ -5126,6 +5214,21 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     }
     cylinder(staticG, 0.14, 0.18, 0.34, [gpX - 2.65, 1.54, gpZ + 1.4], kuChrome, 10);
     cylinder(highDetailG, 0.025, 0.025, 0.14, [gpX - 2.48, 1.48, gpZ + 1.4], kuGold, 6).rotation.z = Math.PI * 0.5;
+    // Gentle Live Rising Hot-Tea Steam Wisps above Golpata Samovar & Mama's Tea Stall (0 cost on Low!)
+    {
+      const steamMat = new THREE.SpriteMaterial({
+        map: nightHaloMat.map, color: 0xf8fafc, transparent: true, opacity: 0.24, depthWrite: false,
+      });
+      for (const [sx, sy, sz] of [[gpX - 2.65, 1.78, gpZ + 1.4], [-1382.3, 1.62, 567.0]]) {
+        for (let pi = 0; pi < 4; pi++) {
+          const sp = new THREE.Sprite(steamMat);
+          sp.position.set(sx, sy + pi * 0.16, sz);
+          sp.scale.set(0.24, 0.24, 1);
+          highDetailG.add(sp);
+          teaSteamPuffs.push({ sp, bx: sx, by: sy, bz: sz, phase: pi * 0.25 + sx * 0.1 });
+        }
+      }
+    }
     // 2 Spinning Overhead Ceiling Fans cooling students under the Golpata thatched canopy!
     addCeilingFan(gpX + 1.4, 3.68, gpZ - 3.4, dynamicG);
     addCeilingFan(gpX + 1.4, 3.68, gpZ + 3.4, dynamicG);
@@ -5566,12 +5669,17 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     {
       const libraryInt = new THREE.Group();
       root.add(libraryInt);
+      libraryIntGroupRef = libraryInt;
       const fy = 0.64;
       const libCeilingMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, emissive: 0xfff8ea, emissiveIntensity: 0.10, roughness: 0.90 });
       const libTeakMat = new THREE.MeshStandardMaterial({ color: 0xa67446, map: teakDeckDiff, roughness: 0.62 });
       const libChairMat = new THREE.MeshStandardMaterial({ color: 0x7c502c, map: teakDeckDiff, roughness: 0.68 });
-      // Warm polished terrazzo floor & clean bright acoustic ceiling with 6 recessed warm LED panel strips
+      // Warm polished terrazzo floor, central crimson-gold reading aisle carpet runner, teak wall dado rail & clean bright acoustic ceiling!
       box(libraryInt, [28.8, 0.03, 17.0], [libX, fy + 0.015, libZ], kuFloorTile, { castShadow: false, uvScale: 2.2 });
+      box(libraryInt, [2.45, 0.018, 15.8], [libX, fy + 0.036, libZ - 0.2], kuSunRed, { castShadow: false });
+      for (const rsgn of [-1, 1]) box(libraryInt, [0.08, 0.020, 15.8], [libX + rsgn * 1.18, fy + 0.037, libZ - 0.2], kuGold, { castShadow: false });
+      box(libraryInt, [28.4, 0.10, 0.08], [libX, fy + 1.12, libZ + 8.44], libTeakMat, { castShadow: false });
+      box(libraryInt, [28.4, 0.04, 0.09], [libX, fy + 1.18, libZ + 8.44], kuGold, { castShadow: false });
       box(libraryInt, [28.8, 0.06, 17.0], [libX, 4.14, libZ], libCeilingMat, { castShadow: false });
       for (const lx of [-8.4, 0.0, 8.4]) {
         for (const lz of [-3.6, 3.6]) {
@@ -5629,10 +5737,15 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
           }
         }
       }
-      // 4 Long Wooden Reading Tables w/ Glowing Emerald Banker's Lamps, Open Books & 4 Sittable Reading Chairs (`[F]` Sit!)
+      // 4 Long Wooden Reading Tables w/ Glowing Emerald Banker's Lamps, Soft Golden Desk Light Pools, Open Books & 4 Sittable Reading Chairs (`[F]` Sit!)
+      const lampPoolMat = new THREE.MeshBasicMaterial({
+        map: nightHaloMat.map, color: 0xffe29c, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false,
+      });
       for (const tx of [libX - 4.6, libX + 4.6]) {
         for (const tz of [libZ + 0.2, libZ + 4.6]) {
           box(libraryInt, [3.4, 0.08, 1.25], [tx, fy + 0.76, tz], libTeakMat, { castShadow: false });
+          const lp = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.05), lampPoolMat);
+          lp.rotation.x = -Math.PI * 0.5; lp.position.set(tx, fy + 0.805, tz); libraryInt.add(lp);
           for (const lx of [-1.45, 1.45]) {
             for (const lz of [-0.48, 0.48]) {
               box(libraryInt, [0.08, 0.74, 0.08], [tx + lx, fy + 0.37, tz + lz], libChairMat, { castShadow: false });
@@ -5670,6 +5783,17 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         subtitle: 'নীরবতা বজায় রাখুন · KU SILENT READING HALL',
         bg: '#163826', accent: '#fde047', width: 1024, height: 170,
       }, [libX, fy + 2.55, libZ + 8.42], Math.PI, 4.8, 0.88);
+      // Gold-Framed Bengali Literary Wall Tribute Plaques centered cleanly inside the clear center bay (ZERO column clipping!)
+      addSign(libraryInt, {
+        title: 'কাজী নজরুল ইসলাম',
+        subtitle: '"বল বীর — চির-উন্নত মম শির"',
+        bg: '#3b1c10', fg: '#fffbeb', accent: '#fde047', width: 512, height: 168,
+      }, [libX - 0.96, fy + 1.54, libZ + 8.42], Math.PI, 1.62, 0.54);
+      addSign(libraryInt, {
+        title: 'রবীন্দ্রনাথ ঠাকুর',
+        subtitle: '"জ্ঞানের আলোয় হোক বিশ্ব আলোকিত"',
+        bg: '#162c44', fg: '#fffbeb', accent: '#fde047', width: 512, height: 168,
+      }, [libX + 0.96, fy + 1.54, libZ + 8.42], Math.PI, 1.62, 0.54);
       addCeilingFan(libX - 4.6, 4.04, libZ + 2.4, libraryInt);
       addCeilingFan(libX + 4.6, 4.04, libZ + 2.4, libraryInt);
       interiorGroups.push({ group: libraryInt, cx: libX, cz: libZ, maxDistSq: 72 * 72 });
@@ -5944,7 +6068,9 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
               kuCricketBall.vz = (Math.random() - 0.5) * 9.0;
               kuCricketBall.timer = 3.6;
             }
-            return '🏏 বিশাল ছক্কা!! বল উড়ে গেল খুলনা বিশ্ববিদ্যালয় কেন্দ্রীয় মাঠের বাউন্ডারির বাইরে!';
+            kuSixesHit++;
+            kuScoreboardRedraw?.();
+            return `🏏 বিশাল ছক্কা!! (মোট স্কোর: ${142 + kuSixesHit * 6}/4) বল উড়ে গেল কেন্দ্রীয় মাঠের বাউন্ডারির বাইরে!`;
           },
         });
       }
@@ -6018,7 +6144,7 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       rodBetween(staticG, [ssX + sgn * 0.14, 2.05, fz - 13.6], [ssX + sgn * 0.14, 2.05, fz - 8.8], 0.032, kuSteelDark, 5);
       addOBB(ssX, fz - 11.2, 0.5, 5.6, 0, 3.8);
     }
-    // 4 Tall 15.5m Galvanized Stadium Floodlight Towers at the 4 corners of Central Playground!
+    // 4 Tall 15.5m Galvanized Stadium Floodlight Towers w/ Engineered 2×4 LED Lamp Banks at the 4 corners of Central Playground!
     for (const [flX, flZ, rotY] of [
       [fx - fw * 0.5 - 2.4, fz - fd * 0.5 - 2.4, Math.PI * 0.25],
       [fx + fw * 0.5 + 2.4, fz - fd * 0.5 - 2.4, -Math.PI * 0.25],
@@ -6027,9 +6153,17 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     ]) {
       box(staticG, [1.2, 0.6, 1.2], [flX, 0.3, flZ], kuWarmConcrete);
       cylinder(staticG, 0.14, 0.26, 15.2, [flX, 7.9, flZ], kuChrome, 10);
-      addRotBox(staticG, [3.2, 1.25, 0.35], [flX, 15.4, flZ], kuSteelDark, rotY);
-      addRotBox(staticG, [2.9, 0.95, 0.12], [flX + Math.sin(rotY) * 0.22, 15.4, flZ + Math.cos(rotY) * 0.22], lampGlow, rotY, { castShadow: false });
-      addNightGlowHalo(flX, 15.4, flZ, 4.2);
+      addRotBox(staticG, [3.35, 1.42, 0.36], [flX, 15.4, flZ], kuSteelDark, rotY);
+      // Individual 2×4 Stadium LED Floodlight Reflector Grid (`highDetailG` -> merged!)
+      const cosR = Math.cos(rotY), sinR = Math.sin(rotY);
+      for (const rowY of [-0.30, 0.30]) {
+        for (const colX of [-1.14, -0.38, 0.38, 1.14]) {
+          const lx = flX + colX * cosR + sinR * 0.21;
+          const lz = flZ - colX * sinR + cosR * 0.21;
+          addRotBox(highDetailG, [0.58, 0.42, 0.08], [lx, 15.4 + rowY, lz], lampGlow, rotY, { castShadow: false });
+        }
+      }
+      addNightGlowHalo(flX, 15.4, flZ, 4.6);
       addCircle(flX, flZ, 0.65, 16.0);
     }
     // GRAND 40m STEPPED RED-BRICK & CONCRETE STUDENT STADIUM GALLERY PAVILION (`কেন্দ্রীয় মাঠ গ্যালারি`) on South Sideline!
@@ -6083,18 +6217,72 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         wavingFlags.push(stFlag);
         addCircle(stfX, stfZ, 0.42, 8.9);
       }
-      // Stadium Electronic Match Scoreboard (`খুবি কেন্দ্রীয় মাঠ স্কোরবোর্ড`) along the North Sideline!
+      // Live Dynamic Electronic Match Scoreboard (`খুবি কেন্দ্রীয় মাঠ স্কোরবোর্ড` — updates live on EVERY Football GOAL & Cricket SIX!)
       {
         const sbX = fx - 6.0, sbZ = fz - fd * 0.5 - 2.6;
         cylinder(staticG, 0.09, 0.11, 3.8, [sbX - 2.6, 1.9, sbZ], kuSteelDark, 8);
         cylinder(staticG, 0.09, 0.11, 3.8, [sbX + 2.6, 1.9, sbZ], kuSteelDark, 8);
-        box(staticG, [6.2, 2.25, 0.30], [sbX, 3.65, sbZ], kuSteelDark);
-        addSign(dynamicG, {
-          title: 'KU STADIUM · LIVE MATCH',
-          subtitle: 'CSE  ২  —  ১  ARCHITECTURE   ·   ৭৮\'',
-          bg: '#09111f', fg: '#38bdf8', accent: '#fde047', width: 768, height: 220,
-        }, [sbX, 3.65, sbZ + 0.17], 0, 5.9, 1.98);
+        box(staticG, [6.2, 2.30, 0.30], [sbX, 3.65, sbZ], kuSteelDark);
+        box(staticG, [6.36, 0.09, 0.36], [sbX, 4.82, sbZ], kuGold, { castShadow: false });
+        const sbCanvas = document.createElement('canvas');
+        sbCanvas.width = 768; sbCanvas.height = 240;
+        const sbCtx = sbCanvas.getContext('2d');
+        const sbTex = new THREE.CanvasTexture(sbCanvas);
+        sbTex.colorSpace = THREE.SRGBColorSpace;
+        kuScoreboardRedraw = () => {
+          const ctx = sbCtx;
+          ctx.fillStyle = '#07111f';
+          ctx.fillRect(0, 0, 768, 240);
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 6;
+          ctx.strokeRect(8, 8, 752, 224);
+          ctx.fillStyle = '#0d4a34';
+          ctx.fillRect(14, 14, 740, 48);
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 26px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('খুলনা বিশ্ববিদ্যালয় কেন্দ্রীয় মাঠ · LIVE SCOREBOARD', 384, 47);
+          // Football Box (Left)
+          ctx.fillStyle = '#0e1f36';
+          ctx.fillRect(28, 78, 344, 138);
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+          ctx.strokeRect(28, 78, 344, 138);
+          ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 22px sans-serif';
+          ctx.fillText('⚽ FOOTBALL · INTER-DISC', 200, 112);
+          ctx.fillStyle = '#ffffff'; ctx.font = 'bold 44px monospace';
+          ctx.fillText(`CSE ${kuGoalsScored} - 1 ARCH`, 200, 168);
+          ctx.fillStyle = '#fde047'; ctx.font = '18px sans-serif';
+          ctx.fillText('গোল করলে স্কোর আপডেট হবে!', 200, 200);
+          // Cricket Box (Right)
+          ctx.fillStyle = '#0d261c';
+          ctx.fillRect(396, 78, 344, 138);
+          ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2;
+          ctx.strokeRect(396, 78, 344, 138);
+          ctx.fillStyle = '#86efac'; ctx.font = 'bold 22px sans-serif';
+          ctx.fillText('🏏 CRICKET · KU XI', 568, 112);
+          ctx.fillStyle = '#ffffff'; ctx.font = 'bold 44px monospace';
+          ctx.fillText(`${142 + kuSixesHit * 6}/4  (6s:${kuSixesHit})`, 568, 168);
+          ctx.fillStyle = '#fde047'; ctx.font = '18px sans-serif';
+          ctx.fillText('ছক্কা হাঁকালে রান যোগ হবে!', 568, 200);
+          sbTex.needsUpdate = true;
+        };
+        kuScoreboardRedraw();
+        const sbMat = registerEmissive(new THREE.MeshStandardMaterial({
+          map: sbTex, emissiveMap: sbTex, emissive: 0xffffff, roughness: 0.32, metalness: 0.08,
+        }), 0.42, 1.05);
+        const sbMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.92, 2.02), sbMat);
+        sbMesh.position.set(sbX, 3.65, sbZ + 0.17);
+        dynamicG.add(sbMesh);
         addOBB(sbX, sbZ, 6.4, 0.55, 0, 4.8);
+      }
+      // 2 Additional Crisp Campus Directional Wayfinding Signposts at Golpata/Kathaltola & Library/Field Junctions!
+      for (const [wx, wz, rot, t1, t2] of [
+        [-1369.5, 558.5, -Math.PI * 0.5, 'গোলপাতা ক্যাফে ↙  ·  কাঁঠালতলা ↗', 'এপিসি ল্যাব ↓  ·  ছাত্রী হল ↙'],
+        [-1381.0, 470.5, Math.PI, 'কেন্দ্রীয় গ্রন্থাগার ←  ·  খেলার মাঠ ↑', 'কেন্দ্রীয় মসজিদ →  ·  হল রোড ↗'],
+      ]) {
+        cylinder(staticG, 0.055, 0.068, 3.1, [wx, 1.55, wz], kuSteelDark, 8);
+        addSign(dynamicG, { title: t1, subtitle: t2, bg: '#0f3d2e', accent: '#fde047', width: 760, height: 148 }, [wx, 2.68, wz], rot, 2.48, 0.54);
+        addCircle(wx, wz, 0.16, 3.2);
       }
       // 2 Curved-Roof Team Dugouts flanking the Gallery (`টিম ডাগআউট`)!
       for (const dx of [-25.5, 25.5]) {
@@ -7463,6 +7651,9 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     interiorCount: interiorGroups.length,
     interiorsVis: interiorGroups.map((ig) => ig.group.visible),
     dovesVis: campusDoves.length ? campusDoves[0].grp.visible : null,
+    kuGoalsScored,
+    kuSixesHit,
+    teaSteamCount: teaSteamPuffs.length,
   });
 
   return {
@@ -7603,6 +7794,11 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         const maxR = d.kind === 'double_door' ? 3.4 : 4.5;
         if (Math.hypot(pos.x - d.x, pos.z - d.z) < maxR) {
           d.isOpen = !d.isOpen;
+          if (d.ledMat) {
+            const hex = d.isOpen ? 0x22c55e : 0xef4444;
+            d.ledMat.color.setHex(hex);
+            d.ledMat.emissive.setHex(hex);
+          }
           playKuSfx(d.kind === 'double_door' ? (d.isOpen ? 'door_open' : 'door_close') : 'barrier');
           const msg = d.kind === 'double_door'
             ? (d.isOpen ? `🚪 ${d.name} খোলা হয়েছে` : `🚪 ${d.name} বন্ধ করা হয়েছে`)
@@ -7807,9 +8003,11 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
             if (inGoalMouth && (fb.x <= fb.goalWestX || fb.x >= fb.goalEastX)) {
               fb.vx *= 0.2; fb.vz *= 0.2;
               fb.goalResetTimer = 2.8;
+              kuGoalsScored++;
+              kuScoreboardRedraw?.();
               playKuSfx('goal');
               try {
-                window.dispatchEvent(new CustomEvent('ku-toast', { detail: { message: '⚽ গোল!! খুলনা বিশ্ববিদ্যালয় কেন্দ্রীয় মাঠে অসাধারণ গোল করলেন!' } }));
+                window.dispatchEvent(new CustomEvent('ku-toast', { detail: { message: `⚽ গোল!! (CSE ${kuGoalsScored} - 1 ARCH) অসাধারণ গোল করলেন!` } }));
               } catch {}
             } else {
               if (fb.x < fb.minX) { fb.x = fb.minX; fb.vx = Math.abs(fb.vx) * 0.65; }
@@ -7987,6 +8185,18 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
             dp.bz + Math.cos(t * 0.82 + dp.phase * 1.3 + fall * 0.68) * dp.amp * 0.75,
           );
           dp.mesh.rotation.set(Math.sin(t * 2.2 + dp.phase) * 0.8, t * 1.4 + dp.phase, Math.cos(t * 1.9 + dp.phase) * 0.7);
+        }
+        // Live gentle rising hot-tea steam wisps at Golpata Cafeteria & Mama's Tea Cart!
+        for (let i = 0; i < teaSteamPuffs.length; i++) {
+          const p = teaSteamPuffs[i];
+          const life = (t * 0.42 + p.phase) % 1.0;
+          p.sp.position.set(
+            p.bx + Math.sin(t * 1.6 + p.phase * 6.0) * 0.08 * life,
+            p.by + life * 0.72,
+            p.bz + Math.cos(t * 1.3 + p.phase * 5.0) * 0.07 * life,
+          );
+          const sc = 0.16 + life * 0.30;
+          p.sp.scale.set(sc, sc, 1);
         }
       }
     },
