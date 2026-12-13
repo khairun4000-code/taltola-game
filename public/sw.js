@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gab-one-v51-ku-v29-4k-living';
+const CACHE_NAME = 'gab-one-v52-ku-v30-4k-ab3-gallery';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

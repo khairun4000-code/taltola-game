@@ -111,15 +111,15 @@ function applyKuCampusLawnShader(material, stripeStrength = 0.032) {
 }
 
 /**
- * AAA World-Space Hyper-Photoreal Botanical Emerald Mirror Water Shader (`onBeforeCompile` v8):
- * True golden-angle rotated 4-octave FBM noise micro-ripples (ZERO regular parallel wave stripes!) +
+ * AAA World-Space Hyper-Photoreal Botanical Emerald Mirror Water Shader (`onBeforeCompile` v9):
+ * True golden-angle rotated 5-octave FBM wind & micro-capillary ripples (ZERO regular parallel stripes!) +
  * deep natural Sundarbans/Bengal emerald-olive water depth + organic overhanging canopy mirror reflections +
- * Schlick Fresnel Day/Sunset/Night sky reflection, diamond sun glints & shimmering night-lamp reflections!
+ * Schlick Fresnel Day/Golden-Hour Sunset/Night sky reflection, diamond sun glints & shimmering night-lamp reflections!
  */
 function applyKuPhotorealWaterShader(material, uTime, uNight, uSunset, uFresnelScale) {
   if (!material || material.userData?._kuWaterPatched) return material;
   material.userData._kuWaterPatched = true;
-  material.customProgramCacheKey = () => 'ku-photoreal-fresnel-water-v8';
+  material.customProgramCacheKey = () => 'ku-photoreal-fresnel-water-v9';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uKuWTime = uTime;
     shader.uniforms.uKuWNight = uNight;
@@ -147,13 +147,15 @@ function applyKuPhotorealWaterShader(material, uTime, uNight, uSunset, uFresnelS
         float _kuWFbm(vec2 p, float t) {
           mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
           float v = 0.0;
-          v += (_kuWNoise(p * 0.72 + vec2(t * 0.24, -t * 0.19)) - 0.5) * 0.44;
+          v += (_kuWNoise(p * 0.72 + vec2(t * 0.24, -t * 0.19)) - 0.5) * 0.42;
           p = rot * p;
-          v += (_kuWNoise(p * 1.65 + vec2(-t * 0.38, t * 0.31)) - 0.5) * 0.30;
+          v += (_kuWNoise(p * 1.65 + vec2(-t * 0.38, t * 0.31)) - 0.5) * 0.28;
           p = rot * p;
-          v += (_kuWNoise(p * 3.85 + vec2(t * 0.54, t * 0.46)) - 0.5) * 0.17;
+          v += (_kuWNoise(p * 3.85 + vec2(t * 0.54, t * 0.46)) - 0.5) * 0.16;
           p = rot * p;
           v += (_kuWNoise(p * 8.40 + vec2(-t * 0.78, -t * 0.64)) - 0.5) * 0.09;
+          p = rot * p;
+          v += (_kuWNoise(p * 16.2 + vec2(t * 1.15, -t * 0.92)) - 0.5) * 0.05;
           return v;
         }`,
       )
@@ -162,15 +164,15 @@ function applyKuPhotorealWaterShader(material, uTime, uNight, uSunset, uFresnelS
         `#include <color_fragment>
         vec2 wp = vKuWaterPos.xz;
         float wt = uKuWTime * 0.85;
-        // Organic non-repeating 4-octave FBM wave height & analytical finite-difference normal (ZERO parallel bands!)
+        // Organic non-repeating 5-octave FBM wave height & analytical finite-difference normal (ZERO parallel bands!)
         float h0 = _kuWFbm(wp, wt);
-        float hx = _kuWFbm(wp + vec2(0.085, 0.0), wt);
-        float hz = _kuWFbm(wp + vec2(0.0, 0.085), wt);
-        vec3 wn = normalize(vec3((h0 - hx) * 1.45, 1.0, (h0 - hz) * 1.45));
+        float hx = _kuWFbm(wp + vec2(0.080, 0.0), wt);
+        float hz = _kuWFbm(wp + vec2(0.0, 0.080), wt);
+        vec3 wn = normalize(vec3((h0 - hx) * 1.55, 1.0, (h0 - hz) * 1.55));
         vec3 wv = normalize(cameraPosition - vKuWaterPos);
         float ndv = clamp(dot(wn, wv), 0.0, 1.0);
         // True water Schlick Fresnel (F0 = 0.025 -> mirror-crisp sky & canopy at grazing view, deep translucent olive-emerald looking down!)
-        float fres = (0.04 + 0.92 * pow(1.0 - ndv, 3.5)) * clamp(uKuWFres * 1.38, 0.28, 1.0);
+        float fres = (0.04 + 0.93 * pow(1.0 - ndv, 3.6)) * clamp(uKuWFres * 1.40, 0.30, 1.0);
         vec3 reflDir = reflect(-wv, wn);
         // Organic cumulus cloud & sky reflection across ripples
         float cloudN = _kuWNoise(reflDir.xz * 2.6 + wp * 0.015 + vec2(wt * 0.02, 0.0)) * 0.65
@@ -178,37 +180,38 @@ function applyKuPhotorealWaterShader(material, uTime, uNight, uSunset, uFresnelS
         // Organic overhanging Bengal Rain-Tree / Krishnachura canopy reflection patches (NON-grid!)
         float canopyN = _kuWNoise(wp * 0.095 + wn.xz * 1.6) * 0.65 + _kuWNoise(wp * 0.22 - wn.xz * 2.2) * 0.35;
         float canopyMask = smoothstep(0.42, 0.74, canopyN);
-        vec3 canopyTint = mix(vec3(0.015, 0.072, 0.032), vec3(0.005, 0.016, 0.014), uKuWNight);
-        vec3 daySky = mix(vec3(0.16, 0.28, 0.38), vec3(0.06, 0.17, 0.34), clamp(reflDir.y * 1.45, 0.0, 1.0))
-                    + vec3(0.22, 0.23, 0.24) * smoothstep(0.56, 0.84, cloudN);
-        daySky = mix(daySky, canopyTint * 1.65, canopyMask * 0.56);
-        vec3 sunsetSky = mix(vec3(0.95, 0.50, 0.22), vec3(0.18, 0.22, 0.44), clamp(reflDir.y * 1.5, 0.0, 1.0));
-        vec3 nightSky = vec3(0.012, 0.030, 0.075);
+        vec3 canopyTint = mix(vec3(0.014, 0.070, 0.030), vec3(0.005, 0.016, 0.014), uKuWNight);
+        vec3 daySky = mix(vec3(0.15, 0.29, 0.40), vec3(0.05, 0.16, 0.35), clamp(reflDir.y * 1.45, 0.0, 1.0))
+                    + vec3(0.24, 0.25, 0.26) * smoothstep(0.55, 0.84, cloudN);
+        daySky = mix(daySky, canopyTint * 1.65, canopyMask * 0.55);
+        vec3 sunsetSky = mix(vec3(0.98, 0.54, 0.24), vec3(0.22, 0.20, 0.44), clamp(reflDir.y * 1.42, 0.0, 1.0))
+                       + vec3(0.22, 0.12, 0.06) * smoothstep(0.54, 0.82, cloudN);
+        vec3 nightSky = vec3(0.012, 0.032, 0.078);
         vec3 skyRefl = mix(daySky, nightSky, uKuWNight);
-        skyRefl = mix(skyRefl, sunsetSky, uKuWSunset * 0.90);
+        skyRefl = mix(skyRefl, sunsetSky, uKuWSunset * 0.92);
         // Deep natural Khulna campus lake olive-jade body (authentic organic water, zero bright neon turquoise!)
-        vec3 deepCol = mix(vec3(0.009, 0.042, 0.034), vec3(0.005, 0.014, 0.028), uKuWNight);
-        vec3 shallowJade = mix(vec3(0.022, 0.082, 0.058), vec3(0.008, 0.022, 0.036), uKuWNight);
+        vec3 deepCol = mix(vec3(0.008, 0.040, 0.033), vec3(0.004, 0.013, 0.026), uKuWNight);
+        vec3 shallowJade = mix(vec3(0.020, 0.082, 0.058), vec3(0.008, 0.022, 0.036), uKuWNight);
         float depthVar = _kuWNoise(wp * 0.065 + vec2(3.1, -5.7));
-        float caustic = smoothstep(0.64, 0.92, _kuWNoise(wp * 1.9 + wn.xz * 2.4 + vec2(wt * 0.35, -wt * 0.28))) * (1.0 - uKuWNight) * 0.028;
-        vec3 baseWater = mix(deepCol, shallowJade, depthVar * 0.65) * (0.88 + h0 * 0.52) + vec3(0.06, 0.16, 0.11) * caustic;
+        float caustic = smoothstep(0.64, 0.92, _kuWNoise(wp * 1.9 + wn.xz * 2.4 + vec2(wt * 0.35, -wt * 0.28))) * (1.0 - uKuWNight) * 0.030;
+        vec3 baseWater = mix(deepCol, shallowJade, depthVar * 0.65) * (0.86 + h0 * 0.56) + vec3(0.06, 0.16, 0.11) * caustic;
         baseWater = mix(baseWater, canopyTint, canopyMask * 0.44);
         // Warm shimmering campus lamp reflections on ripples at dusk/night!
-        float lampShimmer = pow(clamp(_kuWNoise(wp * 1.35 + wn.xz * 5.2 + vec2(0.0, -wt * 0.65)), 0.0, 1.0), 5.5);
-        vec3 nightLampRefl = vec3(1.0, 0.76, 0.34) * lampShimmer * (uKuWNight * 0.34 + uKuWSunset * 0.20);
-        // Crisp sunlit diamond sparkles dancing across wave crests
+        float lampShimmer = pow(clamp(_kuWNoise(wp * 1.35 + wn.xz * 5.4 + vec2(0.0, -wt * 0.65)), 0.0, 1.0), 5.2);
+        vec3 nightLampRefl = vec3(1.0, 0.78, 0.36) * lampShimmer * (uKuWNight * 0.38 + uKuWSunset * 0.24);
+        // Crisp sunlit diamond sparkles & silky golden-hour sheen dancing across wave crests
         vec3 sunDir = normalize(mix(vec3(0.48, 0.55, -0.68), vec3(-0.78, 0.16, -0.58), uKuWSunset));
         float rDotV = clamp(dot(reflect(-sunDir, wn), wv), 0.0, 1.0);
-        float silkGlint = pow(rDotV, 28.0) * 0.26;
-        float diamondGlint = pow(rDotV, 220.0) * 2.25;
-        float glint = (silkGlint + diamondGlint) * (1.0 - uKuWNight * 0.86) * (0.80 + uKuWSunset * 0.85);
-        vec3 glintCol = mix(vec3(1.0, 0.98, 0.90), vec3(1.0, 0.72, 0.30), uKuWSunset);
-        diffuseColor.rgb = mix(baseWater, skyRefl, clamp(fres, 0.08, 0.78)) + glintCol * glint + nightLampRefl;`,
+        float silkGlint = pow(rDotV, 26.0) * (0.28 + uKuWSunset * 0.16);
+        float diamondGlint = pow(rDotV, 210.0) * 2.35;
+        float glint = (silkGlint + diamondGlint) * (1.0 - uKuWNight * 0.86) * (0.82 + uKuWSunset * 0.88);
+        vec3 glintCol = mix(vec3(1.0, 0.98, 0.90), vec3(1.0, 0.74, 0.32), uKuWSunset);
+        diffuseColor.rgb = mix(baseWater, skyRefl, clamp(fres, 0.08, 0.80)) + glintCol * glint + nightLampRefl;`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(0.07 + abs(_kuWFbm(vKuWaterPos.xz * 1.8, uKuWTime * 0.85)) * 0.18, 0.05, 0.22);`,
+        roughnessFactor = clamp(0.06 + abs(_kuWFbm(vKuWaterPos.xz * 1.8, uKuWTime * 0.85)) * 0.17, 0.045, 0.21);`,
       );
   };
   material.needsUpdate = true;
@@ -813,6 +816,146 @@ function makeAb3ReliefMuralTex() {
       ctx.stroke();
     }, 2.2);
   }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Original Hand-Painted High-Res Bangladeshi Fine Arts Canvas Texture for AB-3 Exhibition Gallery!
+ * 4 museum themes: 'sundarbans' | 'rupsha' | 'krishnachura' | 'jibanananda'
+ */
+function makeFineArtCanvasTex(theme) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 320;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(theme === 'sundarbans' ? 3011 : theme === 'rupsha' ? 3022 : theme === 'krishnachura' ? 3033 : 3044);
+  if (theme === 'sundarbans') {
+    const sky = ctx.createLinearGradient(0, 0, 0, 195);
+    sky.addColorStop(0, '#1e3a5f'); sky.addColorStop(0.55, '#c77d48'); sky.addColorStop(1, '#f6d48a');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 512, 195);
+    ctx.fillStyle = 'rgba(255, 242, 186, 0.92)';
+    ctx.beginPath(); ctx.arc(285, 138, 34, 0, Math.PI * 2); ctx.fill();
+    const wat = ctx.createLinearGradient(0, 195, 0, 320);
+    wat.addColorStop(0, '#b97b4c'); wat.addColorStop(0.38, '#1a4c42'); wat.addColorStop(1, '#0d2b28');
+    ctx.fillStyle = wat; ctx.fillRect(0, 195, 512, 125);
+    ctx.fillStyle = 'rgba(255, 232, 190, 0.28)';
+    ctx.fillRect(0, 172, 512, 26);
+    for (let i = 0; i < 34; i++) {
+      const mx = i < 17 ? i * 13 : 305 + (i - 17) * 13;
+      const mh = 34 + rnd() * 58;
+      ctx.fillStyle = i % 2 === 0 ? '#113025' : '#183f30';
+      ctx.beginPath(); ctx.arc(mx, 195 - mh * 0.55, 16 + rnd() * 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(mx - 3, 195 - mh * 0.55, 6, mh * 0.6);
+    }
+    for (let s = 0; s < 14; s++) {
+      ctx.fillStyle = `rgba(255, 228, 152, ${0.42 - s * 0.025})`;
+      ctx.fillRect(250 - s * 2 + Math.sin(s) * 6, 202 + s * 7, 70 - s * 2, 3);
+    }
+    ctx.fillStyle = '#1f1612';
+    ctx.beginPath(); ctx.moveTo(155, 248); ctx.quadraticCurveTo(212, 262, 268, 244); ctx.lineTo(256, 256); ctx.quadraticCurveTo(212, 268, 166, 256); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(212, 245, 18, Math.PI, 0); ctx.fill();
+  } else if (theme === 'rupsha') {
+    const sky = ctx.createLinearGradient(0, 0, 0, 185);
+    sky.addColorStop(0, '#311b47'); sky.addColorStop(0.5, '#b83d46'); sky.addColorStop(1, '#f3a655');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 512, 185);
+    ctx.fillStyle = '#ffe59c';
+    ctx.beginPath(); ctx.arc(146, 134, 28, 0, Math.PI * 2); ctx.fill();
+    const riv = ctx.createLinearGradient(0, 185, 0, 320);
+    riv.addColorStop(0, '#d97742'); riv.addColorStop(0.45, '#3b2b52'); riv.addColorStop(1, '#191b33');
+    ctx.fillStyle = riv; ctx.fillRect(0, 185, 512, 135);
+    ctx.fillStyle = '#251a2e'; ctx.fillRect(0, 174, 512, 14);
+    for (const [bx, by, sc, sailCol] of [[195, 232, 1.0, '#fff4dc'], [328, 218, 0.82, '#f9d89c'], [404, 206, 0.58, '#fde6c2']]) {
+      ctx.fillStyle = '#1d1414';
+      ctx.beginPath(); ctx.moveTo(bx - 42 * sc, by); ctx.quadraticCurveTo(bx, by + 18 * sc, bx + 42 * sc, by - 4 * sc); ctx.lineTo(bx + 32 * sc, by + 11 * sc); ctx.quadraticCurveTo(bx, by + 22 * sc, bx - 32 * sc, by + 10 * sc); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = sailCol;
+      ctx.beginPath(); ctx.moveTo(bx - 6 * sc, by - 4 * sc); ctx.quadraticCurveTo(bx + 26 * sc, by - 48 * sc, bx + 2 * sc, by - 88 * sc); ctx.lineTo(bx - 16 * sc, by - 12 * sc); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#3b2416'; ctx.lineWidth = 2.2 * sc;
+      ctx.beginPath(); ctx.moveTo(bx - 4 * sc, by + 2 * sc); ctx.lineTo(bx + 2 * sc, by - 90 * sc); ctx.stroke();
+    }
+    for (let r = 0; r < 18; r++) {
+      ctx.fillStyle = 'rgba(255, 198, 122, 0.24)';
+      ctx.fillRect(88 + rnd() * 320, 194 + r * 6.5, 34 + rnd() * 58, 2.2);
+    }
+  } else if (theme === 'krishnachura') {
+    const sky = ctx.createLinearGradient(0, 0, 0, 220);
+    sky.addColorStop(0, '#1f5694'); sky.addColorStop(0.55, '#6da8d4'); sky.addColorStop(1, '#e8efe2');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 512, 220);
+    // Warm sunlight glow & painted cumulus clouds
+    for (let cl = 0; cl < 9; cl++) {
+      ctx.fillStyle = 'rgba(255, 252, 240, 0.42)';
+      ctx.beginPath(); ctx.ellipse(260 + cl * 26 + rnd() * 20, 58 + rnd() * 34, 34 + rnd() * 22, 14 + rnd() * 9, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    const lawn = ctx.createLinearGradient(0, 208, 0, 320);
+    lawn.addColorStop(0, '#467d31'); lawn.addColorStop(0.55, '#2f5e24'); lawn.addColorStop(1, '#1e4219');
+    ctx.fillStyle = lawn; ctx.fillRect(0, 208, 512, 112);
+    // Painterly Khulna University red-brick colonnade w/ warm sunlit highlights & arched windows
+    ctx.fillStyle = '#8b3523'; ctx.fillRect(216, 128, 252, 92);
+    ctx.fillStyle = '#b44b31'; ctx.fillRect(216, 128, 252, 18);
+    ctx.fillStyle = '#efe5d2'; ctx.fillRect(208, 120, 268, 11); ctx.fillRect(208, 214, 268, 8);
+    for (let a = 0; a < 5; a++) {
+      ctx.fillStyle = '#243c54';
+      ctx.fillRect(234 + a * 46, 152, 24, 52);
+      ctx.fillStyle = 'rgba(186, 222, 248, 0.35)';
+      ctx.fillRect(236 + a * 46, 154, 9, 44);
+    }
+    // Sweeping organic dark-bark Krishnachura trunk & spreading boughs
+    ctx.strokeStyle = '#311e13'; ctx.lineWidth = 14; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(112, 294); ctx.quadraticCurveTo(126, 198, 160, 120); ctx.stroke();
+    ctx.lineWidth = 6.5;
+    ctx.beginPath(); ctx.moveTo(132, 182); ctx.quadraticCurveTo(188, 142, 256, 114); ctx.moveTo(130, 168); ctx.quadraticCurveTo(86, 134, 42, 108); ctx.stroke();
+    // Layered impressionist dabs: deep shadow leaves -> mid emerald -> fiery scarlet & flame-orange blossom clusters!
+    for (let i = 0; i < 240; i++) {
+      const ang = rnd() * Math.PI * 2;
+      const rad = Math.pow(rnd(), 0.65);
+      const fx = 152 + Math.cos(ang) * 145 * rad;
+      const fy = 86 + Math.sin(ang) * 62 * rad;
+      if (fy < 14 || fy > 168) continue;
+      const w = 6 + rnd() * 14, h = 4 + rnd() * 9;
+      ctx.fillStyle = i < 70 ? '#1b471e' : (i < 125 ? '#2e6b29' : (i < 185 ? '#c82222' : (i < 222 ? '#ea580c' : '#fb923c')));
+      ctx.globalAlpha = 0.78 + rnd() * 0.22;
+      ctx.beginPath(); ctx.ellipse(fx, fy, w, h, rnd() * Math.PI, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1.0;
+    // Dappled tree shadow & scattered fallen scarlet petals across the lush campus lawn
+    ctx.fillStyle = 'rgba(14, 34, 16, 0.36)';
+    ctx.beginPath(); ctx.ellipse(135, 272, 118, 28, 0, 0, Math.PI * 2); ctx.fill();
+    for (let p = 0; p < 85; p++) {
+      ctx.fillStyle = p % 3 === 0 ? '#dc2626' : (p % 3 === 1 ? '#f97316' : '#facc15');
+      ctx.beginPath(); ctx.ellipse(26 + rnd() * 268, 232 + rnd() * 78, 3.5 + rnd() * 2.5, 1.8, rnd() * Math.PI, 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    const sky = ctx.createLinearGradient(0, 0, 0, 215);
+    sky.addColorStop(0, '#0f1f3a'); sky.addColorStop(0.58, '#23436b'); sky.addColorStop(1, '#58789b');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 512, 215);
+    const mg = ctx.createRadialGradient(356, 86, 12, 356, 86, 72);
+    mg.addColorStop(0, '#fffef2'); mg.addColorStop(0.45, 'rgba(248, 245, 220, 0.55)'); mg.addColorStop(1, 'rgba(248, 245, 220, 0)');
+    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(356, 86, 72, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fffde8'; ctx.beginPath(); ctx.arc(356, 86, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#12263f'; ctx.fillRect(0, 212, 512, 108);
+    for (let r = 0; r < 14; r++) {
+      ctx.fillStyle = `rgba(240, 246, 255, ${0.34 - r * 0.02})`;
+      ctx.fillRect(326 - r * 2, 220 + r * 6.5, 62 + r * 3, 2.5);
+    }
+    for (let k = 0; k < 28; k++) {
+      const kx = 16 + k * 9.5 + rnd() * 6;
+      const kh = 45 + rnd() * 58;
+      ctx.strokeStyle = '#1f3b32'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(kx, 316); ctx.quadraticCurveTo(kx + 12, 316 - kh * 0.6, kx + 22, 316 - kh); ctx.stroke();
+      ctx.fillStyle = 'rgba(244, 248, 255, 0.85)';
+      ctx.beginPath(); ctx.ellipse(kx + 24, 316 - kh, 12, 4.5, -0.45, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2.6;
+    for (const [bx, by, bs] of [[118, 92, 1.0], [164, 76, 0.85], [208, 104, 0.78], [252, 86, 0.68]]) {
+      ctx.beginPath();
+      ctx.moveTo(bx - 16 * bs, by + 5 * bs); ctx.quadraticCurveTo(bx - 6 * bs, by - 7 * bs, bx, by + 1 * bs);
+      ctx.quadraticCurveTo(bx + 6 * bs, by - 7 * bs, bx + 16 * bs, by + 5 * bs);
+      ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = 'rgba(255, 250, 235, 0.14)'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 504, 312);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -1745,6 +1888,19 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
           osc.connect(g).connect(ctx.destination);
           osc.start(now + off); osc.stop(now + off + 0.22);
         }
+      } else if (kind === 'chime') {
+        // Warm ceremonial gallery / Shaheed Minar resonant brass chime triad!
+        for (const [f, off] of [[523.25, 0.0], [659.25, 0.11], [783.99, 0.22]]) {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + off);
+          g.gain.setValueAtTime(0.001, now + off);
+          g.gain.linearRampToValueAtTime(0.068, now + off + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.88);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now + off); osc.stop(now + off + 0.90);
+        }
       } else if (kind === 'tea' || kind === 'book' || kind === 'barrier') {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
@@ -1787,6 +1943,19 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
   const teaSteamPuffs = [];
   let libraryIntGroupRef = null;
   let adminIntGroupRef = null;
+  let ab3IntGroupRef = null;
+  let golpataIntGroupRef = null;
+  let ab3SculptureMesh = null;
+  let shaheedTributeWreath = null;
+  let shaheedTributePlaced = false;
+  let ab3ArtTourIdx = 0;
+  const odommoUplightCones = [];
+  const ab3ArtCaptions = [
+    '🎨 ১/৪ সুন্দরবনের ভোর (জলরঙ) — চারুকলা স্কুল, খুলনা বিশ্ববিদ্যালয়',
+    '🎨 ২/৪ রূপসা নদীর খেয়া (তৈলচিত্র) — পাল তোলা নৌকা ও গোধূলি',
+    '🎨 ৩/৪ খুবি কৃষ্ণচূড়া বসন্ত (অ্যাক্রিলিক) — লাল ইট ও কৃষ্ণচূড়ার ক্যাম্পাস',
+    '🎨 ৪/৪ রূপসী বাংলা · জীবনানন্দ (মিশ্র মাধ্যম) — জোছনা, কাশফুল ও সাদা বক',
+  ];
   const kuStrollerSpecs = [
     {
       urlKey: 'ku_opt_student_panjabi', h: 1.74, name: 'রাফি (CSE · খুবি)', y: 0.02, speed: 1.18,
@@ -2534,8 +2703,9 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         const toRemove = [];
         model.traverse((obj) => {
           if (!obj.isMesh) return;
-          // Carve out solid ground-floor box inside Central Library so players can open the doors & walk into the real Reading Hall!
-          if (name === 'KU_Central_Library_Real_GLB' && (obj.name === 'GroundCore' || obj.name === 'GroundGlass')) {
+          // Carve out solid ground-floor cores inside Central Library & AB-3 Jibanananda Das so players can open the glass doors & walk inside!
+          if ((name === 'KU_Central_Library_Real_GLB' && (obj.name === 'GroundCore' || obj.name === 'GroundGlass')) ||
+              (name === 'KU_AB3_Jibanananda_GLB' && obj.name === 'GroundCenterBack')) {
             toRemove.push(obj);
             return;
           }
@@ -3038,15 +3208,21 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
           parentGrp.add(c);
         };
         if (url.includes('ku_opt_student_girl_teal')) {
-          // Friendly KU Receptionist behind Admin Building Veined-Marble Reception Counter!
+          // Friendly KU Receptionist behind Admin Building Veined-Marble Reception Counter + AB-3 Fine Arts Gallery Visitor (cleanly clear of viewing benches!)
           addInteriorCharacter(adminIntGroupRef, -1182.0 - 5.2, 0.26, 540.0 - 3.45, 1.63, Math.PI);
+          addInteriorCharacter(ab3IntGroupRef, -1342.0 + 0.05, 0.44, 522.0 + 1.98, 1.63, 0.0);
+        } else if (url.includes('ku_opt_student_panjabi')) {
+          // Art-loving KU Student admiring the Sundarbans & Rupsha paintings inside AB-3 Fine Arts Gallery!
+          addInteriorCharacter(ab3IntGroupRef, -1342.0 - 2.6, 0.44, 522.0 - 1.55, 1.74, Math.PI);
         } else if (url.includes('ku_opt_student_kurta')) {
           // Friendly KU Librarian behind Central Library Circulation Desk!
           addInteriorCharacter(libraryIntGroupRef, -1412.0, 0.64, 480.0 - 2.15, 1.72, Math.PI);
         } else if (url.includes('ku_opt_student_girl_seated')) {
-          // 2 Quiet KU Students studying at the front Central Library Reading Hall tables!
+          // 2 Quiet KU Students studying at the front Central Library Reading Hall tables + 2 seated chatting students inside Golpata Cafeteria!
           addInteriorCharacter(libraryIntGroupRef, -1412.0 - 4.6, 0.64, 480.0 + 0.96, 1.18, Math.PI);
           addInteriorCharacter(libraryIntGroupRef, -1412.0 + 4.6, 0.64, 480.0 + 0.96, 1.18, Math.PI);
+          addInteriorCharacter(golpataIntGroupRef, -1388.0 + 1.97, 0.50, 594.0 - 3.6 - 0.92, 1.18, 0.0);
+          addInteriorCharacter(golpataIntGroupRef, -1388.0 + 1.97, 0.50, 594.0 + 3.6 + 0.92, 1.18, Math.PI);
         }
         if (url.includes('ku_opt_bicycle.glb') && !campusCyclist) {
           const cycGrp = new THREE.Group();
@@ -3137,16 +3313,30 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         b.position.set(bc.x, bc.y, bc.z);
         b.rotation.y = bc.rotY;
         b.scale.setScalar(bc.scale);
-        // Traditional bow hurricane lantern (`হারিকেন লণ্ঠন`) gently bobbing with the boat at dusk & night!
-        const lPost = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.020, 0.55, 6), kuDarkWood);
+        // Traditional bow hurricane lantern (`হারিকেন লণ্ঠন`) + carved wooden Bengal oars (`বৈঠা`) merged cleanly into 1 subgroup per boat!
+        const bAcc = new THREE.Group();
+        const lPost = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.020, 0.55, 6), kuWarmTeak);
         lPost.position.set(0.0, 0.42, 0.92);
-        b.add(lPost);
+        bAcc.add(lPost);
         const lCap = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.07, 8), kuGold);
         lCap.position.set(0.0, 0.72, 0.92);
-        b.add(lCap);
+        bAcc.add(lCap);
         const lGlobe = new THREE.Mesh(new THREE.SphereGeometry(0.062, 8, 6), kuCafeBulbMat);
         lGlobe.position.set(0.0, 0.65, 0.92);
-        b.add(lGlobe);
+        bAcc.add(lGlobe);
+        for (const osgn of [-1, 1]) {
+          const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.020, 1.35, 6), kuWarmTeak);
+          oar.rotation.x = Math.PI * 0.48;
+          oar.rotation.z = osgn * 0.12;
+          oar.position.set(osgn * 0.24, 0.24, -0.05);
+          bAcc.add(oar);
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.32), kuWarmTeak);
+          blade.position.set(osgn * 0.29, 0.22, -0.74);
+          blade.rotation.y = osgn * 0.12;
+          bAcc.add(blade);
+        }
+        try { mergeStaticMeshes(bAcc); } catch {}
+        b.add(bAcc);
         addNightGlowHalo(bc.x, bc.y + 0.85, bc.z, 2.0);
         addUltraNightLight(bc.x, bc.y + 1.15, bc.z, 0xffcc70, 12.0, 8.5);
         dynamicG.add(b);
@@ -3273,6 +3463,16 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         lb.position.set(gx + 1.3, 2.76, cz + lz);
         staticG.add(lb);
         addNightGlowHalo(gx + 1.3, 2.76, cz + lz, 1.8);
+      }
+      // Draped Warm Edison Fairy-Bulb String Lights under the Grand Ghat Timber Pergola Rafters (`highDetailG` — 0 cost on Low!)
+      for (const pxOff of [0.18, 2.42]) {
+        rodBetween(highDetailG, [gx + pxOff, 3.12, cz - 3.85], [gx + pxOff, 3.12, cz + 3.85], 0.009, kuSteelDark, 4);
+        for (let fz = -3.3; fz <= 3.31; fz += 1.1) {
+          const sag = Math.sin(((fz + 3.3) / 6.6) * Math.PI) * 0.16;
+          const fb = new THREE.Mesh(new THREE.SphereGeometry(0.062, 7, 6), kuCafeBulbMat);
+          fb.position.set(gx + pxOff, 3.06 - sag, cz + fz);
+          highDetailG.add(fb);
+        }
       }
       addUltraNightLight(gx + 0.4, 2.6, cz, 0xffd288, 20.0, 12.0);
       addCampusBench(gx + 1.35, cz - 2.0, -Math.PI * 0.5, 'পুকুর ঘাট বসার বেঞ্চ (KU Ghat)', 0.36);
@@ -4464,7 +4664,24 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     addSlab(OX, OZ, 13.6, 13.6, 0.50);
     addOBB(OX, OZ, 5.2, 5.2, 0, 8.8);
     addSign(dynamicG, { title: 'অদম্য বাংলা · শহীদ হাদী চত্বর', subtitle: 'মহান মুক্তিযুদ্ধের ভাস্কর্য · খুলনা বিশ্ববিদ্যালয়', bg: '#451a03', accent: '#fde047' }, [OX + 3.05, 1.48, OZ], Math.PI * 0.5, 3.6, 0.84);
-    // 4 Architectural Bronze Monument Ground Uplight Housings + Corner Brick-and-Marble Ixora Flower Planters!
+    // 4 Architectural Bronze Monument Ground Uplight Housings + Silky Vertical-Gradient Volumetric Night Uplight Beams + Corner Planters!
+    const uplightBeamTex = (() => {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 256, 0, 0);
+      g.addColorStop(0.0, 'rgba(255, 228, 162, 0.0)');
+      g.addColorStop(0.08, 'rgba(255, 228, 162, 0.85)');
+      g.addColorStop(0.45, 'rgba(255, 222, 148, 0.32)');
+      g.addColorStop(0.85, 'rgba(255, 218, 140, 0.06)');
+      g.addColorStop(1.0, 'rgba(255, 218, 140, 0.0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 256);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    })();
+    const uplightBeamMat = new THREE.MeshBasicMaterial({
+      map: uplightBeamTex, color: 0xffe4a8, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const uplightConeGeo = new THREE.CylinderGeometry(1.15, 0.12, 4.8, 16, 1, true);
+    uplightConeGeo.translate(0, 2.4, 0); // Anchor base strictly at y = 0 so cone springs directly from lamp lens!
     for (const [ux, uz] of [[OX + 4.4, OZ - 4.4], [OX + 4.4, OZ + 4.4], [OX - 4.4, OZ - 4.4], [OX - 4.4, OZ + 4.4]]) {
       cylinder(staticG, 0.14, 0.18, 0.18, [ux, 0.59, uz], kuSteelDark, 8);
       const lens = new THREE.Mesh(new THREE.CircleGeometry(0.11, 10), kuCafeBulbMat);
@@ -4472,7 +4689,15 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       lens.position.set(ux, 0.69, uz);
       staticG.add(lens);
       addNightGlowHalo(ux, 0.85, uz, 1.4);
+      const cone = new THREE.Mesh(uplightConeGeo, uplightBeamMat);
+      cone.position.set(ux, 0.70, uz);
+      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(OX - ux, 4.4, OZ - uz).normalize());
+      cone.visible = false;
+      highDetailG.add(cone);
+      odommoUplightCones.push(cone);
     }
+    // Crisp brushed-brass commemorative trim bar fronting Odommo Bangla retaining podium (`highDetailG`!)
+    box(highDetailG, [0.06, 0.06, 6.2], [OX + 9.02, 0.44, OZ], kuGold, { castShadow: false });
     for (const [fx, fz] of [[OX + 9.2, OZ - 9.2], [OX + 9.2, OZ + 9.2], [OX - 9.2, OZ - 9.2], [OX - 9.2, OZ + 9.2]]) {
       box(staticG, [2.4, 0.28, 2.4], [fx, 0.18, fz], kuMutedBrick);
       box(staticG, [2.52, 0.06, 2.52], [fx, 0.34, fz], kuVeinedMarbleMat);
@@ -4540,24 +4765,54 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       const uRim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.025, 6, 14), kuGold);
       uRim.rotation.x = Math.PI * 0.5; uRim.position.set(smX + 4.95, 1.10, smZ + sgn * 3.65); highDetailG.add(uRim);
     }
-    // Authentic Ceremonial Floral Tribute Stands (`পুষ্পস্তবক`) standing cleanly visible above the plaque w/ woven fern greenery & layered blooms!
-    const fernMat = new THREE.MeshStandardMaterial({ color: 0x244c26, map: grassDiff, roughness: 0.88 });
-    const petalMarigold = new THREE.MeshStandardMaterial({ color: 0xe8941a, map: plasterDiff, roughness: 0.76 });
-    const petalRose = new THREE.MeshStandardMaterial({ color: 0xc2222c, map: plasterDiff, roughness: 0.74 });
-    for (const wz of [-1.65, 0.0, 1.65]) {
-      rodBetween(staticG, [smX + 2.10, 0.84, smZ + wz - 0.24], [smX + 1.88, 1.78, smZ + wz], 0.020, kuWarmTeak, 5);
-      rodBetween(staticG, [smX + 2.10, 0.84, smZ + wz + 0.24], [smX + 1.88, 1.78, smZ + wz], 0.020, kuWarmTeak, 5);
-      const fernBase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.08, 16), fernMat);
-      fernBase.position.set(smX + 1.98, 1.48, smZ + wz);
-      fernBase.rotation.z = 1.28;
-      staticG.add(fernBase);
-      for (let fi = 0; fi < 10; fi++) {
-        const fa = (fi / 10) * Math.PI * 2;
-        const fMat = (fi % 2 === 0 || wz === 0) ? petalRose : petalMarigold;
-        const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.082, 0), fMat);
-        fl.position.set(smX + 2.06, 1.48 + Math.sin(fa) * 0.28, smZ + wz + Math.cos(fa) * 0.28);
-        staticG.add(fl);
+    // Authentic Ceremonial Floral Tribute Stands (`পুষ্পস্তবক`) w/ bright woven emerald wreath rings, layered rose/marigold/rajanigandha blooms & satin ribbons!
+    const fernMat = new THREE.MeshStandardMaterial({ color: 0x357a38, map: grassDiff, roughness: 0.78 });
+    const petalMarigold = new THREE.MeshStandardMaterial({ color: 0xf4a418, map: plasterDiff, roughness: 0.72 });
+    const petalRose = new THREE.MeshStandardMaterial({ color: 0xd6242f, map: plasterDiff, roughness: 0.70 });
+    const petalIvory = new THREE.MeshStandardMaterial({ color: 0xfefae8, map: plasterDiff, roughness: 0.76 });
+    const buildEkusheyWreath = (targetGrp, wx, wy, wz, scale = 1.0, centerStyle = false) => {
+      rodBetween(targetGrp, [wx + 0.12 * scale, wy - 0.64 * scale, wz - 0.24 * scale], [wx - 0.10 * scale, wy + 0.30 * scale, wz], 0.020 * scale, kuWarmTeak, 5);
+      rodBetween(targetGrp, [wx + 0.12 * scale, wy - 0.64 * scale, wz + 0.24 * scale], [wx - 0.10 * scale, wy + 0.30 * scale, wz], 0.020 * scale, kuWarmTeak, 5);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32 * scale, 0.088 * scale, 10, 20), fernMat);
+      ring.position.set(wx, wy, wz);
+      ring.rotation.y = Math.PI * 0.5;
+      ring.rotation.x = -0.26;
+      targetGrp.add(ring);
+      for (let fi = 0; fi < 14; fi++) {
+        const fa = (fi / 14) * Math.PI * 2;
+        const fMat = centerStyle ? (fi % 3 === 0 ? petalIvory : (fi % 2 === 0 ? petalRose : petalMarigold)) : (fi % 3 === 0 ? petalIvory : (fi % 2 === 0 ? petalMarigold : petalRose));
+        const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.072 * scale, 0), fMat);
+        fl.position.set(wx + 0.075 * scale, wy + Math.sin(fa) * 0.31 * scale, wz + Math.cos(fa) * 0.31 * scale);
+        targetGrp.add(fl);
       }
+      // Twin crisp white & crimson satin Ekushey tribute ribbons draping gracefully below wreath
+      for (const rsgn of [-1, 1]) {
+        const rib = box(targetGrp, [0.022, 0.34 * scale, 0.072 * scale], [wx + 0.095 * scale, wy - 0.36 * scale, wz + rsgn * 0.10 * scale], rsgn < 0 ? petalIvory : petalRose, { castShadow: false });
+        rib.rotation.x = rsgn * 0.22;
+      }
+    };
+    for (const wz of [-1.65, 0.0, 1.65]) {
+      buildEkusheyWreath(staticG, smX + 1.98, 1.48, smZ + wz, 1.0, wz === 0);
+    }
+    // Live Interactive 4th Ceremonial Tribute Wreath unveiled when player presses `[E]` to Pay Tribute at Shaheed Minar!
+    {
+      const tribGrp = new THREE.Group();
+      buildEkusheyWreath(tribGrp, smX + 3.05, 1.24, smZ, 0.92, true);
+      try { mergeStaticMeshes(tribGrp); } catch {}
+      tribGrp.visible = false;
+      dynamicG.add(tribGrp);
+      shaheedTributeWreath = tribGrp;
+      serviceSpots.push({
+        x: smX + 5.8, z: smZ, radius: 3.6,
+        prompt: '🌺 [E] কেন্দ্রীয় শহীদ মিনারে পুষ্পস্তবক অর্পণ করুন (Pay Floral Tribute)',
+        message: '🌺 ভাষা শহীদদের স্মরণে শ্রদ্ধাঞ্জলি ও পুষ্পস্তবক অর্পণ করলেন!',
+        sfx: 'chime',
+        onTrigger: () => {
+          shaheedTributePlaced = true;
+          if (shaheedTributeWreath) shaheedTributeWreath.visible = true;
+          return '🌺 ভাষা শহীদদের স্মরণে পুষ্পস্তবক অর্পণ সম্পন্ন হলো (একুশে ফেব্রুয়ারি · খুবি)!';
+        },
+      });
     }
     urnList.push([smX + 4.8, smZ - 5.2, 1.2, 0, 0.16], [smX + 4.8, smZ + 5.2, 1.2, 0, 0.16]);
     // Authentic Ekushey February Bengali `আলপনা` Courtyard Art (100% clear in front of steps!) + Brass Ceremonial Stanchions & Monument Uplights!
@@ -5079,22 +5334,27 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     zoneBoxes.push({ minX: a1X - 10, maxX: a1X + 10, minZ: a1Z - 19, maxZ: a1Z + 19, minY: 0, maxY: 14, label: 'ড. সত্যেন্দ্রনাথ বসু একাডেমিক ভবন (AB-1 · KU)' });
 
     // AB-3 (`কবি জীবনানন্দ দাশ একাডেমিক ভবন` — `ku_ab3_jibanananda.glb` @ [-1342, 0, 522], rotY = +PI/2!)
+    // Carved-out Ground Center Hall -> Walkable Distance-Culled Fine Arts & Humanities Exhibition Gallery (`ab3Int`, 0 cost beyond 72m!)
     const ab3X = -1342.0, ab3Z = 522.0;
-    addOBB(ab3X, ab3Z, 17.6, 36.4, 0, 15.6);
+    addOBB(ab3X - 0.8, ab3Z - 10.6, 16.4, 14.4, 0, 15.6); // North Ground Wing
+    addOBB(ab3X - 0.8, ab3Z + 10.6, 16.4, 14.4, 0, 15.6); // South Ground Wing
+    addOBB(ab3X - 8.1, ab3Z, 1.4, 7.6, 0, 15.6);          // West Rear Wall
+    addOBB(ab3X + 7.52, ab3Z - 2.55, 0.45, 1.72, 0, 4.2); // Front North Sidelight Jamb
+    addOBB(ab3X + 7.52, ab3Z + 2.55, 0.45, 1.72, 0, 4.2); // Front South Sidelight Jamb
+    addSlab(ab3X, ab3Z, 16.8, 7.4, 0.44);
+    stairRamps.push({ minX: ab3X + 7.5, maxX: ab3X + 10.9, minZ: ab3Z - 2.6, maxZ: ab3Z + 2.6, axis: 'x', c0: ab3X + 10.9, c1: ab3X + 7.5, y0: 0.04, y1: 0.44 });
     addSign(dynamicG, {
       title: 'কবি জীবনানন্দ দাশ একাডেমিক ভবন (একাডেমিক ভবন-৩)',
       subtitle: 'ACADEMIC BUILDING 3 · ARTS · HUMANITIES · FINE ARTS',
       bg: '#0f2942', accent: '#fde047', width: 1024, height: 200,
     }, [ab3X + 9.25, 4.45, ab3Z], Math.PI * 0.5, 13.8, 1.65);
     addCampusDeyalika(ab3X + 11.4, ab3Z - 16.2, Math.PI * 0.5, 'খুলনা বিশ্ববিদ্যালয় দেয়ালিকা · জীবনানন্দ চত্বর');
-    // Authentic Twin Polished Black-Galaxy Granite Entrance Portal Piers, Recessed Bronze Glass Lobby Doors & Low Brick Mural Planters (`12_ab3_jibanananda_murals.jpg`!)
-    // Recessed bronze-framed double glass lobby entrance doors + stainless pull handles between the twin black-granite piers!
-    box(staticG, [0.22, 3.45, 4.35], [ab3X + 7.45, 1.88, ab3Z], kuSteelDark, { castShadow: false });
-    box(staticG, [0.16, 3.12, 4.02], [ab3X + 7.52, 1.86, ab3Z], kuModernGlass);
-    for (const dz of [-1.05, 0.0, 1.05]) box(staticG, [0.20, 3.25, 0.08], [ab3X + 7.58, 1.88, ab3Z + dz], kuSteelDark, { castShadow: false });
-    box(staticG, [0.20, 0.12, 4.18], [ab3X + 7.58, 2.75, ab3Z], kuSteelDark, { castShadow: false });
-    for (const hz of [-0.14, 0.14]) cylinder(staticG, 0.018, 0.018, 0.72, [ab3X + 7.72, 1.38, ab3Z + hz], kuChrome, 6);
+    // Open architectural bronze-and-glass entrance frame (clear center opening for live hinged double glass doors into AB-3 Gallery!)
+    box(staticG, [0.22, 0.14, 6.80], [ab3X + 7.52, 3.24, ab3Z], kuSteelDark, { castShadow: false });
+    box(staticG, [0.14, 0.78, 6.72], [ab3X + 7.52, 3.70, ab3Z], kuGlass, { castShadow: false });
     for (const sgn of [-1, 1]) {
+      box(staticG, [0.20, 3.68, 0.14], [ab3X + 7.52, 2.28, ab3Z + sgn * 1.68], kuSteelDark, { castShadow: false });
+      box(staticG, [0.14, 2.76, 1.64], [ab3X + 7.52, 1.82, ab3Z + sgn * 2.55], kuGlass, { castShadow: false });
       // Polished black-granite entrance piers flanking AB-3 central ground-floor lobby between golden folk murals!
       box(staticG, [0.42, 3.85, 2.15], [ab3X + 8.98, 2.02, ab3Z + sgn * 3.35], kuBlackGalaxyMat);
       box(staticG, [0.46, 0.10, 2.24], [ab3X + 8.98, 3.98, ab3Z + sgn * 3.35], kuVeinedMarbleMat);
@@ -5109,11 +5369,12 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       urnList.push([ab3X + 10.6, ab3Z + sgn * 4.4, 1.22, 0, 0.02]);
       addHeritageLantern(ab3X + 14.8, ab3Z + sgn * 4.8, 0.0, false);
     }
-    // Grand Interlocking-Brick & Veined-Marble Ceremonial Entrance Promenade connecting AB-3 Lobby straight to Main Cross Avenue!
+    // Grand Interlocking-Brick & Veined-Marble Ceremonial Entrance Promenade + 2 Marble Entrance Steps up to AB-3 Gallery Plinth!
     box(staticG, [24.0, 0.04, 7.6], [ab3X + 21.5, 0.022, ab3Z], kuHerringboneMat, { castShadow: false, uvScale: 2.2 });
     box(staticG, [24.0, 0.055, 0.34], [ab3X + 21.5, 0.030, ab3Z - 3.92], kuVeinedMarbleMat, { castShadow: false });
     box(staticG, [24.0, 0.055, 0.34], [ab3X + 21.5, 0.030, ab3Z + 3.92], kuVeinedMarbleMat, { castShadow: false });
-    box(staticG, [2.2, 0.14, 7.8], [ab3X + 9.8, 0.07, ab3Z], kuVeinedMarbleMat, { castShadow: false });
+    box(staticG, [2.2, 0.14, 7.8], [ab3X + 10.2, 0.07, ab3Z], kuVeinedMarbleMat, { castShadow: false });
+    box(staticG, [1.2, 0.28, 7.2], [ab3X + 9.75, 0.14, ab3Z], kuVeinedMarbleMat, { castShadow: false });
     studentGirlTealList.push([ab3X + 12.6, ab3Z + 1.4, 1.63, -2.2, 0.04]);
     studentPanjabiList.push([ab3X + 13.8, ab3Z - 1.2, 1.74, 1.1, 0.04]);
     addLogoMedallion(dynamicG, [ab3X + 9.22, 2.95, ab3Z - 3.35], Math.PI * 0.5, 0.62);
@@ -5134,9 +5395,130 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       addDrainPipe(ab3X - 7.55, sz + sgn * 0.20, 14.5);
       addDrainPipe(ab3X + 7.55, sz + sgn * 0.20, 14.5);
     }
-    // Real Hinged Double Glass Entrance Doors on AB-3 Jibanananda Das Building (`[E]` Open / Close!)
-    addHingedDoubleDoor({ x: ab3X + 7.52, y: 0.30, z: ab3Z, rotY: Math.PI * 0.5, width: 3.30, height: 2.75, style: 'glass', name: 'একাডেমিক ভবন-৩ এর দরজা' });
-    zoneBoxes.push({ minX: ab3X - 10, maxX: ab3X + 12, minZ: ab3Z - 19, maxZ: ab3Z + 19, minY: 0, maxY: 16, label: 'কবি জীবনানন্দ দাশ একাডেমিক ভবন (AB-3 · KU)' });
+    // Real Hinged Double Glass Entrance Doors on AB-3 Jibanananda Das Building (`[E]` Open / Close -> Walk into Fine Arts Gallery!)
+    addHingedDoubleDoor({ x: ab3X + 7.52, y: 0.44, z: ab3Z, rotY: Math.PI * 0.5, width: 3.30, height: 2.75, style: 'glass', name: 'একাডেমিক ভবন-৩ চারুকলা গ্যালারির দরজা' });
+    // Distance-Culled Walkable AB-3 Fine Arts & Humanities Exhibition Gallery (`ab3Int` — 0 draw calls beyond 72m!)
+    {
+      const ab3Int = new THREE.Group();
+      root.add(ab3Int);
+      ab3IntGroupRef = ab3Int;
+      const fy = 0.44;
+      const galWallMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, map: plasterDiff, roughness: 0.86 });
+      const galCeilMat = new THREE.MeshStandardMaterial({ color: 0xf7f5ef, emissive: 0xfff8ea, emissiveIntensity: 0.12, roughness: 0.90 });
+      const galVelvetMat = new THREE.MeshStandardMaterial({ color: 0x145338, roughness: 0.88 });
+      const galTeakMat = new THREE.MeshStandardMaterial({ color: 0x7c4b27, map: teakDeckDiff, roughness: 0.60 });
+      // Polished veined-marble gallery floor, crimson-gold runner carpet, bright gallery walls & acoustic illuminated ceiling!
+      box(ab3Int, [14.8, 0.03, 6.72], [ab3X + 0.05, fy + 0.015, ab3Z], kuVeinedMarbleMat, { castShadow: false, uvScale: 2.4 });
+      box(ab3Int, [13.2, 0.018, 2.10], [ab3X + 0.45, fy + 0.036, ab3Z], kuSunRed, { castShadow: false });
+      for (const rsgn of [-1, 1]) box(ab3Int, [13.2, 0.020, 0.08], [ab3X + 0.45, fy + 0.037, ab3Z + rsgn * 1.00], kuGold, { castShadow: false });
+      box(ab3Int, [14.8, 3.68, 0.12], [ab3X + 0.05, fy + 1.84, ab3Z - 3.36], galWallMat, { castShadow: false });
+      box(ab3Int, [14.8, 3.68, 0.12], [ab3X + 0.05, fy + 1.84, ab3Z + 3.36], galWallMat, { castShadow: false });
+      box(ab3Int, [0.16, 3.68, 6.72], [ab3X - 7.36, fy + 1.84, ab3Z], galWallMat, { castShadow: false });
+      for (const sgn of [-1, 1]) {
+        box(ab3Int, [14.6, 0.10, 0.08], [ab3X + 0.05, fy + 1.02, ab3Z + sgn * 3.27], galTeakMat, { castShadow: false });
+        box(ab3Int, [14.6, 0.035, 0.09], [ab3X + 0.05, fy + 1.08, ab3Z + sgn * 3.27], kuGold, { castShadow: false });
+      }
+      box(ab3Int, [0.08, 0.10, 6.60], [ab3X - 7.26, fy + 1.02, ab3Z], galTeakMat, { castShadow: false });
+      box(ab3Int, [0.09, 0.035, 6.60], [ab3X - 7.26, fy + 1.08, ab3Z], kuGold, { castShadow: false });
+      box(ab3Int, [14.8, 0.06, 6.72], [ab3X + 0.05, 4.08, ab3Z], galCeilMat, { castShadow: false });
+      for (const lx of [4.2, -0.4, -5.0]) {
+        for (const lz of [-1.7, 1.7]) {
+          box(ab3Int, [2.1, 0.04, 0.34], [ab3X + lx, 4.03, ab3Z + lz], kuCafeBulbMat, { castShadow: false });
+        }
+      }
+      // Gallery Viewing Benches (2 plush emerald-velvet benches on gold legs facing North & South art walls — sittable `[F]`!)
+      for (const sgn of [-1, 1]) {
+        const bx = ab3X + 2.2, bz = ab3Z + sgn * 1.72;
+        box(ab3Int, [1.85, 0.14, 0.62], [bx, fy + 0.44, bz], galVelvetMat, { castShadow: false });
+        box(ab3Int, [1.90, 0.04, 0.66], [bx, fy + 0.36, bz], kuGold, { castShadow: false });
+        for (const lx of [-0.78, 0.78]) {
+          for (const lz of [-0.22, 0.22]) {
+            cylinder(ab3Int, 0.024, 0.024, 0.36, [bx + lx, fy + 0.18, bz + lz], kuGold, 6);
+          }
+        }
+        seats.push({
+          seatX: bx, seatZ: bz, seatY: 0.52, yaw: sgn < 0 ? Math.PI : 0, fy,
+          label: 'এবি-৩ চারুকলা গ্যালারি বসার বেঞ্চ (AB-3 Gallery Bench)',
+        });
+      }
+      // Centerpiece Exhibition Pedestal (`"সৃজন — চারুকলা"`) + Curator Guestbook Kiosk near West Feature Wall!
+      box(ab3Int, [1.28, 0.14, 1.28], [ab3X - 3.0, fy + 0.07, ab3Z], kuVeinedMarbleMat, { castShadow: false });
+      box(ab3Int, [0.96, 0.92, 0.96], [ab3X - 3.0, fy + 0.60, ab3Z], kuBlackGalaxyMat, { castShadow: false });
+      box(ab3Int, [1.08, 0.06, 1.08], [ab3X - 3.0, fy + 1.08, ab3Z], kuVeinedMarbleMat, { castShadow: false });
+      box(ab3Int, [1.02, 0.03, 1.02], [ab3X - 3.0, fy + 1.03, ab3Z], kuGold, { castShadow: false });
+      addOBB(ab3X - 3.0, ab3Z, 1.32, 1.32, 0, fy + 2.2, fy - 0.2);
+      box(ab3Int, [0.58, 0.98, 0.72], [ab3X - 5.65, fy + 0.49, ab3Z], galTeakMat, { castShadow: false });
+      box(ab3Int, [0.64, 0.06, 0.78], [ab3X - 5.65, fy + 1.01, ab3Z], kuVeinedMarbleMat, { castShadow: false });
+      box(ab3Int, [0.36, 0.04, 0.48], [ab3X - 5.60, fy + 1.06, ab3Z], kuSunRed, { castShadow: false });
+      box(ab3Int, [0.32, 0.015, 0.44], [ab3X - 5.60, fy + 1.085, ab3Z], kuWhite, { castShadow: false });
+      const artSpecs = [
+        { theme: 'sundarbans', x: ab3X + 2.8, z: ab3Z - 3.24, ry: 0, title: 'সুন্দরবনের ভোর', sub: 'জলরঙ · চারুকলা স্কুল' },
+        { theme: 'rupsha', x: ab3X - 2.8, z: ab3Z - 3.24, ry: 0, title: 'রূপসা নদীর খেয়া', sub: 'তৈলচিত্র · খুলনা' },
+        { theme: 'krishnachura', x: ab3X + 2.8, z: ab3Z + 3.24, ry: Math.PI, title: 'খুবি কৃষ্ণচূড়া বসন্ত', sub: 'অ্যাক্রিলিক · ক্যাম্পাস' },
+        { theme: 'jibanananda', x: ab3X - 2.8, z: ab3Z + 3.24, ry: Math.PI, title: 'রূপসী বাংলা · জীবনানন্দ', sub: 'মিশ্র মাধ্যম · শ্রদ্ধাঞ্জলি' },
+      ];
+      for (const a of artSpecs) {
+        const zIn = a.ry === 0 ? 1 : -1;
+        box(ab3Int, [2.72, 1.72, 0.09], [a.x, fy + 2.12, a.z], galTeakMat, { castShadow: false });
+        box(ab3Int, [2.56, 1.56, 0.105], [a.x, fy + 2.12, a.z], kuGold, { castShadow: false });
+        box(ab3Int, [1.25, 0.055, 0.10], [a.x, fy + 3.06, a.z + zIn * 0.22], kuGold, { castShadow: false });
+        box(ab3Int, [1.14, 0.03, 0.05], [a.x, fy + 3.03, a.z + zIn * 0.22], kuCafeBulbMat, { castShadow: false });
+      }
+      try { mergeStaticMeshes(ab3Int); } catch {}
+      const artWashMat = new THREE.MeshBasicMaterial({
+        map: nightHaloMat.map, color: 0xffe8b0, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      });
+      for (const a of artSpecs) {
+        const zIn = a.ry === 0 ? 1 : -1;
+        const pTex = makeFineArtCanvasTex(a.theme);
+        const pMat = new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.42, metalness: 0.04 });
+        const pMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 1.44), pMat);
+        pMesh.position.set(a.x, fy + 2.12, a.z + zIn * 0.062);
+        pMesh.rotation.y = a.ry;
+        ab3Int.add(pMesh);
+        const wash = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), artWashMat);
+        wash.position.set(a.x, fy + 2.38, a.z + zIn * 0.075);
+        wash.rotation.y = a.ry;
+        ab3Int.add(wash);
+        addSign(ab3Int, {
+          title: a.title, subtitle: a.sub, bg: '#16202c', fg: '#ffffff', accent: '#fde047', width: 384, height: 112,
+        }, [a.x, fy + 1.02, a.z + zIn * 0.065], a.ry, 1.02, 0.30);
+      }
+      const scMat = new THREE.MeshStandardMaterial({ color: 0xd4a246, roughness: 0.26, metalness: 0.82 });
+      registerEnv(scMat);
+      const scMesh = new THREE.Mesh(new THREE.TorusKnotGeometry(0.30, 0.072, 48, 10, 2, 3), scMat);
+      scMesh.position.set(ab3X - 3.0, fy + 1.62, ab3Z);
+      ab3Int.add(scMesh);
+      ab3SculptureMesh = scMesh;
+      addSign(ab3Int, {
+        title: 'চারুকলা ও মানবিক প্রদর্শনী গ্যালারি',
+        subtitle: 'AB-3 FINE ARTS & HUMANITIES GALLERY · KHULNA UNIVERSITY',
+        bg: '#0f2942', accent: '#fde047', width: 1024, height: 180,
+      }, [ab3X - 7.22, fy + 2.52, ab3Z], Math.PI * 0.5, 4.9, 0.92);
+      const ab3RelMat = new THREE.MeshStandardMaterial({ map: ab3ReliefMuralTex, color: 0xfff4d8, roughness: 0.38, metalness: 0.48 });
+      registerEnv(ab3RelMat);
+      for (const sgn of [-1, 1]) {
+        const rel = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 1.02), ab3RelMat);
+        rel.position.set(ab3X - 7.22, fy + 1.50, ab3Z + sgn * 1.48);
+        rel.rotation.y = Math.PI * 0.5;
+        ab3Int.add(rel);
+      }
+      addCeilingFan(ab3X + 2.4, 3.98, ab3Z, ab3Int);
+      addCeilingFan(ab3X - 2.8, 3.98, ab3Z, ab3Int);
+      interiorGroups.push({ group: ab3Int, cx: ab3X, cz: ab3Z, maxDistSq: 72 * 72 });
+      serviceSpots.push({
+        x: ab3X - 4.7, z: ab3Z, radius: 3.1,
+        prompt: '🎨 [E] চারুকলা প্রদর্শনী গাইড দেখুন ও অতিথি খাতায় স্বাক্ষর করুন (AB-3 Gallery)',
+        message: '🎨 চারুকলা প্রদর্শনী উপভোগ করলেন!',
+        sfx: 'chime',
+        onTrigger: () => {
+          const cap = ab3ArtCaptions[ab3ArtTourIdx % ab3ArtCaptions.length];
+          ab3ArtTourIdx++;
+          return `${cap} — অতিথি খাতায় স্বাক্ষর সম্পন্ন!`;
+        },
+      });
+    }
+    zoneBoxes.push({ minX: ab3X - 10, maxX: ab3X + 12, minZ: ab3Z - 19, maxZ: ab3Z + 19, minY: 0, maxY: 16, label: 'কবি জীবনানন্দ দাশ একাডেমিক ভবন ও চারুকলা গ্যালারি (AB-3 · KU)' });
 
     // REAL GOLPATA CAFETERIA (`ku_golpata_pavilion.glb` @ [-1388, 0, 594], rotY = +PI/2!) + `[E]` Tea Service + Edison String Lights!
     const gpX = -1388.0, gpZ = 594.0;
@@ -5255,14 +5637,45 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       staticG.add(pBulb);
       addNightGlowHalo(lx, 2.56, lz, 1.85);
     }
-    // Authentic Bangladeshi Campus Café Tabletop Props on actual interior dining tables (ZERO phantom cups floating on veranda steps!)
-    for (const [tx, tz, ty] of [
-      [gpX + 1.8, gpZ - 6.0, 1.32], [gpX + 1.8, gpZ, 1.32], [gpX + 1.8, gpZ + 6.0, 1.32],
-    ]) {
-      cylinder(staticG, 0.042, 0.030, 0.09, [tx - 0.16, ty + 0.045, tz + 0.10], kuMutedBrick, 7);
-      cylinder(staticG, 0.042, 0.030, 0.09, [tx + 0.14, ty + 0.045, tz - 0.08], kuMutedBrick, 7);
-      cylinder(staticG, 0.11, 0.09, 0.02, [tx, ty + 0.015, tz - 0.16], kuWhite, 10);
-      addRotBox(staticG, [0.22, 0.032, 0.16], [tx + 0.18, ty + 0.02, tz + 0.14], kuBusRoyalBlue, 0.38);
+    // Authentic Bangladeshi Campus Café Tabletop Props & Carved Dark-Teak Stools aligned to ALL 5 REAL `ku_golpata_pavilion.glb` dining tables!
+    const gpTables = [
+      [gpX + 1.27, gpZ + 7.2, 1.35],
+      [gpX + 1.97, gpZ + 3.6, 1.35],
+      [gpX + 2.20, gpZ + 0.0, 1.35],
+      [gpX + 1.97, gpZ - 3.6, 1.35],
+      [gpX + 1.27, gpZ - 7.2, 1.35],
+    ];
+    for (let ti = 0; ti < gpTables.length; ti++) {
+      const [tx, tz, ty] = gpTables[ti];
+      // Handmade terracotta clay teacups (`মাটির কাপ`), ceramic singara plate w/ golden singaras & stainless steel water jug resting flush on tabletop!
+      cylinder(staticG, 0.042, 0.030, 0.09, [tx - 0.18, ty + 0.045, tz + 0.14], clayCupMat, 7);
+      cylinder(staticG, 0.042, 0.030, 0.09, [tx + 0.16, ty + 0.045, tz - 0.12], clayCupMat, 7);
+      cylinder(staticG, 0.12, 0.10, 0.02, [tx, ty + 0.012, tz - 0.14], kuWhite, 10);
+      if (ti % 2 === 0) {
+        cylinder(staticG, 0.055, 0.062, 0.18, [tx - 0.24, ty + 0.09, tz - 0.22], kuChrome, 8);
+      } else {
+        addRotBox(staticG, [0.22, 0.030, 0.16], [tx + 0.20, ty + 0.018, tz + 0.16], kuBusRoyalBlue, 0.36, { castShadow: false });
+      }
+      // 2 Carved Dark-Teak Indoor Café Stools flanking every real table on DeckMain (`y = 0.50`)!
+      for (const ssgn of [-1, 1]) {
+        const sz = tz + ssgn * 0.92;
+        cylinder(staticG, 0.21, 0.20, 0.055, [tx, 0.94, sz], kuWarmTeak, 10);
+        cylinder(staticG, 0.045, 0.065, 0.42, [tx, 0.71, sz], kuDarkWood, 8);
+        cylinder(staticG, 0.18, 0.20, 0.03, [tx, 0.515, sz], kuSteelDark, 10);
+      }
+      if (ti === 0 || ti === 2 || ti === 4) {
+        seats.push({
+          seatX: tx, seatZ: tz - 0.92, seatY: 0.48, yaw: 0, fy: 0.50,
+          label: 'গোলপাতা ক্যাফেটেরিয়া ইনডোর টুল (Golpata Table Seat)',
+        });
+      }
+    }
+    // Distance-culled container for live seated chatting students inside Golpata (`0` cost beyond 72m!)
+    {
+      const golpataInt = new THREE.Group();
+      root.add(golpataInt);
+      golpataIntGroupRef = golpataInt;
+      interiorGroups.push({ group: golpataInt, cx: gpX, cz: gpZ, maxDistSq: 72 * 72 });
     }
 
     // Authentic Covered KU Student Bicycle Stand (`শিক্ষার্থী সাইকেল স্ট্যান্ড`) beside AB-1 (`-1366.5, 616`) w/ REAL Sculpted Atlas Bicycles!
@@ -5408,7 +5821,8 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     addUltraNightLight(ktX, 3.6, ktZ, 0xffd482, 16.0, 10.0);
     // Colorful open songbook & student backpack resting beside the terracotta clay teacups & acoustic guitar!
     addRotBox(staticG, [0.30, 0.04, 0.22], [ktX + 2.95, 0.54, ktZ - 0.65], kuBusRoyalBlue, 0.42);
-    studentKurtaList.push([ktX + 2.8, ktZ + 2.8, 1.72, -2.35, 0.10]);
+    // Cleanly positioned on the outer concrete apron (`r = 4.81m`, 100% clear of the 3.92m red-brick step rim!)
+    studentKurtaList.push([ktX + 3.45, ktZ + 3.35, 1.72, -2.35, 0.10]);
     // Handmade terracotta clay teacups + sculpted acoustic guitar resting on Kathaltola circular brick bench!
     cylinder(staticG, 0.042, 0.032, 0.09, [ktX + 3.42, 0.57, ktZ + 0.65], kClayMat, 8);
     cylinder(staticG, 0.042, 0.032, 0.09, [ktX + 3.25, 0.57, ktZ + 1.05], kClayMat, 8);
@@ -7654,6 +8068,8 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     kuGoalsScored,
     kuSixesHit,
     teaSteamCount: teaSteamPuffs.length,
+    shaheedTributePlaced,
+    ab3ArtTourIdx,
   });
 
   return {
@@ -7866,6 +8282,13 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       kuSunbeamMat.opacity = Math.max(0, beamOp);
       kuSunbeamMat.color.setRGB(1.0, 0.94 - sf * 0.22, 0.76 - sf * 0.44);
       sunbeamGroup.visible = beamOp > 0.008;
+      // Soft golden architectural uplight cones illuminating Odommo Bangla statues at dusk & night!
+      if (odommoUplightCones.length) {
+        const uOp = Math.max(0, (f - 0.15) * 0.14);
+        odommoUplightCones[0].material.opacity = uOp;
+        const uVis = uOp > 0.004;
+        for (let i = 0; i < odommoUplightCones.length; i++) odommoUplightCones[i].visible = uVis;
+      }
       // Smoothly darken daytime sky-reflecting glass at night so unlit windows look like realistic dark reflective glass!
       for (let i = 0; i < dayGlassMats.length; i++) {
         const dg = dayGlassMats[i];
@@ -7906,6 +8329,10 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         updateClothFlag(wavingFlags[fi], t);
       }
       for (let i = 0; i < animatedFans.length; i++) animatedFans[i].rotation.y += dt * 7.5;
+      if (ab3SculptureMesh && ab3IntGroupRef?.visible) {
+        ab3SculptureMesh.rotation.y = t * 0.42;
+        ab3SculptureMesh.rotation.x = Math.sin(t * 0.65) * 0.14;
+      }
       for (let i = 0; i < interactiveDoors.length; i++) {
         const d = interactiveDoors[i];
         const target = d.isOpen ? 1 : 0;
