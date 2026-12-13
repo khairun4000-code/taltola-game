@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials } from './scene-utils.js';
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { decorateCorridorPole, addBigNetaWallPoster } from './khulna-street-props.js';
+import { createConfiguredGLTFLoader } from './gltf-loader.js';
 
 /**
  * KHULNA KABORKHANA MORE · HAJI MOHSIN ROAD · SOUTH CENTRAL ROAD · ALTAPOLE LINK
@@ -1142,10 +1143,87 @@ function applyCorridorAsphaltShader(material, detailUniform) {
 }
 
 function createCorridorBank(m) {
-  const mkPlaster = (hex, seedVal, rough = 0.80, opts = {}) => {
-    const tex = makePlasterTexture(hex, seedVal, opts);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: 0.03, envMapIntensity: 0.62 });
-    attachDerivedPBRMaps(mat, tex, { strength: opts.brick ? 1.85 : 1.15, roughBase: rough, normalScale: opts.brick ? 0.52 : 0.34 });
+  const texLoader = new THREE.TextureLoader();
+  let pendingPhotoLoads = 0;
+  const markPhotoReady = () => {
+    if (typeof window !== 'undefined') {
+      window.__CORRIDOR_PHOTO_PENDING__ = pendingPhotoLoads;
+    }
+  };
+  const loadPhotoTex = (url, { srgb = true, repeat = [1, 1], anisotropy = 12 } = {}) => {
+    pendingPhotoLoads++;
+    markPhotoReady();
+    const tex = texLoader.load(
+      url,
+      () => { pendingPhotoLoads = Math.max(0, pendingPhotoLoads - 1); markPhotoReady(); },
+      undefined,
+      () => { pendingPhotoLoads = Math.max(0, pendingPhotoLoads - 1); markPhotoReady(); },
+    );
+    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    if (repeat[0] !== 1 || repeat[1] !== 1) tex.repeat.set(repeat[0], repeat[1]);
+    tex.anisotropy = anisotropy;
+    return tex;
+  };
+  const loadClampPhotoTex = (url, { srgb = true, anisotropy = 12 } = {}) => {
+    pendingPhotoLoads++;
+    markPhotoReady();
+    const tex = texLoader.load(
+      url,
+      () => { pendingPhotoLoads = Math.max(0, pendingPhotoLoads - 1); markPhotoReady(); },
+      undefined,
+      () => { pendingPhotoLoads = Math.max(0, pendingPhotoLoads - 1); markPhotoReady(); },
+    );
+    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = anisotropy;
+    return tex;
+  };
+
+  // Shared 4-Map Real Photographic Khulna PBR Sets (Zero Canvas 2D Cartoon Walls / Shutters / Roads!)
+  const plasterDiff = loadPhotoTex('./assets/commerce_college/textures/khulna_smooth_plaster.webp', { srgb: true });
+  const plasterNorm = loadPhotoTex('./assets/commerce_college/textures/khulna_smooth_plaster_n.webp', { srgb: false });
+  const plasterRough = loadPhotoTex('./assets/commerce_college/textures/khulna_smooth_plaster_r.webp', { srgb: false });
+  const plasterAo = loadPhotoTex('./assets/commerce_college/textures/khulna_smooth_plaster_ao.webp', { srgb: false });
+
+  const redBrickDiff = loadPhotoTex('./assets/royal_more/textures/red_brick_pillar.webp', { srgb: true });
+  const brickNorm = loadPhotoTex('./assets/commerce_college/textures/khulna_exposed_grey_brick_n.webp', { srgb: false });
+  const brickRough = loadPhotoTex('./assets/commerce_college/textures/khulna_exposed_grey_brick_r.webp', { srgb: false });
+
+  const shutterNeutralDiff = loadPhotoTex('./assets/commerce_college/textures/khulna_shutter_albedo_neutral.webp', { srgb: true });
+  const shutterNorm = loadPhotoTex('./assets/commerce_college/textures/khulna_rolling_shutter_n.webp', { srgb: false });
+  const shutterRough = loadPhotoTex('./assets/commerce_college/textures/khulna_rolling_shutter_r.webp', { srgb: false });
+  const shutterAo = loadPhotoTex('./assets/commerce_college/textures/khulna_rolling_shutter_ao.webp', { srgb: false });
+
+  const asphaltPhotoDiff = loadPhotoTex('./assets/commerce_college/textures/khulna_urban_asphalt.webp', { srgb: true });
+  const asphaltPhotoNorm = loadPhotoTex('./assets/commerce_college/textures/khulna_stucco_micro_grain_n.webp', { srgb: false, repeat: [2.5, 2.5] });
+
+  const sidewalkPhotoDiff = loadPhotoTex('./assets/commerce_college/textures/khulna_weathered_concrete.webp', { srgb: true });
+  const sidewalkPhotoNorm = loadPhotoTex('./assets/commerce_college/textures/khulna_stucco_micro_grain_n.webp', { srgb: false, repeat: [1.5, 1.5] });
+
+  const rustedTinDiff = loadPhotoTex('./assets/royal_more/textures/corrugated_rusted_tin.webp', { srgb: true, repeat: [2.2, 1.4] });
+  const thaiWindowPhotoTex = loadClampPhotoTex('./assets/corridor/khulna_thai_window_photo.webp', { srgb: true });
+  const bergerShopPhotoTex = loadClampPhotoTex('./assets/corridor/berger_paint_shop_interior.webp', { srgb: true });
+  const pharmacyShopPhotoTex = loadClampPhotoTex('./assets/royal_more/textures/interior_pharmacy.webp', { srgb: true });
+  const atmShopPhotoTex = loadClampPhotoTex('./assets/royal_more/textures/interior_bank_atm.webp', { srgb: true });
+  const bookstorePhotoTex = loadClampPhotoTex('./assets/commerce_college/textures/book_depot_interior.webp', { srgb: true });
+  const durbaGrassDiff = loadPhotoTex('./assets/commerce_college/textures/khulna_durba_grass.webp', { srgb: true, repeat: [14, 7] });
+  const durbaGrassNorm = loadPhotoTex('./assets/commerce_college/textures/khulna_durba_grass_n.webp', { srgb: false, repeat: [14, 7] });
+
+  const mkPlaster = (hex, _seedVal, rough = 0.86, opts = {}) => {
+    const isBrick = Boolean(opts.brick);
+    const mat = new THREE.MeshStandardMaterial({
+      map: isBrick ? redBrickDiff : plasterDiff,
+      normalMap: isBrick ? brickNorm : plasterNorm,
+      normalScale: new THREE.Vector2(isBrick ? 0.72 : 0.56, isBrick ? 0.72 : 0.56),
+      roughnessMap: isBrick ? brickRough : plasterRough,
+      aoMap: isBrick ? null : plasterAo,
+      aoMapIntensity: isBrick ? 0.0 : 0.40,
+      color: new THREE.Color(hex),
+      roughness: rough,
+      metalness: 0.02,
+      envMapIntensity: 0.44,
+    });
     applyCorridorWallWeathering(mat);
     return mat;
   };
@@ -1154,14 +1232,14 @@ function createCorridorBank(m) {
     const tex = makePitchRoadTexture(opts);
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.74,
-      metalness: 0.06,
-      envMapIntensity: 0.52,
+      roughness: 0.80,
+      metalness: 0.04,
+      envMapIntensity: 0.40,
       polygonOffset: true,
       polygonOffsetFactor: poly,
       polygonOffsetUnits: poly,
     });
-    attachDerivedPBRMaps(mat, tex, { strength: 2.0, roughBase: 0.74, normalScale: 0.65 });
+    attachDerivedPBRMaps(mat, tex, { strength: 2.0, roughBase: 0.80, normalScale: 0.65 });
     return mat;
   };
 
@@ -1171,165 +1249,155 @@ function createCorridorBank(m) {
   const pitchJunction = mkPitch({ seedVal: 407, centerStripe: null, edgeStripe: null }, -3);
   pitchJunction.map.repeat.set(3.5, 3.5);
 
-  const brickWalkTex = makePhotorealKhulnaFootpathTex(419);
-  brickWalkTex.repeat.set(1.0, 1.0);
-  const footpathMat = new THREE.MeshStandardMaterial({ map: brickWalkTex, roughness: 0.84, metalness: 0.02, envMapIntensity: 0.40 });
-  attachDerivedPBRMaps(footpathMat, brickWalkTex, { strength: 2.25, roughBase: 0.84, normalScale: 0.68 });
+  const footpathMat = new THREE.MeshStandardMaterial({
+    map: sidewalkPhotoDiff,
+    normalMap: sidewalkPhotoNorm,
+    normalScale: new THREE.Vector2(0.70, 0.70),
+    color: 0xd8d3c9,
+    roughness: 0.88,
+    metalness: 0.02,
+    envMapIntensity: 0.34,
+  });
 
-  const tinRoofTex = makeCorrugatedTinTexture('#8f9ca8', 701);
-  tinRoofTex.repeat.set(2.4, 1.4);
-  const corrugatedTinMat = new THREE.MeshStandardMaterial({ map: tinRoofTex, roughness: 0.44, metalness: 0.58, envMapIntensity: 0.92 });
-  attachDerivedPBRMaps(corrugatedTinMat, tinRoofTex, { strength: 2.2, roughBase: 0.44, normalScale: 0.72 });
+  const corrugatedTinMat = new THREE.MeshStandardMaterial({
+    map: rustedTinDiff,
+    normalMap: shutterNorm,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughness: 0.56,
+    metalness: 0.48,
+    envMapIntensity: 0.72,
+  });
 
   const leafClusterTex = makeTropicalLeafClusterTexture(811);
   const leafClusterMat = new THREE.MeshStandardMaterial({
     map: leafClusterTex,
     alphaTest: 0.36,
     side: THREE.DoubleSide,
-    roughness: 0.76,
-    metalness: 0.01,
-    envMapIntensity: 0.40,
+    roughness: 0.80,
+    metalness: 0.0,
+    envMapIntensity: 0.32,
   });
   const leafDarkTex = makeTropicalLeafClusterTexture(819);
   const leafDarkMat = new THREE.MeshStandardMaterial({
     map: leafDarkTex,
-    color: 0xd6ead2,
+    color: 0xc2d4bc,
     alphaTest: 0.36,
     side: THREE.DoubleSide,
-    roughness: 0.80,
-    metalness: 0.01,
-    envMapIntensity: 0.34,
+    roughness: 0.84,
+    metalness: 0.0,
+    envMapIntensity: 0.28,
   });
   const barkTex = makeTreeBarkTexture(817);
-  const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.92, metalness: 0.01 });
-  attachDerivedPBRMaps(barkMat, barkTex, { strength: 2.2, roughBase: 0.92, normalScale: 0.68 });
+  const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.94, metalness: 0.01 });
+  attachDerivedPBRMaps(barkMat, barkTex, { strength: 2.2, roughBase: 0.94, normalScale: 0.68 });
 
-  // Fresh, rich photoreal weathered slate-charcoal Khulna pitch-asphalt material (1024px aggregate + world-space macro bitumen shader!)
+  // REAL Photographic Khulna Urban Bitumen Asphalt (`khulna_urban_asphalt.webp` + normal + world-space macro shader!)
   const detailUniform = { value: 1.0 };
-  const freshAsphaltTex = makePhotorealKhulnaAsphaltTex(447);
   const freshAsphaltMat = new THREE.MeshStandardMaterial({
-    map: freshAsphaltTex,
-    color: 0xe6eaef,
-    roughness: 0.84,
+    map: asphaltPhotoDiff,
+    normalMap: asphaltPhotoNorm,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    color: 0x626770,
+    roughness: 0.86,
     metalness: 0.04,
-    envMapIntensity: 0.36,
+    envMapIntensity: 0.34,
     polygonOffset: true,
     polygonOffsetFactor: -3,
     polygonOffsetUnits: -3,
   });
-  attachDerivedPBRMaps(freshAsphaltMat, freshAsphaltTex, { strength: 2.35, roughBase: 0.84, normalScale: 0.64 });
   applyCorridorAsphaltShader(freshAsphaltMat, detailUniform);
 
-  // Realistic Depth-Shaded Shopfront Showcase Materials (General, New Haque Pharmacy, Berger Paints, Islami Bank ATM!)
-  const mkShopShowcaseMat = (kind, seedV, dayEm = 0.14, nightEm = 1.45) => {
-    const tex = makeShopInteriorTexture(kind, seedV);
+  // REAL DSLR Photographic Shopfront Showcase Materials (Zero Canvas fillRect boxes!)
+  const mkPhotoShowcaseMat = (tex, dayEm = 0.08, nightEm = 1.38) => {
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex,
+      color: 0xe6e4de,
       emissive: 0xffffff,
       emissiveMap: tex,
       emissiveIntensity: dayEm,
-      roughness: 0.12,
-      metalness: 0.12,
-      clearcoat: 0.90,
-      clearcoatRoughness: 0.09,
-      envMapIntensity: 1.25,
+      roughness: 0.14,
+      metalness: 0.08,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.10,
+      envMapIntensity: 1.10,
     });
     return { mat, day: dayEm, night: nightEm };
   };
-  const shopGen = mkShopShowcaseMat('general', 771, 0.15, 1.42);
-  const shopPharm = mkShopShowcaseMat('pharmacy', 773, 0.22, 1.55);
-  const shopPaint = mkShopShowcaseMat('paint', 775, 0.16, 1.45);
-  const shopAtm = mkShopShowcaseMat('atm', 777, 0.28, 1.72);
+  const shopGen = mkPhotoShowcaseMat(bookstorePhotoTex, 0.08, 1.35);
+  const shopPharm = mkPhotoShowcaseMat(pharmacyShopPhotoTex, 0.12, 1.48);
+  const shopPaint = mkPhotoShowcaseMat(bergerShopPhotoTex, 0.06, 1.35);
+  const shopAtm = mkPhotoShowcaseMat(atmShopPhotoTex, 0.16, 1.62);
   const ochreJaliTex = makeOchreJaliGrilleTexture();
-  const ochreJaliMat = new THREE.MeshStandardMaterial({ map: ochreJaliTex, roughness: 0.78, metalness: 0.18 });
-  attachDerivedPBRMaps(ochreJaliMat, ochreJaliTex, { strength: 2.2, roughBase: 0.78, normalScale: 0.66 });
+  const ochreJaliMat = new THREE.MeshStandardMaterial({ map: ochreJaliTex, roughness: 0.82, metalness: 0.14 });
+  attachDerivedPBRMaps(ochreJaliMat, ochreJaliTex, { strength: 2.2, roughBase: 0.82, normalScale: 0.68 });
   const bergerRainbowTex = makeBergerRainbowBannerTexture();
   const bergerRainbowMat = new THREE.MeshStandardMaterial({
-    map: bergerRainbowTex, emissive: 0xffffff, emissiveMap: bergerRainbowTex, emissiveIntensity: 0.22, roughness: 0.34,
+    map: bergerRainbowTex, color: 0xe8e5de, emissive: 0xffffff, emissiveMap: bergerRainbowTex, emissiveIntensity: 0.0, roughness: 0.56,
   });
   const kjaCoachingWallTex = makeKjaCoachingWallStripTexture();
-  const kjaCoachingWallMat = new THREE.MeshStandardMaterial({ map: kjaCoachingWallTex, roughness: 0.78, metalness: 0.04 });
-  const acCondenserMat = new THREE.MeshStandardMaterial({ map: makeAcCondenserTexture(), roughness: 0.50, metalness: 0.22 });
-  const catEyeYellowMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.55, roughness: 0.22 });
-  const drainGrateMat = new THREE.MeshStandardMaterial({ color: 0x262b30, roughness: 0.68, metalness: 0.65 });
-  const pharmacyCrossGlow = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 0.85, roughness: 0.25 });
-  const bougainvilleaMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.68, side: THREE.DoubleSide });
-  const marigoldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.68, side: THREE.DoubleSide });
-  const heritageShutterGreen = new THREE.MeshStandardMaterial({ color: 0x16533a, roughness: 0.62, metalness: 0.08 });
-  const terracottaPotMat = new THREE.MeshStandardMaterial({ color: 0xb85232, roughness: 0.84 });
-  const transformerSteelMat = new THREE.MeshStandardMaterial({ color: 0x5c6670, roughness: 0.56, metalness: 0.58 });
-  const ceramicWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.20, metalness: 0.05 });
-  const birdDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.75, side: THREE.DoubleSide });
-  const verandaShadowMat = new THREE.MeshStandardMaterial({ color: 0x615a50, roughness: 0.92, metalness: 0.02 });
-  // Reflective royal-blue Thai glass for modern multi-storey Khulna apartment towers (`seg_02_07` & `seg_03_03`!)
-  const royalBlueGlassMat = (() => {
-    const c = document.createElement('canvas');
-    c.width = 512; c.height = 512;
-    const ctx = c.getContext('2d');
-    const g = ctx.createLinearGradient(0, 0, 120, 512);
-    g.addColorStop(0.0, '#4f8fe8');
-    g.addColorStop(0.35, '#2560c4');
-    g.addColorStop(0.75, '#173f8c');
-    g.addColorStop(1.0, '#0c2352');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
-    ctx.fillStyle = 'rgba(224,242,255,0.34)';
-    ctx.beginPath(); ctx.moveTo(-24, 160); ctx.lineTo(536, 36); ctx.lineTo(536, 128); ctx.lineTo(-24, 252); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(18,32,64,0.36)';
-    for (let gx = 72; gx <= 440; gx += 62) ctx.fillRect(gx, 130, 5, 360);
-    ctx.strokeStyle = '#dde5ee'; ctx.lineWidth = 24; ctx.strokeRect(12, 12, 488, 488);
-    ctx.fillStyle = '#cfd8e3'; ctx.fillRect(246, 0, 18, 512);
-    ctx.fillStyle = '#cfd8e3'; ctx.fillRect(0, 128, 512, 16);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-    return new THREE.MeshPhysicalMaterial({ map: tex, color: 0xffffff, roughness: 0.08, metalness: 0.34, clearcoat: 0.98, clearcoatRoughness: 0.05, envMapIntensity: 1.65 });
-  })();
-
-  // Mottled natural Khulna cemetery lawn & mossy earth texture (realistic, blends smoothly with Khulna terrain — never flat neon green!)
-  const cemGroundTex = (() => {
-    const S = 256;
-    const c = document.createElement('canvas');
-    c.width = S; c.height = S;
-    const ctx = c.getContext('2d');
-    const rnd = seeded(993);
-    ctx.fillStyle = '#4e6640';
-    ctx.fillRect(0, 0, S, S);
-    for (let i = 0; i < 2200; i++) {
-      ctx.fillStyle = rnd() > 0.55 ? 'rgba(110,126,76,0.28)' : (rnd() > 0.45 ? 'rgba(54,74,42,0.34)' : 'rgba(98,86,66,0.22)');
-      ctx.fillRect(rnd() * S, rnd() * S, 3 + rnd() * 7, 3 + rnd() * 7);
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(6, 3);
-    return t;
-  })();
-  const cemeteryTurfMat = new THREE.MeshStandardMaterial({ map: cemGroundTex, roughness: 0.94, metalness: 0.01, envMapIntensity: 0.20 });
-
-  const curbYB = makeCurbStripeTexture('#c8962a', '#22262b');
-  curbYB.repeat.set(1.15, 1);
-  const curbRW = makeCurbStripeTexture('#a43c33', '#dad4c8');
-  curbRW.repeat.set(1.15, 1);
-  const curbYellowBlackMat = new THREE.MeshStandardMaterial({ map: curbYB, roughness: 0.86, metalness: 0.02 });
-  attachDerivedPBRMaps(curbYellowBlackMat, curbYB, { strength: 2.0, roughBase: 0.86, normalScale: 0.60 });
-  const curbRedWhiteMat = new THREE.MeshStandardMaterial({ map: curbRW, roughness: 0.86, metalness: 0.02 });
-  const mkAlmirah = (hex) => new THREE.MeshPhysicalMaterial({
-    map: makeSteelAlmirahTexture(hex), roughness: 0.28, metalness: 0.60, clearcoat: 0.62, clearcoatRoughness: 0.22,
+  const kjaCoachingWallMat = new THREE.MeshStandardMaterial({ map: kjaCoachingWallTex, color: 0xdedad0, roughness: 0.84, metalness: 0.02 });
+  const acCondenserMat = new THREE.MeshStandardMaterial({ map: makeAcCondenserTexture(), color: 0xdad8d2, roughness: 0.58, metalness: 0.20 });
+  const catEyeYellowMat = new THREE.MeshStandardMaterial({ color: 0xdfc45e, emissive: 0xd9a81e, emissiveIntensity: 0.22, roughness: 0.28 });
+  const drainGrateMat = new THREE.MeshStandardMaterial({ color: 0x2a2f34, roughness: 0.72, metalness: 0.58 });
+  const pharmacyCrossGlow = new THREE.MeshStandardMaterial({ color: 0x38b864, emissive: 0x16a34a, emissiveIntensity: 0.45, roughness: 0.30 });
+  const bougainvilleaMat = new THREE.MeshStandardMaterial({ color: 0xb82442, roughness: 0.76, side: THREE.DoubleSide });
+  const marigoldMat = new THREE.MeshStandardMaterial({ color: 0xcf8416, roughness: 0.76, side: THREE.DoubleSide });
+  const heritageShutterGreen = new THREE.MeshStandardMaterial({ color: 0x204a36, roughness: 0.72, metalness: 0.06 });
+  const terracottaPotMat = new THREE.MeshStandardMaterial({ color: 0x994a30, roughness: 0.88 });
+  const transformerSteelMat = new THREE.MeshStandardMaterial({ color: 0x5c6268, roughness: 0.62, metalness: 0.52 });
+  const ceramicWhiteMat = new THREE.MeshStandardMaterial({ color: 0xe2e4e8, roughness: 0.24, metalness: 0.04 });
+  const birdDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.78, side: THREE.DoubleSide });
+  const verandaShadowMat = new THREE.MeshStandardMaterial({ map: plasterDiff, color: 0x544e46, roughness: 0.94, metalness: 0.01 });
+  // REAL DSLR Photographic Reflective Bangladeshi Thai-Aluminum Windows (neutral & modern royal-blue tint!)
+  const realGlassWindowMat = new THREE.MeshPhysicalMaterial({
+    map: thaiWindowPhotoTex, color: 0xf4f2ee, roughness: 0.09, metalness: 0.24, clearcoat: 0.94, clearcoatRoughness: 0.07, envMapIntensity: 1.55,
   });
-  const almirahRedMat = mkAlmirah('#8a2c24');
-  const almirahGreenMat = mkAlmirah('#1a5c44');
-  const almirahBlueMat = mkAlmirah('#335e8c');
-  const almirahSilverMat = mkAlmirah('#7e8994');
-  const pvcPipeMat = new THREE.MeshStandardMaterial({ color: 0xb6bec6, roughness: 0.48, metalness: 0.14 });
-  const planterSoilMat = new THREE.MeshStandardMaterial({ color: 0x3b2f24, roughness: 0.96, metalness: 0.01 });
-  attachDerivedPBRMaps(curbRedWhiteMat, curbRW, { strength: 2.0, roughBase: 0.86, normalScale: 0.60 });
+  const royalBlueGlassMat = new THREE.MeshPhysicalMaterial({
+    map: thaiWindowPhotoTex, color: 0x7daae0, roughness: 0.08, metalness: 0.30, clearcoat: 0.96, clearcoatRoughness: 0.06, envMapIntensity: 1.65,
+  });
 
-  const mkPbrShutter = (hex, rough = 0.48, metal = 0.48) => {
-    const tex = makeShutterTexture(hex);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: metal, envMapIntensity: 0.88 });
-    attachDerivedPBRMaps(mat, tex, { strength: 1.9, roughBase: rough, normalScale: 0.56 });
-    return mat;
-  };
+  // REAL Photographic Bangladeshi Durba Grass for Kaborkhana Cemetery lawn (`khulna_durba_grass.webp` + normal!)
+  const cemeteryTurfMat = new THREE.MeshStandardMaterial({
+    map: durbaGrassDiff,
+    normalMap: durbaGrassNorm,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    color: 0xc2c8b6,
+    roughness: 0.95,
+    metalness: 0.0,
+    envMapIntensity: 0.18,
+  });
+
+  const curbYB = makeCurbStripeTexture('#b58b32', '#26292e');
+  curbYB.repeat.set(1.15, 1);
+  const curbRW = makeCurbStripeTexture('#8c3c34', '#cbc5b8');
+  curbRW.repeat.set(1.15, 1);
+  const curbYellowBlackMat = new THREE.MeshStandardMaterial({ map: curbYB, roughness: 0.88, metalness: 0.02 });
+  attachDerivedPBRMaps(curbYellowBlackMat, curbYB, { strength: 2.0, roughBase: 0.88, normalScale: 0.62 });
+  const curbRedWhiteMat = new THREE.MeshStandardMaterial({ map: curbRW, roughness: 0.88, metalness: 0.02 });
+  const mkAlmirah = (hex) => new THREE.MeshPhysicalMaterial({
+    map: makeSteelAlmirahTexture(hex), roughness: 0.32, metalness: 0.56, clearcoat: 0.54, clearcoatRoughness: 0.24,
+  });
+  const almirahRedMat = mkAlmirah('#7c2d26');
+  const almirahGreenMat = mkAlmirah('#1e523e');
+  const almirahBlueMat = mkAlmirah('#33547a');
+  const almirahSilverMat = mkAlmirah('#7c848c');
+  const pvcPipeMat = new THREE.MeshStandardMaterial({ color: 0xaab0b6, roughness: 0.54, metalness: 0.12 });
+  const planterSoilMat = new THREE.MeshStandardMaterial({ color: 0x3b3026, roughness: 0.96, metalness: 0.01 });
+  attachDerivedPBRMaps(curbRedWhiteMat, curbRW, { strength: 2.0, roughBase: 0.88, normalScale: 0.62 });
+
+  // REAL 4-Map Photographic Corrugated Rolling Steel Shutters (`khulna_shutter_albedo_neutral.webp` + `_n`/`_r`/`_ao`!)
+  const mkPbrShutter = (hex, rough = 0.56, metal = 0.44) => new THREE.MeshStandardMaterial({
+    map: shutterNeutralDiff,
+    normalMap: shutterNorm,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: shutterRough,
+    aoMap: shutterAo,
+    aoMapIntensity: 0.45,
+    color: new THREE.Color(hex),
+    roughness: rough,
+    metalness: metal,
+    envMapIntensity: 0.72,
+  });
 
   const taltolaRoad = m?.road || pitchHighway;
   const bank = {
@@ -1341,89 +1409,53 @@ function createCorridorBank(m) {
     footpath: footpathMat,
     curbYellowBlack: curbYellowBlackMat,
     curbRedWhite: curbRedWhiteMat,
-    roadLineWhite: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.78, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
-    shutterBlue: mkPbrShutter('#2e4c6d', 0.48, 0.48),
-    shutterGrey: mkPbrShutter('#586370', 0.50, 0.46),
-    shutterGreen: mkPbrShutter('#1f5a44', 0.48, 0.48),
-    shutterTeal: mkPbrShutter('#1d6c68', 0.48, 0.46),
-    shutterWhite: mkPbrShutter('#dce3ea', 0.46, 0.42),
-    concrete: m.concrete || mkPlaster('#a7a59d', 411, 0.86),
-    darkConcrete: m.darkConcrete || mkPlaster('#4c5054', 412, 0.88),
-    brick: m.brick || mkPlaster('#9e4736', 413, 0.86, { brick: true }),
-    creamWall: mkPlaster('#f2e8d4', 421, 0.78),
-    sandWall: mkPlaster('#dec7a4', 422, 0.80),
-    terracottaWall: mkPlaster('#b34c38', 423, 0.82, { brick: true }),
-    ochreWall: mkPlaster('#d2a264', 424, 0.80),
-    paleBlueWall: mkPlaster('#bfd4e8', 425, 0.76),
-    powderBlueWall: mkPlaster('#8fb8d9', 431, 0.75),
-    skyBlueWall: mkPlaster('#7baed4', 432, 0.74),
-    mintWall: mkPlaster('#b7d3c6', 426, 0.78),
-    mintTealWall: mkPlaster('#82b5a6', 433, 0.78),
-    whiteWall: mkPlaster('#eff2f5', 427, 0.72),
-    peachWall: mkPlaster('#e4c0ad', 428, 0.78),
-    coralPinkWall: mkPlaster('#db8e7f', 434, 0.78),
-    mustardYellowWall: mkPlaster('#dfb14c', 435, 0.78),
-    deepMaroonWall: mkPlaster('#6b1f29', 436, 0.80),
-    heritageBrickRed: mkPlaster('#8d2e26', 437, 0.82, { brick: true }),
-    weatheredGreyCream: mkPlaster('#d8d2c5', 438, 0.84, { streak: 0.18 }),
-    greyGreenWall: mkPlaster('#8c9b8d', 439, 0.82),
-    slateTrim: mkPlaster('#334155', 429, 0.62),
+    roadLineWhite: new THREE.MeshStandardMaterial({ color: 0xc6c5be, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    shutterBlue: mkPbrShutter('#42566b', 0.56, 0.44),
+    shutterGrey: mkPbrShutter('#697078', 0.58, 0.42),
+    shutterGreen: mkPbrShutter('#325243', 0.56, 0.44),
+    shutterTeal: mkPbrShutter('#385e5a', 0.56, 0.42),
+    shutterWhite: mkPbrShutter('#c4c8cc', 0.54, 0.38),
+    concrete: m.concrete || mkPlaster('#9f9c94', 411, 0.90),
+    darkConcrete: m.darkConcrete || mkPlaster('#56585b', 412, 0.90),
+    brick: m.brick || mkPlaster('#b89a8c', 413, 0.88, { brick: true }),
+    // Sun-bleached, natural desaturated Khulna exterior plaster tones (ZERO toy-pastel cartoon colors!)
+    creamWall: mkPlaster('#dfd8c9', 421, 0.85),
+    sandWall: mkPlaster('#cbbca6', 422, 0.86),
+    terracottaWall: mkPlaster('#ad867a', 423, 0.88, { brick: true }),
+    ochreWall: mkPlaster('#bda378', 424, 0.86),
+    paleBlueWall: mkPlaster('#b2c0cc', 425, 0.84),
+    powderBlueWall: mkPlaster('#8ea6ba', 431, 0.84),
+    skyBlueWall: mkPlaster('#7c9cb5', 432, 0.83),
+    mintWall: mkPlaster('#aebcb4', 426, 0.85),
+    mintTealWall: mkPlaster('#7c988e', 433, 0.85),
+    whiteWall: mkPlaster('#e2e3e1', 427, 0.82),
+    peachWall: mkPlaster('#cfb4a5', 428, 0.85),
+    coralPinkWall: mkPlaster('#b87c74', 434, 0.85),
+    mustardYellowWall: mkPlaster('#c5a562', 435, 0.85),
+    deepMaroonWall: mkPlaster('#63282e', 436, 0.86),
+    heritageBrickRed: mkPlaster('#965046', 437, 0.88, { brick: true }),
+    weatheredGreyCream: mkPlaster('#c6c1b7', 438, 0.88),
+    greyGreenWall: mkPlaster('#889388', 439, 0.86),
+    slateTrim: mkPlaster('#424c58', 429, 0.72),
     corrugatedTin: corrugatedTinMat,
-    blueTarp: new THREE.MeshStandardMaterial({ color: 0x1d5bbf, roughness: 0.66, side: THREE.DoubleSide }),
+    blueTarp: new THREE.MeshStandardMaterial({ color: 0x26548f, roughness: 0.74, side: THREE.DoubleSide }),
     leafCluster: leafClusterMat,
     leafDark: leafDarkMat,
     bark: barkMat,
+    botanicalQueue: { raintree: [], bakul: [], palm: [], shrub: [] },
     pbrMaterials: [],
-    marbleWhite: new THREE.MeshPhysicalMaterial({ color: 0xf6f4ee, roughness: 0.22, metalness: 0.04, clearcoat: 0.72 }),
-    mosqueGreen: new THREE.MeshPhysicalMaterial({ color: 0x0f6b47, roughness: 0.34, metalness: 0.14, clearcoat: 0.65 }),
-    mosqueEmerald: new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.52, metalness: 0.12 }),
-    goldMat: new THREE.MeshPhysicalMaterial({ color: 0xf5b82e, roughness: 0.22, metalness: 0.86, clearcoat: 0.65 }),
-    aluminum: new THREE.MeshStandardMaterial({ color: 0xd1dae2, roughness: 0.24, metalness: 0.88 }),
-    steelDark: new THREE.MeshStandardMaterial({ color: 0x1e252c, roughness: 0.44, metalness: 0.74 }),
-    teakWood: new THREE.MeshStandardMaterial({ color: 0x764320, roughness: 0.72 }),
-    awningGreen: new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.62 }),
-    awningBlue: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.62 }),
-    awningRed: new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.62 }),
-    awningOrange: new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.64 }),
-    glassCurtain: (() => {
-      const c = document.createElement('canvas');
-      c.width = 512; c.height = 512;
-      const ctx = c.getContext('2d');
-      // Realistic Bangladeshi Thai-aluminum multi-pane reflective sky-glass with subtle interior curtains + MS security grille!
-      const g = ctx.createLinearGradient(0, 0, 144, 512);
-      g.addColorStop(0.0, '#6298cc');
-      g.addColorStop(0.26, '#2d5a8c');
-      g.addColorStop(0.60, '#163352');
-      g.addColorStop(1.0, '#0a1829');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
-      // Warm veiled interior curtains & subtle Venetian blind shadows behind glass
-      ctx.fillStyle = 'rgba(222, 202, 174, 0.16)';
-      ctx.fillRect(28, 44, 72, 430);
-      ctx.fillRect(412, 44, 72, 430);
-      for (let by = 148; by < 230; by += 14) {
-        ctx.fillStyle = 'rgba(14, 24, 38, 0.18)';
-        ctx.fillRect(28, by, 456, 4);
-      }
-      // Crisp diagonal bright sky-cloud reflection streaks across panes
-      ctx.fillStyle = 'rgba(235, 248, 255, 0.32)';
-      ctx.beginPath(); ctx.moveTo(-32, 184); ctx.lineTo(544, 44); ctx.lineTo(544, 136); ctx.lineTo(-32, 276); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(220, 242, 255, 0.16)';
-      ctx.beginPath(); ctx.moveTo(-32, 368); ctx.lineTo(544, 256); ctx.lineTo(544, 308); ctx.lineTo(-32, 420); ctx.closePath(); ctx.fill();
-      // Signature Bangladeshi MS steel window security grille bars behind the Thai glass
-      ctx.fillStyle = 'rgba(26, 36, 48, 0.38)';
-      for (let gx = 76; gx <= 436; gx += 60) ctx.fillRect(gx, 136, 5, 356);
-      for (let gy = 220; gy <= 420; gy += 95) ctx.fillRect(24, gy, 464, 5);
-      // Brushed silver Thai-aluminum outer frame, center sliding mullion & upper transom bar
-      ctx.strokeStyle = '#d4dce6'; ctx.lineWidth = 26; ctx.strokeRect(13, 13, 486, 486);
-      ctx.fillStyle = '#c8d2de'; ctx.fillRect(246, 0, 20, 512);
-      ctx.fillStyle = '#c8d2de'; ctx.fillRect(0, 132, 512, 16);
-      // Deep inner reveal drop-shadow under upper frame
-      ctx.fillStyle = 'rgba(6, 12, 22, 0.50)'; ctx.fillRect(26, 26, 460, 32);
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 8;
-      return new THREE.MeshPhysicalMaterial({ map: tex, color: 0xffffff, roughness: 0.09, metalness: 0.28, clearcoat: 0.96, clearcoatRoughness: 0.06, envMapIntensity: 1.55 });
-    })(),
+    marbleWhite: new THREE.MeshPhysicalMaterial({ map: plasterDiff, color: 0xe6e3dc, roughness: 0.42, metalness: 0.03, clearcoat: 0.35 }),
+    mosqueGreen: new THREE.MeshPhysicalMaterial({ color: 0x1b5c42, roughness: 0.48, metalness: 0.10, clearcoat: 0.42 }),
+    mosqueEmerald: new THREE.MeshStandardMaterial({ color: 0x144535, roughness: 0.62, metalness: 0.08 }),
+    goldMat: new THREE.MeshPhysicalMaterial({ color: 0xd4a438, roughness: 0.30, metalness: 0.82, clearcoat: 0.50 }),
+    aluminum: new THREE.MeshStandardMaterial({ color: 0xbec5cc, roughness: 0.34, metalness: 0.78 }),
+    steelDark: new THREE.MeshStandardMaterial({ color: 0x262b31, roughness: 0.54, metalness: 0.64 }),
+    teakWood: new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.78 }),
+    awningGreen: new THREE.MeshStandardMaterial({ color: 0x225c3c, roughness: 0.74 }),
+    awningBlue: new THREE.MeshStandardMaterial({ color: 0x264c7d, roughness: 0.74 }),
+    awningRed: new THREE.MeshStandardMaterial({ color: 0x8c2d2d, roughness: 0.74 }),
+    awningOrange: new THREE.MeshStandardMaterial({ color: 0x9c4c26, roughness: 0.74 }),
+    glassCurtain: realGlassWindowMat,
     glassShop: shopGen.mat,
     shopShowcaseGeneral: shopGen.mat,
     shopShowcasePharmacy: shopPharm.mat,
@@ -1445,9 +1477,9 @@ function createCorridorBank(m) {
     kjaCoachingWall: kjaCoachingWallMat,
     verandaShadow: verandaShadowMat,
     royalBlueGlass: royalBlueGlassMat,
-    rawConcreteGrey: mkPlaster('#8c9298', 441, 0.88, { streak: 0.16 }),
-    rustAwning: new THREE.MeshStandardMaterial({ color: 0x9c3d2d, roughness: 0.72 }),
-    emeraldGate: new THREE.MeshStandardMaterial({ color: 0x16803c, roughness: 0.46, metalness: 0.42 }),
+    rawConcreteGrey: mkPlaster('#8b9095', 441, 0.90),
+    rustAwning: new THREE.MeshStandardMaterial({ color: 0x8a3d30, roughness: 0.78 }),
+    emeraldGate: new THREE.MeshStandardMaterial({ color: 0x1e6b3a, roughness: 0.56, metalness: 0.36 }),
     almirahRed: almirahRedMat,
     almirahGreen: almirahGreenMat,
     almirahBlue: almirahBlueMat,
@@ -1456,38 +1488,38 @@ function createCorridorBank(m) {
     planterSoil: planterSoilMat,
     detailUniform,
     atmShowcaseMat: shopAtm.mat,
-    waterTank: new THREE.MeshPhysicalMaterial({ color: 0x12181f, roughness: 0.40, clearcoat: 0.35 }),
-    grassTurf: new THREE.MeshStandardMaterial({ color: 0x357a38, roughness: 0.94 }),
-    flowerRed: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.82 }),
-    flowerGold: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.82 }),
-    tireBlack: new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.88 }),
-    wireMat: m.wire || new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 }),
+    waterTank: new THREE.MeshPhysicalMaterial({ color: 0x181d22, roughness: 0.44, clearcoat: 0.28 }),
+    grassTurf: cemeteryTurfMat,
+    flowerRed: new THREE.MeshStandardMaterial({ color: 0xb02a2a, roughness: 0.86 }),
+    flowerGold: new THREE.MeshStandardMaterial({ color: 0xc9881a, roughness: 0.86 }),
+    tireBlack: new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.88 }),
+    wireMat: m.wire || new THREE.MeshStandardMaterial({ color: 0x20262e, roughness: 0.85 }),
     warmWindowLit: null,
     coolWindowLit: null,
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff8e6, emissive: 0xffd98a, emissiveIntensity: 0.80 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffd580, emissiveIntensity: 0.55 }),
     emissiveList: [],
   };
-  // Pair sunlit daytime sky-glass reflection with realistic warm/cool apartment glow at dusk & night (zero flat midday neon boxes!)
+  // Pair sunlit DSLR window photography with realistic warm/cool apartment glow at dusk & night (zero flat midday neon boxes!)
   bank.warmWindowLit = new THREE.MeshPhysicalMaterial({
-    map: bank.glassCurtain.map, color: 0xffffff, roughness: 0.14, metalness: 0.38, clearcoat: 0.88,
+    map: thaiWindowPhotoTex, color: 0xf4f2ee, roughness: 0.12, metalness: 0.26, clearcoat: 0.90,
     emissive: 0xffcf70, emissiveIntensity: 0.0,
   });
   bank.coolWindowLit = new THREE.MeshPhysicalMaterial({
-    map: bank.glassCurtain.map, color: 0xffffff, roughness: 0.14, metalness: 0.38, clearcoat: 0.88,
+    map: thaiWindowPhotoTex, color: 0xf4f2ee, roughness: 0.12, metalness: 0.26, clearcoat: 0.90,
     emissive: 0xbae6fd, emissiveIntensity: 0.0,
   });
 
   bank.emissiveList.push(
     { mat: bank.warmWindowLit, day: 0.0, night: 0.92 },
     { mat: bank.coolWindowLit, day: 0.0, night: 0.72 },
-    { mat: bank.lampGlow, day: 0.65, night: 3.20 },
+    { mat: bank.lampGlow, day: 0.25, night: 3.20 },
     shopGen,
     shopPharm,
     shopPaint,
     shopAtm,
-    { mat: catEyeYellowMat, day: 0.45, night: 2.20 },
-    { mat: pharmacyCrossGlow, day: 0.78, night: 2.40 },
-    { mat: bergerRainbowMat, day: 0.22, night: 1.50 },
+    { mat: catEyeYellowMat, day: 0.22, night: 2.10 },
+    { mat: pharmacyCrossGlow, day: 0.42, night: 2.30 },
+    { mat: bergerRainbowMat, day: 0.0, night: 1.35 },
   );
 
   // Register all derived-PBR materials so Low Smooth can strip normal/roughness maps cleanly for 45+ FPS!
@@ -1624,14 +1656,15 @@ function addSignBox(dynamicG, bank, opts, pos, rotY, w, h) {
   const tex = makeSignTexture(opts);
   const mat = new THREE.MeshStandardMaterial({
     map: tex,
+    color: 0xe6e3dc,
     emissive: 0xffffff,
     emissiveMap: tex,
-    emissiveIntensity: 0.36,
-    roughness: 0.28,
-    metalness: 0.08,
+    emissiveIntensity: 0.0,
+    roughness: 0.58,
+    metalness: 0.05,
     side: THREE.DoubleSide,
   });
-  bank.emissiveList.push({ mat, day: 0.34, night: 1.50 });
+  bank.emissiveList.push({ mat, day: 0.0, night: 1.32 });
   const grp = new THREE.Group();
   grp.position.set(pos[0], pos[1], pos[2]);
   grp.rotation.y = rotY;
@@ -1639,23 +1672,26 @@ function addSignBox(dynamicG, bank, opts, pos, rotY, w, h) {
   bezel.castShadow = false;
   const face = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.145), mat);
   face.castShadow = false;
+  face.receiveShadow = true;
   grp.add(bezel, face);
   dynamicG.add(grp);
   return grp;
 }
 
-function addBannerBox(dynamicG, bank, opts, pos, rotY, w, h, { emissiveDay = 0.28, emissiveNight = 1.45 } = {}) {
+function addBannerBox(dynamicG, bank, opts, pos, rotY, w, h, { emissiveDay = 0.0, emissiveNight = 1.32 } = {}) {
   const tex = makeCustomBannerTexture(opts);
+  const dayEm = Math.min(0.06, emissiveDay * 0.15);
   const mat = new THREE.MeshStandardMaterial({
     map: tex,
+    color: 0xe8e5de,
     emissive: 0xffffff,
     emissiveMap: tex,
-    emissiveIntensity: emissiveDay,
-    roughness: 0.30,
-    metalness: 0.06,
+    emissiveIntensity: dayEm,
+    roughness: 0.56,
+    metalness: 0.04,
     side: THREE.DoubleSide,
   });
-  bank.emissiveList.push({ mat, day: emissiveDay, night: emissiveNight });
+  bank.emissiveList.push({ mat, day: dayEm, night: emissiveNight });
   const grp = new THREE.Group();
   grp.position.set(pos[0], pos[1], pos[2]);
   grp.rotation.y = rotY;
@@ -1663,6 +1699,7 @@ function addBannerBox(dynamicG, bank, opts, pos, rotY, w, h, { emissiveDay = 0.2
   bezel.castShadow = false;
   const face = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.145), mat);
   face.castShadow = false;
+  face.receiveShadow = true;
   grp.add(bezel, face);
   dynamicG.add(grp);
   return grp;
@@ -1687,13 +1724,14 @@ function addShopBladeSign(staticG, dynamicG, bank, {
     title, subtitle: sub, bg, fg, subFg: accent, border: '#ffffff', width: 256, height: 320,
   });
   const mat = new THREE.MeshStandardMaterial({
-    map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.34, roughness: 0.28, side: THREE.DoubleSide,
+    map: tex, color: 0xe6e3dc, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.0, roughness: 0.50, side: THREE.DoubleSide,
   });
-  bank.emissiveList.push({ mat, day: 0.32, night: 1.55 });
+  bank.emissiveList.push({ mat, day: 0.0, night: 1.45 });
   const board = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.02, 0.72), mat);
   board.position.set(x + Math.sin(rotY) * 0.56, y, z + Math.cos(rotY) * 0.56);
   board.rotation.y = rotY;
   board.castShadow = false;
+  board.receiveShadow = true;
   dynamicG.add(board);
 }
 
@@ -1812,136 +1850,22 @@ function addKccWaitingShed(staticG, dynamicG, bank, phys, { cx, cz, rotY }) {
 }
 
 /**
- * Cinematic Multi-Layered Volumetric Tropical Khulna Shade Tree (Neem / Rain-Tree / Mahogany):
- * Root buttresses, tapered organic trunk, forked secondary limbs, and dense multi-tone overlapping
- * feathered botanical leaf-cluster canopy (512px alpha-tested sprays — zero blocky cards or cones!).
+ * Real 3D Photorealistic Tropical Khulna Shade Tree (`ku_real_raintree.glb` / `ku_real_bakul_shade.glb`)
+ * queued into GPU-instanced GLB batches (zero flat crossed-plane cartoon cards!).
  */
-function addRealisticLeafyTree(staticG, highDetailG, bank, x, z, scale = 1.0, seedVal = 801) {
-  const rnd = seeded(seedVal);
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = rnd() * Math.PI * 2;
-  staticG.add(g);
-
-  const trunkH = (3.3 + rnd() * 1.3) * scale;
-  const baseR = 0.27 * scale;
-  // Tapered main trunk + 3 grounded root buttress flares
-  cylinder(g, baseR * 0.62, baseR * 1.15, trunkH, [0, trunkH * 0.5, 0], bank.bark, 8);
-  for (let r = 0; r < 3; r++) {
-    const ra = (r / 3) * Math.PI * 2 + rnd() * 0.6;
-    rodBetween(g, [Math.cos(ra) * baseR * 1.55, 0.05, Math.sin(ra) * baseR * 1.55], [0, trunkH * 0.34, 0], baseR * 0.42, bank.bark, 5);
-  }
-
-  // Forked main boughs + secondary upper limbs
-  const branchTips = [];
-  const boughCount = 5;
-  for (let i = 0; i < boughCount; i++) {
-    const a = (i / boughCount) * Math.PI * 2 + (rnd() - 0.5) * 0.38;
-    const reach = (1.35 + rnd() * 0.72) * scale;
-    const topY = trunkH + (1.05 + rnd() * 0.85) * scale;
-    const tip = [Math.cos(a) * reach, topY, Math.sin(a) * reach];
-    rodBetween(g, [0, trunkH * 0.82, 0], tip, 0.095 * scale, bank.bark, 5);
-    branchTips.push(tip);
-    // Secondary upward-and-outward fork for wide natural rain-tree crown
-    const tip2 = [Math.cos(a + 0.35) * reach * 1.35, topY + (0.65 + rnd() * 0.45) * scale, Math.sin(a + 0.35) * reach * 1.35];
-    rodBetween(g, tip, tip2, 0.055 * scale, bank.bark, 4);
-    branchTips.push(tip2);
-  }
-  branchTips.push([0, trunkH + 2.05 * scale, 0]);
-
-  const mkVolumetricCluster = (targetG, cx, cy, cz, sz, mat, casts = true) => {
-    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz * 0.88), mat);
-    p1.position.set(cx, cy, cz);
-    p1.rotation.set((rnd() - 0.5) * 0.38, rnd() * Math.PI, (rnd() - 0.5) * 0.25);
-    p1.castShadow = casts;
-    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz * 0.88), mat);
-    p2.position.set(cx, cy, cz);
-    p2.rotation.set((rnd() - 0.5) * 0.38, p1.rotation.y + Math.PI * 0.52, (rnd() - 0.5) * 0.32);
-    p2.castShadow = casts;
-    const p3 = new THREE.Mesh(new THREE.PlaneGeometry(sz * 0.96, sz * 0.96), mat);
-    p3.position.set(cx, cy + sz * 0.14, cz);
-    p3.rotation.set(-Math.PI * 0.44 + (rnd() - 0.5) * 0.28, rnd() * Math.PI, rnd() * Math.PI);
-    p3.castShadow = false;
-    targetG.add(p1, p2, p3);
-  };
-
-  // Core volumetric shaded canopy in staticG (always lush in Low Smooth too!)
-  for (let i = 0; i < branchTips.length; i += 2) {
-    const [tx, ty, tz] = branchTips[i];
-    const sz = (i === branchTips.length - 1 ? 3.85 : 3.25) * scale * (0.9 + rnd() * 0.22);
-    mkVolumetricCluster(g, tx, ty, tz, sz, i % 4 === 0 ? bank.leafCluster : bank.leafDark, true);
-  }
-  mkVolumetricCluster(g, 0, trunkH + 2.15 * scale, 0, 3.95 * scale, bank.leafCluster, true);
-
-  // Outer sunlit secondary volumetric canopy layers in High/4K Extreme mode (0 tris on Low Smooth!)
-  if (highDetailG) {
-    const hg = new THREE.Group();
-    hg.position.set(x, 0, z);
-    hg.rotation.y = g.rotation.y;
-    highDetailG.add(hg);
-    for (let i = 1; i < branchTips.length; i += 2) {
-      const [tx, ty, tz] = branchTips[i];
-      mkVolumetricCluster(hg, tx, ty, tz, 2.85 * scale, bank.leafCluster, false);
-    }
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + 0.55;
-      const r = 1.95 * scale;
-      mkVolumetricCluster(hg, Math.cos(a) * r, trunkH + (1.35 + rnd() * 0.85) * scale, Math.sin(a) * r, 2.65 * scale, bank.leafDark, false);
-    }
-  }
+function addRealisticLeafyTree(_staticG, _highDetailG, bank, x, z, scale = 1.0, seedVal = 801) {
+  const rotY = ((seedVal * 1.6180339) % 1) * Math.PI * 2;
+  const targetH = (8.4 + ((seedVal % 19) / 19) * 2.2) * scale;
+  if (seedVal % 2 === 0) bank.botanicalQueue.raintree.push([x, z, targetH, rotY, 0.0]);
+  else bank.botanicalQueue.bakul.push([x, z, targetH * 0.92, rotY, 0.0]);
 }
 
 /**
- * Graceful Bangladeshi Coconut Palm (নারিকেল গাছ) with curved ringed trunk,
- * 3-segment arched pinnate frond blades & green coconut cluster beneath the crown!
+ * Real 3D Photorealistic Bangladeshi Coconut Palm (`ku_real_coconut_palm.glb`) queued for GPU instancing!
  */
-function addCoconutPalm(staticG, bank, x, z, h = 9.8, seedVal = 905) {
-  const rnd = seeded(seedVal);
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = rnd() * Math.PI * 2;
-  staticG.add(g);
-
-  const segs = 6;
-  let px = 0;
-  let py = 0;
-  let pz = 0;
-  const leanX = 0.24 + rnd() * 0.22;
-  for (let i = 0; i < segs; i++) {
-    const t = (i + 1) / segs;
-    const nx = leanX * t * t * 2.3;
-    const ny = h * t;
-    const nz = (rnd() - 0.5) * 0.12;
-    rodBetween(g, [px, py, pz], [nx, ny, nz], THREE.MathUtils.lerp(0.22, 0.10, t), bank.bark, 7);
-    px = nx;
-    py = ny;
-    pz = nz;
-  }
-  // Cluster of green coconuts nestled right under the frond crown
-  for (let c = 0; c < 4; c++) {
-    const ca = (c / 4) * Math.PI * 2 + 0.3;
-    const nut = new THREE.Mesh(new THREE.SphereGeometry(0.14, 7, 6), bank.mosqueGreen);
-    nut.position.set(px + Math.cos(ca) * 0.20, py - 0.22, pz + Math.sin(ca) * 0.20);
-    g.add(nut);
-  }
-  // 10 radiating 3-segment arched palm fronds (inner rise -> mid arch -> drooping tip!)
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 + (rnd() - 0.5) * 0.18;
-    const fg = new THREE.Group();
-    fg.position.set(px, py + (i % 2) * 0.16, pz);
-    fg.rotation.y = a;
-    const inner = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.85), bank.leafCluster);
-    inner.position.set(0, 0.38, 0.85);
-    inner.rotation.x = Math.PI * 0.32;
-    const mid = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.85), bank.leafCluster);
-    mid.position.set(0, 0.12, 2.25);
-    mid.rotation.x = Math.PI * 0.52;
-    const outer = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1.65), bank.leafDark);
-    outer.position.set(0, -0.58, 3.35);
-    outer.rotation.x = Math.PI * 0.72;
-    fg.add(inner, mid, outer);
-    g.add(fg);
-  }
+function addCoconutPalm(_staticG, bank, x, z, h = 9.8, seedVal = 905) {
+  const rotY = ((seedVal * 2.71828) % 1) * Math.PI * 2;
+  bank.botanicalQueue.palm.push([x, z, h, rotY, 0.0]);
 }
 
 /**
@@ -2050,26 +1974,10 @@ function addKjaCenterMedianAndLamps(staticG, dynamicG, highDetailG, bank, phys, 
         }
       }
       if (Math.floor(s / step) % 2 === 1 && !isBroken(p.x, p.z, 5.2)) {
-        // Authentic KCC recessed soil planter well + dense multi-layer tropical bougainvillea & marigold median hedge!
-        addRotBox(highDetailG, [0.56, 0.055, 2.25], [p.x, 0.27, p.z], bank.planterSoil, p.yaw, { castShadow: false });
-        for (const offZ of [-0.72, 0.0, 0.72]) {
-          const sx = p.x + p.ux * offZ;
-          const sz = p.z + p.uz * offZ;
-          const hShrub = offZ === 0 ? 0.78 : 0.64;
-          const b1 = new THREE.Mesh(new THREE.PlaneGeometry(1.05, hShrub), bank.leafCluster);
-          b1.position.set(sx, 0.28 + hShrub * 0.45, sz);
-          b1.rotation.y = p.yaw + offZ * 0.85;
-          const b2 = new THREE.Mesh(new THREE.PlaneGeometry(1.05, hShrub), bank.leafDark);
-          b2.position.set(sx, 0.28 + hShrub * 0.45, sz);
-          b2.rotation.y = p.yaw + Math.PI * 0.5 + offZ * 0.85;
-          highDetailG.add(b1, b2);
-        }
-        const bloomMat = Math.floor(s / step) % 4 === 1 ? bank.bougainvillea : bank.marigold;
-        for (const [ox, oy, oz] of [[-0.20, 0.66, 0.42], [-0.14, 0.72, 0.16], [0.22, 0.64, -0.44], [0.16, 0.70, -0.18], [0.03, 0.78, 0.05]]) {
-          const fl = new THREE.Mesh(new THREE.SphereGeometry(0.046, 6, 5), bloomMat);
-          fl.position.set(p.x + p.ux * oz + p.nex * ox, oy, p.z + p.uz * oz + p.nez * ox);
-          highDetailG.add(fl);
-        }
+        // Authentic KCC recessed soil planter well + REAL 3D instanced tropical Ixora flowering median hedge (`ku_real_ixora_shrub.glb`)!
+        addRotBox(highDetailG, [0.58, 0.055, 2.35], [p.x, 0.27, p.z], bank.planterSoil, p.yaw, { castShadow: false });
+        bank.botanicalQueue.shrub.push([p.x - p.ux * 0.55, p.z - p.uz * 0.55, 0.78, p.yaw + 0.4, 0.27]);
+        bank.botanicalQueue.shrub.push([p.x + p.ux * 0.55, p.z + p.uz * 0.55, 0.84, p.yaw + 2.1, 0.27]);
       }
     }
   }
@@ -2287,9 +2195,15 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
   dg.rotation.y = rotY;
   dynamicG.add(dg);
 
-  // Ground-floor shop base & recessed concrete threshold entry step (facing +Z locally)
+  // Ground-floor shop base & REAL 0.42m RECESSED SHADED ARCADE SHOPFRONTS (casts genuine architectural overhang shadows!)
+  const gfRecess = 0.42;
+  const shopZ = d * 0.5 - gfRecess;
   box(g, [w + 0.35, FOOTPATH_H, d + 0.65], [0, FOOTPATH_H * 0.5, 0.2], bank.concrete, { castShadow: false });
-  box(g, [w, gfH, d], [0, FOOTPATH_H + gfH * 0.5, 0], wallMat, { uvScale: 2.8 });
+  // Recessed ground-floor rear wall core + deep concrete overhang fascia beam above shopfronts
+  box(g, [w, gfH, d - gfRecess], [0, FOOTPATH_H + gfH * 0.5, -gfRecess * 0.5], wallMat, { uvScale: 2.8 });
+  box(g, [w + 0.06, 0.88, gfRecess + 0.14], [0, FOOTPATH_H + gfH - 0.44, d * 0.5 - gfRecess * 0.5], wallMat);
+  // Shaded arcade ceiling soffit beneath overhanging beam
+  box(g, [w - 0.1, 0.08, gfRecess + 0.06], [0, FOOTPATH_H + 2.76, d * 0.5 - gfRecess * 0.5], bank.verandaShadow, { castShadow: false });
 
   const shopBays = Math.max(2, Math.floor(w / 3.4));
   const bayW = (w - 0.6) / shopBays;
@@ -2298,25 +2212,24 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
   for (let i = 0; i < shopBays; i++) {
     const bx = -(w - 0.6) * 0.5 + (i + 0.5) * bayW;
     const isGlassBay = i === Math.floor(shopBays * 0.5);
-    // Concrete structural column between shops
-    box(g, [0.28, gfH, 0.34], [bx - bayW * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5], trimMat);
+    // Thick concrete structural arcade column framing each recessed shop bay!
+    box(g, [0.34, gfH, gfRecess + 0.24], [bx - bayW * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5 - gfRecess * 0.42], trimMat);
     if (isGlassBay) {
-      // Modern Illuminated Glass-Front Shop / Pharmacy / Paint Showcase with stocked interior, mullions & entry step!
-      box(g, [bayW - 0.24, 0.14, 0.36], [bx, FOOTPATH_H + 0.07, d * 0.5 + 0.18], bank.marbleWhite, { castShadow: false });
-      box(g, [bayW - 0.28, 0.42, 0.18], [bx, FOOTPATH_H + 0.21, d * 0.5 + 0.02], accentMat);
-      addFullUvBox(dg, [bayW - 0.30, 2.22, 0.14], [bx, FOOTPATH_H + 1.54, d * 0.5 + 0.03], glassFrontMat);
-      box(g, [bayW - 0.24, 0.08, 0.24], [bx, FOOTPATH_H + 2.70, d * 0.5 + 0.04], bank.aluminum);
-      box(g, [0.06, 2.24, 0.18], [bx, FOOTPATH_H + 1.54, d * 0.5 + 0.05], bank.aluminum);
-      box(dg, [bayW * 0.62, 0.04, 0.06], [bx, FOOTPATH_H + 2.62, d * 0.5 + 0.22], bank.lampGlow, { castShadow: false });
+      // Recessed Photographic Shopfront Showcase tucked inside the 0.42m shaded concrete arcade!
+      box(g, [bayW - 0.28, 0.14, 0.48], [bx, FOOTPATH_H + 0.07, shopZ + 0.24], bank.marbleWhite, { castShadow: false });
+      box(g, [bayW - 0.30, 0.24, 0.18], [bx, FOOTPATH_H + 0.14, shopZ + 0.06], accentMat);
+      addFullUvBox(dg, [bayW - 0.34, 2.38, 0.12], [bx, FOOTPATH_H + 1.46, shopZ + 0.05], glassFrontMat);
+      box(g, [bayW - 0.28, 0.08, 0.22], [bx, FOOTPATH_H + 2.68, shopZ + 0.06], bank.aluminum);
+      box(dg, [bayW * 0.60, 0.04, 0.06], [bx, FOOTPATH_H + 2.68, shopZ + 0.24], bank.lampGlow, { castShadow: false });
     } else {
-      // Authentic Corrugated Roller Shutter Shop Bay with drum hood, steel guide rails, bottom lock-bar & pull handle!
-      box(g, [bayW - 0.28, 2.55, 0.14], [bx, FOOTPATH_H + 1.32, d * 0.5 + 0.04], sMat);
-      box(g, [bayW - 0.18, 0.22, 0.28], [bx, FOOTPATH_H + 2.68, d * 0.5 + 0.09], bank.steelDark);
-      box(g, [bayW - 0.26, 0.07, 0.16], [bx, FOOTPATH_H + 0.08, d * 0.5 + 0.06], bank.steelDark);
-      box(g, [0.16, 0.16, 0.06], [bx, FOOTPATH_H + 0.24, d * 0.5 + 0.10], bank.aluminum);
+      // Recessed Real-PBR Corrugated Roller Shutter Shop Bay with steel drum hood & bottom lock-bar!
+      box(g, [bayW - 0.30, 2.55, 0.12], [bx, FOOTPATH_H + 1.32, shopZ + 0.05], sMat);
+      box(g, [bayW - 0.24, 0.22, 0.26], [bx, FOOTPATH_H + 2.66, shopZ + 0.10], bank.steelDark);
+      box(g, [bayW - 0.28, 0.07, 0.14], [bx, FOOTPATH_H + 0.08, shopZ + 0.07], bank.steelDark);
+      box(g, [0.16, 0.16, 0.06], [bx, FOOTPATH_H + 0.24, shopZ + 0.11], bank.aluminum);
     }
   }
-  box(g, [0.28, gfH, 0.34], [(w - 0.6) * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5], trimMat);
+  box(g, [0.34, gfH, gfRecess + 0.24], [(w - 0.6) * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5 - gfRecess * 0.42], trimMat);
 
   // Slanted Shopfront Awning Canopy + Steel Support Struts + Cornice Band + Authentic Corner PVC Rainwater Downpipe!
   const awning = box(g, [w + 0.25, 0.12, 1.32], [0, FOOTPATH_H + 2.84, d * 0.5 + 0.54], awningMat || bank.awningGreen);
@@ -4782,12 +4695,127 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
     });
   }
 
+  // GPU-Instanced Real 3D Photoreal Botanical GLB Loader (`ku_real_raintree`, `ku_real_bakul_shade`, `ku_real_coconut_palm`, `ku_real_ixora_shrub`)!
+  const corridorInstancedPlants = [];
+  const glbLoader = createConfiguredGLTFLoader();
+  let pendingGlbLoads = 0;
+  const setGlbPending = () => {
+    if (typeof window !== 'undefined') window.__CORRIDOR_GLB_PENDING__ = pendingGlbLoads;
+  };
+  const loadInstancedCorridorPlant = (url, list, isShrub = false) => {
+    if (!list || !list.length) return;
+    pendingGlbLoads++;
+    setGlbPending();
+    glbLoader.load(
+      url,
+      (gltf) => {
+        const proto = gltf.scene;
+        proto.updateMatrixWorld(true);
+        const bb = new THREE.Box3().setFromObject(proto);
+        const rawH = Math.max(0.25, bb.max.y - bb.min.y);
+        const minY = bb.min.y;
+        // Center trunk base so random rotation never swings trees into walls/curbs!
+        let baseCx = 0;
+        let baseCz = 0;
+        if (!isShrub) {
+          let bMinX = Infinity, bMaxX = -Infinity, bMinZ = Infinity, bMaxZ = -Infinity, bCnt = 0;
+          const yCut = minY + Math.max(0.20, rawH * 0.07);
+          const vTmp = new THREE.Vector3();
+          proto.traverse((ch) => {
+            if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
+            const pos = ch.geometry.attributes.position;
+            for (let vi = 0; vi < pos.count; vi++) {
+              vTmp.fromBufferAttribute(pos, vi).applyMatrix4(ch.matrixWorld);
+              if (vTmp.y <= yCut) {
+                if (vTmp.x < bMinX) bMinX = vTmp.x;
+                if (vTmp.x > bMaxX) bMaxX = vTmp.x;
+                if (vTmp.z < bMinZ) bMinZ = vTmp.z;
+                if (vTmp.z > bMaxZ) bMaxZ = vTmp.z;
+                bCnt++;
+              }
+            }
+          });
+          if (bCnt > 0) {
+            baseCx = (bMinX + bMaxX) * 0.5;
+            baseCz = (bMinZ + bMaxZ) * 0.5;
+          }
+        }
+        const centerMat = new THREE.Matrix4().makeTranslation(-baseCx, 0, -baseCz);
+        const meshMat = new THREE.Matrix4();
+        const dummy = new THREE.Object3D();
+        const finalMat = new THREE.Matrix4();
+        const tintCol = new THREE.Color();
+
+        proto.traverse((ch) => {
+          if (!ch.isMesh || !ch.geometry) return;
+          const mat = Array.isArray(ch.material) ? ch.material[0] : ch.material;
+          if (!mat) return;
+          const lbl = `${ch.name || ''} ${mat.name || ''}`.toLowerCase();
+          if (mat.isMeshStandardMaterial) {
+            mat.roughness = Math.max(0.78, mat.roughness ?? 0.84);
+            mat.metalness = 0.0;
+          }
+          const isAlphaLeaf = (/canopy|foliage|frondmask|atlas/.test(lbl) || (mat.transparent && /frond|leaf|leaves/.test(lbl)))
+            && !/bark|trunk|husk|coconut|tripo_mesh|blossom/.test(lbl);
+          if (isAlphaLeaf) {
+            mat.side = THREE.DoubleSide;
+            mat.transparent = false;
+            mat.alphaTest = 0.38;
+          }
+          const im = new THREE.InstancedMesh(ch.geometry, mat, list.length);
+          im.castShadow = !isShrub && !isLowQuality;
+          im.receiveShadow = true;
+          im.frustumCulled = false;
+          meshMat.multiplyMatrices(centerMat, ch.matrixWorld);
+          for (let i = 0; i < list.length; i++) {
+            const [bx, bz, targetH, bRot, yBase] = list[i];
+            const sc = targetH / rawH;
+            const h1 = Math.abs(Math.sin(bx * 12.9898 + bz * 78.233) * 43758.5453) % 1;
+            const xzJit = isShrub ? 1.0 : (0.90 + h1 * 0.22);
+            dummy.position.set(bx, yBase - minY * sc, bz);
+            dummy.rotation.set(0, bRot, 0);
+            dummy.scale.set(sc * xzJit, sc, sc * xzJit);
+            dummy.updateMatrix();
+            finalMat.multiplyMatrices(dummy.matrix, meshMat);
+            im.setMatrixAt(i, finalMat);
+            // Natural realistic Khulna sun-faded olive/forest foliage color diversity (zero neon clone look!)
+            if (/bark|trunk/.test(lbl)) {
+              const bL = 0.86 + h1 * 0.20;
+              tintCol.setRGB(bL, bL * 0.97, bL * 0.93);
+            } else {
+              const fL = 0.78 + h1 * 0.24;
+              tintCol.setRGB(fL * 0.94, fL * 0.96, fL * 0.88);
+            }
+            im.setColorAt(i, tintCol);
+          }
+          im.instanceMatrix.needsUpdate = true;
+          if (im.instanceColor) im.instanceColor.needsUpdate = true;
+          const targetParent = isShrub ? kaborkhanaSlice.highDetailG : kaborkhanaSlice.root;
+          targetParent.add(im);
+          corridorInstancedPlants.push({ im, fullCount: list.length, isShrub });
+          if (!isShrub) kjaShadowCasters.push(im);
+        });
+        pendingGlbLoads = Math.max(0, pendingGlbLoads - 1);
+        setGlbPending();
+        applyQualityInternal(isLowQuality);
+      },
+      undefined,
+      () => {
+        pendingGlbLoads = Math.max(0, pendingGlbLoads - 1);
+        setGlbPending();
+      },
+    );
+  };
+  loadInstancedCorridorPlant('./assets/ku_real/ku_real_raintree.glb', bank.botanicalQueue.raintree, false);
+  loadInstancedCorridorPlant('./assets/ku_real/ku_real_bakul_shade.glb', bank.botanicalQueue.bakul, false);
+  loadInstancedCorridorPlant('./assets/ku_real/ku_real_coconut_palm.glb', bank.botanicalQueue.palm, false);
+  loadInstancedCorridorPlant('./assets/ku_real/ku_real_ixora_shrub.glb', bank.botanicalQueue.shrub, true);
+
   let isLowQuality = false;
   let lastAppliedLow = null;
   let lastShadowRestore = null;
 
   function applyQualityInternal(lowFlag) {
-    if (lastAppliedLow === lowFlag) return;
     lastAppliedLow = lowFlag;
     isLowQuality = lowFlag;
     for (let i = 0; i < slices.length; i++) {
@@ -4795,6 +4823,11 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
       const d = lowFlag ? Math.min(s.baseMaxDist, s === kaborkhanaSlice ? 245 : 210) : s.baseMaxDist;
       s.maxDistSq = d * d;
       s.highDetailG.visible = !lowFlag;
+    }
+    for (let i = 0; i < corridorInstancedPlants.length; i++) {
+      const p = corridorInstancedPlants[i];
+      p.im.count = lowFlag ? (p.isShrub ? 0 : Math.max(1, Math.ceil(p.fullCount * 0.65))) : p.fullCount;
+      p.im.castShadow = !lowFlag && !p.isShrub;
     }
     for (let i = 0; i < bank.pbrMaterials.length; i++) {
       const entry = bank.pbrMaterials[i];
