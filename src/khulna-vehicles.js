@@ -495,14 +495,8 @@ export function createKhulnaTraffic(parent) {
     });
   }
 
-  // Haji Mohsin Rd Traffic Mix (CNGs, Easybikes, Sedans)
-  addActor(buildCNGAuto(bank), hajiSouthLane, 0.14, 5.2, false, 0.72, 1.38);
-  addActor(buildEasybike(bank, false), hajiSouthLane, 0.48, 4.3, false, 0.70, 1.35);
-  addActor(buildSedanCar(bank, bank.sedanWhite), hajiSouthLane, 0.78, 5.9, false, 0.96, 2.18);
-
-  addActor(buildEasybike(bank, true), hajiNorthLane, 0.18, 4.4, false, 0.70, 1.35);
-  addActor(buildCNGAuto(bank), hajiNorthLane, 0.56, 5.0, false, 0.72, 1.38);
-  addActor(buildSedanCar(bank, bank.sedanSilver), hajiNorthLane, 0.86, 5.8, false, 0.96, 2.18);
+  // Haji Mohsin Rd & Kaborkhana More kept 100% clear of legacy primitive cartoon vehicles
+  // (real high-detail drivable/traffic vehicles are handled by car.js — never boxy placeholder cars!)
 
   // Rupsha Strand & Ferry Terminal Traffic Mix
   addActor(buildBanglaTruck(bank), rupshaNorthbound, 0.12, 4.8, true, 1.15, 2.72);
