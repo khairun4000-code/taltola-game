@@ -2791,9 +2791,10 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         const toRemove = [];
         model.traverse((obj) => {
           if (!obj.isMesh) return;
-          // Carve out solid ground-floor cores inside Central Library & AB-3 Jibanananda Das so players can open the glass doors & walk inside!
+          // Carve out solid ground-floor cores inside Central Library & AB-3, and remove legacy Main Gate East GLB logos replaced by crisp HD crests (ZERO double logos!)
           if ((name === 'KU_Central_Library_Real_GLB' && (obj.name === 'GroundCore' || obj.name === 'GroundGlass')) ||
-              (name === 'KU_AB3_Jibanananda_GLB' && obj.name === 'GroundCenterBack')) {
+              (name === 'KU_AB3_Jibanananda_GLB' && obj.name === 'GroundCenterBack') ||
+              (name === 'KU_Main_Gate_GLB' && (obj.name === 'Left_Monolith_Logo_East' || obj.name === 'Median_Logo_East'))) {
             toRemove.push(obj);
             return;
           }
@@ -3686,19 +3687,18 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     return -1123.5 + t * (-1133.5 - -1123.5);
   }
 
-  // Highway Junction Aprons (Main Gate & Second Gate) + Continuous Campus-Side Concrete Pedestrian Sidewalk (`ফুটপাথ`) connecting Passenger Shed, both Main Gate Wheelchair Ramps & Second Gate!
-  box(staticG, [24, 0.026, 46], [-1119.5, 0.009, 495], kuHighwayAsphaltMat, { castShadow: false, uvScale: 4.5 });
-  box(staticG, [20, 0.026, 16], [-1126, 0.009, 562], kuHighwayAsphaltMat, { castShadow: false, uvScale: 4.5 });
-  addRoadStrip([[-1113.8, 466.0], [-1116.8, 481.5]], 3.6, 0.028, 'concrete', kuWalkwayConcMat);
-  addRoadStrip([[-1117.4, 508.5], [-1121.6, 555.0]], 3.6, 0.028, 'concrete', kuWalkwayConcMat);
+  // Seamless Campus-Side Throat Apron (strictly WEST of Sher-e-Bangla Hwy edge so the real city highway stays 100% unbroken & identical!) + Shoulder Pedestrian Sidewalks (`ফুটপাথ`)!
+  box(staticG, [7.4, 0.024, 15.0], [-1131.5, 0.008, 562], kuCampusRoadMat, { castShadow: false, uvScale: 4.5 });
+  addRoadStrip([[-1119.2, 464.0], [-1121.6, 474.5]], 2.2, 0.026, 'concrete', kuWalkwayConcMat);
+  addRoadStrip([[-1123.6, 516.5], [-1128.0, 554.5]], 2.2, 0.026, 'concrete', kuWalkwayConcMat);
 
-  // 1) Main Ceremonial Avenue (`শহীদ মীর মুগ্ধ রোড` w/ Yellow-White Striped Curbs!)
-  addRoadStrip([[-1120, 495], [-1250, 495]], 11.4, 0.022, true);
+  // 1) Main Ceremonial Avenue (`শহীদ মীর মুগ্ধ রোড` w/ Yellow-White Striped Curbs — starts cleanly inside Main Gate driveway slabs, ZERO overlap onto Sher-e-Bangla Highway!)
+  addRoadStrip([[-1125.0, 495], [-1250, 495]], 11.4, 0.022, true);
   addRoadStrip([[-1266, 495], [-1271.5, 495]], 11.4, 0.018, false);
   // Central Avenue continuing west past Odommo Bangla between AB-3 & Central Field/Library
   addRoadStrip([[-1304, 495], [-1386, 495]], 8.4, 0.021, false);
-  // 2) Second Gate Road (`z = 562`) linking to Admin Building, Tennis Court & Main Avenue
-  addRoadStrip([[-1126, 562], [-1208, 562]], 7.6, 0.020, true);
+  // 2) Second Gate Road (`z = 562`) linking to Admin Building, Tennis Court & Main Avenue (stops flush at highway west edge!)
+  addRoadStrip([[-1130.0, 562], [-1208, 562]], 7.6, 0.020, true);
   addRoadStrip([[-1208, 495], [-1208, 678]], 7.4, 0.020, false);
   addRoadStrip([[-1144, 524], [-1208, 524]], 6.4, 0.020, false); // Admin front driveway (`01_admin_front.jpg` left!)
   // 3) Cross-Campus Central Avenue (Just West of KU Lake: `x = -1300`, `z = 388 .. 678`)
@@ -3770,7 +3770,8 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     addOBB(GX + 0.1, GZ - 14.0, 2.8, 13.5, 0, 4.0);
     addOBB(GX - 3.6, GZ - 13.25, 3.2, 4.9, 0, 8.6);
 
-    addLogoMedallion(dynamicG, [GX + 1.72, 6.85, GZ + 19.3], Math.PI * 0.5, 1.68);
+    // Single razor-sharp HD Khulna University Crest centered cleanly at exact Main Gate monolith spot (GLB duplicate removed!)
+    addLogoMedallion(dynamicG, [GX + 1.72, 7.22, GZ + 19.10], Math.PI * 0.5, 1.56);
     // Seated strictly inside the smooth upper slanted concrete triangle — cleanly ABOVE Mono_Groove_6.2 (y=6.15) & BELOW sloped roof (y=7.42..8.62)!
     addWallTextOverlay(dynamicG, { title: 'খুলনা বিশ্ববিদ্যালয়', subtitle: 'শহীদ মীর মুগ্ধ তোরণ', color: '#ffffff', shadowCol: 'rgba(10, 18, 30, 0.85)' }, [GX + 1.74, 6.72, GZ + 15.6], Math.PI * 0.5, 5.4, 1.00);
     // Razor-sharp architectural monument lettering cleanly mounted on the right gate white concrete signbars!
@@ -3844,15 +3845,11 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     addSign(dynamicG, { title: 'শহীদ মীর মুগ্ধ স্মৃতি সুপেয় পানি কর্নার', subtitle: '"পানি লাগবে ভাই, পানি?" — জুলাই ২০২৪', bg: '#0c4a6e', accent: '#fde047' }, [GX + 4.4, 2.34, GZ + 9.4], Math.PI * 0.5, 2.25, 0.66);
     addOBB(GX + 4.4, GZ + 9.4, 2.35, 2.35, 0, 2.9);
 
-    // Crisp painted white pedestrian crosswalks across Main Ave, Highway Passenger Shed, Odommo Bangla, Central Library & Golpata Ave!
+    // Crisp painted white pedestrian crosswalks across Main Ave, Odommo Bangla, Central Library & Golpata Ave (ZERO duplicate stripes on Sher-e-Bangla Highway!)
     for (const zx of [-1134.5, -1245.5]) {
       for (let zz = 490.2; zz <= 499.8; zz += 1.2) {
         box(staticG, [2.6, 0.012, 0.52], [zx, 0.036, zz], kuFieldLineMat, { castShadow: false });
       }
-    }
-    // Khulna-Satkhira Highway pedestrian crosswalk right beside the Passenger Shed (`যাত্রী ছাউনি`)!
-    for (let hx = -1117.4; hx <= -1109.2; hx += 1.35) {
-      box(staticG, [0.58, 0.014, 2.5], [hx, 0.038, 478.2], kuFieldLineMat, { castShadow: false });
     }
     for (const [cx, cz, horiz] of [[-1300.0, 480.8, true], [-1300.0, 509.2, true], [-1374.0, 586.5, true], [-1412.0, 466.0, false]]) {
       for (let off = -3.0; off <= 3.0; off += 1.2) {
@@ -3875,23 +3872,14 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       [-1122.4, 503.0, 1.74, 1.85, 0.34],  // Main Gate Guard Plinth
       [-1126.8, 558.4, 1.74, 1.55, 0.02],  // Second Gate Security Post
     );
-    // Authentic Khulna-Satkhira Highway Lane Markings, Main Avenue Dashed Centerline & KU Main Gate Passenger Shed (`যাত্রী ছাউনি`)!
-    for (let hz = 458; hz <= 568; hz += 7.0) {
-      box(staticG, [0.18, 0.014, 3.4], [-1109.5, 0.032, hz], kuFieldLineMat, { castShadow: false });
-    }
-    box(staticG, [0.14, 0.014, 108.0], [-1113.2, 0.032, 512.0], kuBusYellow, { castShadow: false });
-    // Reflective Amber Highway Cat's-Eye Road Studs (`রোড স্টাড`) glowing softly along the yellow highway centerline at dusk & night!
-    for (let cz = 468; cz <= 544; cz += 4.5) {
-      box(staticG, [0.14, 0.022, 0.14], [-1113.2, 0.038, cz], kuSteelDark, { castShadow: false });
-      box(staticG, [0.09, 0.026, 0.07], [-1113.18, 0.041, cz], kuCafeBulbMat, { castShadow: false });
-    }
+    // Main Avenue Dashed Centerline (Sher-e-Bangla Highway uses KhulnaCityWorld's continuous native highway surface & markings — ZERO overlapping stripes!)
     for (let mx = -1145; mx >= -1238; mx -= 7.2) {
       if (Math.abs(mx + 1232) < 8.5) continue; // Keep clear of Alpana roundel!
       box(staticG, [3.2, 0.012, 0.14], [mx, 0.036, 495.0], kuFieldLineMat, { castShadow: false });
     }
-    // Khulna University Main Gate Passenger Shed (`যাত্রী ছাউনি`) cleanly tucked along the north highway shoulder (`-1114.2, 472.5`)!
+    // Khulna University Main Gate Passenger Shed (`যাত্রী ছাউনি`) cleanly tucked on the West campus shoulder strictly clear of highway lanes (`-1119.8, 468.5`)!
     {
-      const psX = -1114.2, psZ = 472.5;
+      const psX = -1119.8, psZ = 468.5;
       box(staticG, [3.2, 0.16, 6.4], [psX, 0.08, psZ], kuWalkwayConcMat, { castShadow: false, uvScale: 2.4 });
       addSlab(psX, psZ, 3.2, 6.4, 0.16);
       for (const sx of [-1.35, 1.35]) {
