@@ -1020,14 +1020,12 @@ function addPitchJunctionDisc(staticG, cx, cz, radius, mat, yTop = 0.003) {
 function buildHajiMohsinCorridor(staticG, dynamicG, bank, m, helpers, treesG = staticG) {
   const wireMat = m.wire;
 
-  // 1) Wet-puddle continuous road aprons north (-140..-38) & south (38..140) matching OSM curves
+  // 1) Wet-puddle continuous road apron north (-140..-38); South Haji Mohsin (z = 40..111.2 -> Kaborkhana More)
+  //    is built 1:1 with wide fresh pitch asphalt, clean hex-paver sidewalks & real landmarks in `haji-kaborkhana-corridor.js`!
   const northRoadPts = [[0, -37], [3.2, -55.3], [11.5, -94], [21.5, -142]];
-  const southRoadPts = [[0, 37], [-4.5, 52.4], [-8.8, 82], [-15.2, 140]];
   buildPavedSegmentRoad(staticG, northRoadPts, 5.2, -0.023, m.road, 5.5);
-  buildPavedSegmentRoad(staticG, southRoadPts, 5.2, -0.023, m.road, 5.5);
   // Flush shoulder sub-base strictly under carriageway + brick curbs so no corners jut past sidewalks
   buildPavedSegmentRoad(staticG, northRoadPts, 6.8, -0.055, m.darkConcrete, 3.0);
-  buildPavedSegmentRoad(staticG, southRoadPts, 6.8, -0.055, m.darkConcrete, 3.0);
 
   // Transition aprons & weathered brick compound walls bridging z = ±36..±49 setback pockets cleanly
   // North East transition (bridges Reza Medical z = -35.5 to New Sundarban z = -45.5)
@@ -1046,20 +1044,10 @@ function buildHajiMohsinCorridor(staticG, dynamicG, bank, m, helpers, treesG = s
   addBox(staticG, [0.46, 0.14, 10.4], [-2.75, 2.28, -44.2], bank.creamTrim, { rotY: 0.21 });
   helpers.addBroadleafTree?.(treesG, -5.0, 0, -45.2, 1.10, 529);
 
-  // South East & South West transitions (z = +37..+49.5)
-  addBox(staticG, [8.6, 0.08, 12.2], [5.8, -0.008, 43.2], bank.dampPlinth, { castShadow: false, uvScale: 2.5 });
-  addBox(staticG, [0.34, 2.25, 11.6], [2.45, 1.12, 43.2], bank.brickRed, { rotY: -0.26, uvScale: 2.4 });
-  addBox(staticG, [0.46, 0.14, 11.8], [2.45, 2.28, 43.2], bank.creamTrim, { rotY: -0.26 });
-  addBox(staticG, [9.0, 0.08, 11.6], [-7.6, -0.008, 44.8], bank.dampPlinth, { castShadow: false, uvScale: 2.5 });
-  addBox(staticG, [0.34, 2.25, 11.2], [-3.85, 1.12, 44.8], bank.brickRed, { rotY: -0.26, uvScale: 2.4 });
-  addBox(staticG, [0.46, 0.14, 11.4], [-3.85, 2.28, 44.8], bank.creamTrim, { rotY: -0.26 });
-
-  // BIG High-Quality Leader Wall Posters along Haji Mohsin Road compound walls!
+  // BIG High-Quality Leader Wall Posters along Haji Mohsin Road North & Hero compound walls!
   addBigNetaWallPoster(dynamicG, 0, 3.74, 1.32, -39.2, -Math.PI / 2, 1.95);
   addBigNetaWallPoster(dynamicG, 1, 3.74, 1.32, -43.0, -Math.PI / 2, 1.95);
   addBigNetaWallPoster(dynamicG, 2, -2.52, 1.32, -44.2, Math.PI / 2 + 0.21, 1.98);
-  addBigNetaWallPoster(dynamicG, 0, 2.22, 1.32, 42.2, -Math.PI / 2 - 0.26, 1.92);
-  addBigNetaWallPoster(dynamicG, 1, -3.62, 1.32, 44.8, Math.PI / 2 - 0.26, 1.92);
   addBigNetaWallPoster(dynamicG, 2, -2.86, 1.32, -4.5, Math.PI / 2, 1.95);
   addBigNetaWallPoster(dynamicG, 0, -2.86, 1.32, 3.5, Math.PI / 2, 1.95);
 
@@ -1070,25 +1058,22 @@ function buildHajiMohsinCorridor(staticG, dynamicG, bank, m, helpers, treesG = s
     }
   }
 
-  // Seamless continuous Red-Brick Sidewalks North (-38..-140) & South (+38..+82, ending well clear of Kaborkhana More & Zebra!)
-  const southSwPts = [[0, 37], [-4.5, 52.4], [-7.5, 74.0]];
+  // Seamless continuous Red-Brick Sidewalks North (-38..-140); South (z >= 40) uses 1:1 hex sidewalks in haji-kaborkhana-corridor.js!
   for (const side of [-1, 1]) {
     const northSw = northRoadPts.map(([x, z]) => [x + side * 2.88, z]);
-    const southSw = southSwPts.map(([x, z]) => [x + side * 2.88, z]);
     buildPavedSegmentRoad(staticG, northSw, 1.45, 0.145, m.brick, 2.2, 0.17);
-    buildPavedSegmentRoad(staticG, southSw, 1.45, 0.145, m.brick, 2.2, 0.17);
   }
 
   // East sidewalk connecting z = -38.5 .. +7.35 seamlessly into existing hero East sidewalk (z = 7.35+)
   addBox(staticG, [1.45, 0.25, 46.2], [2.75, 0.125, -15.6], m.brick, { uvScale: 2.2 });
   _regCorridorSlab(2.75, -15.6, 1.45, 46.2, 0, 0.25);
 
-  // 4) Continuous Electric Poles, Transformers, Streetlamps & Overhead Wire Bundles (z = -128..+128)
+  // 4) Continuous Electric Poles, Transformers, Streetlamps & Overhead Wire Bundles (North z = -124..-16; South z >= 40 handled cleanly in haji-kaborkhana-corridor.js!)
   const eastWires = [];
   const westWires = [];
-  for (const pz of [-124, -96, -68, -42, -16, 46, 74, 102, 128]) {
+  for (const pz of [-124, -96, -68, -42, -16]) {
     const cx = getHajiRoadCenterX(pz);
-    addUtilityPoleAndLamp(staticG, dynamicG, bank, cx + 2.95, pz, -1, pz === -68 || pz === 74, eastWires);
+    addUtilityPoleAndLamp(staticG, dynamicG, bank, cx + 2.95, pz, -1, pz === -68, eastWires);
     if (pz !== -16) {
       addUtilityPoleAndLamp(staticG, dynamicG, bank, cx - 2.95, pz + 8, 1, false, westWires);
     }
@@ -1136,10 +1121,9 @@ function buildHajiMohsinCorridor(staticG, dynamicG, bank, m, helpers, treesG = s
     }
   }
 
-  // Lush Tropical Rain-Trees & Coconut Palms framing the corridor sidewalks
+  // Lush Tropical Rain-Trees & Coconut Palms framing North Haji Mohsin Road sidewalks (South handled in haji-kaborkhana-corridor.js!)
   for (const [tz, side, isPalm] of [
     [-112, 1, false], [-88, -1, true], [-50, -1, false], [-32, 1, true],
-    [48, 1, true], [72, -1, false], [100, 1, false], [116, -1, true],
   ]) {
     const px = getHajiRoadCenterX(tz) + side * 3.45;
     if (isPalm) helpers.addPalm?.(dynamicG, px, 0, tz, 6.8, (tz % 5) * 0.25, 0.35);

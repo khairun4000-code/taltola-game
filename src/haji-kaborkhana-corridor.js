@@ -298,6 +298,171 @@ function makeSignTexture({
   return tex;
 }
 
+/**
+ * Custom multi-style Bangladeshi commercial & landmark signboard generator
+ * (supports white/blue/red/yellow/green brand layouts, bilingual headers, stripes & badges).
+ */
+function makeCustomBannerTexture({
+  title,
+  subtitle = '',
+  topTag = '',
+  bg = '#ffffff',
+  headerBg = null,
+  fg = '#0f172a',
+  subFg = '#b91c1c',
+  stripeA = null,
+  stripeB = null,
+  border = '#1e3a8a',
+  align = 'center',
+  width = 768,
+  height = 200,
+}) {
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  if (headerBg) {
+    ctx.fillStyle = headerBg;
+    ctx.fillRect(0, 0, width, height * 0.42);
+  }
+  if (stripeA) {
+    ctx.fillStyle = stripeA;
+    ctx.fillRect(0, height - 22, width, 11);
+  }
+  if (stripeB) {
+    ctx.fillStyle = stripeB;
+    ctx.fillRect(0, height - 11, width, 11);
+  }
+
+  const grad = ctx.createLinearGradient(0, 0, 0, height);
+  grad.addColorStop(0, 'rgba(255,255,255,0.12)');
+  grad.addColorStop(0.5, 'rgba(255,255,255,0)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.14)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  if (border) {
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, width - 12, height - 12);
+  }
+
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = align;
+  const tx = align === 'center' ? width * 0.5 : 36;
+  const maxW = width - 64;
+
+  if (topTag) {
+    ctx.fillStyle = headerBg ? '#fef08a' : subFg;
+    ctx.font = '700 22px "Noto Sans Bengali", "Manrope", sans-serif';
+    ctx.fillText(topTag, tx, height * 0.20, maxW);
+  }
+
+  ctx.fillStyle = fg;
+  ctx.font = `800 ${topTag ? 42 : 46}px "Noto Sans Bengali", "Segoe UI", sans-serif`;
+  ctx.fillText(title, tx, topTag ? height * 0.52 : (subtitle ? height * 0.39 : height * 0.52), maxW);
+
+  if (subtitle) {
+    ctx.fillStyle = subFg;
+    ctx.font = '700 23px "Noto Sans Bengali", "Manrope", sans-serif';
+    ctx.fillText(subtitle, tx, topTag ? height * 0.80 : height * 0.74, maxW);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeCorrugatedTinTexture(baseHex = '#9aa6b2', seedVal = 701) {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(seedVal);
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, S, S);
+  for (let x = 0; x < S; x += 12) {
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(x, 0, 4, S);
+    ctx.fillStyle = 'rgba(20,26,32,0.28)';
+    ctx.fillRect(x + 6, 0, 5, S);
+  }
+  for (let i = 0; i < 650; i++) {
+    ctx.fillStyle = rnd() > 0.65 ? 'rgba(138,76,42,0.16)' : 'rgba(35,38,42,0.10)';
+    ctx.fillRect(rnd() * S, rnd() * S, 3 + rnd() * 6, 3 + rnd() * 8);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeTropicalLeafClusterTexture(seedVal = 811) {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(seedVal);
+  ctx.clearRect(0, 0, S, S);
+
+  // Draw dense organic Khulna tropical foliage leaf sprays (no blocky cones!)
+  const greens = ['#1f5a2a', '#266b32', '#2f7c3b', '#3b8c43', '#194a22', '#4c9a49'];
+  for (let i = 0; i < 95; i++) {
+    const ang = rnd() * Math.PI * 2;
+    const rad = Math.pow(rnd(), 0.65) * 96;
+    const cx = 128 + Math.cos(ang) * rad;
+    const cy = 128 + Math.sin(ang) * rad;
+    const lw = 14 + rnd() * 18;
+    const lh = 7 + rnd() * 10;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang + (rnd() - 0.5) * 1.1);
+    ctx.fillStyle = greens[Math.floor(rnd() * greens.length)];
+    ctx.beginPath();
+    ctx.ellipse(0, 0, lw, lh, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Subtle sunlit leaf midrib highlight
+    ctx.strokeStyle = 'rgba(195,235,145,0.26)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-lw * 0.7, 0);
+    ctx.lineTo(lw * 0.7, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function makeTreeBarkTexture(seedVal = 817) {
+  const S = 128;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(seedVal);
+  ctx.fillStyle = '#4f3a2a';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(28,18,12,0.34)' : 'rgba(116,96,76,0.22)';
+    ctx.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 3, 12 + rnd() * 28);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
 function applyCorridorWallWeathering(material) {
   if (!material || material.userData?._corridorWeatherPatched) return material;
   material.userData._corridorWeatherPatched = true;
@@ -360,10 +525,73 @@ function createCorridorBank(m) {
   const pitchJunction = mkPitch({ seedVal: 407, centerStripe: null, edgeStripe: null }, -3);
   pitchJunction.map.repeat.set(3.5, 3.5);
 
-  const brickWalkTex = makeRedBrickFootpathTexture(409);
-  brickWalkTex.repeat.set(1.6, 1.6);
-  const footpathMat = new THREE.MeshStandardMaterial({ map: brickWalkTex, roughness: 0.84, metalness: 0.02, envMapIntensity: 0.45 });
-  attachDerivedPBRMaps(footpathMat, brickWalkTex, { strength: 2.15, roughBase: 0.84, normalScale: 0.62 });
+  const brickWalkTex = createHexPaverSidewalkTex(8);
+  brickWalkTex.repeat.set(1.5, 1.5);
+  const footpathMat = new THREE.MeshStandardMaterial({ map: brickWalkTex, roughness: 0.80, metalness: 0.02, envMapIntensity: 0.48 });
+  attachDerivedPBRMaps(footpathMat, brickWalkTex, { strength: 2.15, roughBase: 0.80, normalScale: 0.62 });
+
+  const tinRoofTex = makeCorrugatedTinTexture('#8f9ca8', 701);
+  tinRoofTex.repeat.set(2.4, 1.4);
+  const corrugatedTinMat = new THREE.MeshStandardMaterial({ map: tinRoofTex, roughness: 0.44, metalness: 0.58, envMapIntensity: 0.92 });
+  attachDerivedPBRMaps(corrugatedTinMat, tinRoofTex, { strength: 2.2, roughBase: 0.44, normalScale: 0.72 });
+
+  const leafClusterTex = makeTropicalLeafClusterTexture(811);
+  const leafClusterMat = new THREE.MeshStandardMaterial({
+    map: leafClusterTex,
+    alphaTest: 0.36,
+    side: THREE.DoubleSide,
+    roughness: 0.76,
+    metalness: 0.01,
+    envMapIntensity: 0.40,
+  });
+  const leafDarkTex = makeTropicalLeafClusterTexture(819);
+  const leafDarkMat = new THREE.MeshStandardMaterial({
+    map: leafDarkTex,
+    color: 0xd6ead2,
+    alphaTest: 0.36,
+    side: THREE.DoubleSide,
+    roughness: 0.80,
+    metalness: 0.01,
+    envMapIntensity: 0.34,
+  });
+  const barkTex = makeTreeBarkTexture(817);
+  const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.92, metalness: 0.01 });
+  attachDerivedPBRMaps(barkMat, barkTex, { strength: 2.2, roughBase: 0.92, normalScale: 0.68 });
+
+  // Fresh, rich dark-charcoal Khulna pitch-asphalt material (smooth newly paved highway with realistic matte bitumen — never pale/washed-out in 4K sun!)
+  const freshAsphaltTex = makePitchRoadTexture({ seedVal: 441, centerStripe: null, edgeStripe: null });
+  const freshAsphaltMat = new THREE.MeshStandardMaterial({
+    map: freshAsphaltTex,
+    color: 0xbec5cc,
+    roughness: 0.80,
+    metalness: 0.04,
+    envMapIntensity: 0.30,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  attachDerivedPBRMaps(freshAsphaltMat, freshAsphaltTex, { strength: 2.1, roughBase: 0.80, normalScale: 0.58 });
+
+  // Mottled natural Khulna cemetery lawn & mossy earth texture (realistic, blends smoothly with Khulna terrain — never flat neon green!)
+  const cemGroundTex = (() => {
+    const S = 256;
+    const c = document.createElement('canvas');
+    c.width = S; c.height = S;
+    const ctx = c.getContext('2d');
+    const rnd = seeded(993);
+    ctx.fillStyle = '#4e6640';
+    ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2200; i++) {
+      ctx.fillStyle = rnd() > 0.55 ? 'rgba(110,126,76,0.28)' : (rnd() > 0.45 ? 'rgba(54,74,42,0.34)' : 'rgba(98,86,66,0.22)');
+      ctx.fillRect(rnd() * S, rnd() * S, 3 + rnd() * 7, 3 + rnd() * 7);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(6, 3);
+    return t;
+  })();
+  const cemeteryTurfMat = new THREE.MeshStandardMaterial({ map: cemGroundTex, roughness: 0.94, metalness: 0.01, envMapIntensity: 0.20 });
 
   const curbYB = makeCurbStripeTexture('#c8962a', '#22262b');
   curbYB.repeat.set(4.5, 1);
@@ -383,10 +611,11 @@ function createCorridorBank(m) {
 
   const taltolaRoad = m?.road || pitchHighway;
   const bank = {
-    pitchHighway: taltolaRoad,
-    pitchRoad: taltolaRoad,
+    pitchHighway: freshAsphaltMat,
+    pitchRoad: freshAsphaltMat,
     pitchLane: taltolaRoad,
-    pitchJunction: taltolaRoad,
+    pitchJunction: freshAsphaltMat,
+    cemeteryTurf: cemeteryTurfMat,
     footpath: footpathMat,
     curbYellowBlack: curbYellowBlackMat,
     curbRedWhite: curbRedWhiteMat,
@@ -394,6 +623,8 @@ function createCorridorBank(m) {
     shutterBlue: mkPbrShutter('#2e4c6d', 0.48, 0.48),
     shutterGrey: mkPbrShutter('#586370', 0.50, 0.46),
     shutterGreen: mkPbrShutter('#1f5a44', 0.48, 0.48),
+    shutterTeal: mkPbrShutter('#1d6c68', 0.48, 0.46),
+    shutterWhite: mkPbrShutter('#dce3ea', 0.46, 0.42),
     concrete: m.concrete || mkPlaster('#a7a59d', 411, 0.86),
     darkConcrete: m.darkConcrete || mkPlaster('#4c5054', 412, 0.88),
     brick: m.brick || mkPlaster('#9e4736', 413, 0.86, { brick: true }),
@@ -402,10 +633,25 @@ function createCorridorBank(m) {
     terracottaWall: mkPlaster('#b34c38', 423, 0.82, { brick: true }),
     ochreWall: mkPlaster('#d2a264', 424, 0.80),
     paleBlueWall: mkPlaster('#bfd4e8', 425, 0.76),
+    powderBlueWall: mkPlaster('#8fb8d9', 431, 0.75),
+    skyBlueWall: mkPlaster('#7baed4', 432, 0.74),
     mintWall: mkPlaster('#b7d3c6', 426, 0.78),
+    mintTealWall: mkPlaster('#82b5a6', 433, 0.78),
     whiteWall: mkPlaster('#eff2f5', 427, 0.72),
     peachWall: mkPlaster('#e4c0ad', 428, 0.78),
+    coralPinkWall: mkPlaster('#db8e7f', 434, 0.78),
+    mustardYellowWall: mkPlaster('#dfb14c', 435, 0.78),
+    deepMaroonWall: mkPlaster('#6b1f29', 436, 0.80),
+    heritageBrickRed: mkPlaster('#8d2e26', 437, 0.82, { brick: true }),
+    weatheredGreyCream: mkPlaster('#d8d2c5', 438, 0.84, { streak: 0.18 }),
+    greyGreenWall: mkPlaster('#8c9b8d', 439, 0.82),
     slateTrim: mkPlaster('#334155', 429, 0.62),
+    corrugatedTin: corrugatedTinMat,
+    blueTarp: new THREE.MeshStandardMaterial({ color: 0x1d5bbf, roughness: 0.66, side: THREE.DoubleSide }),
+    leafCluster: leafClusterMat,
+    leafDark: leafDarkMat,
+    bark: barkMat,
+    pbrMaterials: [],
     marbleWhite: new THREE.MeshPhysicalMaterial({ color: 0xf6f4ee, roughness: 0.22, metalness: 0.04, clearcoat: 0.72 }),
     mosqueGreen: new THREE.MeshPhysicalMaterial({ color: 0x0f6b47, roughness: 0.34, metalness: 0.14, clearcoat: 0.65 }),
     mosqueEmerald: new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.52, metalness: 0.12 }),
@@ -477,6 +723,13 @@ function createCorridorBank(m) {
     { mat: bank.lampGlow, day: 0.65, night: 3.20 },
   );
 
+  // Register all derived-PBR materials so Low Smooth can strip normal/roughness maps cleanly for 45+ FPS!
+  for (const val of Object.values(bank)) {
+    if (val && val.isMaterial && val !== taltolaRoad && (val.normalMap || val.roughnessMap)) {
+      bank.pbrMaterials.push({ mat: val, normalMap: val.normalMap, roughnessMap: val.roughnessMap });
+    }
+  }
+
   return bank;
 }
 
@@ -501,7 +754,7 @@ function createCorridorPhysics() {
 
   function getGroundHeight(pos) {
     if (!pos) return 0.0;
-    if (pos.x < -75 || pos.x > 220 || pos.z < -390 || pos.z > 235) return 0.0;
+    if (pos.x < -75 || pos.x > 296 || pos.z < -390 || pos.z > 286) return 0.0;
     let bestY = 0.0;
     for (let i = 0; i < slabs.length; i++) {
       const s = slabs[i];
@@ -549,7 +802,7 @@ function createCorridorPhysics() {
 
   function applyCollisions(pos, radius = 0.34, footY = 0) {
     if (!pos) return;
-    if (pos.x < -75 || pos.x > 220 || pos.z < -390 || pos.z > 235) return;
+    if (pos.x < -75 || pos.x > 296 || pos.z < -390 || pos.z > 286) return;
     for (let i = 0; i < circles.length; i++) {
       const c = circles[i];
       if (footY >= c.maxH) continue;
@@ -609,6 +862,266 @@ function addSignBox(dynamicG, bank, opts, pos, rotY, w, h) {
   grp.add(bezel, face);
   dynamicG.add(grp);
   return grp;
+}
+
+function addBannerBox(dynamicG, bank, opts, pos, rotY, w, h, { emissiveDay = 0.28, emissiveNight = 1.45 } = {}) {
+  const tex = makeCustomBannerTexture(opts);
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    emissive: 0xffffff,
+    emissiveMap: tex,
+    emissiveIntensity: emissiveDay,
+    roughness: 0.30,
+    metalness: 0.06,
+    side: THREE.DoubleSide,
+  });
+  bank.emissiveList.push({ mat, day: emissiveDay, night: emissiveNight });
+  const grp = new THREE.Group();
+  grp.position.set(pos[0], pos[1], pos[2]);
+  grp.rotation.y = rotY;
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.12), bank.steelDark);
+  bezel.castShadow = false;
+  const face = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.145), mat);
+  face.castShadow = false;
+  grp.add(bezel, face);
+  dynamicG.add(grp);
+  return grp;
+}
+
+/**
+ * Realistic Multi-Layered Botanical Tropical Shade Tree (textured bark trunk + branches + crossed alpha-tested leaf-cluster canopies).
+ * Replaces low-poly green cones with lush, authentic Khulna greenery!
+ */
+function addRealisticLeafyTree(staticG, highDetailG, bank, x, z, scale = 1.0, seedVal = 801) {
+  const rnd = seeded(seedVal);
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rnd() * Math.PI * 2;
+  staticG.add(g);
+
+  const trunkH = (3.4 + rnd() * 1.4) * scale;
+  const baseR = 0.24 * scale;
+  cylinder(g, baseR * 0.68, baseR, trunkH, [0, trunkH * 0.5, 0], bank.bark, 7);
+
+  // Forked main boughs
+  const branchTips = [];
+  const boughCount = 4;
+  for (let i = 0; i < boughCount; i++) {
+    const a = (i / boughCount) * Math.PI * 2 + (rnd() - 0.5) * 0.45;
+    const reach = (1.15 + rnd() * 0.65) * scale;
+    const topY = trunkH + (1.05 + rnd() * 0.75) * scale;
+    const tip = [Math.cos(a) * reach, topY, Math.sin(a) * reach];
+    rodBetween(g, [0, trunkH * 0.86, 0], tip, 0.095 * scale, bank.bark, 5);
+    branchTips.push(tip);
+  }
+  branchTips.push([0, trunkH + 1.85 * scale, 0]);
+
+  // Crossed leaf-spray canopy cards at every branch tip + crown (crisp organic foliage, zero blocky cones!)
+  const mkLeafCross = (targetG, cx, cy, cz, sz, mat) => {
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz * 0.88), mat);
+    p1.position.set(cx, cy, cz);
+    p1.rotation.y = rnd() * Math.PI;
+    p1.rotation.x = (rnd() - 0.5) * 0.32;
+    p1.castShadow = true;
+    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz * 0.88), mat);
+    p2.position.set(cx, cy, cz);
+    p2.rotation.y = p1.rotation.y + Math.PI * 0.5;
+    p2.rotation.z = (rnd() - 0.5) * 0.32;
+    p2.castShadow = true;
+    const p3 = new THREE.Mesh(new THREE.PlaneGeometry(sz * 0.92, sz * 0.92), mat);
+    p3.position.set(cx, cy + sz * 0.16, cz);
+    p3.rotation.x = -Math.PI * 0.42 + (rnd() - 0.5) * 0.25;
+    p3.rotation.z = rnd() * Math.PI;
+    p3.castShadow = false;
+    targetG.add(p1, p2, p3);
+  };
+
+  for (let i = 0; i < branchTips.length; i++) {
+    const [tx, ty, tz] = branchTips[i];
+    const sz = (i === branchTips.length - 1 ? 3.5 : 2.95) * scale * (0.9 + rnd() * 0.22);
+    mkLeafCross(g, tx, ty, tz, sz, i % 2 === 0 ? bank.leafCluster : bank.leafDark);
+  }
+  // Extra lush outer canopy cards in High/4K Extreme mode (0 triangles on Low Smooth!)
+  if (highDetailG) {
+    const hg = new THREE.Group();
+    hg.position.set(x, 0, z);
+    hg.rotation.y = g.rotation.y;
+    highDetailG.add(hg);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.45;
+      const r = 1.65 * scale;
+      mkLeafCross(hg, Math.cos(a) * r, trunkH + (0.95 + rnd() * 0.9) * scale, Math.sin(a) * r, 2.45 * scale, bank.leafCluster);
+    }
+  }
+}
+
+/**
+ * Graceful Bangladeshi Coconut Palm (নারিকেল গাছ) with slightly curved ringed trunk & drooping frond blades.
+ */
+function addCoconutPalm(staticG, bank, x, z, h = 9.8, seedVal = 905) {
+  const rnd = seeded(seedVal);
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rnd() * Math.PI * 2;
+  staticG.add(g);
+
+  const segs = 5;
+  let px = 0;
+  let py = 0;
+  let pz = 0;
+  const leanX = 0.22 + rnd() * 0.22;
+  for (let i = 0; i < segs; i++) {
+    const t = (i + 1) / segs;
+    const nx = leanX * t * t * 2.2;
+    const ny = h * t;
+    const nz = (rnd() - 0.5) * 0.14;
+    rodBetween(g, [px, py, pz], [nx, ny, nz], THREE.MathUtils.lerp(0.20, 0.10, t), bank.bark, 6);
+    px = nx;
+    py = ny;
+    pz = nz;
+  }
+  // 8 radiating drooping palm fronds
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + (rnd() - 0.5) * 0.22;
+    const fg = new THREE.Group();
+    fg.position.set(px, py, pz);
+    fg.rotation.y = a;
+    const inner = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 2.15), bank.leafCluster);
+    inner.position.set(0, 0.32, 0.95);
+    inner.rotation.x = Math.PI * 0.36;
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(0.90, 2.05), bank.leafDark);
+    outer.position.set(0, -0.22, 2.55);
+    outer.rotation.x = Math.PI * 0.62;
+    fg.add(inner, outer);
+    g.add(fg);
+  }
+}
+
+/**
+ * Builds a smooth polyline sampler returning { totalLen, sample(s) } where:
+ *   ux, uz = forward unit vector; nex, nez = NE normal (right when going NW, left when going SE); yaw = atan2(ux, uz)
+ */
+function createPolylineSampler(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  }
+  const totalLen = cum[cum.length - 1];
+  function sample(sRaw) {
+    const s = THREE.MathUtils.clamp(sRaw, 0, totalLen);
+    for (let i = 0; i < cum.length - 1; i++) {
+      if (s >= cum[i] && (s <= cum[i + 1] || i === cum.length - 2)) {
+        const seg = Math.max(1e-5, cum[i + 1] - cum[i]);
+        const t = (s - cum[i]) / seg;
+        const dx = pts[i + 1][0] - pts[i][0];
+        const dz = pts[i + 1][1] - pts[i][1];
+        const x = pts[i][0] + dx * t;
+        const z = pts[i][1] + dz * t;
+        const ux = dx / seg;
+        const uz = dz / seg;
+        // NE normal (into Alia Campus)
+        const nex = uz;
+        const nez = -ux;
+        const yaw = Math.atan2(dx, dz);
+        return { x, z, ux, uz, nex, nez, yaw };
+      }
+    }
+    return { x: pts[0][0], z: pts[0][1], ux: 1, uz: 0, nex: 0, nez: -1, yaw: Math.PI * 0.5 };
+  }
+  return { totalLen, sample };
+}
+
+/**
+ * Adds crisp white dashed lane dividers + solid white edge shoulder lines along a highway polyline.
+ */
+function addHighwayLaneMarkings(staticG, bank, sampler, {
+  roadHalfW = 7.0,
+  divided = true,
+  skipDiscs = [],
+} = {}) {
+  const isSkipped = (x, z) => {
+    for (let i = 0; i < skipDiscs.length; i++) {
+      const [sx, sz, sr] = skipDiscs[i];
+      if (Math.hypot(x - sx, z - sz) < sr) return true;
+    }
+    return false;
+  };
+  // Solid white outer edge lines (6m chunks)
+  for (let s = 14; s < sampler.totalLen - 4; s += 6.0) {
+    const p = sampler.sample(s + 3.0);
+    if (isSkipped(p.x, p.z)) continue;
+    for (const side of [-1, 1]) {
+      const ex = p.x + p.nex * side * (roadHalfW - 0.36);
+      const ez = p.z + p.nez * side * (roadHalfW - 0.36);
+      if (isSkipped(ex, ez)) continue;
+      addRotBox(staticG, [0.15, 0.010, 5.95], [ex, 0.0115, ez], bank.roadLineWhite, p.yaw, { castShadow: false });
+    }
+  }
+  // Dashed white lane divider lines
+  for (let s = 16; s < sampler.totalLen - 4; s += 8.0) {
+    const p = sampler.sample(s + 2.0);
+    if (isSkipped(p.x, p.z)) continue;
+    if (divided) {
+      for (const side of [-1, 1]) {
+        const lx = p.x + p.nex * side * (roadHalfW * 0.52);
+        const lz = p.z + p.nez * side * (roadHalfW * 0.52);
+        addRotBox(staticG, [0.15, 0.010, 3.6], [lx, 0.0115, lz], bank.roadLineWhite, p.yaw, { castShadow: false });
+      }
+    } else {
+      addRotBox(staticG, [0.15, 0.010, 3.4], [p.x, 0.0115, p.z], bank.roadLineWhite, p.yaw, { castShadow: false });
+    }
+  }
+}
+
+/**
+ * Raised KCC Black-and-Yellow Concrete Center Median Divider + Double-Arm Median Streetlamps
+ * along Khan Jahan Ali Road (82 -> 88 -> 105 Khan Jahan Ali Rd) with clean U-turn / junction breaks!
+ */
+function addKjaCenterMedianAndLamps(staticG, dynamicG, highDetailG, bank, phys, sampler, breakDiscs = []) {
+  const isBroken = (x, z, pad = 0) => {
+    for (let i = 0; i < breakDiscs.length; i++) {
+      const [bx, bz, br] = breakDiscs[i];
+      if (Math.hypot(x - bx, z - bz) < br + pad) return true;
+    }
+    return false;
+  };
+
+  // Continuous 4.5m median segments (0.86m wide, 0.25m high) with striped hazard curbs & crisp concrete top cap
+  const step = 4.5;
+  for (let s = 22.0; s < sampler.totalLen - 8.0; s += step) {
+    const p = sampler.sample(s + step * 0.5);
+    if (isBroken(p.x, p.z, 1.8)) continue;
+    addRotBox(staticG, [0.86, 0.24, step + 0.04], [p.x, 0.12, p.z], bank.curbYellowBlack, p.yaw, { castShadow: false, uvScale: 1.8 });
+    addRotBox(staticG, [0.76, 0.045, step + 0.04], [p.x, 0.255, p.z], bank.concrete, p.yaw, { castShadow: false });
+    phys.addOBB(p.x, p.z, 0.90, step + 0.04, p.yaw, 0.45);
+    // Low ornamental tidy green shrubs along median in High/4K Extreme mode (0 tris on Low Smooth!)
+    if (highDetailG && Math.floor(s / step) % 3 === 1 && !isBroken(p.x, p.z, 5.5)) {
+      const bush = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.65), bank.leafCluster);
+      bush.position.set(p.x, 0.56, p.z);
+      bush.rotation.y = p.yaw;
+      const bush2 = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.65), bank.leafDark);
+      bush2.position.set(p.x, 0.56, p.z);
+      bush2.rotation.y = p.yaw + Math.PI * 0.5;
+      highDetailG.add(bush, bush2);
+    }
+  }
+
+  // Slender KCC Double-Arm Galvanized Streetlamps every 34m on concrete median pedestals
+  for (let s = 34.0; s < sampler.totalLen - 12.0; s += 34.0) {
+    const p = sampler.sample(s);
+    if (isBroken(p.x, p.z, 4.5)) continue;
+    phys.addCircle(p.x, p.z, 0.24, 7.6);
+    cylinder(staticG, 0.18, 0.24, 0.48, [p.x, 0.24, p.z], bank.concrete, 8);
+    cylinder(staticG, 0.08, 0.125, 7.6, [p.x, 4.0, p.z], bank.aluminum, 8);
+    for (const side of [-1, 1]) {
+      const ax = p.x + p.nex * side * 1.15;
+      const az = p.z + p.nez * side * 1.15;
+      rodBetween(staticG, [p.x, 7.25, p.z], [p.x + p.nex * side * 0.55, 7.72, p.z + p.nez * side * 0.55], 0.032, bank.aluminum, 6);
+      rodBetween(staticG, [p.x + p.nex * side * 0.55, 7.72, p.z + p.nez * side * 0.55], [ax, 7.82, az], 0.028, bank.aluminum, 6);
+      addRotBox(staticG, [0.48, 0.09, 0.22], [ax, 7.84, az], bank.steelDark, p.yaw, { castShadow: false });
+      addRotBox(dynamicG, [0.36, 0.045, 0.16], [ax, 7.78, az], bank.lampGlow, p.yaw, { castShadow: false });
+    }
+  }
 }
 
 function addPitchRoadAlongPolyline(staticG, pts, roadHalfW, mat, yTop = 0.002) {
@@ -736,7 +1249,7 @@ function addSidewalkAlongPolyline(staticG, bank, phys, pts, roadHalfW, sideSign,
 
 function addZebraCrosswalk(parent, bank, cx, cz, yaw, roadWidth = 7.6) {
   const grp = new THREE.Group();
-  grp.position.set(cx, 0.008, cz);
+  grp.position.set(cx, 0.012, cz);
   grp.rotation.y = yaw;
   const count = Math.floor(roadWidth / 0.88);
   const start = -((count - 1) * 0.88) * 0.5;
@@ -1035,195 +1548,1284 @@ function addNeighborhoodMosque(staticG, dynamicG, bank, phys, {
 }
 
 /* ============================================================================
- * SLICE 1: KABORKHANA MORE & KHAN JAHAN ALI ROAD (TO ALIA MADRASAH)
+ * 1:1 REAL-WORLD HERO BUILDERS (KHULNA ALIA MADRASAH -> KABORKHANA -> 33 HAJI MOHSIN RD)
  * ========================================================================== */
 
-function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, bank, phys) {
+/**
+ * Historic Khulna Kaborkhana Cemetery Cream-and-Deep-Maroon Panelled Boundary Wall
+ * with upper wrought-iron diamond/pointed-arch grille windows, Ornate White Scalloped Islamic Arch Gate,
+ * and lush multi-layered tropical leafy trees behind (zero low-poly cones!).
+ */
+function addKaborkhanaCemeteryWallAndGate(staticG, dynamicG, highDetailG, bank, phys, sampler, roadHalfW = 7.0) {
+  const wallOff = roadHalfW + 2.45;
+  const wallStart = 12.0;
+  const wallEnd = 66.0;
+  const gateS = 26.5;
+  const gateGapHalf = 3.2;
+
+  // 1) Continuous cream-and-deep-maroon panelled cemetery wall with upper wrought-iron grilles along SW KJA Rd
+  const bayLen = 3.4;
+  for (let s = wallStart; s < wallEnd; s += bayLen) {
+    const sm = s + bayLen * 0.5;
+    if (Math.abs(sm - gateS) < gateGapHalf) continue;
+    const p = sampler.sample(sm);
+    const wx = p.x - p.nex * wallOff;
+    const wz = p.z - p.nez * wallOff;
+    const rotY = Math.atan2(p.nex, p.nez); // +Z faces NE toward Khan Jahan Ali Rd
+
+    const g = new THREE.Group();
+    g.position.set(wx, 0, wz);
+    g.rotation.y = rotY;
+    staticG.add(g);
+
+    // Deep-maroon masonry plinth + cream recessed lower wall panel + maroon pilaster & top coping
+    box(g, [bayLen + 0.04, 0.52, 0.44], [0, 0.26, 0], bank.deepMaroonWall, { castShadow: false });
+    box(g, [bayLen - 0.30, 1.18, 0.34], [0, 1.11, 0], bank.creamWall);
+    box(g, [bayLen - 0.52, 0.88, 0.38], [0, 1.11, 0.02], bank.whiteWall, { castShadow: false });
+    box(g, [0.36, 2.65, 0.46], [-bayLen * 0.5, 1.325, 0], bank.deepMaroonWall);
+    box(g, [0.46, 0.16, 0.56], [-bayLen * 0.5, 2.72, 0], bank.marbleWhite, { castShadow: false });
+    box(g, [bayLen + 0.06, 0.16, 0.46], [0, 1.76, 0], bank.deepMaroonWall, { castShadow: false });
+    // Upper pointed-arch / diamond wrought-iron grille bay (lets green cemetery trees shine through!)
+    box(g, [bayLen + 0.06, 0.14, 0.44], [0, 2.58, 0], bank.deepMaroonWall, { castShadow: false });
+    for (const gx of [-1.15, -0.68, -0.22, 0.22, 0.68, 1.15]) {
+      box(g, [0.04, 0.72, 0.04], [gx, 2.18, 0], bank.steelDark, { castShadow: false });
+    }
+    if (highDetailG) {
+      const hg = new THREE.Group();
+      hg.position.set(wx, 0, wz);
+      hg.rotation.y = rotY;
+      highDetailG.add(hg);
+      // Decorative diamond wrought-iron crossbars in 4K/High mode
+      for (const dx of [-0.90, 0.0, 0.90]) {
+        const d1 = box(hg, [0.48, 0.035, 0.035], [dx, 2.18, 0], bank.steelDark, { castShadow: false });
+        d1.rotation.z = Math.PI * 0.25;
+        const d2 = box(hg, [0.48, 0.035, 0.035], [dx, 2.18, 0], bank.steelDark, { castShadow: false });
+        d2.rotation.z = -Math.PI * 0.25;
+      }
+    }
+    phys.addOBB(wx, wz, bayLen, 0.55, rotY, 2.8);
+  }
+
+  // Wrap-around SW corner cemetery wall facing Kaborkhana More junction (x = -29..-10, z = 125.5)
+  for (let cx = -27.5; cx <= -10.5; cx += 3.4) {
+    const cz = 125.5;
+    box(staticG, [3.44, 0.52, 0.44], [cx, 0.26, cz], bank.deepMaroonWall, { castShadow: false });
+    box(staticG, [3.14, 1.18, 0.34], [cx, 1.11, cz], bank.creamWall);
+    box(staticG, [0.36, 2.65, 0.46], [cx - 1.7, 1.325, cz], bank.deepMaroonWall);
+    box(staticG, [3.44, 0.16, 0.46], [cx, 1.76, cz], bank.deepMaroonWall, { castShadow: false });
+    box(staticG, [3.44, 0.14, 0.44], [cx, 2.58, cz], bank.deepMaroonWall, { castShadow: false });
+    for (const gx of [-1.05, -0.35, 0.35, 1.05]) {
+      box(staticG, [0.04, 0.72, 0.04], [cx + gx, 2.18, cz], bank.steelDark, { castShadow: false });
+    }
+  }
+  phys.addOBB(-19.0, 125.5, 20.5, 0.65, 0, 2.8);
+
+  // 2) Ornate White Scalloped Islamic Arch Entrance Gate at s = gateS (facing NE onto Khan Jahan Ali Rd!)
+  const gp = sampler.sample(gateS);
+  const gwx = gp.x - gp.nex * (wallOff + 0.15);
+  const gwz = gp.z - gp.nez * (wallOff + 0.15);
+  const gRotY = Math.atan2(gp.nex, gp.nez);
+
+  const gg = new THREE.Group();
+  gg.position.set(gwx, 0, gwz);
+  gg.rotation.y = gRotY;
+  staticG.add(gg);
+
+  // Stepped twin white gate pilasters with deep-maroon capitals & finials
+  for (const sx of [-2.85, 2.85]) {
+    box(gg, [1.05, 4.75, 1.05], [sx, 2.375, 0], bank.marbleWhite);
+    box(gg, [1.18, 0.45, 1.18], [sx, 0.225, 0], bank.deepMaroonWall);
+    box(gg, [1.22, 0.24, 1.22], [sx, 4.82, 0], bank.deepMaroonWall);
+    const fin = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), bank.marbleWhite);
+    fin.position.set(sx, 5.18, 0);
+    gg.add(fin);
+    phys.addCircle(gwx + Math.cos(gRotY) * sx, gwz - Math.sin(gRotY) * sx, 0.62, 5.0);
+  }
+  // Ornate scalloped Islamic arch pediment + white circular medallion crest
+  box(gg, [6.75, 1.38, 0.86], [0, 4.95, 0], bank.marbleWhite);
+  box(gg, [7.05, 0.22, 0.98], [0, 5.68, 0], bank.deepMaroonWall);
+  // Scalloped underside arch brackets framing the central doorway
+  for (const sx of [-1.95, 1.95]) {
+    const cusp = box(gg, [1.15, 0.72, 0.52], [sx, 4.02, 0], bank.deepMaroonWall, { castShadow: false });
+    cusp.rotation.z = sx > 0 ? 0.42 : -0.42;
+  }
+  const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.36, 16), bank.marbleWhite);
+  crest.rotation.x = Math.PI * 0.5;
+  crest.position.set(0, 6.22, 0);
+  gg.add(crest);
+  const crestInner = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.42, 16), bank.deepMaroonWall);
+  crestInner.rotation.x = Math.PI * 0.5;
+  crestInner.position.set(0, 6.22, 0);
+  gg.add(crestInner);
+  // Wrought-iron double cemetery gate leaves (semi-open welcoming look, solid maroon lower plate + iron spears)
+  for (const sx of [-1.15, 1.15]) {
+    box(gg, [2.15, 0.85, 0.08], [sx, 0.48, 0], bank.deepMaroonWall, { castShadow: false });
+    box(gg, [2.15, 0.08, 0.08], [sx, 2.65, 0], bank.steelDark, { castShadow: false });
+    for (let k = -0.85; k <= 0.86; k += 0.34) {
+      box(gg, [0.04, 1.95, 0.04], [sx + k, 1.75, 0], bank.steelDark, { castShadow: false });
+    }
+  }
+  // Sloped concrete threshold apron connecting Cemetery Gate cleanly to SW footpath
+  box(gg, [5.6, 0.14, 1.6], [0, 0.07, 1.15], bank.concrete, { castShadow: false });
+
+  addBannerBox(
+    dynamicG,
+    bank,
+    {
+      topTag: 'ইন্না লিল্লাহি ওয়া ইন্না ইলাইহি রাজিউন',
+      title: 'খুলনা কেন্দ্রীয় কবরখানা',
+      subtitle: 'KHULNA CENTRAL GRAVEYARD · কবরখানা মোড়, খুলনা',
+      bg: '#f8f5ef',
+      headerBg: '#6b1f29',
+      fg: '#5a1620',
+      subFg: '#1f2937',
+      border: '#6b1f29',
+      width: 768,
+      height: 210,
+    },
+    [gwx + Math.sin(gRotY) * 0.48, 4.98, gwz + Math.cos(gRotY) * 0.48],
+    gRotY,
+    5.8,
+    1.18,
+  );
+
+  // 3) Natural Weathered Cemetery Lawn + Subtle White Masonry Grave Markers + 12 Lush Leafy Shade Trees!
+  const midP = sampler.sample(39.0);
+  const turfX = midP.x - midP.nex * (wallOff + 9.5);
+  const turfZ = midP.z - midP.nez * (wallOff + 9.5);
+  const cemYaw = Math.atan2(midP.nex, midP.nez);
+  addRotBox(staticG, [56.0, 0.04, 18.0], [turfX, 0.02, turfZ], bank.cemeteryTurf, cemYaw, { castShadow: false });
+  // Neat paved concrete central walkway inside cemetery gate + low white masonry grave plinths
+  addRotBox(staticG, [2.2, 0.05, 16.5], [gp.x - gp.nex * (wallOff + 8.5), 0.035, gp.z - gp.nez * (wallOff + 8.5)], bank.concrete, gRotY, { castShadow: false });
+  for (let gs = 18; gs <= 60; gs += 6.0) {
+    if (Math.abs(gs - gateS) < 4.0) continue;
+    const gsp = sampler.sample(gs);
+    for (const bo of [4.8, 9.2]) {
+      const mx = gsp.x - gsp.nex * (wallOff + bo);
+      const mz = gsp.z - gsp.nez * (wallOff + bo);
+      addRotBox(staticG, [1.8, 0.34, 0.85], [mx, 0.17, mz], bank.weatheredGreyCream, Math.atan2(gsp.nex, gsp.nez), { castShadow: false });
+    }
+  }
+
+  const treeSpecs = [
+    [16, 4.2, 1.18], [21, 9.5, 1.28], [32, 4.0, 1.24], [38, 10.2, 1.32],
+    [45, 4.5, 1.15], [52, 8.8, 1.28], [59, 4.4, 1.18], [63, 10.8, 1.12],
+  ];
+  for (let i = 0; i < treeSpecs.length; i++) {
+    const [ts, backOff, sc] = treeSpecs[i];
+    const tp = sampler.sample(ts);
+    const tx = tp.x - tp.nex * (wallOff + backOff);
+    const tz = tp.z - tp.nez * (wallOff + backOff);
+    addRealisticLeafyTree(staticG, highDetailG, bank, tx, tz, sc, 831 + i * 29);
+  }
+  // Additional tall leafy shade trees behind the SW wrap-around wall (-27..-12, z=129..139)
+  for (const [tx, tz, sc, sd] of [[-26, 130.5, 1.22, 871], [-18, 133.5, 1.30, 883], [-11, 131.0, 1.16, 897], [-22, 140.0, 1.24, 911]]) {
+    addRealisticLeafyTree(staticG, highDetailG, bank, tx, tz, sc, sd);
+  }
+}
+
+/**
+ * 86 Khan Jahan Ali Road: Historic 2-Storey Deep Brick-Red Colonial/Heritage Building
+ * with white-trimmed arched upper-floor windows, white cornice & central iron-railed balcony!
+ */
+function addRedHeritageBuilding(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 16.0, d = 9.0 }) {
+  const gfH = 3.7;
+  const ufH = 3.4;
+  const totalH = FOOTPATH_H + gfH + ufH;
+  phys.addOBB(cx, cz, w, d, rotY, totalH + 1.2);
+
+  const g = new THREE.Group();
+  g.position.set(cx, 0, cz);
+  g.rotation.y = rotY;
+  staticG.add(g);
+
+  const dg = new THREE.Group();
+  dg.position.set(cx, 0, cz);
+  dg.rotation.y = rotY;
+  dynamicG.add(dg);
+
+  // Plinth + Deep Brick-Red 2-storey historic massing + crisp white horizontal cornice moldings
+  box(g, [w + 0.35, FOOTPATH_H, d + 0.55], [0, FOOTPATH_H * 0.5, 0.15], bank.concrete, { castShadow: false });
+  box(g, [w, gfH + ufH, d], [0, FOOTPATH_H + (gfH + ufH) * 0.5, 0], bank.heritageBrickRed, { uvScale: 2.6 });
+  box(g, [w + 0.42, 0.24, d + 0.42], [0, FOOTPATH_H + gfH, 0], bank.marbleWhite);
+  box(g, [w + 0.54, 0.28, d + 0.54], [0, totalH + 0.14, 0], bank.marbleWhite);
+  // White corner vertical pilasters
+  for (const sx of [-w * 0.5 + 0.25, 0, w * 0.5 - 0.25]) {
+    box(g, [0.42, gfH + ufH, 0.22], [sx, FOOTPATH_H + (gfH + ufH) * 0.5, d * 0.5 + 0.04], bank.marbleWhite);
+  }
+  // White-trimmed arched upper-floor windows (4 bays!)
+  const winXs = [-w * 0.34, -w * 0.12, w * 0.12, w * 0.34];
+  for (const wx of winXs) {
+    // Upper arched white frame + dark glass/shuttered heritage window
+    box(g, [1.85, 1.95, 0.18], [wx, FOOTPATH_H + gfH + 1.65, d * 0.5 + 0.04], bank.marbleWhite);
+    box(g, [1.45, 1.65, 0.22], [wx, FOOTPATH_H + gfH + 1.58, d * 0.5 + 0.06], bank.glassCurtain, { castShadow: false });
+    const archCap = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.18, 14, 1, false, 0, Math.PI), bank.marbleWhite);
+    archCap.rotation.z = Math.PI * 0.5;
+    archCap.rotation.y = Math.PI * 0.5;
+    archCap.position.set(wx, FOOTPATH_H + gfH + 2.52, d * 0.5 + 0.06);
+    g.add(archCap);
+    // Ground-floor wooden/shutter heritage doors
+    box(g, [2.15, 2.72, 0.18], [wx, FOOTPATH_H + 1.38, d * 0.5 + 0.04], bank.marbleWhite);
+    box(g, [1.75, 2.45, 0.22], [wx, FOOTPATH_H + 1.28, d * 0.5 + 0.06], bank.teakWood);
+  }
+  // Central projecting colonial iron-railed balcony
+  box(g, [5.4, 0.18, 0.95], [0, FOOTPATH_H + gfH + 0.08, d * 0.5 + 0.44], bank.marbleWhite);
+  box(g, [5.4, 0.08, 0.08], [0, FOOTPATH_H + gfH + 1.02, d * 0.5 + 0.86], bank.steelDark);
+  for (let rx = -2.4; rx <= 2.45; rx += 0.48) {
+    box(g, [0.04, 0.88, 0.04], [rx, FOOTPATH_H + gfH + 0.56, d * 0.5 + 0.86], bank.steelDark, { castShadow: false });
+  }
+  // Ornate heritage rooftop parapet with white cornice & central pediment
+  box(g, [w + 0.2, 0.95, 0.26], [0, totalH + 0.62, d * 0.5], bank.heritageBrickRed);
+  box(g, [w + 0.34, 0.14, 0.36], [0, totalH + 1.12, d * 0.5], bank.marbleWhite);
+  box(g, [4.6, 0.65, 0.32], [0, totalH + 1.42, d * 0.5], bank.marbleWhite);
+  addBannerBox(
+    dg,
+    bank,
+    {
+      title: '৮৬ খানজাহান আলী রোড · ঐতিহ্যবাহী ভবন',
+      subtitle: 'HERITAGE COMMERCIAL HOUSE · KHULNA',
+      bg: '#6b1f29',
+      fg: '#ffffff',
+      subFg: '#fef08a',
+      border: '#f8fafc',
+      width: 640,
+      height: 150,
+    },
+    [0, FOOTPATH_H + 3.22, d * 0.5 + 0.24],
+    0,
+    6.8,
+    0.84,
+  );
+}
+
+/**
+ * 85 Khan Jahan Ali Road: Iconic Single-Storey Weathered Cream & Green-Shutter Shop Row
+ * (শুভ-রাজ টেইলার্স · আল-আমিন টেলিকম · সুমন টেলিকম) + Elevated Blue `Energypac` Rooftop Billboard!
+ */
+function add85KjaShopRowWithEnergypac(staticG, dynamicG, highDetailG, bank, phys, { cx, cz, rotY, w = 19.5, d = 7.6 }) {
+  const gfH = 3.45;
+  phys.addOBB(cx, cz, w, d, rotY, gfH + 3.6);
+
+  const g = new THREE.Group();
+  g.position.set(cx, 0, cz);
+  g.rotation.y = rotY;
+  staticG.add(g);
+
+  const dg = new THREE.Group();
+  dg.position.set(cx, 0, cz);
+  dg.rotation.y = rotY;
+  dynamicG.add(dg);
+
+  box(g, [w + 0.3, FOOTPATH_H, d + 0.5], [0, FOOTPATH_H * 0.5, 0.18], bank.concrete, { castShadow: false });
+  box(g, [w, gfH, d], [0, FOOTPATH_H + gfH * 0.5, 0], bank.weatheredGreyCream, { uvScale: 2.6 });
+  // Slanted corrugated tin overhanging eaves
+  const eaves = box(g, [w + 0.5, 0.10, 1.45], [0, FOOTPATH_H + 2.98, d * 0.5 + 0.62], bank.corrugatedTin);
+  eaves.rotation.x = 0.16;
+  box(g, [w + 0.32, 0.32, d + 0.32], [0, FOOTPATH_H + gfH + 0.16, 0], bank.concrete);
+
+  // 5 realistic teal/green corrugated rolling shutter shop bays
+  const bays = 5;
+  const bw = (w - 0.8) / bays;
+  for (let i = 0; i < bays; i++) {
+    const bx = -(w - 0.8) * 0.5 + (i + 0.5) * bw;
+    box(g, [0.26, gfH, 0.32], [bx - bw * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5], bank.creamWall);
+    box(g, [bw - 0.24, 2.52, 0.14], [bx, FOOTPATH_H + 1.30, d * 0.5 + 0.05], i % 2 === 0 ? bank.shutterGreen : bank.shutterTeal);
+    box(g, [bw - 0.18, 0.18, 0.24], [bx, FOOTPATH_H + 2.62, d * 0.5 + 0.08], bank.steelDark);
+  }
+  box(g, [0.26, gfH, 0.32], [(w - 0.8) * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5], bank.creamWall);
+
+  // 3 Authentic Street-View Shop Signboards: শুভ-রাজ টেইলার্স, আল-আমিন টেলিকম, সুমন টেলিকম
+  addBannerBox(dg, bank, { title: 'শুভ-রাজ টেইলার্স', subtitle: 'প্যান্ট, শার্ট, পাঞ্জাবি ও ব্লেজার · ৮৫ কেজেএ রোড', bg: '#14532d', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 512, height: 160 }, [-w * 0.32, FOOTPATH_H + 3.45, d * 0.5 + 0.26], 0, 5.6, 0.92);
+  addBannerBox(dg, bank, { title: 'আল-আমিন টেলিকম', subtitle: 'বিকাশ · নগদ · মোবাইল সার্ভিসিং', bg: '#0c4a6e', fg: '#ffffff', subFg: '#fde047', border: '#38bdf8', width: 512, height: 160 }, [0, FOOTPATH_H + 3.45, d * 0.5 + 0.26], 0, 5.6, 0.92);
+  addBannerBox(dg, bank, { title: 'সুমন টেলিকম', subtitle: 'ফ্লেক্সিলোড · এক্সেসরিজ · ৮৫ খানজাহান আলী রোড', bg: '#7c2d12', fg: '#ffffff', subFg: '#fef08a', border: '#fde047', width: 512, height: 160 }, [w * 0.32, FOOTPATH_H + 3.45, d * 0.5 + 0.26], 0, 5.6, 0.92);
+
+  // Iconic Large Elevated Blue `Energypac` Steel-Framed Rooftop Billboard!
+  for (const px of [-3.6, 0, 3.6]) {
+    box(g, [0.18, 3.8, 0.18], [px, FOOTPATH_H + gfH + 1.95, d * 0.5 - 0.35], bank.steelDark);
+    if (highDetailG) {
+      const hg = new THREE.Group();
+      hg.position.set(cx, 0, cz);
+      hg.rotation.y = rotY;
+      highDetailG.add(hg);
+      rodBetween(hg, [px, FOOTPATH_H + gfH + 3.4, d * 0.5 - 0.35], [px, FOOTPATH_H + gfH + 0.2, d * 0.5 - 2.3], 0.055, bank.steelDark, 5);
+    }
+  }
+  addBannerBox(
+    dg,
+    bank,
+    {
+      topTag: 'POWER · ENERGY · ENGINEERING',
+      title: 'Energypac',
+      subtitle: 'বাংলাদেশের অন্যতম বিদ্যুৎ ও জেনারেটর ব্র্যান্ড · খুলনা',
+      bg: '#0b4ea2',
+      headerBg: '#083a7a',
+      fg: '#ffffff',
+      subFg: '#fde047',
+      stripeA: '#38bdf8',
+      stripeB: '#ef4444',
+      border: '#ffffff',
+      width: 900,
+      height: 260,
+    },
+    [0, FOOTPATH_H + gfH + 2.45, d * 0.5 - 0.18],
+    0,
+    9.6,
+    2.75,
+    { emissiveDay: 0.34, emissiveNight: 1.65 },
+  );
+}
+
+/**
+ * 87-88 Khan Jahan Ali Road: 2-Storey Cream Commercial Block featuring
+ * Islami Bank Bangladesh ATM Booth + Molla Steel & Furniture + Rainbow (রংধনু) Shops + BCS Pole Banner!
+ */
+function addIslamiBankAtmAndMollaSteel(staticG, dynamicG, highDetailG, bank, phys, { cx, cz, rotY, w = 18.5, d = 8.2 }) {
+  const gfH = 3.65;
+  const ufH = 3.15;
+  const totalH = FOOTPATH_H + gfH + ufH;
+  phys.addOBB(cx, cz, w, d, rotY, totalH + 1.0);
+
+  const g = new THREE.Group();
+  g.position.set(cx, 0, cz);
+  g.rotation.y = rotY;
+  staticG.add(g);
+
+  const dg = new THREE.Group();
+  dg.position.set(cx, 0, cz);
+  dg.rotation.y = rotY;
+  dynamicG.add(dg);
+
+  box(g, [w + 0.3, FOOTPATH_H, d + 0.5], [0, FOOTPATH_H * 0.5, 0.18], bank.concrete, { castShadow: false });
+  box(g, [w, gfH + ufH, d], [0, FOOTPATH_H + (gfH + ufH) * 0.5, 0], bank.creamWall, { uvScale: 2.8 });
+  box(g, [w + 0.35, 0.22, d + 0.35], [0, FOOTPATH_H + gfH, 0], bank.marbleWhite);
+  box(g, [w + 0.35, 0.22, d + 0.35], [0, totalH, 0], bank.marbleWhite);
+  box(g, [w + 0.20, 0.85, 0.22], [0, totalH + 0.42, d * 0.5], bank.creamWall);
+
+  // Left Bay (x = -6.0): Glowing Green & White ISLAMI BANK BANGLADESH ATM Booth!
+  box(g, [5.4, gfH, 0.26], [-6.1, FOOTPATH_H + gfH * 0.5, d * 0.5 + 0.04], bank.mosqueGreen);
+  box(dg, [3.6, 2.35, 0.14], [-6.1, FOOTPATH_H + 1.25, d * 0.5 + 0.12], bank.coolWindowLit, { castShadow: false });
+  box(g, [0.08, 2.38, 0.20], [-6.1, FOOTPATH_H + 1.25, d * 0.5 + 0.16], bank.aluminum);
+  // 3D ATM machine visible behind glass
+  box(g, [0.75, 1.45, 0.45], [-6.1, FOOTPATH_H + 0.78, d * 0.5 - 0.25], bank.slateTrim);
+  addBannerBox(
+    dg,
+    bank,
+    {
+      topTag: '24 HOURS FAST CASH · 87 KHAN JAHAN ALI RD',
+      title: 'এটিএম · ইসলামী ব্যাংক বাংলাদেশ লিঃ',
+      subtitle: 'ISLAMI BANK BANGLADESH PLC · ATM BOOTH',
+      bg: '#006a4e',
+      headerBg: '#004d38',
+      fg: '#ffffff',
+      subFg: '#fef08a',
+      border: '#ffffff',
+      width: 680,
+      height: 190,
+    },
+    [-6.1, FOOTPATH_H + 3.22, d * 0.5 + 0.28],
+    0,
+    5.6,
+    1.05,
+    { emissiveDay: 0.38, emissiveNight: 1.70 },
+  );
+
+  // Center Bay (x = 0.0): মোল্লা স্টীল এন্ড ফার্নিচার (Red/White signboard + metallic steel almirah display!)
+  box(g, [5.6, 2.55, 0.14], [0.0, FOOTPATH_H + 1.32, d * 0.5 + 0.05], bank.shutterGrey);
+  if (highDetailG) {
+    const hg = new THREE.Group();
+    hg.position.set(cx, 0, cz);
+    hg.rotation.y = rotY;
+    highDetailG.add(hg);
+    // Two gleaming metallic steel almirahs displayed on the outer verandah threshold
+    box(hg, [0.95, 1.88, 0.48], [-1.35, FOOTPATH_H + 0.94, d * 0.5 + 0.44], bank.aluminum);
+    box(hg, [0.95, 1.88, 0.48], [1.35, FOOTPATH_H + 0.94, d * 0.5 + 0.44], bank.powderBlueWall);
+  }
+  addBannerBox(
+    dg,
+    bank,
+    {
+      title: 'মোল্লা স্টীল এন্ড ফার্নিচার',
+      subtitle: 'আলমারি, খাট ও অফিস ফার্নিচার · খানজাহান আলী রোড',
+      bg: '#ffffff',
+      headerBg: '#b91c1c',
+      fg: '#b91c1c',
+      subFg: '#1e293b',
+      border: '#b91c1c',
+      width: 680,
+      height: 180,
+    },
+    [0.0, FOOTPATH_H + 3.22, d * 0.5 + 0.28],
+    0,
+    5.8,
+    1.02,
+  );
+
+  // Right Bay (x = +6.1): রংধনু · RAINBOW Corrugated Shutter Shop
+  box(g, [5.4, 2.55, 0.14], [6.1, FOOTPATH_H + 1.32, d * 0.5 + 0.05], bank.shutterBlue);
+  addBannerBox(
+    dg,
+    bank,
+    {
+      title: 'রংধনু · RAINBOW',
+      subtitle: 'পেইন্টস, গ্লাস ও হার্ডওয়্যার হাউস · ৮৮ কেজেএ রোড',
+      bg: '#1e1b4b',
+      fg: '#ffffff',
+      subFg: '#fde047',
+      stripeA: '#ef4444',
+      stripeB: '#22c55e',
+      border: '#facc15',
+      width: 620,
+      height: 180,
+    },
+    [6.1, FOOTPATH_H + 3.22, d * 0.5 + 0.28],
+    0,
+    5.6,
+    1.02,
+  );
+
+  // Upper floor recessed windows & concrete chajja sunshades
+  for (const wx of [-6.0, -2.0, 2.0, 6.0]) {
+    box(g, [2.2, 1.55, 0.14], [wx, FOOTPATH_H + gfH + 1.52, d * 0.5 + 0.04], bank.glassCurtain, { castShadow: false });
+    box(g, [2.5, 0.14, 0.42], [wx, FOOTPATH_H + gfH + 2.38, d * 0.5 + 0.18], bank.marbleWhite);
+  }
+}
+
+/**
+ * 88 Khan Jahan Ali Road (Immediately NW of Khulna Alia Kamil Madrasah Main Gate):
+ * 2-Storey Yellow-Cream Concrete `জান্নাতুন খাতুন এতিমখানা` streetfront building (d = 2.4m snug against Alia SW wall)
+ * with horizontal concrete louvers, parapet lettering, book/stationery shops & bright blue tarp awnings!
+ */
+function addJannatunKhatunEtimkhanaFront(staticG, dynamicG, highDetailG, bank, phys, { cx, cz, rotY, w = 23.0, d = 2.4 }) {
+  const gfH = 3.35;
+  const ufH = 3.05;
+  const totalH = FOOTPATH_H + gfH + ufH;
+  phys.addOBB(cx, cz, w, d, rotY, totalH + 1.0);
+
+  const g = new THREE.Group();
+  g.position.set(cx, 0, cz);
+  g.rotation.y = rotY;
+  staticG.add(g);
+
+  const dg = new THREE.Group();
+  dg.position.set(cx, 0, cz);
+  dg.rotation.y = rotY;
+  dynamicG.add(dg);
+
+  // Main 2-storey yellow-cream concrete block
+  box(g, [w + 0.2, FOOTPATH_H, d + 0.4], [0, FOOTPATH_H * 0.5, 0.12], bank.concrete, { castShadow: false });
+  box(g, [w, gfH + ufH, d], [0, FOOTPATH_H + (gfH + ufH) * 0.5, 0], bank.ochreWall, { uvScale: 2.6 });
+  // Signature long horizontal concrete sunshade louvers (chajjas) across 2nd floor!
+  box(g, [w + 0.36, 0.20, d + 0.72], [0, FOOTPATH_H + gfH, 0.22], bank.creamWall);
+  box(g, [w + 0.30, 0.14, 0.58], [0, FOOTPATH_H + gfH + 1.25, d * 0.5 + 0.24], bank.creamWall);
+  box(g, [w + 0.36, 0.22, d + 0.78], [0, totalH, 0.24], bank.creamWall);
+  // Parapet wall with iconic molded Bengali header
+  box(g, [w + 0.16, 1.05, 0.26], [0, totalH + 0.52, d * 0.5], bank.ochreWall);
+  box(g, [w + 0.26, 0.14, 0.34], [0, totalH + 1.08, d * 0.5], bank.creamWall);
+
+  // Upper floor windows tucked between horizontal louvers
+  for (let wx = -w * 0.42; wx <= w * 0.43; wx += 3.2) {
+    box(g, [1.85, 1.42, 0.14], [wx, FOOTPATH_H + gfH + 1.65, d * 0.5 + 0.04], bank.glassCurtain, { castShadow: false });
+  }
+
+  // Ground-floor roadside shops (জনতা পুস্তকালয় · মায়ের দোয়া স্টেশনারি) + iconic slanted BLUE TARP awnings!
+  const shops = 6;
+  const sw = (w - 0.6) / shops;
+  for (let i = 0; i < shops; i++) {
+    const sx = -(w - 0.6) * 0.5 + (i + 0.5) * sw;
+    box(g, [0.22, gfH, 0.28], [sx - sw * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5], bank.creamWall);
+    box(g, [sw - 0.22, 2.45, 0.12], [sx, FOOTPATH_H + 1.26, d * 0.5 + 0.04], i % 2 === 0 ? bank.shutterBlue : bank.shutterGrey);
+    if (i === 1 || i === 3 || i === 4) {
+      // Slanted bright Bangladeshi blue tarpaulin awning over shopfront
+      const tarp = box(g, [sw - 0.10, 0.06, 1.55], [sx, FOOTPATH_H + 2.52, d * 0.5 + 0.76], bank.blueTarp, { castShadow: false });
+      tarp.rotation.x = 0.26;
+      if (highDetailG) {
+        const hg = new THREE.Group();
+        hg.position.set(cx, 0, cz);
+        hg.rotation.y = rotY;
+        highDetailG.add(hg);
+        cylinder(hg, 0.032, 0.035, 2.32, [sx - sw * 0.42, FOOTPATH_H + 1.16, d * 0.5 + 1.42], bank.steelDark, 6);
+        cylinder(hg, 0.032, 0.035, 2.32, [sx + sw * 0.42, FOOTPATH_H + 1.16, d * 0.5 + 1.42], bank.steelDark, 6);
+      }
+    }
+  }
+
+  // Parapet Bengali Signage: জান্নাতুন খাতুন এতিমখানা
+  addBannerBox(
+    dg,
+    bank,
+    {
+      title: 'জান্নাতুন খাতুন এতিমখানা',
+      subtitle: 'খুলনা আলিয়া কামিল মাদরাসা সংলগ্ন · ৮৮, খানজাহান আলী রোড, খুলনা',
+      bg: '#e5c98a',
+      fg: '#5a1e16',
+      subFg: '#3f2a1d',
+      border: '#78350f',
+      width: 900,
+      height: 190,
+    },
+    [0, totalH + 0.54, d * 0.5 + 0.20],
+    0,
+    14.5,
+    1.02,
+    { emissiveDay: 0.16, emissiveNight: 0.95 },
+  );
+  // Ground-floor book & stationery signboards
+  addBannerBox(dg, bank, { title: 'জনতা পুস্তকালয় ও লাইব্রেরি', subtitle: 'মাদ্রাসা বই, খাতা ও স্টেশনারি', bg: '#1e3a8a', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 520, height: 150 }, [-5.6, FOOTPATH_H + 3.05, d * 0.5 + 0.22], 0, 5.4, 0.78);
+  addBannerBox(dg, bank, { title: 'মায়ের দোয়া স্টেশনারি ও ফটোকপি', subtitle: 'কম্পিউটার কম্পোজ · প্রিন্ট · আলিয়া গেট সংলগ্ন', bg: '#065f46', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 520, height: 150 }, [5.6, FOOTPATH_H + 3.05, d * 0.5 + 0.22], 0, 5.4, 0.78);
+}
+
+/**
+ * 105 Khan Jahan Ali Road (Immediately SE of Khulna Alia Kamil Madrasah Main Gate):
+ * Authentic corrugated tin-roof roadside shops (d = 2.2m snug along Alia SE wall) + `ক্যাডেট MCSK কোচিং হাউজ` pole poster!
+ */
+function addAliaSeTinShops(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 22.0, d = 2.2 }) {
+  const h = 3.05;
+  phys.addOBB(cx, cz, w, d, rotY, h + 0.6);
+
+  const g = new THREE.Group();
+  g.position.set(cx, 0, cz);
+  g.rotation.y = rotY;
+  staticG.add(g);
+
+  const dg = new THREE.Group();
+  dg.position.set(cx, 0, cz);
+  dg.rotation.y = rotY;
+  dynamicG.add(dg);
+
+  box(g, [w, h, d], [0, FOOTPATH_H + h * 0.5, 0], bank.weatheredGreyCream);
+  const roof = box(g, [w + 0.6, 0.10, d + 1.45], [0, FOOTPATH_H + h + 0.14, 0.42], bank.corrugatedTin);
+  roof.rotation.x = 0.16;
+  const bays = 6;
+  const bw = (w - 0.5) / bays;
+  for (let i = 0; i < bays; i++) {
+    const bx = -(w - 0.5) * 0.5 + (i + 0.5) * bw;
+    box(g, [bw - 0.22, 2.38, 0.12], [bx, FOOTPATH_H + 1.22, d * 0.5 + 0.04], i % 2 === 0 ? bank.shutterTeal : bank.shutterGrey);
+  }
+  addBannerBox(dg, bank, { title: 'আলিয়া গেট টি স্টল ও স্টেশনারি · ১০৫ কেজেএ রোড', subtitle: 'চা · নাস্তা · ফটোকপি · ফ্লেক্সিলোড · খুলনা', bg: '#78350f', fg: '#ffffff', subFg: '#fde047', border: '#fef08a', width: 640, height: 150 }, [-4.6, FOOTPATH_H + 2.86, d * 0.5 + 0.26], 0, 6.2, 0.78);
+  addBannerBox(dg, bank, { title: 'বিসমিল্লাহ বুক হাউস ও কনফেকশনারি', subtitle: 'আলিয়া মাদ্রাসা পূর্ব পাশ · খানজাহান আলী রোড', bg: '#064e3b', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 640, height: 150 }, [5.2, FOOTPATH_H + 2.86, d * 0.5 + 0.26], 0, 6.2, 0.78);
+}
+
+/**
+ * SW-Side Real Compound Brick Portal Gates (Video 86 & 87 Khan Jahan Ali Rd):
+ *  - Mode 'square': Tall Red-Brick & Cream Square Portal Gate with twin cream double metal gates painted `লা ডিফেন্স কোচিং`,
+ *    flanked by corrugated tin shops & tall coconut palms behind!
+ *  - Mode 'arch': Ornate Terracotta-Brick & Cream Archway Gate with curved pediment & lush shade trees behind!
+ */
+function addCompoundBrickPortalGate(staticG, dynamicG, highDetailG, bank, phys, {
+  cx, cz, rotY, w = 17.5, mode = 'square',
+}) {
+  const g = new THREE.Group();
+  g.position.set(cx, 0, cz);
+  g.rotation.y = rotY;
+  staticG.add(g);
+
+  const dg = new THREE.Group();
+  dg.position.set(cx, 0, cz);
+  dg.rotation.y = rotY;
+  dynamicG.add(dg);
+
+  // Flanking boundary walls or small corrugated tin shops
+  const sideW = (w - 5.2) * 0.5;
+  if (mode === 'square') {
+    for (const side of [-1, 1]) {
+      const sx = side * (2.6 + sideW * 0.5);
+      box(g, [sideW, 2.85, 2.8], [sx, FOOTPATH_H + 1.425, -0.6], bank.creamWall);
+      const tin = box(g, [sideW + 0.3, 0.08, 3.8], [sx, FOOTPATH_H + 2.98, -0.15], bank.corrugatedTin);
+      tin.rotation.x = 0.14;
+      box(g, [sideW - 0.6, 2.28, 0.12], [sx, FOOTPATH_H + 1.18, 0.84], side < 0 ? bank.shutterBlue : bank.shutterGreen);
+      phys.addOBB(cx + Math.cos(rotY) * sx, cz - Math.sin(rotY) * sx, sideW, 3.0, rotY, 3.4);
+    }
+    // Tall Square Red-Brick Portal Frame + Cream Plastered Overhead Lintel
+    for (const px of [-2.45, 2.45]) {
+      box(g, [0.95, 5.1, 0.95], [px, 2.55, 0.4], bank.heritageBrickRed);
+      box(g, [1.10, 0.24, 1.10], [px, 5.18, 0.4], bank.creamWall);
+    }
+    box(g, [5.95, 1.15, 0.85], [0, 4.78, 0.4], bank.creamWall);
+    box(g, [6.20, 0.22, 0.98], [0, 5.42, 0.4], bank.heritageBrickRed);
+    // Twin Cream Painted Double Metal Gates with `লা ডিফেন্স কোচিং` painted right onto the gates!
+    box(g, [4.05, 2.85, 0.12], [0, FOOTPATH_H + 1.45, 0.42], bank.creamWall);
+    box(g, [0.08, 2.90, 0.16], [0, FOOTPATH_H + 1.45, 0.44], bank.steelDark);
+    addBannerBox(
+      dg,
+      bank,
+      {
+        title: 'লা ডিফেন্স কোচিং',
+        subtitle: 'সেনা · নৌ · বিমান বাহিনী ভর্তি কোচিং · ৮৭ খানজাহান আলী রোড',
+        bg: '#f4eedd',
+        fg: '#0f2d5c',
+        subFg: '#b91c1c',
+        border: '#1e3a8a',
+        width: 640,
+        height: 190,
+      },
+      [0, FOOTPATH_H + 1.65, 0.56],
+      0,
+      3.85,
+      1.22,
+      { emissiveDay: 0.18, emissiveNight: 0.95 },
+    );
+    phys.addOBB(cx, cz, 5.4, 1.1, rotY, 5.5);
+  } else {
+    // Ornate Terracotta-Brick & Cream Archway Gate (86 Khan Jahan Ali Rd)
+    for (const side of [-1, 1]) {
+      const sx = side * (2.5 + sideW * 0.5);
+      box(g, [sideW, 2.35, 0.42], [sx, 1.175, 0.4], bank.terracottaWall);
+      box(g, [sideW + 0.1, 0.18, 0.52], [sx, 2.42, 0.4], bank.creamWall);
+      phys.addOBB(cx + Math.cos(rotY) * sx, cz - Math.sin(rotY) * sx, sideW, 0.6, rotY, 2.6);
+    }
+    for (const px of [-2.35, 2.35]) {
+      box(g, [0.92, 4.65, 0.92], [px, 2.325, 0.4], bank.terracottaWall);
+      box(g, [1.08, 0.22, 1.08], [px, 4.72, 0.4], bank.creamWall);
+    }
+    box(g, [5.75, 1.05, 0.80], [0, 4.55, 0.4], bank.creamWall);
+    const archTop = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.72, 16, 1, false, 0, Math.PI), bank.terracottaWall);
+    archTop.rotation.z = Math.PI * 0.5;
+    archTop.rotation.y = Math.PI * 0.5;
+    archTop.position.set(0, 5.05, 0.4);
+    g.add(archTop);
+    box(g, [3.85, 2.65, 0.12], [0, FOOTPATH_H + 1.35, 0.42], bank.mosqueEmerald);
+    phys.addOBB(cx, cz, 5.2, 1.1, rotY, 5.0);
+  }
+
+  // Lush Coconut Palms & Tropical Shade Trees rising behind the compound gate!
+  const backX = cx - Math.sin(rotY) * 6.5;
+  const backZ = cz - Math.cos(rotY) * 6.5;
+  const rightX = Math.cos(rotY);
+  const rightZ = -Math.sin(rotY);
+  if (mode === 'square') {
+    addCoconutPalm(staticG, bank, backX - rightX * 3.8, backZ - rightZ * 3.8, 10.6, 941);
+    addCoconutPalm(staticG, bank, backX + rightX * 3.5, backZ + rightZ * 3.5, 9.8, 953);
+    addRealisticLeafyTree(staticG, highDetailG, bank, backX, backZ - Math.cos(rotY) * 3.2, 1.18, 967);
+  } else {
+    addRealisticLeafyTree(staticG, highDetailG, bank, backX - rightX * 3.2, backZ - rightZ * 3.2, 1.24, 977);
+    addRealisticLeafyTree(staticG, highDetailG, bank, backX + rightX * 3.6, backZ + rightZ * 3.6, 1.16, 989);
+  }
+}
+
+/**
+ * 89 Khan Jahan Ali Road (SW Side): 3-Storey Weathered Plaster Commercial Building
+ * featuring `দি স্টীল কিং · The Steel King` (A Quality Furniture Shop) + `ABU TALHA'S` Orange-White Shop!
+ */
+function addSteelKingAndAbuTalhaBuilding(staticG, dynamicG, highDetailG, bank, phys, { cx, cz, rotY, w = 21.0, d = 9.8 }) {
+  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+    cx, cz, rotY, w, d, floors: 3,
+    wallMat: bank.weatheredGreyCream,
+    trimMat: bank.creamWall,
+    accentMat: bank.slateTrim,
+    awningMat: bank.awningBlue,
+    shutterMat: bank.shutterGrey,
+    signTitle: null,
+    seed: 571,
+  });
+
+  const dg = new THREE.Group();
+  dg.position.set(cx, 0, cz);
+  dg.rotation.y = rotY;
+  dynamicG.add(dg);
+
+  // Iconic Crisp White Signboard with Blue Bengali & Red English Text: দি স্টীল কিং · The Steel King
+  addBannerBox(
+    dg,
+    bank,
+    {
+      topTag: 'A QUALITY FURNITURE SHOP · ৮৯, খানজাহান আলী রোড, খুলনা',
+      title: 'দি স্টীল কিং · The Steel King',
+      subtitle: 'স্টিল আলমারি, ফাইল কেবিনেট, খাট ও অফিস ফার্নিচার শোরুম',
+      bg: '#ffffff',
+      headerBg: '#1e3a8a',
+      fg: '#b91c1c',
+      subFg: '#0f172a',
+      stripeA: '#1d4ed8',
+      stripeB: '#dc2626',
+      border: '#1e3a8a',
+      width: 900,
+      height: 220,
+    },
+    [-3.2, FOOTPATH_H + 3.48, d * 0.5 + 0.30],
+    0,
+    12.4,
+    1.36,
+    { emissiveDay: 0.30, emissiveNight: 1.55 },
+  );
+
+  // Neighboring Vibrant Orange-White `ABU TALHA'S` Shop Signboard
+  addBannerBox(
+    dg,
+    bank,
+    {
+      title: "ABU TALHA'S",
+      subtitle: 'স্টীল ও ফার্নিচার মার্ট · ৮৯ কেজেএ রোড',
+      bg: '#ea580c',
+      fg: '#ffffff',
+      subFg: '#fef08a',
+      border: '#ffffff',
+      width: 560,
+      height: 180,
+    },
+    [6.4, FOOTPATH_H + 3.48, d * 0.5 + 0.30],
+    0,
+    6.2,
+    1.28,
+    { emissiveDay: 0.32, emissiveNight: 1.55 },
+  );
+
+  // 3D Steel Almirah Furniture Display tucked neatly under front awning (keeps hex-paver footpath 100% clear!)
+  if (highDetailG) {
+    const hg = new THREE.Group();
+    hg.position.set(cx, 0, cz);
+    hg.rotation.y = rotY;
+    highDetailG.add(hg);
+    for (const [ax, mat] of [[-7.2, bank.aluminum], [-5.9, bank.powderBlueWall], [-1.7, bank.coralPinkWall], [-0.4, bank.aluminum]]) {
+      box(hg, [0.85, 1.82, 0.34], [ax, FOOTPATH_H + 0.91, d * 0.5 + 0.16], mat);
+      box(hg, [0.04, 0.20, 0.04], [ax, FOOTPATH_H + 0.98, d * 0.5 + 0.35], bank.steelDark, { castShadow: false });
+    }
+  }
+}
+
+/**
+ * 89-90 Khan Jahan Ali Road (SW Side, DIRECTLY ACROSS FROM ALIA MADRASAH MAIN GATE!):
+ * 3-Storey White & Terracotta-Trim Building — `Bright Academy · ব্রাইট একাডেমী` + `সমান হোমিও হল`!
+ */
+function addBrightAcademyBuilding(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 22.0, d = 9.8 }) {
+  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+    cx, cz, rotY, w, d, floors: 3,
+    wallMat: bank.whiteWall,
+    trimMat: bank.marbleWhite,
+    accentMat: bank.terracottaWall,
+    awningMat: bank.awningRed,
+    shutterMat: bank.shutterBlue,
+    signTitle: null,
+    seed: 577,
+  });
+
+  const dg = new THREE.Group();
+  dg.position.set(cx, 0, cz);
+  dg.rotation.y = rotY;
+  dynamicG.add(dg);
+
+  // Bold Yellow & Red Upper Banner: Bright Academy · ব্রাইট একাডেমী
+  addBannerBox(
+    dg,
+    bank,
+    {
+      topTag: '৩য় থেকে আলিম · একাডেমী ব্যাচ চলছে · খুলনা আলিয়া মাদ্রাসার বিপরীতে',
+      title: 'Bright Academy · ব্রাইট একাডেমী',
+      subtitle: 'অভিজ্ঞ শিক্ষকমণ্ডলী দ্বারা পরিচালিত · ৮৯ খানজাহান আলী রোড, খুলনা',
+      bg: '#facc15',
+      headerBg: '#b91c1c',
+      fg: '#991b1b',
+      subFg: '#111827',
+      stripeA: '#dc2626',
+      stripeB: '#1e3a8a',
+      border: '#991b1b',
+      width: 960,
+      height: 230,
+    },
+    [0, FOOTPATH_H + 6.95, d * 0.5 + 0.92],
+    0,
+    14.8,
+    1.55,
+    { emissiveDay: 0.30, emissiveNight: 1.55 },
+  );
+
+  // Ground-Floor `সমান হোমিও হল` & Coaching Reception Signboards
+  addBannerBox(
+    dg,
+    bank,
+    {
+      title: 'সমান হোমিও হল ও ফার্মেসি',
+      subtitle: 'জার্মান ও দেশি হোমিওপ্যাথিক ঔষধ · আলিয়া গেট বিপরীত',
+      bg: '#065f46',
+      fg: '#ffffff',
+      subFg: '#fde047',
+      border: '#ffffff',
+      width: 640,
+      height: 170,
+    },
+    [-5.0, FOOTPATH_H + 3.45, d * 0.5 + 0.28],
+    0,
+    9.2,
+    1.05,
+  );
+  addBannerBox(
+    dg,
+    bank,
+    {
+      title: 'ব্রাইট একাডেমী অফিস ও বুক কর্নার',
+      subtitle: 'ভর্তি চলছে · প্লে থেকে আলিম স্পেশাল ব্যাচ',
+      bg: '#991b1b',
+      fg: '#fef08a',
+      subFg: '#ffffff',
+      border: '#facc15',
+      width: 640,
+      height: 170,
+    },
+    [5.2, FOOTPATH_H + 3.45, d * 0.5 + 0.28],
+    0,
+    9.2,
+    1.05,
+  );
+}
+
+/**
+ * 33 Haji Mohsin Road West Side: `BERGER` Paint & Hardware Store
+ * (Crisp white-and-blue `BERGER` header banner with yellow-red stripe + bright white corrugated rolling shutters!)
+ */
+function addBergerPaintStore(staticG, dynamicG, highDetailG, bank, phys, { cx, cz, rotY, w = 13.5, d = 9.0 }) {
+  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+    cx, cz, rotY, w, d, floors: 3,
+    wallMat: bank.whiteWall,
+    trimMat: bank.marbleWhite,
+    accentMat: bank.paleBlueWall,
+    awningMat: bank.awningBlue,
+    shutterMat: bank.shutterWhite,
+    signTitle: null,
+    seed: 615,
+  });
+
+  const dg = new THREE.Group();
+  dg.position.set(cx, 0, cz);
+  dg.rotation.y = rotY;
+  dynamicG.add(dg);
+
+  addBannerBox(
+    dg,
+    bank,
+    {
+      topTag: 'AUTHORIZED DEALER · ৩৩ হাজী মহসিন রোড, খুলনা',
+      title: 'BERGER · বার্জার পেইন্টস',
+      subtitle: 'রং, হার্ডওয়্যার ও ইল্যুশন পেইন্ট স্টোর · কবরখানা মোড় সংলগ্ন',
+      bg: '#ffffff',
+      headerBg: '#1d4ed8',
+      fg: '#1e3a8a',
+      subFg: '#dc2626',
+      stripeA: '#facc15',
+      stripeB: '#dc2626',
+      border: '#1d4ed8',
+      width: 820,
+      height: 210,
+    },
+    [0, FOOTPATH_H + 3.48, d * 0.5 + 0.30],
+    0,
+    11.6,
+    1.32,
+    { emissiveDay: 0.34, emissiveNight: 1.65 },
+  );
+
+  // Stacked colorful paint buckets outside store in High/4K Extreme mode
+  if (highDetailG) {
+    const hg = new THREE.Group();
+    hg.position.set(cx, 0, cz);
+    hg.rotation.y = rotY;
+    highDetailG.add(hg);
+    for (const [bx, mat] of [[-4.2, bank.awningBlue], [-3.6, bank.awningRed], [3.6, bank.mustardYellowWall], [4.2, bank.whiteWall]]) {
+      cylinder(hg, 0.18, 0.16, 0.42, [bx, FOOTPATH_H + 0.21, d * 0.5 + 0.45], mat, 8);
+    }
+  }
+}
+
+/**
+ * 33 Haji Mohsin Road West Side: 3-Storey Coral/Rose-Pink & Yellow-Trim Balcony Building (`New Plaque Pharmacy`)!
+ */
+function addNewPlaquePharmacyBuilding(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 15.0, d = 9.2 }) {
+  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+    cx, cz, rotY, w, d, floors: 3,
+    wallMat: bank.coralPinkWall,
+    trimMat: bank.mustardYellowWall,
+    accentMat: bank.mustardYellowWall,
+    awningMat: bank.awningGreen,
+    shutterMat: bank.shutterWhite,
+    signTitle: null,
+    seed: 619,
+  });
+
+  const dg = new THREE.Group();
+  dg.position.set(cx, 0, cz);
+  dg.rotation.y = rotY;
+  dynamicG.add(dg);
+
+  addBannerBox(
+    dg,
+    bank,
+    {
+      topTag: '24 HOURS MEDICINE & HEALTHCARE · ৩৩ হাজী মহসিন রোড',
+      title: 'New Plaque Pharmacy · নিউ প্লেক ফার্মেসি',
+      subtitle: 'দেশি-বিদেশি ঔষধ, সার্জিক্যাল ও মেডিকেল স্টোর · খুলনা',
+      bg: '#ffffff',
+      headerBg: '#047857',
+      fg: '#065f46',
+      subFg: '#b91c1c',
+      stripeA: '#10b981',
+      stripeB: '#facc15',
+      border: '#047857',
+      width: 860,
+      height: 210,
+    },
+    [0, FOOTPATH_H + 3.48, d * 0.5 + 0.30],
+    0,
+    12.2,
+    1.28,
+    { emissiveDay: 0.36, emissiveNight: 1.65 },
+  );
+}
+
+/**
+ * 33 Haji Mohsin Road Entry Corner: 2-Storey Grey-Green Corner Shop with Angled Corrugated Tin Awning!
+ */
+function addCornerTinAwningShop(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 13.0, d = 9.0 }) {
+  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+    cx, cz, rotY, w, d, floors: 2,
+    wallMat: bank.greyGreenWall,
+    trimMat: bank.creamWall,
+    accentMat: bank.slateTrim,
+    awningMat: bank.corrugatedTin,
+    shutterMat: bank.shutterGreen,
+    signTitle: 'কবরখানা মোড় স্টোর ও ইলেকট্রিক · হাজী মহসিন রোড',
+    signSub: '৩৩ হাজী মহসিন রোড প্রবেশমুখ · খুলনা',
+    signBg: '#1e3a8a',
+    seed: 611,
+  });
+  const g = new THREE.Group();
+  g.position.set(cx, 0, cz);
+  g.rotation.y = rotY;
+  staticG.add(g);
+  const angledTin = box(g, [w + 0.4, 0.08, 1.85], [0, FOOTPATH_H + 2.68, d * 0.5 + 0.88], bank.corrugatedTin);
+  angledTin.rotation.x = 0.24;
+}
+
+/* ============================================================================
+ * SLICE 1: KABORKHANA MORE & KHAN JAHAN ALI ROAD (SEAMLESS ALL THE WAY PAST ALIA MADRASAH!)
+ * ========================================================================== */
+
+function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank, phys) {
   const KX = -9.9;
   const KZ = 111.2;
 
-  // 1) Taltola-style wet-asphalt 3-Rasta T-Junction Apron at Kaborkhana More (flush at y = 0.003, completely open center!)
-  const jDiscGeo = new THREE.CircleGeometry(15.6, 44);
+  // 1) Seamless Fresh Dark-Pitch 3-Rasta T-Junction Apron at Kaborkhana More (y = 0.005, 100% open!)
+  const jDiscGeo = new THREE.CircleGeometry(16.2, 44);
   jDiscGeo.rotateX(-Math.PI * 0.5);
   const jPos = jDiscGeo.attributes.position;
   const jUv = jDiscGeo.attributes.uv;
   for (let i = 0; i < jPos.count; i++) jUv.setXY(i, (KX + jPos.getX(i)) / 5.5, (KZ + jPos.getZ(i)) / 5.5);
   jUv.needsUpdate = true;
   const jDisc = new THREE.Mesh(jDiscGeo, bank.pitchJunction);
-  jDisc.position.set(KX, 0.003, KZ);
+  jDisc.position.set(KX, 0.0072, KZ);
   jDisc.receiveShadow = true;
   staticG.add(jDisc);
 
-  // (No central island or obstacle in the middle of Koborkhanar Mor — 100% clean open 3-way road junction!)
-
-  // 2) Khan Jahan Ali Road SE Arm from Kaborkhana More (-9.9, 111.2) -> Khulna Alia Kamil Madrasah & Model Mosque (166, 208)!
+  // 2) Full Continuous Divided Khan Jahan Ali Road from Kaborkhana More (-9.9, 111.2)
+  //    right past Khulna Alia Kamil Madrasah Main Gate (184.0, 216.1) to (288.0, 272.2)!
+  //    Brand-new wide (14.0m) smooth dark asphalt — ZERO broken/dug-up road rubble!
   const kjaToAliaPts = [
     [-9.9, 111.2],
-    [49.3, 144.2],
-    [102.8, 174.1],
-    [140.0, 194.9],
-    [166.0, 208.0],
+    [12.0, 121.0],
+    [50.0, 141.3],
+    [82.0, 159.0],
+    [112.0, 175.6],
+    [140.0, 191.2],
+    [166.0, 206.3],
+    [184.0, 216.1],
+    [225.0, 238.3],
+    [262.0, 258.4],
+    [288.0, 272.2],
   ];
-  const kjaToAliaSidewalkPts = [
-    [5.2, 119.6],
-    [49.3, 144.2],
-    [102.8, 174.1],
-    [140.0, 194.9],
-    [166.0, 208.0],
+  const kjaSidewalkPts = kjaToAliaPts.slice(1); // Starts cleanly at [12.0, 121.0] outside Kaborkhana More apron
+  const kjaSampler = createPolylineSampler(kjaToAliaPts);
+  const roadHalfW = 7.0;
+
+  addPitchRoadAlongPolyline(staticG, kjaToAliaPts, roadHalfW, bank.pitchHighway, 0.0065);
+
+  // Flared Pitch-Asphalt T-Junction Apron where Taltola Hospital Cross Rd (64.0, 152.4) joins SW side of KJA Rd!
+  const talDiscGeo = new THREE.CircleGeometry(7.2, 24);
+  talDiscGeo.rotateX(-Math.PI * 0.5);
+  const tPos = talDiscGeo.attributes.position;
+  const tUv = talDiscGeo.attributes.uv;
+  for (let i = 0; i < tPos.count; i++) tUv.setXY(i, (64.0 + tPos.getX(i)) / 5.5, (153.5 + tPos.getZ(i)) / 5.5);
+  tUv.needsUpdate = true;
+  const talDisc = new THREE.Mesh(talDiscGeo, bank.pitchJunction);
+  talDisc.position.set(64.0, 0.0060, 153.5);
+  talDisc.receiveShadow = true;
+  staticG.add(talDisc);
+
+  // Clean Concrete Entrance Apron strictly behind the NE road curb (z = 201.8..207.2) connecting Alia Main Gate cleanly to KJA Rd!
+  box(staticG, [8.8, 0.010, 5.4], [184.0, 0.0042, 204.5], bank.concrete, { castShadow: false });
+  addZebraCrosswalk(staticG, bank, 184.0, 216.1, kjaSampler.sample(221.0).yaw, 12.2);
+
+  // Clean Continuous Finished Hex-Paver Footpaths (ফুটপাথ) on BOTH Sides with cutouts at junctions & Alia Gate!
+  const kjaSidewalkClear = [
+    [-9.9, 111.2, 17.5],  // Kaborkhana More 3-way apron
+    [64.0, 156.5, 6.6],   // Taltola Hospital Cross Rd SW T-junction throat
+    [184.0, 207.8, 6.2],  // Khulna Alia Kamil Madrasah Main Gate entrance driveway throat
   ];
-  addPitchRoadAlongPolyline(staticG, kjaToAliaPts, 5.8, bank.pitchHighway, 0.002);
-  const kjaClear = [[-9.9, 111.2, 17.5], [4.0, 119.0, 6.2], [-24.2, 106.8, 6.2]];
-  addSidewalkAlongPolyline(staticG, bank, phys, kjaToAliaSidewalkPts, 5.6, 1, { walkWidth: 1.85, curbMat: bank.curbYellowBlack, clearanceDiscs: kjaClear });
-  addSidewalkAlongPolyline(staticG, bank, phys, kjaToAliaSidewalkPts, 5.6, -1, { walkWidth: 1.85, curbMat: bank.curbYellowBlack, clearanceDiscs: kjaClear });
+  addSidewalkAlongPolyline(staticG, bank, phys, kjaSidewalkPts, roadHalfW - 0.05, 1, {
+    walkWidth: 2.05,
+    curbMat: bank.curbYellowBlack,
+    clearanceDiscs: kjaSidewalkClear,
+  });
+  addSidewalkAlongPolyline(staticG, bank, phys, kjaSidewalkPts, roadHalfW - 0.05, -1, {
+    walkWidth: 2.05,
+    curbMat: bank.curbYellowBlack,
+    clearanceDiscs: kjaSidewalkClear,
+  });
 
-  // Internal Alia Madrasah concrete roads & dusty brick walkways are built exclusively in alia-campus-blockout.js
-  // (Removed legacy black-asphalt aliaLinkPts & gateRoadPts that were cutting across the Madrasah playground & ponds!)
+  // Crisp White Lane Markings + Raised Black-and-Yellow Concrete Center Median Divider + Double-Arm Median Streetlamps!
+  const medianBreaks = [
+    [-9.9, 111.2, 20.0],  // Kaborkhana More
+    [64.0, 149.1, 10.2],  // Taltola Hospital Cross Rd U-turn / turn opening
+    [184.0, 216.1, 11.2], // Khulna Alia Kamil Madrasah Main Gate crossing & U-turn opening
+  ];
+  addHighwayLaneMarkings(staticG, bank, kjaSampler, { roadHalfW, divided: true, skipDiscs: medianBreaks });
+  addKjaCenterMedianAndLamps(staticG, dynamicG, highDetailG, bank, phys, kjaSampler, medianBreaks);
 
-  // 3) Overhead Directional Highway Gantry at Kaborkhana More
-  const kjaYaw = Math.atan2(49.3 - -9.9, 144.2 - 111.2);
+  // 3) Overhead Directional Highway Gantry at Kaborkhana More + 3-Arm Zebra Crosswalks
+  const kjaYaw = kjaSampler.sample(20).yaw;
   const gx = 8.0;
-  const gz = 121.2;
+  const gz = 119.5;
   const pX = Math.cos(kjaYaw);
   const pZ = -Math.sin(kjaYaw);
-  for (const side of [-6.8, 6.8]) {
-    cylinder(staticG, 0.20, 0.25, 6.5, [gx + pX * side, 3.25, gz + pZ * side], bank.steelDark, 10);
-    phys.addCircle(gx + pX * side, gz + pZ * side, 0.26, 6.5);
+  for (const side of [-7.8, 7.8]) {
+    cylinder(staticG, 0.20, 0.25, 6.6, [gx + pX * side, 3.3, gz + pZ * side], bank.steelDark, 10);
+    phys.addCircle(gx + pX * side, gz + pZ * side, 0.26, 6.6);
   }
-  addRotBox(staticG, [14.2, 0.34, 0.38], [gx, 6.22, gz], bank.steelDark, kjaYaw);
+  addRotBox(staticG, [16.2, 0.34, 0.38], [gx, 6.32, gz], bank.steelDark, kjaYaw);
   addSignBox(
     dynamicG,
     bank,
     {
       title: 'কবরখানা মোড় (KABORKHANA MORE) · খুলনা',
-      subtitle: '← পিটিআই মোড় / রয়্যাল মোড়  |  ↑ হাজী মহসিন রোড / সাউথ সেন্ট্রাল রোড  |  → আলিয়া মাদ্রাসা / মডেল মসজিদ',
+      subtitle: '← পিটিআই মোড় / রয়্যাল মোড়  |  ↑ ৩৩ হাজী মহসিন রোড  |  → খুলনা আলিয়া মাদরাসা / রূপসা',
       bg: '#065f46',
       accent: '#fef08a',
-      width: 720,
+      width: 760,
       height: 176,
     },
-    [gx, 6.50, gz],
+    [gx, 6.58, gz],
     kjaYaw,
-    9.6,
-    1.78,
+    10.4,
+    1.80,
   );
-  addZebraCrosswalk(staticG, bank, -7.5, 96.5, 0.14, 7.6);
-  addZebraCrosswalk(staticG, bank, 4.0, 119.0, kjaYaw, 10.6);
+  addZebraCrosswalk(staticG, bank, -7.5, 95.8, 0.14, 8.0);
+  addZebraCrosswalk(staticG, bank, 5.5, 118.2, kjaYaw, 12.2);
   addZebraCrosswalk(staticG, bank, -24.2, 106.8, Math.atan2(16.1, 5.0), 10.6);
 
-  // 4) HISTORIC KHULNA KABORKHANA CEMETERY WALL & ARCH GATE (South-West Corner of Kaborkhana More, set back cleanly south of footpath!)
-  const cemX = -22.0;
-  const cemZ = 128.5;
-  box(staticG, [24.0, 2.25, 0.42], [cemX, 1.125, cemZ - 6.5], bank.creamWall);
-  box(staticG, [24.4, 0.20, 0.54], [cemX, 2.30, cemZ - 6.5], bank.mosqueGreen);
-  phys.addOBB(cemX, cemZ - 6.5, 24.0, 0.55, 0, 2.5);
-  // Ornate Cemetery Arch Gate facing Kaborkhana More + sloped plaza apron & corner bollards
-  for (const ox of [-3.2, 3.2]) {
-    box(staticG, [0.95, 4.6, 0.95], [cemX + ox, 2.3, cemZ - 6.5], bank.marbleWhite);
-    box(staticG, [1.10, 0.26, 1.10], [cemX + ox, 4.68, cemZ - 6.5], bank.mosqueGreen);
+  // 4) HISTORIC KHULNA KABORKHANA CEMETERY WALL, SCALLOPED ISLAMIC ARCH GATE & LUSH LEAFY TREES!
+  addKaborkhanaCemeteryWallAndGate(staticG, dynamicG, highDetailG, bank, phys, kjaSampler, roadHalfW);
+
+  // Helper to place any building/landmark precisely at arc station `s`, side (`+1` NE / `-1` SW), and depth `d`!
+  const placeAt = (s, side, d, extraOff = 0.0) => {
+    const p = kjaSampler.sample(s);
+    const off = roadHalfW + 2.30 + extraOff + d * 0.5;
+    return {
+      cx: p.x + p.nex * side * off,
+      cz: p.z + p.nez * side * off,
+      rotY: side > 0 ? Math.atan2(-p.nex, -p.nez) : Math.atan2(p.nex, p.nez),
+    };
+  };
+
+  // 5) NE SIDE 1:1 REAL-WORLD BUILDINGS (Kaborkhana More -> 82 -> 85 -> 86 -> 87 -> 88 -> Alia Gate -> 105 KJA Rd!)
+  //    a) Kaborkhana More NE Corner: 5-Storey Light-Blue & White Corner Tower — BCTI!
+  {
+    const pos = placeAt(27.0, +1, 10.0);
+    addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+      ...pos, w: 17.5, d: 10.0, floors: 5,
+      wallMat: bank.powderBlueWall, trimMat: bank.marbleWhite, accentMat: bank.slateTrim,
+      awningMat: bank.awningBlue, shutterMat: bank.shutterBlue,
+      signTitle: 'কবরখানা মোড় মেডিকেল ও ডিপার্টমেন্টাল স্টোর',
+      signSub: '৮২ খানজাহান আলী রোড কর্নার · খুলনা',
+      signBg: '#1e3a8a',
+      upperSign: {
+        title: 'BCTI · বাংলাদেশ কম্পিউটার ট্রেনিং ইনস্টিটিউট',
+        subtitle: 'কম্পিউটার, গ্রাফিক্স ও আইটি প্রশিক্ষণ · কবরখানা মোড়, খুলনা',
+        bg: '#0c4a6e', fg: '#ffffff', accent: '#fde047', border: '#ffffff', width: 720, height: 180,
+      },
+      seed: 511,
+    });
   }
-  box(staticG, [7.6, 1.25, 0.85], [cemX, 4.75, cemZ - 6.5], bank.mosqueEmerald);
-  // Paved hex-paver forecourt + gentle sloped concrete ramp connecting Cemetery Gate cleanly to Kaborkhana More road!
-  box(staticG, [24.0, FOOTPATH_H, 4.2], [cemX, FOOTPATH_H * 0.5, cemZ - 8.8], bank.footpath, { castShadow: false, uvScale: 1.8 });
-  phys.addWalkableSlab(cemX, cemZ - 8.8, 24.0, 4.4, 0, FOOTPATH_H);
-  addRotBox(staticG, [4.6, 0.14, 1.25], [cemX, 0.09, cemZ - 11.2], bank.concrete, 0, { castShadow: false });
-  // Decorative corner marble planters & KCC yellow-black bollards along Kaborkhana More corners
-  for (const [pxP, pzP] of [[cemX - 5.2, cemZ - 7.8], [cemX + 5.2, cemZ - 7.8], [13.5, 113.8], [21.0, 117.5]]) {
-    box(staticG, [1.1, 0.52, 1.1], [pxP, FOOTPATH_H + 0.26, pzP], bank.marbleWhite);
-    cylinder(staticG, 0.36, 0.44, 0.65, [pxP, FOOTPATH_H + 0.72, pzP], bank.mosqueEmerald, 8);
-    phys.addCircle(pxP, pzP, 0.62, 1.4);
+  //    b) 82 Khan Jahan Ali Rd: 5-Storey Modern Grey-Blue & Maroon-Trim Commercial-Residential Building
+  {
+    const pos = placeAt(47.0, +1, 9.5);
+    addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+      ...pos, w: 18.0, d: 9.5, floors: 5,
+      wallMat: bank.paleBlueWall, trimMat: bank.marbleWhite, accentMat: bank.deepMaroonWall,
+      awningMat: bank.awningRed, shutterMat: bank.shutterGrey,
+      signTitle: 'খুলনা অপটিক্যাল, টাইলস ও হার্ডওয়্যার · ৮২ কেজেএ রোড',
+      signSub: '৮২, খানজাহান আলী রোড · কবরখানা মোড় পূর্ব পাশ',
+      signBg: '#6b1f29',
+      seed: 515,
+    });
   }
-  addSignBox(
-    dynamicG,
-    bank,
-    { title: 'খুলনা কবরখানা · KABORKHANA CEMETERY', subtitle: 'ইন্না লিল্লাহি ওয়া ইন্না ইলাইহি রাজিউন · কবরখানা মোড়, খুলনা', bg: '#064e3b', fg: '#ffffff', accent: '#fde047', border: '#fde047', width: 640 },
-    [cemX, 4.78, cemZ - 6.0],
-    0,
-    6.8,
-    1.12,
-  );
-  // Shady Cypress Trees inside Cemetery
-  for (const [tx, tz] of [[-29, 126], [-21, 130], [-14, 127], [-26, 136]]) {
-    cylinder(staticG, 0.16, 0.24, 6.2, [tx, 3.1, tz], bank.teakWood, 7);
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.85, 5.2, 8), bank.mosqueEmerald);
-    crown.position.set(tx, 6.4, tz);
-    staticG.add(crown);
+  //    c) 84-85 Khan Jahan Ali Rd: 5-Storey Modern Cream-and-Blue Apartment/Commercial Tower
+  {
+    const pos = placeAt(68.0, +1, 9.8);
+    addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+      ...pos, w: 18.5, d: 9.8, floors: 5,
+      wallMat: bank.creamWall, trimMat: bank.marbleWhite, accentMat: bank.powderBlueWall,
+      awningMat: bank.awningBlue, shutterMat: bank.shutterBlue,
+      signTitle: 'খানজাহান আলী প্লাজা · ফার্মেসি ও কনফেকশনারি',
+      signSub: '৮৪-৮৫ খানজাহান আলী রোড · আবাসিক ও বাণিজ্যিক ভবন',
+      signBg: '#065f46',
+      seed: 519,
+    });
+  }
+  //    d) 85 Khan Jahan Ali Rd: 1-Storey Green-Shutter Shop Row (শুভ-রাজ টেইলার্স, আল-আমিন, সুমন) + Blue `Energypac` Billboard!
+  add85KjaShopRowWithEnergypac(staticG, dynamicG, highDetailG, bank, phys, { ...placeAt(89.0, +1, 7.6), w: 19.5, d: 7.6 });
+  //    e) 86 Khan Jahan Ali Rd: Historic 2-Storey Deep Brick-Red Colonial Heritage Building with Arched Upper Windows!
+  addRedHeritageBuilding(staticG, dynamicG, bank, phys, { ...placeAt(109.0, +1, 9.0), w: 16.0, d: 9.0 });
+  //    f) 86-87 Khan Jahan Ali Rd: 3-Storey Powder-Blue & White Balcony Building with Teal Rolling Shutters!
+  {
+    const pos = placeAt(128.0, +1, 9.0);
+    addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+      ...pos, w: 17.0, d: 9.0, floors: 3,
+      wallMat: bank.powderBlueWall, trimMat: bank.marbleWhite, accentMat: bank.whiteWall,
+      awningMat: bank.awningBlue, shutterMat: bank.shutterTeal,
+      signTitle: '৮৬ খানজাহান আলী রোড · টাইলস, গ্লাস ও ইলেকট্রিক',
+      signSub: 'আলিয়া মাদ্রাসা সংলগ্ন · খুলনা',
+      signBg: '#0c4a6e',
+      seed: 525,
+    });
+  }
+  //    g) 87-88 Khan Jahan Ali Rd: 2-Storey Cream Block — Islami Bank ATM + Molla Steel & Furniture + Rainbow Shops!
+  addIslamiBankAtmAndMollaSteel(staticG, dynamicG, highDetailG, bank, phys, { ...placeAt(148.0, +1, 8.2), w: 18.5, d: 8.2 });
+  //    g2) 88 Khan Jahan Ali Rd (Snug roadside Islamic bookshop/stationery strip bridging ATM -> Etimkhana!):
+  {
+    const pos = placeAt(166.5, +1, 2.3, -0.15);
+    addAliaSeTinShops(staticG, dynamicG, bank, phys, { ...pos, w: 15.2, d: 2.3 });
+  }
+  //    h) 88 Khan Jahan Ali Rd (Snug outside Alia SW wall!): 2-Storey Yellow-Cream `জান্নাতুন খাতুন এতিমখানা` + Blue Tarp Shops!
+  addJannatunKhatunEtimkhanaFront(staticG, dynamicG, highDetailG, bank, phys, { ...placeAt(188.5, +1, 2.4, -0.15), w: 24.5, d: 2.4 });
+  //    i) [s = 221m]: OPEN KHULNA ALIA KAMIL MADRASAH MAIN GATE! (Zero obstruction!)
+  //    j) 105 Khan Jahan Ali Rd (SE right beside Alia Main Gate!): Corrugated Tin-Roof Roadside Shops!
+  addAliaSeTinShops(staticG, dynamicG, bank, phys, { ...placeAt(246.0, +1, 2.2, -0.15), w: 22.0, d: 2.2 });
+
+  // 6) SW SIDE 1:1 REAL-WORLD BUILDINGS (Past Kaborkhana Cemetery & Taltola Cross Rd -> 82 -> 86 -> 87 -> 89 -> 91 KJA Rd!)
+  //    [s = 12..66m]: Kaborkhana Cemetery Wall & Gate (built above!)
+  //    [s = 83m]: OPEN TALTOLA HOSPITAL CROSS RD T-JUNCTION (directional signpost on corner!)
+  {
+    const tp = kjaSampler.sample(73.5);
+    const tsx = tp.x - tp.nex * (roadHalfW + 2.4);
+    const tsz = tp.z - tp.nez * (roadHalfW + 2.4);
+    cylinder(staticG, 0.06, 0.08, 3.8, [tsx, 1.9, tsz], bank.steelDark, 6);
+    addSignBox(
+      dynamicG, bank,
+      { title: 'টলতলা হাসপাতাল ক্রস রোড', subtitle: '↓ টলতলা রোড ও আবাসিক এলাকা', bg: '#065f46', fg: '#ffffff', accent: '#fde047', width: 480, height: 140 },
+      [tsx, 3.45, tsz], Math.atan2(tp.nex, tp.nez), 2.8, 0.78,
+    );
+  }
+  //    a) 82-84 Khan Jahan Ali Rd SW: 2-Storey Mint-Teal & Deep-Maroon Balcony Commercial Row!
+  {
+    const pos = placeAt(102.0, -1, 9.2);
+    addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+      ...pos, w: 19.0, d: 9.2, floors: 2,
+      wallMat: bank.mintTealWall, trimMat: bank.creamWall, accentMat: bank.deepMaroonWall,
+      awningMat: bank.awningRed, shutterMat: bank.shutterTeal,
+      signTitle: 'মা-বাবার দোয়া হার্ডওয়্যার, টেইলার্স ও ইলেকট্রিক',
+      signSub: '৮২ খানজাহান আলী রোড · টলতলা ক্রস রোড সংলগ্ন',
+      signBg: '#6b1f29',
+      seed: 531,
+    });
+  }
+  //    b) 86 Khan Jahan Ali Rd SW: Ornate Terracotta-Brick & Cream Archway Compound Gate + Lush Trees!
+  addCompoundBrickPortalGate(staticG, dynamicG, highDetailG, bank, phys, { ...placeAt(124.0, -1, 2.2), w: 17.5, mode: 'arch' });
+  //    c) 87-88 Khan Jahan Ali Rd SW: Tall Red-Brick & Cream Square Portal Gate (`লা ডিফেন্স কোচিং`) + Tin Shops + Coconut Palms!
+  addCompoundBrickPortalGate(staticG, dynamicG, highDetailG, bank, phys, { ...placeAt(148.0, -1, 2.4), w: 18.0, mode: 'square' });
+  //    d) 89 Khan Jahan Ali Rd SW: 3-Storey Weathered Plaster Building — `দি স্টীল কিং · The Steel King` + `ABU TALHA'S`!
+  addSteelKingAndAbuTalhaBuilding(staticG, dynamicG, highDetailG, bank, phys, { ...placeAt(176.0, -1, 9.8), w: 21.0, d: 9.8 });
+  //    e) 89-90 Khan Jahan Ali Rd SW (DIRECTLY OPPOSITE ALIA MADRASAH MAIN GATE!): 3-Storey `Bright Academy` + `সমান হোমিও হল`!
+  addBrightAcademyBuilding(staticG, dynamicG, bank, phys, { ...placeAt(212.0, -1, 9.8), w: 22.0, d: 9.8 });
+  //    f) 91-93 Khan Jahan Ali Rd SE (Grounding SE Skyline past Alia Gate!)
+  {
+    const pos1 = placeAt(246.0, -1, 9.5);
+    addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+      ...pos1, w: 20.0, d: 9.5, floors: 4,
+      wallMat: bank.sandWall, trimMat: bank.marbleWhite, accentMat: bank.terracottaWall,
+      awningMat: bank.awningGreen, shutterMat: bank.shutterGreen,
+      signTitle: 'খানজাহান আলী ফার্মেসি ও ডিপার্টমেন্টাল স্টোর',
+      signSub: '৯১, খানজাহান আলী রোড · আলিয়া মাদ্রাসা পূর্ব পাশ',
+      signBg: '#065f46',
+      seed: 541,
+    });
+    const pos2 = placeAt(274.0, -1, 9.5);
+    addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+      ...pos2, w: 19.5, d: 9.5, floors: 4,
+      wallMat: bank.creamWall, trimMat: bank.marbleWhite, accentMat: bank.slateTrim,
+      awningMat: bank.awningBlue, shutterMat: bank.shutterBlue,
+      signTitle: 'রূপসা মোটরস, পার্টস ও বেকারি হাউস · ৯৩ কেজেএ রোড',
+      signSub: 'খানজাহান আলী রোড · রূপসা অভিমুখী',
+      signBg: '#1e3a8a',
+      seed: 547,
+    });
   }
 
-  // 5) MOSQUE #1: কবরখানা মোড় কেন্দ্রীয় জামে মসজিদ (Right beside Kaborkhana More, North-East Corner!)
-  addNeighborhoodMosque(staticG, dynamicG, bank, phys, {
-    cx: 15.5,
-    cz: 103.5,
-    rotY: kjaYaw - Math.PI * 0.5,
-    w: 15.5,
-    d: 13.5,
-    title: 'কবরখানা মোড় কেন্দ্রীয় জামে মসজিদ',
-    subtitle: 'KABORKHANA MORE JAME MASJID · খানজাহান আলী রোড, খুলনা',
+  // 7) Authentic Roadside Concrete Utility Poles + Hanging Khulna Cables + `BCS` & `ক্যাডেট MCSK কোচিং হাউজ` Pole Banners!
+  const poleStations = [36, 68, 102, 138, 160, 200, 234, 268];
+  let prevNePole = null;
+  let prevSwPole = null;
+  for (let i = 0; i < poleStations.length; i++) {
+    const s = poleStations[i];
+    const p = kjaSampler.sample(s);
+    const neX = p.x + p.nex * (roadHalfW + 1.85);
+    const neZ = p.z + p.nez * (roadHalfW + 1.85);
+    cylinder(staticG, 0.10, 0.14, 8.6, [neX, 4.3, neZ], bank.concrete, 7);
+    phys.addCircle(neX, neZ, 0.18, 8.6);
+    const neTop = [neX, 8.15, neZ];
+    if (prevNePole && highDetailG) {
+      const mid = [(prevNePole[0] + neTop[0]) * 0.5, 7.55, (prevNePole[2] + neTop[2]) * 0.5];
+      rodBetween(highDetailG, prevNePole, mid, 0.016, bank.wireMat, 4);
+      rodBetween(highDetailG, mid, neTop, 0.016, bank.wireMat, 4);
+      const mid2 = [(prevNePole[0] + neTop[0]) * 0.5, 6.25, (prevNePole[2] + neTop[2]) * 0.5];
+      rodBetween(highDetailG, [prevNePole[0], 6.85, prevNePole[2]], mid2, 0.018, bank.wireMat, 4);
+      rodBetween(highDetailG, mid2, [neTop[0], 6.85, neTop[2]], 0.018, bank.wireMat, 4);
+    }
+    prevNePole = neTop;
+
+    // Iconic Yellow `BCS` pole banner near Islami Bank ATM (s=160) & `ক্যাডেট MCSK কোচিং হাউজ` right SE of Alia Gate (s=234)!
+    if (s === 160) {
+      addBannerBox(
+        dynamicG, bank,
+        { title: 'BCS কোচিং', subtitle: 'খুলনা শাখা', bg: '#facc15', fg: '#991b1b', subFg: '#111827', border: '#991b1b', width: 256, height: 320 },
+        [neX - p.nex * 0.22, 3.6, neZ - p.nez * 0.22], Math.atan2(-p.nex, -p.nez), 0.72, 1.08,
+      );
+    } else if (s === 234) {
+      addBannerBox(
+        dynamicG, bank,
+        { topTag: 'ভর্তি চলছে', title: 'ক্যাডেট MCSK', subtitle: 'কোচিং হাউজ', bg: '#1e3a8a', headerBg: '#dc2626', fg: '#fef08a', subFg: '#ffffff', border: '#facc15', width: 280, height: 340 },
+        [neX - p.nex * 0.22, 3.5, neZ - p.nez * 0.22], Math.atan2(-p.nex, -p.nez), 0.78, 1.15,
+      );
+    }
+
+    // Opposite SW poles (skip Taltola Cross Rd opening at s=68..88)
+    if (s !== 68 && s !== 102) {
+      const swX = p.x - p.nex * (roadHalfW + 1.85);
+      const swZ = p.z - p.nez * (roadHalfW + 1.85);
+      cylinder(staticG, 0.10, 0.14, 8.4, [swX, 4.2, swZ], bank.concrete, 7);
+      phys.addCircle(swX, swZ, 0.18, 8.4);
+      const swTop = [swX, 7.95, swZ];
+      if (prevSwPole && highDetailG && Math.hypot(swTop[0] - prevSwPole[0], swTop[2] - prevSwPole[2]) < 75) {
+        const mid = [(prevSwPole[0] + swTop[0]) * 0.5, 7.35, (prevSwPole[2] + swTop[2]) * 0.5];
+        rodBetween(highDetailG, prevSwPole, mid, 0.015, bank.wireMat, 4);
+        rodBetween(highDetailG, mid, swTop, 0.015, bank.wireMat, 4);
+      }
+      prevSwPole = swTop;
+    }
+  }
+
+  // NW Corner of Kaborkhana More: 3-Storey Cream & Rose-Trim Corner Commercial Building framing turn into Haji Mohsin Rd!
+  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+    cx: -25.0, cz: 91.2, rotY: 0.28, w: 13.5, d: 9.0, floors: 3,
+    wallMat: bank.creamWall, trimMat: bank.marbleWhite, accentMat: bank.coralPinkWall,
+    awningMat: bank.awningRed, shutterMat: bank.shutterGrey,
+    signTitle: 'কবরখানা মোড় প্লাজা · ফার্মেসি ও কনফেকশনারি',
+    signSub: 'কবরখানা মোড় উত্তর-পশ্চিম কর্নার · খুলনা',
+    signBg: '#7f1d1d',
+    seed: 553,
   });
-
-  // 6) High-Detail Roadside Shops along Khan Jahan Ali Road (Kaborkhana More -> Alia Madrasah!)
-  const kjaBuildings = [
-    {
-      cx: 44.0, cz: 127.0, rotY: kjaYaw - Math.PI * 0.5, w: 16.0, d: 10.0, floors: 4,
-      wallMat: bank.creamWall, trimMat: bank.marbleWhite, accentMat: bank.terracottaWall, awningMat: bank.awningGreen, shutterMat: bank.shutterGreen,
-      signTitle: 'কবরখানা মোড় ফার্মেসি ও ডায়াগনস্টিক সেন্টার', signSub: '24 HR MEDICINE · KHAN JAHAN ALI RD', signBg: '#065f46', seed: 511,
-    },
-    {
-      cx: 66.0, cz: 139.5, rotY: kjaYaw - Math.PI * 0.5, w: 16.5, d: 10.0, floors: 5,
-      wallMat: bank.sandWall, trimMat: bank.marbleWhite, accentMat: bank.slateTrim, awningMat: bank.awningBlue, shutterMat: bank.shutterBlue,
-      signTitle: 'আলিয়া ইসলামি কুতুবখানা ও লাইব্রেরি', signSub: 'কুরআন, হাদিস, মাদ্রাসা বই ও স্টেশনারি · খানজাহান আলী রোড', signBg: '#1e3a8a', seed: 515,
-    },
-    {
-      cx: 90.0, cz: 153.0, rotY: kjaYaw - Math.PI * 0.5, w: 16.5, d: 10.0, floors: 4,
-      wallMat: bank.ochreWall, trimMat: bank.creamWall, accentMat: bank.terracottaWall, awningMat: bank.awningRed, shutterMat: bank.shutterGrey,
-      signTitle: 'মদিনা পাঞ্জাবি, টুপি ও আতর হাউস · হোটেল', signSub: 'খুলনা আলিয়া মাদ্রাসা সংলগ্ন · খানজাহান আলী রোড', signBg: '#7f1d1d', seed: 519,
-    },
-    {
-      cx: 114.0, cz: 166.5, rotY: kjaYaw - Math.PI * 0.5, w: 16.0, d: 10.0, floors: 5,
-      wallMat: bank.whiteWall, trimMat: bank.marbleWhite, accentMat: bank.mosqueGreen, awningMat: bank.awningGreen, shutterMat: bank.shutterGreen,
-      signTitle: 'খুলনা ফটোকপি, কম্পিউটার ও ইসলামি বুক হাউস', signSub: '৮৮ খানজাহান আলী রোড · মডেল মসজিদ সংলগ্ন', signBg: '#0f3d2e', seed: 523,
-    },
-    // South side of Khan Jahan Ali Road
-    {
-      cx: 28.0, cz: 147.0, rotY: kjaYaw + Math.PI * 0.5, w: 16.5, d: 10.0, floors: 4,
-      wallMat: bank.paleBlueWall, trimMat: bank.marbleWhite, accentMat: bank.slateTrim, awningMat: bank.awningBlue, shutterMat: bank.shutterBlue,
-      signTitle: 'খুলনা টাইলস, স্যানিটারি ও হার্ডওয়্যার মার্কেট', signSub: 'কবরখানা মোড় পূর্ব পাশ · খানজাহান আলী রোড', signBg: '#0c4a6e', seed: 527,
-    },
-    {
-      cx: 54.0, cz: 161.5, rotY: kjaYaw + Math.PI * 0.5, w: 17.0, d: 10.0, floors: 5,
-      wallMat: bank.peachWall, trimMat: bank.creamWall, accentMat: bank.terracottaWall, awningMat: bank.awningOrange, shutterMat: bank.shutterGrey,
-      signTitle: 'ভাই-ভাই বেকারি, মিষ্টান্ন ও কনফেকশনারি', signSub: 'KHAN JAHAN ALI RD · KABORKHANA TO ALIA MADRASAH', signBg: '#7c2d12', seed: 531,
-    },
-    {
-      cx: 82.0, cz: 177.2, rotY: kjaYaw + Math.PI * 0.5, w: 16.5, d: 10.0, floors: 4,
-      wallMat: bank.mintWall, trimMat: bank.marbleWhite, accentMat: bank.mosqueGreen, awningMat: bank.awningGreen, shutterMat: bank.shutterGreen,
-      signTitle: 'আল-মদিনা ফার্মেসি ও ডেন্টাল কেয়ার', signSub: 'আলিয়া মাদ্রাসা মোড় · খানজাহান আলী রোড', signBg: '#064e3b', seed: 535,
-    },
-    {
-      cx: 112.0, cz: 194.0, rotY: kjaYaw + Math.PI * 0.5, w: 16.5, d: 10.0, floors: 4,
-      wallMat: bank.creamWall, trimMat: bank.marbleWhite, accentMat: bank.terracottaWall, awningMat: bank.awningRed, shutterMat: bank.shutterGrey,
-      signTitle: 'হোটেল আল-বারাকা ও বিরিয়ানি হাউস', signSub: 'মডেল মসজিদ ও আলিয়া মাদ্রাসা সংলগ্ন', signBg: '#991b1b', seed: 539,
-    },
-  ];
-  for (const b of kjaBuildings) {
-    addDetailedShopBuilding(staticG, dynamicG, bank, phys, b);
-  }
-
-  // Streetlamps along Kaborkhana More -> Alia Madrasah Road (road surface kept 100% clear of fake static CNG props)
-  for (const [lx, lz] of [[24, 122], [58, 141], [94, 161], [130, 181], [160, 198]]) {
-    addStreetLamp(staticG, dynamicG, bank, phys, lx, lz, kjaYaw);
-  }
-  // Sloped shop/mosque sidewalk ramps along Khan Jahan Ali Road
-  for (const [rx, rz] of [[15.5, 114.6], [42.0, 133.0], [72.0, 149.8], [104.0, 168.0]]) {
-    addRotBox(staticG, [3.6, 0.14, 1.15], [rx, 0.08, rz], bank.concrete, kjaYaw, { castShadow: false });
-  }
 }
 
 /* ============================================================================
- * SLICE 2: HAJI MOHSIN ROAD EXTENDED (SOUTH z = 42..111 & NORTH z = -28..-337)
- *          WITH DETAILED BUILDINGS, SHOPS, MULTIPLE SIDE ALLEYS & MOSQUE #2!
+ * SLICE 2A: 33 HAJI MOHSIN ROAD SOUTH (z = 40..111.2 -> KABORKHANA MORE)
  * ========================================================================== */
 
-function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
+function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
   // 1) South Extension of Haji Mohsin Road (z = 40 -> Kaborkhana More 3-Rasta -9.9, 111.2)
   const hajiSouthPts = [
     [0.0, 40.0],
@@ -1237,13 +2839,82 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
     [-6.2, 88.0],
     [-7.5, 95.8],
   ];
-  addPitchRoadAlongPolyline(staticG, hajiSouthPts, 4.1, bank.pitchRoad, 0.002);
-  const hajiSouthClear = [[-9.9, 111.2, 17.5], [-7.5, 96.5, 4.8], [2.0, 66.0, 2.8]];
-  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 3.9, 1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack, clearanceDiscs: hajiSouthClear });
-  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack, clearanceDiscs: hajiSouthClear });
+  addPitchRoadAlongPolyline(staticG, hajiSouthPts, 4.35, bank.pitchRoad, 0.0065);
+  const hajiSouthSampler = createPolylineSampler(hajiSouthPts);
+  addHighwayLaneMarkings(staticG, bank, hajiSouthSampler, {
+    roadHalfW: 4.35,
+    divided: false,
+    skipDiscs: [[-9.9, 111.2, 16.5], [0.0, 40.0, 4.0]],
+  });
+  const hajiSouthClear = [[-9.9, 111.2, 17.5], [-7.5, 96.5, 4.8], [2.0, 66.0, 3.0]];
+  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 4.25, 1, { walkWidth: 1.85, curbMat: bank.curbYellowBlack, clearanceDiscs: hajiSouthClear });
+  addSidewalkAlongPolyline(staticG, bank, phys, hajiSouthSidewalkPts, 4.25, -1, { walkWidth: 1.85, curbMat: bank.curbYellowBlack, clearanceDiscs: hajiSouthClear });
 
-  // 2) North Extension of Haji Mohsin Road (z = -26 -> South Central Road Junction 0, -337)
-  //    Sidewalks terminate cleanly at z = -325.8 so ZERO curb cuts across the (0, -337) 4-way intersection!
+  // 2) 1:1 REAL-WORLD `33 HAJI MOHSIN ROAD` SOUTH SEGMENT BUILDINGS (z = 44..94, from User's Street View Video!)
+  const southYaw = Math.atan2(-9.9 - 0.0, 111.2 - 40.0);
+  //    East Side (Right side walking North into Haji Mohsin Rd):
+  //    - 3-Storey Cream & Warm-Brown Roadside Shops (z = 51.5, seamlessly joining Milk Vita & Sk Arshan Tower!)
+  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+    cx: 9.2, cz: 51.5, rotY: southYaw - Math.PI * 0.5, w: 14.0, d: 9.2, floors: 3,
+    wallMat: bank.creamWall, trimMat: bank.marbleWhite, accentMat: bank.terracottaWall, awningMat: bank.awningGreen, shutterMat: bank.shutterGreen,
+    signTitle: 'হাজী মহসিন রোড ডিপার্টমেন্টাল ও স্টেশনারি স্টোর', signSub: 'গ্রোসারি, কসমেটিক্স ও বিকাশ · ৩৩ হাজী মহসিন রোড', signBg: '#065f46', seed: 601,
+  });
+  addSideAlley(staticG, dynamicG, bank, phys, { x0: 2.0, z0: 66.0, dirX: 1, dirZ: 0.14, len: 22.0, width: 3.6, nameBn: 'মুন্সী পাড়া শাখা গলি' });
+  //    - Tall 6-Storey Sky-Blue & White Balcony Apartment Tower (z = 83.5, iconic tall right-hand tower from video!)
+  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+    cx: 6.6, cz: 83.5, rotY: southYaw - Math.PI * 0.5, w: 15.5, d: 10.0, floors: 6,
+    wallMat: bank.skyBlueWall, trimMat: bank.marbleWhite, accentMat: bank.whiteWall, awningMat: bank.awningBlue, shutterMat: bank.shutterBlue,
+    signTitle: 'মহসিন টাওয়ার · মেডিকেল হল ও সুপার শপ', signSub: 'কবরখানা মোড় উত্তর · ৩৩ হাজী মহসিন রোড, খুলনা', signBg: '#1e3a8a', seed: 605,
+  });
+
+  //    West Side (Left side walking North into 33 Haji Mohsin Rd):
+  //    - 2-Storey Grey-Green Corner Shop with Angled Corrugated Tin Awning (z = 88.5)
+  addCornerTinAwningShop(staticG, dynamicG, bank, phys, { cx: -17.2, cz: 88.5, rotY: southYaw + Math.PI * 0.5, w: 13.0, d: 9.0 });
+  //    - `BERGER` Paint & Hardware Store (z = 72.0, white/blue/yellow-red banner + white shutters!)
+  addBergerPaintStore(staticG, dynamicG, highDetailG, bank, phys, { cx: -14.8, cz: 72.0, rotY: southYaw + Math.PI * 0.5, w: 13.5, d: 9.0 });
+  //    - 3-Storey Coral/Rose-Pink & Yellow-Trim Balcony Building (`New Plaque Pharmacy`, z = 54.0!)
+  addNewPlaquePharmacyBuilding(staticG, dynamicG, bank, phys, { cx: -12.2, cz: 54.0, rotY: southYaw + Math.PI * 0.5, w: 15.0, d: 9.2 });
+
+  //    Background East-side urban skyline buildings tucked cleanly behind 6-Storey Blue Tower & BCTI (eliminates empty grass horizon at Kaborkhana More!)
+  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+    cx: 24.5, cz: 83.0, rotY: -Math.PI * 0.5, w: 16.0, d: 10.0, floors: 5,
+    wallMat: bank.sandWall, trimMat: bank.marbleWhite, accentMat: bank.terracottaWall, awningMat: bank.awningOrange, shutterMat: bank.shutterGrey,
+    signTitle: 'মুন্সী পাড়া রেসিডেনশিয়াল টাওয়ার', signSub: 'হাজী মহসিন রোড পূর্ব পাড়া · খুলনা', signBg: '#78350f', seed: 617,
+  });
+  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+    cx: 29.0, cz: 59.0, rotY: -Math.PI * 0.5, w: 15.0, d: 10.0, floors: 4,
+    wallMat: bank.peachWall, trimMat: bank.creamWall, accentMat: bank.slateTrim, awningMat: bank.awningGreen, shutterMat: bank.shutterGreen,
+    signTitle: 'খুলনা আবাসিক ভবন · মুন্সী পাড়া', signSub: 'হাজী মহসিন রোড শাখা গলি · খুলনা', signBg: '#064e3b', seed: 618,
+  });
+
+  //    Utility poles + wires + streetlamps cleanly on the outer footpath edges of 33 Haji Mohsin Rd South (100% clear of road!)
+  let prevTop = null;
+  for (let i = 0; i < 3; i++) {
+    const pz = i === 0 ? 50.0 : (i === 1 ? 72.0 : 91.5);
+    const roadCx = THREE.MathUtils.lerp(0.0, -9.9, (pz - 40.0) / 71.2);
+    const px = roadCx + 5.75; // Strictly on East outer footpath edge!
+    cylinder(staticG, 0.10, 0.14, 8.4, [px, 4.2, pz], bank.concrete, 8);
+    phys.addCircle(px, pz, 0.18, 8.4);
+    decorateCorridorPole(dynamicG, px, pz, -Math.PI * 0.5, 1620 + i);
+    const top = [px, 8.0, pz];
+    if (prevTop && highDetailG) {
+      const mid = [(prevTop[0] + top[0]) * 0.5, 7.45, (prevTop[2] + top[2]) * 0.5];
+      rodBetween(highDetailG, prevTop, mid, 0.015, bank.wireMat, 5);
+      rodBetween(highDetailG, mid, top, 0.015, bank.wireMat, 5);
+    }
+    prevTop = top;
+    if (i !== 1) addStreetLamp(staticG, dynamicG, bank, phys, roadCx - 5.65, pz, 0);
+  }
+}
+
+/* ============================================================================
+ * SLICE 2B: HAJI MOHSIN ROAD NORTH EXTENDED (z = -26..-337)
+ *          WITH DETAILED BUILDINGS, SHOPS, MULTIPLE SIDE ALLEYS & MOSQUE #2!
+ * ========================================================================== */
+
+function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
+  // North Extension of Haji Mohsin Road (z = -26 -> South Central Road Junction 0, -337)
+  // Sidewalks terminate cleanly at z = -325.8 so ZERO curb cuts across the (0, -337) 4-way intersection!
   const hajiNorthPts = [
     [0.0, -26.0],
     [0.0, -100.0],
@@ -1259,31 +2930,6 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
   addPitchRoadAlongPolyline(staticG, hajiNorthPts, 4.1, bank.pitchRoad, 0.002);
   addSidewalkAlongPolyline(staticG, bank, phys, hajiNorthPts, 3.9, 1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack, clearanceDiscs: hajiNorthClear });
   addSidewalkAlongPolyline(staticG, bank, phys, hajiNorthPts, 3.9, -1, { walkWidth: 1.75, curbMat: bank.curbYellowBlack, clearanceDiscs: hajiNorthClear });
-
-  // 3) South Segment Buildings & Side Alleys (z = 44..96)
-  const southYaw = Math.atan2(-9.9 - 0.0, 111.2 - 40.0);
-  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
-    cx: 8.8, cz: 51.0, rotY: southYaw - Math.PI * 0.5, w: 15.0, d: 9.5, floors: 4,
-    wallMat: bank.creamWall, trimMat: bank.marbleWhite, accentMat: bank.terracottaWall, awningMat: bank.awningGreen, shutterMat: bank.shutterGreen,
-    signTitle: 'হাজী মহসিন রোড সুপার শপ ও ডিপার্টমেন্টাল স্টোর', signSub: 'গ্রোসারি, কসমেটিক্স ও বিকাশ এজেন্ট · হাজী মহসিন রোড', signBg: '#065f46', seed: 601,
-  });
-  addSideAlley(staticG, dynamicG, bank, phys, { x0: 2.0, z0: 66.0, dirX: 1, dirZ: 0.14, len: 22.0, width: 3.6, nameBn: 'মুন্সী পাড়া শাখা গলি' });
-  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
-    cx: 6.2, cz: 81.5, rotY: southYaw - Math.PI * 0.5, w: 15.0, d: 9.5, floors: 5,
-    wallMat: bank.paleBlueWall, trimMat: bank.marbleWhite, accentMat: bank.slateTrim, awningMat: bank.awningBlue, shutterMat: bank.shutterBlue,
-    signTitle: 'খুলনা মেডিকেল হল ও ফার্মেসি · টেইলার্স', signSub: 'কবরখানা মোড় উত্তর · হাজী মহসিন রোড', signBg: '#1e3a8a', seed: 605,
-  });
-  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
-    cx: -13.5, cz: 53.0, rotY: southYaw + Math.PI * 0.5, w: 15.5, d: 9.5, floors: 4,
-    wallMat: bank.sandWall, trimMat: bank.creamWall, accentMat: bank.terracottaWall, awningMat: bank.awningRed, shutterMat: bank.shutterGrey,
-    signTitle: 'হাজী মহসিন বেকারি, টি স্টল ও ফাস্ট ফুড', signSub: 'বিকেলের নাস্তা, চা ও মিষ্টি · হাজী মহসিন রোড', signBg: '#7f1d1d', seed: 609,
-  });
-  addSideAlley(staticG, dynamicG, bank, phys, { x0: -9.5, z0: 71.0, dirX: -1, dirZ: -0.14, len: 22.0, width: 3.6, nameBn: 'দক্ষিণ ফকির বাড়ি গলি' });
-  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
-    cx: -17.5, cz: 87.5, rotY: southYaw + Math.PI * 0.5, w: 15.5, d: 9.5, floors: 5,
-    wallMat: bank.ochreWall, trimMat: bank.marbleWhite, accentMat: bank.mosqueGreen, awningMat: bank.awningGreen, shutterMat: bank.shutterGreen,
-    signTitle: 'রহমানিয়া হার্ডওয়্যার, ইলেকট্রিক ও পেইন্টস', signSub: 'কবরখানা মোড় সংলগ্ন · হাজী মহসিন রোড', signBg: '#0f3d2e', seed: 613,
-  });
 
   // 4) MOSQUE #2 ON HAJI MOHSIN ROAD: বায়তুল আমান জামে মসজিদ (West Side, x = -15.2, z = -168)
   addNeighborhoodMosque(staticG, dynamicG, bank, phys, {
@@ -1357,8 +3003,8 @@ function buildHajiMohsinRoadExtended(staticG, dynamicG, bank, phys) {
   addSideAlley(staticG, dynamicG, bank, phys, { x0: -6.2, z0: -212.0, dirX: -1, dirZ: 0, len: 24.0, width: 3.6, nameBn: 'কোচিং পাড়া শাখা গলি' });
   addSideAlley(staticG, dynamicG, bank, phys, { x0: -6.2, z0: -270.0, dirX: -1, dirZ: 0, len: 24.0, width: 3.6, nameBn: 'পশ্চিম মহসিন লেন ২' });
 
-  // 7) Utility Poles with Hanging Wires, Posters & Streetlamps along Haji Mohsin Road
-  const poleZs = [58, 86, -46, -86, -126, -166, -206, -246, -286, -314];
+  // 7) Utility Poles with Hanging Wires, Posters & Streetlamps along Haji Mohsin Road North
+  const poleZs = [-46, -86, -126, -166, -206, -246, -286, -314];
   let prevTop = null;
   for (let i = 0; i < poleZs.length; i++) {
     const pz = poleZs[i];
@@ -1504,18 +3150,22 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
     sRoot.name = name;
     const staticG = new THREE.Group();
     const dynamicG = new THREE.Group();
-    sRoot.add(staticG, dynamicG);
+    const highDetailG = new THREE.Group();
+    highDetailG.name = `${name}_HighDetail`;
+    sRoot.add(staticG, dynamicG, highDetailG);
     root.add(sRoot);
-    const s = { name, cx, cz, maxDistSq: maxDist * maxDist, root: sRoot, staticG, dynamicG };
+    const s = { name, cx, cz, baseMaxDist: maxDist, maxDistSq: maxDist * maxDist, root: sRoot, staticG, dynamicG, highDetailG };
     slices.push(s);
     return s;
   }
 
-  const kaborkhanaSlice = makeSlice('Slice_Kaborkhana_KhanJahanAli', 70, 155, 240);
-  const hajiExtSlice = makeSlice('Slice_HajiMohsin_Extended', 0, -130, 265);
+  const kaborkhanaSlice = makeSlice('Slice_Kaborkhana_KhanJahanAli', 110, 178, 290);
+  const hajiSouthSlice = makeSlice('Slice_HajiMohsin_South33', -5, 76, 235);
+  const hajiExtSlice = makeSlice('Slice_HajiMohsin_Extended', 0, -180, 235);
   const southCentralSlice = makeSlice('Slice_SouthCentral_AltapoleLink', 80, -315, 245);
 
-  buildKaborkhanaMoreAndKhanJahanAli(kaborkhanaSlice.staticG, kaborkhanaSlice.dynamicG, bank, phys);
+  buildKaborkhanaMoreAndKhanJahanAli(kaborkhanaSlice.staticG, kaborkhanaSlice.dynamicG, kaborkhanaSlice.highDetailG, bank, phys);
+  buildHajiMohsinSouth33(hajiSouthSlice.staticG, hajiSouthSlice.dynamicG, hajiSouthSlice.highDetailG, bank, phys);
   buildHajiMohsinRoadExtended(hajiExtSlice.staticG, hajiExtSlice.dynamicG, bank, phys);
   buildSouthCentralToAltapole(southCentralSlice.staticG, southCentralSlice.dynamicG, bank, phys);
 
@@ -1529,18 +3179,74 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
   for (const s of slices) {
     try { dedupeStaticMaterials(s.staticG, khSkipMats); } catch {}
     try { dedupeStaticMaterials(s.dynamicG, khSkipMats); } catch {}
+    try { dedupeStaticMaterials(s.highDetailG, khSkipMats); } catch {}
     mergeStaticMeshes(s.staticG);
     mergeStaticMeshes(s.dynamicG);
+    mergeStaticMeshes(s.highDetailG);
+  }
+
+  // Record original shadow-caster meshes on Kaborkhana/Alia & 33 Haji Mohsin South slices so High/4K Extreme gets full crisp shadows!
+  const kjaShadowCasters = [];
+  for (const s of [kaborkhanaSlice, hajiSouthSlice]) {
+    s.staticG.traverse((o) => {
+      if (o.isMesh && o.castShadow) kjaShadowCasters.push(o);
+    });
+  }
+
+  let isLowQuality = false;
+  let lastAppliedLow = null;
+  let lastShadowRestore = null;
+
+  function applyQualityInternal(lowFlag) {
+    if (lastAppliedLow === lowFlag) return;
+    lastAppliedLow = lowFlag;
+    isLowQuality = lowFlag;
+    for (let i = 0; i < slices.length; i++) {
+      const s = slices[i];
+      const d = lowFlag ? Math.min(s.baseMaxDist, s === kaborkhanaSlice ? 245 : 210) : s.baseMaxDist;
+      s.maxDistSq = d * d;
+      s.highDetailG.visible = !lowFlag;
+    }
+    for (let i = 0; i < bank.pbrMaterials.length; i++) {
+      const entry = bank.pbrMaterials[i];
+      entry.mat.normalMap = lowFlag ? null : entry.normalMap;
+      entry.mat.roughnessMap = lowFlag ? null : entry.roughnessMap;
+      entry.mat.needsUpdate = true;
+    }
+    lastShadowRestore = null;
+  }
+
+  function detectLowFromSceneMaterials() {
+    if (m?.road?.userData?.pbrNormalMap?.isTexture) {
+      return m.road.normalMap === null;
+    }
+    if (typeof window !== 'undefined' && window.location?.search) {
+      return window.location.search.includes('quality=low');
+    }
+    return isLowQuality;
   }
 
   function syncVisibility(playerPos) {
     if (!playerPos) return;
+    // Keep Low Smooth fast & High/4K ultra-sharp even if parent landmarks doesn't forward setQualityMode directly
+    const detectedLow = detectLowFromSceneMaterials();
+    if (detectedLow !== lastAppliedLow) applyQualityInternal(detectedLow);
+
     for (let i = 0; i < slices.length; i++) {
       const s = slices[i];
       const dx = playerPos.x - s.cx;
       const dz = playerPos.z - s.cz;
       const want = dx * dx + dz * dz <= s.maxDistSq;
       if (s.root.visible !== want) s.root.visible = want;
+    }
+
+    // Restore crisp shadows along Kaborkhana More <-> Alia Madrasah <-> 33 Haji Mohsin Rd in High/4K Extreme mode!
+    const inSouthCorridor = !isLowQuality && playerPos.x >= -55 && playerPos.x <= 300 && playerPos.z >= 20 && playerPos.z <= 285;
+    if (inSouthCorridor !== lastShadowRestore) {
+      lastShadowRestore = inSouthCorridor;
+      for (let i = 0; i < kjaShadowCasters.length; i++) {
+        kjaShadowCasters[i].castShadow = inSouthCorridor;
+      }
     }
   }
 
@@ -1549,6 +3255,9 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
     getGroundHeight: phys.getGroundHeight,
     applyCollisions: phys.applyCollisions,
     syncVisibility,
+    setQualityMode(q = 'medium', softwareFast = false) {
+      applyQualityInternal(q === 'low' || softwareFast);
+    },
     setNightFactor(nightFactor = 0) {
       const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
       for (let i = 0; i < bank.emissiveList.length; i++) {

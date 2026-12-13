@@ -628,7 +628,9 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
       || (x >= -176 && x <= -34 && z >= -508 && z <= -382)
     )) return true; // Commerce College, Pioneer College, Char Rasta More, Babu Khan & Upper Jessore Circuit House Link custom roads
     if (x >= -370 && x <= -256 && z >= -228 && z <= 12) return true; // PTI More
-    if (roadName === 'Khan Jahan Ali Road' && x >= -652 && x <= 52 && z >= -262 && z <= 150) return true;
+    if (roadName === 'Khan Jahan Ali Road' && x >= -652 && x <= 290 && z >= -262 && z <= 280) return true;
+    if ((roadName === 'Haji Mohsin Road' || roadName === 'Hazi Mohsin Rd') && x >= -24 && x <= 14 && z >= 38 && z <= 118) return true; // Seamless 33 Haji Mohsin Rd -> Kaborkhana More
+    if (roadName === 'Alia Madrasah Main Gate Rd' && x >= 176 && x <= 192 && z >= 195 && z <= 226) return true; // Seamless Alia Gate concrete-to-asphalt apron
     if (x >= -58 && x <= 18 && z >= 82 && z <= 128) return true; // Kaborkhana More 3-way T-junction
     if (x >= -202 && x <= -172 && z >= 76 && z <= 104) return true;
     if (
@@ -661,8 +663,8 @@ export function buildCircuitGradeCityRoadSystem(parentGroup, worldData, renderer
     [-384.0, -90.0, -242.0, 30.0, 22.0],
     [-242.0, 30.0, -182.0, 93.0, 20.0],
     [-182.0, 93.0, -12.0, 107.0, 20.0],
-    [-12.0, 107.0, 55.0, 145.0, 20.0],
-    [55.0, 145.0, 172.0, 212.0, 20.0],
+    [-12.0, 107.0, 55.0, 145.0, 22.0],
+    [55.0, 145.0, 290.0, 276.0, 24.0],
   ];
 
   const isInsideCustomSidewalkZone = (x, z) => {

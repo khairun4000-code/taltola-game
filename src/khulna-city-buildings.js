@@ -1466,6 +1466,7 @@ export function createKhulnaCityBuildingsSystem(parentGroup, worldData, skySyste
     [-242.0, 30.0, -182.0, 93.0, 32.0],
     [-182.0, 93.0, -12.0, 107.0, 32.0],
     [-12.0, 107.0, 55.0, 145.0, 32.0],
+    [55.0, 145.0, 265.0, 262.0, 32.0],
     // KDA Avenue (Royal More -> Satrasta More -> Moylapota link, full 315m corridor)
     [-716.8, -284.0, -1030.0, -292.0, 44.0],
     [-1030.0, -292.0, -1148.0, -292.0, 38.0],
