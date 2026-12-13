@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gab-one-v52-ku-v30-4k-ab3-gallery';
+const CACHE_NAME = 'gab-one-v53-ku-v31-low-smooth-turbo-pc-stream-1';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

@@ -26,6 +26,17 @@ import { createClothFlagMaterial, createClothFlagMesh, addFlagpoleHalyardHardwar
  */
 
 export const KU_CAMPUS_CENTER = { x: -1335, z: 525 };
+// Shared zero-recompile uniform: 1.0 on `?quality=low` (ultra-fast 1-tap shader paths), 0.0 on Medium/High/Ultra/Extreme 4K (100% untouched!)
+const KU_LOW_MODE_U = { value: 0.0 };
+const KU_ANISO_TEXTURES = new Set();
+function trackKuAnisoTex(tex, highAniso = 8) {
+  if (!tex) return tex;
+  if (!tex.userData) tex.userData = {};
+  tex.userData._kuHighAniso = highAniso;
+  tex.anisotropy = KU_LOW_MODE_U.value > 0.5 ? 1 : highAniso;
+  KU_ANISO_TEXTURES.add(tex);
+  return tex;
+}
 
 function seeded(seed = 1991) {
   let s = seed >>> 0;
@@ -38,7 +49,7 @@ function seeded(seed = 1991) {
 function loadKuWebp(url, srgb = true, repeatX = 1, repeatY = 1) {
   const tex = new THREE.TextureLoader().load(url);
   tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.anisotropy = 8;
+  trackKuAnisoTex(tex, 8);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   if (repeatX !== 1 || repeatY !== 1) {
     tex.repeat.set(repeatX, repeatY);
@@ -56,9 +67,10 @@ function applyKuCampusLawnShader(material, stripeStrength = 0.032) {
   material.userData._kuLawnPatched = true;
   const prevCompile = material.onBeforeCompile;
   const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
-  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-real-lawn-v5-${stripeStrength.toFixed(3)}`;
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-real-lawn-v6-${stripeStrength.toFixed(3)}`;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
+    shader.uniforms.uKuLow = KU_LOW_MODE_U;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vKuLawnPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKuLawnPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -66,6 +78,7 @@ function applyKuCampusLawnShader(material, stripeStrength = 0.032) {
       .replace(
         '#include <common>',
         `#include <common>
+        uniform float uKuLow;
         varying vec3 vKuLawnPos;
         float _kuLnHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
         float _kuLnNoise(vec2 p) {
@@ -79,31 +92,37 @@ function applyKuCampusLawnShader(material, stripeStrength = 0.032) {
         '#include <color_fragment>',
         `#include <color_fragment>
         vec2 lp = vKuLawnPos.xz;
-        mat2 _lRot = mat2(0.80, -0.60, 0.60, 0.80);
         float _kuStripe = sin(lp.x * 0.42) * ${stripeStrength.toFixed(4)};
-        float _kuMacro = (_kuLnNoise(lp * 0.045) - 0.5) * 1.4 + (_kuLnNoise(_lRot * lp * 0.11) - 0.5) * 0.85;
-        float _kuMid = (_kuLnNoise(_lRot * lp * 0.42) - 0.5) * 0.16;
-        // High-frequency crisp individual grass-blade grain + tiny clover tufts (eliminates smooth carpet look at 4K!)
-        float _kuBlade = (_kuLnNoise(lp * 4.8) - 0.5) * 0.15 + (_kuLnNoise(_lRot * lp * 13.5) - 0.5) * 0.095;
-        float _kuDryTip = smoothstep(0.68, 0.96, _kuLnNoise(_lRot * lp * 2.1)) * 0.085;
-        float _kuClover = smoothstep(0.68, 0.94, _kuLnNoise(lp * 0.85 + vec2(7.3, -4.1))) * 0.075;
-        float _kuSunWarm = smoothstep(0.10, 0.78, _kuMacro * 0.68 + _kuMid * 1.4) * 0.125;
-        float _kuLushDeep = smoothstep(-0.82, -0.10, _kuMacro) * 0.115;
-        // Soft velvety backlit Durba grass sheen at grazing camera angles!
-        vec3 _lView = normalize(cameraPosition - vKuLawnPos);
-        float _velvet = pow(1.0 - clamp(abs(_lView.y), 0.0, 1.0), 3.4) * 0.095;
-        vec3 _kuTint = vec3(
-          0.89 + _kuStripe + _kuMacro * 0.058 + _kuSunWarm * 1.28 + _kuDryTip * 1.35 - _kuLushDeep * 0.68 + _kuBlade + _velvet * 1.08,
-          1.00 + _kuStripe + _kuMacro * 0.048 + _kuSunWarm * 0.62 + _kuDryTip * 0.72 - _kuLushDeep * 0.24 + _kuClover * 0.78 + _kuBlade * 0.94 + _velvet * 1.12,
-          0.80 + _kuMacro * 0.022 - _kuSunWarm * 0.46 - _kuLushDeep * 0.38 + _kuBlade * 0.44 + _velvet * 0.36
-        );
-        diffuseColor.rgb *= _kuTint;`,
+        if (uKuLow > 0.5) {
+          diffuseColor.rgb *= vec3(0.92 + _kuStripe, 1.02 + _kuStripe, 0.82);
+        } else {
+          mat2 _lRot = mat2(0.80, -0.60, 0.60, 0.80);
+          float _kuMacro = (_kuLnNoise(lp * 0.045) - 0.5) * 1.4 + (_kuLnNoise(_lRot * lp * 0.11) - 0.5) * 0.85;
+          float _kuMid = (_kuLnNoise(_lRot * lp * 0.42) - 0.5) * 0.16;
+          // High-frequency crisp individual grass-blade grain + tiny clover tufts (eliminates smooth carpet look at 4K!)
+          float _kuBlade = (_kuLnNoise(lp * 4.8) - 0.5) * 0.15 + (_kuLnNoise(_lRot * lp * 13.5) - 0.5) * 0.095;
+          float _kuDryTip = smoothstep(0.68, 0.96, _kuLnNoise(_lRot * lp * 2.1)) * 0.085;
+          float _kuClover = smoothstep(0.68, 0.94, _kuLnNoise(lp * 0.85 + vec2(7.3, -4.1))) * 0.075;
+          float _kuSunWarm = smoothstep(0.10, 0.78, _kuMacro * 0.68 + _kuMid * 1.4) * 0.125;
+          float _kuLushDeep = smoothstep(-0.82, -0.10, _kuMacro) * 0.115;
+          // Soft velvety backlit Durba grass sheen at grazing camera angles!
+          vec3 _lView = normalize(cameraPosition - vKuLawnPos);
+          float _velvet = pow(1.0 - clamp(abs(_lView.y), 0.0, 1.0), 3.4) * 0.095;
+          vec3 _kuTint = vec3(
+            0.89 + _kuStripe + _kuMacro * 0.058 + _kuSunWarm * 1.28 + _kuDryTip * 1.35 - _kuLushDeep * 0.68 + _kuBlade + _velvet * 1.08,
+            1.00 + _kuStripe + _kuMacro * 0.048 + _kuSunWarm * 0.62 + _kuDryTip * 0.72 - _kuLushDeep * 0.24 + _kuClover * 0.78 + _kuBlade * 0.94 + _velvet * 1.12,
+            0.80 + _kuMacro * 0.022 - _kuSunWarm * 0.46 - _kuLushDeep * 0.38 + _kuBlade * 0.44 + _velvet * 0.36
+          );
+          diffuseColor.rgb *= _kuTint;
+        }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        float _lRgh = (_kuLnNoise(vKuLawnPos.xz * 2.6) - 0.5) * 0.12;
-        roughnessFactor = clamp(roughnessFactor + _lRgh, 0.72, 0.98);`,
+        if (uKuLow < 0.5) {
+          float _lRgh = (_kuLnNoise(vKuLawnPos.xz * 2.6) - 0.5) * 0.12;
+          roughnessFactor = clamp(roughnessFactor + _lRgh, 0.72, 0.98);
+        }`,
       );
   };
   material.needsUpdate = true;
@@ -119,12 +138,13 @@ function applyKuCampusLawnShader(material, stripeStrength = 0.032) {
 function applyKuPhotorealWaterShader(material, uTime, uNight, uSunset, uFresnelScale) {
   if (!material || material.userData?._kuWaterPatched) return material;
   material.userData._kuWaterPatched = true;
-  material.customProgramCacheKey = () => 'ku-photoreal-fresnel-water-v9';
+  material.customProgramCacheKey = () => 'ku-photoreal-fresnel-water-v10';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uKuWTime = uTime;
     shader.uniforms.uKuWNight = uNight;
     shader.uniforms.uKuWSunset = uSunset;
     shader.uniforms.uKuWFres = uFresnelScale;
+    shader.uniforms.uKuLow = KU_LOW_MODE_U;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vKuWaterPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKuWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -136,6 +156,7 @@ function applyKuPhotorealWaterShader(material, uTime, uNight, uSunset, uFresnelS
         uniform float uKuWNight;
         uniform float uKuWSunset;
         uniform float uKuWFres;
+        uniform float uKuLow;
         varying vec3 vKuWaterPos;
         float _kuWHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
         float _kuWNoise(vec2 p) {
@@ -164,54 +185,69 @@ function applyKuPhotorealWaterShader(material, uTime, uNight, uSunset, uFresnelS
         `#include <color_fragment>
         vec2 wp = vKuWaterPos.xz;
         float wt = uKuWTime * 0.85;
-        // Organic non-repeating 5-octave FBM wave height & analytical finite-difference normal (ZERO parallel bands!)
-        float h0 = _kuWFbm(wp, wt);
-        float hx = _kuWFbm(wp + vec2(0.080, 0.0), wt);
-        float hz = _kuWFbm(wp + vec2(0.0, 0.080), wt);
-        vec3 wn = normalize(vec3((h0 - hx) * 1.55, 1.0, (h0 - hz) * 1.55));
         vec3 wv = normalize(cameraPosition - vKuWaterPos);
-        float ndv = clamp(dot(wn, wv), 0.0, 1.0);
-        // True water Schlick Fresnel (F0 = 0.025 -> mirror-crisp sky & canopy at grazing view, deep translucent olive-emerald looking down!)
-        float fres = (0.04 + 0.93 * pow(1.0 - ndv, 3.6)) * clamp(uKuWFres * 1.40, 0.30, 1.0);
-        vec3 reflDir = reflect(-wv, wn);
-        // Organic cumulus cloud & sky reflection across ripples
-        float cloudN = _kuWNoise(reflDir.xz * 2.6 + wp * 0.015 + vec2(wt * 0.02, 0.0)) * 0.65
-                     + _kuWNoise(reflDir.xz * 5.8 - wp * 0.025) * 0.35;
-        // Organic overhanging Bengal Rain-Tree / Krishnachura canopy reflection patches (NON-grid!)
-        float canopyN = _kuWNoise(wp * 0.095 + wn.xz * 1.6) * 0.65 + _kuWNoise(wp * 0.22 - wn.xz * 2.2) * 0.35;
-        float canopyMask = smoothstep(0.42, 0.74, canopyN);
-        vec3 canopyTint = mix(vec3(0.014, 0.070, 0.030), vec3(0.005, 0.016, 0.014), uKuWNight);
-        vec3 daySky = mix(vec3(0.15, 0.29, 0.40), vec3(0.05, 0.16, 0.35), clamp(reflDir.y * 1.45, 0.0, 1.0))
-                    + vec3(0.24, 0.25, 0.26) * smoothstep(0.55, 0.84, cloudN);
-        daySky = mix(daySky, canopyTint * 1.65, canopyMask * 0.55);
-        vec3 sunsetSky = mix(vec3(0.98, 0.54, 0.24), vec3(0.22, 0.20, 0.44), clamp(reflDir.y * 1.42, 0.0, 1.0))
-                       + vec3(0.22, 0.12, 0.06) * smoothstep(0.54, 0.82, cloudN);
-        vec3 nightSky = vec3(0.012, 0.032, 0.078);
-        vec3 skyRefl = mix(daySky, nightSky, uKuWNight);
-        skyRefl = mix(skyRefl, sunsetSky, uKuWSunset * 0.92);
-        // Deep natural Khulna campus lake olive-jade body (authentic organic water, zero bright neon turquoise!)
-        vec3 deepCol = mix(vec3(0.008, 0.040, 0.033), vec3(0.004, 0.013, 0.026), uKuWNight);
-        vec3 shallowJade = mix(vec3(0.020, 0.082, 0.058), vec3(0.008, 0.022, 0.036), uKuWNight);
-        float depthVar = _kuWNoise(wp * 0.065 + vec2(3.1, -5.7));
-        float caustic = smoothstep(0.64, 0.92, _kuWNoise(wp * 1.9 + wn.xz * 2.4 + vec2(wt * 0.35, -wt * 0.28))) * (1.0 - uKuWNight) * 0.030;
-        vec3 baseWater = mix(deepCol, shallowJade, depthVar * 0.65) * (0.86 + h0 * 0.56) + vec3(0.06, 0.16, 0.11) * caustic;
-        baseWater = mix(baseWater, canopyTint, canopyMask * 0.44);
-        // Warm shimmering campus lamp reflections on ripples at dusk/night!
-        float lampShimmer = pow(clamp(_kuWNoise(wp * 1.35 + wn.xz * 5.4 + vec2(0.0, -wt * 0.65)), 0.0, 1.0), 5.2);
-        vec3 nightLampRefl = vec3(1.0, 0.78, 0.36) * lampShimmer * (uKuWNight * 0.38 + uKuWSunset * 0.24);
-        // Crisp sunlit diamond sparkles & silky golden-hour sheen dancing across wave crests
-        vec3 sunDir = normalize(mix(vec3(0.48, 0.55, -0.68), vec3(-0.78, 0.16, -0.58), uKuWSunset));
-        float rDotV = clamp(dot(reflect(-sunDir, wn), wv), 0.0, 1.0);
-        float silkGlint = pow(rDotV, 26.0) * (0.28 + uKuWSunset * 0.16);
-        float diamondGlint = pow(rDotV, 210.0) * 2.35;
-        float glint = (silkGlint + diamondGlint) * (1.0 - uKuWNight * 0.86) * (0.82 + uKuWSunset * 0.88);
-        vec3 glintCol = mix(vec3(1.0, 0.98, 0.90), vec3(1.0, 0.74, 0.32), uKuWSunset);
-        diffuseColor.rgb = mix(baseWater, skyRefl, clamp(fres, 0.08, 0.80)) + glintCol * glint + nightLampRefl;`,
+        if (uKuLow > 0.5) {
+          // Ultra-fast Low Smooth emerald-mirror water (1 ripple wave + crisp Fresnel sky reflection, 12x fewer ALU ops!)
+          float rip = sin(wp.x * 1.3 + wt * 1.4) * cos(wp.y * 1.1 - wt * 1.1) * 0.06;
+          float ndvL = clamp(wv.y + rip, 0.0, 1.0);
+          float fresL = clamp(0.10 + 0.72 * pow(1.0 - ndvL, 3.0), 0.10, 0.76);
+          vec3 baseL = mix(vec3(0.016, 0.068, 0.052), vec3(0.006, 0.018, 0.032), uKuWNight) * (0.94 + rip * 1.6);
+          vec3 skyL = mix(vec3(0.18, 0.34, 0.48), vec3(0.014, 0.032, 0.078), uKuWNight);
+          skyL = mix(skyL, vec3(0.92, 0.52, 0.26), uKuWSunset * 0.85);
+          diffuseColor.rgb = mix(baseL, skyL, fresL);
+        } else {
+          // Organic non-repeating 5-octave FBM wave height & analytical finite-difference normal (ZERO parallel bands!)
+          float h0 = _kuWFbm(wp, wt);
+          float hx = _kuWFbm(wp + vec2(0.080, 0.0), wt);
+          float hz = _kuWFbm(wp + vec2(0.0, 0.080), wt);
+          vec3 wn = normalize(vec3((h0 - hx) * 1.55, 1.0, (h0 - hz) * 1.55));
+          float ndv = clamp(dot(wn, wv), 0.0, 1.0);
+          // True water Schlick Fresnel (F0 = 0.025 -> mirror-crisp sky & canopy at grazing view, deep translucent olive-emerald looking down!)
+          float fres = (0.04 + 0.93 * pow(1.0 - ndv, 3.6)) * clamp(uKuWFres * 1.40, 0.30, 1.0);
+          vec3 reflDir = reflect(-wv, wn);
+          // Organic cumulus cloud & sky reflection across ripples
+          float cloudN = _kuWNoise(reflDir.xz * 2.6 + wp * 0.015 + vec2(wt * 0.02, 0.0)) * 0.65
+                       + _kuWNoise(reflDir.xz * 5.8 - wp * 0.025) * 0.35;
+          // Organic overhanging Bengal Rain-Tree / Krishnachura canopy reflection patches (NON-grid!)
+          float canopyN = _kuWNoise(wp * 0.095 + wn.xz * 1.6) * 0.65 + _kuWNoise(wp * 0.22 - wn.xz * 2.2) * 0.35;
+          float canopyMask = smoothstep(0.42, 0.74, canopyN);
+          vec3 canopyTint = mix(vec3(0.014, 0.070, 0.030), vec3(0.005, 0.016, 0.014), uKuWNight);
+          vec3 daySky = mix(vec3(0.15, 0.29, 0.40), vec3(0.05, 0.16, 0.35), clamp(reflDir.y * 1.45, 0.0, 1.0))
+                      + vec3(0.24, 0.25, 0.26) * smoothstep(0.55, 0.84, cloudN);
+          daySky = mix(daySky, canopyTint * 1.65, canopyMask * 0.55);
+          vec3 sunsetSky = mix(vec3(0.98, 0.54, 0.24), vec3(0.22, 0.20, 0.44), clamp(reflDir.y * 1.42, 0.0, 1.0))
+                         + vec3(0.22, 0.12, 0.06) * smoothstep(0.54, 0.82, cloudN);
+          vec3 nightSky = vec3(0.012, 0.032, 0.078);
+          vec3 skyRefl = mix(daySky, nightSky, uKuWNight);
+          skyRefl = mix(skyRefl, sunsetSky, uKuWSunset * 0.92);
+          // Deep natural Khulna campus lake olive-jade body (authentic organic water, zero bright neon turquoise!)
+          vec3 deepCol = mix(vec3(0.008, 0.040, 0.033), vec3(0.004, 0.013, 0.026), uKuWNight);
+          vec3 shallowJade = mix(vec3(0.020, 0.082, 0.058), vec3(0.008, 0.022, 0.036), uKuWNight);
+          float depthVar = _kuWNoise(wp * 0.065 + vec2(3.1, -5.7));
+          float caustic = smoothstep(0.64, 0.92, _kuWNoise(wp * 1.9 + wn.xz * 2.4 + vec2(wt * 0.35, -wt * 0.28))) * (1.0 - uKuWNight) * 0.030;
+          vec3 baseWater = mix(deepCol, shallowJade, depthVar * 0.65) * (0.86 + h0 * 0.56) + vec3(0.06, 0.16, 0.11) * caustic;
+          baseWater = mix(baseWater, canopyTint, canopyMask * 0.44);
+          // Warm shimmering campus lamp reflections on ripples at dusk/night!
+          float lampShimmer = pow(clamp(_kuWNoise(wp * 1.35 + wn.xz * 5.4 + vec2(0.0, -wt * 0.65)), 0.0, 1.0), 5.2);
+          vec3 nightLampRefl = vec3(1.0, 0.78, 0.36) * lampShimmer * (uKuWNight * 0.38 + uKuWSunset * 0.24);
+          // Crisp sunlit diamond sparkles & silky golden-hour sheen dancing across wave crests
+          vec3 sunDir = normalize(mix(vec3(0.48, 0.55, -0.68), vec3(-0.78, 0.16, -0.58), uKuWSunset));
+          float rDotV = clamp(dot(reflect(-sunDir, wn), wv), 0.0, 1.0);
+          float silkGlint = pow(rDotV, 26.0) * (0.28 + uKuWSunset * 0.16);
+          float diamondGlint = pow(rDotV, 210.0) * 2.35;
+          float glint = (silkGlint + diamondGlint) * (1.0 - uKuWNight * 0.86) * (0.82 + uKuWSunset * 0.88);
+          vec3 glintCol = mix(vec3(1.0, 0.98, 0.90), vec3(1.0, 0.74, 0.32), uKuWSunset);
+          diffuseColor.rgb = mix(baseWater, skyRefl, clamp(fres, 0.08, 0.80)) + glintCol * glint + nightLampRefl;
+        }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(0.06 + abs(_kuWFbm(vKuWaterPos.xz * 1.8, uKuWTime * 0.85)) * 0.17, 0.045, 0.21);`,
+        if (uKuLow < 0.5) {
+          roughnessFactor = clamp(0.06 + abs(_kuWFbm(vKuWaterPos.xz * 1.8, uKuWTime * 0.85)) * 0.17, 0.045, 0.21);
+        } else {
+          roughnessFactor = 0.14;
+        }`,
       );
   };
   material.needsUpdate = true;
@@ -321,9 +357,10 @@ function applyKuCampusRoadShader(material, triplanarScale = 0) {
   material.userData._kuRoadPatched = true;
   const prevCompile = material.onBeforeCompile;
   const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
-  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-campus-road-v5-${triplanarScale}`;
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-campus-road-v6-${triplanarScale}`;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
+    shader.uniforms.uKuLow = KU_LOW_MODE_U;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vKuRoadPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKuRoadPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -331,6 +368,7 @@ function applyKuCampusRoadShader(material, triplanarScale = 0) {
       .replace(
         '#include <common>',
         `#include <common>
+        uniform float uKuLow;
         varying vec3 vKuRoadPos;
         float _kuRdHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
         float _kuRdNoise(vec2 p) {
@@ -353,21 +391,25 @@ function applyKuCampusRoadShader(material, triplanarScale = 0) {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        vec2 rp = vKuRoadPos.xz;
-        float rMacro = (_kuRdNoise(rp * 0.075) - 0.5) * 0.16;
-        float rMid = (_kuRdNoise(rp * 0.34 + vec2(5.1, -2.3)) - 0.5) * 0.10;
-        float rGrit = (_kuRdNoise(rp * 8.5) - 0.5) * 0.095 + (_kuRdNoise(rp * 22.0) - 0.5) * 0.06;
-        float rSpark = smoothstep(0.91, 0.99, _kuRdNoise(rp * 34.0)) * 0.13;
-        float rTone = 1.0 + rMacro + rMid + rGrit + rSpark;
-        diffuseColor.rgb *= vec3(rTone * 1.01, rTone, rTone * 0.985);`,
+        if (uKuLow < 0.5) {
+          vec2 rp = vKuRoadPos.xz;
+          float rMacro = (_kuRdNoise(rp * 0.075) - 0.5) * 0.16;
+          float rMid = (_kuRdNoise(rp * 0.34 + vec2(5.1, -2.3)) - 0.5) * 0.10;
+          float rGrit = (_kuRdNoise(rp * 8.5) - 0.5) * 0.095 + (_kuRdNoise(rp * 22.0) - 0.5) * 0.06;
+          float rSpark = smoothstep(0.91, 0.99, _kuRdNoise(rp * 34.0)) * 0.13;
+          float rTone = 1.0 + rMacro + rMid + rGrit + rSpark;
+          diffuseColor.rgb *= vec3(rTone * 1.01, rTone, rTone * 0.985);
+        }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        vec2 _rrp = vKuRoadPos.xz;
-        float _rWear = _kuRdNoise(_rrp * 0.16);
-        float _rGrit = (_kuRdNoise(_rrp * 9.2) - 0.5) * 0.12;
-        roughnessFactor = clamp(roughnessFactor * (0.72 + _rWear * 0.34 + _rGrit), 0.42, 0.96);`,
+        if (uKuLow < 0.5) {
+          vec2 _rrp = vKuRoadPos.xz;
+          float _rWear = _kuRdNoise(_rrp * 0.16);
+          float _rGrit = (_kuRdNoise(_rrp * 9.2) - 0.5) * 0.12;
+          roughnessFactor = clamp(roughnessFactor * (0.72 + _rWear * 0.34 + _rGrit), 0.42, 0.96);
+        }`,
       );
   };
   material.needsUpdate = true;
@@ -388,9 +430,10 @@ function applyKuBuildingWeatherShader(material, opts = {}) {
   const aoH = opts.baseAoHeight ?? 1.70;
   const prevCompile = material.onBeforeCompile;
   const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
-  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-bldg-v5-${triScale.toFixed(1)}-${aoMin.toFixed(2)}`;
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-bldg-v6-${triScale.toFixed(1)}-${aoMin.toFixed(2)}`;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
+    shader.uniforms.uKuLow = KU_LOW_MODE_U;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vKuBldgPos;\nvarying vec3 vKuBldgNrm;')
       .replace(
@@ -398,7 +441,7 @@ function applyKuBuildingWeatherShader(material, opts = {}) {
         '#include <begin_vertex>\nvKuBldgPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvKuBldgNrm = normalize(mat3(modelMatrix) * objectNormal);',
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vKuBldgPos;\nvarying vec3 vKuBldgNrm;');
+      .replace('#include <common>', '#include <common>\nuniform float uKuLow;\nvarying vec3 vKuBldgPos;\nvarying vec3 vKuBldgNrm;');
     if (triScale > 0) {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <map_fragment>',
@@ -414,29 +457,35 @@ function applyKuBuildingWeatherShader(material, opts = {}) {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        vec3 _bn = abs(normalize(vKuBldgNrm));
-        float _bIsWall = 1.0 - smoothstep(0.55, 0.80, _bn.y);
         float bBaseAO = mix(${aoMin.toFixed(2)}, 1.0, smoothstep(0.0, ${aoH.toFixed(2)}, vKuBldgPos.y));
-        float bDrip = sin(vKuBldgPos.x * 1.75 + vKuBldgPos.z * 1.65) * cos(vKuBldgPos.x * 0.58 - vKuBldgPos.z * 0.63);
-        float bStreak = 1.0 - (0.052 * (0.5 + 0.5 * bDrip) * (1.0 - smoothstep(0.0, 6.4, vKuBldgPos.y)));
-        // Subtle cast-in-place architectural concrete formwork / plaster control joints + warm plinth patina!
-        float _bHoriz = _bn.x > _bn.z ? vKuBldgPos.z : vKuBldgPos.x;
-        float _bJntV = smoothstep(0.032, 0.0, abs(fract(_bHoriz / 4.8) - 0.5) * 4.8);
-        float _bJntH = smoothstep(0.028, 0.0, abs(fract(vKuBldgPos.y / 3.6) - 0.5) * 3.6);
-        float bSeam = 1.0 - _bIsWall * (0.060 * max(_bJntV, _bJntH * 0.85));
-        float bStucco = 1.0 + sin(vKuBldgPos.x * 4.3 + vKuBldgPos.y * 3.9 + vKuBldgPos.z * 4.1) * 0.024
-          + sin(vKuBldgPos.x * 13.7 - vKuBldgPos.y * 11.9 + vKuBldgPos.z * 14.3) * 0.012;
-        float bMacro = 1.0 + sin(vKuBldgPos.x * 0.18 + vKuBldgPos.y * 0.25 + vKuBldgPos.z * 0.16) * 0.038;
-        // Subtle architectural cornice / floor-slab soffit shadow band just below every 3.6m floor ledge!
-        float _bUnderSlab = smoothstep(0.55, 0.0, fract((3.6 - mod(vKuBldgPos.y, 3.6)) / 3.6) * 3.6);
-        float bSoffitAO = 1.0 - _bIsWall * _bUnderSlab * 0.065;
-        diffuseColor.rgb *= bBaseAO * bStreak * bSeam * bStucco * bMacro * bSoffitAO;`,
+        if (uKuLow > 0.5) {
+          diffuseColor.rgb *= bBaseAO;
+        } else {
+          vec3 _bn = abs(normalize(vKuBldgNrm));
+          float _bIsWall = 1.0 - smoothstep(0.55, 0.80, _bn.y);
+          float bDrip = sin(vKuBldgPos.x * 1.75 + vKuBldgPos.z * 1.65) * cos(vKuBldgPos.x * 0.58 - vKuBldgPos.z * 0.63);
+          float bStreak = 1.0 - (0.052 * (0.5 + 0.5 * bDrip) * (1.0 - smoothstep(0.0, 6.4, vKuBldgPos.y)));
+          // Subtle cast-in-place architectural concrete formwork / plaster control joints + warm plinth patina!
+          float _bHoriz = _bn.x > _bn.z ? vKuBldgPos.z : vKuBldgPos.x;
+          float _bJntV = smoothstep(0.032, 0.0, abs(fract(_bHoriz / 4.8) - 0.5) * 4.8);
+          float _bJntH = smoothstep(0.028, 0.0, abs(fract(vKuBldgPos.y / 3.6) - 0.5) * 3.6);
+          float bSeam = 1.0 - _bIsWall * (0.060 * max(_bJntV, _bJntH * 0.85));
+          float bStucco = 1.0 + sin(vKuBldgPos.x * 4.3 + vKuBldgPos.y * 3.9 + vKuBldgPos.z * 4.1) * 0.024
+            + sin(vKuBldgPos.x * 13.7 - vKuBldgPos.y * 11.9 + vKuBldgPos.z * 14.3) * 0.012;
+          float bMacro = 1.0 + sin(vKuBldgPos.x * 0.18 + vKuBldgPos.y * 0.25 + vKuBldgPos.z * 0.16) * 0.038;
+          // Subtle architectural cornice / floor-slab soffit shadow band just below every 3.6m floor ledge!
+          float _bUnderSlab = smoothstep(0.55, 0.0, fract((3.6 - mod(vKuBldgPos.y, 3.6)) / 3.6) * 3.6);
+          float bSoffitAO = 1.0 - _bIsWall * _bUnderSlab * 0.065;
+          diffuseColor.rgb *= bBaseAO * bStreak * bSeam * bStucco * bMacro * bSoffitAO;
+        }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        float _bR = sin(vKuBldgPos.x * 0.45 + vKuBldgPos.y * 0.62 - vKuBldgPos.z * 0.41) * cos(vKuBldgPos.x * 1.15 - vKuBldgPos.z * 1.05);
-        roughnessFactor = clamp(roughnessFactor * (0.90 + _bR * 0.14), 0.26, 0.98);`,
+        if (uKuLow < 0.5) {
+          float _bR = sin(vKuBldgPos.x * 0.45 + vKuBldgPos.y * 0.62 - vKuBldgPos.z * 0.41) * cos(vKuBldgPos.x * 1.15 - vKuBldgPos.z * 1.05);
+          roughnessFactor = clamp(roughnessFactor * (0.90 + _bR * 0.14), 0.26, 0.98);
+        }`,
       );
   };
   material.needsUpdate = true;
@@ -457,11 +506,12 @@ function applyKuPhotorealWindowShader(material, uNight, uSunset, opts = {}) {
   const isCurtain = opts.tint === 'curtain';
   const prevCompile = material.onBeforeCompile;
   const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
-  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-photoreal-win-v5-${isCurtain ? 'curt' : 'acad'}-${mullX.toFixed(2)}`;
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-photoreal-win-v6-${isCurtain ? 'curt' : 'acad'}-${mullX.toFixed(2)}`;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
     shader.uniforms.uKuWinNight = uNight;
     shader.uniforms.uKuWinSunset = uSunset;
+    shader.uniforms.uKuLow = KU_LOW_MODE_U;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vKuWinPos;\nvarying vec3 vKuWinNrm;')
       .replace(
@@ -471,7 +521,7 @@ function applyKuPhotorealWindowShader(material, uNight, uSunset, opts = {}) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform float uKuWinNight;\nuniform float uKuWinSunset;\nvarying vec3 vKuWinPos;\nvarying vec3 vKuWinNrm;',
+        '#include <common>\nuniform float uKuWinNight;\nuniform float uKuWinSunset;\nuniform float uKuLow;\nvarying vec3 vKuWinPos;\nvarying vec3 vKuWinNrm;',
       )
       .replace(
         '#include <color_fragment>',
@@ -483,95 +533,114 @@ function applyKuPhotorealWindowShader(material, uNight, uSunset, opts = {}) {
         float _fx = fract(_wu / ${mullX.toFixed(2)});
         float _fy = fract(_wv / ${mullY.toFixed(2)});
         float _mull = clamp(step(_fx, 0.046) + step(0.954, _fx) + step(_fy, 0.050) + step(0.950, _fy), 0.0, 1.0);
-        float _innerAO = smoothstep(0.04, 0.14, _fx) * smoothstep(0.04, 0.14, 1.0 - _fx) * smoothstep(0.04, 0.16, _fy);
-        vec2 _cell = vec2(floor(_wu / ${(mullX * 2.0).toFixed(2)}), floor(_wv / 3.10));
-        float _rh1 = fract(sin(dot(_cell, vec2(127.1, 311.7))) * 43758.5453);
-        float _rh2 = fract(sin(dot(_cell + vec2(19.0, 7.0), vec2(269.5, 183.3))) * 43758.5453);
-        vec3 _wview = normalize(cameraPosition - vKuWinPos);
-        float _ndv = clamp(abs(dot(_wn, _wview)), 0.0, 1.0);
-        // True 3D ray-cast interior room parallax (recessed walls, ceiling light strip, floor & shelving behind glass!)
-        vec3 _tDir = _isXWall > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-        vec3 _rayW = -_wview;
-        float _rU = dot(_rayW, _tDir);
-        float _rV = _rayW.y;
-        float _rD = max(abs(dot(_rayW, _wn)), 0.18);
-        vec2 _roomUv = vec2(fract(_wu / ${(mullX * 2.0).toFixed(2)}), fract(_wv / 3.10));
-        float _tBack = 0.85 / _rD;
-        float _tY = _rV > 0.001 ? ((1.0 - _roomUv.y) / _rV) : (_rV < -0.001 ? (-_roomUv.y / _rV) : 99.0);
-        float _tX = _rU > 0.001 ? ((1.0 - _roomUv.x) / _rU) : (_rU < -0.001 ? (-_roomUv.x / _rU) : 99.0);
-        float _tHit = min(_tBack, min(_tY, _tX));
-        vec2 _hitUv = clamp(_roomUv + vec2(_rU, _rV) * _tHit, 0.0, 1.0);
-        float _isCeil = step(_tY, _tBack - 0.001) * step(_tY, _tX) * step(0.0, _rV);
-        float _isFloor = step(_tY, _tBack - 0.001) * step(_tY, _tX) * step(_rV, 0.0);
-        float _isBack = step(_tBack, min(_tY, _tX) + 0.001);
-        // Subtle classroom/library interior details: bookshelves, dark wood desks, acoustic ceiling panels & subtle interior warm/cool tube strips
-        float _shelf = _isBack * step(0.18, _hitUv.y) * step(_hitUv.y, 0.72) * (0.65 + 0.35 * sin(_hitUv.y * 28.0) * sin(_hitUv.x * 16.0 + _rh2 * 6.0));
-        float _ceilLamp = _isCeil * smoothstep(0.30, 0.40, _hitUv.x) * smoothstep(0.70, 0.60, _hitUv.x);
-        vec3 _backCol = mix(vec3(0.052, 0.060, 0.072), vec3(0.068, 0.056, 0.044), _rh2) * (0.74 + 0.26 * _hitUv.y) * (1.0 - _shelf * 0.28);
-        vec3 _ceilCol = vec3(0.078, 0.085, 0.092) + mix(vec3(0.10, 0.09, 0.075), vec3(0.085, 0.095, 0.11), _rh1) * _ceilLamp;
-        vec3 _floorCol = vec3(0.038, 0.034, 0.030) * (0.75 + 0.25 * fract(_hitUv.x * 4.0));
-        vec3 _roomCol3D = _backCol * _isBack + _ceilCol * _isCeil + _floorCol * _isFloor + vec3(0.040, 0.046, 0.055) * (1.0 - clamp(_isBack + _isCeil + _isFloor, 0.0, 1.0));
-        // Subtle venetian blinds & window curtains near upper half of selected classrooms
-        float _blind = step(0.56 + _rh1 * 0.36, _fy) * (0.70 + 0.30 * sin(_fy * 58.0));
-        vec3 _intFinal = mix(_roomCol3D, vec3(0.098, 0.102, 0.098), _blind * (1.0 - uKuWinNight * 0.85) * 0.55);
-        // Physically calibrated Fresnel sky + cloud + tree-canopy reflection (deep realistic glass, NEVER milky baby-blue!)
-        float _fres = 0.075 + 0.84 * pow(1.0 - _ndv, 3.2);
-        vec3 _refl = reflect(-_wview, _wn);
-        float _cloud = 0.5 + 0.5 * sin(_refl.x * 4.8 + _refl.z * 4.1 + vKuWinPos.x * 0.05) * cos(_refl.y * 6.0 - _refl.z * 2.9);
-        float _skyH = clamp(_refl.y * 0.85 + 0.35, 0.0, 1.0);
-        float _glint = smoothstep(0.74, 0.97, sin((_fx * 1.45 - _fy * 1.15 + _rh2 * 0.65) * 3.14159)) * (1.0 - uKuWinNight) * 0.17;
-        float _horizonBounce = smoothstep(0.28, -0.18, _refl.y) * (1.0 - uKuWinNight);
-        vec3 _dayRefl = mix(vec3(0.10, 0.19, 0.28), vec3(0.04, 0.12, 0.25), _skyH)
-          + vec3(0.03, 0.055, 0.03) * _horizonBounce
-          + vec3(0.095, 0.105, 0.115) * smoothstep(0.50, 0.88, _cloud) + vec3(_glint);
-        vec3 _sunRefl = mix(vec3(0.62, 0.30, 0.13), vec3(0.12, 0.14, 0.26), _skyH) + vec3(0.18, 0.10, 0.04) * _glint;
-        vec3 _ngtRefl = vec3(0.014, 0.026, 0.052);
-        vec3 _envCol = mix(mix(_dayRefl, _ngtRefl, uKuWinNight), _sunRefl, uKuWinSunset * 0.84);
-        // Overhanging concrete chajja sunshade shadow right along top of window bay
-        float _eaveAO = mix(1.0, 0.46, smoothstep(0.72, 0.98, _fy));
-        vec3 _tintBase = ${isCurtain ? 'vec3(0.016, 0.048, 0.092)' : 'vec3(0.014, 0.029, 0.046)'};
-        vec3 _glassCol = mix(_tintBase + _intFinal * 0.88, _envCol, _fres * ${isCurtain ? '0.84' : '0.70'}) * _eaveAO * mix(0.72, 1.0, _innerAO);
         vec3 _frameCol = mix(vec3(0.062, 0.076, 0.092), vec3(0.022, 0.028, 0.038), uKuWinNight);
-        diffuseColor.rgb = mix(_glassCol, _frameCol, _mull);`,
+        if (uKuLow > 0.5) {
+          // Ultra-fast crisp Low Smooth framed glass (ZERO 3D ray-cast room parallax!)
+          vec3 _dayGlassL = mix(${isCurtain ? 'vec3(0.08, 0.17, 0.28)' : 'vec3(0.07, 0.14, 0.22)'}, vec3(0.18, 0.28, 0.38), _fy * 0.7);
+          vec3 _gColL = mix(_dayGlassL, vec3(0.02, 0.035, 0.065), uKuWinNight);
+          _gColL = mix(_gColL, vec3(0.32, 0.20, 0.14), uKuWinSunset * 0.55);
+          diffuseColor.rgb = mix(_gColL, _frameCol, _mull);
+        } else {
+          float _innerAO = smoothstep(0.04, 0.14, _fx) * smoothstep(0.04, 0.14, 1.0 - _fx) * smoothstep(0.04, 0.16, _fy);
+          vec2 _cell = vec2(floor(_wu / ${(mullX * 2.0).toFixed(2)}), floor(_wv / 3.10));
+          float _rh1 = fract(sin(dot(_cell, vec2(127.1, 311.7))) * 43758.5453);
+          float _rh2 = fract(sin(dot(_cell + vec2(19.0, 7.0), vec2(269.5, 183.3))) * 43758.5453);
+          vec3 _wview = normalize(cameraPosition - vKuWinPos);
+          float _ndv = clamp(abs(dot(_wn, _wview)), 0.0, 1.0);
+          // True 3D ray-cast interior room parallax (recessed walls, ceiling light strip, floor & shelving behind glass!)
+          vec3 _tDir = _isXWall > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+          vec3 _rayW = -_wview;
+          float _rU = dot(_rayW, _tDir);
+          float _rV = _rayW.y;
+          float _rD = max(abs(dot(_rayW, _wn)), 0.18);
+          vec2 _roomUv = vec2(fract(_wu / ${(mullX * 2.0).toFixed(2)}), fract(_wv / 3.10));
+          float _tBack = 0.85 / _rD;
+          float _tY = _rV > 0.001 ? ((1.0 - _roomUv.y) / _rV) : (_rV < -0.001 ? (-_roomUv.y / _rV) : 99.0);
+          float _tX = _rU > 0.001 ? ((1.0 - _roomUv.x) / _rU) : (_rU < -0.001 ? (-_roomUv.x / _rU) : 99.0);
+          float _tHit = min(_tBack, min(_tY, _tX));
+          vec2 _hitUv = clamp(_roomUv + vec2(_rU, _rV) * _tHit, 0.0, 1.0);
+          float _isCeil = step(_tY, _tBack - 0.001) * step(_tY, _tX) * step(0.0, _rV);
+          float _isFloor = step(_tY, _tBack - 0.001) * step(_tY, _tX) * step(_rV, 0.0);
+          float _isBack = step(_tBack, min(_tY, _tX) + 0.001);
+          // Subtle classroom/library interior details: bookshelves, dark wood desks, acoustic ceiling panels & subtle interior warm/cool tube strips
+          float _shelf = _isBack * step(0.18, _hitUv.y) * step(_hitUv.y, 0.72) * (0.65 + 0.35 * sin(_hitUv.y * 28.0) * sin(_hitUv.x * 16.0 + _rh2 * 6.0));
+          float _ceilLamp = _isCeil * smoothstep(0.30, 0.40, _hitUv.x) * smoothstep(0.70, 0.60, _hitUv.x);
+          vec3 _backCol = mix(vec3(0.052, 0.060, 0.072), vec3(0.068, 0.056, 0.044), _rh2) * (0.74 + 0.26 * _hitUv.y) * (1.0 - _shelf * 0.28);
+          vec3 _ceilCol = vec3(0.078, 0.085, 0.092) + mix(vec3(0.10, 0.09, 0.075), vec3(0.085, 0.095, 0.11), _rh1) * _ceilLamp;
+          vec3 _floorCol = vec3(0.038, 0.034, 0.030) * (0.75 + 0.25 * fract(_hitUv.x * 4.0));
+          vec3 _roomCol3D = _backCol * _isBack + _ceilCol * _isCeil + _floorCol * _isFloor + vec3(0.040, 0.046, 0.055) * (1.0 - clamp(_isBack + _isCeil + _isFloor, 0.0, 1.0));
+          // Subtle venetian blinds & window curtains near upper half of selected classrooms
+          float _blind = step(0.56 + _rh1 * 0.36, _fy) * (0.70 + 0.30 * sin(_fy * 58.0));
+          vec3 _intFinal = mix(_roomCol3D, vec3(0.098, 0.102, 0.098), _blind * (1.0 - uKuWinNight * 0.85) * 0.55);
+          // Physically calibrated Fresnel sky + cloud + tree-canopy reflection (deep realistic glass, NEVER milky baby-blue!)
+          float _fres = 0.075 + 0.84 * pow(1.0 - _ndv, 3.2);
+          vec3 _refl = reflect(-_wview, _wn);
+          float _cloud = 0.5 + 0.5 * sin(_refl.x * 4.8 + _refl.z * 4.1 + vKuWinPos.x * 0.05) * cos(_refl.y * 6.0 - _refl.z * 2.9);
+          float _skyH = clamp(_refl.y * 0.85 + 0.35, 0.0, 1.0);
+          float _glint = smoothstep(0.74, 0.97, sin((_fx * 1.45 - _fy * 1.15 + _rh2 * 0.65) * 3.14159)) * (1.0 - uKuWinNight) * 0.17;
+          float _horizonBounce = smoothstep(0.28, -0.18, _refl.y) * (1.0 - uKuWinNight);
+          vec3 _dayRefl = mix(vec3(0.10, 0.19, 0.28), vec3(0.04, 0.12, 0.25), _skyH)
+            + vec3(0.03, 0.055, 0.03) * _horizonBounce
+            + vec3(0.095, 0.105, 0.115) * smoothstep(0.50, 0.88, _cloud) + vec3(_glint);
+          vec3 _sunRefl = mix(vec3(0.62, 0.30, 0.13), vec3(0.12, 0.14, 0.26), _skyH) + vec3(0.18, 0.10, 0.04) * _glint;
+          vec3 _ngtRefl = vec3(0.014, 0.026, 0.052);
+          vec3 _envCol = mix(mix(_dayRefl, _ngtRefl, uKuWinNight), _sunRefl, uKuWinSunset * 0.84);
+          // Overhanging concrete chajja sunshade shadow right along top of window bay
+          float _eaveAO = mix(1.0, 0.46, smoothstep(0.72, 0.98, _fy));
+          vec3 _tintBase = ${isCurtain ? 'vec3(0.016, 0.048, 0.092)' : 'vec3(0.014, 0.029, 0.046)'};
+          vec3 _glassCol = mix(_tintBase + _intFinal * 0.88, _envCol, _fres * ${isCurtain ? '0.84' : '0.70'}) * _eaveAO * mix(0.72, 1.0, _innerAO);
+          diffuseColor.rgb = mix(_glassCol, _frameCol, _mull);
+        }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        vec3 _rwn = normalize(vKuWinNrm);
-        float _rwu = abs(_rwn.x) > abs(_rwn.z) ? vKuWinPos.z : vKuWinPos.x;
-        float _rfx = fract(_rwu / ${mullX.toFixed(2)});
-        float _rfy = fract(vKuWinPos.y / ${mullY.toFixed(2)});
-        float _rmull = clamp(step(_rfx, 0.046) + step(0.954, _rfx) + step(_rfy, 0.050) + step(0.950, _rfy), 0.0, 1.0);
-        roughnessFactor = mix(${isCurtain ? '0.055' : '0.075'}, 0.58, _rmull);`,
+        if (uKuLow < 0.5) {
+          vec3 _rwn = normalize(vKuWinNrm);
+          float _rwu = abs(_rwn.x) > abs(_rwn.z) ? vKuWinPos.z : vKuWinPos.x;
+          float _rfx = fract(_rwu / ${mullX.toFixed(2)});
+          float _rfy = fract(vKuWinPos.y / ${mullY.toFixed(2)});
+          float _rmull = clamp(step(_rfx, 0.046) + step(0.954, _rfx) + step(_rfy, 0.050) + step(0.950, _rfy), 0.0, 1.0);
+          roughnessFactor = mix(${isCurtain ? '0.055' : '0.075'}, 0.58, _rmull);
+        } else {
+          roughnessFactor = 0.22;
+        }`,
       )
       .replace(
         '#include <metalnessmap_fragment>',
         `#include <metalnessmap_fragment>
-        vec3 _mwn = normalize(vKuWinNrm);
-        float _mwu = abs(_mwn.x) > abs(_mwn.z) ? vKuWinPos.z : vKuWinPos.x;
-        float _mfx = fract(_mwu / ${mullX.toFixed(2)});
-        float _mfy = fract(vKuWinPos.y / ${mullY.toFixed(2)});
-        float _mmull = clamp(step(_mfx, 0.046) + step(0.954, _mfx) + step(_mfy, 0.050) + step(0.950, _mfy), 0.0, 1.0);
-        metalnessFactor = mix(${isCurtain ? '0.28' : '0.20'}, 0.65, _mmull);`,
+        if (uKuLow < 0.5) {
+          vec3 _mwn = normalize(vKuWinNrm);
+          float _mwu = abs(_mwn.x) > abs(_mwn.z) ? vKuWinPos.z : vKuWinPos.x;
+          float _mfx = fract(_mwu / ${mullX.toFixed(2)});
+          float _mfy = fract(vKuWinPos.y / ${mullY.toFixed(2)});
+          float _mmull = clamp(step(_mfx, 0.046) + step(0.954, _mfx) + step(_mfy, 0.050) + step(0.950, _mfy), 0.0, 1.0);
+          metalnessFactor = mix(${isCurtain ? '0.28' : '0.20'}, 0.65, _mmull);
+        } else {
+          metalnessFactor = 0.15;
+        }`,
       )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        vec3 _ewn = normalize(vKuWinNrm);
-        float _ewu = abs(_ewn.x) > abs(_ewn.z) ? vKuWinPos.z : vKuWinPos.x;
-        float _ewv = vKuWinPos.y;
-        float _efx = fract(_ewu / ${mullX.toFixed(2)});
-        float _efy = fract(_ewv / ${mullY.toFixed(2)});
-        float _emull = clamp(step(_efx, 0.046) + step(0.954, _efx) + step(_efy, 0.050) + step(0.950, _efy), 0.0, 1.0);
-        vec2 _ecell = vec2(floor(_ewu / ${(mullX * 2.0).toFixed(2)}), floor(_ewv / 3.10));
-        float _erh1 = fract(sin(dot(_ecell, vec2(127.1, 311.7))) * 43758.5453);
-        float _erh2 = fract(sin(dot(_ecell + vec2(19.0, 7.0), vec2(269.5, 183.3))) * 43758.5453);
-        float _lit = smoothstep(0.40, 0.45, _erh1);
-        float _ceilGrad = 0.56 + 0.44 * _efy;
-        float _blindMask = 1.0 - 0.38 * step(0.56 + _erh2 * 0.34, _efy) * (0.5 + 0.5 * sin(_efy * 54.0));
-        vec3 _roomCol = mix(vec3(1.0, 0.78, 0.46), vec3(0.92, 0.95, 0.88), step(0.56, _erh2));
-        float _glowAmt = max(uKuWinNight, uKuWinSunset * 0.40) * (1.0 - _emull) * _lit * (0.48 + 0.52 * _erh2) * _ceilGrad * _blindMask;
-        totalEmissiveRadiance += _roomCol * _glowAmt * ${isCurtain ? '0.72' : '0.96'};`,
+        float _eActive = max(uKuWinNight, uKuWinSunset * 0.40);
+        if (_eActive > 0.02) {
+          vec3 _ewn = normalize(vKuWinNrm);
+          float _ewu = abs(_ewn.x) > abs(_ewn.z) ? vKuWinPos.z : vKuWinPos.x;
+          float _ewv = vKuWinPos.y;
+          float _efx = fract(_ewu / ${mullX.toFixed(2)});
+          float _efy = fract(_ewv / ${mullY.toFixed(2)});
+          float _emull = clamp(step(_efx, 0.046) + step(0.954, _efx) + step(_efy, 0.050) + step(0.950, _efy), 0.0, 1.0);
+          vec2 _ecell = vec2(floor(_ewu / ${(mullX * 2.0).toFixed(2)}), floor(_ewv / 3.10));
+          float _erh1 = fract(sin(dot(_ecell, vec2(127.1, 311.7))) * 43758.5453);
+          float _erh2 = fract(sin(dot(_ecell + vec2(19.0, 7.0), vec2(269.5, 183.3))) * 43758.5453);
+          float _lit = smoothstep(0.40, 0.45, _erh1);
+          float _ceilGrad = 0.56 + 0.44 * _efy;
+          float _blindMask = uKuLow > 0.5 ? 1.0 : (1.0 - 0.38 * step(0.56 + _erh2 * 0.34, _efy) * (0.5 + 0.5 * sin(_efy * 54.0)));
+          vec3 _roomCol = mix(vec3(1.0, 0.78, 0.46), vec3(0.92, 0.95, 0.88), step(0.56, _erh2));
+          float _glowAmt = _eActive * (1.0 - _emull) * _lit * (0.48 + 0.52 * _erh2) * _ceilGrad * _blindMask;
+          totalEmissiveRadiance += _roomCol * _glowAmt * ${isCurtain ? '0.72' : '0.96'};
+        }`,
       );
   };
   material.needsUpdate = true;
@@ -1621,9 +1690,10 @@ function applyKuTreeBarkShader(material) {
   material.userData._kuBarkPatched = true;
   const prevCompile = material.onBeforeCompile;
   const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
-  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-photoreal-bark-v1`;
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}ku-photoreal-bark-v2`;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
+    shader.uniforms.uKuLow = KU_LOW_MODE_U;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vKuBarkPos;')
       .replace(
@@ -1636,16 +1706,20 @@ function applyKuTreeBarkShader(material) {
         vKuBarkPos = _kbw.xyz;`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vKuBarkPos;')
+      .replace('#include <common>', '#include <common>\nuniform float uKuLow;\nvarying vec3 vKuBarkPos;')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        float _furrow = sin(vKuBarkPos.x * 26.0 + vKuBarkPos.z * 24.0 + sin(vKuBarkPos.y * 4.5) * 1.4) * 0.5 + 0.5;
-        float _micro = sin(vKuBarkPos.y * 18.0 + vKuBarkPos.x * 38.0) * 0.06;
-        float _barkShade = mix(0.78, 1.14, _furrow) + _micro;
         float _rootAO = mix(0.68, 1.0, smoothstep(0.0, 1.25, vKuBarkPos.y));
-        float _moss = (1.0 - smoothstep(0.15, 2.2, vKuBarkPos.y)) * smoothstep(0.35, 0.85, sin(vKuBarkPos.x * 4.2 - vKuBarkPos.z * 3.8) * 0.5 + 0.5);
-        diffuseColor.rgb = mix(diffuseColor.rgb * _barkShade * _rootAO, vec3(0.16, 0.24, 0.11), _moss * 0.28);`,
+        if (uKuLow > 0.5) {
+          diffuseColor.rgb *= _rootAO;
+        } else {
+          float _furrow = sin(vKuBarkPos.x * 26.0 + vKuBarkPos.z * 24.0 + sin(vKuBarkPos.y * 4.5) * 1.4) * 0.5 + 0.5;
+          float _micro = sin(vKuBarkPos.y * 18.0 + vKuBarkPos.x * 38.0) * 0.06;
+          float _barkShade = mix(0.78, 1.14, _furrow) + _micro;
+          float _moss = (1.0 - smoothstep(0.15, 2.2, vKuBarkPos.y)) * smoothstep(0.35, 0.85, sin(vKuBarkPos.x * 4.2 - vKuBarkPos.z * 3.8) * 0.5 + 0.5);
+          diffuseColor.rgb = mix(diffuseColor.rgb * _barkShade * _rootAO, vec3(0.16, 0.24, 0.11), _moss * 0.28);
+        }`,
       );
   };
   material.needsUpdate = true;
@@ -1660,12 +1734,13 @@ function applyKuTreeBarkShader(material) {
 function applyKuGentleLeafBreeze(material, uTime, uAmp, uNight = null, uSunset = null) {
   if (!material || material.userData?._kuLeafBreeze) return material;
   material.userData._kuLeafBreeze = true;
-  material.customProgramCacheKey = () => 'ku-gentle-leaf-breeze-sss-v2';
+  material.customProgramCacheKey = () => 'ku-gentle-leaf-breeze-sss-v3';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uKuWindTime = uTime;
     shader.uniforms.uKuWindAmp = uAmp;
     shader.uniforms.uKuLeafNight = uNight || { value: 0.0 };
     shader.uniforms.uKuLeafSunset = uSunset || { value: 0.0 };
+    shader.uniforms.uKuLow = KU_LOW_MODE_U;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uKuWindTime;\nuniform float uKuWindAmp;\nvarying vec3 vKuLeafWPos;')
       .replace(
@@ -1684,13 +1759,13 @@ function applyKuGentleLeafBreeze(material, uTime, uAmp, uNight = null, uSunset =
         }`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uKuLeafNight;\nuniform float uKuLeafSunset;\nvarying vec3 vKuLeafWPos;')
+      .replace('#include <common>', '#include <common>\nuniform float uKuLeafNight;\nuniform float uKuLeafSunset;\nuniform float uKuLow;\nvarying vec3 vKuLeafWPos;')
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-        // Physically-inspired sunlit leaf subsurface translucency (illuminates backlit tropical foliage crowns!)
+        // Physically-inspired sunlit leaf subsurface translucency on Medium/High/4K; skipped on Low Smooth for maximum FPS!
         float _dayK = clamp(1.0 - uKuLeafNight * 1.05, 0.0, 1.0);
-        if (_dayK > 0.01) {
+        if (uKuLow < 0.5 && _dayK > 0.01) {
           vec3 _lv = normalize(cameraPosition - vKuLeafWPos);
           vec3 _lSun = normalize(mix(vec3(0.46, 0.62, -0.64), vec3(-0.78, 0.18, -0.58), uKuLeafSunset));
           float _backLit = pow(clamp(dot(-_lSun, _lv) * 0.55 + 0.45, 0.0, 1.0), 2.0);
@@ -1917,6 +1992,14 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
   const zoneBoxes = [];
   const emissiveList = [];
   const interiorGroups = [];
+  const lowLodInstanced = [];
+  const kuArchGlbs = [];
+  const lowSignCulls = [];
+  let isLowModeActive = false;
+  let lastVisX = 1e9;
+  let lastVisZ = 1e9;
+  let lastVisLow = null;
+  let kuFrameTick = 0;
   // AAA Shared Scene-Root Arch PointLight Pool (0 private PointLights -> ZERO mid-drive shader recompiles & 60 FPS EXTREME GPU!)
   const ULTRA_LIGHT_POOL_SIZE = 4;
   const ultraLightSpecs = [];
@@ -2015,6 +2098,9 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
   const registerPbr = (mat) => {
     mat.userData._origNormalMap = mat.normalMap || null;
     mat.userData._origRoughnessMap = mat.roughnessMap || null;
+    mat.userData._origBumpMap = mat.bumpMap || null;
+    mat.userData._origAoMap = mat.aoMap || null;
+    if (mat.map) trackKuAnisoTex(mat.map, mat.map.anisotropy || 8);
     pbrMats.push(mat);
     return mat;
   };
@@ -2309,14 +2395,14 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
   const kuFieldLineMat = new THREE.MeshBasicMaterial({ color: 0xf4f5f0 });
 
   // Deep Botanical Khulna Emerald Mirror Lake Water (Day canopy reflections / Golden Sunset / Night lamp shimmer!)
-  const kuLakeWaterMat = registerEnv(applyKuPhotorealWaterShader(new THREE.MeshStandardMaterial({
+  const kuLakeWaterMat = registerPbr(registerEnv(applyKuPhotorealWaterShader(new THREE.MeshStandardMaterial({
     color: 0x2a5748,
     map: waterSurfDiff,
     normalMap: waterRippleNorm,
     normalScale: new THREE.Vector2(0.55, 0.55),
     roughness: 0.18, metalness: 0.06,
     transparent: true, opacity: 0.97, envMapIntensity: 0.34,
-  }), kuWindTimeU, kuWaterNightU, kuSunsetU, kuWaterFresU));
+  }), kuWindTimeU, kuWaterNightU, kuSunsetU, kuWaterFresU)));
   const kuLakeBedMat = new THREE.MeshStandardMaterial({ color: 0x162924, roughness: 0.96 });
   const kuBankSoilMat = registerPbr(new THREE.MeshStandardMaterial({
     color: 0xd0debe, map: grassDiff, roughness: 0.92, metalness: 0.0,
@@ -2459,6 +2545,7 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     mesh.position.set(pos[0], pos[1], pos[2]);
     mesh.rotation.y = rotY;
     parent.add(mesh);
+    if (parent === dynamicG) lowSignCulls.push({ mesh, x: pos[0], z: pos[2], dist: w > 5 ? 125 : 75 });
     return mesh;
   };
   const addSign = (parent, cfg, pos, rotY, w, h) => {
@@ -2468,6 +2555,7 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     mesh.position.set(pos[0], pos[1], pos[2]);
     mesh.rotation.y = rotY;
     parent.add(mesh);
+    if (parent === dynamicG) lowSignCulls.push({ mesh, x: pos[0], z: pos[2], dist: w > 5 ? 125 : 75 });
     return mesh;
   };
   const nightHaloGroup = new THREE.Group();
@@ -2890,6 +2978,10 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
           }
         });
         loadedGLBGroup.add(model);
+        tmpBox.setFromObject(model);
+        tmpBox.getSize(tmpSize);
+        kuArchGlbs.push({ model, cx: pos[0], cz: pos[2], rad: Math.max(22, Math.hypot(tmpSize.x, tmpSize.z) * 0.5) });
+        lastVisLow = null;
         root.userData.loadedGlbCount += 1;
 
         if (renderer && typeof renderer.initTexture === 'function') {
@@ -3069,14 +3161,72 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
           }
         }
         instCenterMat.makeTranslation(-baseCx, 0, -baseCz);
-        // Split large species into 3 spatial chunks (East/Gate, Central/Lake, West/Halls) for frustum culling; keep small lists single-bucket to save draw calls!
-        const buckets = list.length <= 14
-          ? [list]
-          : [
-              list.filter((p) => p[0] > -1265),
-              list.filter((p) => p[0] <= -1265 && p[0] >= -1385),
-              list.filter((p) => p[0] < -1385),
-            ].filter((b) => b.length > 0);
+        // Smart 2D spatial bucketing (3x2 grid for heavy foliage/props, 3x1 for medium, 1x1 for tiny lists) so BOTH High frustum culling & Low distance culling stay razor-efficient!
+        let buckets;
+        if (list.length <= 14) {
+          buckets = [list];
+        } else if (list.length > 26) {
+          const xB = [
+            (p) => p[0] > -1265,
+            (p) => p[0] <= -1265 && p[0] >= -1385,
+            (p) => p[0] < -1385,
+          ];
+          const zB = [(p) => p[1] < 525, (p) => p[1] >= 525];
+          buckets = [];
+          for (let xi = 0; xi < xB.length; xi++) {
+            for (let zi = 0; zi < zB.length; zi++) {
+              const cell = list.filter((p) => xB[xi](p) && zB[zi](p));
+              if (cell.length > 0) buckets.push(cell);
+            }
+          }
+        } else {
+          buckets = [
+            list.filter((p) => p[0] > -1265),
+            list.filter((p) => p[0] <= -1265 && p[0] >= -1385),
+            list.filter((p) => p[0] < -1385),
+          ].filter((b) => b.length > 0);
+        }
+        // Deterministically interleave every bucket so reducing `im.count` on Low Smooth keeps instances 100% evenly spread (ZERO bald spots!)
+        const interleaveBucket = (arr) => {
+          const n = arr.length;
+          if (n <= 2) return arr;
+          const out = [];
+          const used = new Uint8Array(n);
+          for (let step = 4; step >= 1; step >>= 1) {
+            for (let idx = 0; idx < n; idx += step) {
+              if (!used[idx]) { used[idx] = 1; out.push(arr[idx]); }
+            }
+          }
+          return out;
+        };
+        const orderedBuckets = buckets.map(interleaveBucket);
+        const bucketBounds = orderedBuckets.map((sub) => {
+          let sx = 0, sz = 0;
+          for (let i = 0; i < sub.length; i++) { sx += sub[i][0]; sz += sub[i][1]; }
+          const cx = sx / sub.length, cz = sz / sub.length;
+          let maxR = 8;
+          for (let i = 0; i < sub.length; i++) {
+            const d = Math.hypot(sub[i][0] - cx, sub[i][1] - cz);
+            if (d > maxR) maxR = d;
+          }
+          return { cx, cz, rad: maxR };
+        });
+        // Species-specific Low Smooth density & LOD horizon (High/Ultra/Extreme 4K ALWAYS use 100% fullCount & full visibility!)
+        let lowRatio = 0.55;
+        let lowDist = 88;
+        if (url.includes('ixora') || url.includes('hedge')) {
+          lowRatio = 0.16; lowDist = 52;
+        } else if (url.includes('lotus') || url.includes('urn') || url.includes('kcc_dustbin') || url.includes('campus_bench') || url.includes('heritage_lamp')) {
+          lowRatio = 0.45; lowDist = 68;
+        } else if (url.includes('swing') || url.includes('pergola') || url.includes('bicycle')) {
+          lowRatio = 1.0; lowDist = 95;
+        } else if (url.includes('student') || url.includes('guard')) {
+          lowRatio = 0.40; lowDist = 68;
+        } else if (/palm|coconut|supari|foxtail|ashok/.test(url)) {
+          lowRatio = 0.50; lowDist = 145;
+        } else if (allowWind || /raintree|bakul|mango|krish|neem|kamranga/.test(url)) {
+          lowRatio = 0.42; lowDist = 135;
+        }
 
         proto.traverse((ch) => {
           if (!ch.isMesh || !ch.geometry) return;
@@ -3124,8 +3274,9 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
           const isTreeSpecies = allowWind || /ashok|jarul|radhachura|supari|foxtail|neem|kamranga|raintree|bakul|mango|krish|coconut/.test(url);
           const isShadowHero = !url.includes('hedge') && !url.includes('ixora') && !url.includes('lotus');
           const tintCol = new THREE.Color();
-          for (let bi = 0; bi < buckets.length; bi++) {
-            const sub = buckets[bi];
+          for (let bi = 0; bi < orderedBuckets.length; bi++) {
+            const sub = orderedBuckets[bi];
+            const bnd = bucketBounds[bi];
             const im = new THREE.InstancedMesh(ch.geometry, mat, sub.length);
             im.castShadow = isShadowHero && (currentQuality === 'high' || currentQuality === 'ultra' || currentQuality === 'extreme');
             im.receiveShadow = true;
@@ -3166,8 +3317,13 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
             if (im.instanceColor) im.instanceColor.needsUpdate = true;
             im.computeBoundingSphere();
             im.frustumCulled = true;
+            const fullCount = sub.length;
+            const lowCount = Math.max(1, Math.min(fullCount, Math.round(fullCount * lowRatio)));
+            im.count = isLowModeActive ? lowCount : fullCount;
+            lowLodInstanced.push({ im, fullCount, lowCount, cx: bnd.cx, cz: bnd.cz, rad: bnd.rad, lowDist });
             dynamicG.add(im);
           }
+          lastVisLow = null;
         });
         // Spawn Living Strolling & Talking KU Students + Animated Campus Cyclist (reusing loaded GLB geometry — ZERO extra downloads!)
         for (let si = 0; si < kuStrollerSpecs.length; si++) {
@@ -7991,7 +8147,9 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     currentQuality = (q || 'medium').toLowerCase();
     const isLow = currentQuality === 'low' || Boolean(softwareFast);
     const isHighPlus = !isLow && (currentQuality === 'high' || currentQuality === 'ultra' || currentQuality === 'extreme');
-    const visDist = isLow ? 720 : (currentQuality === 'medium' ? 820 : 920);
+    isLowModeActive = isLow;
+    KU_LOW_MODE_U.value = isLow ? 1.0 : 0.0;
+    const visDist = isLow ? 460 : (currentQuality === 'medium' ? 820 : 920);
     maxVisDistSq = visDist * visDist;
     highDetailG.visible = isHighPlus;
     kuUltraLightsOn = isHighPlus;
@@ -7999,6 +8157,19 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     for (let i = 0; i < highShadowCasters.length; i++) {
       highShadowCasters[i].castShadow = isHighPlus;
     }
+    // Instant strided instance density switching: 100% fullCount on Medium/High/Ultra/4K, crisp balanced Low Smooth density on Low!
+    for (let i = 0; i < lowLodInstanced.length; i++) {
+      const e = lowLodInstanced[i];
+      e.im.count = isLow ? e.lowCount : e.fullCount;
+      if (!isLow) e.im.visible = true;
+    }
+    if (!isLow) {
+      for (let i = 0; i < kuArchGlbs.length; i++) kuArchGlbs[i].model.visible = true;
+      for (let i = 0; i < lowSignCulls.length; i++) lowSignCulls[i].mesh.visible = true;
+      for (let i = 0; i < bobbingBoats.length; i++) bobbingBoats[i].mesh.visible = true;
+      for (let i = 0; i < campusDucks.length; i++) campusDucks[i].grp.visible = true;
+    }
+    lastVisLow = null;
     // Calm natural leaf breeze on Medium/High/Ultra (2.4 cm leaves ONLY), disabled on Low for maximum FPS!
     kuWindAmpU.value = isLow ? 0.0 : 0.024;
     // Ground every tree with rich dappled canopy shade on Low (0.46) and subtle AO blend alongside real sun shadows on High (0.22)!
@@ -8009,10 +8180,21 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       const mat = pbrMats[i];
       const nextN = !isLow ? (mat.userData._origNormalMap || null) : null;
       const nextR = !isLow ? (mat.userData._origRoughnessMap || null) : null;
-      if (mat.normalMap !== nextN || mat.roughnessMap !== nextR) {
+      const nextB = !isLow ? (mat.userData._origBumpMap || null) : null;
+      const nextA = !isLow ? (mat.userData._origAoMap || null) : null;
+      if (mat.normalMap !== nextN || mat.roughnessMap !== nextR || mat.bumpMap !== nextB || mat.aoMap !== nextA) {
         mat.normalMap = nextN;
         mat.roughnessMap = nextR;
+        mat.bumpMap = nextB;
+        mat.aoMap = nextA;
         mat.needsUpdate = true;
+      }
+    }
+    for (const tex of KU_ANISO_TEXTURES) {
+      const nextAniso = isLow ? 1 : (tex.userData?._kuHighAniso || 8);
+      if (tex.anisotropy !== nextAniso) {
+        tex.anisotropy = nextAniso;
+        tex.needsUpdate = true;
       }
     }
   }
@@ -8078,27 +8260,64 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
     setEnvironmentMap,
     syncVisibility(playerPos) {
       if (!playerPos) return;
-      const dx = playerPos.x - KU_CAMPUS_CENTER.x;
-      const dz = playerPos.z - KU_CAMPUS_CENTER.z;
+      const px = playerPos.x, pz = playerPos.z;
+      const dx = px - KU_CAMPUS_CENTER.x;
+      const dz = pz - KU_CAMPUS_CENTER.z;
       const vis = dx * dx + dz * dz <= maxVisDistSq;
       if (vis) ensureGLBsLoaded();
       if (root.visible !== vis) root.visible = vis;
-      for (let i = 0; i < interiorGroups.length; i++) {
-        const ig = interiorGroups[i];
-        const idx = playerPos.x - ig.cx;
-        const idz = playerPos.z - ig.cz;
-        const iVis = vis && (idx * idx + idz * idz <= ig.maxDistSq);
-        if (ig.group.visible !== iVis) ig.group.visible = iVis;
+      const needSweep = (lastVisLow !== isLowModeActive) || ((px - lastVisX) ** 2 + (pz - lastVisZ) ** 2 >= 2.25);
+      if (needSweep) {
+        lastVisX = px; lastVisZ = pz; lastVisLow = isLowModeActive;
+        const intCapSq = isLowModeActive ? 36 * 36 : 0;
+        for (let i = 0; i < interiorGroups.length; i++) {
+          const ig = interiorGroups[i];
+          const idx = px - ig.cx;
+          const idz = pz - ig.cz;
+          const maxSq = isLowModeActive ? Math.min(ig.maxDistSq, intCapSq) : ig.maxDistSq;
+          const iVis = vis && (idx * idx + idz * idz <= maxSq);
+          if (ig.group.visible !== iVis) ig.group.visible = iVis;
+        }
+        const doorMaxSq = isLowModeActive ? 55 * 55 : 135 * 135;
+        for (let i = 0; i < interactiveDoors.length; i++) {
+          const d = interactiveDoors[i];
+          if (!d.grp) continue;
+          const ddx = px - d.x;
+          const ddz = pz - d.z;
+          const dVis = vis && (ddx * ddx + ddz * ddz <= doorMaxSq);
+          if (d.grp.visible !== dVis) d.grp.visible = dVis;
+        }
+        if (isLowModeActive) {
+          for (let i = 0; i < lowLodInstanced.length; i++) {
+            const e = lowLodInstanced[i];
+            const lim = e.lowDist + e.rad;
+            const eVis = vis && ((px - e.cx) ** 2 + (pz - e.cz) ** 2 <= lim * lim);
+            if (e.im.visible !== eVis) e.im.visible = eVis;
+          }
+          for (let i = 0; i < kuArchGlbs.length; i++) {
+            const b = kuArchGlbs[i];
+            const lim = 185 + b.rad;
+            const bVis = vis && ((px - b.cx) ** 2 + (pz - b.cz) ** 2 <= lim * lim);
+            if (b.model.visible !== bVis) b.model.visible = bVis;
+          }
+          for (let i = 0; i < lowSignCulls.length; i++) {
+            const s = lowSignCulls[i];
+            const sVis = vis && ((px - s.x) ** 2 + (pz - s.z) ** 2 <= s.dist * s.dist);
+            if (s.mesh.visible !== sVis) s.mesh.visible = sVis;
+          }
+          for (let i = 0; i < bobbingBoats.length; i++) {
+            const bm = bobbingBoats[i].mesh;
+            const bVis = vis && ((px - bm.position.x) ** 2 + (pz - bm.position.z) ** 2 <= 75 * 75);
+            if (bm.visible !== bVis) bm.visible = bVis;
+          }
+          for (let i = 0; i < campusDucks.length; i++) {
+            const dk = campusDucks[i];
+            const dVis = vis && ((px - dk.cx) ** 2 + (pz - dk.cz) ** 2 <= 75 * 75);
+            if (dk.grp.visible !== dVis) dk.grp.visible = dVis;
+          }
+        }
       }
-      for (let i = 0; i < interactiveDoors.length; i++) {
-        const d = interactiveDoors[i];
-        if (!d.grp) continue;
-        const ddx = playerPos.x - d.x;
-        const ddz = playerPos.z - d.z;
-        const dVis = vis && (ddx * ddx + ddz * ddz <= 135 * 135);
-        if (d.grp.visible !== dVis) d.grp.visible = dVis;
-      }
-      if (vis || kuLightsClaimed) syncUltraLightPool(playerPos.x, playerPos.z, !vis);
+      if (vis || kuLightsClaimed) syncUltraLightPool(px, pz, !vis);
     },
     getGroundHeight(pos) {
       if (!pos || pos.x > -1096 || pos.x < -1570 || pos.z < 345 || pos.z > 712) return 0;
@@ -8299,12 +8518,14 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       if (playerPos) this.syncVisibility(playerPos);
       if (!root.visible) return;
       const t = typeof time === 'number' ? time : 0;
+      kuFrameTick++;
       // Gentle natural scrolling water ripples on all KU lakes & ponds (visible on BOTH Low & High!)
       waterSurfDiff.offset.set((t * 0.018) % 1, (t * 0.012) % 1);
-      waterRippleNorm.offset.set((t * 0.035) % 1, (t * 0.022) % 1);
+      if (!isLowModeActive) waterRippleNorm.offset.set((t * 0.035) % 1, (t * 0.022) % 1);
       // Gentle water bobbing on moored wooden dinghy boats (+ syncs live interactive KU Lake boat seat!)
       for (let bi = 0; bi < bobbingBoats.length; bi++) {
         const b = bobbingBoats[bi];
+        if (!b.mesh.visible) continue;
         const bobY = b.baseY + Math.sin(t * 1.45 + b.phase) * 0.032;
         b.mesh.position.y = bobY;
         b.mesh.rotation.z = Math.sin(t * 1.15 + b.phase) * 0.035;
@@ -8314,6 +8535,7 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
       // Graceful swimming white ducks on Research Pond & KU Lake!
       for (let di = 0; di < campusDucks.length; di++) {
         const d = campusDucks[di];
+        if (!d.grp.visible) continue;
         const a = t * d.sp + d.ph;
         const nx = d.cx + Math.cos(a) * d.rx;
         const nz = d.cz + Math.sin(a) * d.rz;
@@ -8324,9 +8546,11 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         const wSc = 1.0 + ((t * 0.65 + d.ph) % 1.0) * 0.65;
         d.wake.scale.set(wSc, wSc, 1);
       }
-      // Realistic live waving cloth animation on Bangladesh, KU Main Gate & Central Field corner flags!
-      for (let fi = 0; fi < wavingFlags.length; fi++) {
-        updateClothFlag(wavingFlags[fi], t);
+      // Realistic live waving cloth animation (every frame on Medium/High/4K, every 3rd frame on Low Smooth to save CPU!)
+      if (!isLowModeActive || (kuFrameTick % 3 === 0)) {
+        for (let fi = 0; fi < wavingFlags.length; fi++) {
+          updateClothFlag(wavingFlags[fi], t);
+        }
       }
       for (let i = 0; i < animatedFans.length; i++) animatedFans[i].rotation.y += dt * 7.5;
       if (ab3SculptureMesh && ab3IntGroupRef?.visible) {
@@ -8478,11 +8702,12 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         cb.mesh.position.set(cb.x, cb.y, cb.z);
       }
       // 6 Living Strolling & Talking KU Students (smooth patrol + stride bob + polite pause-and-face near player!)
+      const strollerCullSq = isLowModeActive ? 68 * 68 : 145 * 145;
       for (let si = 0; si < strollingStudents.length; si++) {
         const st = strollingStudents[si];
         if (playerPos) {
           const pdSq = (playerPos.x - st.x) ** 2 + (playerPos.z - st.z) ** 2;
-          const sVis = pdSq <= 145 * 145;
+          const sVis = pdSq <= strollerCullSq;
           if (st.grp.visible !== sVis) st.grp.visible = sVis;
           if (!sVis) continue;
         }
@@ -8531,7 +8756,8 @@ export function buildKhulnaUniversityDistrict(scene, m, _botanicalOrRenderer = n
         const cy = campusCyclist;
         if (cy.bellCooldown > 0) cy.bellCooldown = Math.max(0, cy.bellCooldown - dt);
         const pdSq = playerPos ? ((playerPos.x - cy.x) ** 2 + (playerPos.z - cy.z) ** 2) : 0;
-        const cVis = !playerPos || pdSq <= 155 * 155;
+        const cycCullSq = isLowModeActive ? 72 * 72 : 155 * 155;
+        const cVis = !playerPos || pdSq <= cycCullSq;
         if (cy.grp.visible !== cVis) cy.grp.visible = cVis;
         if (cVis) {
           const tooClose = playerPos && pdSq < 3.6 * 3.6;
