@@ -317,10 +317,15 @@ function makeShutterTexture(baseHex = '#566473') {
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.fillRect(0, y + 6.5, 256, 3.0);
   }
-  // Subtle monsoon base splash grime & vertical guide-rail wear
+  // Realistic recessed roller-drum top overhang drop shadow + monsoon base splash grime & vertical guide-rail wear
+  const topShad = ctx.createLinearGradient(0, 0, 0, 44);
+  topShad.addColorStop(0, 'rgba(8,10,14,0.52)');
+  topShad.addColorStop(1, 'rgba(8,10,14,0)');
+  ctx.fillStyle = topShad;
+  ctx.fillRect(0, 0, 256, 44);
   const bg = ctx.createLinearGradient(0, 175, 0, 256);
   bg.addColorStop(0, 'rgba(18,16,14,0)');
-  bg.addColorStop(1, 'rgba(18,16,14,0.34)');
+  bg.addColorStop(1, 'rgba(16,14,12,0.40)');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 175, 256, 81);
   ctx.fillStyle = 'rgba(12,14,18,0.24)';
@@ -1061,7 +1066,7 @@ function applyCorridorWallWeathering(material) {
   material.userData._corridorWeatherPatched = true;
   const prevCompile = material.onBeforeCompile;
   const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
-  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}khulna-corridor-weather-v2`;
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}khulna-corridor-weather-v3`;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
     shader.vertexShader = shader.vertexShader
@@ -1081,12 +1086,13 @@ function applyCorridorWallWeathering(material) {
         float _cMac = sin(vCorrWPos.x * 0.17 + vCorrWPos.z * 0.15) * cos(vCorrWPos.y * 0.22 - vCorrWPos.z * 0.08);
         float _cStr = sin(vCorrWPos.x * 2.2 + vCorrWPos.z * 1.9) * 0.5 + 0.5;
         float _cStreakFine = sin(vCorrWPos.x * 5.8 - vCorrWPos.z * 5.1) * 0.5 + 0.5;
-        // Ground-level rising dampness & roadside monsoon splash ambient occlusion (y = 0..1.35m)
-        float _cDamp = (1.0 - smoothstep(0.14, 1.30 + 0.26 * _cStr, vCorrWPos.y)) * _cVert;
+        // Tight sidewalk-contact plinth ambient occlusion (y = 0.16..0.58m) + rising dampness splash zone (y = 0..1.35m)
+        float _cContactAO = (1.0 - smoothstep(0.14, 0.58, vCorrWPos.y)) * _cVert;
+        float _cDamp = (1.0 - smoothstep(0.16, 1.32 + 0.26 * _cStr, vCorrWPos.y)) * _cVert;
         // Authentic per-storey tropical Khulna rainwater drip staining beneath every slab/cornice (~3.05m pitch!)
         float _cFloorFrac = fract(max(0.0, vCorrWPos.y - 0.80) / 3.05);
-        float _cDrip = smoothstep(0.76, 1.0, _cFloorFrac) * (0.45 + 0.55 * _cStreakFine) * _cVert * step(2.6, vCorrWPos.y);
-        diffuseColor.rgb *= clamp(1.0 + _cMac * 0.055 - _cDamp * 0.22 - _cDrip * 0.15, 0.68, 1.06);`,
+        float _cDrip = smoothstep(0.75, 1.0, _cFloorFrac) * (0.45 + 0.55 * _cStreakFine) * _cVert * step(2.6, vCorrWPos.y);
+        diffuseColor.rgb *= clamp(1.0 + _cMac * 0.055 - _cContactAO * 0.18 - _cDamp * 0.16 - _cDrip * 0.16, 0.62, 1.06);`,
       );
   };
   material.needsUpdate = true;
@@ -1094,15 +1100,16 @@ function applyCorridorWallWeathering(material) {
 }
 
 /**
- * World-space photoreal Khulna bitumen asphalt shader (v5): eliminates repeating tile seams across 300m,
- * adds organic sun-baked tonal variation, faint bitumen patch veins & dry crushed-stone tire-track micro-roughness (NO glossy plastic sheen!).
+ * World-space photoreal Khulna bitumen asphalt shader (v7): eliminates repeating tile seams across 300m,
+ * adds organic sun-baked resurfacing patches, subtle dark sealed-tar veins & warm alluvial roadside dust
+ * while staying strictly dry matte crushed-granite (`roughness 0.82..0.96`, ZERO wet-plastic glare stripes!).
  */
 function applyCorridorAsphaltShader(material, detailUniform) {
   if (!material || material.userData?._corridorAsphaltPatched) return material;
   material.userData._corridorAsphaltPatched = true;
   const prevCompile = material.onBeforeCompile;
   const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
-  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}khulna-corridor-asphalt-v5`;
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}khulna-corridor-asphalt-v7`;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
     shader.uniforms.uCorrDetail = detailUniform;
@@ -1119,22 +1126,24 @@ function applyCorridorAsphaltShader(material, detailUniform) {
         '#include <color_fragment>',
         `#include <color_fragment>
         if (uCorrDetail > 0.5) {
-          float _aMac1 = sin(vAsphWPos.x * 0.075 + vAsphWPos.z * 0.068) * cos(vAsphWPos.x * 0.044 - vAsphWPos.z * 0.095);
-          float _aMac2 = sin(vAsphWPos.x * 0.29 - vAsphWPos.z * 0.34) * 0.5 + 0.5;
+          float _aMac1 = sin(vAsphWPos.x * 0.055 + vAsphWPos.z * 0.048) * cos(vAsphWPos.x * 0.036 - vAsphWPos.z * 0.078);
+          float _aMac2 = sin(vAsphWPos.x * 0.21 - vAsphWPos.z * 0.25) * 0.5 + 0.5;
+          float _aPatch = smoothstep(0.35, 0.72, sin(vAsphWPos.x * 0.11 - vAsphWPos.z * 0.09) * cos(vAsphWPos.x * 0.07 + vAsphWPos.z * 0.13) * 0.5 + 0.5);
           float _aCoarse = fract(sin(dot(floor(vAsphWPos.xz * 7.5), vec2(12.9898, 78.233))) * 43758.5453);
           float _aGrit = fract(sin(dot(floor(vAsphWPos.xz * 26.0), vec2(39.346, 11.135))) * 43758.5453);
-          float _aWear = sin(vAsphWPos.x * 0.52 - vAsphWPos.z * 0.92) * 0.5 + 0.5;
-          float _aShade = 1.0 + _aMac1 * 0.095 + (_aMac2 - 0.5) * 0.06 + (_aCoarse - 0.5) * 0.055 + (_aGrit - 0.5) * 0.05 - _aWear * 0.04;
-          diffuseColor.rgb *= clamp(_aShade, 0.84, 1.16);
+          float _tarVein = smoothstep(0.978, 0.996, abs(sin(vAsphWPos.x * 0.38 + vAsphWPos.z * 0.31 + sin(vAsphWPos.z * 0.16) * 2.2)));
+          float _aShade = 1.0 + _aMac1 * 0.095 + (_aMac2 - 0.5) * 0.055 - _aPatch * 0.075 + (_aCoarse - 0.5) * 0.055 + (_aGrit - 0.5) * 0.045 - _tarVein * 0.12;
+          diffuseColor.rgb *= clamp(_aShade, 0.78, 1.14);
+          diffuseColor.rgb += vec3(0.014, 0.011, 0.008) * _aMac2;
         }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
         if (uCorrDetail > 0.5) {
-          float _rTrack = sin(vAsphWPos.x * 0.52 - vAsphWPos.z * 0.92) * 0.065;
-          float _rMac = sin(vAsphWPos.x * 0.16 + vAsphWPos.z * 0.14) * 0.04;
-          roughnessFactor = clamp(roughnessFactor + _rTrack + _rMac, 0.78, 0.97);
+          float _rMac = sin(vAsphWPos.x * 0.13 + vAsphWPos.z * 0.11) * 0.045;
+          float _rPatch = cos(vAsphWPos.x * 0.06 - vAsphWPos.z * 0.08) * 0.035;
+          roughnessFactor = clamp(roughnessFactor + _rMac + _rPatch, 0.82, 0.96);
         }`,
       );
   };
@@ -1206,6 +1215,58 @@ function applyRoadLineWearShader(material, detailUniform) {
           float _lGrit = fract(sin(dot(floor(vLineWPos.xz * 18.0), vec2(12.9898, 78.233))) * 43758.5453);
           float _lFade = clamp(0.92 + _lScuff * 0.14 - _lGrit * 0.14, 0.70, 1.02);
           diffuseColor.rgb *= _lFade;
+        }`,
+      );
+  };
+  material.needsUpdate = true;
+  return material;
+}
+
+/**
+ * Sunlit Tropical Bengal Foliage Subsurface Scattering (SSS) Shader:
+ * Infuses backlit solar transmission & warm sky-wrap translucency through fiery Krishnachura blossoms
+ * and emerald Raintree/Bakul leaves during Day & Sunset (automatically 0.0 at Night via uDayVis)!
+ */
+function applyTropicalFoliageSSS(material, isKrishnachura, detailUniform, dayVisUniform) {
+  if (!material || material.userData?._foliageSssPatched) return material;
+  material.userData._foliageSssPatched = true;
+  const prevCompile = material.onBeforeCompile;
+  const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}khulna-foliage-sss-${isKrishnachura ? 'krishna' : 'leaf'}-v2`;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prevCompile) prevCompile(shader, renderer);
+    shader.uniforms.uCorrDetail = detailUniform;
+    shader.uniforms.uDayVis = dayVisUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFolWPos;\nvarying vec3 vFolWNorm;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec4 _fLP = vec4( transformed, 1.0 );
+        vec3 _fLN = objectNormal;
+        #ifdef USE_INSTANCING
+          _fLP = instanceMatrix * _fLP;
+          _fLN = mat3( instanceMatrix ) * _fLN;
+        #endif
+        vFolWPos = ( modelMatrix * _fLP ).xyz;
+        vFolWNorm = normalize( mat3( modelMatrix ) * _fLN );`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uCorrDetail;\nuniform float uDayVis;\nvarying vec3 vFolWPos;\nvarying vec3 vFolWNorm;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        if (uCorrDetail > 0.5 && uDayVis > 0.01) {
+          vec3 _vDir = normalize(cameraPosition - vFolWPos);
+          vec3 _sDir = normalize(vec3(-0.68, 0.61, -0.45));
+          float _backlit = pow(clamp(dot(-_vDir, _sDir), 0.0, 1.0), 2.5);
+          float _sunWrap = smoothstep(-0.20, 0.85, dot(vFolWNorm, _sDir));
+          float _skyLift = smoothstep(0.05, 0.90, vFolWNorm.y);
+          // Per-pixel discrimination: fiery crimson petals get scarlet SSS, green leaves get warm olive-gold chlorophyll transmission (ZERO neon green!)
+          float _isBlossom = ${isKrishnachura ? 'smoothstep(0.06, 0.22, diffuseColor.r - diffuseColor.g)' : '0.0'};
+          vec3 _leafSss = vec3(0.76, 0.84, 0.34) * (0.045 + 0.14 * _sunWrap + 0.10 * _skyLift + 0.36 * _backlit);
+          vec3 _petalSss = vec3(1.00, 0.34, 0.08) * (0.16 + 0.22 * _skyLift + 0.44 * _backlit);
+          totalEmissiveRadiance += diffuseColor.rgb * mix(_leafSss, _petalSss, _isBlossom) * uDayVis;
         }`,
       );
   };
@@ -1603,15 +1664,16 @@ function createCorridorBank(m) {
 
   // REAL 3-Map DSLR Crushed-Granite Khulna Bitumen Asphalt (dry matte-satin stone aggregate — ZERO glossy plastic glare!)
   const detailUniform = { value: 1.0 };
+  const dayVisUniform = { value: 1.0 };
   const freshAsphaltMat = new THREE.MeshStandardMaterial({
     map: asphaltPhotoDiff,
     normalMap: asphaltPhotoNorm,
-    normalScale: new THREE.Vector2(1.18, 1.18),
+    normalScale: new THREE.Vector2(1.22, 1.22),
     roughnessMap: asphaltPhotoRough,
-    color: 0xb6bbc2,
-    roughness: 0.94,
+    color: 0xb4b9c0,
+    roughness: 0.92,
     metalness: 0.01,
-    envMapIntensity: 0.24,
+    envMapIntensity: 0.26,
     polygonOffset: true,
     polygonOffsetFactor: -3,
     polygonOffsetUnits: -3,
@@ -1741,6 +1803,18 @@ function createCorridorBank(m) {
   const solarPanelMat = new THREE.MeshStandardMaterial({
     color: 0x162b4d, roughness: 0.22, metalness: 0.45, envMapIntensity: 0.45,
   });
+  // Reflective tinted glass balcony balustrade & traffic signal LED lens materials
+  const balconyGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x3b6e8c, transparent: true, opacity: 0.56, roughness: 0.12, metalness: 0.12, clearcoat: 0.55, envMapIntensity: 0.48,
+  });
+  const signalGreenMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 1.65, roughness: 0.20 });
+  const signalAmberMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.35, roughness: 0.25 });
+  const signalRedMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.25, roughness: 0.25 });
+  const coconutGreenMat = new THREE.MeshStandardMaterial({ color: 0x316626, roughness: 0.56, metalness: 0.03 });
+  const rumbleYellowMat = applyRoadLineWearShader(
+    new THREE.MeshStandardMaterial({ color: 0xd9a826, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    detailUniform,
+  );
 
   // REAL DSLR Photographic Shopfront Showcase Materials (7 distinct real Khulna shops — crisp, rich, ZERO milky sky glare!)
   const mkPhotoShowcaseMat = (tex, dayEm = 0.08, nightEm = 1.38) => {
@@ -1874,6 +1948,13 @@ function createCorridorBank(m) {
     linenGold: linenGoldMat,
     beaconRed: beaconRedMat,
     solarPanel: solarPanelMat,
+    balconyGlass: balconyGlassMat,
+    signalGreen: signalGreenMat,
+    signalAmber: signalAmberMat,
+    signalRed: signalRedMat,
+    coconutGreen: coconutGreenMat,
+    rumbleYellow: rumbleYellowMat,
+    dayVisUniform,
     curbYellowBlack: curbYellowBlackMat,
     curbRedWhite: curbRedWhiteMat,
     roadLineWhite: applyRoadLineWearShader(
@@ -2003,6 +2084,7 @@ function createCorridorBank(m) {
     { mat: pharmacyCrossGlow, day: 0.42, night: 2.30 },
     { mat: bergerRainbowMat, day: 0.0, night: 1.35 },
     { mat: beaconRedMat, day: 0.35, night: 3.20 },
+    { mat: signalGreenMat, day: 1.40, night: 3.40 },
   );
 
   // Register all derived-PBR & clearcoat physical materials so Low Smooth stays silky-fast & crystal sharp!
@@ -2249,6 +2331,8 @@ function addShopBladeSign(staticG, dynamicG, bank, {
   g.position.set(x, y, z);
   g.rotation.y = rotY;
   staticG.add(g);
+  // Wall-bolted dark steel anchor plate + twin horizontal mounting arms so blade signs never look floating!
+  box(g, [0.10, 0.64, 0.06], [0, 0, 0.02], bank.steelDark, { castShadow: false });
   box(g, [0.055, 0.055, 0.98], [0, 0.24, 0.49], bank.steelDark, { castShadow: false });
   box(g, [0.055, 0.055, 0.98], [0, -0.24, 0.49], bank.steelDark, { castShadow: false });
 
@@ -2419,6 +2503,134 @@ function addKccStreetNamePost(staticG, dynamicG, bank, x, z, rotY, titleBn, subE
     dynamicG, bank,
     { title: titleBn, subtitle: subEn, bg: '#1e3a8a', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 512, height: 148 },
     [x, 2.95, z], rotY, 1.75, 0.48,
+  );
+}
+
+/**
+ * Authentic Khulna Metropolitan Police (KMP) Galvanized Cantilever Overhead Traffic Signal Mast
+ * with 3-lens hooded LED signal head (Red/Amber/Green), digital countdown box & night glow halo!
+ */
+function addKmpTrafficSignalMast(staticG, dynamicG, highDetailG, bank, phys, { x, z, rotY = 0, armLen = 4.6, armDir = 1 }) {
+  phys.addCircle(x, z, 0.24, 6.2);
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  staticG.add(g);
+  const dg = new THREE.Group();
+  dg.position.set(x, 0, z);
+  dg.rotation.y = rotY;
+  dynamicG.add(dg);
+  // Concrete plinth + galvanized octagonal mast + curved cantilever overhead arm
+  box(g, [0.58, 0.48, 0.58], [0, 0.24, 0], bank.curbYellowBlack, { castShadow: false });
+  cylinder(g, 0.10, 0.14, 6.1, [0, 3.05, 0], bank.aluminum, 8);
+  rodBetween(g, [0, 5.55, 0], [armDir * armLen * 0.55, 5.92, 0], 0.062, bank.aluminum, 6);
+  rodBetween(g, [armDir * armLen * 0.55, 5.92, 0], [armDir * armLen, 5.92, 0], 0.052, bank.aluminum, 6);
+  // Dark weatherproof double-sided signal housing + 3 sun-hooded LED lenses facing BOTH incoming directions (+Z & -Z)!
+  const hx = armDir * armLen * 0.78;
+  box(g, [0.46, 1.32, 0.38], [hx, 5.52, 0], bank.steelDark);
+  for (const dirZ of [1, -1]) {
+    for (const [ly, mat] of [[5.90, bank.signalRed], [5.52, bank.signalAmber], [5.14, bank.signalGreen]]) {
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.06, 12), mat);
+      lens.rotation.x = Math.PI * 0.5;
+      lens.position.set(hx, ly, dirZ * 0.20);
+      dg.add(lens);
+      box(g, [0.28, 0.04, 0.18], [hx, ly + 0.125, dirZ * 0.26], bank.steelDark, { castShadow: false });
+    }
+    if (bank.greenHalo) {
+      const gh = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55), bank.greenHalo);
+      gh.position.set(hx, 5.14, dirZ * 0.30);
+      dg.add(gh);
+    }
+  }
+  if (highDetailG) {
+    const hg = new THREE.Group();
+    hg.position.set(x, 0, z);
+    hg.rotation.y = rotY;
+    highDetailG.add(hg);
+    box(hg, [0.48, 0.92, 0.34], [-armDir * 0.36, 1.15, 0], bank.transformerSteel);
+    box(hg, [0.50, 0.10, 0.36], [-armDir * 0.36, 1.62, 0], bank.steelDark, { castShadow: false });
+  }
+}
+
+/**
+ * 5-bar Yellow Thermoplastic Highway Speed-Calming Rumble Strips before zebra crosswalks & junctions!
+ */
+function addYellowRumbleStrips(staticG, bank, cx, cz, yaw, roadWidth = 6.2) {
+  const g = new THREE.Group();
+  g.position.set(cx, 0.0125, cz);
+  g.rotation.y = yaw;
+  staticG.add(g);
+  for (let i = -2; i <= 2; i++) {
+    box(g, [roadWidth, 0.014, 0.18], [0, 0, i * 0.52], bank.rumbleYellow, { castShadow: false });
+  }
+}
+
+/**
+ * Authentic Khulna Roadside Green Coconut & Fruit Umbrella Stall (`ডাবের দোকান` — ZERO cartoon NPCs!)
+ * with red-and-white striped octagonal umbrella, wooden stand & glossy green coconut pyramid (`highDetailG`!).
+ */
+function addCoconutUmbrellaStall(highDetailG, bank, { cx, cz, rotY = 0 }) {
+  if (!highDetailG) return;
+  const g = new THREE.Group();
+  g.position.set(cx, 0, cz);
+  g.rotation.y = rotY;
+  highDetailG.add(g);
+  // Wooden stall stand + corner framing + tabletop
+  box(g, [1.65, 0.86, 0.92], [0, 0.43, 0], bank.teakWood);
+  for (const sx of [-0.80, 0.80]) {
+    box(g, [0.06, 0.88, 0.96], [sx, 0.44, 0], bank.steelDark, { castShadow: false });
+  }
+  box(g, [1.78, 0.06, 1.04], [0, 0.88, 0], bank.creamWall, { castShadow: false });
+  // Pyramid of natural 3D green coconuts (`ডাব`) stacked neatly on wooden stall!
+  const cocoPts = [
+    [-0.48, 0.99, -0.20], [-0.22, 0.99, -0.22], [0.04, 0.99, -0.20], [0.32, 0.99, -0.18],
+    [-0.36, 0.99, 0.12], [-0.10, 0.99, 0.14], [0.18, 0.99, 0.12], [0.46, 0.99, 0.10],
+    [-0.34, 1.16, -0.05], [-0.08, 1.16, -0.04], [0.18, 1.16, -0.05], [-0.18, 1.32, -0.04],
+  ];
+  for (const [ox, oy, oz] of cocoPts) {
+    const coco = new THREE.Mesh(new THREE.SphereGeometry(0.102, 7, 6), bank.coconutGreen);
+    coco.scale.set(1.0, 1.16, 1.0);
+    coco.position.set(ox, oy, oz);
+    g.add(coco);
+  }
+  // Yellow banana bunch & woven basket beside coconuts
+  box(g, [0.42, 0.24, 0.34], [0.56, 1.02, -0.18], bank.marigold, { castShadow: false });
+  // Weathered striped red-and-cream Khulna roadside shade umbrella (`ছাতা`) rising over the stall!
+  cylinder(g, 0.028, 0.032, 2.55, [0, 1.32, -0.08], bank.aluminum, 7);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const panel = new THREE.Mesh(
+      new THREE.ConeGeometry(1.38, 0.44, 1, 1, true, a, Math.PI * 0.25),
+      i % 2 === 0 ? bank.awningRed : bank.creamWall,
+    );
+    panel.position.set(0, 2.52, -0.08);
+    panel.material.side = THREE.DoubleSide;
+    g.add(panel);
+  }
+}
+
+/**
+ * Sleek Landscape Backlit KCC Municipal Citylight Display Kiosk (`খুলনা সিটি কর্পোরেশন · সবুজ খুলনা`)
+ * matched cleanly to the 4:1 landscape signboard atlas so Bengali typography stays razor-sharp with ZERO squish!
+ */
+function addKccCitylightKiosk(staticG, dynamicG, bank, { cx, cz, rotY = 0 }) {
+  const g = new THREE.Group();
+  g.position.set(cx, 0, cz);
+  g.rotation.y = rotY;
+  staticG.add(g);
+  box(g, [1.96, 0.24, 0.38], [0, 0.12, 0], bank.darkConcrete, { castShadow: false });
+  cylinder(g, 0.055, 0.065, 1.15, [-0.74, 0.72, 0], bank.steelDark, 8);
+  cylinder(g, 0.055, 0.065, 1.15, [0.74, 0.72, 0], bank.steelDark, 8);
+  box(g, [2.12, 0.96, 0.18], [0, 1.66, 0], bank.steelDark);
+  addBannerBox(
+    dynamicG, bank,
+    {
+      topTag: 'খুলনা সিটি কর্পোরেশন · KCC',
+      title: 'পরিচ্ছন্ন খুলনা · সবুজ শহর',
+      subtitle: 'নির্দিষ্ট স্থানে ময়লা ফেলুন · পরিবেশ সুন্দর রাখুন',
+      bg: '#065f46', headerBg: '#044232', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 640, height: 220,
+    },
+    [cx + Math.sin(rotY) * 0.05, 1.66, cz + Math.cos(rotY) * 0.05], rotY, 1.98, 0.84,
   );
 }
 
@@ -4478,7 +4690,7 @@ function addMohsinBlueGlassTower(staticG, dynamicG, bank, phys, { cx, cz, rotY, 
   const awn = box(g, [w + 0.3, 0.12, 1.20], [0, FOOTPATH_H + 2.86, d * 0.5 + 0.52], bank.awningBlue);
   awn.rotation.x = 0.14;
 
-  // Upper 6 Residential Floors: Royal-blue reflective Thai glass windows + projecting white-and-sky-blue balconies with MS railings!
+    // Upper 6 Residential Floors: Deep recessed balconies, tinted reflective glass balustrades, warm soffit downlights & terracotta accents!
   for (let f = 1; f < floors; f++) {
     const fy = FOOTPATH_H + gfH + (f - 1) * flH;
     box(g, [w + 0.40, 0.18, d + 0.40], [0, fy + flH, 0], bank.marbleWhite);
@@ -4488,30 +4700,50 @@ function addMohsinBlueGlassTower(staticG, dynamicG, bank, phys, { cx, cz, rotY, 
       addFullUvBox(lit ? dg : g, [3.1, 1.62, 0.14], [bx, fy + 1.50, d * 0.5 + 0.06], lit ? bank.warmWindowLit : blueWin);
       if (isBalc) {
         box(g, [3.5, 0.16, 0.96], [bx, fy + 0.10, d * 0.5 + 0.48], bank.marbleWhite);
-        box(g, [3.5, 0.55, 0.12], [bx, fy + 0.42, d * 0.5 + 0.92], bank.skyBlueWall);
-        box(g, [3.5, 0.06, 0.06], [bx, fy + 1.02, d * 0.5 + 0.92], bank.steelDark);
-        for (const rx of [-1.4, -0.7, 0.0, 0.7, 1.4]) {
-          box(g, [0.03, 0.42, 0.03], [bx + rx, fy + 0.80, d * 0.5 + 0.92], bank.steelDark, { castShadow: false });
-        }
+        box(g, [3.5, 0.28, 0.12], [bx, fy + 0.28, d * 0.5 + 0.92], bank.skyBlueWall);
+        // Reflective tinted glass upper balustrade panel + sleek steel handrail & warm balcony ceiling downlight!
+        box(g, [3.4, 0.58, 0.04], [bx, fy + 0.70, d * 0.5 + 0.92], bank.balconyGlass, { castShadow: false });
+        box(g, [3.5, 0.05, 0.06], [bx, fy + 1.02, d * 0.5 + 0.92], bank.aluminum);
+        if (f % 2 === 0) box(dg, [0.42, 0.03, 0.18], [bx, fy + flH - 0.12, d * 0.5 + 0.52], bank.lampGlow, { castShadow: false });
       } else {
         box(g, [3.4, 0.12, 0.36], [bx, fy + 2.36, d * 0.5 + 0.16], bank.marbleWhite);
         if (f % 2 === 1) box(g, [0.66, 0.44, 0.28], [bx + 1.15, fy + 0.46, d * 0.5 + 0.18], bank.acBox);
       }
     }
-    // South-facing Kaborkhana More façade (+X local) — alternating royal-blue DSLR glass windows & cantilevered balconies!
+    // South-facing Kaborkhana More façade (+X local) — deep shaded balconies, tinted glass rails & warm soffit lights!
     for (const sz of [-2.6, 2.6]) {
-      addFullUvBox(g, [0.14, 1.56, 2.55], [w * 0.5 + 0.06, fy + 1.50, sz], (f + (sz > 0 ? 1 : 0)) % 2 === 0 ? bank.royalBlueGlass : bank.royalBlueGlassB);
+      const sLit = (f + (sz > 0 ? 1 : 0)) % 3 === 0;
+      addFullUvBox(sLit ? dg : g, [0.14, 1.56, 2.55], [w * 0.5 + 0.06, fy + 1.50, sz], sLit ? bank.warmWindowLit : ((f + (sz > 0 ? 1 : 0)) % 2 === 0 ? bank.royalBlueGlass : bank.royalBlueGlassB));
       box(g, [0.85, 0.14, 2.85], [w * 0.5 + 0.40, fy + 0.10, sz], bank.marbleWhite);
-      box(g, [0.12, 0.54, 2.85], [w * 0.5 + 0.78, fy + 0.42, sz], bank.skyBlueWall);
-      box(g, [0.06, 0.06, 2.85], [w * 0.5 + 0.78, fy + 0.98, sz], bank.steelDark);
+      box(g, [0.12, 0.28, 2.85], [w * 0.5 + 0.78, fy + 0.28, sz], bank.skyBlueWall);
+      box(g, [0.04, 0.56, 2.78], [w * 0.5 + 0.78, fy + 0.68, sz], bank.balconyGlass, { castShadow: false });
+      box(g, [0.06, 0.05, 2.85], [w * 0.5 + 0.78, fy + 0.99, sz], bank.aluminum);
+      if (f % 2 === 1) box(dg, [0.18, 0.03, 0.42], [w * 0.5 + 0.44, fy + flH - 0.12, sz], bank.lampGlow, { castShadow: false });
     }
   }
-  // Rooftop parapet, lift-core machine room & twin black Gazi water tanks
+  // Rooftop parapet, lift-core machine room, twin Gazi tanks + Lush Khulna Rooftop Garden (`ছাদ বাগান`) & Pergola!
   box(g, [w + 0.24, 0.95, 0.24], [0, totalH + 0.48, d * 0.5], bank.skyBlueWall);
   box(g, [w + 0.34, 0.12, 0.32], [0, totalH + 0.98, d * 0.5], bank.marbleWhite);
+  box(g, [0.24, 0.95, d], [w * 0.5, totalH + 0.48, 0], bank.skyBlueWall);
+  box(g, [0.32, 0.12, d + 0.24], [w * 0.5, totalH + 0.98, 0], bank.marbleWhite);
   box(g, [3.4, 2.6, 3.6], [0, totalH + 1.30, 0], bank.whiteWall);
   box(g, [3.8, 0.20, 4.0], [0, totalH + 2.64, 0], bank.skyBlueWall);
   cylinder(g, 0.56, 0.60, 1.25, [3.6, totalH + 0.70, -1.2], bank.waterTank, 10);
+  // Architectural rooftop concrete pergola beams + lush rooftop garden bushes peeking over parapet!
+  for (const pz of [-3.2, -1.6, 0.0, 1.6, 3.2]) {
+    box(g, [3.6, 0.16, 0.18], [w * 0.5 - 2.0, totalH + 2.45, pz], bank.marbleWhite);
+  }
+  for (const px of [w * 0.5 - 3.6, w * 0.5 - 0.4]) {
+    for (const pz of [-3.2, 3.2]) box(g, [0.22, 2.4, 0.22], [px, totalH + 1.2, pz], bank.marbleWhite);
+  }
+  for (const [rx, rz] of [[w * 0.5 - 0.5, -2.2], [w * 0.5 - 0.5, 0.4], [w * 0.5 - 0.5, 2.6], [-4.2, d * 0.5 - 0.5], [4.2, d * 0.5 - 0.5]]) {
+    const rg = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.15), bank.leafCluster);
+    rg.position.set(rx, totalH + 1.15, rz);
+    const rg2 = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.15), bank.leafDark);
+    rg2.position.set(rx, totalH + 1.15, rz);
+    rg2.rotation.y = Math.PI * 0.5;
+    g.add(rg, rg2);
+  }
 
   // West-facing Haji Mohsin Rd signboard + South-facing Kaborkhana More corner storefront & signboard!
   addBannerBox(
@@ -4732,7 +4964,7 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
   }
   addZebraCrosswalk(staticG, bank, 184.0, 216.1, kjaSampler.sample(221.0).yaw, 12.2);
 
-  // Crisp Painted White Road Directional Arrows at Kaborkhana More, Taltola Cross Rd & Alia Main Gate!
+  // Crisp Painted White Road Directional Arrows + Yellow Thermoplastic Rumble Strips approaching Alia Gate & Kaborkhana More!
   for (const [as, side, dir, flip] of [
     [18.0, +1, 'right', true],
     [18.0, -1, 'straight', false],
@@ -4742,6 +4974,17 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
   ]) {
     const ap = kjaSampler.sample(as);
     addPaintedRoadArrow(staticG, bank, ap.x + ap.nex * side * 3.4, ap.z + ap.nez * side * 3.4, ap.yaw + (flip ? Math.PI : 0), dir);
+  }
+  for (const [rs, side] of [[15.0, +1], [204.0, +1], [235.0, -1]]) {
+    const rp = kjaSampler.sample(rs);
+    addYellowRumbleStrips(staticG, bank, rp.x + rp.nex * side * 3.5, rp.z + rp.nez * side * 3.5, rp.yaw, 5.4);
+  }
+  if (highDetailG) {
+    // Flush cast-iron KCC roadway sewer manhole covers along KJA Rd!
+    for (const ms of [45.0, 95.0, 145.0, 195.0]) {
+      const mp = kjaSampler.sample(ms);
+      cylinder(highDetailG, 0.38, 0.38, 0.012, [mp.x + mp.nex * 2.8, 0.0096, mp.z + mp.nez * 2.8], bank.drainGrate, 12);
+    }
   }
 
   // Chamfered Yellow-Black KCC Median Bullnose End-Caps at every junction / U-turn opening!
@@ -5209,12 +5452,21 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
   // KCC Emerald-Green Steel Pedestrian Guardrail Segments at Kaborkhana More corner curves (`highDetailG`!)
   addKccPedestrianGuardrail(highDetailG, bank, 8.2, 108.4, 15.6, 112.4);
   addKccPedestrianGuardrail(highDetailG, bank, -18.5, 98.4, -25.4, 101.2);
-  // Crisp KCC Blue-and-White Municipal Street-Name Corner Signposts strictly on outer footpath edges (ZERO road/sign obstruction!)
+  // Crisp KCC Blue-and-White Municipal Street-Name Corner Signposts + Iconic KMP Overhead Traffic Signal Mast at Kaborkhana More!
   {
     const ap = kjaSampler.sample(205.5);
     addKccStreetNamePost(staticG, dynamicG, bank, ap.x + ap.nex * (roadHalfW + 1.92), ap.z + ap.nez * (roadHalfW + 1.92), ap.yaw, 'খানজাহান আলী রোড', 'KHAN JAHAN ALI ROAD · KCC');
   }
   addKccStreetNamePost(staticG, dynamicG, bank, -12.8, 96.4, 0.20, '৩৩ হাজী মহসিন রোড', '33 HAJI MOHSIN ROAD · KCC');
+  // Iconic KMP Double-Sided Cantilever Traffic Signal Mast tucked cleanly on Kaborkhana More NW curb corner (clear of shopfront doorway!)
+  addKmpTrafficSignalMast(staticG, dynamicG, highDetailG, bank, phys, { x: -12.4, z: 99.6, rotY: 0.14, armLen: 4.5, armDir: 1 });
+  // Sleek Landscape KCC Municipal Citylight Kiosk tucked cleanly on Kaborkhana More NE sidewalk corner (zero waiting-shed overlap!)
+  addKccCitylightKiosk(staticG, dynamicG, bank, { cx: 12.8, cz: 108.6, rotY: kjaYaw });
+  // Extra lush emerald backdrop tree sealing the far-left alley sightline behind 87 KJA (`Shot 03`)!
+  {
+    const bp = kjaSampler.sample(132.0);
+    addRealisticLeafyTree(staticG, highDetailG, bank, bp.x - bp.nex * 21.5, bp.z - bp.nez * 21.5, 1.36, 987);
+  }
   // Warm Night & Sunset ground light pools at Kaborkhana Cemetery Gate, 82 KJA Crockery Showroom, BCTI & Islami Bank ATM
   {
     const cemP = kjaSampler.sample(26.5);
@@ -5235,7 +5487,9 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
     { s: 112.0, side: +1, extra: 15.0, w: 16.0, d: 9.5,  floors: 5, wall: bank.creamWall,     acc: bank.powderBlueWall, seed: 585 },
     { s: 26.0,  side: -1, extra: 28.0, w: 18.0, d: 10.0, floors: 5, wall: bank.creamWall,     acc: bank.terracottaWall, seed: 578 },
     { s: 52.0,  side: -1, extra: 28.0, w: 17.5, d: 10.0, floors: 4, wall: bank.sandWall,      acc: bank.slateTrim,      seed: 579 },
+    { s: 106.0, side: -1, extra: 27.5, w: 18.0, d: 10.0, floors: 5, wall: bank.sandWall,      acc: bank.terracottaWall, seed: 586 },
     { s: 120.0, side: -1, extra: 17.5, w: 17.0, d: 10.0, floors: 4, wall: bank.paleBlueWall,  acc: bank.slateTrim,      seed: 587 },
+    { s: 132.0, side: -1, extra: 30.0, w: 18.0, d: 10.0, floors: 6, wall: bank.creamWall,     acc: bank.powderBlueWall, seed: 584 },
     { s: 136.0, side: -1, extra: 15.5, w: 16.5, d: 9.6,  floors: 3, wall: bank.creamWall,     acc: bank.terracottaWall, seed: 588 },
     { s: 156.0, side: -1, extra: 17.5, w: 18.0, d: 10.0, floors: 5, wall: bank.ochreWall,     acc: bank.deepMaroonWall, seed: 589 },
     { s: 194.0, side: -1, extra: 16.5, w: 18.0, d: 10.0, floors: 4, wall: bank.mintWall,      acc: bank.mosqueGreen,    seed: 591 },
@@ -5346,12 +5600,12 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
   addBergerPaintStore(staticG, dynamicG, highDetailG, bank, phys, { cx: -14.8, cz: 72.0, rotY: southYaw + Math.PI * 0.5, w: 13.5, d: 9.0 });
   //    - 3-Storey Coral/Rose-Pink & Yellow-Trim Balcony Building (`New Plaque Pharmacy`, z = 54.0!)
   addNewPlaquePharmacyBuilding(staticG, dynamicG, bank, phys, { cx: -12.2, cz: 54.0, rotY: southYaw + Math.PI * 0.5, w: 15.0, d: 9.2 });
-  //    - 4-Storey Warm Cream & Terracotta Infill Framing West Gap North of New Haque Pharmacy (`z = 42.8`, bridges cleanly toward 35 Haji Mohsin Rd!)
+  //    - Commanding 9-Storey Cream & Terracotta Residential Tower North of New Haque Pharmacy (`z = 42.0`, cleanly replaces bare distant wall vista!)
   addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
-    cx: -10.8, cz: 42.8, rotY: southYaw + Math.PI * 0.5, w: 6.2, d: 8.6, floors: 4,
+    cx: -11.4, cz: 42.0, rotY: southYaw + Math.PI * 0.5, w: 8.2, d: 9.8, floors: 9,
     wallMat: bank.creamWall, trimMat: bank.marbleWhite, accentMat: bank.terracottaWall,
-    awningMat: bank.awningBlue, shutterMat: bank.shutterGrey,
-    signTitle: 'হাজী মহসিন রোড বুক ও স্টেশনারি', signSub: '৩৫ হাজী মহসিন রোড দক্ষিণ · খুলনা', signBg: '#1e3a8a', seed: 615,
+    awningMat: bank.awningBlue, shutterMat: bank.shutterGrey, windowMat: bank.royalBlueGlass,
+    signTitle: 'হাজী মহসিন টাওয়ার · বুক ও স্টেশনারি', signSub: '৩৫ হাজী মহসিন রোড দক্ষিণ · খুলনা', signBg: '#1e3a8a', seed: 615,
   });
   // Warm Sunset & Night ground light pools spilling across 33 Haji Mohsin Rd asphalt & BERGER / New Haque Pharmacy shopfronts!
   addNightLightPool(dynamicG, bank, -5.6, 76.5, 5.2, 0.016);
@@ -5367,6 +5621,8 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
   box(staticG, [29.5, 0.0056, 19.5], [11.8, 0.0028, 97.5], bank.khulnaPavers, { castShadow: false, uvScale: 1.5 });
   box(staticG, [20.5, 0.0056, 15.5], [-21.5, 0.0028, 95.5], bank.khulnaPavers, { castShadow: false, uvScale: 1.5 });
   addKccWaitingShed(staticG, dynamicG, bank, phys, { cx: 13.8, cz: 96.2, rotY: -0.35 });
+  // Authentic Khulna Green Coconut & Fruit Umbrella Stall (`ডাবের দোকান`) framed cleanly in sunny NE plaza gap between Mahsin Tower & Waiting Shed (`highDetailG`!)
+  addCoconutUmbrellaStall(highDetailG, bank, { cx: 9.6, cz: 94.6, rotY: -0.32 });
   addKrishnachuraTree(bank, 20.5, 94.5, 1.14, 769);
   addFallenPetalsPatch(highDetailG, bank, 17.8, 96.8, 2.3, 0.0115, 1.5);
   addRealisticLeafyTree(staticG, highDetailG, bank, 22.8, 90.2, 1.20, 996);
@@ -5419,8 +5675,14 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
       rodBetween(highDetailG, [px, 7.50, pz], [px + 0.50, 8.04, pz], 0.018, bank.aluminum, 4);
       addRotBox(highDetailG, [0.24, 0.36, 0.18], [px - 0.16, 2.75, pz], bank.transformerSteel, 0, { castShadow: false });
       if (i === 1) {
-        box(highDetailG, [0.85, 0.12, 0.85], [px - 0.36, 5.95, pz], bank.steelDark);
-        cylinder(highDetailG, 0.28, 0.28, 0.98, [px - 0.36, 6.50, pz], bank.transformerSteel, 10);
+        // Sleek twin galvanized steel cross-channel mounting rails + WZPDCL cylindrical transformer + 3 porcelain HV bushings!
+        box(highDetailG, [0.72, 0.06, 0.08], [px - 0.34, 6.00, pz - 0.16], bank.steelDark, { castShadow: false });
+        box(highDetailG, [0.72, 0.06, 0.08], [px - 0.34, 6.00, pz + 0.16], bank.steelDark, { castShadow: false });
+        cylinder(highDetailG, 0.26, 0.26, 0.94, [px - 0.34, 6.50, pz], bank.transformerSteel, 10);
+        for (const bz of [-0.14, 0, 0.14]) {
+          cylinder(highDetailG, 0.032, 0.044, 0.22, [px - 0.34, 7.06, pz + bz], bank.ceramicWhite, 6);
+          rodBetween(highDetailG, [px - 0.34, 7.15, pz + bz], [px, 8.02, pz + bz * 1.4], 0.011, bank.wireMat, 4);
+        }
       }
     }
     const top = [px, 8.0, pz];
@@ -5772,9 +6034,15 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
           const mat = Array.isArray(ch.material) ? ch.material[0] : ch.material;
           if (!mat) return;
           const lbl = `${ch.name || ''} ${mat.name || ''}`.toLowerCase();
+          const isKrishnaTree = /krishnachura/.test(url);
+          const isBark = /bark|trunk|husk|coconut/.test(lbl);
           if (mat.isMeshStandardMaterial) {
-            mat.roughness = Math.max(0.78, mat.roughness ?? 0.84);
+            mat.roughness = isBark ? 0.90 : 0.72;
             mat.metalness = 0.0;
+            mat.envMapIntensity = isBark ? 0.25 : 0.48;
+            if (!isBark) {
+              applyTropicalFoliageSSS(mat, isKrishnaTree, bank.detailUniform, bank.dayVisUniform);
+            }
           }
           const isAlphaLeaf = (/canopy|foliage|frondmask|atlas/.test(lbl) || (mat.transparent && /frond|leaf|leaves/.test(lbl)))
             && !/bark|trunk|husk|coconut|tripo_mesh|blossom/.test(lbl);
@@ -5806,16 +6074,16 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
             if (yBase + targetH + 1.5 > maxY2) maxY2 = yBase + targetH + 1.5;
             if (bz - pad < minZ) minZ = bz - pad;
             if (bz + pad > maxZ) maxZ = bz + pad;
-            // Preserve vivid crimson-orange Krishnachura blossoms + natural rich Khulna green canopy diversity!
+            // Preserve vivid luminous sunlit crimson-orange Krishnachura blossoms + radiant tropical Bengal green canopies!
             if (/bark|trunk/.test(lbl)) {
-              const bL = 0.86 + h1 * 0.18;
+              const bL = 0.88 + h1 * 0.16;
               tintCol.setRGB(bL, bL * 0.96, bL * 0.92);
             } else if (/blossom|flower|krishna|petal/.test(lbl) || /krishnachura/.test(url)) {
-              const fL = 0.92 + h1 * 0.14;
-              tintCol.setRGB(fL, fL * 0.96, fL * 0.92);
+              const fL = 1.02 + h1 * 0.14;
+              tintCol.setRGB(fL * 1.05, fL * 0.98, fL * 0.90);
             } else {
-              const fL = 0.82 + h1 * 0.20;
-              tintCol.setRGB(fL * 0.94, fL * 0.98, fL * 0.86);
+              const fL = 0.92 + h1 * 0.18;
+              tintCol.setRGB(fL * 0.96, fL * 1.04, fL * 0.88);
             }
             im.setColorAt(i, tintCol);
           }
@@ -5959,6 +6227,9 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
     setNightFactor(nightFactor = 0) {
       const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
       currentNightFactor = nf;
+      if (bank.dayVisUniform) {
+        bank.dayVisUniform.value = THREE.MathUtils.clamp(1.0 - nf * 1.15, 0.0, 1.0);
+      }
       for (let i = 0; i < bank.emissiveList.length; i++) {
         const item = bank.emissiveList[i];
         item.mat.emissiveIntensity = item.day + (item.night - item.day) * nf;
