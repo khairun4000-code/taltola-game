@@ -5731,12 +5731,11 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
   addRealisticLeafyTree(staticG, highDetailG, bank, 106.0, 140.5, 1.24, 991);
   addCoconutPalm(staticG, bank, 94.0, 134.5, 11.8, 995);
   for (const [ks, side, off, sc, sd, pairShift] of [
-    [232.0, +1, 13.6, 1.16, 701, +4.4], // Alia Gate SE lush green shade trees (`seg_01_05`)!
-    [206.0, +1, 15.8, 1.12, 709, -4.0], // Alia Gate NW courtyard lush green tree cleanly BEHIND Alia Gate arch (`seg_01_05`)!
-    [188.0, -1, 11.8, 1.22, 713, -4.5], // SW lush green shade canopy opposite Alia Gate!
-    [162.0, -1, 11.2, 1.20, 719, -4.2], // Beside ABU TALHA'S & দি স্টীল কিং — lush green shade!
-    [135.0, -1, 11.4, 1.24, 727, +4.0], // 87 KJA substation & compound gate lush green trees (`seg_02_03`)!
-    [114.0, -1, 11.4, 1.22, 733, -4.2], // 86 KJA compound wall overhanging green shade canopy!
+    [235.0, +1, 15.6, 1.04, 701, +4.4], // Real SE tree peeking strictly on the RIGHT edge behind Alia Gate (`seg_01_05` top-right ONLY — ZERO trees on left/center behind Alia Gate!)
+    [188.0, -1, 14.5, 1.14, 713, -4.5], // SW tree behind compound gate (`seg_01_06`!)
+    [162.0, -1, 12.2, 1.18, 719, -4.2], // Beside ABU TALHA'S & দি স্টীল কিং — lush green shade!
+    [135.0, -1, 11.8, 1.22, 727, +4.0], // 87 KJA substation & compound gate lush green trees (`seg_02_03`)!
+    [114.0, -1, 11.8, 1.20, 733, -4.2], // 86 KJA compound wall overhanging green shade canopy!
     [96.0,  +1, 12.2, 1.22, 743, +4.2], // Behind 85 KJA shop row & Energypac (`seg_02_06` lush green shade)!
     [36.0,  -1, 12.2, 1.28, 751, +4.8], // Inside Kaborkhana Cemetery beside sunburst gate (`seg_02_09`!)
     [20.0,  -1, 12.4, 1.26, 757, +4.2], // Kaborkhana Cemetery NW corner towering lush green trees!
