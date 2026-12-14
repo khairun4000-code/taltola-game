@@ -1181,6 +1181,39 @@ function applyCorridorGroundWeathering(material, detailUniform, { jointPitch = 1
 }
 
 /**
+ * World-space weathered paint scuff shader for white zebra crosswalks & dashed lane markings:
+ * breaks sterile solid-white CG paint with subtle tire-track abrasion & bitumen show-through!
+ */
+function applyRoadLineWearShader(material, detailUniform) {
+  if (!material || material.userData?._roadLineWearPatched) return material;
+  material.userData._roadLineWearPatched = true;
+  const prevCompile = material.onBeforeCompile;
+  const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}khulna-roadline-wear-v1`;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prevCompile) prevCompile(shader, renderer);
+    shader.uniforms.uCorrDetail = detailUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLineWPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLineWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uCorrDetail;\nvarying vec3 vLineWPos;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        if (uCorrDetail > 0.5) {
+          float _lScuff = sin(vLineWPos.x * 1.35 + vLineWPos.z * 0.92) * cos(vLineWPos.x * 0.72 - vLineWPos.z * 1.48);
+          float _lGrit = fract(sin(dot(floor(vLineWPos.xz * 18.0), vec2(12.9898, 78.233))) * 43758.5453);
+          float _lFade = clamp(0.92 + _lScuff * 0.14 - _lGrit * 0.14, 0.70, 1.02);
+          diffuseColor.rgb *= _lFade;
+        }`,
+      );
+  };
+  material.needsUpdate = true;
+  return material;
+}
+
+/**
  * Iconic Khulna fallen crimson-orange Krishnachura petal scatter decal texture (1 shared alpha texture -> 1 merged draw call!).
  */
 function makeFallenKrishnachuraPetalsTexture(seedVal = 919) {
@@ -1341,8 +1374,10 @@ function createCorridorBank(m) {
   const asphaltPhotoNorm = loadPhotoTex('./assets/corridor/khulna_kja_asphalt_n.webp', { srgb: false, anisotropy: 12 });
   const asphaltPhotoRough = loadPhotoTex('./assets/corridor/khulna_kja_asphalt_r.webp', { srgb: false, anisotropy: 8 });
 
-  const sidewalkPhotoDiff = loadPhotoTex('./assets/commerce_college/textures/khulna_weathered_concrete.webp', { srgb: true });
-  const sidewalkPhotoNorm = loadPhotoTex('./assets/commerce_college/textures/khulna_stucco_micro_grain_n.webp', { srgb: false, repeat: [1.5, 1.5] });
+  // Bespoke 1024x1024 Seamless 3-Map DSLR Khulna Concrete Sidewalk Footpath PBR Set!
+  const sidewalkPhotoDiff = loadPhotoTex('./assets/corridor/khulna_kja_footpath_d.webp', { srgb: true, anisotropy: 16 });
+  const sidewalkPhotoNorm = loadPhotoTex('./assets/corridor/khulna_kja_footpath_n.webp', { srgb: false, anisotropy: 12 });
+  const sidewalkPhotoRough = loadPhotoTex('./assets/corridor/khulna_kja_footpath_r.webp', { srgb: false, anisotropy: 8 });
   const khulnaPaversDiff = loadPhotoTex('./assets/royal_more/textures/khulna_pavers.webp', { srgb: true });
   const gutterWeatherTex = loadPhotoTex('./assets/commerce_college/textures/khulna_road_gutter_weathering.webp', { srgb: true, repeat: [1.0, 1.0] });
 
@@ -1409,11 +1444,12 @@ function createCorridorBank(m) {
   const footpathMat = new THREE.MeshStandardMaterial({
     map: sidewalkPhotoDiff,
     normalMap: sidewalkPhotoNorm,
-    normalScale: new THREE.Vector2(0.70, 0.70),
-    color: 0xcec4b4,
-    roughness: 0.87,
-    metalness: 0.02,
-    envMapIntensity: 0.48,
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    roughnessMap: sidewalkPhotoRough,
+    color: 0xe6dfd4,
+    roughness: 0.90,
+    metalness: 0.01,
+    envMapIntensity: 0.34,
   });
 
   const khulnaPaversMat = new THREE.MeshStandardMaterial({
@@ -1595,9 +1631,10 @@ function createCorridorBank(m) {
     polygonOffsetFactor: -6,
     polygonOffsetUnits: -6,
   });
+  const groundGlowTex = makeGroundLightPoolTexture();
   // Zero-GPU-PointLight Warm Sodium-Amber Night & Sunset Ground Light Pool (1 additive draw call, hidden in Daylight!)
   const nightLightPoolMat = new THREE.MeshBasicMaterial({
-    map: makeGroundLightPoolTexture(),
+    map: groundGlowTex,
     color: 0xffc978,
     transparent: true,
     opacity: 0.0,
@@ -1609,6 +1646,26 @@ function createCorridorBank(m) {
     polygonOffsetUnits: -7,
   });
   nightLightPoolMat.visible = false;
+  // Soft Humid-Night Atmospheric Streetlamp & Lantern Halo Glow (1 merged additive draw call, hidden in Daylight!)
+  const lampHaloMat = new THREE.MeshBasicMaterial({
+    map: groundGlowTex,
+    color: 0xffe0a0,
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  lampHaloMat.visible = false;
+  // Red rooftop telecom aviation warning beacon light
+  const beaconRedMat = new THREE.MeshStandardMaterial({
+    color: 0xef4444, emissive: 0xff2222, emissiveIntensity: 0.45, roughness: 0.25,
+  });
+  // Dark-blue solar panel photovoltaic glass for Khulna rooftops
+  const solarPanelMat = new THREE.MeshStandardMaterial({
+    color: 0x162b4d, roughness: 0.22, metalness: 0.45, envMapIntensity: 0.45,
+  });
 
   // REAL DSLR Photographic Shopfront Showcase Materials (7 distinct real Khulna shops — crisp, rich, ZERO milky sky glare!)
   const mkPhotoShowcaseMat = (tex, dayEm = 0.08, nightEm = 1.38) => {
@@ -1734,9 +1791,15 @@ function createCorridorBank(m) {
     gutterWeather: gutterWeatherMat,
     fallenPetals: fallenPetalsMat,
     nightLightPool: nightLightPoolMat,
+    lampHalo: lampHaloMat,
+    beaconRed: beaconRedMat,
+    solarPanel: solarPanelMat,
     curbYellowBlack: curbYellowBlackMat,
     curbRedWhite: curbRedWhiteMat,
-    roadLineWhite: new THREE.MeshStandardMaterial({ color: 0xcbc7bc, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    roadLineWhite: applyRoadLineWearShader(
+      new THREE.MeshStandardMaterial({ color: 0xcbc7bc, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+      detailUniform,
+    ),
     shutterBlue: mkPbrShutter('#3d5268', 0.56, 0.44),
     shutterGrey: mkPbrShutter('#646b72', 0.58, 0.42),
     shutterRust: mkPbrShutter('#623f2e', 0.62, 0.36),
@@ -1859,6 +1922,7 @@ function createCorridorBank(m) {
     { mat: catEyeYellowMat, day: 0.22, night: 2.10 },
     { mat: pharmacyCrossGlow, day: 0.42, night: 2.30 },
     { mat: bergerRainbowMat, day: 0.0, night: 1.35 },
+    { mat: beaconRedMat, day: 0.35, night: 3.20 },
   );
 
   // Register all derived-PBR & clearcoat physical materials so Low Smooth stays silky-fast & crystal sharp!
@@ -2094,8 +2158,8 @@ function addBannerBox(dynamicG, bank, opts, pos, rotY, w, h) {
 }
 
 /**
- * Authentic Bangladeshi Vertical Projecting Shop Blade Sign (`bKash`, `নগদ`, `ফার্মেসি`, `ফটোকপি`, `পেইন্টস`)
- * mounted cleanly perpendicular to shop facades at y ~ 3.2m (packed into shared Signboard Atlas!).
+ * Authentic Bangladeshi Horizontal Projecting Shop Lightbox (`bKash`, `নগদ`, `ফার্মেসি`, `পেইন্টস · BERGER`)
+ * proportioned cleanly to the 1024x256 signboard atlas so text stays razor-sharp with ZERO distortion!
  */
 function addShopBladeSign(staticG, dynamicG, bank, {
   title, sub = '', bg = '#e11d48', fg = '#ffffff', accent = '#fef08a',
@@ -2105,16 +2169,16 @@ function addShopBladeSign(staticG, dynamicG, bank, {
   g.position.set(x, y, z);
   g.rotation.y = rotY;
   staticG.add(g);
-  box(g, [0.06, 0.06, 0.82], [0, 0.42, 0.41], bank.steelDark, { castShadow: false });
-  box(g, [0.06, 0.06, 0.82], [0, -0.42, 0.41], bank.steelDark, { castShadow: false });
+  box(g, [0.055, 0.055, 0.98], [0, 0.24, 0.49], bank.steelDark, { castShadow: false });
+  box(g, [0.055, 0.055, 0.98], [0, -0.24, 0.49], bank.steelDark, { castShadow: false });
 
   const tmpTex = makeCustomBannerTexture({
-    title, subtitle: sub, bg, fg, subFg: accent, border: '#ffffff', width: 384, height: 320,
+    title, subtitle: sub, bg, fg, subFg: accent, border: '#ffffff', width: 640, height: 220,
   });
   const slot = allocSignAtlasSlot(bank, tmpTex.image);
   tmpTex.dispose();
-  const board = new THREE.Mesh(makeAtlasMappedBoxGeo(0.10, 1.02, 0.72, slot), slot.mat);
-  board.position.set(x + Math.sin(rotY) * 0.56, y, z + Math.cos(rotY) * 0.56);
+  const board = new THREE.Mesh(makeAtlasMappedBoxGeo(0.10, 0.56, 0.92, slot), slot.mat);
+  board.position.set(x + Math.sin(rotY) * 0.62, y, z + Math.cos(rotY) * 0.62);
   board.rotation.y = rotY;
   board.castShadow = false;
   board.receiveShadow = true;
@@ -2203,6 +2267,79 @@ function addNightLightPool(dynamicG, bank, x, z, radius = 5.4, y = 0.014) {
   msh.rotation.x = -Math.PI * 0.5;
   msh.position.set(x, y, z);
   dynamicG.add(msh);
+}
+
+/**
+ * Crossed-plane soft warm atmospheric halo centered on a streetlamp or lantern at Sunset & Night (1 merged draw call!).
+ */
+function addLampHalo(dynamicG, bank, x, y, z, size = 1.65) {
+  if (!dynamicG || !bank.lampHalo) return;
+  const p1 = new THREE.Mesh(new THREE.PlaneGeometry(size, size), bank.lampHalo);
+  p1.position.set(x, y, z);
+  const p2 = new THREE.Mesh(new THREE.PlaneGeometry(size, size), bank.lampHalo);
+  p2.position.set(x, y, z);
+  p2.rotation.y = Math.PI * 0.5;
+  dynamicG.add(p1, p2);
+}
+
+/**
+ * Authentic Khulna Rooftop Red-and-White Cellular Telecom Lattice Mast + 4G Sector Panels + Solar Panel Array (`highDetailG`!).
+ */
+function addRooftopTelecomMast(highDetailG, dynamicG, bank, x, yBase, z) {
+  if (!highDetailG) return;
+  const g = new THREE.Group();
+  g.position.set(x, yBase, z);
+  highDetailG.add(g);
+  const h = 11.5;
+  const w0 = 0.72, w1 = 0.34;
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  // 4 tapered alternating red & white steel lattice legs + horizontal braces
+  for (let seg = 0; seg < 5; seg++) {
+    const t0 = seg / 5, t1 = (seg + 1) / 5;
+    const y0 = t0 * h, y1 = t1 * h;
+    const r0 = w0 + (w1 - w0) * t0;
+    const r1 = w0 + (w1 - w0) * t1;
+    const mat = seg % 2 === 0 ? bank.poleSafetyRed : bank.marbleWhite;
+    for (let c = 0; c < 4; c++) {
+      const [cx, cz] = corners[c];
+      const [nx, nz] = corners[(c + 1) % 4];
+      rodBetween(g, [cx * r0, y0, cz * r0], [cx * r1, y1, cz * r1], 0.036, mat, 5);
+      rodBetween(g, [cx * r1, y1, cz * r1], [nx * r1, y1, nz * r1], 0.024, mat, 4);
+      rodBetween(g, [cx * r0, y0, cz * r0], [nx * r1, y1, nz * r1], 0.018, mat, 4);
+    }
+  }
+  // 3 vertical white 4G/5G cellular sector antenna panels + microwave drum dish
+  for (let a = 0; a < 3; a++) {
+    const ang = (a / 3) * Math.PI * 2 + 0.4;
+    const px = Math.cos(ang) * 0.56, pz = Math.sin(ang) * 0.56;
+    addRotBox(g, [0.24, 1.45, 0.14], [px, h - 1.1, pz], bank.marbleWhite, -ang, { castShadow: false });
+  }
+  const mw = cylinder(g, 0.32, 0.32, 0.14, [0.52, h - 2.8, 0.0], bank.marbleWhite, 10);
+  mw.rotation.z = Math.PI * 0.5;
+  // Lightning rod + glowing red aviation warning beacon on top!
+  cylinder(g, 0.018, 0.025, 1.4, [0, h + 0.7, 0], bank.aluminum, 5);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), bank.beaconRed);
+  beacon.position.set(x, yBase + h + 1.42, z);
+  dynamicG.add(beacon);
+  // Adjacent angled rooftop solar panel pair
+  for (const sx of [-2.4, -1.1]) {
+    const sp = box(g, [1.10, 0.05, 1.75], [sx, 0.65, 1.4], bank.solarPanel, { castShadow: false });
+    sp.rotation.x = 0.36;
+    cylinder(g, 0.025, 0.025, 0.65, [sx, 0.32, 1.4], bank.aluminum, 5);
+  }
+}
+
+/**
+ * Crisp Khulna City Corporation Blue-and-White Corner Street-Name Signpost (`খানজাহান আলী রোড` / `৩৩ হাজী মহসিন রোড`).
+ */
+function addKccStreetNamePost(staticG, dynamicG, bank, x, z, rotY, titleBn, subEn) {
+  cylinder(staticG, 0.042, 0.052, 3.15, [x, 1.575, z], bank.aluminum, 7);
+  cylinder(staticG, 0.11, 0.13, 0.24, [x, 0.12, z], bank.concrete, 7);
+  addBannerBox(
+    dynamicG, bank,
+    { title: titleBn, subtitle: subEn, bg: '#1e3a8a', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 512, height: 148 },
+    [x, 2.95, z], rotY, 1.75, 0.48,
+  );
 }
 
 function addKccPedestrianGuardrail(highDetailG, bank, x0, z0, x1, z1) {
@@ -2459,6 +2596,7 @@ function addKjaCenterMedianAndLamps(staticG, dynamicG, highDetailG, bank, phys, 
       rodBetween(staticG, p3, [ax, 7.84, az], 0.026, bank.aluminum, 6);
       addRotBox(staticG, [0.50, 0.09, 0.22], [ax, 7.86, az], bank.steelDark, p.yaw, { castShadow: false });
       addRotBox(dynamicG, [0.38, 0.045, 0.16], [ax, 7.80, az], bank.lampGlow, p.yaw, { castShadow: false });
+      addLampHalo(dynamicG, bank, ax, 7.72, az, 1.85);
       addNightLightPool(dynamicG, bank, p.x + p.nex * side * 3.1, p.z + p.nez * side * 3.1, 5.8, 0.015);
     }
   }
@@ -2565,7 +2703,7 @@ function addSidewalkAlongPolyline(staticG, bank, phys, pts, roadHalfW, sideSign,
       const segH = FOOTPATH_H + ((i + s) % 2) * 0.002;
       addRotBox(staticG, [walkWidth, segH, stepLen + 0.16], [sx, segH * 0.5, sz], bank.footpath, yaw, {
         castShadow: false,
-        uvScale: 1.6,
+        uvScale: 2.2,
       });
       phys.addWalkableSlab(
         sx - perpX * sideSign * 0.045,
@@ -2613,6 +2751,7 @@ function addStreetLamp(staticG, dynamicG, bank, phys, x, z, rotY = 0) {
   bulb.position.set(x + Math.cos(rotY) * 1.30, 6.68, z - Math.sin(rotY) * 1.30);
   bulb.rotation.y = rotY;
   dynamicG.add(bulb);
+  addLampHalo(dynamicG, bank, x + Math.cos(rotY) * 1.30, 6.60, z - Math.sin(rotY) * 1.30, 1.55);
 }
 
 /**
@@ -2683,6 +2822,10 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
       addFullUvBox(dg, [bayW - 0.34, 2.38, 0.12], [bx, FOOTPATH_H + 1.46, shopZ + 0.05], glassFrontMat);
       box(g, [bayW - 0.28, 0.08, 0.22], [bx, FOOTPATH_H + 2.68, shopZ + 0.06], bank.aluminum);
       box(dg, [bayW * 0.60, 0.04, 0.06], [bx, FOOTPATH_H + 2.68, shopZ + 0.24], bank.lampGlow, { castShadow: false });
+      // Folded wrought-iron collapsible security gate (`কলাপসিবল গেট`) neatly retracted against left shop jamb!
+      for (let cg = 0; cg < 4; cg++) {
+        box(g, [0.025, 2.38, 0.06], [bx - (bayW - 0.36) * 0.5 + 0.06 + cg * 0.065, FOOTPATH_H + 1.36, shopZ + 0.16], bank.steelDark, { castShadow: false });
+      }
     } else {
       // Recessed Real-PBR Corrugated Roller Shutter Shop Bay with steel drum hood, bottom lock-bar & overhead arcade bulkhead lamp!
       box(g, [bayW - 0.30, 2.55, 0.12], [bx, FOOTPATH_H + 1.32, shopZ + 0.05], sMat);
@@ -2697,9 +2840,11 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
   }
   box(g, [0.34, gfH, gfRecess + 0.24], [(w - 0.6) * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5 - gfRecess * 0.42], trimMat);
 
-  // Slanted Shopfront Awning Canopy + Steel Support Struts + Cornice Band + Authentic Corner PVC Rainwater Downpipe!
+  // Slanted Shopfront Awning Canopy + Rolled-Up Monsoon Tarpaulin Sun-Blind (`ত্রিপল পর্দা`) + Steel Support Struts + Corner PVC Downpipe!
   const awning = box(g, [w + 0.25, 0.12, 1.32], [0, FOOTPATH_H + 2.84, d * 0.5 + 0.54], awningMat || bank.awningGreen);
   awning.rotation.x = 0.14;
+  const tarpRoll = cylinder(g, 0.075, 0.075, w - 0.4, [0, FOOTPATH_H + 2.66, d * 0.5 + 1.12], seed % 2 === 0 ? bank.blueTarp : bank.awningGreen, 8);
+  tarpRoll.rotation.z = Math.PI * 0.5;
   for (const sx of [-w * 0.44, 0, w * 0.44]) {
     rodBetween(g, [sx, FOOTPATH_H + 2.74, d * 0.5 + 1.05], [sx, FOOTPATH_H + 2.22, d * 0.5 + 0.04], 0.024, bank.steelDark, 4);
   }
@@ -3048,6 +3193,7 @@ function addKaborkhanaCemeteryWallAndGate(staticG, dynamicG, highDetailG, bank, 
       const globe = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), bank.lampGlow);
       globe.position.set(lx, 3.12, lz);
       dynamicG.add(globe);
+      addLampHalo(dynamicG, bank, lx, 3.12, lz, 0.92);
     }
     bayIdx++;
     phys.addOBB(wx, wz, bayLen, 0.55, rotY, 2.8);
@@ -3094,6 +3240,7 @@ function addKaborkhanaCemeteryWallAndGate(staticG, dynamicG, highDetailG, bank, 
     const globe = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), bank.lampGlow);
     globe.position.set(lX, 3.45, lZ);
     dynamicG.add(globe);
+    addLampHalo(dynamicG, bank, lX, 3.45, lZ, 1.15);
     phys.addCircle(gwx + Math.cos(gRotY) * sx, gwz - Math.sin(gRotY) * sx, 0.64, 5.2);
   }
   // White architectural entablature header + signature semicircular SUNBURST RADIAL-SPOKE ARCH CROWN (`seg_02_09`!)
@@ -4301,7 +4448,8 @@ function addMohsinBlueGlassTower(staticG, dynamicG, bank, phys, { cx, cz, rotY, 
 }
 
 /**
- * 33 Haji Mohsin Road Entry Corner: 2-Storey Grey-Green Corner Shop with Angled Corrugated Tin Awning!
+ * 33 Haji Mohsin Road Entry Corner: 2-Storey Grey-Green Corner Shop with Angled Corrugated Tin Awning
+ * + Detailed South Kaborkhana More Corner Elevation (open bakery/bKash window, side shutter, tin awning, posters & corner sign!).
  */
 function addCornerTinAwningShop(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 13.0, d = 9.0 }) {
   addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
@@ -4320,8 +4468,35 @@ function addCornerTinAwningShop(staticG, dynamicG, bank, phys, { cx, cz, rotY, w
   g.position.set(cx, 0, cz);
   g.rotation.y = rotY;
   staticG.add(g);
+  const dg = new THREE.Group();
+  dg.position.set(cx, 0, cz);
+  dg.rotation.y = rotY;
+  dynamicG.add(dg);
   const angledTin = box(g, [w + 0.4, 0.08, 1.85], [0, FOOTPATH_H + 2.68, d * 0.5 + 0.88], bank.corrugatedTin);
   angledTin.rotation.x = 0.24;
+
+  // Detailed South Kaborkhana More Corner Elevation (-X local faces Kaborkhana More directly in Shot 06!)
+  const sx = -w * 0.5;
+  box(g, [0.46, 0.16, 7.6], [sx - 0.22, FOOTPATH_H + 0.08, 0.2], bank.marbleWhite, { castShadow: false });
+  addFullUvBox(dg, [0.16, 2.28, 3.1], [sx - 0.04, FOOTPATH_H + 1.44, 1.65], bank.shopShowcaseBakery);
+  box(dg, [0.06, 0.04, 2.3], [sx - 0.24, FOOTPATH_H + 2.62, 1.65], bank.lampGlow, { castShadow: false });
+  box(g, [0.14, 2.48, 2.55], [sx - 0.04, FOOTPATH_H + 1.32, -1.65], bank.shutterGreen);
+  box(g, [0.22, 0.18, 2.65], [sx - 0.08, FOOTPATH_H + 2.64, -1.65], bank.steelDark);
+  // Peeling Khulna coaching/admission poster panel & electric meter box on corner pillar
+  addFullUvBox(g, [0.04, 1.25, 1.55], [sx - 0.04, FOOTPATH_H + 1.25, -3.55], bank.streetPosters);
+  box(g, [0.18, 0.42, 0.28], [sx - 0.10, FOOTPATH_H + 1.85, 3.75], bank.transformerSteel, { castShadow: false });
+  const sideTin = box(g, [1.28, 0.08, 8.6], [sx - 0.56, FOOTPATH_H + 2.86, 0.0], bank.corrugatedTin);
+  sideTin.rotation.z = 0.18;
+  addBannerBox(
+    dg, bank,
+    {
+      title: 'কবরখানা মোড় কনফেকশনারি ও বিকাশ',
+      subtitle: '৩৩ হাজী মহসিন রোড প্রবেশমুখ · খুলনা →',
+      bg: '#065f46', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 640, height: 165,
+    },
+    [sx - 0.26, FOOTPATH_H + 3.42, 0.15], -Math.PI * 0.5, 6.2, 0.98,
+  );
+  addNightLightPool(dg, bank, sx - 2.2, 1.65, 3.8, 0.015);
 }
 
 /* ============================================================================
@@ -4378,7 +4553,7 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
   talDisc.receiveShadow = true;
   staticG.add(talDisc);
   // Herringbone Khulna paver corner apron cleanly behind Taltola Cross Rd SW curb (yTop=0.0048 < asphalt 0.0065 -> ZERO road overhang!)
-  addRotBox(staticG, [21.0, 0.0048, 12.6], [46.5, 0.0024, 160.2], bank.khulnaPavers, 0.48, { castShadow: false, uvScale: 1.5 });
+  addRotBox(staticG, [24.0, 0.0048, 14.5], [48.5, 0.0024, 159.2], bank.khulnaPavers, 0.48, { castShadow: false, uvScale: 1.5 });
   // Concrete residential courtyard behind Taltola coaching wall + lush Ixora garden shrubs (replaces exposed green lawn in Shot 04!)
   addRotBox(staticG, [22.0, 0.04, 16.5], [38.2, 0.02, 166.2], bank.concrete, 0.48, { castShadow: false, uvScale: 2.2 });
   // Authentic weathered Khulna cracked-plaster & Bengali coaching boundary wall framing the SW Taltola residential yard (`Shot 04` left!)
@@ -4545,6 +4720,7 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
       rodBetween(highDetailG, [gx + pX * fx, 7.28, gz + pZ * fx], [lx, 7.36, lz], 0.032, bank.aluminum, 5);
       addRotBox(highDetailG, [0.34, 0.12, 0.20], [lx, 7.34, lz], bank.steelDark, kjaYaw, { castShadow: false });
       addRotBox(dynamicG, [0.24, 0.05, 0.14], [lx, 7.26, lz], bank.lampGlow, kjaYaw, { castShadow: false });
+      addLampHalo(dynamicG, bank, lx, 7.20, lz, 1.25);
     }
   }
   addSignBox(
@@ -4631,6 +4807,8 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
       signBg: '#991b1b',
       seed: 515,
     });
+    // Authentic Khulna red-and-white rooftop cellular telecom mast + solar array atop 7-storey 82 KJA tower (`highDetailG`!)
+    addRooftopTelecomMast(highDetailG, dynamicG, bank, pos.cx + 1.5, FOOTPATH_H + 3.65 + 6 * 3.0 + 0.25, pos.cz - 1.0);
   }
   //    c) 84-85 Khan Jahan Ali Rd: 5-Storey Modern Cream-and-Blue Apartment/Commercial Tower
   {
@@ -4938,6 +5116,12 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
   // KCC Emerald-Green Steel Pedestrian Guardrail Segments at Kaborkhana More corner curves (`highDetailG`!)
   addKccPedestrianGuardrail(highDetailG, bank, 8.2, 108.4, 15.6, 112.4);
   addKccPedestrianGuardrail(highDetailG, bank, -18.5, 98.4, -25.4, 101.2);
+  // Crisp KCC Blue-and-White Municipal Street-Name Corner Signposts strictly on outer footpath edges (ZERO road obstruction!)
+  {
+    const ap = kjaSampler.sample(205.5);
+    addKccStreetNamePost(staticG, dynamicG, bank, ap.x + ap.nex * (roadHalfW + 1.92), ap.z + ap.nez * (roadHalfW + 1.92), ap.yaw, 'খানজাহান আলী রোড', 'KHAN JAHAN ALI ROAD · KCC');
+  }
+  addKccStreetNamePost(staticG, dynamicG, bank, 8.8, 99.2, -0.35, '৩৩ হাজী মহসিন রোড', '33 HAJI MOHSIN ROAD · KCC');
   // Warm Night & Sunset ground light pools at Kaborkhana Cemetery Gate & Islami Bank ATM
   {
     const cemP = kjaSampler.sample(26.5);
@@ -5402,6 +5586,7 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
 
   const khSkipMats = new Set();
   if (bank.nightLightPool) khSkipMats.add(bank.nightLightPool);
+  if (bank.lampHalo) khSkipMats.add(bank.lampHalo);
   if (Array.isArray(bank.emissiveList)) {
     for (const e of bank.emissiveList) if (e?.mat) khSkipMats.add(e.mat);
   }
@@ -5676,6 +5861,11 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
         const op = nf <= 0.08 ? 0.0 : THREE.MathUtils.clamp((nf - 0.08) * 0.62, 0.0, 0.54);
         bank.nightLightPool.opacity = op;
         bank.nightLightPool.visible = op > 0.005;
+      }
+      if (bank.lampHalo) {
+        const hop = nf <= 0.12 ? 0.0 : THREE.MathUtils.clamp((nf - 0.12) * 0.78, 0.0, 0.68);
+        bank.lampHalo.opacity = hop;
+        bank.lampHalo.visible = hop > 0.005;
       }
     },
     update(time, playerPos = null) {
