@@ -360,37 +360,35 @@ function makeSignTexture({
   ctx.fillRect(0, 0, width, height);
 
   const grad = ctx.createLinearGradient(0, 0, 0, height);
-  grad.addColorStop(0, 'rgba(255,255,255,0.16)');
+  grad.addColorStop(0, 'rgba(255,255,255,0.06)');
   grad.addColorStop(0.5, 'rgba(255,255,255,0.0)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.25)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.22)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  ctx.strokeStyle = border;
-  ctx.lineWidth = 7;
-  ctx.strokeRect(7, 7, width - 14, height - 14);
+  ctx.strokeStyle = 'rgba(28,32,36,0.58)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(3, 3, width - 6, height - 6);
   ctx.fillStyle = accent;
-  ctx.fillRect(16, 16, 10, height - 32);
+  ctx.fillRect(10, 12, 6, height - 24);
 
   ctx.fillStyle = fg;
   ctx.textBaseline = 'middle';
   ctx.font = 'bold 34px "Noto Sans Bengali", "Segoe UI", sans-serif';
-  ctx.fillText(title, 40, subtitle ? height * 0.39 : height * 0.5, width - 60);
+  ctx.fillText(title, 30, subtitle ? height * 0.39 : height * 0.5, width - 48);
   if (subtitle) {
     ctx.fillStyle = accent;
     ctx.font = '600 20px "Manrope", "Noto Sans Bengali", sans-serif';
-    ctx.fillText(subtitle, 40, height * 0.72, width - 60);
+    ctx.fillText(subtitle, 30, height * 0.72, width - 48);
   }
-  // Subtle real Bangladeshi panaflex top-edge monsoon patina, steel mounting rivets & fine print grain
-  const topDrip = ctx.createLinearGradient(0, 0, 0, height * 0.24);
-  topDrip.addColorStop(0, 'rgba(16,18,16,0.22)');
-  topDrip.addColorStop(1, 'rgba(16,18,16,0)');
+  // Authentic sun-faded Bangladeshi panaflex monsoon weathering & subtle edge rust patina
+  const topDrip = ctx.createLinearGradient(0, 0, 0, height * 0.30);
+  topDrip.addColorStop(0, 'rgba(22,20,16,0.28)');
+  topDrip.addColorStop(1, 'rgba(22,20,16,0)');
   ctx.fillStyle = topDrip;
-  ctx.fillRect(0, 0, width, height * 0.24);
-  ctx.fillStyle = 'rgba(210,218,228,0.55)';
-  for (const [rx, ry] of [[18, 18], [width - 18, 18], [18, height - 18], [width - 18, height - 18]]) {
-    ctx.beginPath(); ctx.arc(rx, ry, 4, 0, Math.PI * 2); ctx.fill();
-  }
+  ctx.fillRect(0, 0, width, height * 0.30);
+  ctx.fillStyle = 'rgba(218,210,196,0.10)';
+  ctx.fillRect(0, 0, width, height);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -445,9 +443,9 @@ function makeCustomBannerTexture({
   ctx.fillRect(0, 0, width, height);
 
   if (border) {
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(6, 6, width - 12, height - 12);
+    ctx.strokeStyle = 'rgba(30,34,38,0.55)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(3, 3, width - 6, height - 6);
   }
 
   ctx.textBaseline = 'middle';
@@ -2246,15 +2244,15 @@ function allocSignAtlasSlot(bank, srcCanvas) {
     tex.anisotropy = 16;
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
-      color: 0xe6e0d4,
+      color: 0xd8d2c6,
       emissive: 0xffffff,
       emissiveMap: tex,
       emissiveIntensity: 0.0,
-      roughness: 0.56,
-      metalness: 0.04,
+      roughness: 0.72,
+      metalness: 0.02,
       side: THREE.DoubleSide,
     });
-    bank.emissiveList.push({ mat, day: 0.0, night: 1.38 });
+    bank.emissiveList.push({ mat, day: 0.0, night: 0.92 });
     page = { canvas, ctx, tex, mat, used: 0 };
     bank._signAtlases.push(page);
   }
@@ -2710,23 +2708,22 @@ function addKccWaitingShed(staticG, dynamicG, bank, phys, { cx, cz, rotY }) {
 }
 
 /**
- * Real 3D Photorealistic Tropical Khulna Shade Tree (`ku_real_raintree.glb` / `ku_real_bakul_shade.glb`)
- * queued into GPU-instanced GLB batches (zero flat crossed-plane cartoon cards!).
+ * Real 3D Photorealistic Tropical Green Khulna Shade Tree (`ku_opt_raintree.glb` / `ku_opt_mango.glb`)
+ * queued into GPU-instanced GLB batches (100% lush green Bangladeshi foliage — ZERO spiky red stick trees!).
  */
 function addRealisticLeafyTree(_staticG, _highDetailG, bank, x, z, scale = 1.0, seedVal = 801) {
   const rotY = ((seedVal * 1.6180339) % 1) * Math.PI * 2;
-  const targetH = (8.4 + ((seedVal % 19) / 19) * 2.2) * scale;
+  const targetH = (8.8 + ((seedVal % 19) / 19) * 2.2) * scale;
   if (seedVal % 2 === 0) bank.botanicalQueue.raintree.push([x, z, targetH, rotY, 0.0]);
-  else bank.botanicalQueue.bakul.push([x, z, targetH * 0.92, rotY, 0.0]);
+  else bank.botanicalQueue.bakul.push([x, z, targetH * 0.94, rotY, 0.0]);
 }
 
 /**
- * Iconic Fiery Red-Blossom Bangladeshi Krishnachura Flame Tree (`ku_real_krishnachura.glb`)
- * casting lush dappled shadows over Khan Jahan Ali Road & Haji Mohsin Road!
+ * Lush Deep-Green Khulna Bakul/Mahogany Shade Tree (`ku_opt_bakul.glb` — 100% faithful to real KJA & Kaborkhana Street View!)
  */
 function addKrishnachuraTree(bank, x, z, scale = 1.0, seedVal = 777) {
   const rotY = ((seedVal * 2.1371) % 1) * Math.PI * 2;
-  const targetH = (9.6 + ((seedVal % 13) / 13) * 2.2) * scale;
+  const targetH = (9.2 + ((seedVal % 13) / 13) * 2.2) * scale;
   bank.botanicalQueue.krishnachura.push([x, z, targetH, rotY, 0.0]);
 }
 
@@ -2835,19 +2832,13 @@ function addKjaCenterMedianAndLamps(staticG, dynamicG, highDetailG, bank, phys, 
     addRotBox(staticG, [0.86, 0.24, step + 0.04], [p.x, 0.12, p.z], bank.curbYellowBlack, p.yaw, { castShadow: false, uvScale: 1.8 });
     addRotBox(staticG, [0.76, 0.045, step + 0.04], [p.x, 0.255, p.z], bank.concrete, p.yaw, { castShadow: false });
     phys.addOBB(p.x, p.z, 0.90, step + 0.04, p.yaw, 0.45);
-    // Lush ornamental flowering median shrubs + reflective yellow cat's-eye road studs in High/4K Extreme mode (0 tris on Low Smooth!)
+    // Authentic clean concrete KCC center road divider (matches real Street View `seg_01_04`/`seg_02_07` — ZERO fake red bushes in concrete!)
     if (highDetailG) {
       if (Math.floor(s / step) % 2 === 0 && !isBroken(p.x, p.z, 4.0)) {
         // Reflective yellow cat's-eye road studs flanking median curb edge
         for (const side of [-1, 1]) {
           addRotBox(highDetailG, [0.11, 0.032, 0.14], [p.x + p.nex * side * 0.52, 0.022, p.z + p.nez * side * 0.52], bank.catEyeYellow, p.yaw, { castShadow: false });
         }
-      }
-      if (Math.floor(s / step) % 2 === 1 && !isBroken(p.x, p.z, 5.2)) {
-        // Authentic KCC recessed soil planter well + REAL 3D instanced tropical Ixora flowering median hedge (`ku_real_ixora_shrub.glb`)!
-        addRotBox(highDetailG, [0.58, 0.055, 2.35], [p.x, 0.27, p.z], bank.planterSoil, p.yaw, { castShadow: false });
-        bank.botanicalQueue.shrub.push([p.x - p.ux * 0.55, p.z - p.uz * 0.55, 0.78, p.yaw + 0.4, 0.27]);
-        bank.botanicalQueue.shrub.push([p.x + p.ux * 0.55, p.z + p.uz * 0.55, 0.84, p.yaw + 2.1, 0.27]);
       }
     }
   }
@@ -3056,6 +3047,7 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
   cx, cz, rotY = 0, w = 14.5, d = 9.5, floors = 4,
   wallMat, trimMat, accentMat, awningMat, shutterMat,
   showcaseMat = null,
+  showOpenBay = false,
   windowMat = null,
   signTitle, signSub, signBg = '#064e3b', upperSign = null,
   seed = 501,
@@ -3104,7 +3096,7 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
   const glassFrontMat = autoShopShowcase;
   for (let i = 0; i < shopBays; i++) {
     const bx = -(w - 0.6) * 0.5 + (i + 0.5) * bayW;
-    const isGlassBay = i === Math.floor(shopBays * 0.5);
+    const isGlassBay = Boolean(showOpenBay || showcaseMat) && i === Math.floor(shopBays * 0.5);
     // Thick concrete structural arcade column framing each recessed shop bay!
     box(g, [0.34, gfH, gfRecess + 0.24], [bx - bayW * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5 - gfRecess * 0.42], trimMat);
     if (isGlassBay) {
@@ -3258,11 +3250,11 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
     addSignBox(
       dg,
       bank,
-      { title: signTitle, subtitle: signSub, bg: signBg, accent: '#fde047', width: 640 },
-      [0, FOOTPATH_H + 3.44, d * 0.5 + 0.24],
+      { title: signTitle, subtitle: signSub, bg: signBg, accent: '#fef3c7', width: 640 },
+      [0, FOOTPATH_H + 3.36, d * 0.5 + 0.22],
       0,
-      Math.min(w - 1.6, 6.8),
-      1.14,
+      Math.min(w - 2.4, 5.4),
+      0.86,
     );
   }
   if (upperSign && floors >= 3) {
@@ -3272,8 +3264,8 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
       upperSign,
       [0, FOOTPATH_H + gfH + 2.95, d * 0.5 + 0.30],
       0,
-      Math.min(w - 1.4, 8.8),
-      1.12,
+      Math.min(w - 1.6, 8.4),
+      1.04,
     );
   }
 }
@@ -4006,61 +3998,57 @@ function addJannatunKhatunEtimkhanaFront(staticG, dynamicG, highDetailG, bank, p
   box(g, [w + 0.16, 1.08, 0.26], [0, totalH + 0.54, d * 0.5 + 0.06], bank.ochreWall);
   box(g, [w + 0.28, 0.14, 0.34], [0, totalH + 1.12, d * 0.5 + 0.06], bank.creamWall);
 
-  // Ground-floor roadside shops (জনতা পুস্তকালয় · মায়ের দোয়া স্টেশনারি) + open glowing bookshop bays + slanted BLUE TARP awnings!
+  // Ground-floor roadside shops matching `seg_01_05` & `seg_01_07` (corrugated shutters, rusted tin eaves & weathered canvas awnings!)
   const shops = 6;
   const sw = (w - 0.6) / shops;
+  const eaveTin = box(g, [w + 0.3, 0.08, 1.35], [0, FOOTPATH_H + 2.66, d * 0.5 + 0.58], bank.corrugatedTin);
+  eaveTin.rotation.x = 0.20;
   for (let i = 0; i < shops; i++) {
     const sx = -(w - 0.6) * 0.5 + (i + 0.5) * sw;
     box(g, [0.22, gfH, 0.28], [sx - sw * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5], bank.creamWall);
-    if (i === 1 || i === 4) {
-      addFullUvBox(dg, [sw - 0.24, 2.38, 0.12], [sx, FOOTPATH_H + 1.24, d * 0.5 + 0.05], bank.shopShowcaseGeneral);
-      box(dg, [sw * 0.65, 0.04, 0.06], [sx, FOOTPATH_H + 2.46, d * 0.5 + 0.22], bank.lampGlow, { castShadow: false });
-    } else {
-      box(g, [sw - 0.22, 2.45, 0.12], [sx, FOOTPATH_H + 1.26, d * 0.5 + 0.04], i % 2 === 0 ? bank.shutterBlue : bank.shutterGrey);
-    }
-    if (i === 1 || i === 3 || i === 4) {
-      const tarp = box(g, [sw - 0.10, 0.06, 1.55], [sx, FOOTPATH_H + 2.52, d * 0.5 + 0.76], bank.blueTarp, { castShadow: false });
-      tarp.rotation.x = 0.26;
+    box(g, [sw - 0.22, 2.45, 0.12], [sx, FOOTPATH_H + 1.26, d * 0.5 + 0.04], i % 3 === 0 ? bank.shutterRust : (i % 3 === 1 ? bank.shutterGrey : bank.shutterGreen));
+    if (i === 1 || i === 3) {
+      const tarp = box(g, [sw - 0.12, 0.05, 1.48], [sx, FOOTPATH_H + 2.38, d * 0.5 + 0.88], i === 1 ? bank.blueTarp : bank.weatheredGreyCream, { castShadow: false });
+      tarp.rotation.x = 0.28;
       if (highDetailG) {
         const hg = new THREE.Group();
         hg.position.set(cx, 0, cz);
         hg.rotation.y = rotY;
         highDetailG.add(hg);
-        cylinder(hg, 0.032, 0.035, 2.32, [sx - sw * 0.42, FOOTPATH_H + 1.16, d * 0.5 + 1.42], bank.steelDark, 6);
-        cylinder(hg, 0.032, 0.035, 2.32, [sx + sw * 0.42, FOOTPATH_H + 1.16, d * 0.5 + 1.42], bank.steelDark, 6);
+        cylinder(hg, 0.028, 0.032, 2.25, [sx - sw * 0.42, FOOTPATH_H + 1.12, d * 0.5 + 1.52], bank.steelDark, 6);
+        cylinder(hg, 0.028, 0.032, 2.25, [sx + sw * 0.42, FOOTPATH_H + 1.12, d * 0.5 + 1.52], bank.steelDark, 6);
       }
     }
   }
 
-  // Parapet Bengali Signage: জান্নাতুন খাতুন এতিমখানা
+  // Authentic concrete parapet header: জান্নাতুন খাতুন এতিমখানা (`seg_01_05` & `seg_01_07`)
   addBannerBox(
     dg,
     bank,
     {
       title: 'জান্নাতুন খাতুন এতিমখানা',
-      subtitle: 'খুলনা আলিয়া কামিল মাদরাসা সংলগ্ন · ৮৮, খানজাহান আলী রোড, খুলনা',
-      bg: '#e5c98a',
-      fg: '#5a1e16',
-      subFg: '#3f2a1d',
-      border: '#78350f',
+      subtitle: '৮৮, খানজাহান আলী রোড · খুলনা',
+      bg: '#d9c088',
+      fg: '#5a2818',
+      subFg: '#3f2e1e',
+      border: '#8c6d3f',
       width: 900,
-      height: 190,
+      height: 180,
     },
-    [0, totalH + 0.56, d * 0.5 + 0.24],
+    [0, totalH + 0.54, d * 0.5 + 0.22],
     0,
-    14.5,
-    1.02,
-    { emissiveDay: 0.16, emissiveNight: 0.95 },
+    12.8,
+    0.88,
   );
-  addBannerBox(dg, bank, { title: 'জনতা পুস্তকালয় ও লাইব্রেরি', subtitle: 'মাদ্রাসা বই, খাতা ও স্টেশনারি', bg: '#1e3a8a', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 520, height: 150 }, [-5.6, FOOTPATH_H + 3.05, d * 0.5 + 0.22], 0, 5.4, 0.78);
-  addBannerBox(dg, bank, { title: 'মায়ের দোয়া স্টেশনারি ও ফটোকপি', subtitle: 'কম্পিউটার কম্পোজ · প্রিন্ট · আলিয়া গেট সংলগ্ন', bg: '#065f46', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 520, height: 150 }, [5.6, FOOTPATH_H + 3.05, d * 0.5 + 0.22], 0, 5.4, 0.78);
+  addBannerBox(dg, bank, { title: 'স্মার্ট পাওয়ার · আল হেলাল ভ্যারাইটি', subtitle: '৮৮ খানজাহান আলী রোড', bg: '#e8e2d6', fg: '#991b1b', subFg: '#1e293b', border: '#64748b', width: 520, height: 145 }, [-5.4, FOOTPATH_H + 3.04, d * 0.5 + 0.22], 0, 4.4, 0.68);
+  addBannerBox(dg, bank, { title: 'স্টীলটেক · এস.আর স্টীল এন্ড ফার্নিচার', subtitle: 'খুলনা আলিয়া মাদ্রাসা সংলগ্ন', bg: '#ece6da', fg: '#1e293b', subFg: '#7f1d1d', border: '#475569', width: 520, height: 145 }, [5.4, FOOTPATH_H + 3.04, d * 0.5 + 0.22], 0, 4.4, 0.68);
 }
 
 /**
- * 105 Khan Jahan Ali Road (Immediately SE of Khulna Alia Kamil Madrasah Main Gate):
- * Authentic corrugated tin-roof roadside shops (d = 2.2m snug along Alia SE wall) + `ক্যাডেট MCSK কোচিং হাউজ` pole poster!
+ * 105 & 88 Khan Jahan Ali Road Corrugated Tin-Roof Roadside Shops (`seg_01_05` SE & `seg_01_07` NW):
+ * SE right of Alia Gate carries the REAL yellow/red `Bright Academy` tin-shop banner seen in `seg_01_05`!
  */
-function addAliaSeTinShops(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 22.0, d = 2.2 }) {
+function addAliaSeTinShops(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 22.0, d = 2.2, isAliaSe = true }) {
   const h = 3.05;
   phys.addOBB(cx, cz, w, d, rotY, h + 0.6);
 
@@ -4077,15 +4065,20 @@ function addAliaSeTinShops(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 22
   box(g, [w, h, d], [0, FOOTPATH_H + h * 0.5, 0], bank.weatheredGreyCream);
   const roof = box(g, [w + 0.6, 0.10, d + 1.45], [0, FOOTPATH_H + h + 0.36, 0.36], bank.corrugatedTin);
   roof.rotation.x = 0.14;
-  const bays = 6;
+  const bays = Math.max(4, Math.round(w / 3.5));
   const bw = (w - 0.5) / bays;
   for (let i = 0; i < bays; i++) {
     const bx = -(w - 0.5) * 0.5 + (i + 0.5) * bw;
-    box(g, [bw - 0.22, 2.38, 0.12], [bx, FOOTPATH_H + 1.22, d * 0.5 + 0.04], i % 3 === 0 ? bank.shutterRust : (i % 3 === 1 ? bank.shutterTeal : bank.shutterGrey));
+    box(g, [bw - 0.22, 2.38, 0.12], [bx, FOOTPATH_H + 1.22, d * 0.5 + 0.04], i % 3 === 0 ? bank.shutterRust : (i % 3 === 1 ? bank.shutterGrey : bank.shutterGreen));
   }
-  // Mounted cleanly beneath the raised slanted roof overhang so ZERO tin roof edge clips Bengali letters!
-  addBannerBox(dg, bank, { title: 'আলিয়া গেট টি স্টল ও স্টেশনারি · ১০৫ কেজেএ রোড', subtitle: 'চা · নাস্তা · ফটোকপি · ফ্লেক্সিলোড · খুলনা', bg: '#78350f', fg: '#ffffff', subFg: '#fde047', border: '#fef08a', width: 640, height: 150 }, [-4.6, FOOTPATH_H + 2.74, d * 0.5 + 0.26], 0, 6.0, 0.74);
-  addBannerBox(dg, bank, { title: 'বিসমিল্লাহ বুক হাউস ও কনফেকশনারি', subtitle: 'আলিয়া মাদ্রাসা পূর্ব পাশ · খানজাহান আলী রোড', bg: '#064e3b', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 640, height: 150 }, [5.2, FOOTPATH_H + 2.74, d * 0.5 + 0.26], 0, 6.0, 0.74);
+  if (isAliaSe) {
+    // 1:1 Authentic `seg_01_05` right of Alia Gate: `Bright Academy` yellow/red signboard on the weathered corrugated tin shop!
+    addBannerBox(dg, bank, { title: 'Bright Academy', subtitle: '৩য় থেকে আলিম একাডেমিক ব্যাচ · খুলনা', bg: '#e8c448', fg: '#991b1b', subFg: '#1f2937', border: '#7f1d1d', width: 580, height: 155 }, [-4.4, FOOTPATH_H + 2.66, d * 0.5 + 0.24], 0, 5.2, 0.78);
+    addBannerBox(dg, bank, { title: 'আলিয়া গেট স্টেশনারি ও টি স্টল', subtitle: '১০৫ খানজাহান আলী রোড', bg: '#e6dfd2', fg: '#1e3a8a', subFg: '#475569', border: '#64748b', width: 560, height: 145 }, [4.8, FOOTPATH_H + 2.66, d * 0.5 + 0.24], 0, 4.8, 0.68);
+  } else {
+    // Authentic `seg_01_07` weathered roadside steel & hardware tin shops between ATM and Etimkhana!
+    addBannerBox(dg, bank, { title: 'খুলনা স্টিল ও হার্ডওয়্যার', subtitle: '৮৮ খানজাহান আলী রোড', bg: '#e6e0d4', fg: '#1e293b', subFg: '#7f1d1d', border: '#64748b', width: 560, height: 145 }, [0, FOOTPATH_H + 2.66, d * 0.5 + 0.24], 0, 4.8, 0.68);
+  }
 }
 
 /**
@@ -4301,33 +4294,38 @@ function addSteelKingAndAbuTalhaBuilding(staticG, dynamicG, highDetailG, bank, p
   box(g, [3.2, 2.05, 3.2], [mainOffX + 1.8, totalH + 1.02, -0.4], bank.weatheredGreyCream);
   cylinder(g, 0.52, 0.56, 1.15, [mainOffX - 3.6, totalH + 0.65, -0.8], bank.waterTank, 10);
 
-  // Ground-floor 4 dark corrugated shutter & open showroom bays
+  // Ground-floor 4 weathered shutter & real open dark steel-furniture showroom bay (`seg_01_08` — NO white tea-cups!)
   const bw = (mainW - 0.8) / 4;
   for (let i = 0; i < 4; i++) {
     const bx = mainOffX - (mainW - 0.8) * 0.5 + (i + 0.5) * bw;
     box(g, [0.28, gfH, 0.34], [bx - bw * 0.5, FOOTPATH_H + gfH * 0.5, d * 0.5], bank.weatheredGreyCream);
     if (i === 3) {
-      addFullUvBox(dg, [bw - 0.26, 2.48, 0.14], [bx, FOOTPATH_H + 1.30, d * 0.5 + 0.04], bank.shopShowcaseCrockery);
+      // Deep shaded open steel-almirah showroom interior (`seg_01_08`!) with recessed steel cabinets inside!
+      box(g, [bw - 0.24, 2.52, 0.14], [bx, FOOTPATH_H + 1.30, d * 0.5 + 0.02], bank.verandaShadow, { castShadow: false });
+      addFullUvBox(g, [0.84, 1.82, 0.16], [bx - 0.85, FOOTPATH_H + 0.94, d * 0.5 + 0.06], bank.almirahSilver);
+      addFullUvBox(g, [0.84, 1.82, 0.16], [bx + 0.05, FOOTPATH_H + 0.94, d * 0.5 + 0.06], bank.almirahBlue);
+      addFullUvBox(g, [0.84, 1.82, 0.16], [bx + 0.92, FOOTPATH_H + 0.94, d * 0.5 + 0.06], bank.almirahRed);
+      box(g, [bw - 0.18, 0.18, 0.24], [bx, FOOTPATH_H + 2.66, d * 0.5 + 0.08], bank.steelDark);
     } else {
       box(g, [bw - 0.24, 2.55, 0.14], [bx, FOOTPATH_H + 1.32, d * 0.5 + 0.04], i === 0 ? bank.shutterRust : bank.shutterGrey);
       box(g, [bw - 0.18, 0.18, 0.24], [bx, FOOTPATH_H + 2.66, d * 0.5 + 0.08], bank.steelDark);
     }
   }
-  // Authentic multi-color ground-floor signboards matching `seg_01_08` (Green left + Yellow center + White/Blue `দি স্টীল কিং` right!)
-  addBannerBox(dg, bank, { title: 'রয়েল স্টীল ফার্নিচার', subtitle: 'আলমারি ও ওয়ারড্রব · ৮৮ কেজেএ রোড', bg: '#15803d', fg: '#ffffff', subFg: '#fef08a', border: '#ffffff', width: 460, height: 150 }, [mainOffX - 4.7, FOOTPATH_H + 3.25, d * 0.5 + 0.26], 0, 4.4, 0.98);
-  addBannerBox(dg, bank, { title: 'খুলনা স্টীল হাউস', subtitle: 'স্টিল খাট, আলমিরা ও অফিস ফার্নিচার', bg: '#facc15', fg: '#1e3a8a', subFg: '#991b1b', border: '#1e3a8a', width: 460, height: 150 }, [mainOffX - 0.1, FOOTPATH_H + 3.25, d * 0.5 + 0.26], 0, 4.4, 0.98);
+  // Authentic weathered ground-floor signboards matching `seg_01_08` (compact realistic heights — ZERO oversized billboards!)
+  addBannerBox(dg, bank, { title: 'রয়েল স্টীল ফার্নিচার', subtitle: '৮৮ খানজাহান আলী রোড', bg: '#e5e0d4', fg: '#14532d', subFg: '#334155', border: '#475569', width: 460, height: 145 }, [mainOffX - 4.7, FOOTPATH_H + 3.16, d * 0.5 + 0.24], 0, 3.8, 0.74);
+  addBannerBox(dg, bank, { title: 'খুলনা স্টীল হাউস', subtitle: 'স্টিল আলমারি ও ফার্নিচার', bg: '#ead874', fg: '#1e3a8a', subFg: '#7f1d1d', border: '#475569', width: 460, height: 145 }, [mainOffX - 0.1, FOOTPATH_H + 3.16, d * 0.5 + 0.24], 0, 3.8, 0.74);
   addBannerBox(
     dg, bank,
     {
-      topTag: 'A QUALITY FURNITURE SHOP · ৮৮ কেজেএ রোড',
+      topTag: 'A QUALITY FURNITURE SHOP',
       title: 'দি স্টীল কিং · The Steel King',
-      subtitle: 'স্টিল আলমারি ও ফাইল কেবিনেট শোরুম',
-      bg: '#ffffff', headerBg: '#1e3a8a', fg: '#b91c1c', subFg: '#0f172a', border: '#1e3a8a', width: 560, height: 175,
+      subtitle: 'স্টিল আলমারি ও কেবিনেট শোরুম',
+      bg: '#ece8df', headerBg: '#233b6e', fg: '#991b1b', subFg: '#1e293b', border: '#475569', width: 560, height: 170,
     },
-    [mainOffX + 4.7, FOOTPATH_H + 3.25, d * 0.5 + 0.28], 0, 4.7, 1.06, { emissiveDay: 0.26, emissiveNight: 1.50 },
+    [mainOffX + 4.7, FOOTPATH_H + 3.16, d * 0.5 + 0.26], 0, 4.1, 0.86,
   );
 
-  // 2) SEPARATE ADJACENT 1-STOREY CORRUGATED TIN-ROOF SHOP: BRIGHT YELLOW & RED `ABU TALHA'S` (`seg_01_08` right!)
+  // 2) SEPARATE ADJACENT 1-STOREY CORRUGATED TIN-ROOF SHOP: YELLOW & RED `ABU TALHA'S` (`seg_01_08` right!)
   box(g, [shopW, 3.25, 5.2], [shopOffX, FOOTPATH_H + 1.625, d * 0.5 - 2.6], bank.weatheredGreyCream);
   const tinRoof = box(g, [shopW + 0.6, 0.10, 6.4], [shopOffX, FOOTPATH_H + 3.40, d * 0.5 - 2.1], bank.corrugatedTin);
   tinRoof.rotation.x = 0.16;
@@ -4337,13 +4335,15 @@ function addSteelKingAndAbuTalhaBuilding(staticG, dynamicG, highDetailG, bank, p
     dg, bank,
     {
       title: "ABU TALHA'S",
-      subtitle: 'RAINBOW · রঙ ও হার্ডওয়্যার · ৮৮ কেজেএ রোড',
-      bg: '#facc15', fg: '#b91c1c', subFg: '#0f172a', border: '#7f1d1d', width: 560, height: 170,
+      subtitle: 'RAINBOW · ৮৮ খানজাহান আলী রোড',
+      bg: '#e6c548', fg: '#991b1b', subFg: '#111827', border: '#7f1d1d', width: 560, height: 160,
     },
-    [shopOffX, FOOTPATH_H + 3.05, d * 0.5 + 0.28], 0, 5.8, 0.98, { emissiveDay: 0.26, emissiveNight: 1.50 },
+    [shopOffX, FOOTPATH_H + 3.02, d * 0.5 + 0.26], 0, 4.9, 0.80,
   );
-  // Tall coconut palms rising behind `ABU TALHA'S` tin-roof shop (`seg_01_08`!)
-  addCoconutPalm(staticG, bank, cx + Math.cos(rotY) * (shopOffX + 0.5) - Math.sin(rotY) * 6.5, cz - Math.sin(rotY) * (shopOffX + 0.5) - Math.cos(rotY) * 6.5, 11.4, 961);
+  // 3 Tall Green Coconut Palms rising right behind `The Steel King` & `ABU TALHA'S` (`seg_01_08` exact skyline!)
+  addCoconutPalm(staticG, bank, cx + Math.cos(rotY) * (shopOffX + 0.5) - Math.sin(rotY) * 6.5, cz - Math.sin(rotY) * (shopOffX + 0.5) - Math.cos(rotY) * 6.5, 11.8, 961);
+  addCoconutPalm(staticG, bank, cx + Math.cos(rotY) * (mainOffX - 5.2) - Math.sin(rotY) * 7.4, cz - Math.sin(rotY) * (mainOffX - 5.2) - Math.cos(rotY) * 7.4, 12.2, 963);
+  addCoconutPalm(staticG, bank, cx + Math.cos(rotY) * (mainOffX + 3.8) - Math.sin(rotY) * 7.2, cz - Math.sin(rotY) * (mainOffX + 3.8) - Math.cos(rotY) * 7.2, 11.0, 965);
 
   // Realistic Glossy Enamel 3D Steel Almirah Display + Teak Wooden Furniture Display (`কাঠের আসবাব`) tucked neatly under eaves!
   if (highDetailG) {
@@ -4370,17 +4370,18 @@ function addSteelKingAndAbuTalhaBuilding(staticG, dynamicG, highDetailG, bank, p
 }
 
 /**
- * 89-90 Khan Jahan Ali Road (SW Side, DIRECTLY ACROSS FROM ALIA MADRASAH MAIN GATE!):
- * 3-Storey White & Terracotta-Trim Building — `Bright Academy · ব্রাইট একাডেমী` + `সমান হোমিও হল`!
+ * 89-90 Khan Jahan Ali Road (SW Side, Directly Across from Alia Madrasah Main Gate — `seg_01_04` Left!):
+ * Authentic weathered 2-storey Khulna concrete shutter commercial row (NO misplaced Bright Academy billboard here —
+ * `Bright Academy` is on the NE side beside Alia Gate as seen in `seg_01_05`!).
  */
 function addBrightAcademyBuilding(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 22.0, d = 9.8 }) {
   addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
-    cx, cz, rotY, w, d, floors: 3,
-    wallMat: bank.whiteWall,
+    cx, cz, rotY, w, d, floors: 2,
+    wallMat: bank.weatheredGreyCream,
     trimMat: bank.marbleWhite,
-    accentMat: bank.terracottaWall,
-    awningMat: bank.awningRed,
-    shutterMat: bank.shutterBlue,
+    accentMat: bank.sandWall,
+    awningMat: bank.corrugatedTin,
+    shutterMat: bank.shutterGrey,
     signTitle: null,
     seed: 577,
   });
@@ -4390,70 +4391,42 @@ function addBrightAcademyBuilding(staticG, dynamicG, bank, phys, { cx, cz, rotY,
   dg.rotation.y = rotY;
   dynamicG.add(dg);
 
-  // Bold Yellow & Red Upper Banner: Bright Academy · ব্রাইট একাডেমী
+  // Modest real-scale weathered Khulna ground-floor shopfront signs matching `seg_01_04` left
   addBannerBox(
     dg,
     bank,
     {
-      topTag: '৩য় থেকে আলিম · একাডেমী ব্যাচ চলছে · খুলনা আলিয়া মাদ্রাসার বিপরীতে',
-      title: 'Bright Academy · ব্রাইট একাডেমী',
-      subtitle: 'অভিজ্ঞ শিক্ষকমণ্ডলী দ্বারা পরিচালিত · ৮৯ খানজাহান আলী রোড, খুলনা',
-      bg: '#facc15',
-      headerBg: '#b91c1c',
-      fg: '#991b1b',
-      subFg: '#111827',
-      stripeA: '#dc2626',
-      stripeB: '#1e3a8a',
-      border: '#991b1b',
-      width: 960,
-      height: 230,
+      title: 'খানজাহান আলী স্টীল ও হার্ডওয়্যার',
+      subtitle: '৮৯ খানজাহান আলী রোড · খুলনা',
+      bg: '#e5e0d4',
+      fg: '#1e3a8a',
+      subFg: '#475569',
+      border: '#64748b',
+      width: 580,
+      height: 150,
     },
-    [0, FOOTPATH_H + 6.95, d * 0.5 + 0.92],
+    [-4.8, FOOTPATH_H + 3.28, d * 0.5 + 0.24],
     0,
-    14.8,
-    1.55,
-    { emissiveDay: 0.30, emissiveNight: 1.55 },
-  );
-
-  // Ground-Floor `সমান হোমিও হল` Open Illuminated Pharmacy Interior Showcase & Coaching Signboards
-  addFullUvBox(dg, [3.15, 2.40, 0.16], [-5.2, FOOTPATH_H + 1.44, d * 0.5 - 0.34], bank.shopShowcasePharmacy);
-  box(dg, [2.4, 0.04, 0.06], [-5.2, FOOTPATH_H + 2.66, d * 0.5 - 0.14], bank.lampGlow, { castShadow: false });
-  addNightLightPool(dg, bank, -5.2, d * 0.5 + 1.8, 3.8, 0.015);
-  addBannerBox(
-    dg,
-    bank,
-    {
-      title: 'সমান হোমিও হল ও ফার্মেসি',
-      subtitle: 'জার্মান ও দেশি হোমিওপ্যাথিক ঔষধ · আলিয়া গেট বিপরীত',
-      bg: '#065f46',
-      fg: '#ffffff',
-      subFg: '#fde047',
-      border: '#ffffff',
-      width: 640,
-      height: 170,
-    },
-    [-5.0, FOOTPATH_H + 3.45, d * 0.5 + 0.28],
-    0,
-    9.2,
-    1.05,
+    5.6,
+    0.78,
   );
   addBannerBox(
     dg,
     bank,
     {
-      title: 'ব্রাইট একাডেমী অফিস ও বুক কর্নার',
-      subtitle: 'ভর্তি চলছে · প্লে থেকে আলিম স্পেশাল ব্যাচ',
-      bg: '#991b1b',
-      fg: '#fef08a',
-      subFg: '#ffffff',
-      border: '#facc15',
-      width: 640,
-      height: 170,
+      title: 'মদিনা ইলেকট্রিক এন্ড মেশিনারিজ',
+      subtitle: 'আলিয়া মাদ্রাসা বিপরীত · খুলনা',
+      bg: '#dce6dc',
+      fg: '#14532d',
+      subFg: '#334155',
+      border: '#64748b',
+      width: 580,
+      height: 150,
     },
-    [5.2, FOOTPATH_H + 3.45, d * 0.5 + 0.28],
+    [4.6, FOOTPATH_H + 3.28, d * 0.5 + 0.24],
     0,
-    9.2,
-    1.05,
+    5.2,
+    0.78,
   );
 }
 
@@ -4775,36 +4748,20 @@ function addMohsinBlueGlassTower(staticG, dynamicG, bank, phys, { cx, cz, rotY, 
     g.add(rg, rg2);
   }
 
-  // West-facing Haji Mohsin Rd signboard + South-facing Kaborkhana More corner storefront & signboard!
-  addBannerBox(
-    dg, bank,
-    {
-      title: 'মহসিন টাওয়ার · মেডিকেল হল ও সুপার শপ',
-      subtitle: 'কবরখানা মোড় উত্তর · ৩৩ হাজী মহসিন রোড, খুলনা',
-      bg: '#0c4a6e', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 680, height: 170,
-    },
-    [0, FOOTPATH_H + 3.44, d * 0.5 + 0.28], 0, 10.6, 1.04,
-  );
-  // South-facing ground-floor corner storefront (+X local faces Kaborkhana More!)
+  // Authentic `seg_03_03` clean ground-floor modern rolling shutters + shaded glass apartment lobby entrance (NO invented giant banners or copy-pasted bakery photos!)
   box(g, [0.42, 0.16, 8.8], [w * 0.5 + 0.20, FOOTPATH_H + 0.08, 0], bank.marbleWhite, { castShadow: false });
-  addFullUvBox(dg, [0.16, 2.25, 3.6], [w * 0.5 + 0.05, FOOTPATH_H + 1.48, 0.0], bank.shopShowcaseBakery);
-  box(g, [0.14, 2.45, 2.4], [w * 0.5 + 0.05, FOOTPATH_H + 1.32, -3.35], bank.shutterBlue);
-  box(g, [0.14, 2.45, 2.4], [w * 0.5 + 0.05, FOOTPATH_H + 1.32, 3.35], bank.shutterBlue);
-  box(g, [1.15, 0.12, 9.6], [w * 0.5 + 0.54, FOOTPATH_H + 2.86, 0], bank.awningBlue);
-  addBannerBox(
-    dg, bank,
-    {
-      title: 'মহসিন টাওয়ার · ৩৩ হাজী মহসিন রোড',
-      subtitle: 'কবরখানা মোড় উত্তর-পূর্ব কর্নার · খুলনা',
-      bg: '#0c4a6e', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 640, height: 165,
-    },
-    [w * 0.5 + 0.28, FOOTPATH_H + 3.46, 0], Math.PI * 0.5, 8.6, 0.98,
-  );
+  box(g, [0.14, 2.55, 2.5], [w * 0.5 + 0.05, FOOTPATH_H + 1.32, -3.2], bank.shutterGrey);
+  box(g, [0.14, 2.55, 2.5], [w * 0.5 + 0.05, FOOTPATH_H + 1.32, 3.2], bank.shutterBlue);
+  // Recessed dark Thai-glass residential entrance lobby with slim aluminum mullion doors
+  box(g, [0.18, 2.55, 3.1], [w * 0.5 + 0.02, FOOTPATH_H + 1.32, 0.0], bank.verandaShadow, { castShadow: false });
+  addFullUvBox(g, [0.12, 2.35, 2.7], [w * 0.5 + 0.06, FOOTPATH_H + 1.30, 0.0], bank.royalBlueGlass);
+  box(g, [0.18, 2.55, 0.08], [w * 0.5 + 0.09, FOOTPATH_H + 1.32, 0.0], bank.aluminum);
+  box(g, [1.05, 0.12, 9.6], [w * 0.5 + 0.50, FOOTPATH_H + 2.86, 0], bank.marbleWhite);
 }
 
 /**
- * 33 Haji Mohsin Road Entry Corner: 2-Storey Grey-Green Corner Shop with Angled Corrugated Tin Awning
- * + Detailed South Kaborkhana More Corner Elevation (open bakery/bKash window, side shutter, tin awning, posters & corner sign!).
+ * 33 Haji Mohsin Road Entry Corner (`seg_03_01` Left!): 2-Storey Weathered Corner Shop Row
+ * with corrugated shutters, blue cloth awning & TWO authentic red `রবি` (Robi) telecom shopfront boards!
  */
 function addCornerTinAwningShop(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 13.0, d = 9.0 }) {
   addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
@@ -4813,10 +4770,8 @@ function addCornerTinAwningShop(staticG, dynamicG, bank, phys, { cx, cz, rotY, w
     trimMat: bank.creamWall,
     accentMat: bank.slateTrim,
     awningMat: bank.corrugatedTin,
-    shutterMat: bank.shutterGreen,
-    signTitle: 'কবরখানা মোড় স্টোর ও ইলেকট্রিক · হাজী মহসিন রোড',
-    signSub: '৩৩ হাজী মহসিন রোড প্রবেশমুখ · খুলনা',
-    signBg: '#1e3a8a',
+    shutterMat: bank.shutterGrey,
+    signTitle: null,
     seed: 611,
   });
   const g = new THREE.Group();
@@ -4827,31 +4782,32 @@ function addCornerTinAwningShop(staticG, dynamicG, bank, phys, { cx, cz, rotY, w
   dg.position.set(cx, 0, cz);
   dg.rotation.y = rotY;
   dynamicG.add(dg);
-  const angledTin = box(g, [w + 0.4, 0.08, 1.85], [0, FOOTPATH_H + 2.68, d * 0.5 + 0.88], bank.corrugatedTin);
+  const angledTin = box(g, [w + 0.4, 0.08, 1.75], [0, FOOTPATH_H + 2.68, d * 0.5 + 0.82], bank.corrugatedTin);
   angledTin.rotation.x = 0.24;
 
-  // Detailed South Kaborkhana More Corner Elevation (-X local faces Kaborkhana More directly in Shot 06!)
+  // Authentic `seg_03_01` Left South Corner Elevation (-X local faces Kaborkhana More): shutters, blue tarp & red `রবি` boards!
   const sx = -w * 0.5;
-  box(g, [0.46, 0.16, 7.6], [sx - 0.22, FOOTPATH_H + 0.08, 0.2], bank.marbleWhite, { castShadow: false });
-  addFullUvBox(dg, [0.16, 2.28, 3.1], [sx - 0.04, FOOTPATH_H + 1.44, 1.65], bank.shopShowcaseBakery);
-  box(dg, [0.06, 0.04, 2.3], [sx - 0.24, FOOTPATH_H + 2.62, 1.65], bank.lampGlow, { castShadow: false });
-  box(g, [0.14, 2.48, 2.55], [sx - 0.04, FOOTPATH_H + 1.32, -1.65], bank.shutterGreen);
-  box(g, [0.22, 0.18, 2.65], [sx - 0.08, FOOTPATH_H + 2.64, -1.65], bank.steelDark);
-  // Peeling Khulna coaching/admission poster panel & electric meter box on corner pillar
-  addFullUvBox(g, [0.04, 1.25, 1.55], [sx - 0.04, FOOTPATH_H + 1.25, -3.55], bank.streetPosters);
+  box(g, [0.46, 0.16, 7.8], [sx - 0.22, FOOTPATH_H + 0.08, 0.0], bank.concrete, { castShadow: false });
+  box(g, [0.14, 2.48, 2.65], [sx - 0.04, FOOTPATH_H + 1.32, 1.75], bank.shutterRust);
+  box(g, [0.14, 2.48, 2.65], [sx - 0.04, FOOTPATH_H + 1.32, -1.65], bank.shutterGrey);
+  box(g, [0.22, 0.18, 6.2], [sx - 0.08, FOOTPATH_H + 2.64, 0.05], bank.steelDark);
+  // Peeling Khulna wall posters & electric meter box on corner pillar
+  addFullUvBox(g, [0.04, 1.25, 1.55], [sx - 0.04, FOOTPATH_H + 1.25, -3.65], bank.streetPosters);
   box(g, [0.18, 0.42, 0.28], [sx - 0.10, FOOTPATH_H + 1.85, 3.75], bank.transformerSteel, { castShadow: false });
-  const sideTin = box(g, [1.28, 0.08, 8.6], [sx - 0.56, FOOTPATH_H + 2.86, 0.0], bank.corrugatedTin);
+  // Signature faded blue tarp awning under corrugated tin eaves (`seg_03_01` left!)
+  const blueShade = box(g, [1.45, 0.06, 4.2], [sx - 0.68, FOOTPATH_H + 2.42, 1.55], bank.blueTarp, { castShadow: false });
+  blueShade.rotation.z = 0.26;
+  const sideTin = box(g, [1.22, 0.08, 8.4], [sx - 0.54, FOOTPATH_H + 2.86, 0.0], bank.corrugatedTin);
   sideTin.rotation.z = 0.18;
-  addBannerBox(
-    dg, bank,
-    {
-      title: 'কবরখানা মোড় কনফেকশনারি ও বিকাশ',
-      subtitle: '৩৩ হাজী মহসিন রোড প্রবেশমুখ · খুলনা →',
-      bg: '#065f46', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 640, height: 165,
-    },
-    [sx - 0.26, FOOTPATH_H + 3.42, 0.68], -Math.PI * 0.5, 5.3, 0.96,
-  );
-  addNightLightPool(dg, bank, sx - 2.2, 1.65, 3.8, 0.015);
+  // Twin authentic red `রবি` (Robi) telecom corner fascia boards (`seg_03_01` left!)
+  for (const rz of [-1.45, 1.85]) {
+    addBannerBox(
+      dg, bank,
+      { title: 'রবি · টেলিকম', subtitle: 'রিচার্জ ও স্টোর', bg: '#991b1b', fg: '#ffffff', subFg: '#fde68a', border: '#7f1d1d', width: 420, height: 145 },
+      [sx - 0.24, FOOTPATH_H + 3.24, rz], -Math.PI * 0.5, 2.65, 0.72,
+    );
+  }
+  addNightLightPool(dg, bank, sx - 2.2, 1.55, 3.8, 0.015);
 }
 
 /* ============================================================================
@@ -5049,62 +5005,8 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
   addHighwayLaneMarkings(staticG, bank, kjaSampler, { roadHalfW, divided: true, skipDiscs: medianBreaks });
   addKjaCenterMedianAndLamps(staticG, dynamicG, highDetailG, bank, phys, kjaSampler, medianBreaks);
 
-  // 3) Galvanized 3D Lattice Truss Overhead Highway Gantry at Kaborkhana More + 3-Arm Zebra Crosswalks
+  // 3) Clean Open Kaborkhana More 3-Way Junction (`seg_02_08` & `seg_03_01` — ZERO invented highway gantry!) + 3-Arm Zebra Crosswalks
   const kjaYaw = kjaSampler.sample(20).yaw;
-  const gx = 8.0;
-  const gz = 119.5;
-  const pX = Math.cos(kjaYaw);
-  const pZ = -Math.sin(kjaYaw);
-  for (const side of [-7.8, 7.8]) {
-    const px = gx + pX * side;
-    const pz = gz + pZ * side;
-    box(staticG, [0.78, 0.58, 0.78], [px, 0.29, pz], bank.curbYellowBlack, { castShadow: false });
-    cylinder(staticG, 0.20, 0.25, 6.7, [px, 3.35, pz], bank.aluminum, 10);
-    cylinder(staticG, 0.14, 0.16, 6.7, [px - Math.sin(kjaYaw) * 0.45, 3.35, pz - Math.cos(kjaYaw) * 0.45], bank.aluminum, 8);
-    if (highDetailG) {
-      for (let ly = 1.0; ly < 6.2; ly += 1.3) {
-        rodBetween(highDetailG, [px, ly, pz], [px - Math.sin(kjaYaw) * 0.45, ly + 1.15, pz - Math.cos(kjaYaw) * 0.45], 0.032, bank.steelDark, 4);
-      }
-    }
-    phys.addCircle(px, pz, 0.34, 6.7);
-  }
-  addRotBox(staticG, [16.2, 0.26, 0.28], [gx, 6.08, gz], bank.aluminum, kjaYaw);
-  addRotBox(staticG, [16.2, 0.26, 0.28], [gx, 6.82, gz], bank.aluminum, kjaYaw);
-  if (highDetailG) {
-    // Diagonal steel truss cross-webbing & 3 overhead gantry signboard floodlight hoods
-    for (let tx = -7.0; tx <= 6.2; tx += 1.6) {
-      rodBetween(
-        highDetailG,
-        [gx + pX * tx, 6.08, gz + pZ * tx],
-        [gx + pX * (tx + 1.4), 6.82, gz + pZ * (tx + 1.4)],
-        0.032, bank.steelDark, 4,
-      );
-    }
-    for (const fx of [-3.4, 0.0, 3.4]) {
-      const lx = gx + pX * fx + Math.sin(kjaYaw) * 0.92;
-      const lz = gz + pZ * fx + Math.cos(kjaYaw) * 0.92;
-      rodBetween(highDetailG, [gx + pX * fx, 7.28, gz + pZ * fx], [lx, 7.36, lz], 0.032, bank.aluminum, 5);
-      addRotBox(highDetailG, [0.34, 0.12, 0.20], [lx, 7.34, lz], bank.steelDark, kjaYaw, { castShadow: false });
-      addRotBox(dynamicG, [0.24, 0.05, 0.14], [lx, 7.26, lz], bank.lampGlow, kjaYaw, { castShadow: false });
-      addLampHalo(dynamicG, bank, lx, 7.20, lz, 1.25);
-    }
-  }
-  addSignBox(
-    dynamicG,
-    bank,
-    {
-      title: 'কবরখানা মোড় (KABORKHANA MORE) · খুলনা',
-      subtitle: '← পিটিআই মোড় / রয়্যাল মোড়  |  ↑ ৩৩ হাজী মহসিন রোড  |  → খুলনা আলিয়া মাদরাসা / রূপসা',
-      bg: '#065f46',
-      accent: '#fef08a',
-      width: 760,
-      height: 176,
-    },
-    [gx + Math.sin(kjaYaw) * 0.34, 6.52, gz + Math.cos(kjaYaw) * 0.34],
-    kjaYaw,
-    10.4,
-    1.80,
-  );
   // KCC Yellow-Black Gateway Safety Bollards flanking Alia Madrasah Main Gate entrance throat + KCC sidewalk litter bins (High/4K Exclusive!)
   if (highDetailG) {
     for (const bx of [178.4, 179.4, 188.6, 189.6]) {
@@ -5141,21 +5043,21 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
   };
 
   // 5) NE SIDE 1:1 REAL-WORLD BUILDINGS (Kaborkhana More -> 82 -> 85 -> 86 -> 87 -> 88 -> Alia Gate -> 105 KJA Rd!)
-  //    a) Kaborkhana More NE Corner: 5-Storey Light-Blue & White Corner Tower — BCTI (`seg_03_02`)!
+  //    a) Kaborkhana More NE Corner (`seg_03_02`): Authentic `BCTI` Light-Blue & White Banner over Corner Building!
   {
     const pos = placeAt(27.0, +1, 10.0);
     addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
       ...pos, w: 17.5, d: 10.0, floors: 5,
       wallMat: bank.powderBlueWall, trimMat: bank.marbleWhite, accentMat: bank.slateTrim,
-      awningMat: bank.awningBlue, shutterMat: bank.shutterBlue,
+      awningMat: bank.corrugatedTin, shutterMat: bank.shutterGrey,
       windowMat: bank.royalBlueGlass,
-      signTitle: 'কবরখানা মোড় মেডিকেল ও ডিপার্টমেন্টাল স্টোর',
-      signSub: '৮২ খানজাহান আলী রোড কর্নার · খুলনা',
-      signBg: '#1e3a8a',
+      signTitle: 'রহমানিয়া রেস্টুরেন্ট ও স্টোর',
+      signSub: 'কবরখানা মোড় · খুলনা',
+      signBg: '#374151',
       upperSign: {
         title: 'BCTI · বাংলাদেশ কম্পিউটার এন্ড টেকনিক্যাল ইনস্টিটিউট',
         subtitle: 'বাংলাদেশ কারিগরি শিক্ষাবোর্ড অনুমোদিত · কবরখানা মোড়, খুলনা',
-        bg: '#0c4a6e', fg: '#ffffff', accent: '#fde047', border: '#ffffff', width: 760, height: 185,
+        bg: '#2b6cb0', fg: '#ffffff', accent: '#fef08a', border: '#e2e8f0', width: 760, height: 180,
       },
       seed: 511,
     });
@@ -5166,11 +5068,11 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
     addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
       ...pos, w: 18.0, d: 9.6, floors: 7,
       wallMat: bank.peachWall, trimMat: bank.marbleWhite, accentMat: bank.whiteWall,
-      awningMat: bank.awningRed, shutterMat: bank.shutterGrey,
+      awningMat: bank.corrugatedTin, shutterMat: bank.shutterGrey,
       windowMat: bank.royalBlueGlass,
-      signTitle: 'রবি · খুলনা অপটিক্যাল, টাইলস ও হার্ডওয়্যার · ৮২ কেজেএ রোড',
-      signSub: '৮২, খানজাহান আলী রোড · কবরখানা মোড় পূর্ব পাশ',
-      signBg: '#991b1b',
+      signTitle: 'খুলনা ট্রেডার্স · ৮২ খানজাহান আলী রোড',
+      signSub: 'কবরখানা মোড় সংলগ্ন · খুলনা',
+      signBg: '#1e3a5f',
       seed: 515,
     });
     // Authentic Khulna red-and-white rooftop cellular telecom mast + solar array atop 7-storey 82 KJA tower (`highDetailG`!)
@@ -5182,42 +5084,40 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
     addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
       ...pos, w: 18.5, d: 9.8, floors: 5,
       wallMat: bank.creamWall, trimMat: bank.marbleWhite, accentMat: bank.powderBlueWall,
-      awningMat: bank.awningBlue, shutterMat: bank.shutterBlue,
-      signTitle: 'খানজাহান আলী প্লাজা · ফার্মেসি ও কনফেকশনারি',
-      signSub: '৮৪-৮৫ খানজাহান আলী রোড · আবাসিক ও বাণিজ্যিক ভবন',
-      signBg: '#065f46',
+      awningMat: bank.corrugatedTin, shutterMat: bank.shutterGrey,
+      signTitle: null,
       seed: 519,
     });
   }
-  //    d) 85 Khan Jahan Ali Rd: 1-Storey Green-Shutter Shop Row (শুভ-রাজ টেইলার্স, আল-আমিন, সুমন) + Blue `Energypac` Billboard!
+  //    d) 85 Khan Jahan Ali Rd: 1-Storey Green-Shutter Shop Row (শুভ-রাজ টেইলার্স, আল-আমিন, সুমন) + Green `Energypac` Billboard!
   add85KjaShopRowWithEnergypac(staticG, dynamicG, highDetailG, bank, phys, { ...placeAt(89.0, +1, 7.6), w: 19.5, d: 7.6 });
   //    e) 86 Khan Jahan Ali Rd: Historic 2-Storey Deep Brick-Red Colonial Heritage Building with Arched Upper Windows!
   addRedHeritageBuilding(staticG, dynamicG, bank, phys, { ...placeAt(109.0, +1, 9.0), w: 16.0, d: 9.0 });
-  //    f) 86-87 Khan Jahan Ali Rd: 3-Storey Powder-Blue & White Balcony Building with Teal Rolling Shutters!
+  //    f) 86-87 Khan Jahan Ali Rd: 3-Storey Powder-Blue & White Balcony Building with Weathered Rolling Shutters!
   {
     const pos = placeAt(128.0, +1, 9.0);
     addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
       ...pos, w: 17.0, d: 9.0, floors: 3,
       wallMat: bank.powderBlueWall, trimMat: bank.marbleWhite, accentMat: bank.whiteWall,
-      awningMat: bank.awningBlue, shutterMat: bank.shutterTeal,
-      signTitle: '৮৬ খানজাহান আলী রোড · টাইলস, গ্লাস ও ইলেকট্রিক',
-      signSub: 'আলিয়া মাদ্রাসা সংলগ্ন · খুলনা',
-      signBg: '#0c4a6e',
+      awningMat: bank.corrugatedTin, shutterMat: bank.shutterTeal,
+      signTitle: 'খুলনা টাইলস ও ইলেকট্রিক',
+      signSub: '৮৬ খানজাহান আলী রোড',
+      signBg: '#1e3a5f',
       seed: 525,
     });
   }
   //    g) 87-88 Khan Jahan Ali Rd: 2-Storey Cream Block — Islami Bank ATM + Molla Steel & Furniture + Rainbow Shops!
   addIslamiBankAtmAndMollaSteel(staticG, dynamicG, highDetailG, bank, phys, { ...placeAt(148.0, +1, 8.2), w: 18.5, d: 8.2 });
-  //    g2) 88 Khan Jahan Ali Rd (Snug roadside Islamic bookshop/stationery strip bridging ATM -> Etimkhana!):
+  //    g2) 88 Khan Jahan Ali Rd (`seg_01_07` weathered roadside steel/hardware tin strip bridging ATM -> Etimkhana!):
   {
     const pos = placeAt(166.5, +1, 2.3, -0.15);
-    addAliaSeTinShops(staticG, dynamicG, bank, phys, { ...pos, w: 15.2, d: 2.3 });
+    addAliaSeTinShops(staticG, dynamicG, bank, phys, { ...pos, w: 15.2, d: 2.3, isAliaSe: false });
   }
-  //    h) 88 Khan Jahan Ali Rd (Snug outside Alia SW wall!): 2-Storey Yellow-Cream `জান্নাতুন খাতুন এতিমখানা` + Blue Tarp Shops!
+  //    h) 88 Khan Jahan Ali Rd (Snug outside Alia SW wall!): 3-Storey Ochre `জান্নাতুন খাতুন এতিমখানা`!
   addJannatunKhatunEtimkhanaFront(staticG, dynamicG, highDetailG, bank, phys, { ...placeAt(188.5, +1, 2.4, -0.15), w: 24.5, d: 2.4 });
   //    i) [s = 221m]: OPEN KHULNA ALIA KAMIL MADRASAH MAIN GATE! (Zero obstruction!)
-  //    j) 105 Khan Jahan Ali Rd (SE right beside Alia Main Gate!): Corrugated Tin-Roof Roadside Shops!
-  addAliaSeTinShops(staticG, dynamicG, bank, phys, { ...placeAt(246.0, +1, 2.2, -0.15), w: 22.0, d: 2.2 });
+  //    j) 105 Khan Jahan Ali Rd (SE right beside Alia Main Gate — `seg_01_05`!): Corrugated Tin-Roof Shops with REAL `Bright Academy` banner!
+  addAliaSeTinShops(staticG, dynamicG, bank, phys, { ...placeAt(246.0, +1, 2.2, -0.15), w: 22.0, d: 2.2, isAliaSe: true });
 
   // 6) SW SIDE 1:1 REAL-WORLD BUILDINGS (Past Kaborkhana Cemetery & Taltola Cross Rd -> 82 -> 86 -> 87 -> 89 -> 91 KJA Rd!)
   //    [s = 12..66m]: Kaborkhana Cemetery Wall & Gate (built above!)
@@ -5331,22 +5231,8 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
     }
     prevNePole = neTop;
 
-    // Iconic Khulna Roadside Hanging Coaching Banner Plaques (`BCS`, `ICT`, `UCC`, `Bright Academy`, `ক্যাডেট কোচিং`) bolted cleanly facing traffic!
-    const poleBanners = {
-      68:  { title: 'UCC ভর্তি কোচিং', sub: 'বিশ্ববিদ্যালয় ব্যাচ · খুলনা', bg: '#991b1b', fg: '#ffffff', subFg: '#fef08a', border: '#fde047' },
-      102: { title: 'HSC · ICT ল্যাব', sub: 'স্পেশাল ব্যাচ · কেজেএ রোড', bg: '#1e3a8a', fg: '#ffffff', subFg: '#fde047', border: '#ffffff' },
-      138: { title: 'BCS বিশেষ ব্যাচ', sub: 'ভর্তি চলছে · খুলনা শাখা', bg: '#facc15', fg: '#991b1b', subFg: '#111827', border: '#991b1b' },
-      160: { title: 'BCS কোচিং', sub: 'খুলনা শাখা · ভর্তি চলছে', bg: '#facc15', fg: '#991b1b', subFg: '#111827', border: '#991b1b' },
-      200: { title: 'ভর্তি চলছে · Bright Academy', sub: '৩য় থেকে আলিম · আলিয়া গেট', bg: '#065f46', fg: '#ffffff', subFg: '#fde047', border: '#ffffff' },
-    };
-    if (poleBanners[s]) {
-      const pb = poleBanners[s];
-      addBannerBox(
-        dynamicG, bank,
-        { title: pb.title, subtitle: pb.sub, bg: pb.bg, fg: pb.fg, subFg: pb.subFg, border: pb.border, width: 540, height: 220 },
-        [neX - p.nex * 0.46, 3.85, neZ - p.nez * 0.46], p.yaw, 1.12, 0.66,
-      );
-    } else if (s === 234) {
+    // Authentic weathered pole paper posters are already wrapped on concrete poles (`polePosterWrap`) — ZERO floating square boxes beside poles!
+    if (s === 234) {
       addBannerBox(
         dynamicG, bank,
         { topTag: 'ভর্তি চলছে', title: 'ক্যাডেট MCSK', subtitle: 'কোচিং হাউজ', bg: '#1e3a8a', headerBg: '#dc2626', fg: '#fef08a', subFg: '#ffffff', border: '#facc15', width: 280, height: 340 },
@@ -5414,46 +5300,14 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
     }
   }
 
-  // NW Corner of Kaborkhana More: 3-Storey Cream & Rose-Trim Corner Commercial Building framing turn into Haji Mohsin Rd!
+  // NW Corner of Kaborkhana More (`seg_03_01` Left): 3-Storey Cream Residential & Weathered Ground Shutter Block!
   addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
     cx: -25.0, cz: 91.2, rotY: 0.28, w: 13.5, d: 9.0, floors: 3,
     wallMat: bank.creamWall, trimMat: bank.marbleWhite, accentMat: bank.coralPinkWall,
-    awningMat: bank.awningRed, shutterMat: bank.shutterGrey,
-    showcaseMat: bank.shopShowcasePharmacy,
-    signTitle: 'কবরখানা মোড় প্লাজা · ফার্মেসি',
-    signSub: 'কবরখানা মোড় উত্তর-পশ্চিম কর্নার · খুলনা',
-    signBg: '#7f1d1d',
+    awningMat: bank.corrugatedTin, shutterMat: bank.shutterGrey,
+    signTitle: null,
     seed: 553,
   });
-
-  // 7b) Authentic Perpendicular Bangladeshi Shop Blade Signs (`bKash`, `নগদ`, `ফার্মেসি`, `ফটোকপি`) & Roadside Tea Stall (`চা-নাস্তার টং`)!
-  const bladeSpecs = [
-    { s: 35.5,  side: +1, title: 'ফার্মেসি', sub: '২৪ ঘন্টা', bg: '#047857' },
-    { s: 80.5,  side: +1, title: 'bKash', sub: 'এজেন্ট', bg: '#e11d48' },
-    { s: 98.0,  side: +1, title: 'নগদ', sub: 'ফ্লেক্সিলোড', bg: '#ea580c' },
-    { s: 139.2, side: +1, title: 'ATM', sub: '24/7', bg: '#006a4e' },
-    { s: 176.8, side: +1, title: 'বই ঘর', sub: 'ফটোকপি', bg: '#1e3a8a' },
-    { s: 166.0, side: -1, title: 'স্টীল', sub: 'ফার্নিচার', bg: '#b91c1c' },
-    { s: 201.5, side: -1, title: 'হোমিও', sub: 'ফার্মেসি', bg: '#065f46' },
-  ];
-  for (const bs of bladeSpecs) {
-    const bp = kjaSampler.sample(bs.s);
-    const bx = bp.x + bp.nex * bs.side * (roadHalfW + 2.25);
-    const bz = bp.z + bp.nez * bs.side * (roadHalfW + 2.25);
-    addShopBladeSign(staticG, dynamicG, bank, {
-      title: bs.title, sub: bs.sub, bg: bs.bg,
-      x: bx, y: 3.15, z: bz,
-      rotY: bs.side > 0 ? Math.atan2(-bp.nex, -bp.nez) : Math.atan2(bp.nex, bp.nez),
-    });
-  }
-  {
-    const tp = kjaSampler.sample(240.0);
-    addRoadsideTeaStall(highDetailG, bank, {
-      cx: tp.x + tp.nex * (roadHalfW + 1.65),
-      cz: tp.z + tp.nez * (roadHalfW + 1.65),
-      rotY: Math.atan2(-tp.nex, -tp.nez),
-    });
-  }
 
   // 7c) WZPDCL Utility Feeder Pillar Boxes & Flush Footpath Manholes (`highDetailG` — 0 cost on Low Smooth!)
   for (const us of [40.0, 122.0, 198.0]) {
@@ -5465,47 +5319,46 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
       Math.atan2(-up.nex, -up.nez),
     );
   }
-  // Massive overhanging Khulna Krishnachura (কৃষ্ণচূড়া) PAIRED WITH sprawling deep-emerald Raintree/Bakul canopies arching over the avenue!
-  // Casts dramatic dappled leafy shadows straight across the velvety charcoal bitumen of Khan Jahan Ali Road in golden WSW afternoon sun!
-  addRealisticLeafyTree(staticG, highDetailG, bank, 106.0, 140.5, 1.32, 991);
-  addCoconutPalm(staticG, bank, 94.0, 134.5, 11.4, 995);
+  // 100% Real-World Lush Green Khulna Shade Trees (Raintree, Mango, Bakul) & Tall Green Coconut Palms (`seg_01_05`, `seg_01_08`, `seg_02_03`, `seg_02_06`, `seg_02_09`)!
+  // ZERO fake spiky red Krishnachura trees and ZERO fake red petal confetti!
+  addRealisticLeafyTree(staticG, highDetailG, bank, 106.0, 140.5, 1.24, 991);
+  addCoconutPalm(staticG, bank, 94.0, 134.5, 11.8, 995);
   for (const [ks, side, off, sc, sd, pairShift] of [
-    [232.0, +1, 11.6, 1.24, 701, +4.2], // Alia Gate SE fiery Krishnachura + emerald raintree companion!
-    [206.0, +1, 12.2, 1.18, 709, -4.0], // Alia Gate NW courtyard Krishnachura + deep green canopy!
-    [188.0, -1, 11.2, 1.28, 713, -4.5], // SW Bright Academy side overhanging shade canopy casting dappled shadows across Alia crossing!
-    [162.0, -1, 10.6, 1.26, 719, -4.2], // Beside ABU TALHA'S & দি স্টীল কিং — overarching crimson & emerald boughs!
-    [135.0, -1, 10.8, 1.32, 727, +4.0], // 87 KJA compound gate overhanging flame tree + giant raintree!
-    [114.0, -1, 11.0, 1.28, 733, -4.2], // 86 KJA compound wall overhanging Krishnachura + green shade!
-    [96.0,  +1, 12.0, 1.24, 743, +4.2], // Behind 85 KJA shop row & Energypac!
-    [36.0,  -1, 11.8, 1.34, 751, +4.8], // Inside Kaborkhana Cemetery beside sunburst gate — sweeping dappled road shadows!
-    [20.0,  -1, 12.0, 1.32, 757, +4.2], // Kaborkhana Cemetery NW corner towering emerald & flame shade!
+    [232.0, +1, 13.6, 1.16, 701, +4.4], // Alia Gate SE lush green shade trees (`seg_01_05`)!
+    [206.0, +1, 15.8, 1.12, 709, -4.0], // Alia Gate NW courtyard lush green tree cleanly BEHIND Alia Gate arch (`seg_01_05`)!
+    [188.0, -1, 11.8, 1.22, 713, -4.5], // SW lush green shade canopy opposite Alia Gate!
+    [162.0, -1, 11.2, 1.20, 719, -4.2], // Beside ABU TALHA'S & দি স্টীল কিং — lush green shade!
+    [135.0, -1, 11.4, 1.24, 727, +4.0], // 87 KJA substation & compound gate lush green trees (`seg_02_03`)!
+    [114.0, -1, 11.4, 1.22, 733, -4.2], // 86 KJA compound wall overhanging green shade canopy!
+    [96.0,  +1, 12.2, 1.22, 743, +4.2], // Behind 85 KJA shop row & Energypac (`seg_02_06` lush green shade)!
+    [36.0,  -1, 12.2, 1.28, 751, +4.8], // Inside Kaborkhana Cemetery beside sunburst gate (`seg_02_09`!)
+    [20.0,  -1, 12.4, 1.26, 757, +4.2], // Kaborkhana Cemetery NW corner towering lush green trees!
   ]) {
     const kp = kjaSampler.sample(ks);
     addKrishnachuraTree(bank, kp.x + kp.nex * side * off, kp.z + kp.nez * side * off, sc, sd);
-    // Scattered fallen crimson Krishnachura petals drifting naturally onto sidewalk & road gutter beneath canopy (`highDetailG`!)
-    addFallenPetalsPatch(highDetailG, bank, kp.x + kp.nex * side * (roadHalfW + 0.9), kp.z + kp.nez * side * (roadHalfW + 0.9), 2.2, FOOTPATH_H + 0.008, sd * 0.7);
-    addFallenPetalsPatch(highDetailG, bank, kp.x + kp.nex * side * (roadHalfW - 1.3), kp.z + kp.nez * side * (roadHalfW - 1.3), 2.4, 0.0115, sd * 1.3);
-    // Offset emerald companion canopy tucked slightly behind so red blossoms peek organically through lush green foliage!
     const gp = kjaSampler.sample(ks + pairShift);
-    addRealisticLeafyTree(staticG, highDetailG, bank, gp.x + gp.nex * side * (off + 1.0), gp.z + gp.nez * side * (off + 1.0), sc * 1.18, sd + 101);
+    addRealisticLeafyTree(staticG, highDetailG, bank, gp.x + gp.nex * side * (off + 1.2), gp.z + gp.nez * side * (off + 1.2), sc * 1.10, sd + 101);
   }
-  // KCC Emerald-Green Steel Pedestrian Guardrail Segments at Kaborkhana More corner curves (`highDetailG`!)
-  addKccPedestrianGuardrail(highDetailG, bank, 8.2, 108.4, 15.6, 112.4);
-  addKccPedestrianGuardrail(highDetailG, bank, -18.5, 98.4, -25.4, 101.2);
-  // Crisp KCC Blue-and-White Municipal Street-Name Corner Signposts + Iconic KMP Overhead Traffic Signal Mast at Kaborkhana More!
+  // Real slender green Coconut Palms matching `seg_02_03` (87 KJA substation) & `seg_02_09` (Kaborkhana Cemetery)!
+  for (const [ps, side, off, ph, psd] of [
+    [130.0, -1, 11.6, 12.0, 971],
+    [142.0, -1, 12.2, 11.2, 973],
+    [31.0,  -1, 11.8, 11.6, 975],
+    [45.0,  -1, 12.4, 12.2, 977],
+  ]) {
+    const pp = kjaSampler.sample(ps);
+    addCoconutPalm(staticG, bank, pp.x + pp.nex * side * off, pp.z + pp.nez * side * off, ph, psd);
+  }
+  // Clean KCC Street-Name Corner Signposts (removed all invented traffic signal, waiting shed, coconut stall & citylight kiosk!)
   {
     const ap = kjaSampler.sample(205.5);
     addKccStreetNamePost(staticG, dynamicG, bank, ap.x + ap.nex * (roadHalfW + 1.92), ap.z + ap.nez * (roadHalfW + 1.92), ap.yaw, 'খানজাহান আলী রোড', 'KHAN JAHAN ALI ROAD · KCC');
   }
   addKccStreetNamePost(staticG, dynamicG, bank, -12.8, 96.4, 0.20, '৩৩ হাজী মহসিন রোড', '33 HAJI MOHSIN ROAD · KCC');
-  // Iconic KMP Double-Sided Cantilever Traffic Signal Mast tucked cleanly on Kaborkhana More NW curb corner (clear of shopfront doorway!)
-  addKmpTrafficSignalMast(staticG, dynamicG, highDetailG, bank, phys, { x: -12.4, z: 99.6, rotY: 0.14, armLen: 4.5, armDir: 1 });
-  // Sleek Landscape KCC Municipal Citylight Kiosk tucked cleanly on Kaborkhana More NE sidewalk corner (zero waiting-shed overlap!)
-  addKccCitylightKiosk(staticG, dynamicG, bank, { cx: 12.8, cz: 108.6, rotY: kjaYaw });
-  // Extra lush emerald backdrop tree sealing the far-left alley sightline behind 87 KJA (`Shot 03`)!
+  // Extra lush green backdrop tree sealing the far-left alley sightline behind 87 KJA (`Shot 03`)!
   {
     const bp = kjaSampler.sample(132.0);
-    addRealisticLeafyTree(staticG, highDetailG, bank, bp.x - bp.nex * 21.5, bp.z - bp.nez * 21.5, 1.36, 987);
+    addRealisticLeafyTree(staticG, highDetailG, bank, bp.x - bp.nex * 21.5, bp.z - bp.nez * 21.5, 1.32, 987);
   }
   // Warm Night & Sunset ground light pools at Kaborkhana Cemetery Gate, 82 KJA Crockery Showroom, BCTI & Islami Bank ATM
   {
@@ -5614,24 +5467,16 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
   box(staticG, [10.5, 0.06, 9.0], [9.5, 0.03, 72.8], bank.concrete, { castShadow: false });
   box(staticG, [5.8, 0.06, 13.5], [2.4, 0.03, 72.2], bank.footpath, { castShadow: false, uvScale: 1.8 });
   box(staticG, [0.38, 0.16, 10.5], [4.1, 1.94, 72.5], bank.creamWall, { castShadow: false });
-  // Authentic weathered Khulna admission/coaching wall poster strip pasted cleanly on the brick garden wall (`07` right!)
+  // Authentic weathered Khulna admission/coaching wall poster strip pasted cleanly on the brick garden wall (`seg_03_03` right!)
   addFullUvBox(staticG, [0.04, 1.15, 2.45], [3.90, 1.18, 70.5], bank.streetPosters);
-  addKrishnachuraTree(bank, 8.6, 72.5, 1.18, 761);
-  addFallenPetalsPatch(highDetailG, bank, 2.3, 72.5, 2.1, FOOTPATH_H + 0.008, 0.9);
-  addFallenPetalsPatch(highDetailG, bank, 0.2, 72.2, 2.2, 0.0115, 2.1);
+  addRealisticLeafyTree(staticG, highDetailG, bank, 8.6, 72.5, 1.18, 761);
   addRealisticLeafyTree(staticG, highDetailG, bank, 10.6, 68.5, 1.24, 992);
-  addCoconutPalm(staticG, bank, 13.0, 74.5, 11.2, 994);
+  addCoconutPalm(staticG, bank, 13.0, 74.5, 11.4, 994);
   //    - Tall 7-Storey Modern Blue-Glass & Silver-Grey Fluted Apartment Tower (`মহসিন টাওয়ার`, `seg_03_03` right!)
   addMohsinBlueGlassTower(staticG, dynamicG, bank, phys, {
     cx: 6.6, cz: 83.5, rotY: southYaw - Math.PI * 0.5, w: 15.5, d: 10.0,
   });
   addPaintedRoadArrow(staticG, bank, -7.2, 91.0, southYaw + Math.PI, 'straight');
-  addShopBladeSign(staticG, dynamicG, bank, {
-    title: 'পেইন্টস', sub: 'BERGER', bg: '#1d4ed8', x: -10.5, y: 3.25, z: 78.2, rotY: southYaw + Math.PI * 0.5,
-  });
-  addShopBladeSign(staticG, dynamicG, bank, {
-    title: 'bKash', sub: 'নগদ', bg: '#e11d48', x: 1.5, y: 3.20, z: 54.0, rotY: southYaw - Math.PI * 0.5,
-  });
 
   //    West Side (Left side walking North into 33 Haji Mohsin Rd):
   //    - 2-Storey Grey-Green Corner Shop with Angled Corrugated Tin Awning (z = 88.5)
@@ -5656,27 +5501,26 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
   addNightLightPool(dynamicG, bank, -9.2, 72.0, 2.8, FOOTPATH_H + 0.016);
   addNightLightPool(dynamicG, bank, -7.2, 57.5, 2.8, FOOTPATH_H + 0.016);
 
-  //    NE & NW Kaborkhana More Continuous Sandy Interlocking Paver Corner Plazas + KCC Waiting Shed (`কবরখানা মোড় যাত্রী ছাউনি`)!
-  //    Placed cleanly at yTop=0.0056 < jDisc(0.0072)/asphalt(0.0065) so intersection asphalt curves naturally over the pavers (`Shot 06`)!
+  //    Clean Kaborkhana More NE & NW Corner Plazas (`seg_03_01`/`seg_03_02` — NO invented waiting shed or coconut stall!) + Lush Green Shade Trees!
   box(staticG, [29.5, 0.0056, 19.5], [11.8, 0.0028, 97.5], bank.khulnaPavers, { castShadow: false, uvScale: 1.5 });
   box(staticG, [20.5, 0.0056, 15.5], [-21.5, 0.0028, 95.5], bank.khulnaPavers, { castShadow: false, uvScale: 1.5 });
-  addKccWaitingShed(staticG, dynamicG, bank, phys, { cx: 13.8, cz: 96.2, rotY: -0.35 });
-  // Authentic Khulna Green Coconut & Fruit Umbrella Stall (`ডাবের দোকান`) framed cleanly in sunny NE plaza gap between Mahsin Tower & Waiting Shed (`highDetailG`!)
-  addCoconutUmbrellaStall(highDetailG, bank, { cx: 9.6, cz: 94.6, rotY: -0.32 });
-  addKrishnachuraTree(bank, 20.5, 94.5, 1.14, 769);
-  addFallenPetalsPatch(highDetailG, bank, 17.8, 96.8, 2.3, 0.0115, 1.5);
+  // Neat circular brick & soil tree pit grounding the NE plaza shade tree cleanly into the herringbone pavers (`Shot 05` right!)
+  cylinder(staticG, 0.86, 0.90, 0.24, [18.8, 0.12, 96.5], bank.brick, 14);
+  cylinder(staticG, 0.72, 0.72, 0.25, [18.8, 0.125, 96.5], bank.planterSoil, 12);
+  addRealisticLeafyTree(staticG, highDetailG, bank, 18.8, 96.5, 1.18, 769);
   addRealisticLeafyTree(staticG, highDetailG, bank, 22.8, 90.2, 1.20, 996);
+  addCoconutPalm(staticG, bank, 16.5, 92.8, 11.4, 993);
 
-  //    Background East-side urban skyline buildings tucked cleanly behind 6-Storey Blue Tower & BCTI
+  //    Background East-side urban skyline buildings tucked cleanly behind 7-Storey Blue Tower & BCTI
   addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
     cx: 24.5, cz: 83.0, rotY: -Math.PI * 0.5, w: 16.0, d: 10.0, floors: 5,
-    wallMat: bank.sandWall, trimMat: bank.marbleWhite, accentMat: bank.terracottaWall, awningMat: bank.awningOrange, shutterMat: bank.shutterGrey,
-    signTitle: 'মুন্সী পাড়া রেসিডেনশিয়াল টাওয়ার', signSub: 'হাজী মহসিন রোড পূর্ব পাড়া · খুলনা', signBg: '#78350f', seed: 617,
+    wallMat: bank.sandWall, trimMat: bank.marbleWhite, accentMat: bank.terracottaWall, awningMat: bank.corrugatedTin, shutterMat: bank.shutterGrey,
+    signTitle: null, seed: 617,
   });
   addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
     cx: 29.0, cz: 59.0, rotY: -Math.PI * 0.5, w: 15.0, d: 10.0, floors: 4,
-    wallMat: bank.peachWall, trimMat: bank.creamWall, accentMat: bank.slateTrim, awningMat: bank.awningGreen, shutterMat: bank.shutterGreen,
-    signTitle: 'খুলনা আবাসিক ভবন · মুন্সী পাড়া', signSub: 'হাজী মহসিন রোড শাখা গলি · খুলনা', signBg: '#064e3b', seed: 618,
+    wallMat: bank.peachWall, trimMat: bank.creamWall, accentMat: bank.slateTrim, awningMat: bank.corrugatedTin, shutterMat: bank.shutterGreen,
+    signTitle: null, seed: 618,
   });
   //    West-side layered urban background buildings & tropical palms framing BERGER / New Plaque Pharmacy skyline!
   addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
@@ -6074,25 +5918,21 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
           const mat = Array.isArray(ch.material) ? ch.material[0] : ch.material;
           if (!mat) return;
           const lbl = `${ch.name || ''} ${mat.name || ''}`.toLowerCase();
-          const isKrishnaTree = /krishnachura/.test(url);
-          const isBark = /bark|trunk|husk|coconut/.test(lbl);
+          const isBark = /bark|trunk|husk|coconut_trunk/.test(lbl) && !/frond|leaf|leaves|foliage|canopy/.test(lbl);
           if (mat.isMeshStandardMaterial) {
-            mat.roughness = isBark ? 0.92 : 0.74;
+            mat.roughness = isBark ? 0.90 : 0.78;
             mat.metalness = 0.0;
-            mat.envMapIntensity = isBark ? 0.28 : 0.46;
-            if (isBark) {
-              // Keep albedo uncrushed so HDR warm bark instanceColor brings out natural weathered Khulna tree wood!
-              mat.color.setHex(0xffffff);
-            } else {
-              applyTropicalFoliageSSS(mat, isKrishnaTree, bank.detailUniform, bank.dayVisUniform);
+            mat.envMapIntensity = isBark ? 0.30 : 0.42;
+            if (!isBark) {
+              // 100% lush natural green tropical Khulna foliage with subtle warm sunlight translucency (ZERO spiky red blossoms!)
+              applyTropicalFoliageSSS(mat, false, bank.detailUniform, bank.dayVisUniform);
             }
           }
-          const isAlphaLeaf = (/canopy|foliage|frondmask|atlas/.test(lbl) || (mat.transparent && /frond|leaf|leaves/.test(lbl)))
-            && !/bark|trunk|husk|coconut|tripo_mesh|blossom/.test(lbl);
+          const isAlphaLeaf = !isBark && (/canopy|foliage|frond|leaf|leaves|atlas/.test(lbl) || mat.transparent || mat.alphaTest > 0);
           if (isAlphaLeaf) {
             mat.side = THREE.DoubleSide;
             mat.transparent = false;
-            mat.alphaTest = 0.38;
+            mat.alphaTest = 0.35;
           }
           const im = new THREE.InstancedMesh(ch.geometry, mat, list.length);
           im.castShadow = !isShrub && !isLowQuality;
@@ -6103,7 +5943,7 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
             const [bx, bz, targetH, bRot, yBase] = list[i];
             const sc = targetH / rawH;
             const h1 = Math.abs(Math.sin(bx * 12.9898 + bz * 78.233) * 43758.5453) % 1;
-            const xzJit = isShrub ? 1.0 : (1.06 + h1 * 0.24);
+            const xzJit = isShrub ? 1.0 : (0.94 + h1 * 0.16);
             dummy.position.set(bx, yBase - minY * sc, bz);
             dummy.rotation.set(0, bRot, 0);
             dummy.scale.set(sc * xzJit, sc, sc * xzJit);
@@ -6117,16 +5957,13 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
             if (yBase + targetH + 1.5 > maxY2) maxY2 = yBase + targetH + 1.5;
             if (bz - pad < minZ) minZ = bz - pad;
             if (bz + pad > maxZ) maxZ = bz + pad;
-            // Warm weathered natural Khulna tree bark + sunlit fiery crimson blossoms + rich tropical emerald canopies!
-            if (/bark|trunk/.test(lbl)) {
-              const bL = 1.38 + h1 * 0.22;
-              tintCol.setRGB(bL * 1.12, bL * 0.96, bL * 0.80);
-            } else if (/blossom|flower|krishna|petal/.test(lbl) || /krishnachura/.test(url)) {
-              const fL = 1.02 + h1 * 0.14;
-              tintCol.setRGB(fL * 1.05, fL * 0.98, fL * 0.90);
+            // Natural organic Khulna bark & lush multi-tone green foliage variation (ZERO artificial red or neon tint!)
+            if (isBark) {
+              const bL = 0.94 + h1 * 0.14;
+              tintCol.setRGB(bL * 1.02, bL * 0.98, bL * 0.92);
             } else {
-              const fL = 0.92 + h1 * 0.18;
-              tintCol.setRGB(fL * 0.96, fL * 1.04, fL * 0.88);
+              const fL = 0.90 + h1 * 0.18;
+              tintCol.setRGB(fL * 0.96, fL * 1.03, fL * 0.90);
             }
             im.setColorAt(i, tintCol);
           }
@@ -6157,11 +5994,12 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
       },
     );
   };
-  loadInstancedCorridorPlant('./assets/ku_real/ku_real_raintree.glb', bank.botanicalQueue.raintree, false);
-  loadInstancedCorridorPlant('./assets/ku_real/ku_real_bakul_shade.glb', bank.botanicalQueue.bakul, false);
-  loadInstancedCorridorPlant('./assets/ku_real/ku_real_krishnachura.glb', bank.botanicalQueue.krishnachura, false);
-  loadInstancedCorridorPlant('./assets/ku_real/ku_real_coconut_palm.glb', bank.botanicalQueue.palm, false);
-  loadInstancedCorridorPlant('./assets/ku_real/ku_real_ixora_shrub.glb', bank.botanicalQueue.shrub, true);
+  // High-detail real 3D green Khulna botanical GLBs (`ku_opt_raintree`, `ku_opt_mango`, `ku_opt_bakul`, `khulna_coconut_palm`) — ZERO spiky red stick trees!
+  loadInstancedCorridorPlant('./assets/ku_opt/ku_opt_raintree.glb', bank.botanicalQueue.raintree, false);
+  loadInstancedCorridorPlant('./assets/ku_opt/ku_opt_mango.glb', bank.botanicalQueue.bakul, false);
+  loadInstancedCorridorPlant('./assets/ku_opt/ku_opt_bakul.glb', bank.botanicalQueue.krishnachura, false);
+  loadInstancedCorridorPlant('./assets/commerce_college/khulna_coconut_palm.glb', bank.botanicalQueue.palm, false);
+  loadInstancedCorridorPlant('./assets/ku_real/ku_real_trimmed_hedge.glb', bank.botanicalQueue.shrub, true);
 
   let isLowQuality = false;
   let lastAppliedLow = null;
@@ -6301,7 +6139,7 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
         birdFlock.position.y = 26.5 + Math.sin(time * 0.45) * 1.6;
         const pulse = 0.90 + 0.14 * Math.sin(time * 2.6);
         if (bank.pharmacyCrossGlow) {
-          bank.pharmacyCrossGlow.emissiveIntensity = (0.78 + 1.62 * currentNightFactor) * pulse;
+          bank.pharmacyCrossGlow.emissiveIntensity = (0.12 + 1.85 * currentNightFactor) * pulse;
         }
       }
     },
