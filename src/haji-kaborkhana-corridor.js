@@ -1094,15 +1094,15 @@ function applyCorridorWallWeathering(material) {
 }
 
 /**
- * World-space photoreal Khulna asphalt shader: eliminates repeating tile patterns across 300m,
- * adds organic bitumen tonal waves, multi-octave tactile stone aggregate & worn tire-track roughness sheen!
+ * World-space photoreal Khulna bitumen asphalt shader (v5): eliminates repeating tile seams across 300m,
+ * adds organic sun-baked tonal variation, faint bitumen patch veins & dry crushed-stone tire-track micro-roughness (NO glossy plastic sheen!).
  */
 function applyCorridorAsphaltShader(material, detailUniform) {
   if (!material || material.userData?._corridorAsphaltPatched) return material;
   material.userData._corridorAsphaltPatched = true;
   const prevCompile = material.onBeforeCompile;
   const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
-  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}khulna-corridor-asphalt-v4`;
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}khulna-corridor-asphalt-v5`;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
     shader.uniforms.uCorrDetail = detailUniform;
@@ -1119,27 +1119,122 @@ function applyCorridorAsphaltShader(material, detailUniform) {
         '#include <color_fragment>',
         `#include <color_fragment>
         if (uCorrDetail > 0.5) {
-          float _aMac1 = sin(vAsphWPos.x * 0.085 + vAsphWPos.z * 0.072) * cos(vAsphWPos.x * 0.048 - vAsphWPos.z * 0.105);
-          float _aMac2 = sin(vAsphWPos.x * 0.34 - vAsphWPos.z * 0.39) * 0.5 + 0.5;
-          float _aCoarse = fract(sin(dot(floor(vAsphWPos.xz * 6.5), vec2(12.9898, 78.233))) * 43758.5453);
-          float _aGrit = fract(sin(dot(floor(vAsphWPos.xz * 22.0), vec2(39.346, 11.135))) * 43758.5453);
-          float _aWear = sin(vAsphWPos.x * 0.55 - vAsphWPos.z * 0.96) * 0.5 + 0.5;
-          float _aShade = 1.02 + _aMac1 * 0.10 + (_aMac2 - 0.5) * 0.07 + (_aCoarse - 0.5) * 0.065 + (_aGrit - 0.5) * 0.055 - _aWear * 0.045;
-          diffuseColor.rgb *= clamp(_aShade, 0.82, 1.20);
+          float _aMac1 = sin(vAsphWPos.x * 0.075 + vAsphWPos.z * 0.068) * cos(vAsphWPos.x * 0.044 - vAsphWPos.z * 0.095);
+          float _aMac2 = sin(vAsphWPos.x * 0.29 - vAsphWPos.z * 0.34) * 0.5 + 0.5;
+          float _aCoarse = fract(sin(dot(floor(vAsphWPos.xz * 7.5), vec2(12.9898, 78.233))) * 43758.5453);
+          float _aGrit = fract(sin(dot(floor(vAsphWPos.xz * 26.0), vec2(39.346, 11.135))) * 43758.5453);
+          float _aWear = sin(vAsphWPos.x * 0.52 - vAsphWPos.z * 0.92) * 0.5 + 0.5;
+          float _aShade = 1.0 + _aMac1 * 0.095 + (_aMac2 - 0.5) * 0.06 + (_aCoarse - 0.5) * 0.055 + (_aGrit - 0.5) * 0.05 - _aWear * 0.04;
+          diffuseColor.rgb *= clamp(_aShade, 0.84, 1.16);
         }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
         if (uCorrDetail > 0.5) {
-          float _rTrack = sin(vAsphWPos.x * 0.55 - vAsphWPos.z * 0.96) * 0.13;
-          float _rMac = sin(vAsphWPos.x * 0.18 + vAsphWPos.z * 0.15) * 0.06;
-          roughnessFactor = clamp(roughnessFactor + _rTrack + _rMac, 0.50, 0.90);
+          float _rTrack = sin(vAsphWPos.x * 0.52 - vAsphWPos.z * 0.92) * 0.065;
+          float _rMac = sin(vAsphWPos.x * 0.16 + vAsphWPos.z * 0.14) * 0.04;
+          roughnessFactor = clamp(roughnessFactor + _rTrack + _rMac, 0.78, 0.97);
         }`,
       );
   };
   material.needsUpdate = true;
   return material;
+}
+
+/**
+ * World-space concrete footpath & hazard-curb grounding shader: adds 1.5m concrete slab expansion-joint creases,
+ * authentic monsoon grime where the curb meets the pitch road (y < 0.075m) & organic tonal variation across 300m!
+ */
+function applyCorridorGroundWeathering(material, detailUniform, { jointPitch = 1.5, isCurb = false } = {}) {
+  if (!material || material.userData?._corridorGroundPatched) return material;
+  material.userData._corridorGroundPatched = true;
+  const prevCompile = material.onBeforeCompile;
+  const prevKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey() : '';
+  material.customProgramCacheKey = () => `${prevKey ? `${prevKey}_` : ''}khulna-ground-${isCurb ? 'curb' : 'walk'}-v1`;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prevCompile) prevCompile(shader, renderer);
+    shader.uniforms.uCorrDetail = detailUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGrdWPos;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vGrdWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uCorrDetail;\nvarying vec3 vGrdWPos;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        if (uCorrDetail > 0.5) {
+          float _gMac = sin(vGrdWPos.x * 0.21 + vGrdWPos.z * 0.19) * cos(vGrdWPos.x * 0.11 - vGrdWPos.z * 0.17);
+          float _gBaseGrime = (1.0 - smoothstep(0.012, ${isCurb ? '0.095' : '0.06'}, vGrdWPos.y)) * ${isCurb ? '0.24' : '0.10'};
+          float _gSlabU = abs(fract((vGrdWPos.x * 0.86 + vGrdWPos.z * 0.50) / ${jointPitch.toFixed(2)}) - 0.5);
+          float _gJoint = (1.0 - smoothstep(0.46, 0.50, _gSlabU)) * ${isCurb ? '0.0' : '0.09'};
+          diffuseColor.rgb *= clamp(1.0 + _gMac * 0.065 - _gBaseGrime - _gJoint, 0.72, 1.07);
+        }`,
+      );
+  };
+  material.needsUpdate = true;
+  return material;
+}
+
+/**
+ * Iconic Khulna fallen crimson-orange Krishnachura petal scatter decal texture (1 shared alpha texture -> 1 merged draw call!).
+ */
+function makeFallenKrishnachuraPetalsTexture(seedVal = 919) {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = seeded(seedVal);
+  ctx.clearRect(0, 0, S, S);
+  const reds = ['#c92418', '#df3816', '#eb5318', '#b51d14', '#f06a1e', '#991b1b'];
+  const leaves = ['#2f5a24', '#3f6b2c', '#5c5234'];
+  for (let i = 0; i < 340; i++) {
+    const a = rnd() * Math.PI * 2;
+    const rad = Math.pow(rnd(), 0.62) * 232;
+    const x = 256 + Math.cos(a) * rad;
+    const y = 256 + Math.sin(a) * rad;
+    const isLeaf = rnd() < 0.18;
+    const pw = isLeaf ? (6 + rnd() * 7) : (4.5 + rnd() * 6.5);
+    const ph = isLeaf ? (2.2 + rnd() * 2.5) : (2.6 + rnd() * 3.8);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rnd() * Math.PI * 2);
+    ctx.globalAlpha = 0.72 + rnd() * 0.25;
+    ctx.fillStyle = isLeaf ? leaves[Math.floor(rnd() * leaves.length)] : reds[Math.floor(rnd() * reds.length)];
+    ctx.beginPath();
+    ctx.ellipse(0, 0, pw, ph, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1.0;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Zero-cost soft radial sodium-amber ground light-pool decal for Sunset & Night streetlamps + shopfronts!
+ */
+function makeGroundLightPoolTexture() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 4, 128, 128, 124);
+  g.addColorStop(0.0, 'rgba(255, 224, 152, 0.95)');
+  g.addColorStop(0.28, 'rgba(255, 198, 112, 0.60)');
+  g.addColorStop(0.62, 'rgba(245, 162, 74, 0.20)');
+  g.addColorStop(1.0, 'rgba(240, 140, 50, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function makeWindowEmissiveMaskTexture() {
@@ -1241,8 +1336,10 @@ function createCorridorBank(m) {
   const shutterRough = loadPhotoTex('./assets/commerce_college/textures/khulna_rolling_shutter_r.webp', { srgb: false });
   const shutterAo = loadPhotoTex('./assets/commerce_college/textures/khulna_rolling_shutter_ao.webp', { srgb: false });
 
-  const asphaltPhotoDiff = loadPhotoTex('./assets/commerce_college/textures/khulna_urban_asphalt.webp', { srgb: true });
-  const asphaltPhotoNorm = loadPhotoTex('./assets/commerce_college/textures/khulna_stucco_micro_grain_n.webp', { srgb: false, repeat: [2.5, 2.5] });
+  // Bespoke 1024x1024 Seamless 3-Map DSLR Khulna Crushed-Granite Bitumen Asphalt PBR Set!
+  const asphaltPhotoDiff = loadPhotoTex('./assets/corridor/khulna_kja_asphalt_d.webp', { srgb: true, anisotropy: 16 });
+  const asphaltPhotoNorm = loadPhotoTex('./assets/corridor/khulna_kja_asphalt_n.webp', { srgb: false, anisotropy: 12 });
+  const asphaltPhotoRough = loadPhotoTex('./assets/corridor/khulna_kja_asphalt_r.webp', { srgb: false, anisotropy: 8 });
 
   const sidewalkPhotoDiff = loadPhotoTex('./assets/commerce_college/textures/khulna_weathered_concrete.webp', { srgb: true });
   const sidewalkPhotoNorm = loadPhotoTex('./assets/commerce_college/textures/khulna_stucco_micro_grain_n.webp', { srgb: false, repeat: [1.5, 1.5] });
@@ -1468,21 +1565,50 @@ function createCorridorBank(m) {
     envMapIntensity: 0.40,
   });
 
-  // REAL Photographic Khulna Urban Bitumen Asphalt (rich sun-baked charcoal-slate pitch with silky tire-track sheen!)
+  // REAL 3-Map DSLR Crushed-Granite Khulna Bitumen Asphalt (dry matte-satin stone aggregate — ZERO glossy plastic glare!)
   const detailUniform = { value: 1.0 };
   const freshAsphaltMat = new THREE.MeshStandardMaterial({
     map: asphaltPhotoDiff,
     normalMap: asphaltPhotoNorm,
-    normalScale: new THREE.Vector2(0.76, 0.76),
-    color: 0x646b75,
-    roughness: 0.80,
-    metalness: 0.04,
-    envMapIntensity: 0.42,
+    normalScale: new THREE.Vector2(1.18, 1.18),
+    roughnessMap: asphaltPhotoRough,
+    color: 0xb6bbc2,
+    roughness: 0.94,
+    metalness: 0.01,
+    envMapIntensity: 0.24,
     polygonOffset: true,
     polygonOffsetFactor: -3,
     polygonOffsetUnits: -3,
   });
   applyCorridorAsphaltShader(freshAsphaltMat, detailUniform);
+  applyCorridorGroundWeathering(footpathMat, detailUniform, { jointPitch: 1.5, isCurb: false });
+
+  // Fallen Crimson Krishnachura Petals Blanket (`highDetailG` -> 1 merged draw call, 0 Low Smooth cost!)
+  const fallenPetalsMat = new THREE.MeshStandardMaterial({
+    map: makeFallenKrishnachuraPetalsTexture(919),
+    transparent: true,
+    opacity: 0.94,
+    depthWrite: false,
+    roughness: 0.88,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -6,
+    polygonOffsetUnits: -6,
+  });
+  // Zero-GPU-PointLight Warm Sodium-Amber Night & Sunset Ground Light Pool (1 additive draw call, hidden in Daylight!)
+  const nightLightPoolMat = new THREE.MeshBasicMaterial({
+    map: makeGroundLightPoolTexture(),
+    color: 0xffc978,
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -7,
+    polygonOffsetUnits: -7,
+  });
+  nightLightPoolMat.visible = false;
 
   // REAL DSLR Photographic Shopfront Showcase Materials (7 distinct real Khulna shops — crisp, rich, ZERO milky sky glare!)
   const mkPhotoShowcaseMat = (tex, dayEm = 0.08, nightEm = 1.38) => {
@@ -1564,6 +1690,7 @@ function createCorridorBank(m) {
   curbRW.repeat.set(1.15, 1);
   const curbYellowBlackMat = new THREE.MeshStandardMaterial({ map: curbYB, roughness: 0.88, metalness: 0.02 });
   attachDerivedPBRMaps(curbYellowBlackMat, curbYB, { strength: 2.0, roughBase: 0.88, normalScale: 0.62 });
+  applyCorridorGroundWeathering(curbYellowBlackMat, detailUniform, { jointPitch: 1.5, isCurb: true });
   const curbRedWhiteMat = new THREE.MeshStandardMaterial({ map: curbRW, roughness: 0.88, metalness: 0.02 });
   const mkAlmirah = (hex) => new THREE.MeshPhysicalMaterial({
     map: makeSteelAlmirahTexture(hex), roughness: 0.32, metalness: 0.56, clearcoat: 0.54, clearcoatRoughness: 0.24,
@@ -1605,6 +1732,8 @@ function createCorridorBank(m) {
     poleSafetyRed: poleSafetyRedMat,
     polePosterWrap: polePosterWrapMat,
     gutterWeather: gutterWeatherMat,
+    fallenPetals: fallenPetalsMat,
+    nightLightPool: nightLightPoolMat,
     curbYellowBlack: curbYellowBlackMat,
     curbRedWhite: curbRedWhiteMat,
     roadLineWhite: new THREE.MeshStandardMaterial({ color: 0xcbc7bc, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
@@ -2049,6 +2178,50 @@ function addRoadsideTeaStall(highDetailG, bank, { cx, cz, rotY }) {
   box(g, [1.55, 0.07, 0.36], [2.05, 0.44, -0.05], bank.teakWood);
   box(g, [0.08, 0.44, 0.32], [1.42, 0.22, -0.05], bank.teakWood);
   box(g, [0.08, 0.44, 0.32], [2.68, 0.22, -0.05], bank.teakWood);
+  // Classic colorful Bangladeshi roadside tea-stall plastic stools tucked neatly beside the bench!
+  for (const [sx, sz, mat] of [[-1.18, 0.12, bank.awningRed], [-1.62, -0.04, bank.awningBlue]]) {
+    cylinder(g, 0.15, 0.17, 0.04, [sx, 0.44, sz], mat, 8);
+    cylinder(g, 0.024, 0.024, 0.42, [sx - 0.10, 0.21, sz - 0.08], mat, 5);
+    cylinder(g, 0.024, 0.024, 0.42, [sx + 0.10, 0.21, sz - 0.08], mat, 5);
+    cylinder(g, 0.024, 0.024, 0.42, [sx, 0.21, sz + 0.11], mat, 5);
+  }
+}
+
+function addFallenPetalsPatch(highDetailG, bank, x, z, radius = 3.2, y = 0.0115, rotY = 0) {
+  if (!highDetailG || !bank.fallenPetals) return;
+  const msh = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), bank.fallenPetals);
+  msh.rotation.x = -Math.PI * 0.5;
+  msh.rotation.z = rotY;
+  msh.position.set(x, y, z);
+  msh.receiveShadow = true;
+  highDetailG.add(msh);
+}
+
+function addNightLightPool(dynamicG, bank, x, z, radius = 5.4, y = 0.014) {
+  if (!dynamicG || !bank.nightLightPool) return;
+  const msh = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), bank.nightLightPool);
+  msh.rotation.x = -Math.PI * 0.5;
+  msh.position.set(x, y, z);
+  dynamicG.add(msh);
+}
+
+function addKccPedestrianGuardrail(highDetailG, bank, x0, z0, x1, z1) {
+  if (!highDetailG) return;
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  const len = Math.hypot(dx, dz);
+  if (len < 1.2) return;
+  const mx = (x0 + x1) * 0.5;
+  const mz = (z0 + z1) * 0.5;
+  const yaw = Math.atan2(dx, dz);
+  const y0 = FOOTPATH_H;
+  addRotBox(highDetailG, [0.055, 0.055, len], [mx, y0 + 0.96, mz], bank.mosqueGreen, yaw, { castShadow: false });
+  addRotBox(highDetailG, [0.045, 0.045, len], [mx, y0 + 0.52, mz], bank.marbleWhite, yaw, { castShadow: false });
+  const posts = Math.max(2, Math.round(len / 1.8));
+  for (let i = 0; i <= posts; i++) {
+    const t = i / posts;
+    cylinder(highDetailG, 0.032, 0.036, 0.98, [x0 + dx * t, y0 + 0.49, z0 + dz * t], bank.mosqueGreen, 6);
+  }
 }
 
 /**
@@ -2286,6 +2459,7 @@ function addKjaCenterMedianAndLamps(staticG, dynamicG, highDetailG, bank, phys, 
       rodBetween(staticG, p3, [ax, 7.84, az], 0.026, bank.aluminum, 6);
       addRotBox(staticG, [0.50, 0.09, 0.22], [ax, 7.86, az], bank.steelDark, p.yaw, { castShadow: false });
       addRotBox(dynamicG, [0.38, 0.045, 0.16], [ax, 7.80, az], bank.lampGlow, p.yaw, { castShadow: false });
+      addNightLightPool(dynamicG, bank, p.x + p.nex * side * 3.1, p.z + p.nez * side * 3.1, 5.8, 0.015);
     }
   }
 }
@@ -2679,12 +2853,35 @@ function addSideAlley(staticG, dynamicG, bank, phys, {
     addRotBox(staticG, [0.28, 1.85, len - 2.0], [wx, 0.925, wz], side > 0 ? bank.roadwallDamp : bank.brick, yaw, { uvScale: 2.2 });
     phys.addOBB(wx, wz, 0.36, len - 2.0, yaw, 2.0);
 
-    // 2-Story Inner Alley House set back down the lane
+    // Detailed 2-Story Inner Alley House set back down the lane (real Thai windows, cornices, parapet & water tank — never blank CG cubes!)
     const hx = x0 + dirX * (len * 0.62) + perpX * side * (width * 0.5 + 3.8);
     const hz = z0 + dirZ * (len * 0.62) + perpZ * side * (width * 0.5 + 3.8);
-    addRotBox(staticG, [6.2, 6.4, 8.5], [hx, 3.2, hz], side > 0 ? bank.mintWall : bank.peachWall, yaw);
-    addRotBox(staticG, [6.6, 0.28, 8.9], [hx, 6.5, hz], bank.terracottaWall, yaw);
-    phys.addOBB(hx, hz, 6.2, 8.5, yaw, 7.0);
+    const hg = new THREE.Group();
+    hg.position.set(hx, 0, hz);
+    hg.rotation.y = yaw;
+    staticG.add(hg);
+    const hw = 6.2, hh = 6.4, hd = 8.5;
+    box(hg, [hw, hh, hd], [0, hh * 0.5, 0], side > 0 ? bank.mintWall : bank.peachWall, { uvScale: 2.6 });
+    box(hg, [hw + 0.32, 0.20, hd + 0.32], [0, 3.25, 0], bank.marbleWhite);
+    box(hg, [hw + 0.40, 0.24, hd + 0.40], [0, hh + 0.10, 0], bank.terracottaWall);
+    box(hg, [hw + 0.16, 0.78, 0.20], [0, hh + 0.55, hd * 0.5], side > 0 ? bank.mintWall : bank.peachWall);
+    box(hg, [hw + 0.16, 0.78, 0.20], [0, hh + 0.55, -hd * 0.5], side > 0 ? bank.mintWall : bank.peachWall);
+    box(hg, [0.20, 0.78, hd], [-hw * 0.5, hh + 0.55, 0], side > 0 ? bank.mintWall : bank.peachWall);
+    box(hg, [0.20, 0.78, hd], [hw * 0.5, hh + 0.55, 0], side > 0 ? bank.mintWall : bank.peachWall);
+    cylinder(hg, 0.48, 0.52, 1.05, [0.8, hh + 0.75, -1.2], bank.waterTank, 8);
+    for (const fy of [1.65, 4.75]) {
+      // Road-facing gable windows (-Z local faces Haji Mohsin Rd!) + alley-facing windows!
+      for (const wx of [-1.55, 1.55]) {
+        addFullUvBox(hg, [1.55, 1.28, 0.12], [wx, fy, -hd * 0.5 - 0.04], fy > 3 ? bank.glassCurtain : bank.glassCurtainB);
+        box(hg, [1.80, 0.10, 0.28], [wx, fy + 0.68, -hd * 0.5 - 0.12], bank.marbleWhite);
+      }
+      for (const wz of [-2.0, 2.0]) {
+        const sFace = side > 0 ? -1 : 1;
+        addFullUvBox(hg, [0.12, 1.28, 1.65], [sFace * (hw * 0.5 + 0.04), fy, wz], bank.glassCurtain);
+        box(hg, [0.28, 0.10, 1.85], [sFace * (hw * 0.5 + 0.12), fy + 0.68, wz], bank.marbleWhite);
+      }
+    }
+    phys.addOBB(hx, hz, hw, hd, yaw, 7.0);
   }
 
   // Alley Entrance Nameplate Sign on Pole
@@ -3745,7 +3942,10 @@ function addBrightAcademyBuilding(staticG, dynamicG, bank, phys, { cx, cz, rotY,
     { emissiveDay: 0.30, emissiveNight: 1.55 },
   );
 
-  // Ground-Floor `সমান হোমিও হল` & Coaching Reception Signboards
+  // Ground-Floor `সমান হোমিও হল` Open Illuminated Pharmacy Interior Showcase & Coaching Signboards
+  addFullUvBox(dg, [3.15, 2.40, 0.16], [-5.2, FOOTPATH_H + 1.44, d * 0.5 - 0.34], bank.shopShowcasePharmacy);
+  box(dg, [2.4, 0.04, 0.06], [-5.2, FOOTPATH_H + 2.66, d * 0.5 - 0.14], bank.lampGlow, { castShadow: false });
+  addNightLightPool(dg, bank, -5.2, d * 0.5 + 1.8, 3.8, 0.015);
   addBannerBox(
     dg,
     bank,
@@ -4581,6 +4781,9 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
       if (s !== 200) {
         rodBetween(highDetailG, [neX, 6.45, neZ], [neX + p.nex * 3.8, 5.25, neZ + p.nez * 3.8], 0.012, bank.wireMat, 4);
       }
+      // Authentic suspended black cylindrical ISP fiber-optic cable splice enclosure halfway along overhead span!
+      const ispMid = [(prevNePole[0] + neTop[0]) * 0.5, 6.08, (prevNePole[2] + neTop[2]) * 0.5];
+      addRotBox(highDetailG, [0.16, 0.16, 0.44], ispMid, bank.steelDark, p.yaw, { castShadow: false });
     }
     prevNePole = neTop;
 
@@ -4635,6 +4838,8 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
         if (s >= 102 && s <= 234) {
           rodBetween(highDetailG, [swX, 6.35, swZ], [swX - p.nex * 3.8, 5.20, swZ - p.nez * 3.8], 0.012, bank.wireMat, 4);
         }
+        const swIsp = [(prevSwPole[0] + swTop[0]) * 0.5, 5.72, (prevSwPole[2] + swTop[2]) * 0.5];
+        addRotBox(highDetailG, [0.16, 0.16, 0.42], swIsp, bank.steelDark, p.yaw, { castShadow: false });
       }
       prevSwPole = swTop;
     }
@@ -4723,9 +4928,22 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
   ]) {
     const kp = kjaSampler.sample(ks);
     addKrishnachuraTree(bank, kp.x + kp.nex * side * off, kp.z + kp.nez * side * off, sc, sd);
+    // Scattered fallen crimson Krishnachura petals drifting naturally onto sidewalk & road gutter beneath canopy (`highDetailG`!)
+    addFallenPetalsPatch(highDetailG, bank, kp.x + kp.nex * side * (roadHalfW + 0.9), kp.z + kp.nez * side * (roadHalfW + 0.9), 2.2, FOOTPATH_H + 0.008, sd * 0.7);
+    addFallenPetalsPatch(highDetailG, bank, kp.x + kp.nex * side * (roadHalfW - 1.3), kp.z + kp.nez * side * (roadHalfW - 1.3), 2.4, 0.0115, sd * 1.3);
     // Offset emerald companion canopy tucked slightly behind so red blossoms peek organically through lush green foliage!
     const gp = kjaSampler.sample(ks + pairShift);
     addRealisticLeafyTree(staticG, highDetailG, bank, gp.x + gp.nex * side * (off + 1.4), gp.z + gp.nez * side * (off + 1.4), sc * 1.12, sd + 101);
+  }
+  // KCC Emerald-Green Steel Pedestrian Guardrail Segments at Kaborkhana More corner curves (`highDetailG`!)
+  addKccPedestrianGuardrail(highDetailG, bank, 8.2, 108.4, 15.6, 112.4);
+  addKccPedestrianGuardrail(highDetailG, bank, -18.5, 98.4, -25.4, 101.2);
+  // Warm Night & Sunset ground light pools at Kaborkhana Cemetery Gate & Islami Bank ATM
+  {
+    const cemP = kjaSampler.sample(26.5);
+    addNightLightPool(dynamicG, bank, cemP.x - cemP.nex * 7.8, cemP.z - cemP.nez * 7.8, 4.8, 0.015);
+    const atmP = kjaSampler.sample(145.5);
+    addNightLightPool(dynamicG, bank, atmP.x + atmP.nex * 7.6, atmP.z + atmP.nez * 7.6, 4.6, 0.015);
   }
 
   // 8) Dense Authentic Khulna Urban Skyline Infill (tucked cleanly 18–28m behind roadside hero blocks — eliminates empty grass behind buildings!)
@@ -4822,6 +5040,8 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
   // Authentic weathered Khulna admission/coaching wall poster strip pasted cleanly on the brick garden wall (`07` right!)
   addFullUvBox(staticG, [0.04, 1.15, 2.45], [3.90, 1.18, 70.5], bank.streetPosters);
   addKrishnachuraTree(bank, 8.6, 72.5, 1.18, 761);
+  addFallenPetalsPatch(highDetailG, bank, 2.3, 72.5, 2.1, FOOTPATH_H + 0.008, 0.9);
+  addFallenPetalsPatch(highDetailG, bank, 0.2, 72.2, 2.2, 0.0115, 2.1);
   addRealisticLeafyTree(staticG, highDetailG, bank, 10.6, 68.5, 1.24, 992);
   addCoconutPalm(staticG, bank, 13.0, 74.5, 11.2, 994);
   //    - Tall 7-Storey Modern Blue-Glass & Silver-Grey Fluted Apartment Tower (`মহসিন টাওয়ার`, `seg_03_03` right!)
@@ -4843,6 +5063,21 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
   addBergerPaintStore(staticG, dynamicG, highDetailG, bank, phys, { cx: -14.8, cz: 72.0, rotY: southYaw + Math.PI * 0.5, w: 13.5, d: 9.0 });
   //    - 3-Storey Coral/Rose-Pink & Yellow-Trim Balcony Building (`New Plaque Pharmacy`, z = 54.0!)
   addNewPlaquePharmacyBuilding(staticG, dynamicG, bank, phys, { cx: -12.2, cz: 54.0, rotY: southYaw + Math.PI * 0.5, w: 15.0, d: 9.2 });
+  //    - 4-Storey Warm Cream & Terracotta Infill Framing West Gap North of New Haque Pharmacy (`z = 42.8`, bridges cleanly toward 35 Haji Mohsin Rd!)
+  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+    cx: -10.8, cz: 42.8, rotY: southYaw + Math.PI * 0.5, w: 6.2, d: 8.6, floors: 4,
+    wallMat: bank.creamWall, trimMat: bank.marbleWhite, accentMat: bank.terracottaWall,
+    awningMat: bank.awningBlue, shutterMat: bank.shutterGrey,
+    signTitle: 'হাজী মহসিন রোড বুক ও স্টেশনারি', signSub: '৩৫ হাজী মহসিন রোড দক্ষিণ · খুলনা', signBg: '#1e3a8a', seed: 615,
+  });
+  // Warm Sunset & Night ground light pools spilling across 33 Haji Mohsin Rd asphalt & BERGER / New Haque Pharmacy shopfronts!
+  addNightLightPool(dynamicG, bank, -5.6, 76.5, 5.2, 0.016);
+  addNightLightPool(dynamicG, bank, -4.4, 71.5, 5.0, 0.016);
+  addNightLightPool(dynamicG, bank, -3.2, 60.0, 5.0, 0.016);
+  addNightLightPool(dynamicG, bank, -1.6, 49.5, 5.0, 0.016);
+  // Warm shopfront doorway spill right onto the raised concrete footpath outside BERGER & New Haque Pharmacy!
+  addNightLightPool(dynamicG, bank, -9.2, 72.0, 2.8, FOOTPATH_H + 0.016);
+  addNightLightPool(dynamicG, bank, -7.2, 57.5, 2.8, FOOTPATH_H + 0.016);
 
   //    NE & NW Kaborkhana More Continuous Sandy Interlocking Paver Corner Plazas + KCC Waiting Shed (`কবরখানা মোড় যাত্রী ছাউনি`)!
   //    Placed cleanly at yTop=0.0056 < jDisc(0.0072)/asphalt(0.0065) so intersection asphalt curves naturally over the pavers (`Shot 06`)!
@@ -4850,6 +5085,7 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
   box(staticG, [20.5, 0.0056, 15.5], [-21.5, 0.0028, 95.5], bank.khulnaPavers, { castShadow: false, uvScale: 1.5 });
   addKccWaitingShed(staticG, dynamicG, bank, phys, { cx: 13.8, cz: 96.2, rotY: -0.35 });
   addKrishnachuraTree(bank, 20.5, 94.5, 1.14, 769);
+  addFallenPetalsPatch(highDetailG, bank, 17.8, 96.8, 2.3, 0.0115, 1.5);
   addRealisticLeafyTree(staticG, highDetailG, bank, 22.8, 90.2, 1.20, 996);
 
   //    Background East-side urban skyline buildings tucked cleanly behind 6-Storey Blue Tower & BCTI
@@ -5165,6 +5401,7 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
   buildSouthCentralToAltapole(southCentralSlice.staticG, southCentralSlice.dynamicG, bank, phys);
 
   const khSkipMats = new Set();
+  if (bank.nightLightPool) khSkipMats.add(bank.nightLightPool);
   if (Array.isArray(bank.emissiveList)) {
     for (const e of bank.emissiveList) if (e?.mat) khSkipMats.add(e.mat);
   }
@@ -5422,7 +5659,7 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
     },
     setEnvironmentMap(envTex = null) {
       for (const val of Object.values(bank)) {
-        if (val && val.isMaterial && val !== m?.road && ('envMap' in val)) {
+        if (val && val.isMaterial && (val.isMeshStandardMaterial || val.isMeshPhysicalMaterial) && val !== m?.road && ('envMap' in val)) {
           val.envMap = isLowQuality ? null : envTex;
           val.needsUpdate = true;
         }
@@ -5434,6 +5671,11 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
       for (let i = 0; i < bank.emissiveList.length; i++) {
         const item = bank.emissiveList[i];
         item.mat.emissiveIntensity = item.day + (item.night - item.day) * nf;
+      }
+      if (bank.nightLightPool) {
+        const op = nf <= 0.08 ? 0.0 : THREE.MathUtils.clamp((nf - 0.08) * 0.62, 0.0, 0.54);
+        bank.nightLightPool.opacity = op;
+        bank.nightLightPool.visible = op > 0.005;
       }
     },
     update(time, playerPos = null) {
