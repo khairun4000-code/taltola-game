@@ -1258,14 +1258,14 @@ function applyTropicalFoliageSSS(material, isKrishnachura, detailUniform, dayVis
         `#include <emissivemap_fragment>
         if (uCorrDetail > 0.5 && uDayVis > 0.01) {
           vec3 _vDir = normalize(cameraPosition - vFolWPos);
-          vec3 _sDir = normalize(vec3(-0.68, 0.61, -0.45));
-          float _backlit = pow(clamp(dot(-_vDir, _sDir), 0.0, 1.0), 2.5);
-          float _sunWrap = smoothstep(-0.20, 0.85, dot(vFolWNorm, _sDir));
+          vec3 _sDir = normalize(vec3(-0.78, 0.42, 0.47));
+          float _backlit = pow(clamp(dot(-_vDir, _sDir), 0.0, 1.0), 2.4);
+          float _sunWrap = smoothstep(-0.22, 0.85, dot(vFolWNorm, _sDir));
           float _skyLift = smoothstep(0.05, 0.90, vFolWNorm.y);
           // Per-pixel discrimination: fiery crimson petals get scarlet SSS, green leaves get warm olive-gold chlorophyll transmission (ZERO neon green!)
           float _isBlossom = ${isKrishnachura ? 'smoothstep(0.06, 0.22, diffuseColor.r - diffuseColor.g)' : '0.0'};
-          vec3 _leafSss = vec3(0.76, 0.84, 0.34) * (0.045 + 0.14 * _sunWrap + 0.10 * _skyLift + 0.36 * _backlit);
-          vec3 _petalSss = vec3(1.00, 0.34, 0.08) * (0.16 + 0.22 * _skyLift + 0.44 * _backlit);
+          vec3 _leafSss = vec3(0.78, 0.84, 0.34) * (0.05 + 0.16 * _sunWrap + 0.10 * _skyLift + 0.38 * _backlit);
+          vec3 _petalSss = vec3(1.00, 0.36, 0.08) * (0.18 + 0.22 * _skyLift + 0.46 * _backlit);
           totalEmissiveRadiance += diffuseColor.rgb * mix(_leafSss, _petalSss, _isBlossom) * uDayVis;
         }`,
       );
@@ -1505,12 +1505,12 @@ function createCorridorBank(m) {
   const footpathMat = new THREE.MeshStandardMaterial({
     map: sidewalkPhotoDiff,
     normalMap: sidewalkPhotoNorm,
-    normalScale: new THREE.Vector2(0.95, 0.95),
+    normalScale: new THREE.Vector2(0.72, 0.72),
     roughnessMap: sidewalkPhotoRough,
-    color: 0xe6dfd4,
+    color: 0xdcd2c2,
     roughness: 0.90,
     metalness: 0.01,
-    envMapIntensity: 0.34,
+    envMapIntensity: 0.32,
   });
 
   const khulnaPaversMat = new THREE.MeshStandardMaterial({
@@ -1665,15 +1665,16 @@ function createCorridorBank(m) {
   // REAL 3-Map DSLR Crushed-Granite Khulna Bitumen Asphalt (dry matte-satin stone aggregate — ZERO glossy plastic glare!)
   const detailUniform = { value: 1.0 };
   const dayVisUniform = { value: 1.0 };
+  // Velvety dark-charcoal Khulna crushed-granite bitumen (sweet-spot tone: deep contrast + tactile granite grain even in shadow!)
   const freshAsphaltMat = new THREE.MeshStandardMaterial({
     map: asphaltPhotoDiff,
     normalMap: asphaltPhotoNorm,
-    normalScale: new THREE.Vector2(1.22, 1.22),
+    normalScale: new THREE.Vector2(0.72, 0.72),
     roughnessMap: asphaltPhotoRough,
-    color: 0xb4b9c0,
-    roughness: 0.92,
+    color: 0x7c838c,
+    roughness: 0.88,
     metalness: 0.01,
-    envMapIntensity: 0.26,
+    envMapIntensity: 0.30,
     polygonOffset: true,
     polygonOffsetFactor: -3,
     polygonOffsetUnits: -3,
@@ -1970,24 +1971,24 @@ function createCorridorBank(m) {
     concrete: m.concrete || mkPlaster('#9b968d', 411, 0.90, { variant: 'whitewash' }),
     darkConcrete: m.darkConcrete || mkPlaster('#545558', 412, 0.90, { variant: 'whitewash' }),
     brick: m.brick || mkPlaster('#b59080', 413, 0.88, { brick: true }),
-    // Warm, natural sun-kissed Khulna exterior plaster tones (ZERO chalky white glare!)
-    creamWall: mkPlaster('#dfd1bc', 421, 0.85, { variant: 'aged' }),
-    sandWall: mkPlaster('#cbb79c', 422, 0.86, { variant: 'aged' }),
-    terracottaWall: mkPlaster('#ab7f72', 423, 0.88, { brick: true }),
-    ochreWall: mkPlaster('#c6a46c', 424, 0.86, { variant: 'aged' }),
-    paleBlueWall: mkPlaster('#a7b8c6', 425, 0.84),
-    powderBlueWall: mkPlaster('#85a0b6', 431, 0.84),
-    skyBlueWall: mkPlaster('#7295b0', 432, 0.83),
-    mintWall: mkPlaster('#a5b6ac', 426, 0.85),
-    mintTealWall: mkPlaster('#749287', 433, 0.85),
-    whiteWall: mkPlaster('#dcd5c8', 427, 0.84, { variant: 'whitewash' }),
-    peachWall: mkPlaster('#d0b09c', 428, 0.85, { variant: 'aged' }),
-    coralPinkWall: mkPlaster('#b6786e', 434, 0.85),
-    mustardYellowWall: mkPlaster('#c5a05a', 435, 0.85),
+    // Warm, sun-baked earthy Khulna exterior plaster tones (ZERO chalky white or cold grey glare!)
+    creamWall: mkPlaster('#dcc8a8', 421, 0.85, { variant: 'aged' }),
+    sandWall: mkPlaster('#c9b192', 422, 0.86, { variant: 'aged' }),
+    terracottaWall: mkPlaster('#a8796b', 423, 0.88, { brick: true }),
+    ochreWall: mkPlaster('#c8a164', 424, 0.86, { variant: 'aged' }),
+    paleBlueWall: mkPlaster('#9fb2c2', 425, 0.84),
+    powderBlueWall: mkPlaster('#7e9ab2', 431, 0.84),
+    skyBlueWall: mkPlaster('#6c90ac', 432, 0.83),
+    mintWall: mkPlaster('#a2b4a6', 426, 0.85),
+    mintTealWall: mkPlaster('#708e82', 433, 0.85),
+    whiteWall: mkPlaster('#d9cfbe', 427, 0.84, { variant: 'whitewash' }),
+    peachWall: mkPlaster('#ceaa94', 428, 0.85, { variant: 'aged' }),
+    coralPinkWall: mkPlaster('#b57569', 434, 0.85),
+    mustardYellowWall: mkPlaster('#c79f56', 435, 0.85),
     deepMaroonWall: mkPlaster('#64282e', 436, 0.86),
-    heritageBrickRed: mkPlaster('#944c42', 437, 0.88, { brick: true }),
-    weatheredGreyCream: mkPlaster('#c7bdb0', 438, 0.88, { variant: 'whitewash' }),
-    greyGreenWall: mkPlaster('#828e82', 439, 0.86),
+    heritageBrickRed: mkPlaster('#92493f', 437, 0.88, { brick: true }),
+    weatheredGreyCream: mkPlaster('#c5b9a8', 438, 0.88, { variant: 'whitewash' }),
+    greyGreenWall: mkPlaster('#7e8b7d', 439, 0.86),
     slateTrim: mkPlaster('#424c58', 429, 0.72),
     corrugatedTin: corrugatedTinMat,
     blueTarp: new THREE.MeshStandardMaterial({ color: 0x244f88, roughness: 0.74, side: THREE.DoubleSide }),
@@ -1996,7 +1997,7 @@ function createCorridorBank(m) {
     bark: barkMat,
     botanicalQueue: { raintree: [], bakul: [], krishnachura: [], palm: [], shrub: [] },
     pbrMaterials: [],
-    marbleWhite: new THREE.MeshPhysicalMaterial({ map: plasterDiff, color: 0xded7ca, roughness: 0.44, metalness: 0.03, clearcoat: 0.30 }),
+    marbleWhite: new THREE.MeshPhysicalMaterial({ map: plasterDiff, color: 0xd9d0c0, roughness: 0.44, metalness: 0.03, clearcoat: 0.30 }),
     mosqueGreen: new THREE.MeshPhysicalMaterial({ color: 0x1b5c42, roughness: 0.48, metalness: 0.10, clearcoat: 0.42 }),
     mosqueEmerald: new THREE.MeshStandardMaterial({ color: 0x144535, roughness: 0.62, metalness: 0.08 }),
     goldMat: new THREE.MeshPhysicalMaterial({ color: 0xd4a438, roughness: 0.30, metalness: 0.82, clearcoat: 0.50 }),
@@ -3118,6 +3119,11 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
       for (let cg = 0; cg < 4; cg++) {
         box(g, [0.025, 2.38, 0.06], [bx - (bayW - 0.36) * 0.5 + 0.06 + cg * 0.065, FOOTPATH_H + 1.36, shopZ + 0.16], bank.steelDark, { castShadow: false });
       }
+      // Authentic Bangladeshi hanging colorful foil sachet packet strips (`শ্যাম্পু/চিপস মালা`) on right shopfront jamb!
+      const stripCols = [bank.awningRed, bank.marigold, bank.awningGreen, bank.awningOrange];
+      for (let ps = 0; ps < 5; ps++) {
+        box(g, [0.11, 0.14, 0.03], [bx + (bayW - 0.38) * 0.5 - 0.14, FOOTPATH_H + 2.34 - ps * 0.18, shopZ + 0.20], stripCols[(ps + seed) % stripCols.length], { castShadow: false });
+      }
     } else {
       // Recessed Real-PBR Corrugated Roller Shutter Shop Bay with steel drum hood, bottom lock-bar & overhead arcade bulkhead lamp!
       box(g, [bayW - 0.30, 2.55, 0.12], [bx, FOOTPATH_H + 1.32, shopZ + 0.05], sMat);
@@ -3921,7 +3927,24 @@ function addIslamiBankAtmAndMollaSteel(staticG, dynamicG, highDetailG, bank, phy
     const wx = [-6.0, -2.0, 2.0, 6.0][wi];
     addFullUvBox(g, [2.2, 1.55, 0.14], [wx, FOOTPATH_H + gfH + 1.52, d * 0.5 + 0.04], wi % 2 === 0 ? bank.glassCurtain : bank.glassCurtainB);
     box(g, [2.5, 0.14, 0.42], [wx, FOOTPATH_H + gfH + 2.38, d * 0.5 + 0.18], bank.marbleWhite);
+    box(g, [2.36, 0.09, 0.24], [wx, FOOTPATH_H + gfH + 0.72, d * 0.5 + 0.10], bank.marbleWhite);
   }
+  // Detailed side-wall architectural elevation (windows, chajjas, pilasters, AC unit, PVC downpipe & rooftop stairhead/tank — eliminates blank cream side wall in Shot 02!)
+  for (const side of [-1, 1]) {
+    const sx = side * (w * 0.5 + 0.04);
+    for (const sz of [-1.9, 1.9]) {
+      addFullUvBox(g, [0.14, 1.52, 2.05], [sx, FOOTPATH_H + gfH + 1.52, sz], sz > 0 ? bank.glassCurtain : bank.glassCurtainB);
+      box(g, [0.38, 0.13, 2.32], [sx + side * 0.14, FOOTPATH_H + gfH + 2.34, sz], bank.marbleWhite);
+      box(g, [0.24, 0.09, 2.18], [sx + side * 0.08, FOOTPATH_H + gfH + 0.74, sz], bank.marbleWhite);
+    }
+    box(g, [0.24, gfH + ufH, 0.36], [sx, FOOTPATH_H + (gfH + ufH) * 0.5, d * 0.5 - 0.12], bank.marbleWhite);
+    box(g, [0.24, gfH + ufH, 0.36], [sx, FOOTPATH_H + (gfH + ufH) * 0.5, -d * 0.5 + 0.12], bank.marbleWhite);
+    box(g, [0.28, 0.44, 0.66], [sx + side * 0.14, FOOTPATH_H + gfH + 0.52, 0.0], bank.acBox);
+    cylinder(g, 0.055, 0.055, totalH - 0.3, [sx + side * 0.10, (totalH + 0.3) * 0.5, d * 0.5 - 0.55], bank.pvcPipe, 7);
+  }
+  box(g, [2.8, 1.95, 2.8], [-2.5, totalH + 0.98, -0.4], bank.marbleWhite);
+  box(g, [3.1, 0.16, 3.1], [-2.5, totalH + 1.98, -0.4], bank.terracottaWall);
+  cylinder(g, 0.52, 0.56, 1.15, [3.2, totalH + 0.62, -0.8], bank.waterTank, 10);
 }
 
 /**
@@ -4331,11 +4354,18 @@ function addSteelKingAndAbuTalhaBuilding(staticG, dynamicG, highDetailG, bank, p
     for (const [ax, mat] of [[mainOffX + 2.2, bank.almirahRed], [mainOffX + 3.15, bank.almirahGreen], [mainOffX + 4.10, bank.almirahSilver]]) {
       addFullUvBox(hg, [0.88, 1.84, 0.38], [ax, FOOTPATH_H + 0.92, d * 0.5 + 0.24], mat);
     }
-    // Authentic Carved Segun (Teak) Wood Double-Door Almirah PBR Display + Carved Cabinet outside `ABU TALHA'S`!
+    // Authentic Carved Segun (Teak) Wood Double-Door Almirah PBR Display + Slatted Wooden Bed-Frame Rack (`কাঠের খাট ফ্রেম`) outside `ABU TALHA'S`!
     addFullUvBox(hg, [1.06, 1.94, 0.44], [shopOffX - 2.35, FOOTPATH_H + 0.97, d * 0.5 + 0.26], bank.teakAlmirah);
     box(hg, [1.14, 0.09, 0.50], [shopOffX - 2.35, FOOTPATH_H + 1.96, d * 0.5 + 0.26], bank.teakWood, { castShadow: false });
     addFullUvBox(hg, [0.92, 1.18, 0.36], [shopOffX + 2.25, FOOTPATH_H + 0.60, d * 0.5 + 0.24], bank.teakAlmirah);
     box(hg, [0.98, 0.08, 0.42], [shopOffX + 2.25, FOOTPATH_H + 1.21, d * 0.5 + 0.24], bank.teakWood, { castShadow: false });
+    // Handcrafted slatted teak wooden headboard/frame resting neatly against the shutter edge (inspired by Khulna furniture shops!)
+    for (const fx of [shopOffX - 0.85, shopOffX - 0.10, shopOffX + 0.65]) {
+      box(hg, [0.06, 1.28, 0.06], [fx, FOOTPATH_H + 0.64, d * 0.5 + 0.22], bank.teakWood, { castShadow: false });
+    }
+    for (const fy of [0.28, 0.64, 1.00, 1.24]) {
+      box(hg, [1.62, 0.06, 0.05], [shopOffX - 0.10, FOOTPATH_H + fy, d * 0.5 + 0.22], bank.teakWood, { castShadow: false });
+    }
   }
 }
 
@@ -5301,12 +5331,20 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
     }
     prevNePole = neTop;
 
-    // Iconic Yellow `BCS` pole banner near Islami Bank ATM (s=160) & `ক্যাডেট MCSK কোচিং হাউজ` right SE of Alia Gate (s=234)!
-    if (s === 160) {
+    // Iconic Khulna Roadside Hanging Coaching Banner Plaques (`BCS`, `ICT`, `UCC`, `Bright Academy`, `ক্যাডেট কোচিং`) bolted cleanly facing traffic!
+    const poleBanners = {
+      68:  { title: 'UCC ভর্তি কোচিং', sub: 'বিশ্ববিদ্যালয় ব্যাচ · খুলনা', bg: '#991b1b', fg: '#ffffff', subFg: '#fef08a', border: '#fde047' },
+      102: { title: 'HSC · ICT ল্যাব', sub: 'স্পেশাল ব্যাচ · কেজেএ রোড', bg: '#1e3a8a', fg: '#ffffff', subFg: '#fde047', border: '#ffffff' },
+      138: { title: 'BCS বিশেষ ব্যাচ', sub: 'ভর্তি চলছে · খুলনা শাখা', bg: '#facc15', fg: '#991b1b', subFg: '#111827', border: '#991b1b' },
+      160: { title: 'BCS কোচিং', sub: 'খুলনা শাখা · ভর্তি চলছে', bg: '#facc15', fg: '#991b1b', subFg: '#111827', border: '#991b1b' },
+      200: { title: 'ভর্তি চলছে · Bright Academy', sub: '৩য় থেকে আলিম · আলিয়া গেট', bg: '#065f46', fg: '#ffffff', subFg: '#fde047', border: '#ffffff' },
+    };
+    if (poleBanners[s]) {
+      const pb = poleBanners[s];
       addBannerBox(
         dynamicG, bank,
-        { title: 'BCS কোচিং', subtitle: 'খুলনা শাখা', bg: '#facc15', fg: '#991b1b', subFg: '#111827', border: '#991b1b', width: 256, height: 320 },
-        [neX - p.nex * 0.22, 3.6, neZ - p.nez * 0.22], Math.atan2(-p.nex, -p.nez), 0.72, 1.08,
+        { title: pb.title, subtitle: pb.sub, bg: pb.bg, fg: pb.fg, subFg: pb.subFg, border: pb.border, width: 540, height: 220 },
+        [neX - p.nex * 0.46, 3.85, neZ - p.nez * 0.46], p.yaw, 1.12, 0.66,
       );
     } else if (s === 234) {
       addBannerBox(
@@ -5427,18 +5465,20 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
       Math.atan2(-up.nex, -up.nez),
     );
   }
-  // Lush overhanging Khulna Krishnachura (কৃষ্ণচূড়া red-blossom flame trees) PAIRED WITH deep-emerald Raintree/Bakul shade canopies!
-  // Creates Khulna's iconic mixed green-and-crimson overhanging leafy avenue casting dramatic dappled shadows across the dark asphalt!
-  addRealisticLeafyTree(staticG, highDetailG, bank, 106.0, 140.5, 1.26, 991);
-  addCoconutPalm(staticG, bank, 94.0, 134.5, 11.0, 995);
+  // Massive overhanging Khulna Krishnachura (কৃষ্ণচূড়া) PAIRED WITH sprawling deep-emerald Raintree/Bakul canopies arching over the avenue!
+  // Casts dramatic dappled leafy shadows straight across the velvety charcoal bitumen of Khan Jahan Ali Road in golden WSW afternoon sun!
+  addRealisticLeafyTree(staticG, highDetailG, bank, 106.0, 140.5, 1.32, 991);
+  addCoconutPalm(staticG, bank, 94.0, 134.5, 11.4, 995);
   for (const [ks, side, off, sc, sd, pairShift] of [
-    [232.0, +1, 12.2, 1.18, 701, +4.2], // Alia Gate SE fiery Krishnachura + emerald raintree companion!
-    [206.0, +1, 13.0, 1.12, 709, -4.0], // Alia Gate NW courtyard Krishnachura + deep green canopy!
-    [164.0, -1, 11.4, 1.15, 719, -4.4], // Beside ABU TALHA'S & দি স্টীল কিং!
-    [136.0, -1, 11.6, 1.22, 727, +4.0], // 87 KJA compound gate overhanging flame tree + raintree!
-    [116.0, -1, 12.0, 1.16, 733, -4.2], // 86 KJA compound wall overhanging Krishnachura + green shade!
-    [96.0,  +1, 12.8, 1.18, 743, +4.2], // Behind 85 KJA shop row & Energypac!
-    [35.0,  -1, 13.8, 1.24, 751, +4.8], // Inside Kaborkhana Cemetery beside sunburst gate!
+    [232.0, +1, 11.6, 1.24, 701, +4.2], // Alia Gate SE fiery Krishnachura + emerald raintree companion!
+    [206.0, +1, 12.2, 1.18, 709, -4.0], // Alia Gate NW courtyard Krishnachura + deep green canopy!
+    [188.0, -1, 11.2, 1.28, 713, -4.5], // SW Bright Academy side overhanging shade canopy casting dappled shadows across Alia crossing!
+    [162.0, -1, 10.6, 1.26, 719, -4.2], // Beside ABU TALHA'S & দি স্টীল কিং — overarching crimson & emerald boughs!
+    [135.0, -1, 10.8, 1.32, 727, +4.0], // 87 KJA compound gate overhanging flame tree + giant raintree!
+    [114.0, -1, 11.0, 1.28, 733, -4.2], // 86 KJA compound wall overhanging Krishnachura + green shade!
+    [96.0,  +1, 12.0, 1.24, 743, +4.2], // Behind 85 KJA shop row & Energypac!
+    [36.0,  -1, 11.8, 1.34, 751, +4.8], // Inside Kaborkhana Cemetery beside sunburst gate — sweeping dappled road shadows!
+    [20.0,  -1, 12.0, 1.32, 757, +4.2], // Kaborkhana Cemetery NW corner towering emerald & flame shade!
   ]) {
     const kp = kjaSampler.sample(ks);
     addKrishnachuraTree(bank, kp.x + kp.nex * side * off, kp.z + kp.nez * side * off, sc, sd);
@@ -5447,7 +5487,7 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
     addFallenPetalsPatch(highDetailG, bank, kp.x + kp.nex * side * (roadHalfW - 1.3), kp.z + kp.nez * side * (roadHalfW - 1.3), 2.4, 0.0115, sd * 1.3);
     // Offset emerald companion canopy tucked slightly behind so red blossoms peek organically through lush green foliage!
     const gp = kjaSampler.sample(ks + pairShift);
-    addRealisticLeafyTree(staticG, highDetailG, bank, gp.x + gp.nex * side * (off + 1.4), gp.z + gp.nez * side * (off + 1.4), sc * 1.12, sd + 101);
+    addRealisticLeafyTree(staticG, highDetailG, bank, gp.x + gp.nex * side * (off + 1.0), gp.z + gp.nez * side * (off + 1.0), sc * 1.18, sd + 101);
   }
   // KCC Emerald-Green Steel Pedestrian Guardrail Segments at Kaborkhana More corner curves (`highDetailG`!)
   addKccPedestrianGuardrail(highDetailG, bank, 8.2, 108.4, 15.6, 112.4);
@@ -6037,10 +6077,13 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
           const isKrishnaTree = /krishnachura/.test(url);
           const isBark = /bark|trunk|husk|coconut/.test(lbl);
           if (mat.isMeshStandardMaterial) {
-            mat.roughness = isBark ? 0.90 : 0.72;
+            mat.roughness = isBark ? 0.92 : 0.74;
             mat.metalness = 0.0;
-            mat.envMapIntensity = isBark ? 0.25 : 0.48;
-            if (!isBark) {
+            mat.envMapIntensity = isBark ? 0.28 : 0.46;
+            if (isBark) {
+              // Keep albedo uncrushed so HDR warm bark instanceColor brings out natural weathered Khulna tree wood!
+              mat.color.setHex(0xffffff);
+            } else {
               applyTropicalFoliageSSS(mat, isKrishnaTree, bank.detailUniform, bank.dayVisUniform);
             }
           }
@@ -6060,24 +6103,24 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
             const [bx, bz, targetH, bRot, yBase] = list[i];
             const sc = targetH / rawH;
             const h1 = Math.abs(Math.sin(bx * 12.9898 + bz * 78.233) * 43758.5453) % 1;
-            const xzJit = isShrub ? 1.0 : (0.90 + h1 * 0.22);
+            const xzJit = isShrub ? 1.0 : (1.06 + h1 * 0.24);
             dummy.position.set(bx, yBase - minY * sc, bz);
             dummy.rotation.set(0, bRot, 0);
             dummy.scale.set(sc * xzJit, sc, sc * xzJit);
             dummy.updateMatrix();
             finalMat.multiplyMatrices(dummy.matrix, meshMat);
             im.setMatrixAt(i, finalMat);
-            const pad = isShrub ? 1.5 : targetH * 0.85;
+            const pad = isShrub ? 1.5 : targetH * 0.95;
             if (bx - pad < minX) minX = bx - pad;
             if (bx + pad > maxX) maxX = bx + pad;
             if (yBase < minY2) minY2 = yBase;
             if (yBase + targetH + 1.5 > maxY2) maxY2 = yBase + targetH + 1.5;
             if (bz - pad < minZ) minZ = bz - pad;
             if (bz + pad > maxZ) maxZ = bz + pad;
-            // Preserve vivid luminous sunlit crimson-orange Krishnachura blossoms + radiant tropical Bengal green canopies!
+            // Warm weathered natural Khulna tree bark + sunlit fiery crimson blossoms + rich tropical emerald canopies!
             if (/bark|trunk/.test(lbl)) {
-              const bL = 0.88 + h1 * 0.16;
-              tintCol.setRGB(bL, bL * 0.96, bL * 0.92);
+              const bL = 1.38 + h1 * 0.22;
+              tintCol.setRGB(bL * 1.12, bL * 0.96, bL * 0.80);
             } else if (/blossom|flower|krishna|petal/.test(lbl) || /krishnachura/.test(url)) {
               const fL = 1.02 + h1 * 0.14;
               tintCol.setRGB(fL * 1.05, fL * 0.98, fL * 0.90);
@@ -6177,9 +6220,10 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
       if (s.root.visible !== want) s.root.visible = want;
     }
 
-    // Restore crisp shadows along Kaborkhana More <-> Alia Madrasah <-> 33 Haji Mohsin Rd in High/4K Extreme mode!
-    const inSouthCorridor = !isLowQuality && playerPos.x >= -55 && playerPos.x <= 300 && playerPos.z >= 20 && playerPos.z <= 285;
-    if (inSouthCorridor !== lastShadowRestore) {
+    // Restore crisp shadows along Kaborkhana More <-> Alia Madrasah <-> 33 Haji Mohsin Rd in High/4K Extreme mode (self-healing against outer AABB gates!)
+    const inSouthCorridor = !isLowQuality && playerPos.x >= -65 && playerPos.x <= 300 && playerPos.z >= 15 && playerPos.z <= 285;
+    const gateClobbered = inSouthCorridor && kjaShadowCasters.length > 0 && !kjaShadowCasters[0].castShadow;
+    if (inSouthCorridor !== lastShadowRestore || gateClobbered) {
       lastShadowRestore = inSouthCorridor;
       for (let i = 0; i < kjaShadowCasters.length; i++) {
         kjaShadowCasters[i].castShadow = inSouthCorridor;
