@@ -3,6 +3,7 @@ import { box, cylinder, rodBetween, mergeStaticMeshes, dedupeStaticMaterials } f
 import { attachDerivedPBRMaps } from './aaa-shaders.js';
 import { decorateCorridorPole, addBigNetaWallPoster } from './khulna-street-props.js';
 import { createConfiguredGLTFLoader } from './gltf-loader.js';
+import { KHULNA_TREE_SPECIES, createKhulnaTreeQueue } from './khulna-tree-library.js';
 
 /**
  * KHULNA KABORKHANA MORE · HAJI MOHSIN ROAD · SOUTH CENTRAL ROAD · ALTAPOLE LINK
@@ -2065,7 +2066,7 @@ function createCorridorBank(m) {
     leafCluster: leafClusterMat,
     leafDark: leafDarkMat,
     bark: barkMat,
-    botanicalQueue: { raintree: [], bakul: [], krishnachura: [], palm: [], shrub: [] },
+    botanicalQueue: createKhulnaTreeQueue(),
     pbrMaterials: [],
     marbleWhite: new THREE.MeshPhysicalMaterial({ map: plasterDiff, color: 0xd9d0c0, roughness: 0.44, metalness: 0.03, clearcoat: 0.30 }),
     mosqueGreen: new THREE.MeshPhysicalMaterial({ color: 0x1b5c42, roughness: 0.48, metalness: 0.10, clearcoat: 0.42 }),
@@ -2780,31 +2781,32 @@ function addKccWaitingShed(staticG, dynamicG, bank, phys, { cx, cz, rotY }) {
 }
 
 /**
- * Real 3D Photorealistic Tropical Green Khulna Shade Tree (`ku_opt_raintree.glb` / `ku_opt_mango.glb`)
- * queued into GPU-instanced GLB batches (100% lush green Bangladeshi foliage — ZERO spiky red stick trees!).
+ * Explicit species-accurate Khulna City botanical tree placer using our 13-species Blender 4.5 library
+ * (`raintree`, `neem`, `mango`, `mahogany`, `banyan`, `kadam`, `jackfruit`, `coconut`, `supari`, `debdaru`, `banana`, `papaya`, `krishnachura`).
  */
+function addKhulnaTree(bank, species, x, z, targetH = null, seedVal = 801) {
+  const spec = KHULNA_TREE_SPECIES[species] || KHULNA_TREE_SPECIES.neem;
+  const list = bank.botanicalQueue[species] || bank.botanicalQueue.neem;
+  const rotY = ((Math.abs(seedVal) * 1.6180339) % 1) * Math.PI * 2;
+  const h = targetH != null ? targetH : (spec.defaultH * (0.90 + ((Math.abs(seedVal) % 17) / 17) * 0.22));
+  list.push([x, z, h, rotY, 0.0]);
+}
+
 function addRealisticLeafyTree(_staticG, _highDetailG, bank, x, z, scale = 1.0, seedVal = 801) {
-  const rotY = ((seedVal * 1.6180339) % 1) * Math.PI * 2;
-  const targetH = (8.8 + ((seedVal % 19) / 19) * 2.2) * scale;
-  if (seedVal % 2 === 0) bank.botanicalQueue.raintree.push([x, z, targetH, rotY, 0.0]);
-  else bank.botanicalQueue.bakul.push([x, z, targetH * 0.94, rotY, 0.0]);
+  const pool = ['neem', 'mango', 'mahogany', 'kadam', 'raintree', 'jackfruit'];
+  const sp = pool[Math.abs(seedVal) % pool.length];
+  const baseH = KHULNA_TREE_SPECIES[sp].defaultH;
+  addKhulnaTree(bank, sp, x, z, baseH * (0.86 + ((Math.abs(seedVal) % 13) / 13) * 0.20) * scale, seedVal);
 }
 
-/**
- * Lush Deep-Green Khulna Bakul/Mahogany Shade Tree (`ku_opt_bakul.glb` — 100% faithful to real KJA & Kaborkhana Street View!)
- */
 function addKrishnachuraTree(bank, x, z, scale = 1.0, seedVal = 777) {
-  const rotY = ((seedVal * 2.1371) % 1) * Math.PI * 2;
-  const targetH = (9.2 + ((seedVal % 13) / 13) * 2.2) * scale;
-  bank.botanicalQueue.krishnachura.push([x, z, targetH, rotY, 0.0]);
+  // Street-safe species selector: uses airy Neem/Kadam/Mahogany along KJA Rd where Street View shows green trees
+  const sp = seedVal % 2 === 0 ? 'neem' : 'kadam';
+  addKhulnaTree(bank, sp, x, z, KHULNA_TREE_SPECIES[sp].defaultH * 0.92 * scale, seedVal);
 }
 
-/**
- * Real 3D Photorealistic Bangladeshi Coconut Palm (`ku_real_coconut_palm.glb`) queued for GPU instancing!
- */
-function addCoconutPalm(_staticG, bank, x, z, h = 9.8, seedVal = 905) {
-  const rotY = ((seedVal * 2.71828) % 1) * Math.PI * 2;
-  bank.botanicalQueue.palm.push([x, z, h, rotY, 0.0]);
+function addCoconutPalm(_staticG, bank, x, z, h = 12.0, seedVal = 905) {
+  addKhulnaTree(bank, 'coconut', x, z, h, seedVal);
 }
 
 /**
@@ -3687,22 +3689,40 @@ function addKaborkhanaCemeteryWallAndGate(staticG, dynamicG, highDetailG, bank, 
     }
   }
 
-  const treeSpecs = [
-    [15, 4.2, 1.26], [20, 9.8, 1.36], [23, 5.0, 1.18], [32, 4.0, 1.32], [37, 10.6, 1.40],
-    [43, 4.6, 1.24], [48, 11.2, 1.30], [53, 8.2, 1.34], [58, 4.4, 1.26], [63, 10.4, 1.22],
+  // 1:1 Authentic Street-View Khulna Central Kaborkhana Cemetery Botanical Mix (`seg_02_09`!):
+  // Tall straight Mahogany, curved Coconut & compact Supari palms, ancient Banyan with aerial prop roots,
+  // wide-umbrella Raintree, Mango, Kadam, Jackfruit & tall slender Debdaru spires framing the Janaza pavilion!
+  const cemSpeciesPlan = [
+    [15, 4.4,  'mahogany',  13.2, 831],
+    [19, 10.2, 'banyan',    12.4, 843], // Ancient spreading Banyan with hanging aerial prop roots inside graveyard!
+    [22, 4.8,  'supari',    10.8, 851], // Compact Supari palm peeking right over wall beside gate (`seg_02_09`!)
+    [24, 11.2, 'debdaru',   11.4, 859], // Slender weeping Debdaru spire flanking Janaza pavilion
+    [29, 11.2, 'debdaru',   11.0, 863],
+    [32, 4.2,  'mahogany',  13.0, 871], // Tall straight Mahogany right behind red-brick arches (`seg_02_09`!)
+    [36, 10.6, 'raintree',  11.8, 879], // Wide-umbrella Rain Tree shade canopy
+    [41, 4.8,  'coconut',   12.6, 887], // Curved Coconut Palm arching above the wall (`seg_02_09`!)
+    [46, 10.8, 'mango',     10.4, 895],
+    [51, 5.4,  'kadam',     11.6, 903], // Tiered horizontal Kadam / Bakul
+    [56, 9.6,  'jackfruit', 10.0, 911], // Jackfruit (`কাঁঠাল`) inside cemetery compound
+    [60, 4.8,  'neem',      10.6, 919], // Airy feathery Neem near Taltola corner
+    [63, 10.4, 'supari',    12.6, 927],
   ];
-  for (let i = 0; i < treeSpecs.length; i++) {
-    const [ts, backOff, sc] = treeSpecs[i];
+  for (const [ts, backOff, sp, th, sd] of cemSpeciesPlan) {
     const tp = sampler.sample(ts);
-    const tx = tp.x - tp.nex * (wallOff + backOff);
-    const tz = tp.z - tp.nez * (wallOff + backOff);
-    addRealisticLeafyTree(staticG, highDetailG, bank, tx, tz, sc, 831 + i * 29);
+    addKhulnaTree(bank, sp, tp.x - tp.nex * (wallOff + backOff), tp.z - tp.nez * (wallOff + backOff), th, sd);
   }
-  // Additional tall lush shade trees & palms behind the SW wrap-around wall (-27..-10, z=129..142)
-  for (const [tx, tz, sc, sd] of [[-26, 130.5, 1.28, 871], [-18, 133.5, 1.38, 883], [-11, 131.0, 1.22, 897], [-22, 140.0, 1.32, 911], [-14, 139.0, 1.26, 923]]) {
-    addRealisticLeafyTree(staticG, highDetailG, bank, tx, tz, sc, sd);
+  // SW wrap-around Kaborkhana Cemetery wall trees (`-27..-10, z=129..142`) — varied authentic species!
+  for (const [tx, tz, sp, th, sd] of [
+    [-26.5, 130.5, 'mahogany', 12.8, 871],
+    [-18.5, 133.5, 'raintree', 11.6, 883],
+    [-11.5, 131.0, 'neem',     10.4, 897],
+    [-22.0, 140.0, 'kadam',    11.8, 911],
+    [-14.0, 139.0, 'mango',    10.2, 923],
+    [-28.0, 136.5, 'coconut',  12.4, 929],
+    [-15.5, 129.8, 'supari',   12.2, 933],
+  ]) {
+    addKhulnaTree(bank, sp, tx, tz, th, sd);
   }
-  addCoconutPalm(staticG, bank, -28.0, 136.5, 11.2, 929);
 }
 
 /**
@@ -4450,18 +4470,22 @@ function addCompoundBrickPortalGate(staticG, dynamicG, highDetailG, bank, phys, 
     }
   }
 
-  // Lush Coconut Palms & Tropical Shade Trees rising behind the compound gate!
+  // Exact Real Street-View Species behind Compound Gates (`seg_02_01` & `seg_02_03`!)
   const backX = cx - Math.sin(rotY) * 6.5;
   const backZ = cz - Math.cos(rotY) * 6.5;
   const rightX = Math.cos(rotY);
   const rightZ = -Math.sin(rotY);
   if (mode === 'square') {
-    addCoconutPalm(staticG, bank, backX - rightX * 3.8, backZ - rightZ * 3.8, 10.6, 941);
-    addCoconutPalm(staticG, bank, backX + rightX * 3.5, backZ + rightZ * 3.5, 9.8, 953);
-    addRealisticLeafyTree(staticG, highDetailG, bank, backX, backZ - Math.cos(rotY) * 3.2, 1.18, 967);
+    // `seg_02_01`: Tall curved Coconut Palms + MASSIVE wide-umbrella Raintree overhanging the right + Banana clump inside!
+    addKhulnaTree(bank, 'coconut',  backX - rightX * 3.8, backZ - rightZ * 3.8, 12.2, 941);
+    addKhulnaTree(bank, 'coconut',  backX + rightX * 3.2, backZ + rightZ * 3.2, 11.4, 953);
+    addKhulnaTree(bank, 'raintree', backX + rightX * 1.2 - Math.sin(rotY) * 2.4, backZ + rightZ * 1.2 - Math.cos(rotY) * 2.4, 11.8, 967);
+    addKhulnaTree(bank, 'banana',   backX - rightX * 5.2 + Math.sin(rotY) * 2.6, backZ - rightZ * 5.2 + Math.cos(rotY) * 2.6, 4.1, 969);
   } else {
-    addRealisticLeafyTree(staticG, highDetailG, bank, backX - rightX * 3.2, backZ - rightZ * 3.2, 1.24, 977);
-    addRealisticLeafyTree(staticG, highDetailG, bank, backX + rightX * 3.6, backZ + rightZ * 3.6, 1.16, 989);
+    // `seg_02_03`: Tall Coconut Palm behind Peach Gate + lush Mango + tall Mahogany + Jackfruit inside compound!
+    addKhulnaTree(bank, 'mango',     backX - rightX * 3.4, backZ - rightZ * 3.4, 10.4, 977);
+    addKhulnaTree(bank, 'mahogany',  backX + rightX * 3.8, backZ + rightZ * 3.8, 12.8, 989);
+    addKhulnaTree(bank, 'jackfruit', backX - Math.sin(rotY) * 3.6, backZ - Math.cos(rotY) * 3.6, 9.8, 991);
   }
 }
 
@@ -4707,8 +4731,11 @@ function addBrightAcademyBuilding(staticG, dynamicG, bank, phys, { cx, cz, rotY,
     { title: 'মায়ের দোয়া স্টোর', subtitle: 'চা · বিস্কুট · স্টেশনারি', bg: '#b4482a', fg: '#fef08a', subFg: '#ffffff', border: '#7c2d12', width: 420, height: 145 },
     [stallOffX + 1.25, FOOTPATH_H + 2.82, d * 0.5 + 0.20], 0, 2.55, 0.72,
   );
-  // Tall slender coconut palm rising right behind the rust-brown gate (`seg_01_06` center skyline!)
-  addCoconutPalm(staticG, bank, cx + Math.cos(rotY) * gateOffX - Math.sin(rotY) * 3.8, cz - Math.sin(rotY) * gateOffX - Math.cos(rotY) * 3.8, 12.6, 959);
+  // Exact `seg_01_06` skyline behind rust-brown gate & tea stalls: Tall Coconut Palm + Airy Neem + Distant Supari Palm + Banana Clump!
+  addKhulnaTree(bank, 'coconut', cx + Math.cos(rotY) * gateOffX - Math.sin(rotY) * 3.8, cz - Math.sin(rotY) * gateOffX - Math.cos(rotY) * 3.8, 12.8, 959);
+  addKhulnaTree(bank, 'neem',    cx + Math.cos(rotY) * (gateOffX - 1.8) - Math.sin(rotY) * 5.8, cz - Math.sin(rotY) * (gateOffX - 1.8) - Math.cos(rotY) * 5.8, 10.2, 961);
+  addKhulnaTree(bank, 'supari',  cx + Math.cos(rotY) * (stallOffX - 1.6) - Math.sin(rotY) * 6.4, cz - Math.sin(rotY) * (stallOffX - 1.6) - Math.cos(rotY) * 6.4, 13.0, 963);
+  addKhulnaTree(bank, 'banana',  cx + Math.cos(rotY) * (stallOffX + 0.4) - Math.sin(rotY) * 5.0, cz - Math.sin(rotY) * (stallOffX + 0.4) - Math.cos(rotY) * 5.0, 4.0, 965);
 }
 
 /**
@@ -5726,44 +5753,47 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
       Math.atan2(-up.nex, -up.nez),
     );
   }
-  // 100% Real-World Lush Green Khulna Shade Trees (Raintree, Mango, Bakul) & Tall Green Coconut Palms (`seg_01_05`, `seg_01_08`, `seg_02_03`, `seg_02_06`, `seg_02_09`)!
-  // ZERO fake spiky red Krishnachura trees and ZERO fake red petal confetti!
-  addRealisticLeafyTree(staticG, highDetailG, bank, 106.0, 140.5, 1.24, 991);
-  addCoconutPalm(staticG, bank, 94.0, 134.5, 11.8, 995);
-  for (const [ks, side, off, sc, sd, pairShift] of [
-    [235.0, +1, 15.6, 1.04, 701, +4.4], // Real SE tree peeking strictly on the RIGHT edge behind Alia Gate (`seg_01_05` top-right ONLY — ZERO trees on left/center behind Alia Gate!)
-    [188.0, -1, 14.5, 1.14, 713, -4.5], // SW tree behind compound gate (`seg_01_06`!)
-    [162.0, -1, 12.2, 1.18, 719, -4.2], // Beside ABU TALHA'S & দি স্টীল কিং — lush green shade!
-    [135.0, -1, 11.8, 1.22, 727, +4.0], // 87 KJA substation & compound gate lush green trees (`seg_02_03`)!
-    [114.0, -1, 11.8, 1.20, 733, -4.2], // 86 KJA compound wall overhanging green shade canopy!
-    [96.0,  +1, 12.2, 1.22, 743, +4.2], // Behind 85 KJA shop row & Energypac (`seg_02_06` lush green shade)!
-    [36.0,  -1, 12.2, 1.28, 751, +4.8], // Inside Kaborkhana Cemetery beside sunburst gate (`seg_02_09`!)
-    [20.0,  -1, 12.4, 1.26, 757, +4.2], // Kaborkhana Cemetery NW corner towering lush green trees!
-  ]) {
-    const kp = kjaSampler.sample(ks);
-    addKrishnachuraTree(bank, kp.x + kp.nex * side * off, kp.z + kp.nez * side * off, sc, sd);
-    const gp = kjaSampler.sample(ks + pairShift);
-    addRealisticLeafyTree(staticG, highDetailG, bank, gp.x + gp.nex * side * (off + 1.2), gp.z + gp.nez * side * (off + 1.2), sc * 1.10, sd + 101);
-  }
-  // Real slender green Coconut Palms matching `seg_02_03` (87 KJA substation) & `seg_02_09` (Kaborkhana Cemetery)!
-  for (const [ps, side, off, ph, psd] of [
-    [130.0, -1, 11.6, 12.0, 971],
-    [142.0, -1, 12.2, 11.2, 973],
-    [31.0,  -1, 11.8, 11.6, 975],
-    [45.0,  -1, 12.4, 12.2, 977],
-  ]) {
-    const pp = kjaSampler.sample(ps);
-    addCoconutPalm(staticG, bank, pp.x + pp.nex * side * off, pp.z + pp.nez * side * off, ph, psd);
+  // 1:1 EXACT SPECIES-PER-SPOT REAL STREET VIEW KHULNA TREES (`seg_01_05`..`seg_02_09`)!
+  // Every single location uses its ACTUAL real-world species (ZERO copy-pasted identical trees!).
+  addKhulnaTree(bank, 'kadam',  106.0, 140.5, 11.8, 991);
+  addKhulnaTree(bank, 'supari',  94.0, 134.5, 12.8, 995);
+  const kjaExactTrees = [
+    // Alia Gate SE corner ONLY (`seg_01_05` top-right — ZERO trees on left/center behind Alia Gate!)
+    [235.0, +1, 15.6, 'neem',     10.2, 701],
+    [241.0, +1, 16.4, 'mango',     9.8, 705],
+    // SW side opposite Alia Gate -> The Steel King -> ABU TALHA'S (`seg_01_06`, `seg_01_08`)
+    [186.0, -1, 15.2, 'mahogany', 12.6, 713],
+    [164.0, -1, 13.4, 'neem',     10.4, 719],
+    // NE side cleanly behind shallow 2.3m tin strip (`s = 159..174`, `seg_02_02` right — 100% clear of 2-storey ATM block!)
+    [162.5, +1, 14.2, 'coconut',  12.4, 721],
+    [167.5, +1, 14.8, 'supari',   13.0, 723],
+    // SW 87 KJA substation & Peach Portal Gate (`seg_02_03`!)
+    [131.0, -1, 12.2, 'coconut',  12.4, 971],
+    [136.0, -1, 12.8, 'mango',    10.4, 727],
+    [141.5, -1, 12.6, 'coconut',  11.8, 973],
+    [114.0, -1, 12.6, 'raintree', 11.6, 733], // Wide umbrella Raintree overhanging 86 KJA SW wall!
+    // NE 85 KJA Coaching Wall & Green `Energypac` (`seg_02_06` — feathery airy Neem + tiered Kadam behind!)
+    [93.5,  +1, 11.4, 'neem',     10.6, 743],
+    [87.5,  +1, 12.2, 'neem',      9.8, 745],
+    [98.0,  +1, 14.5, 'kadam',    11.6, 747],
+    // NE 82 KJA Cobalt-Blue Glass Tower SE Garden Edge (`seg_02_07` right foreground — REAL Papaya + Banana + Neem!!)
+    [58.5,  +1, 10.6, 'papaya',    5.2, 748],
+    [60.2,  +1, 11.8, 'banana',    4.1, 749],
+    [61.8,  +1, 13.4, 'neem',      9.6, 750],
+    // SW Kaborkhana Cemetery wall palms (`seg_02_09`!)
+    [30.5,  -1, 12.2, 'coconut',  12.2, 975],
+    [45.0,  -1, 12.6, 'supari',   12.6, 977],
+    // Far-left alley backdrop behind 87 KJA (`Shot 03`)
+    [132.0, -1, 21.8, 'banyan',   12.2, 987],
+  ];
+  for (const [ts, side, off, sp, th, sd] of kjaExactTrees) {
+    const p = kjaSampler.sample(ts);
+    addKhulnaTree(bank, sp, p.x + p.nex * side * off, p.z + p.nez * side * off, th, sd);
   }
   // Clean KCC Street-Name Signpost along KJA Rd only (`seg_03_01` has NO blue signpost blocking NW corner!)
   {
     const ap = kjaSampler.sample(205.5);
     addKccStreetNamePost(staticG, dynamicG, bank, ap.x + ap.nex * (roadHalfW + 1.92), ap.z + ap.nez * (roadHalfW + 1.92), ap.yaw, 'খানজাহান আলী রোড', 'KHAN JAHAN ALI ROAD · KCC');
-  }
-  // Extra lush green backdrop tree sealing the far-left alley sightline behind 87 KJA (`Shot 03`)!
-  {
-    const bp = kjaSampler.sample(132.0);
-    addRealisticLeafyTree(staticG, highDetailG, bank, bp.x - bp.nex * 21.5, bp.z - bp.nez * 21.5, 1.32, 987);
   }
   // Warm Night & Sunset ground light pools at Kaborkhana Cemetery Gate, 82 KJA Crockery Showroom, BCTI & Islami Bank ATM
   {
@@ -5889,9 +5919,12 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
     rodBetween(staticG, [bx0, ry, 58.6], [bx1, ry, 68.4], 0.028, bank.bambooMat, 5);
   }
   phys.addOBB(3.0, 63.5, 0.45, 10.2, southYaw, 1.5);
-  addRealisticLeafyTree(staticG, highDetailG, bank, 6.2, 64.5, 1.20, 761);
-  addRealisticLeafyTree(staticG, highDetailG, bank, 9.8, 61.5, 1.26, 992);
-  addCoconutPalm(staticG, bank, 12.2, 66.5, 11.6, 994);
+  // Exact `seg_03_03` bottom-right tree yard behind the bamboo fence: airy feathery Neem + Banana Clump + Papaya + tall Supari Palm!
+  addKhulnaTree(bank, 'neem',    5.8, 64.5, 10.4, 761);
+  addKhulnaTree(bank, 'banana',  5.2, 60.4,  4.0, 763);
+  addKhulnaTree(bank, 'papaya',  6.2, 67.0,  4.9, 765);
+  addKhulnaTree(bank, 'supari', 10.2, 62.5, 12.8, 992);
+  addKhulnaTree(bank, 'mango',  12.4, 66.5, 10.2, 994);
   //    e) 3-Storey Cream & Brown Roadside Shops (z = 51.0, smoothly joining Milk Vita & Sk Arshan Alif Tower!)
   addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
     cx: 9.2, cz: 51.0, rotY: southYaw - Math.PI * 0.5, w: 13.5, d: 9.2, floors: 3,
@@ -5927,8 +5960,8 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
   // Clean weathered concrete corner aprons extending cleanly beneath the NE/NW corner poles & shopfronts (ZERO exposed green grass!)
   box(staticG, [24.0, 0.0052, 22.0], [8.8, 0.0026, 97.5], bank.concrete, { castShadow: false, uvScale: 2.2 });
   box(staticG, [20.5, 0.0052, 16.5], [-20.5, 0.0026, 96.5], bank.concrete, { castShadow: false, uvScale: 2.2 });
-  addRealisticLeafyTree(staticG, highDetailG, bank, 20.5, 92.5, 1.18, 769);
-  addCoconutPalm(staticG, bank, 17.5, 90.0, 11.4, 993);
+  addKhulnaTree(bank, 'mango',   20.5, 92.5, 10.2, 769);
+  addKhulnaTree(bank, 'coconut', 17.5, 90.0, 12.0, 993);
 
   //    Background East-side urban skyline buildings tucked cleanly behind `মহসিন টাওয়ার` & `BCTI`
   addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
@@ -5952,10 +5985,10 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
     wallMat: bank.crispModernWhite, trimMat: bank.crispModernWhite, accentMat: bank.mohsinSilverGrey, awningMat: bank.corrugatedTin, shutterMat: bank.shutterGrey,
     signTitle: null, seed: 622,
   });
-  addCoconutPalm(staticG, bank, -20.5, 44.5, 11.4, 998);
-  addRealisticLeafyTree(staticG, highDetailG, bank, -21.5, 80.5, 1.24, 999);
-  addKrishnachuraTree(bank, -23.5, 84.0, 1.12, 773);
-  addRealisticLeafyTree(staticG, highDetailG, bank, -21.8, 62.5, 1.26, 997);
+  addKhulnaTree(bank, 'supari',    -20.5, 44.5, 12.8, 998);
+  addKhulnaTree(bank, 'mango',     -21.5, 80.5, 10.4, 999);
+  addKhulnaTree(bank, 'jackfruit', -23.5, 84.0,  9.8, 773);
+  addKhulnaTree(bank, 'debdaru',   -21.8, 62.5, 11.4, 997);
 
   //    Heavy Weathered Concrete Utility Poles + MASSIVE Tangled Black Overhead Cable Bundles (`seg_03_01`, `seg_03_02`, `seg_03_03`!)
   let prevTop = null;
@@ -6302,7 +6335,7 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
   const setGlbPending = () => {
     if (typeof window !== 'undefined') window.__CORRIDOR_GLB_PENDING__ = pendingGlbLoads;
   };
-  const loadInstancedCorridorPlant = (url, list, isShrub = false) => {
+  const loadInstancedCorridorPlant = (url, list, isShrub = false, isKrishnachura = false) => {
     if (!list || !list.length) return;
     pendingGlbLoads++;
     setGlbPending();
@@ -6351,14 +6384,14 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
           const mat = Array.isArray(ch.material) ? ch.material[0] : ch.material;
           if (!mat) return;
           const lbl = `${ch.name || ''} ${mat.name || ''}`.toLowerCase();
-          const isBark = /bark|trunk|husk|coconut_trunk/.test(lbl) && !/frond|leaf|leaves|foliage|canopy/.test(lbl);
+          const isFruit = /fruit|bud|mocha|shaft/.test(lbl);
+          const isBark = (/bark|trunk|husk|stem/.test(lbl) && !/frond|leaf|leaves|foliage|canopy/.test(lbl)) || isFruit;
           if (mat.isMeshStandardMaterial) {
-            mat.roughness = isBark ? 0.90 : 0.78;
+            mat.roughness = isFruit ? 0.50 : (isBark ? 0.90 : 0.78);
             mat.metalness = 0.0;
             mat.envMapIntensity = isBark ? 0.30 : 0.42;
             if (!isBark) {
-              // 100% lush natural green tropical Khulna foliage with subtle warm sunlight translucency (ZERO spiky red blossoms!)
-              applyTropicalFoliageSSS(mat, false, bank.detailUniform, bank.dayVisUniform);
+              applyTropicalFoliageSSS(mat, isKrishnachura, bank.detailUniform, bank.dayVisUniform);
             }
           }
           const isAlphaLeaf = !isBark && (/canopy|foliage|frond|leaf|leaves|atlas/.test(lbl) || mat.transparent || mat.alphaTest > 0);
@@ -6376,27 +6409,29 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
             const [bx, bz, targetH, bRot, yBase] = list[i];
             const sc = targetH / rawH;
             const h1 = Math.abs(Math.sin(bx * 12.9898 + bz * 78.233) * 43758.5453) % 1;
-            const xzJit = isShrub ? 1.0 : (0.94 + h1 * 0.16);
+            const xzJit = isShrub ? 1.0 : (0.94 + h1 * 0.14);
             dummy.position.set(bx, yBase - minY * sc, bz);
             dummy.rotation.set(0, bRot, 0);
             dummy.scale.set(sc * xzJit, sc, sc * xzJit);
             dummy.updateMatrix();
             finalMat.multiplyMatrices(dummy.matrix, meshMat);
             im.setMatrixAt(i, finalMat);
-            const pad = isShrub ? 1.5 : targetH * 0.95;
+            const pad = isShrub ? 1.5 : targetH * 1.15;
             if (bx - pad < minX) minX = bx - pad;
             if (bx + pad > maxX) maxX = bx + pad;
             if (yBase < minY2) minY2 = yBase;
             if (yBase + targetH + 1.5 > maxY2) maxY2 = yBase + targetH + 1.5;
             if (bz - pad < minZ) minZ = bz - pad;
             if (bz + pad > maxZ) maxZ = bz + pad;
-            // Natural organic Khulna bark & lush multi-tone green foliage variation (ZERO artificial red or neon tint!)
-            if (isBark) {
-              const bL = 0.94 + h1 * 0.14;
-              tintCol.setRGB(bL * 1.02, bL * 0.98, bL * 0.92);
+            // Subtle organic per-instance shading variation preserving each species' true botanical colors!
+            if (isFruit) {
+              tintCol.setRGB(1.0, 1.0, 1.0);
+            } else if (isBark) {
+              const bL = 0.94 + h1 * 0.12;
+              tintCol.setRGB(bL * 1.01, bL * 0.99, bL * 0.95);
             } else {
-              const fL = 0.90 + h1 * 0.18;
-              tintCol.setRGB(fL * 0.96, fL * 1.03, fL * 0.90);
+              const fL = 0.93 + h1 * 0.14;
+              tintCol.setRGB(fL, fL * 1.02, fL * 0.96);
             }
             im.setColorAt(i, tintCol);
           }
@@ -6427,12 +6462,14 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
       },
     );
   };
-  // High-detail real 3D green Khulna botanical GLBs (`ku_opt_raintree`, `ku_opt_mango`, `ku_opt_bakul`, `khulna_coconut_palm`) — ZERO spiky red stick trees!
-  loadInstancedCorridorPlant('./assets/ku_opt/ku_opt_raintree.glb', bank.botanicalQueue.raintree, false);
-  loadInstancedCorridorPlant('./assets/ku_opt/ku_opt_mango.glb', bank.botanicalQueue.bakul, false);
-  loadInstancedCorridorPlant('./assets/ku_opt/ku_opt_bakul.glb', bank.botanicalQueue.krishnachura, false);
-  loadInstancedCorridorPlant('./assets/commerce_college/khulna_coconut_palm.glb', bank.botanicalQueue.palm, false);
-  loadInstancedCorridorPlant('./assets/ku_real/ku_real_trimmed_hedge.glb', bank.botanicalQueue.shrub, true);
+  // Load ALL active species from our bespoke 13-Species Khulna City Botanical GLB Library!
+  for (const [spKey, spec] of Object.entries(KHULNA_TREE_SPECIES)) {
+    const q = bank.botanicalQueue[spKey];
+    if (q && q.length) {
+      loadInstancedCorridorPlant(spec.url, q, false, spec.isKrishnachura);
+    }
+  }
+  loadInstancedCorridorPlant('./assets/ku_real/ku_real_trimmed_hedge.glb', bank.botanicalQueue.shrub, true, false);
 
   let isLowQuality = false;
   let lastAppliedLow = null;
