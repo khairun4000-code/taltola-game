@@ -1342,12 +1342,12 @@ function createCorridorBank(m) {
     return tex;
   };
 
-  // Shared 4-Map Real Photographic Khulna PBR Sets (Multi-Texture Facades + Real Khulna Compound Walls & Pavers!)
-  const plasterDiff = loadPhotoTex('./assets/commerce_college/textures/khulna_smooth_plaster.webp', { srgb: true });
+  // Shared 4-Map Real Photographic Khulna PBR Sets (Bespoke DSLR Weathered Stucco Plaster + Real Khulna Compound Walls & Pavers!)
+  const plasterDiff = loadPhotoTex('./assets/corridor/khulna_kja_plaster_d.webp', { srgb: true, anisotropy: 12 });
   const agedPlasterDiff = loadPhotoTex('./assets/commerce_college/textures/khulna_aged_plaster_facade.webp', { srgb: true });
   const whitewashDiff = loadPhotoTex('./assets/royal_more/textures/weathered_whitewash.webp', { srgb: true });
-  const plasterNorm = loadPhotoTex('./assets/commerce_college/textures/khulna_smooth_plaster_n.webp', { srgb: false });
-  const plasterRough = loadPhotoTex('./assets/commerce_college/textures/khulna_smooth_plaster_r.webp', { srgb: false });
+  const plasterNorm = loadPhotoTex('./assets/corridor/khulna_kja_plaster_n.webp', { srgb: false, anisotropy: 12 });
+  const plasterRough = loadPhotoTex('./assets/corridor/khulna_kja_plaster_r.webp', { srgb: false, anisotropy: 8 });
   const plasterAo = loadPhotoTex('./assets/commerce_college/textures/khulna_smooth_plaster_ao.webp', { srgb: false });
 
   const roadwallADiff = loadPhotoTex('./assets/commerce_college/textures/khulna_roadwall_a.webp', { srgb: true });
@@ -1407,7 +1407,7 @@ function createCorridorBank(m) {
     const mat = new THREE.MeshStandardMaterial({
       map: diffMap,
       normalMap: isBrick ? brickNorm : plasterNorm,
-      normalScale: new THREE.Vector2(isBrick ? 0.72 : 0.56, isBrick ? 0.72 : 0.56),
+      normalScale: new THREE.Vector2(isBrick ? 0.72 : 0.70, isBrick ? 0.72 : 0.70),
       roughnessMap: isBrick ? brickRough : plasterRough,
       aoMap: isBrick ? null : plasterAo,
       aoMapIntensity: isBrick ? 0.0 : 0.38,
@@ -1658,6 +1658,81 @@ function createCorridorBank(m) {
     toneMapped: false,
   });
   lampHaloMat.visible = false;
+  // Soft Emerald-Green Night Halo for Pharmacy `+` Cross Lightbox (hidden in Day!)
+  const greenHaloMat = new THREE.MeshBasicMaterial({
+    map: groundGlowTex,
+    color: 0x34d399,
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  greenHaloMat.visible = false;
+  // Authentic Hand-Carved Bangladeshi Segun (Teak) Wood Double-Door Wardrobe PBR Material!
+  const teakAlmirahTex = (() => {
+    const W = 512, H = 512;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const rnd = seeded(947);
+    ctx.fillStyle = '#5c341a';
+    ctx.fillRect(0, 0, W, H);
+    // Rich natural vertical Segun woodgrain bands & warm varnish highlights
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = rnd() > 0.48 ? 'rgba(38,18,8,0.22)' : 'rgba(138,84,42,0.18)';
+      ctx.fillRect(rnd() * W, 0, 1.5 + rnd() * 5.0, H);
+    }
+    // Carved top crown cornice & dark base plinth
+    ctx.fillStyle = '#3b1f0d';
+    ctx.fillRect(0, 0, W, 30);
+    ctx.fillRect(0, H - 34, W, 34);
+    ctx.fillStyle = '#7c4a26';
+    ctx.fillRect(8, 12, W - 16, 10);
+    // Double carved wooden doors with recessed beveled upper & lower decorative panels + brass handles
+    for (const dx of [18, 264]) {
+      ctx.strokeStyle = '#2d1608';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(dx, 42, 230, H - 88);
+      for (const [py, ph] of [[62, 184], [268, 174]]) {
+        ctx.fillStyle = '#4e2a13';
+        ctx.fillRect(dx + 22, py, 186, ph);
+        ctx.strokeStyle = '#8b572e';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(dx + 24, py + 2, 182, ph - 4);
+        ctx.strokeStyle = '#2a1306';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(dx + 34, py + 12, 162, ph - 24);
+      }
+    }
+    // Center seam + antique brass vertical handles & keyhole plates
+    ctx.fillStyle = '#1f0e04';
+    ctx.fillRect(253, 36, 6, H - 72);
+    ctx.fillStyle = '#d4a438';
+    ctx.fillRect(232, 215, 10, 56);
+    ctx.fillRect(270, 215, 10, 56);
+    ctx.fillStyle = '#f5d276';
+    ctx.fillRect(234, 219, 4, 48);
+    ctx.fillRect(272, 219, 4, 48);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  })();
+  const teakAlmirahMat = new THREE.MeshPhysicalMaterial({
+    map: teakAlmirahTex,
+    roughness: 0.42,
+    metalness: 0.04,
+    clearcoat: 0.36,
+    clearcoatRoughness: 0.28,
+    envMapIntensity: 0.35,
+  });
+  attachDerivedPBRMaps(teakAlmirahMat, teakAlmirahTex, { strength: 2.2, roughBase: 0.44, normalScale: 0.65 });
+  // Subtle Khulna residential balcony drying-linen fabric materials
+  const linenCoralMat = new THREE.MeshStandardMaterial({ color: 0xb84a48, roughness: 0.92, side: THREE.DoubleSide });
+  const linenTealMat = new THREE.MeshStandardMaterial({ color: 0x2e6f73, roughness: 0.92, side: THREE.DoubleSide });
+  const linenGoldMat = new THREE.MeshStandardMaterial({ color: 0xc9963b, roughness: 0.92, side: THREE.DoubleSide });
   // Red rooftop telecom aviation warning beacon light
   const beaconRedMat = new THREE.MeshStandardMaterial({
     color: 0xef4444, emissive: 0xff2222, emissiveIntensity: 0.45, roughness: 0.25,
@@ -1792,6 +1867,11 @@ function createCorridorBank(m) {
     fallenPetals: fallenPetalsMat,
     nightLightPool: nightLightPoolMat,
     lampHalo: lampHaloMat,
+    greenHalo: greenHaloMat,
+    teakAlmirah: teakAlmirahMat,
+    linenCoral: linenCoralMat,
+    linenTeal: linenTealMat,
+    linenGold: linenGoldMat,
     beaconRed: beaconRedMat,
     solarPanel: solarPanelMat,
     curbYellowBlack: curbYellowBlackMat,
@@ -2902,6 +2982,11 @@ function addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
             pl2.position.set(bx + uBayW * 0.24, fy + 0.66, d * 0.5 + 0.56);
             pl2.rotation.y = Math.PI * 0.5;
             g.add(pl, pl2);
+          } else if (f >= 2 && (b + f + seed) % 3 === 1) {
+            // Authentic Khulna residential folded towel / sari draped neatly over upper balcony handrail!
+            const lMat = (f + seed) % 3 === 0 ? bank.linenCoral : ((f + b) % 2 === 0 ? bank.linenTeal : bank.linenGold);
+            box(g, [0.56, 0.42, 0.035], [bx - uBayW * 0.16, fy + 0.74, d * 0.5 + 0.82], lMat, { castShadow: false });
+            box(g, [0.56, 0.05, 0.08], [bx - uBayW * 0.16, fy + 0.96, d * 0.5 + 0.78], lMat, { castShadow: false });
           }
         } else {
           // Window Sunshade (Chajja) + Split AC Outdoor Box
@@ -3755,16 +3840,17 @@ function addAliaSeTinShops(staticG, dynamicG, bank, phys, { cx, cz, rotY, w = 22
   dynamicG.add(dg);
 
   box(g, [w, h, d], [0, FOOTPATH_H + h * 0.5, 0], bank.weatheredGreyCream);
-  const roof = box(g, [w + 0.6, 0.10, d + 1.45], [0, FOOTPATH_H + h + 0.14, 0.42], bank.corrugatedTin);
-  roof.rotation.x = 0.16;
+  const roof = box(g, [w + 0.6, 0.10, d + 1.45], [0, FOOTPATH_H + h + 0.36, 0.36], bank.corrugatedTin);
+  roof.rotation.x = 0.14;
   const bays = 6;
   const bw = (w - 0.5) / bays;
   for (let i = 0; i < bays; i++) {
     const bx = -(w - 0.5) * 0.5 + (i + 0.5) * bw;
     box(g, [bw - 0.22, 2.38, 0.12], [bx, FOOTPATH_H + 1.22, d * 0.5 + 0.04], i % 3 === 0 ? bank.shutterRust : (i % 3 === 1 ? bank.shutterTeal : bank.shutterGrey));
   }
-  addBannerBox(dg, bank, { title: 'আলিয়া গেট টি স্টল ও স্টেশনারি · ১০৫ কেজেএ রোড', subtitle: 'চা · নাস্তা · ফটোকপি · ফ্লেক্সিলোড · খুলনা', bg: '#78350f', fg: '#ffffff', subFg: '#fde047', border: '#fef08a', width: 640, height: 150 }, [-4.6, FOOTPATH_H + 2.86, d * 0.5 + 0.26], 0, 6.2, 0.78);
-  addBannerBox(dg, bank, { title: 'বিসমিল্লাহ বুক হাউস ও কনফেকশনারি', subtitle: 'আলিয়া মাদ্রাসা পূর্ব পাশ · খানজাহান আলী রোড', bg: '#064e3b', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 640, height: 150 }, [5.2, FOOTPATH_H + 2.86, d * 0.5 + 0.26], 0, 6.2, 0.78);
+  // Mounted cleanly beneath the raised slanted roof overhang so ZERO tin roof edge clips Bengali letters!
+  addBannerBox(dg, bank, { title: 'আলিয়া গেট টি স্টল ও স্টেশনারি · ১০৫ কেজেএ রোড', subtitle: 'চা · নাস্তা · ফটোকপি · ফ্লেক্সিলোড · খুলনা', bg: '#78350f', fg: '#ffffff', subFg: '#fde047', border: '#fef08a', width: 640, height: 150 }, [-4.6, FOOTPATH_H + 2.74, d * 0.5 + 0.26], 0, 6.0, 0.74);
+  addBannerBox(dg, bank, { title: 'বিসমিল্লাহ বুক হাউস ও কনফেকশনারি', subtitle: 'আলিয়া মাদ্রাসা পূর্ব পাশ · খানজাহান আলী রোড', bg: '#064e3b', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 640, height: 150 }, [5.2, FOOTPATH_H + 2.74, d * 0.5 + 0.26], 0, 6.0, 0.74);
 }
 
 /**
@@ -3874,12 +3960,17 @@ function addCompoundBrickPortalGate(staticG, dynamicG, highDetailG, bank, phys, 
       }
       for (const ox of [-0.62, 0.62]) {
         box(hg, [0.92, 1.28, 0.86], [tx0 + ox, 4.38, 1.05], bank.transformerSteel);
-        // Side radiator cooling fins
+        // Side radiator cooling fins + yellow/red high-voltage danger warning plate on front face
         for (const fx of [-0.48, 0.48]) {
           box(hg, [0.06, 0.96, 0.68], [tx0 + ox + fx, 4.34, 1.05], bank.steelDark, { castShadow: false });
         }
+        box(hg, [0.24, 0.20, 0.03], [tx0 + ox, 4.46, 1.50], bank.catEyeYellow, { castShadow: false });
+        box(hg, [0.16, 0.06, 0.035], [tx0 + ox, 4.50, 1.51], bank.poleSafetyRed, { castShadow: false });
         cylinder(hg, 0.045, 0.055, 0.36, [tx0 + ox - 0.18, 5.18, 1.05], bank.ceramicWhite, 6);
         cylinder(hg, 0.045, 0.055, 0.36, [tx0 + ox + 0.18, 5.18, 1.05], bank.ceramicWhite, 6);
+        // Insulated black HV feeder drop cables looping down from overhead insulators into transformer bushings!
+        rodBetween(hg, [tx0 + (ox < 0 ? -1.05 : 1.05), 7.82, 1.05], [tx0 + ox + (ox < 0 ? -0.18 : 0.18), 5.36, 1.05], 0.016, bank.wireMat, 4);
+        rodBetween(hg, [tx0, 7.82, 1.05], [tx0 + ox + (ox < 0 ? 0.18 : -0.18), 5.36, 1.05], 0.016, bank.wireMat, 4);
       }
     }
     // Authentic peeling Bangladeshi coaching posters pasted 100% flush onto the white concrete boundary wall panel!
@@ -4028,18 +4119,11 @@ function addSteelKingAndAbuTalhaBuilding(staticG, dynamicG, highDetailG, bank, p
     for (const [ax, mat] of [[mainOffX + 2.2, bank.almirahRed], [mainOffX + 3.15, bank.almirahGreen], [mainOffX + 4.10, bank.almirahSilver]]) {
       addFullUvBox(hg, [0.88, 1.84, 0.38], [ax, FOOTPATH_H + 0.92, d * 0.5 + 0.24], mat);
     }
-    // Authentic Khulna roadside teak-wood wardrobe & slatted teak bed headboard display outside `ABU TALHA'S` / furniture corner!
-    box(hg, [1.02, 1.92, 0.44], [shopOffX - 2.35, FOOTPATH_H + 0.96, d * 0.5 + 0.26], bank.teakWood);
-    box(hg, [1.08, 0.09, 0.48], [shopOffX - 2.35, FOOTPATH_H + 1.94, d * 0.5 + 0.26], bank.teakWood, { castShadow: false });
-    box(hg, [0.03, 1.72, 0.04], [shopOffX - 2.35, FOOTPATH_H + 0.96, d * 0.5 + 0.48], bank.steelDark, { castShadow: false });
-    box(hg, [0.04, 0.18, 0.05], [shopOffX - 2.43, FOOTPATH_H + 1.02, d * 0.5 + 0.49], bank.aluminum, { castShadow: false });
-    box(hg, [0.04, 0.18, 0.05], [shopOffX - 2.27, FOOTPATH_H + 1.02, d * 0.5 + 0.49], bank.aluminum, { castShadow: false });
-    // Carved teak wooden bed frame headboard leaning neatly beside wardrobe
-    box(hg, [1.42, 1.12, 0.14], [shopOffX + 2.25, FOOTPATH_H + 0.58, d * 0.5 + 0.24], bank.teakWood);
-    box(hg, [1.50, 0.12, 0.18], [shopOffX + 2.25, FOOTPATH_H + 1.14, d * 0.5 + 0.24], bank.teakWood, { castShadow: false });
-    for (const sx of [-0.46, -0.15, 0.15, 0.46]) {
-      box(hg, [0.18, 0.72, 0.04], [shopOffX + 2.25 + sx, FOOTPATH_H + 0.62, d * 0.5 + 0.31], bank.marbleWhite, { castShadow: false });
-    }
+    // Authentic Carved Segun (Teak) Wood Double-Door Almirah PBR Display + Carved Cabinet outside `ABU TALHA'S`!
+    addFullUvBox(hg, [1.06, 1.94, 0.44], [shopOffX - 2.35, FOOTPATH_H + 0.97, d * 0.5 + 0.26], bank.teakAlmirah);
+    box(hg, [1.14, 0.09, 0.50], [shopOffX - 2.35, FOOTPATH_H + 1.96, d * 0.5 + 0.26], bank.teakWood, { castShadow: false });
+    addFullUvBox(hg, [0.92, 1.18, 0.36], [shopOffX + 2.25, FOOTPATH_H + 0.60, d * 0.5 + 0.24], bank.teakAlmirah);
+    box(hg, [0.98, 0.08, 0.42], [shopOffX + 2.25, FOOTPATH_H + 1.21, d * 0.5 + 0.24], bank.teakWood, { castShadow: false });
   }
 }
 
@@ -4342,6 +4426,15 @@ function addNewPlaquePharmacyBuilding(staticG, dynamicG, bank, phys, { cx, cz, r
   box(g, [0.16, 0.86, 0.86], [-1.4, FOOTPATH_H + 3.55, d * 0.5 + 1.12], bank.steelDark);
   box(dg, [0.20, 0.60, 0.20], [-1.4, FOOTPATH_H + 3.55, d * 0.5 + 1.12], bank.pharmacyCrossGlow, { castShadow: false });
   box(dg, [0.20, 0.20, 0.60], [-1.4, FOOTPATH_H + 3.55, d * 0.5 + 1.12], bank.pharmacyCrossGlow, { castShadow: false });
+  // Soft emerald-green atmospheric night halo around projecting pharmacy `+` cross (hidden in Daylight!)
+  if (bank.greenHalo) {
+    const gh1 = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.45), bank.greenHalo);
+    gh1.position.set(-1.4, FOOTPATH_H + 3.55, d * 0.5 + 1.12);
+    const gh2 = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.45), bank.greenHalo);
+    gh2.position.set(-1.4, FOOTPATH_H + 3.55, d * 0.5 + 1.12);
+    gh2.rotation.y = Math.PI * 0.5;
+    dg.add(gh1, gh2);
+  }
 }
 
 /**
@@ -4494,7 +4587,7 @@ function addCornerTinAwningShop(staticG, dynamicG, bank, phys, { cx, cz, rotY, w
       subtitle: '৩৩ হাজী মহসিন রোড প্রবেশমুখ · খুলনা →',
       bg: '#065f46', fg: '#ffffff', subFg: '#fde047', border: '#ffffff', width: 640, height: 165,
     },
-    [sx - 0.26, FOOTPATH_H + 3.42, 0.15], -Math.PI * 0.5, 6.2, 0.98,
+    [sx - 0.26, FOOTPATH_H + 3.42, 0.68], -Math.PI * 0.5, 5.3, 0.96,
   );
   addNightLightPool(dg, bank, sx - 2.2, 1.65, 3.8, 0.015);
 }
@@ -5116,16 +5209,21 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
   // KCC Emerald-Green Steel Pedestrian Guardrail Segments at Kaborkhana More corner curves (`highDetailG`!)
   addKccPedestrianGuardrail(highDetailG, bank, 8.2, 108.4, 15.6, 112.4);
   addKccPedestrianGuardrail(highDetailG, bank, -18.5, 98.4, -25.4, 101.2);
-  // Crisp KCC Blue-and-White Municipal Street-Name Corner Signposts strictly on outer footpath edges (ZERO road obstruction!)
+  // Crisp KCC Blue-and-White Municipal Street-Name Corner Signposts strictly on outer footpath edges (ZERO road/sign obstruction!)
   {
     const ap = kjaSampler.sample(205.5);
     addKccStreetNamePost(staticG, dynamicG, bank, ap.x + ap.nex * (roadHalfW + 1.92), ap.z + ap.nez * (roadHalfW + 1.92), ap.yaw, 'খানজাহান আলী রোড', 'KHAN JAHAN ALI ROAD · KCC');
   }
-  addKccStreetNamePost(staticG, dynamicG, bank, 8.8, 99.2, -0.35, '৩৩ হাজী মহসিন রোড', '33 HAJI MOHSIN ROAD · KCC');
-  // Warm Night & Sunset ground light pools at Kaborkhana Cemetery Gate & Islami Bank ATM
+  addKccStreetNamePost(staticG, dynamicG, bank, -12.8, 96.4, 0.20, '৩৩ হাজী মহসিন রোড', '33 HAJI MOHSIN ROAD · KCC');
+  // Warm Night & Sunset ground light pools at Kaborkhana Cemetery Gate, 82 KJA Crockery Showroom, BCTI & Islami Bank ATM
   {
     const cemP = kjaSampler.sample(26.5);
     addNightLightPool(dynamicG, bank, cemP.x - cemP.nex * 7.8, cemP.z - cemP.nez * 7.8, 4.8, 0.015);
+    const s82 = kjaSampler.sample(47.0);
+    addNightLightPool(dynamicG, bank, s82.x + s82.nex * 7.4, s82.z + s82.nez * 7.4, 4.8, 0.015);
+    addNightLightPool(dynamicG, bank, s82.x + s82.nex * 8.4, s82.z + s82.nez * 8.4, 2.8, FOOTPATH_H + 0.016);
+    const sBcti = kjaSampler.sample(27.0);
+    addNightLightPool(dynamicG, bank, sBcti.x + sBcti.nex * 7.4, sBcti.z + sBcti.nez * 7.4, 4.6, 0.015);
     const atmP = kjaSampler.sample(145.5);
     addNightLightPool(dynamicG, bank, atmP.x + atmP.nex * 7.6, atmP.z + atmP.nez * 7.6, 4.6, 0.015);
   }
@@ -5138,6 +5236,7 @@ function buildKaborkhanaMoreAndKhanJahanAli(staticG, dynamicG, highDetailG, bank
     { s: 26.0,  side: -1, extra: 28.0, w: 18.0, d: 10.0, floors: 5, wall: bank.creamWall,     acc: bank.terracottaWall, seed: 578 },
     { s: 52.0,  side: -1, extra: 28.0, w: 17.5, d: 10.0, floors: 4, wall: bank.sandWall,      acc: bank.slateTrim,      seed: 579 },
     { s: 120.0, side: -1, extra: 17.5, w: 17.0, d: 10.0, floors: 4, wall: bank.paleBlueWall,  acc: bank.slateTrim,      seed: 587 },
+    { s: 136.0, side: -1, extra: 15.5, w: 16.5, d: 9.6,  floors: 3, wall: bank.creamWall,     acc: bank.terracottaWall, seed: 588 },
     { s: 156.0, side: -1, extra: 17.5, w: 18.0, d: 10.0, floors: 5, wall: bank.ochreWall,     acc: bank.deepMaroonWall, seed: 589 },
     { s: 194.0, side: -1, extra: 16.5, w: 18.0, d: 10.0, floors: 4, wall: bank.mintWall,      acc: bank.mosqueGreen,    seed: 591 },
     { s: 232.0, side: -1, extra: 16.5, w: 18.0, d: 10.0, floors: 5, wall: bank.peachWall,     acc: bank.terracottaWall, seed: 593 },
@@ -5283,14 +5382,20 @@ function buildHajiMohsinSouth33(staticG, dynamicG, highDetailG, bank, phys) {
     wallMat: bank.peachWall, trimMat: bank.creamWall, accentMat: bank.slateTrim, awningMat: bank.awningGreen, shutterMat: bank.shutterGreen,
     signTitle: 'খুলনা আবাসিক ভবন · মুন্সী পাড়া', signSub: 'হাজী মহসিন রোড শাখা গলি · খুলনা', signBg: '#064e3b', seed: 618,
   });
-  //    West-side layered urban background building & tropical palms framing BERGER / New Plaque Pharmacy skyline!
+  //    West-side layered urban background buildings & tropical palms framing BERGER / New Plaque Pharmacy skyline!
   addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
     cx: -27.5, cz: 62.0, rotY: Math.PI * 0.5, w: 18.0, d: 10.0, floors: 5,
     wallMat: bank.creamWall, trimMat: bank.marbleWhite, accentMat: bank.terracottaWall, awningMat: bank.awningRed, shutterMat: bank.shutterGrey,
     signTitle: null, seed: 620,
   });
+  addDetailedShopBuilding(staticG, dynamicG, bank, phys, {
+    cx: -24.5, cz: 46.0, rotY: Math.PI * 0.5, w: 14.0, d: 9.5, floors: 6,
+    wallMat: bank.sandWall, trimMat: bank.marbleWhite, accentMat: bank.coralPinkWall, awningMat: bank.awningBlue, shutterMat: bank.shutterGrey,
+    signTitle: null, seed: 622,
+  });
   addCoconutPalm(staticG, bank, -20.5, 44.5, 11.4, 998);
-  addRealisticLeafyTree(staticG, highDetailG, bank, -21.5, 80.5, 1.22, 999);
+  addRealisticLeafyTree(staticG, highDetailG, bank, -21.5, 80.5, 1.24, 999);
+  addKrishnachuraTree(bank, -23.5, 84.0, 1.12, 773);
   addRealisticLeafyTree(staticG, highDetailG, bank, -21.8, 62.5, 1.26, 997);
 
   addRoadsideUtilityBoxAndManhole(highDetailG, bank, 1.6, 56.5, -Math.PI * 0.5);
@@ -5587,6 +5692,7 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
   const khSkipMats = new Set();
   if (bank.nightLightPool) khSkipMats.add(bank.nightLightPool);
   if (bank.lampHalo) khSkipMats.add(bank.lampHalo);
+  if (bank.greenHalo) khSkipMats.add(bank.greenHalo);
   if (Array.isArray(bank.emissiveList)) {
     for (const e of bank.emissiveList) if (e?.mat) khSkipMats.add(e.mat);
   }
@@ -5866,6 +5972,11 @@ export function buildHajiKaborkhanaCorridor(parent, m) {
         const hop = nf <= 0.12 ? 0.0 : THREE.MathUtils.clamp((nf - 0.12) * 0.78, 0.0, 0.68);
         bank.lampHalo.opacity = hop;
         bank.lampHalo.visible = hop > 0.005;
+      }
+      if (bank.greenHalo) {
+        const gop = nf <= 0.12 ? 0.0 : THREE.MathUtils.clamp((nf - 0.12) * 0.72, 0.0, 0.62);
+        bank.greenHalo.opacity = gop;
+        bank.greenHalo.visible = gop > 0.005;
       }
     },
     update(time, playerPos = null) {
