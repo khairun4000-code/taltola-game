@@ -20,6 +20,7 @@ import { createGTACharacterSwitch } from './gta-character-switch.js';
 import { createSpecialAbilitySystem } from './special-abilities.js';
 import { createHealthSystem } from './health-system.js';
 import { createPoliceChaseSystem } from './police-chase.js';
+import { createKhulnaPedestrianSystem } from './khulna-pedestrians.js';
 import { installUltraSmoothShadows, createAtmosphericSkyAndPMREM, createSunFlareSystem, createMonsoonRainSystem, TIME_OF_DAY_PRESETS, WEATHER_MODES } from './aaa-shaders.js';
 import { CAR_FLEET_CONFIGS, createDrivableCar, createDrivableCarFleet } from './car.js';
 import { buildBangladeshiGarage, GARAGE_WORLD_POS, GARAGE_FACING_YAW } from './bangla-garage.js';
@@ -991,6 +992,7 @@ const MAX_CHEAT_SPAWNED_VEHICLES = 10;
 const cheatSpawnedCars = [];
 let bmwCar;
 let policeChaseSystem = null;
+let pedestrianSystem = null;
 function getDrivingCar() {
   return cars.find((c) => c.state.driving) || null;
 }
@@ -5712,6 +5714,10 @@ async function initialize() {
       gtaPhoneUI?.showToast?.('🔓 জরিমানা দিয়ে ছাড়া পেয়েছ — আবার সাবধানে চলো!');
     },
   });
+  pedestrianSystem = createKhulnaPedestrianSystem({
+    scene,
+    computeGroundHeight,
+  });
   bmwCar = null;
   const starterVehicleIds = [];
   const vehicleEnvStartup = skySystem?.getEnvTexture?.() || null;
@@ -5820,6 +5826,7 @@ async function initialize() {
     bmwCar,
     cars,
     get policeChaseSystem() { return policeChaseSystem; },
+    get pedestrianSystem() { return pedestrianSystem; },
     getDrivingCar,
     toggleCarDriving,
     playerPos,
@@ -9504,6 +9511,7 @@ function animateFrame() {
       playerCharacter,
       camera,
     });
+    pedestrianSystem?.update?.(rawDelta, { inStudio: true });
     updateStudioCamera(rawDelta);
     renderer.render(scene, camera);
   } else {
@@ -9526,6 +9534,13 @@ function animateFrame() {
       playerCar: activePlayerCar,
       playerCharacter,
       camera,
+    });
+    pedestrianSystem?.update?.(delta, {
+      inStudio: false,
+      playerPos: activePlayerCar ? activePlayerCar.state.pos : playerPos,
+      playerSpeed: playerSpeedNow,
+      playerCar: activePlayerCar,
+      cars,
     });
     autonomousPartner.update(delta, {
       playerPos,
