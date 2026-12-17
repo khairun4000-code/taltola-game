@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AAA Character Visual QA Renderer</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #14191e; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #badge {
+      position: fixed; bottom: 14px; left: 16px; padding: 7px 13px; border-radius: 8px;
+      background: rgba(12, 16, 22, 0.78); color: #eef3f8; font-size: 13px; font-weight: 600;
+      letter-spacing: 0.02em; border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(8px);
+    }
+  </style>
+</head>
+<body>
+  <div id="badge">Loading AAA Character...</div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { createAAAFacialController, applyAAASkinShader } from './src/aaa-facial-system.js';
+
+    const params = new URLSearchParams(location.search);
+    const shot = params.get('shot') || '01_front_fullbody';
+
+    const SHOTS = {
+      '01_front_fullbody':       { label: '01 · Front Full-Body (Neutral · Idle)',           pos: [0.0, 0.96, 3.25],  look: [0.0, 0.90, 0.0], anim: 'Idle',  t: 0.4, emotion: 'neutral' },
+      '02_left_side':            { label: '02 · Left Side Profile (Wristwatch)',             pos: [-3.10, 0.96, 0.15],look: [0.0, 0.90, 0.0], anim: 'Idle',  t: 0.4, emotion: 'neutral' },
+      '03_right_side':           { label: '03 · Right Side Profile (Metal Bracelet)',        pos: [3.10, 0.96, 0.15], look: [0.0, 0.90, 0.0], anim: 'Idle',  t: 0.4, emotion: 'neutral' },
+      '04_back_view':            { label: '04 · Back Full-Body View',                        pos: [0.0, 0.96, -3.25], look: [0.0, 0.90, 0.0], anim: 'Idle',  t: 0.4, emotion: 'neutral' },
+      '05_face_closeup_neutral': { label: '05 · Face Close-Up (Neutral · SSS Skin)',         pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'neutral' },
+      '06_eye_neck_closeup':     { label: '06 · Eyes & Neck-to-Polo Seam Close-Up (3/4)',    pos: [0.26, 1.59, 0.48], look: [0.0, 1.56, 0.02],anim: 'Idle',  t: 0.4, emotion: 'neutral' },
+      '07_accessories_closeup':  { label: '07 · Clothing, Polo Collar & Wrist Accessories',  pos: [0.0, 1.08, 1.25],  look: [0.0, 1.02, 0.02],anim: 'Idle',  t: 0.4, emotion: 'neutral' },
+      '08_expression_smiling':   { label: '08 · Facial Expression: Happiness / Smiling',       pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'happiness' },
+      '09_expression_angry':     { label: '09 · Facial Expression: Anger',                   pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'anger' },
+      '10_expression_sad':       { label: '10 · Facial Expression: Sadness',                 pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'sadness' },
+      '11_expression_talking':   { label: '11 · Real-Time Bengali Lip-Sync (Mid-Viseme)',    pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'relaxed_conversation', talk: true },
+      '12_anim_walking':         { label: '12 · Locomotion Animation: Walking',              pos: [1.55, 1.02, 2.15], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.35,emotion: 'neutral' },
+      '13_anim_running':         { label: '13 · Locomotion Animation: Running',              pos: [1.65, 1.02, 2.15], look: [0.0, 0.90, 0.0], anim: 'Run',   t: 0.25,emotion: 'confidence' },
+      '14_anim_jumping':         { label: '14 · Locomotion Animation: Jumping',              pos: [1.55, 1.12, 2.25], look: [0.0, 0.98, 0.0], anim: 'Jump',  t: 0.32,emotion: 'excitement' },
+    };
+
+    const cfg = SHOTS[shot] || SHOTS['01_front_fullbody'];
+    const badge = document.getElementById('badge');
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(1);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1b222a);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.05, 50);
+    camera.position.set(...cfg.pos);
+    camera.lookAt(...cfg.look);
+
+    // 3-point studio photography rig
+    const keyLight = new THREE.DirectionalLight(0xfff5e8, 2.35);
+    keyLight.position.set(2.2, 3.4, 2.8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.bias = -0.0004;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xcbe0ff, 0.95);
+    fillLight.position.set(-2.6, 2.0, 1.8);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffe6cc, 1.15);
+    rimLight.position.set(0.2, 2.4, -2.6);
+    scene.add(rimLight);
+
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(2.6, 48),
+      new THREE.MeshStandardMaterial({ color: 0x222a33, roughness: 0.85, metalness: 0.05 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const loader = new GLTFLoader();
+    loader.load('./assets/player-aaa-hero.glb?v=qa', (gltf) => {
+      const model = gltf.scene;
+      scene.add(model);
+
+      model.traverse((obj) => {
+        if (!obj.isMesh) return;
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        const m = obj.material;
+        if (!m) return;
+        const n = (m.name || obj.name || '').toLowerCase();
+        if (n.includes('aaa_head')) {
+          m.metalness = 0;
+          m.metalnessMap = null;
+          m.roughness = 0.84;
+          m.envMapIntensity = 0.20;
+          if (m.normalScale) m.normalScale.set(0.35, 0.35);
+          m.side = THREE.DoubleSide;
+          applyAAASkinShader(m);
+        } else if (n.includes('aaa_body')) {
+          m.envMapIntensity = 0.45;
+          if (m.normalScale) m.normalScale.set(0.65, 0.65);
+          m.side = THREE.DoubleSide;
+        } else if (n.includes('eyeball')) {
+          m.transparent = true;
+          m.depthWrite = false;
+          m.opacity = 0.14;
+          m.roughness = 0.04;
+          m.metalness = 0;
+          m.envMapIntensity = 1.55;
+        }
+        m.needsUpdate = true;
+      });
+
+      const mixer = new THREE.AnimationMixer(model);
+      const clip = gltf.animations.find((c) => c.name === cfg.anim) || gltf.animations[0];
+      if (clip) {
+        const act = mixer.clipAction(clip);
+        act.play();
+        mixer.setTime(cfg.t);
+      }
+
+      const facial = createAAAFacialController(model);
+      if (facial) {
+        facial.setEmotion(cfg.emotion, 1.0);
+        if (cfg.talk) {
+          facial.speak('আসসালামু আলাইকুম আমি আরাফাত', { lang: 'bn', emotion: 'relaxed_conversation', useTTS: false });
+        }
+        // Step facial damping 60 ticks (~1s) so expression / viseme reaches full target cleanly
+        const stepCount = cfg.talk ? 22 : 60;
+        for (let i = 0; i < stepCount; i++) {
+          facial.update(0.016, { camera, audioLevel: cfg.talk ? 0.85 : 0 });
+        }
+      }
+
+      model.updateMatrixWorld(true);
+      renderer.render(scene, camera);
+      badge.textContent = `${cfg.label} · ${renderer.info.render.triangles.toLocaleString()} tris`;
+      window.__QA_DONE__ = true;
+    });
+  </script>
+</body>
+</html>

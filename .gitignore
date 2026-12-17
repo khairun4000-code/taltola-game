@@ -5,3 +5,8 @@ dist/
 *.bundle
 .env
 .env.*
+character_deliverables/Character_Original_Backup/
+character_deliverables/Character_Master_HighPoly.glb
+character_deliverables/Character_GameReady_Rigged.glb
+character_deliverables/Character_LOD_Assets/
+character_deliverables/Character_PBR_Textures/

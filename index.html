@@ -123,13 +123,18 @@
         <div class="studio-group">
           <label>HERO SELECT (SIDE BY SIDE)</label>
           <div class="studio-char-grid">
-            <button type="button" class="studio-char-card active" data-char-select="sabit">
+            <button type="button" class="studio-char-card active" data-char-select="aaa_hero">
+              <span class="char-badge is-new">AAA · 52 ARKIT</span>
+              <strong>Arafat (AAA)</strong>
+              <small>Black Polo · Face+Body · EN/BN Lip-Sync</small>
+            </button>
+            <button type="button" class="studio-char-card" data-char-select="sabit">
               <span class="char-badge">CLASSIC</span>
               <strong>Sabit</strong>
               <small>Cream Panjabi · Khulna Hero</small>
             </button>
             <button type="button" class="studio-char-card" data-char-select="kurta_blue">
-              <span class="char-badge is-new">HD · NEW</span>
+              <span class="char-badge">HD</span>
               <strong>Huzzatullah</strong>
               <small>Blue Panjabi · 36 Animations</small>
             </button>
@@ -177,6 +182,36 @@
             <button type="button" class="studio-chip" data-anim="laugh">[9] Laugh</button>
             <button type="button" class="studio-chip" data-anim="warmup">[0] Warm-Up</button>
             <button type="button" class="studio-chip" data-anim="sit">Sit</button>
+          </div>
+        </div>
+
+        <div class="studio-group">
+          <label>AAA FACIAL EMOTIONS &amp; EN/BN LIP-SYNC</label>
+          <div class="studio-btn-grid">
+            <select id="studio-emotion" class="studio-chip" aria-label="AAA Facial Emotion">
+              <option value="neutral" selected>Emotion: Neutral</option>
+              <option value="happiness">Happiness / Smile</option>
+              <option value="sadness">Sadness</option>
+              <option value="anger">Anger</option>
+              <option value="fear">Fear</option>
+              <option value="surprise">Surprise</option>
+              <option value="disgust">Disgust</option>
+              <option value="confusion">Confusion</option>
+              <option value="suspicion">Suspicion</option>
+              <option value="confidence">Confidence</option>
+              <option value="nervousness">Nervousness</option>
+              <option value="embarrassment">Embarrassment</option>
+              <option value="pain">Pain</option>
+              <option value="excitement">Excitement</option>
+              <option value="concern">Concern</option>
+              <option value="frustration">Frustration</option>
+              <option value="laughter">Laughter</option>
+              <option value="crying">Crying</option>
+              <option value="serious_conversation">Serious Talk</option>
+              <option value="relaxed_conversation">Relaxed Talk</option>
+            </select>
+            <button type="button" class="studio-chip" id="studio-speak-bn">🗣 Speak Bengali</button>
+            <button type="button" class="studio-chip" id="studio-speak-en">🗣 Speak English</button>
           </div>
         </div>
 

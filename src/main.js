@@ -975,12 +975,17 @@ let playerCharacter;
 const characterActors = {};
 let selectedCharacterId = (() => {
   try {
-    return localStorage.getItem('taltola_character') || 'sabit';
+    if (!localStorage.getItem('taltola_aaa_hero_promoted_v1')) {
+      localStorage.setItem('taltola_aaa_hero_promoted_v1', '1');
+      localStorage.setItem('taltola_character', 'aaa_hero');
+      return 'aaa_hero';
+    }
+    return localStorage.getItem('taltola_character') || 'aaa_hero';
   } catch {
-    return 'sabit';
+    return 'aaa_hero';
   }
 })();
-if (!CHARACTER_ROSTER.some((c) => c.id === selectedCharacterId)) selectedCharacterId = 'sabit';
+if (!CHARACTER_ROSTER.some((c) => c.id === selectedCharacterId)) selectedCharacterId = 'aaa_hero';
 const autonomousPartner = createAutonomousPartner();
 const studioRaycaster = new THREE.Raycaster();
 const studioPointerNdc = new THREE.Vector2();
@@ -2963,7 +2968,7 @@ function buildStudioEnvironment() {
 
   const stage = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 1.92, 0.08, 48), platformMat);
   stage.position.set(0, -0.04, 0);
-  stage.scale.set(1.12, 1.0, 0.72);
+  stage.scale.set(1.52, 1.0, 0.72);
   group.add(stage);
 
   studioPadRings = {};
@@ -5269,7 +5274,7 @@ async function initialize() {
   // Keep reference to environment group so we can hide/show it cleanly
   environment.group = scene.getObjectByName('Lane and tropical surroundings');
   for (const cfg of CHARACTER_ROSTER) {
-    characterActors[cfg.id] = createPlayerCharacter(scene, manager, cfg);
+    characterActors[cfg.id] = createPlayerCharacter(scene, manager, { ...cfg, camera });
   }
   selectActiveCharacter(selectedCharacterId, { triggerGreeting: false, refreshCam: false });
   khulnaMapUI = createKhulnaMapUI({
@@ -5839,6 +5844,10 @@ async function initialize() {
     healthSystem,
     selectActiveCharacter,
     get selectedCharacterId() { return selectedCharacterId; },
+    setStudioCameraPreset,
+    studioOrbit,
+    setMode,
+    camera,
     bmwCar,
     cars,
     get policeChaseSystem() { return policeChaseSystem; },
@@ -5937,14 +5946,40 @@ function setStudioCameraPreset(preset) {
     studioOrbit.targetLookY = isNarrowMobile ? 0.72 : 0.90;
     studioOrbit.targetLookX = activeCfg.studioX + wideOffset * 0.20;
   } else {
-    // 'full' or 'spin': frame BOTH characters side-by-side clear of the Studio control card!
+    // 'full' or 'spin': frame all 3 characters side-by-side clear of the Studio control card!
     studioOrbit.targetAngle = 0.0;
     studioOrbit.targetPitch = 0.05;
-    studioOrbit.targetDistance = isNarrowMobile ? 5.35 : (window.innerWidth > 860 ? 3.45 : 3.75);
+    studioOrbit.targetDistance = isNarrowMobile ? 5.65 : (window.innerWidth > 860 ? 3.85 : 4.15);
     studioOrbit.targetLookY = isNarrowMobile ? 0.56 : 0.88;
     studioOrbit.targetLookX = wideOffset;
   }
 }
+
+// AAA Facial Emotion & EN/BN Lip-Sync Studio controls
+const studioEmotionSelect = document.querySelector('#studio-emotion');
+const studioSpeakBnBtn = document.querySelector('#studio-speak-bn');
+const studioSpeakEnBtn = document.querySelector('#studio-speak-en');
+
+studioEmotionSelect?.addEventListener('change', () => {
+  if (!playerCharacter) return;
+  playerCharacter.setFacialEmotion?.(studioEmotionSelect.value, 1.0);
+});
+
+studioSpeakBnBtn?.addEventListener('click', () => {
+  if (!playerCharacter) return;
+  playerCharacter.speakDialogue?.(
+    'আসসালামু আলাইকুম, আমি আরাফাত। খুলনা শহরে স্বাগতম, চলো আজকে শহরটা ঘুরে দেখি!',
+    { lang: 'bn-BD', emotion: 'happiness', emotionIntensity: 0.55, speakTTS: true },
+  );
+});
+
+studioSpeakEnBtn?.addEventListener('click', () => {
+  if (!playerCharacter) return;
+  playerCharacter.speakDialogue?.(
+    'Welcome to Khulna! My facial rig has fifty-two ARKit blendshapes with real-time lip sync.',
+    { lang: 'en-US', emotion: 'confidence', emotionIntensity: 0.5, speakTTS: true },
+  );
+});
 
 // Dual-Character Hero Selection (Side-by-Side cards in Studio)
 for (const card of charSelectCards) {

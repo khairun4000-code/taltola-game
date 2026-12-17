@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { VOICE_CLIPS, VOICE_BUS } from './voice-clips.js';
+import { createAAAFacialController, applyAAASkinShader, AAA_EMOTION_PRESETS } from './aaa-facial-system.js';
 
 const MODEL_URL = './assets/player-bangladeshi.glb?v=v8clean';
 const IPHONE_MODEL_URL = './assets/iphone_18_pro_max_burgundy.glb';
@@ -46,13 +47,22 @@ function loadSharedBurgundyIPhone() {
 
 export const CHARACTER_ROSTER = [
   {
+    id: 'aaa_hero',
+    name: 'Arafat · AAA Digital Human',
+    shortName: 'Arafat (AAA)',
+    subtitle: 'Black Polo · 52 ARKit · EN/BN Lip-Sync',
+    modelUrl: './assets/player-aaa-hero.glb?v=v2aaa4k',
+    studioX: 0.0,
+    studioYaw: 0.0,
+  },
+  {
     id: 'sabit',
     name: 'Sabit · Cream Panjabi',
     shortName: 'Sabit',
     subtitle: 'Classic Hero · Cream Panjabi',
     modelUrl: './assets/player-bangladeshi.glb?v=v8clean',
-    studioX: -0.68,
-    studioYaw: 0.14,
+    studioX: -1.16,
+    studioYaw: 0.16,
   },
   {
     id: 'kurta_blue',
@@ -60,8 +70,8 @@ export const CHARACTER_ROSTER = [
     shortName: 'Huzzatullah',
     subtitle: 'HD Face · Blue Panjabi',
     modelUrl: './assets/player-kurta-blue.glb?v=v2hd',
-    studioX: 0.68,
-    studioYaw: -0.14,
+    studioX: 1.16,
+    studioYaw: -0.16,
   },
 ];
 
@@ -206,6 +216,9 @@ function findBoneBySuffix(rootObj, suffix) {
  */
 export function createPlayerCharacter(scene, manager, options = {}) {
   const modelUrl = options.modelUrl || MODEL_URL;
+  const isAAAHero = options.id === 'aaa_hero';
+  let aaaFacial = null;
+  let activeCamera = options.camera || null;
   const root = new THREE.Group();
   root.name = options.id ? `PlayerCharacter_${options.id}` : 'PlayerCharacter';
   scene.add(root);
@@ -833,11 +846,16 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       const isTongue = matName.includes('tongue');
 
       const isHeadMat = matName.includes('head') || matName.includes('face') || matName.includes('skin_head');
-      const isKurtaBodyMat = !isHeadMat && !isAlphaDetail && !isEyelash && !isEyeBall && !isInnerMouth && !isTeeth && !isTongue && (isTripoHero || matName.includes('panjabi') || matName.includes('kurta'));
+      const isAAABodyMat = isAAAHero && matName.includes('aaa_body');
+      const isAAAHeadMat = isAAAHero && matName.includes('aaa_head');
+      const isKurtaBodyMat = !isAAAHero && !isHeadMat && !isAlphaDetail && !isEyelash && !isEyeBall && !isInnerMouth && !isTeeth && !isTongue && (isTripoHero || matName.includes('panjabi') || matName.includes('kurta'));
 
-      srcMat.transparent = false;
-      srcMat.depthWrite = true;
-      srcMat.alphaTest = isHair ? 0.22 : isFacialHair ? 0.18 : 0;
+      srcMat.transparent = Boolean(isAAAHero && isEyeBall);
+      srcMat.depthWrite = !(isAAAHero && isEyeBall);
+      if (isAAAHero && isEyeBall) {
+        srcMat.opacity = 0.14;
+      }
+      srcMat.alphaTest = isAAAHero ? 0 : (isHair ? 0.22 : isFacialHair ? 0.18 : 0);
       // Preserve DoubleSide on head/hair meshes (GLBs use doubleSided geometry — FrontSide cracks inverted face/eye/lip triangles!)
       srcMat.side = (isTeeth || isTongue || isEyeBall) ? THREE.FrontSide : THREE.DoubleSide;
       // BackSide shadow casting on solid torso/cloth/head meshes mathematically eliminates grazing-angle diagonal shadow-acne streaks
@@ -848,7 +866,21 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       if (isTripoHero && 'metalness' in srcMat) {
         srcMat.metalness = 0.0;
       }
-      if (isKurtaBodyMat) {
+      if (isAAAHeadMat) {
+        // Photorealistic matte human skin shading with subtle warm subsurface wrap scattering (zero waxy/plastic glare!)
+        if ('metalness' in srcMat) srcMat.metalness = 0.0;
+        if ('metalnessMap' in srcMat) srcMat.metalnessMap = null;
+        if ('roughness' in srcMat) srcMat.roughness = 0.84;
+        if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.20;
+        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.14;
+        applyAAASkinShader(srcMat);
+      } else if (isAAABodyMat) {
+        // Matte cotton polo, beige trousers, and natural arm skin while preserving subtle metallic sheen on wristwatch & bracelet
+        if ('metalness' in srcMat) srcMat.metalness = 0.16;
+        if ('roughness' in srcMat) srcMat.roughness = 0.78;
+        if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.36;
+        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.28;
+      } else if (isKurtaBodyMat) {
         // Keep clean textile fabric detail on Panjabi/Kurta models while eliminating metallic sheen artifacts
         if ('metalnessMap' in srcMat) srcMat.metalnessMap = null;
         if ('roughness' in srcMat) srcMat.roughness = Math.max(0.76, srcMat.roughness ?? 0.80);
@@ -870,26 +902,30 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         srcMat.roughnessMap.anisotropy = 16;
         srcMat.roughnessMap.needsUpdate = true;
       }
-      if (isHeadMat) {
+      if (isHeadMat && !isAAAHeadMat) {
         if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.22;
         if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.18;
         if ('roughness' in srcMat) srcMat.roughness = Math.max(0.64, srcMat.roughness ?? 0.68);
       }
       if ((isAlphaDetail || isEyeBall || isInnerMouth || isTeeth || isTongue) && 'envMapIntensity' in srcMat) {
-        srcMat.envMapIntensity = isInnerMouth ? 0.14 : isTongue ? 0.22 : isTeeth ? 0.30 : isEyeBall ? 1.15 : 0.18;
+        srcMat.envMapIntensity = isInnerMouth ? 0.14 : isTongue ? 0.22 : isTeeth ? 0.30 : isEyeBall ? (isAAAHero ? 1.55 : 1.15) : 0.18;
       }
-      if (isAlphaDetail) {
+      if (isAlphaDetail && !isAAAHeadMat) {
         if ('roughness' in srcMat) srcMat.roughness = Math.max(0.84, srcMat.roughness ?? 0.86);
         if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.20;
       }
       if (isEyeBall && typeof srcMat.roughness === 'number') {
-        srcMat.roughness = 0.08;
+        srcMat.roughness = isAAAHero ? 0.05 : 0.08;
       }
       if ((isTeeth || isTongue) && typeof srcMat.roughness === 'number') {
-        srcMat.roughness = isTeeth ? 0.34 : 0.42;
+        srcMat.roughness = isTeeth ? 0.30 : 0.38;
       }
       if ('normalScale' in srcMat && srcMat.normalScale) {
-        if (isKurtaBodyMat) {
+        if (isAAAHeadMat) {
+          srcMat.normalScale.set(0.35, 0.35);
+        } else if (isAAABodyMat) {
+          srcMat.normalScale.set(0.68, 0.68);
+        } else if (isKurtaBodyMat) {
           srcMat.normalScale.set(isPoliceAlt ? 0.72 : 0.44, isPoliceAlt ? 0.72 : 0.44);
         } else if (isHeadMat) {
           srcMat.normalScale.set(0.26, 0.26);
@@ -902,7 +938,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       }
       srcMat.needsUpdate = true;
 
-      if (obj.morphTargetDictionary && obj.morphTargetInfluences) {
+      if (!isAAAHero && obj.morphTargetDictionary && obj.morphTargetInfluences) {
         morphMeshes.push(obj);
       }
 
@@ -912,6 +948,10 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         pbrMat: srcMat,
       });
     });
+
+    if (isAAAHero) {
+      aaaFacial = createAAAFacialController(model);
+    }
 
     headBone = findBoneBySuffix(model, 'Head');
     neckBone = findBoneBySuffix(model, 'Neck');
@@ -1430,7 +1470,43 @@ export function createPlayerCharacter(scene, manager, options = {}) {
 
   function setExpression(nextExpr) {
     state.expression = nextExpr || 'normal';
+    if (aaaFacial) {
+      const mapLegacy = {
+        normal: 'neutral',
+        happy: 'happiness',
+        smile: 'happiness',
+        angry: 'anger',
+        sad: 'sadness',
+        surprised: 'surprise',
+        fear: 'fear',
+        disgust: 'disgust',
+      };
+      const key = mapLegacy[state.expression] || (AAA_EMOTION_PRESETS[state.expression] ? state.expression : 'neutral');
+      aaaFacial.setEmotion(key, 1.0);
+    }
     return state.expression;
+  }
+
+  function setFacialEmotion(emotionName, intensity = 1.0) {
+    if (aaaFacial) {
+      return aaaFacial.setEmotion(emotionName, intensity);
+    }
+    return setExpression(emotionName);
+  }
+
+  function speakDialogue(text, opts = {}) {
+    if (aaaFacial) {
+      return aaaFacial.speak(text, opts);
+    }
+    return null;
+  }
+
+  function stopDialogue() {
+    if (aaaFacial) aaaFacial.stopSpeaking();
+  }
+
+  function setActiveCamera(cam) {
+    activeCamera = cam || null;
   }
 
   function applyProceduralHeadAndFace(dt, lockHeadStraight = false) {
@@ -4274,6 +4350,13 @@ export function createPlayerCharacter(scene, manager, options = {}) {
 
     if (root.visible) {
       applyProceduralHeadAndFace(dt, Boolean(isRidingRickshaw || isRidingBike || isDrivingCar || isVehicleAnim || phoneAnimActive || customPose));
+      if (aaaFacial) {
+        const voiceLvl = Math.max(VOICE_BUS?.getLevel?.() || 0, state.talking ? 0.35 : 0);
+        aaaFacial.update(dt, {
+          camera: activeCamera,
+          audioLevel: voiceLvl,
+        });
+      }
       if (isVehicleAnim) {
         lockHeadAndNeckStraight();
       }
@@ -4303,6 +4386,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     triggerAttack,
     triggerEmote,
     setExpression,
+    setFacialEmotion,
+    speakDialogue,
+    stopDialogue,
+    setActiveCamera,
+    get aaaFacial() { return aaaFacial; },
     setSacredSilence,
     setTalking,
     toggleTalking,
