@@ -314,7 +314,9 @@ function buildUtilities(parent, m, wireParent = parent, taltolaWireParent = wire
   }
 }
 
-export function buildEnvironment(scene, m, renderer = null, skySystem = null, manager = null) {
+const yieldMainThread = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+export async function buildEnvironment(scene, m, renderer = null, skySystem = null, manager = null, onProgress = null) {
   const group = new THREE.Group();
   group.name = 'Lane and tropical surroundings';
   scene.add(group);
@@ -348,14 +350,24 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
   mergeStaticMeshes(farGroup);
   mergeStaticMeshes(wiresStaticGroup);
   mergeStaticMeshes(taltolaWiresGroup);
+  onProgress?.(0.18, 'Building Khulna roads & waterways…');
+  await yieldMainThread();
 
   const waterHub = createHyperWaterHub(skySystem?.sharedUniforms);
   const city = buildKhulnaCity(group, renderer, skySystem, m.shaderUniforms, m.road, waterHub);
+  onProgress?.(0.32, 'Streaming Khulna landmarks & foliage…');
+  await yieldMainThread();
+
   const botanicalFoliage = createCityBotanicalFoliage(group, renderer);
   const tripoExpressFoliage = createTripoFoliageBatcher(group, m.shaderUniforms);
   const landmarks = buildKhulnaLandmarks(group, m, renderer, botanicalFoliage, waterHub);
+  onProgress?.(0.48, 'Building Haji Mohsin Road & wildlife…');
+  await yieldMainThread();
+
   const tower = buildHajiMohsinRoad(group, m);
   const wildlife = buildKhulnaWildlife(group, waterHub);
+  onProgress?.(0.56, 'Placing Khulna trees & street greenery…');
+  await yieldMainThread();
 
   const animated = [];
   const zoneFoliageSlices = [];
@@ -638,6 +650,8 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
       return botanicalFoliage.addNorfolkPine(x, y, z, scale, seed);
     },
   };
+  onProgress?.(0.66, 'Streaming Khulna avenues & corridors…');
+  await yieldMainThread();
   const corridors = buildKhulnaCorridors(group, m, corridorHelpers);
   const _fgProbePos = new THREE.Vector3();
   const resolveFoliageGroundY = (x, z) => {
@@ -649,15 +663,22 @@ export function buildEnvironment(scene, m, renderer = null, skySystem = null, ma
   };
   botanicalFoliage.setGroundResolver?.(resolveFoliageGroundY);
   tripoExpressFoliage.setGroundResolver?.(resolveFoliageGroundY);
+  onProgress?.(0.76, 'Preparing 3D foliage & water physics…');
+  await yieldMainThread();
   tripoExpressFoliage.build();
   const waterSystem = createWaterReactionSystem(group, waterHub, {
     getWaterInfo: (x, z) => city.getWaterInfo(x, z),
     getGroundHeight: (p) => Math.max(landmarks.getGroundHeight(p) ?? 0, corridors.getGroundHeight?.(p) ?? 0),
   });
+  onProgress?.(0.84, 'Building Altapole Lane & traffic…');
+  await yieldMainThread();
   const altapole = buildAltapoleEnterableHouses(group, m, corridorHelpers);
+  await yieldMainThread();
   const altapoleTower = buildAltapoleHeadTower(group, m);
   const altapoleGoli = buildAltapoleOppositeGoli(group, m, corridorHelpers);
   const traffic = createKhulnaTraffic(group);
+  onProgress?.(0.92, 'Finalizing Khulna City…');
+  await yieldMainThread();
   let lastEnvUpdateTime = null;
   let lastHajiShadowState = null;
   const _envShadowCache = new WeakMap();

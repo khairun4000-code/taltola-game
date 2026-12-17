@@ -5191,6 +5191,9 @@ function startGtaLoadingShowcase() {
     setTimeout(advance, LOADING_SLIDE_DURATION_MS);
   });
 
+  let readyResolve = null;
+  const assetsReadyEarly = new Promise((resolve) => { readyResolve = resolve; });
+
   return {
     setAssetProgress(ratio, statusText) {
       assetProgress = Math.max(assetProgress, Math.min(1, ratio));
@@ -5206,9 +5209,11 @@ function startGtaLoadingShowcase() {
         loadingStatus.textContent = 'Khulna City Ready · Finishing scene…';
       }
       updateBar();
+      setTimeout(() => readyResolve?.(), 450);
     },
     async waitForAllSlides() {
-      await allSlidesDone;
+      // Enter Khulna City promptly once assets & scene are ready instead of waiting 20+s for extra slides
+      await Promise.race([allSlidesDone, assetsReadyEarly]);
       finished = true;
       clearInterval(progressTimer);
       if (loadingBar) loadingBar.style.width = '100%';
@@ -5234,8 +5239,13 @@ async function initialize() {
   };
   const allLoaded = new Promise((resolve) => { manager.onLoad = resolve; });
 
+  const yieldInitFrame = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  loadingShowcase.setAssetProgress(0.05, 'Initializing PBR materials & atmosphere…');
+  await yieldInitFrame();
   const materials = createMaterials(renderer, manager);
   sceneMaterials = materials;
+  await yieldInitFrame();
   skySystem = createAtmosphericSkyAndPMREM(scene, renderer);
   skySystem.setOnEnvUpdated?.(() => syncDynamicEnvMaps());
   skySystem.setWeatherMode?.(weatherModeId);
@@ -5244,12 +5254,18 @@ async function initialize() {
   monsoonRainSystem = createMonsoonRainSystem(scene);
   if (!isEarlySoftwareGpu) setupPostProcessing();
   setupLighting();
+  loadingShowcase.setAssetProgress(0.12, 'Building Taltola House & Studio…');
+  await yieldInitFrame();
   studioGroup = buildStudioEnvironment();
   house = buildHouse(scene, materials);
-  environment = buildEnvironment(scene, materials, renderer, skySystem, manager);
+  await yieldInitFrame();
+  environment = await buildEnvironment(scene, materials, renderer, skySystem, manager, (p, msg) => {
+    loadingShowcase.setAssetProgress(0.14 + p * 0.72, msg);
+  });
   banglaGarage = buildBangladeshiGarage(scene, { renderer });
   environment.banglaGarage = banglaGarage;
   if (quality !== 'low') banglaGarage?.setEnvironmentMap?.(skySystem?.getEnvTexture?.() || null);
+  await yieldInitFrame();
   // Keep reference to environment group so we can hide/show it cleanly
   environment.group = scene.getObjectByName('Lane and tropical surroundings');
   for (const cfg of CHARACTER_ROSTER) {
@@ -5732,7 +5748,7 @@ async function initialize() {
 
   await Promise.race([
     allLoaded,
-    new Promise((resolve) => setTimeout(resolve, 12000)),
+    new Promise((resolve) => setTimeout(resolve, 5500)),
   ]);
 
   const params = new URLSearchParams(window.location.search);
