@@ -1,7 +1,7 @@
 # Windows Antigravity Handoff — Khulna Open-World 3D (`taltola-game`)
 
 > **Repo:** `https://github.com/khairun4000-code/taltola-game.git` (`branch: main`)  
-> **Stage:** Main protagonist **Shourjo (`aaa_hero`)** is finalized (`v14detail4k`). Next milestone starting now: **Story & Side Missions** integrated into Khulna open-world gameplay.
+> **Stage:** Main protagonist **Shourjo (`aaa_hero`)** is finalized (`v15hands4k` — including calibrated bike handlebar & smartphone hand placement). Next milestone starting now: **Story & Side Missions** integrated into Khulna open-world gameplay.
 
 ---
 
@@ -18,10 +18,10 @@
   - Quality tiers, HUD, weather/time-of-day sync, vehicle entry/exit, building interiors, Character Studio (`?studio=1`), and active actor culling (`syncActiveHeroVisibility()` hides the unused 3rd hero in the open world while showing all 3 in Studio).
   - **UI & Style:** [index.html](index.html), [src/style.css](src/style.css)
 - **Main Character System (Completed & Locked):**
-  - Default protagonist ID: **`aaa_hero` (`Shourjo · শৌর্য`)**, backed by `public/assets/player-aaa-hero.glb?v=v14detail4k` (`79,683` tris, `34.77 MB`, `~167 MB` GPU VRAM, `72` joints, `36` animations, `52/52` ARKit facial blendshapes, `4K` Face Color, UV-gutter-padded `2K` Body Color & Normals, `1K` ORM).
+  - Default protagonist ID: **`aaa_hero` (`Shourjo · শৌর্য`)**, backed by `public/assets/player-aaa-hero.glb?v=v15hands4k` (`79,683` tris, `34.77 MB`, `~167 MB` GPU VRAM, `72` joints, `36` animations, `52/52` ARKit facial blendshapes, `4K` Face Color, UV-gutter-padded `2K` Body Color & Normals, `1K` ORM).
   - Controller & roster (`aaa_hero` / `Shourjo`, `sabit`, `kurta_blue`): [src/character.js](src/character.js)
   - Facial expressions, EN/BN 16-viseme lip-sync, eye gaze/blinking, GPU DQS + adaptive arm PSD shader (`aaa_skin_sss_dqs_v8`): [src/aaa-facial-system.js](src/aaa-facial-system.js)
-  - ⚠️ **Do NOT overwrite or simplify `player-aaa-hero.glb` or revert `src/aaa-facial-system.js` / `src/character.js` Shourjo fixes (`isAAAHero` guards, `Walk`, `Run`, `Combo`, `PunchL`, `PunchR`, `Flex`).**
+  - ⚠️ **Do NOT overwrite or simplify `player-aaa-hero.glb` or revert `src/aaa-facial-system.js` / `src/character.js` Shourjo fixes (`isAAAHero` guards, `Walk`, `Run`, `Combo`, `PunchL`, `PunchR`, `Flex`, `solveBikeHandlebarArms`, `phonePalmFrame` / `ForeArmRoll` IK twist splitting).**
   - Standalone character QA showcase: `aaa-character-qa.html` and reports under `character_deliverables/`.
 - **Existing Gameplay Systems You Can Hook Missions Into:**
   - **Vehicles & Traffic:** [src/car.js](src/car.js) (includes Bajaj Pulsar 150 Twin Disc with 6× retry/backoff GLB loading, cars, buses, trucks, custom BRTA plates via [src/brta-plate.js](src/brta-plate.js), interiors in [src/car-interior.js](src/car-interior.js), and [src/khulna-vehicles.js](src/khulna-vehicles.js)).

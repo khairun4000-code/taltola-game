@@ -1,7 +1,7 @@
 # AAA Photorealistic Digital Human — Implementation Report
 
 **Project:** Khulna Open-World 3D (`/Users/student/taltola-game`)  
-**Playable Hero ID:** `aaa_hero` (`Shourjo · AAA Digital Human`, asset `?v=v14detail4k`)  
+**Playable Hero ID:** `aaa_hero` (`Shourjo · AAA Digital Human`, asset `?v=v15hands4k`)  
 **Deliverables Directory:** `/Users/student/taltola-game/character_deliverables/`
 
 ---
@@ -39,6 +39,12 @@
 - Recessed translucent corneal catchlight domes (`Eye_L_Mesh`, `Eye_R_Mesh`) + internal mouth (`Internal_Mouth_Upper`, `Internal_Mouth_Lower_Jaw`).
 - Real-time facial controller (`src/aaa-facial-system.js`): 20 smoothly blended emotions, 16 speech visemes with English & Bengali Unicode parsing, Web Speech TTS / `VOICE_BUS` amplitude coupling, variable-interval auto-blinking, micro-saccades, and camera-aware gaze tracking.
 - Integrated as default hero `aaa_hero` (**`Shourjo` / শৌর্য**) in `src/character.js`, `src/main.js`, and `index.html` alongside `sabit` and `kurta_blue`. Added `syncActiveHeroVisibility()` in `src/main.js` so all 3 heroes appear side-by-side in Character Studio while the unused 3rd hero is hidden (`root.visible = false`) in the open world, and skipped redundant legacy `applyProceduralHeadAndFace` when `aaaFacial` is active.
+
+### 1.5 Bike Handlebar Grip & Smartphone Hand Placement (`v15hands4k`)
+- **True `Body_Mesh` Hand & Knuckle Pivot Calibration (`rig_and_blendshape_aaa.mjs`):** Replaced skewed police-officer reference `Index1`/`Pinky1` and offset `Middle1`/`Middle2` positions in `EXACT_BODY_JOINTS` with coordinates measured directly inside Shourjo's `Body_Mesh` hands (`LeftHandIndex1` `[0.205, 0.809, 0.102]`, `LeftHandPinky1` `[0.248, 0.816, 0.026]`, `RightHandIndex1` `[-0.223, 0.808, 0.089]`, `RightHandPinky1` `[-0.259, 0.813, 0.018]`, plus centered `Middle1`/`Middle2`), aligning `basisM`, `handPalmCurlAxis`, `phonePalmFrame`, `leftHandLocalBasisInv`, and `rightHandLocalBasisInv` accurately to Shourjo's real palm plane without disturbing `Sabit` or `kurta_blue`.
+- **Smooth Axial Forearm-to-Roll Twist Distribution (`src/character.js`):** Snapshot and reset `LeftArmRoll`, `RightArmRoll`, `LeftForeArmRoll`, and `RightForeArmRoll` in `resetUpperAndLimbBonesToRest()` and `phoneAnimActive` IK; upgraded `alignForearmTwistToHand()` with an optional `rollBone` parameter (`~48%` axial twist on `ForeArm` + remaining `~80%` onto `ForeArmRoll` before locking `Hand` world orientation), eliminating distal forearm pinch tears on both bike handlebars and mobile phone holds.
+- **Motorcycle Handlebar Grip (`solveBikeHandlebarArms`):** Scaled wrist-to-grip offset by `leftPalmSpan`/`rightPalmSpan` (compensating Shourjo's longer `~13.8 cm` wrist-to-knuckle span so the orange grip sits inside his curled fingers and clears the watch/bracelet without intersecting the back of his hands), deepened bike finger wrap (`0.72 / 1.08 / 0.58`), and aligned `LeftForeArm`/`RightForeArm` + `ForeArmRoll` before `applyHandlebarFingerGrip()`.
+- **Burgundy iPhone 18 Pro Max Hold (`phoneAnimActive` & `phoneGroup`):** Seated the `isAAAHero` `phoneGroup` inside the cupped palm (`position (0.013, 0.090, -0.028)`, `rotation (-0.10, 0.0, 0.01)`), lowered `phoneHoldTarget` cleanly to chest height, relaxed `_hgX`/`_hgZ` to a natural `~18°` forearm-to-wrist angle with `alignForearmTwistToHand(..., rightForeArmRoll)`, and switched `isAAAHero` `phoneGripFingersR` curling from raw local X Euler to each finger's stored `curlAxis` quaternion so fingers cradle the rear edges cleanly without thumb-screen clipping.
 
 ---
 

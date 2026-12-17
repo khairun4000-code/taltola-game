@@ -51,7 +51,7 @@ export const CHARACTER_ROSTER = [
     name: 'Shourjo · AAA Digital Human',
     shortName: 'Shourjo',
     subtitle: 'Black Polo · 52 ARKit · EN/BN Lip-Sync',
-    modelUrl: './assets/player-aaa-hero.glb?v=v14detail4k',
+    modelUrl: './assets/player-aaa-hero.glb?v=v15hands4k',
     studioX: 0.0,
     studioYaw: 0.0,
   },
@@ -367,11 +367,15 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   let rightToe = null;
   let leftShoulder = null;
   let leftArm = null;
+  let leftArmRoll = null;
   let leftForeArm = null;
+  let leftForeArmRoll = null;
   let leftHand = null;
   let rightShoulder = null;
   let rightArm = null;
+  let rightArmRoll = null;
   let rightForeArm = null;
+  let rightForeArmRoll = null;
   let rightHand = null;
   let handheldPhoneMesh = null;
   let phonePalmFrame = null;
@@ -420,11 +424,15 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   const restRightFootQ = new THREE.Quaternion();
   const restLeftShoulderQ = new THREE.Quaternion();
   const restLeftArmQ = new THREE.Quaternion();
+  const restLeftArmRollQ = new THREE.Quaternion();
   const restLeftForeArmQ = new THREE.Quaternion();
+  const restLeftForeArmRollQ = new THREE.Quaternion();
   const restLeftHandQ = new THREE.Quaternion();
   const restRightShoulderQ = new THREE.Quaternion();
   const restRightArmQ = new THREE.Quaternion();
+  const restRightArmRollQ = new THREE.Quaternion();
   const restRightForeArmQ = new THREE.Quaternion();
+  const restRightForeArmRollQ = new THREE.Quaternion();
   const restRightHandQ = new THREE.Quaternion();
   let leftPalmSpan = 0.102;
   let rightPalmSpan = 0.102;
@@ -974,11 +982,15 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     rightToe = findBoneBySuffix(model, 'RightToeBase');
     leftShoulder = findBoneBySuffix(model, 'LeftShoulder');
     leftArm = findBoneBySuffix(model, 'LeftArm');
+    leftArmRoll = findBoneBySuffix(model, 'LeftArmRoll');
     leftForeArm = findBoneBySuffix(model, 'LeftForeArm');
+    leftForeArmRoll = findBoneBySuffix(model, 'LeftForeArmRoll');
     leftHand = findBoneBySuffix(model, 'LeftHand');
     rightShoulder = findBoneBySuffix(model, 'RightShoulder');
     rightArm = findBoneBySuffix(model, 'RightArm');
+    rightArmRoll = findBoneBySuffix(model, 'RightArmRoll');
     rightForeArm = findBoneBySuffix(model, 'RightForeArm');
+    rightForeArmRoll = findBoneBySuffix(model, 'RightForeArmRoll');
     rightHand = findBoneBySuffix(model, 'RightHand');
     if (rightHand) {
       // Calibrated anatomical palm frame (rotated to exact RightHand local basis once knuckle bones are read below!)
@@ -989,9 +1001,15 @@ export function createPlayerCharacter(scene, manager, options = {}) {
 
       const phoneGroup = new THREE.Group();
       phoneGroup.name = 'HandheldSmartphoneProp';
-      // Seated cleanly INSIDE the cupped fold of the right palm (Z = -0.029 puts rear Burgundy back at -0.021 inside inner palm skin,
-      // ZERO clipping through back of hand, and glowing OLED screen at -0.033 right under the right thumb!)
-      phoneGroup.position.set(0.012, 0.022, -0.029);
+      // Seated cleanly INSIDE the cupped fold of the right palm: Shourjo's palm span is 14.3cm (vs 10.2cm) so center the
+      // 13.7cm iPhone higher up in his palm (Y=+0.092, above the silver bracelet) and facing cleanly inward (-Z)!
+      if (isAAAHero) {
+        phoneGroup.position.set(0.013, 0.090, -0.028);
+        phoneGroup.rotation.set(-0.10, 0.0, 0.01);
+      } else {
+        phoneGroup.position.set(0.012, 0.022, -0.029);
+        phoneGroup.rotation.set(0.0, 0.0, 0.0);
+      }
       phoneGroup.visible = false;
       phonePalmFrame.add(phoneGroup);
       handheldPhoneMesh = phoneGroup;
@@ -1005,7 +1023,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         phoneClone.scale.setScalar(0.84);
         // Flip 180 deg around Y so OLED screen (+Z in GLB) faces -Z (out of palm toward character's eyes!)
         // and the deep glossy Burgundy triple-camera rear sits cleanly against the cradled fingers!
-        phoneClone.rotation.set(0.0, Math.PI, -0.02);
+        phoneClone.rotation.set(0.0, Math.PI, isAAAHero ? -0.04 : -0.02);
         phoneClone.position.set(0, 0, 0);
         phoneClone.traverse((ch) => {
           if (!ch.isMesh || !ch.material) return;
@@ -1138,11 +1156,15 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (rightFoot) restRightFootQ.copy(rightFoot.quaternion);
     if (leftShoulder) restLeftShoulderQ.copy(leftShoulder.quaternion);
     if (leftArm) restLeftArmQ.copy(leftArm.quaternion);
+    if (leftArmRoll) restLeftArmRollQ.copy(leftArmRoll.quaternion);
     if (leftForeArm) restLeftForeArmQ.copy(leftForeArm.quaternion);
+    if (leftForeArmRoll) restLeftForeArmRollQ.copy(leftForeArmRoll.quaternion);
     if (leftHand) restLeftHandQ.copy(leftHand.quaternion);
     if (rightShoulder) restRightShoulderQ.copy(rightShoulder.quaternion);
     if (rightArm) restRightArmQ.copy(rightArm.quaternion);
+    if (rightArmRoll) restRightArmRollQ.copy(rightArmRoll.quaternion);
     if (rightForeArm) restRightForeArmQ.copy(rightForeArm.quaternion);
+    if (rightForeArmRoll) restRightForeArmRollQ.copy(rightForeArmRoll.quaternion);
     if (rightHand) restRightHandQ.copy(rightHand.quaternion);
 
     // Snapshot all finger & thumb bones and compute true anatomical per-bone flexion axes into the palm
@@ -1250,14 +1272,19 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         for (let seg = 1; seg <= 3; seg++) {
           const b = findBoneBySuffix(model, `${side}Hand${fName}${seg}`);
           if (b) {
-            const curl = seg === 1 ? 0.42 : (seg === 2 ? 0.72 : 0.55);
+            const curl = isAAAHero
+              ? (seg === 1 ? 0.72 : (seg === 2 ? 1.08 : 0.58))
+              : (seg === 1 ? 0.42 : (seg === 2 ? 0.72 : 0.55));
             const fFactor = fName === 'Pinky' ? 0.90 : (fName === 'Ring' ? 0.95 : 1.0);
-            const wheelCurl = (seg === 1 ? 0.46 : (seg === 2 ? 0.76 : 0.52)) * fFactor;
+            const wheelCurl = (isAAAHero
+              ? (seg === 1 ? 0.54 : (seg === 2 ? 0.88 : 0.52))
+              : (seg === 1 ? 0.46 : (seg === 2 ? 0.76 : 0.52))) * fFactor;
             let gripDeltaQ;
             let wheelGripDeltaQ;
+            let localCurlAxis = null;
             if (handBone && b.matrixWorld && handBone.matrixWorld) {
               const handToBone = new THREE.Matrix4().copy(b.matrixWorld).invert().multiply(handBone.matrixWorld);
-              const localCurlAxis = handPalmCurlAxis.clone().transformDirection(handToBone).normalize();
+              localCurlAxis = handPalmCurlAxis.clone().transformDirection(handToBone).normalize();
               gripDeltaQ = new THREE.Quaternion().setFromAxisAngle(localCurlAxis, curl);
               wheelGripDeltaQ = new THREE.Quaternion().setFromAxisAngle(localCurlAxis, wheelCurl);
             } else {
@@ -1266,10 +1293,16 @@ export function createPlayerCharacter(scene, manager, options = {}) {
             }
             fingerGripEntries.push({ bone: b, restQ: b.quaternion.clone(), gripDeltaQ, wheelGripDeltaQ });
             if (side === 'Right') {
-              const pCurl = fName === 'Pinky'
-                ? (seg === 1 ? -0.14 : (seg === 2 ? 0.14 : 0.18))
-                : (seg === 1 ? -0.28 : (seg === 2 ? 0.08 : 0.16));
-              phoneGripFingersR.push({ bone: b, restQ: b.quaternion.clone(), angle: pCurl });
+              if (isAAAHero && localCurlAxis) {
+                // Soft anatomical finger cup around rear & side edges of the iPhone using true palm flexion axis!
+                const pCurl = seg === 1 ? 0.18 : (seg === 2 ? 0.42 : 0.28);
+                phoneGripFingersR.push({ bone: b, restQ: b.quaternion.clone(), angle: pCurl, curlAxis: localCurlAxis });
+              } else {
+                const pCurl = fName === 'Pinky'
+                  ? (seg === 1 ? -0.14 : (seg === 2 ? 0.14 : 0.18))
+                  : (seg === 1 ? -0.28 : (seg === 2 ? 0.08 : 0.16));
+                phoneGripFingersR.push({ bone: b, restQ: b.quaternion.clone(), angle: pCurl, curlAxis: null });
+              }
             }
           }
         }
@@ -1948,11 +1981,15 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (rightFoot) rightFoot.quaternion.copy(restRightFootQ);
     if (leftShoulder) leftShoulder.quaternion.copy(restLeftShoulderQ);
     if (leftArm) { leftArm.quaternion.copy(restLeftArmQ); leftArm.scale.set(1, 1, 1); }
+    if (leftArmRoll) leftArmRoll.quaternion.copy(restLeftArmRollQ);
     if (leftForeArm) leftForeArm.quaternion.copy(restLeftForeArmQ);
+    if (leftForeArmRoll) leftForeArmRoll.quaternion.copy(restLeftForeArmRollQ);
     if (leftHand) { leftHand.quaternion.copy(restLeftHandQ); leftHand.scale.set(1, 1, 1); }
     if (rightShoulder) rightShoulder.quaternion.copy(restRightShoulderQ);
     if (rightArm) { rightArm.quaternion.copy(restRightArmQ); rightArm.scale.set(1, 1, 1); }
+    if (rightArmRoll) rightArmRoll.quaternion.copy(restRightArmRollQ);
     if (rightForeArm) rightForeArm.quaternion.copy(restRightForeArmQ);
+    if (rightForeArmRoll) rightForeArmRoll.quaternion.copy(restRightForeArmRollQ);
     if (rightHand) { rightHand.quaternion.copy(restRightHandQ); rightHand.scale.set(1, 1, 1); }
     if (leftThumb1) { leftThumb1.quaternion.copy(restLeftThumb1Q); leftThumb1.scale.set(1, 1, 1); }
     if (leftThumb2) leftThumb2.quaternion.copy(restLeftThumb2Q);
@@ -2137,7 +2174,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   const _faParentQ = new THREE.Quaternion();
   const _faIdentQ = new THREE.Quaternion();
 
-  function alignForearmTwistToHand(foreBone, handBone, targetBackW, foreBackLocal, blend = 0.82) {
+  function alignForearmTwistToHand(foreBone, handBone, targetBackW, foreBackLocal, blend = 0.82, rollBone = null) {
     if (!foreBone || !handBone || !foreBone.parent) return;
     foreBone.parent.updateWorldMatrix(true, false);
     foreBone.updateMatrixWorld(true);
@@ -2153,12 +2190,33 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     _faCurBack.normalize();
     _faTgtBack.normalize();
     _faTwistQ.setFromUnitVectors(_faCurBack, _faTgtBack);
-    if (blend < 0.999) _faTwistQ.slerp(_faIdentQ, 1 - blend);
+    // When a distal ForeArmRoll twist bone is present (Shourjo rig), split axial pronation smoothly:
+    // ~42% on ForeArm (mid-shaft) and ~84% total onto distal ForeArmRoll -> zero forearm kink or folded sliver!
+    const foreBlend = rollBone ? (blend * 0.48) : blend;
+    if (foreBlend < 0.999) _faTwistQ.slerp(_faIdentQ, 1 - foreBlend);
     foreBone.parent.getWorldQuaternion(_faParentQ);
     foreBone.getWorldQuaternion(_faCurQ);
     _faCurQ.premultiply(_faTwistQ);
     foreBone.quaternion.copy(_faParentQ).invert().multiply(_faCurQ);
     foreBone.updateMatrixWorld(true);
+
+    if (rollBone) {
+      rollBone.quaternion.set(0, 0, 0, 1);
+      rollBone.updateMatrixWorld(true);
+      _faCurBack.copy(foreBackLocal).transformDirection(rollBone.matrixWorld);
+      _faCurBack.addScaledVector(_faDir, -_faCurBack.dot(_faDir));
+      if (_faCurBack.lengthSq() >= 1e-6) {
+        _faCurBack.normalize();
+        _faTwistQ.setFromUnitVectors(_faCurBack, _faTgtBack);
+        const remBlend = THREE.MathUtils.clamp(blend * 0.80, 0, 0.92);
+        if (remBlend < 0.999) _faTwistQ.slerp(_faIdentQ, 1 - remBlend);
+        foreBone.getWorldQuaternion(_faParentQ);
+        rollBone.getWorldQuaternion(_faCurQ);
+        _faCurQ.premultiply(_faTwistQ);
+        rollBone.quaternion.copy(_faParentQ).invert().multiply(_faCurQ);
+        rollBone.updateMatrixWorld(true);
+      }
+    }
   }
 
   const _cwRimUp = new THREE.Vector3();
@@ -2314,9 +2372,17 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     if (!gripL || !gripR || !leftArm || !leftForeArm || !leftHand || !rightArm || !rightForeArm || !rightHand) return { extraFwd: 0, extraYaw: 0 };
     computeHandlebarBasis(gripL, gripR);
 
-    // Position wrists cleanly over the rubber grips (-7.3cm behind bar, +4.5cm above bar, 1.4cm outward) so curled finger pocket wraps dead-center around the grip tube!
-    _gripTgtL.copy(gripL).addScaledVector(_barFwd, -0.073).addScaledVector(_barUp, 0.045).addScaledVector(_barAxis, -0.014);
-    _gripTgtR.copy(gripR).addScaledVector(_barFwd, -0.073).addScaledVector(_barUp, 0.045).addScaledVector(_barAxis, 0.014);
+    // Seat wrists behind/above rubber grips scaled cleanly to actual palmSpan so Shourjo's longer 13.8cm palm
+    // rests squarely on top of the bar and his curled fingers wrap dead-center around the rubber grip tube!
+    const extraSpanL = Math.max(0, leftPalmSpan - 0.102);
+    const extraSpanR = Math.max(0, rightPalmSpan - 0.102);
+    const backOffL = -0.073 - extraSpanL * 0.96;
+    const upOffL = 0.048 + extraSpanL * 0.90;
+    const backOffR = -0.073 - extraSpanR * 0.96;
+    const upOffR = 0.048 + extraSpanR * 0.90;
+    const outOff = isAAAHero ? 0.008 : 0.014;
+    _gripTgtL.copy(gripL).addScaledVector(_barFwd, backOffL).addScaledVector(_barUp, upOffL).addScaledVector(_barAxis, -outOff);
+    _gripTgtR.copy(gripR).addScaledVector(_barFwd, backOffR).addScaledVector(_barUp, upOffR).addScaledVector(_barAxis, outOff);
 
     const getArmLength = (u, l, e) => {
       u.updateWorldMatrix(false, true);
@@ -2351,6 +2417,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
 
     ikPole.copy(poleOrigin).addScaledVector(ikFwd, eFwd).addScaledVector(bankL, -eOut).addScaledVector(bankU, -eDrop);
     solveTwoBoneIK(rightArm, rightForeArm, rightHand, _gripTgtR, ikPole, true);
+
+    // Split axial pronation across ForeArm + ForeArmRoll BEFORE locking Hand palm orientation (eliminates distal forearm twist pinch!)
+    _hgZ.copy(_barUp).multiplyScalar(0.92).addScaledVector(_barFwd, 0.34);
+    _hgZ.addScaledVector(_barAxis, -_hgZ.dot(_barAxis));
+    if (_hgZ.lengthSq() < 1e-6) _hgZ.copy(_barUp);
+    else _hgZ.normalize();
+    if (hasLeftForeArmBack) alignForearmTwistToHand(leftForeArm, leftHand, _hgZ, leftForeArmBackLocal, 0.88, leftForeArmRoll);
+    if (hasRightForeArmBack) alignForearmTwistToHand(rightForeArm, rightHand, _hgZ, rightForeArmBackLocal, 0.88, rightForeArmRoll);
 
     applyHandlebarFingerGrip(gripL, gripR);
     return { extraFwd: 0, extraYaw: 0 };
@@ -2622,11 +2696,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
 
         if (hasLeftForeArmBack) {
           computeSteeringWheelHandTargets(a.gripL, a.wheelCenter, a.wheelAxis, null, true);
-          alignForearmTwistToHand(leftForeArm, leftHand, _hgZ, leftForeArmBackLocal, 0.90);
+          alignForearmTwistToHand(leftForeArm, leftHand, _hgZ, leftForeArmBackLocal, 0.90, leftForeArmRoll);
         }
         if (hasRightForeArmBack) {
           computeSteeringWheelHandTargets(a.gripR, a.wheelCenter, a.wheelAxis, null, false);
-          alignForearmTwistToHand(rightForeArm, rightHand, _hgZ, rightForeArmBackLocal, 0.90);
+          alignForearmTwistToHand(rightForeArm, rightHand, _hgZ, rightForeArmBackLocal, 0.90, rightForeArmRoll);
         }
         applyClenchedFingersOnly(true);
         orientHandOnSteeringWheel(leftHand, a.gripL, a.wheelCenter, true, a.wheelAxis);
@@ -4225,6 +4299,8 @@ export function createPlayerCharacter(scene, manager, options = {}) {
     }
 
     if (phoneAnimActive && spine2Bone && hipsBone && rightArm && rightForeArm && rightHand) {
+      if (rightArmRoll) rightArmRoll.quaternion.copy(restRightArmRollQ);
+      if (rightForeArmRoll) rightForeArmRoll.quaternion.copy(restRightForeArmRollQ);
       root.updateMatrixWorld(true);
       const h = state.facingYaw || 0;
       ikFwd.set(Math.sin(h), 0, Math.cos(h));
@@ -4238,10 +4314,16 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       phonePocketPos.addScaledVector(ikRight, -0.19).addScaledVector(ikFwd, 0.06);
       phonePocketPos.y -= 0.07;
 
-      // Natural GTA V upright chest-level smartphone hold (high enough in frame to clearly see phone & hand!)
+      // Natural GTA V chest-height smartphone hold: slightly lower & relaxed out to right for Shourjo so phone sits
+      // comfortably in front of chest/chin with relaxed elbow instead of blocking his nose/eyes!
       spine2Bone.getWorldPosition(phoneHoldTarget);
-      phoneHoldTarget.addScaledVector(ikFwd, 0.34).addScaledVector(ikRight, -0.07);
-      phoneHoldTarget.y += 0.03;
+      if (isAAAHero) {
+        phoneHoldTarget.addScaledVector(ikFwd, 0.34).addScaledVector(ikRight, -0.11);
+        phoneHoldTarget.y -= 0.07;
+      } else {
+        phoneHoldTarget.addScaledVector(ikFwd, 0.34).addScaledVector(ikRight, -0.07);
+        phoneHoldTarget.y += 0.03;
+      }
 
       // Two-stage GTA V trajectory:
       // Stage 1 (0.00 -> 0.30): right hand dips briskly to right pocket
@@ -4274,17 +4356,28 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         rightHand.updateMatrixWorld(false);
         rightHand.parent.getWorldQuaternion(_hgParentQ);
 
-        // Hold phone UPRIGHT in the cupped fold of the right palm (NOT flat from underneath!):
+        // Hold phone NATURALLY in the cupped fold of the right palm (relaxed ~18-deg wrist continuation off forearm):
         // Pinky side (+wX) -> character's left (+ikRight) turned naturally inward toward chest center
-        _hgX.copy(ikRight).multiplyScalar(0.90).addScaledVector(ikFwd, 0.42).normalize();
-        // Back of hand (+wZ) -> mostly forward (+0.88) & slightly down (-0.46) so phone stands UPRIGHT (~63 deg)
-        // with glowing screen (-wZ) facing cleanly back & slightly up into the character's eyes!
-        _hgZ.copy(ikFwd).multiplyScalar(0.88);
-        _hgZ.y -= 0.46;
+        if (isAAAHero) {
+          _hgX.copy(ikRight).multiplyScalar(0.78).addScaledVector(ikFwd, 0.54).addScaledVector(ikUp, -0.30).normalize();
+          _hgZ.copy(ikFwd).multiplyScalar(0.62).addScaledVector(ikRight, -0.42).addScaledVector(ikUp, -0.66);
+        } else {
+          _hgX.copy(ikRight).multiplyScalar(0.90).addScaledVector(ikFwd, 0.42).normalize();
+          // Back of hand (+wZ) -> mostly forward (+0.88) & slightly down (-0.46) so phone stands UPRIGHT (~63 deg)
+          // with glowing screen (-wZ) facing cleanly back & slightly up into the character's eyes!
+          _hgZ.copy(ikFwd).multiplyScalar(0.88);
+          _hgZ.y -= 0.46;
+        }
         _hgZ.addScaledVector(_hgX, -_hgZ.dot(_hgX)).normalize();
-        // Wrist -> fingertips (+wY) = wZ × wX -> UPRIGHT (+0.88 Y, +0.46 Fwd)!
+        // Wrist -> fingertips (+wY) = wZ × wX -> diagonal-upward toward eyes!
         _hgY.crossVectors(_hgZ, _hgX).normalize();
         _hgZ.crossVectors(_hgX, _hgY).normalize();
+
+        if (isAAAHero && hasRightForeArmBack) {
+          alignForearmTwistToHand(rightForeArm, rightHand, _hgZ, rightForeArmBackLocal, 0.86 * smoothW, rightForeArmRoll);
+          rightHand.parent.updateWorldMatrix(true, false);
+          rightHand.parent.getWorldQuaternion(_hgParentQ);
+        }
 
         _hgMat.makeBasis(_hgX, _hgY, _hgZ);
         if (hasRightHandBasis) {
@@ -4297,8 +4390,12 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         // Gently cradle the rear & left edge of the Burgundy iPhone with right 4 fingers (zero screen clipping!)
         for (let i = 0; i < phoneGripFingersR.length; i++) {
           const f = phoneGripFingersR[i];
-          eulerTemp.set(f.angle * smoothW, 0, 0);
-          qTempB.setFromEuler(eulerTemp);
+          if (f.curlAxis) {
+            qTempB.setFromAxisAngle(f.curlAxis, f.angle * smoothW);
+          } else {
+            eulerTemp.set(f.angle * smoothW, 0, 0);
+            qTempB.setFromEuler(eulerTemp);
+          }
           qTempA.copy(f.restQ).multiply(qTempB);
           f.bone.quaternion.slerp(qTempA, smoothW);
         }
