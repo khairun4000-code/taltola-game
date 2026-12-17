@@ -189,7 +189,7 @@ export function textToVisemeTimeline(text = '', wordsPerSec = 2.6) {
 export function applyAAASkinShader(mat, { useDQS = false } = {}) {
   if (!mat || mat.userData?._aaaSkinApplied) return;
   mat.userData = { ...(mat.userData || {}), _aaaSkinApplied: true, _aaaUseDQS: Boolean(useDQS) };
-  mat.customProgramCacheKey = () => (useDQS ? 'aaa_skin_sss_dqs_v5' : 'aaa_skin_sss_v5');
+  mat.customProgramCacheKey = () => (useDQS ? 'aaa_skin_sss_dqs_v6' : 'aaa_skin_sss_v6');
   const prevCompile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     if (typeof prevCompile === 'function') prevCompile(shader, renderer);
@@ -241,6 +241,7 @@ export function applyAAASkinShader(mat, { useDQS = false } = {}) {
           bool aaaRigid = skinWeight.x > 0.985;
           vec4 aaaRb = vec4(0.0, 0.0, 0.0, 1.0);
           vec3 aaaTb = vec3(0.0);
+          float aaaJointBend = 0.0;
           vec3 aaaBindN = (bindMatrix * vec4(objectNormal, 0.0)).xyz;
           if (aaaRigid) {
             objectNormal = normalize((bindMatrixInverse * vec4(mat3(boneMatX) * aaaBindN, 0.0)).xyz);
@@ -254,7 +255,9 @@ export function applyAAASkinShader(mat, { useDQS = false } = {}) {
             vec4 aaaDb = aaaTransToDual(boneMatX[3].xyz, aaaR0) * skinWeight.x;
             if (skinWeight.y > 0.002) {
               vec4 aaaR1 = aaaMat4ToQuat(boneMatY);
-              if (dot(aaaR0, aaaR1) < 0.0) aaaR1 = -aaaR1;
+              float aaaD01 = dot(aaaR0, aaaR1);
+              if (aaaD01 < 0.0) { aaaR1 = -aaaR1; aaaD01 = -aaaD01; }
+              aaaJointBend = max(0.0, 1.0 - aaaD01) * min(1.0, 4.0 * skinWeight.x * skinWeight.y);
               aaaRb += aaaR1 * skinWeight.y;
               aaaDb += aaaTransToDual(boneMatY[3].xyz, aaaR1) * skinWeight.y;
             }
@@ -289,15 +292,25 @@ export function applyAAASkinShader(mat, { useDQS = false } = {}) {
           if (aaaRigid) {
             transformed = (bindMatrixInverse * (boneMatX * skinVertex)).xyz;
           } else {
-            vec3 aaaDqsPos = aaaQuatRot(aaaRb, skinVertex.xyz) + aaaTb;
+            // Pose-Space Deformation (PSD) on bare bicep/elbow skin (bind-space): when elbow flexes during Run/Fight/Flex,
+            // use full 95% DQS (zero LBS paper-straw collapse!) + subtle outward fleshy muscle-volume swell along bind normal
+            // so the inner bicep/elbow crease stays thick, round, and muscular instead of pinching flat!
+            float aaaArmMask = smoothstep(0.168, 0.195, abs(skinVertex.x))
+              * smoothstep(1.060, 1.115, skinVertex.y)
+              * smoothstep(1.245, 1.190, skinVertex.y);
+            float aaaElbowFlex = smoothstep(0.015, 0.19, aaaJointBend) * aaaArmMask;
+            float aaaFrontFace = smoothstep(-0.35, 0.55, normalize(aaaBindN).z);
+            float aaaSwell = aaaElbowFlex * (0.0035 + aaaFrontFace * 0.0085);
+            vec3 aaaPosedSrc = skinVertex.xyz + normalize(aaaBindN) * aaaSwell;
+            vec3 aaaDqsPos = aaaQuatRot(aaaRb, aaaPosedSrc) + aaaTb;
             vec3 aaaLbsPos = (
               boneMatX * skinVertex * skinWeight.x +
               boneMatY * skinVertex * skinWeight.y +
               boneMatZ * skinVertex * skinWeight.z +
               boneMatW * skinVertex * skinWeight.w
             ).xyz;
-            // 75/25 DQS/LBS sweet spot: preserves round muscular elbow volume without acute front-crease LBS pinch!
-            vec3 aaaBlendedPos = mix(aaaLbsPos, aaaDqsPos, 0.75);
+            float aaaDqsW = mix(0.75, 0.96, aaaArmMask);
+            vec3 aaaBlendedPos = mix(aaaLbsPos, aaaDqsPos, aaaDqsW);
             transformed = (bindMatrixInverse * vec4(aaaBlendedPos, 1.0)).xyz;
           }
         #endif`,

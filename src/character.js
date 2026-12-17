@@ -51,7 +51,7 @@ export const CHARACTER_ROSTER = [
     name: 'Shourjo · AAA Digital Human',
     shortName: 'Shourjo',
     subtitle: 'Black Polo · 52 ARKit · EN/BN Lip-Sync',
-    modelUrl: './assets/player-aaa-hero.glb?v=v10arm4k',
+    modelUrl: './assets/player-aaa-hero.glb?v=v11arm4k',
     studioX: 0.0,
     studioYaw: 0.0,
   },
