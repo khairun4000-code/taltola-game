@@ -1,176 +1,176 @@
 {
   "totalAnimations": 36,
-  "skeletonJoints": 68,
+  "skeletonJoints": 72,
   "animations": [
     {
       "name": "StandingRelax",
       "durationSec": 17.63,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Dribble",
       "durationSec": 9.33,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Defeat",
       "durationSec": 5.58,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Greet",
       "durationSec": 3.54,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Angry2",
       "durationSec": 2.21,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Angry1",
       "durationSec": 3.54,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Hug",
       "durationSec": 5.63,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "WarmUp",
       "durationSec": 18.33,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Laugh",
       "durationSec": 5.63,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "MobileGame",
       "durationSec": 17.83,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "PhoneCall",
       "durationSec": 17.63,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Sit",
       "durationSec": 7.21,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Pocket",
       "durationSec": 17.13,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Flex",
       "durationSec": 3.71,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Clap",
       "durationSec": 13.71,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Cheer",
       "durationSec": 12.13,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Dance2",
       "durationSec": 12.83,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Dance1",
       "durationSec": 23.21,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Wave",
       "durationSec": 6.63,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "HitBody",
       "durationSec": 1.33,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Kick2",
       "durationSec": 1.42,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Kick",
       "durationSec": 2.54,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Combo",
       "durationSec": 2.58,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "PunchR",
       "durationSec": 2.83,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "PunchL",
       "durationSec": 2.25,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Swim",
       "durationSec": 5.75,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Dive",
       "durationSec": 2.75,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Climb",
       "durationSec": 3.5,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "JumpDown",
       "durationSec": 3.75,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Fall",
       "durationSec": 3.04,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Flip",
       "durationSec": 4.5,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Jump",
       "durationSec": 2.25,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Run",
       "durationSec": 1.29,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "Walk",
       "durationSec": 2.38,
-      "channels": 66
+      "channels": 70
     },
     {
       "name": "IdleLook",

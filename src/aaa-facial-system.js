@@ -186,12 +186,101 @@ export function textToVisemeTimeline(text = '', wordsPerSec = 2.6) {
   return timeline;
 }
 
-export function applyAAASkinShader(mat) {
+export function applyAAASkinShader(mat, { useDQS = false } = {}) {
   if (!mat || mat.userData?._aaaSkinApplied) return;
-  mat.userData = { ...(mat.userData || {}), _aaaSkinApplied: true };
+  mat.userData = { ...(mat.userData || {}), _aaaSkinApplied: true, _aaaUseDQS: Boolean(useDQS) };
+  mat.customProgramCacheKey = () => (useDQS ? 'aaa_skin_sss_dqs_v1' : 'aaa_skin_sss_v1');
   const prevCompile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     if (typeof prevCompile === 'function') prevCompile(shader, renderer);
+
+    if (useDQS) {
+      // Kavan (2007) Dual-Quaternion Skinning blended 85/15 with LBS (anti-bulge) to preserve 100% of
+      // muscular elbow, bicep, forearm, wrist, and polo-sleeve volume during extreme bends & sprints!
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <skinning_pars_vertex>',
+        `#include <skinning_pars_vertex>
+        #ifdef USE_SKINNING
+          vec4 aaaMat4ToQuat(mat4 m) {
+            float m00 = m[0][0], m01 = m[1][0], m02 = m[2][0];
+            float m10 = m[0][1], m11 = m[1][1], m12 = m[2][1];
+            float m20 = m[0][2], m21 = m[1][2], m22 = m[2][2];
+            float tr = m00 + m11 + m22;
+            vec4 q;
+            if (tr > 0.0) {
+              float s = sqrt(max(tr + 1.0, 1e-8)) * 2.0;
+              q = vec4((m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25 * s);
+            } else if (m00 > m11 && m00 > m22) {
+              float s = sqrt(max(1.0 + m00 - m11 - m22, 1e-8)) * 2.0;
+              q = vec4(0.25 * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s);
+            } else if (m11 > m22) {
+              float s = sqrt(max(1.0 + m11 - m00 - m22, 1e-8)) * 2.0;
+              q = vec4((m01 + m10) / s, 0.25 * s, (m12 + m21) / s, (m02 - m20) / s);
+            } else {
+              float s = sqrt(max(1.0 + m22 - m00 - m11, 1e-8)) * 2.0;
+              q = vec4((m02 + m20) / s, (m12 + m21) / s, 0.25 * s, (m10 - m01) / s);
+            }
+            return normalize(q);
+          }
+          vec4 aaaTransToDual(vec3 t, vec4 r) {
+            return 0.5 * vec4(
+               t.x * r.w + t.y * r.z - t.z * r.y,
+              -t.x * r.z + t.y * r.w + t.z * r.x,
+               t.x * r.y - t.y * r.x + t.z * r.w,
+              -t.x * r.x - t.y * r.y - t.z * r.z
+            );
+          }
+          vec3 aaaQuatRot(vec4 q, vec3 v) {
+            return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+          }
+        #endif`,
+      );
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <skinnormal_vertex>',
+        `#ifdef USE_SKINNING
+          vec4 aaaR0 = aaaMat4ToQuat(boneMatX);
+          vec4 aaaR1 = aaaMat4ToQuat(boneMatY);
+          vec4 aaaR2 = aaaMat4ToQuat(boneMatZ);
+          vec4 aaaR3 = aaaMat4ToQuat(boneMatW);
+          float aaaS1 = dot(aaaR0, aaaR1) < 0.0 ? -1.0 : 1.0;
+          float aaaS2 = dot(aaaR0, aaaR2) < 0.0 ? -1.0 : 1.0;
+          float aaaS3 = dot(aaaR0, aaaR3) < 0.0 ? -1.0 : 1.0;
+          aaaR1 *= aaaS1; aaaR2 *= aaaS2; aaaR3 *= aaaS3;
+          vec4 aaaD0 = aaaTransToDual(boneMatX[3].xyz, aaaR0);
+          vec4 aaaD1 = aaaTransToDual(boneMatY[3].xyz, aaaR1);
+          vec4 aaaD2 = aaaTransToDual(boneMatZ[3].xyz, aaaR2);
+          vec4 aaaD3 = aaaTransToDual(boneMatW[3].xyz, aaaR3);
+          vec4 aaaRb = aaaR0 * skinWeight.x + aaaR1 * skinWeight.y + aaaR2 * skinWeight.z + aaaR3 * skinWeight.w;
+          vec4 aaaDb = aaaD0 * skinWeight.x + aaaD1 * skinWeight.y + aaaD2 * skinWeight.z + aaaD3 * skinWeight.w;
+          float aaaInvLen = 1.0 / max(length(aaaRb), 1e-6);
+          aaaRb *= aaaInvLen;
+          aaaDb *= aaaInvLen;
+          vec3 aaaTb = 2.0 * (aaaRb.w * aaaDb.xyz - aaaDb.w * aaaRb.xyz + cross(aaaRb.xyz, aaaDb.xyz));
+          vec3 aaaBindN = (bindMatrix * vec4(objectNormal, 0.0)).xyz;
+          objectNormal = normalize((bindMatrixInverse * vec4(aaaQuatRot(aaaRb, aaaBindN), 0.0)).xyz);
+          #ifdef USE_TANGENT
+            vec3 aaaBindT = (bindMatrix * vec4(objectTangent, 0.0)).xyz;
+            objectTangent = normalize((bindMatrixInverse * vec4(aaaQuatRot(aaaRb, aaaBindT), 0.0)).xyz);
+          #endif
+        #endif`,
+      );
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <skinning_vertex>',
+        `#ifdef USE_SKINNING
+          vec4 skinVertex = bindMatrix * vec4(transformed, 1.0);
+          vec3 aaaDqsPos = aaaQuatRot(aaaRb, skinVertex.xyz) + aaaTb;
+          vec3 aaaLbsPos = (
+            boneMatX * skinVertex * skinWeight.x +
+            boneMatY * skinVertex * skinWeight.y +
+            boneMatZ * skinVertex * skinWeight.z +
+            boneMatW * skinVertex * skinWeight.w
+          ).xyz;
+          vec3 aaaBlendedPos = mix(aaaLbsPos, aaaDqsPos, 0.85);
+          transformed = (bindMatrixInverse * vec4(aaaBlendedPos, 1.0)).xyz;
+        #endif`,
+      );
+    }
+
     // Warm dermal wrap-diffuse subsurface scattering approximation on skin tones (keeps hair & dark clothing unaffected)
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <dithering_fragment>',

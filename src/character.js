@@ -51,7 +51,7 @@ export const CHARACTER_ROSTER = [
     name: 'Arafat · AAA Digital Human',
     shortName: 'Arafat (AAA)',
     subtitle: 'Black Polo · 52 ARKit · EN/BN Lip-Sync',
-    modelUrl: './assets/player-aaa-hero.glb?v=v5final4k',
+    modelUrl: './assets/player-aaa-hero.glb?v=v6aaa4k',
     studioX: 0.0,
     studioYaw: 0.0,
   },
@@ -873,7 +873,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         if ('roughness' in srcMat) srcMat.roughness = 1.0;
         if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.28;
         if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.32;
-        applyAAASkinShader(srcMat);
+        applyAAASkinShader(srcMat, { useDQS: false });
       } else if (isAAABodyMat) {
         // Use calibrated 4K ORM map 1:1: matte skin arms (~0.83 matching face!), matte cotton polo (~0.93),
         // matte chinos (~0.88), and brushed stainless steel wristwatch & single bracelet ONLY (metalness ~0.88)!
@@ -881,7 +881,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         if ('roughness' in srcMat) srcMat.roughness = 1.0;
         if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.42;
         if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.38;
-        applyAAASkinShader(srcMat);
+        applyAAASkinShader(srcMat, { useDQS: true });
       } else if (isKurtaBodyMat) {
         // Keep clean textile fabric detail on Panjabi/Kurta models while eliminating metallic sheen artifacts
         if ('metalnessMap' in srcMat) srcMat.metalnessMap = null;

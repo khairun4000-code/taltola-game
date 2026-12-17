@@ -39,8 +39,15 @@
       '10_expression_sad':       { label: '10 · Facial Expression: Sadness',                 pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'sadness' },
       '11_expression_talking':   { label: '11 · Real-Time Bengali Lip-Sync (Mid-Viseme)',    pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'relaxed_conversation', talk: true },
       '12_anim_walking':         { label: '12 · Locomotion Animation: Walking',              pos: [1.35, 0.96, 2.55], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.35,emotion: 'neutral' },
+      '12b_walk_side':           { label: '12b · Walk Side (Neck, Sleeve & Hand Pos)',       pos: [2.35, 1.12, 0.25], look: [0.0, 1.05, 0.0], anim: 'Walk',  t: 0.25,emotion: 'neutral' },
+      '12c_walk_front':          { label: '12c · Walk Front (Aura Stance & Hands)',          pos: [0.0, 1.05, 2.75],  look: [0.0, 0.95, 0.0], anim: 'Walk',  t: 0.25,emotion: 'neutral' },
       '13_anim_running':         { label: '13 · Locomotion Animation: Running',              pos: [1.45, 0.96, 2.65], look: [0.0, 0.90, 0.0], anim: 'Run',   t: 0.25,emotion: 'confidence' },
+      '13b_run_armpit':          { label: '13b · Run Armpit & Sleeve Close-Up',              pos: [0.95, 1.22, 0.95], look: [0.18, 1.28, 0.0],anim: 'Run',   t: 0.25,emotion: 'neutral' },
+      '13c_run_back':            { label: '13c · Run Back-3/4 Sleeve & Armpit',              pos: [1.15, 1.24, -1.15],look: [0.12, 1.26, 0.0],anim: 'Run',   t: 0.25,emotion: 'neutral' },
       '14_anim_jumping':         { label: '14 · Locomotion Animation: Jumping',              pos: [1.45, 1.06, 2.75], look: [0.0, 0.96, 0.0], anim: 'Jump',  t: 0.32,emotion: 'excitement' },
+      '15_fight_combo':          { label: '15 · Fight Combo (Elbow Bend Close-Up)',          pos: [0.85, 1.26, 1.45], look: [0.0, 1.20, 0.05],anim: 'Combo', t: 0.45,emotion: 'anger' },
+      '16_fight_punch':          { label: '16 · Fight PunchL (Elbow & Shoulder)',            pos: [-0.95, 1.26, 1.45],look: [0.0, 1.20, 0.05],anim: 'PunchL',t: 0.30,emotion: 'anger' },
+      '17_emote_flex':           { label: '17 · Emote Flex (Extreme Elbow Fold)',            pos: [0.0, 1.26, 1.45],  look: [0.0, 1.20, 0.0], anim: 'Flex',  t: 1.00,emotion: 'confidence' },
     };
 
     const cfg = SHOTS[shot] || SHOTS['01_front_fullbody'];
@@ -115,7 +122,7 @@
           m.envMapIntensity = 0.42;
           if (m.normalScale) m.normalScale.set(0.85, 0.85);
           m.side = THREE.DoubleSide;
-          applyAAASkinShader(m);
+          applyAAASkinShader(m, { useDQS: true });
         } else if (n.includes('eyeball')) {
           m.transparent = true;
           m.depthWrite = false;

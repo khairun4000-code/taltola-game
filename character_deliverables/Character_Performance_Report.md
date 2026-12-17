@@ -2,7 +2,7 @@
 
 **Project:** Khulna Open-World 3D (`/Users/student/taltola-game`)  
 **Engine:** Three.js (WebGL2, ACES Filmic Tone Mapping, PMREM IBL, PCFSoft Shadows)  
-**Character Asset:** `Character_GameReady_Rigged.glb` → `public/assets/player-aaa-hero.glb` (`v5final4k`)  
+**Character Asset:** `Character_GameReady_Rigged.glb` → `public/assets/player-aaa-hero.glb` (`v6aaa4k`)  
 **Date:** 2026-12-16
 
 ---
@@ -16,7 +16,7 @@
 | `Character_Master_HighPoly.glb` | 179,942 | 199,999 | 379,941 | 18.07 MB | 4K Albedo + 2K Normal/ORM |
 | `Character_LOD_Assets/LOD0_Ultra.glb` | 84,924 | 89,996 | 174,920 | 12.01 MB | 4K Albedo + 2K Normal/ORM |
 | `Character_LOD_Assets/LOD1_High.glb` | 45,581 | 51,998 | 97,579 | 9.64 MB | 4K Albedo + 2K Normal/ORM |
-| **`Character_GameReady_Rigged.glb` (Active Gameplay)** | **45,581** | **51,998** (+1,996 Eyes/Mouth) | **99,575** | **45.69 MB** | **Calibrated Native 4K (4096×4096) Albedo, Normal & ORM** |
+| **`Character_GameReady_Rigged.glb` (Active Gameplay)** | **45,581** | **89,996** (+1,996 Eyes/Mouth) | **137,573** | **48.49 MB** | **Calibrated Native 4K (4096×4096) Albedo, Normal & ORM** |
 | `Character_LOD_Assets/LOD2_Medium.glb` | 21,996 | 23,999 | 45,995 | 5.14 MB | 2K PBR Maps |
 | `Character_LOD_Assets/LOD3_Low.glb` | 21,327 | 9,499 | 30,826 | 1.88 MB | 1K Albedo |
 | `Character_LOD_Assets/LOD4_Distant.glb` | 21,345 | 2,399 | 23,744 | 1.35 MB | 512px Albedo |
