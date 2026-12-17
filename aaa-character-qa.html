@@ -46,13 +46,15 @@
       '12f_walk_p25':            { label: '12f · Walk Right-Side p=0.25 (Mid-Stance)',       pos: [-3.45, 0.96, 0.0], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.27,emotion: 'neutral' },
       '12g_walk_p50':            { label: '12g · Walk Right-Side p=0.50 (Right Heel Strike)',pos: [-3.45, 0.96, 0.0], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.54,emotion: 'neutral' },
       '12h_walk_p75':            { label: '12h · Walk Right-Side p=0.75 (Passing)',          pos: [-3.45, 0.96, 0.0], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.81,emotion: 'neutral' },
-      '13_anim_running':         { label: '13 · Locomotion Animation: Running',              pos: [1.45, 0.96, 2.65], look: [0.0, 0.90, 0.0], anim: 'Run',   t: 0.25,emotion: 'confidence' },
-      '13b_run_armpit':          { label: '13b · Run Left Armpit & Elbow Close-Up',          pos: [0.95, 1.22, 1.05], look: [0.14, 1.24, 0.0],anim: 'Run',   t: 0.25,emotion: 'neutral' },
-      '13c_run_back':            { label: '13c · Run Back-3/4 Sleeve & Armpit',              pos: [1.15, 1.24, -1.15],look: [0.12, 1.26, 0.0],anim: 'Run',   t: 0.25,emotion: 'neutral' },
-      '13d_run_back_glutes':     { label: '13d · Run Back-3/4 Glutes & Arms',                pos: [0.85, 0.96, -1.85],look: [0.0, 0.88, 0.0], anim: 'Run',   t: 0.25,emotion: 'neutral' },
-      '13e_run_front':           { label: '13e · Run Front (Both Arms & Elbows)',            pos: [0.0, 1.08, 2.55],  look: [0.0, 0.96, 0.0], anim: 'Run',   t: 0.25,emotion: 'confidence' },
-      '13f_run_front_opp':       { label: '13f · Run Front Opposite Phase',                  pos: [0.0, 1.08, 2.55],  look: [0.0, 0.96, 0.0], anim: 'Run',   t: 0.50,emotion: 'confidence' },
-      '13g_run_elbow_r':         { label: '13g · Run Right Armpit & Elbow Close-Up',         pos: [-0.95, 1.22, 1.05],look: [-0.14, 1.24, 0.0],anim: 'Run',  t: 0.25,emotion: 'neutral' },
+      '13_anim_running':         { label: '13 · Alpha Run 3/4 (p=0.00)',                     pos: [1.55, 0.96, 2.85], look: [0.0, 0.90, 0.0], anim: 'Run',   t: 0.00,emotion: 'confidence' },
+      '13b_run_armpit':          { label: '13b · Run Left Armpit & Forearm Close-Up',        pos: [1.05, 1.18, 1.15], look: [0.14, 1.18, 0.0],anim: 'Run',   t: 0.00,emotion: 'neutral' },
+      '13c_run_back':            { label: '13c · Run Back-3/4 Sleeve & Armpit',              pos: [1.25, 1.20, -1.25],look: [0.12, 1.20, 0.0],anim: 'Run',   t: 0.00,emotion: 'neutral' },
+      '13d_run_back_glutes':     { label: '13d · Run Back-3/4 Glutes & Arms',                pos: [0.95, 0.96, -2.05],look: [0.0, 0.88, 0.0], anim: 'Run',   t: 0.16,emotion: 'neutral' },
+      '13e_run_front':           { label: '13e · Alpha Run Front p=0.00',                    pos: [0.0, 1.02, 3.10],  look: [0.0, 0.92, 0.0], anim: 'Run',   t: 0.00,emotion: 'confidence' },
+      '13f_run_front_opp':       { label: '13f · Alpha Run Front p=0.50',                    pos: [0.0, 1.02, 3.10],  look: [0.0, 0.92, 0.0], anim: 'Run',   t: 0.33,emotion: 'confidence' },
+      '13g_run_elbow_r':         { label: '13g · Run Right Elbow & Forearm Close-Up',        pos: [-1.05, 1.18, 1.15],look: [-0.14, 1.18, 0.0],anim: 'Run',  t: 0.00,emotion: 'neutral' },
+      '13h_run_side_p00':        { label: '13h · Alpha Run Side p=0.00 (Strike)',            pos: [-3.45, 0.96, 0.0], look: [0.0, 0.88, 0.0], anim: 'Run',   t: 0.00,emotion: 'confidence' },
+      '13i_run_side_p25':        { label: '13i · Alpha Run Side p=0.25 (Drive)',             pos: [-3.45, 0.96, 0.0], look: [0.0, 0.88, 0.0], anim: 'Run',   t: 0.16,emotion: 'confidence' },
       '14_anim_jumping':         { label: '14 · Locomotion Animation: Jumping',              pos: [1.45, 1.06, 2.75], look: [0.0, 0.96, 0.0], anim: 'Jump',  t: 0.32,emotion: 'excitement' },
       '15_fight_combo':          { label: '15 · Fight Combo (Elbow Bend Close-Up)',          pos: [0.85, 1.26, 1.45], look: [0.0, 1.20, 0.05],anim: 'Combo', t: 0.45,emotion: 'anger' },
       '16_fight_punch':          { label: '16 · Fight PunchL (Elbow & Shoulder)',            pos: [-0.95, 1.26, 1.45],look: [0.0, 1.20, 0.05],anim: 'PunchL',t: 0.30,emotion: 'anger' },
@@ -106,7 +108,7 @@
     scene.add(floor);
 
     const loader = new GLTFLoader();
-    loader.load('./assets/player-aaa-hero.glb?v=v8walk4k', (gltf) => {
+    loader.load('./assets/player-aaa-hero.glb?v=v9run4k', (gltf) => {
       const model = gltf.scene;
       scene.add(model);
 

@@ -2,7 +2,7 @@
 
 **Project:** Khulna Open-World 3D (`/Users/student/taltola-game`)  
 **Engine:** Three.js (WebGL2, ACES Filmic Tone Mapping, PMREM IBL, PCFSoft Shadows)  
-**Character Asset:** `Character_GameReady_Rigged.glb` → `public/assets/player-aaa-hero.glb` (`v8walk4k` · `Shourjo`)  
+**Character Asset:** `Character_GameReady_Rigged.glb` → `public/assets/player-aaa-hero.glb` (`v9run4k` · `Shourjo`)  
 **Date:** 2026-12-17
 
 ---

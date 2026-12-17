@@ -6555,15 +6555,29 @@ export function createDrivableCar(scene, manager, config) {
       });
   }
 
-  // Load GLB asynchronously on demand using shared Draco + Meshopt worker pool
+  // Load GLB asynchronously on demand using shared Draco + Meshopt worker pool (with automatic retry on transient server hiccup)
   let loadStarted = false;
+  let loadRetryCount = 0;
+  let loadRetryTimer = null;
+  let loadRetryAfter = 0;
+  let fallbackBoxGroup = null;
   function ensureLoaded() {
-    if (loadStarted || config.isTata2515) return;
+    if (loadStarted || loadRetryTimer || config.isTata2515) return;
+    if (loadRetryAfter && performance.now() < loadRetryAfter) return;
+    loadRetryAfter = 0;
     loadStarted = true;
     const loader = createConfiguredGLTFLoader(config.isLegacyBMW ? manager : undefined);
     loader.load(
     config.assetUrl,
     (gltf) => {
+      if (loadRetryTimer) { clearTimeout(loadRetryTimer); loadRetryTimer = null; }
+      loadRetryCount = 0;
+      if (fallbackBoxGroup) {
+        bodyTiltGroup.remove(fallbackBoxGroup);
+        fallbackBoxGroup.traverse((o) => { if (o.isMesh) { o.geometry?.dispose?.(); o.material?.dispose?.(); } });
+        if (exteriorWrapper === fallbackBoxGroup) exteriorWrapper = null;
+        fallbackBoxGroup = null;
+      }
       const model = gltf.scene;
       model.updateMatrixWorld(true);
 
@@ -10861,25 +10875,38 @@ export function createDrivableCar(scene, manager, config) {
     },
     undefined,
     (err) => {
+      console.warn(`Could not load car model (${config.name}), attempt ${loadRetryCount + 1}:`, err);
+      loadStarted = false;
+      if (loadRetryCount < 6) {
+        loadRetryCount++;
+        const delayMs = Math.min(5000, 1200 * loadRetryCount);
+        if (!loadRetryTimer) {
+          loadRetryTimer = setTimeout(() => {
+            loadRetryTimer = null;
+            if (!state.loaded || fallbackBoxGroup) ensureLoaded();
+          }, delayMs);
+        }
+        return;
+      }
+      loadRetryAfter = performance.now() + 10000; // allow gentle retry if server recovers later
       clearSpawnPad();
-      // Never leave a spawned vehicle invisible if an asset fails to decode/fetch: mount a solid visible fallback body!
+      // Only after 6 retries fail, mount a temporary compact fallback (still replaced automatically if ensureLoaded succeeds later!)
       if (!exteriorWrapper) {
         const fbGroup = new THREE.Group();
-        const fbW = config.width || 1.85;
-        const fbL = config.targetLength || 4.35;
+        const fbW = config.isBike ? 0.42 : (config.width || 1.85);
+        const fbL = config.isBike ? 1.85 : (config.targetLength || 4.35);
         const bodyMat = new THREE.MeshStandardMaterial({ color: paintPresets[0]?.hex || '#cbd5e1', roughness: 0.28, metalness: 0.45 });
         const glassMat = new THREE.MeshStandardMaterial({ color: 0x162432, roughness: 0.12, metalness: 0.35 });
-        const lowerMesh = new THREE.Mesh(new THREE.BoxGeometry(fbW, 0.62, fbL), bodyMat);
-        lowerMesh.position.y = 0.56;
-        const cabinMesh = new THREE.Mesh(new THREE.BoxGeometry(fbW * 0.86, 0.52, fbL * 0.54), glassMat);
-        cabinMesh.position.set(0, 1.08, -fbL * 0.05);
+        const lowerMesh = new THREE.Mesh(new THREE.BoxGeometry(fbW, config.isBike ? 0.48 : 0.62, fbL), bodyMat);
+        lowerMesh.position.y = config.isBike ? 0.42 : 0.56;
+        const cabinMesh = new THREE.Mesh(new THREE.BoxGeometry(fbW * 0.86, config.isBike ? 0.32 : 0.52, fbL * 0.46), glassMat);
+        cabinMesh.position.set(0, config.isBike ? 0.80 : 1.08, -fbL * 0.05);
         fbGroup.add(lowerMesh, cabinMesh);
+        fallbackBoxGroup = fbGroup;
         exteriorWrapper = fbGroup;
         bodyTiltGroup.add(fbGroup);
-        state.loaded = true;
         syncTransform();
       }
-      console.warn(`Could not load car model (${config.name}):`, err);
     },
   );
   }
@@ -14750,6 +14777,7 @@ export function createDrivableCar(scene, manager, config) {
       syncTransform();
     },
     destroy() {
+      if (loadRetryTimer) { clearTimeout(loadRetryTimer); loadRetryTimer = null; }
       state.driving = false;
       clearSpawnPad();
       policeKitApi?.stopSiren?.();
