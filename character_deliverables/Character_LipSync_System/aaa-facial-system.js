@@ -189,7 +189,7 @@ export function textToVisemeTimeline(text = '', wordsPerSec = 2.6) {
 export function applyAAASkinShader(mat, { useDQS = false } = {}) {
   if (!mat || mat.userData?._aaaSkinApplied) return;
   mat.userData = { ...(mat.userData || {}), _aaaSkinApplied: true, _aaaUseDQS: Boolean(useDQS) };
-  mat.customProgramCacheKey = () => (useDQS ? 'aaa_skin_sss_dqs_v3' : 'aaa_skin_sss_v3');
+  mat.customProgramCacheKey = () => (useDQS ? 'aaa_skin_sss_dqs_v5' : 'aaa_skin_sss_v5');
   const prevCompile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     if (typeof prevCompile === 'function') prevCompile(shader, renderer);
@@ -296,7 +296,8 @@ export function applyAAASkinShader(mat, { useDQS = false } = {}) {
               boneMatZ * skinVertex * skinWeight.z +
               boneMatW * skinVertex * skinWeight.w
             ).xyz;
-            vec3 aaaBlendedPos = mix(aaaLbsPos, aaaDqsPos, 0.85);
+            // 75/25 DQS/LBS sweet spot: preserves round muscular elbow volume without acute front-crease LBS pinch!
+            vec3 aaaBlendedPos = mix(aaaLbsPos, aaaDqsPos, 0.75);
             transformed = (bindMatrixInverse * vec4(aaaBlendedPos, 1.0)).xyz;
           }
         #endif`,
