@@ -169,8 +169,8 @@
     },
     {
       "name": "Walk",
-      "durationSec": 2.38,
-      "channels": 70
+      "durationSec": 2.16,
+      "channels": 27
     },
     {
       "name": "IdleLook",

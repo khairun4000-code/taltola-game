@@ -1,7 +1,7 @@
 # AAA Photorealistic Digital Human — Implementation Report
 
 **Project:** Khulna Open-World 3D (`/Users/student/taltola-game`)  
-**Playable Hero ID:** `aaa_hero` (`Shourjo · AAA Digital Human`, asset `?v=v7opt4k`)  
+**Playable Hero ID:** `aaa_hero` (`Shourjo · AAA Digital Human`, asset `?v=v8walk4k`)  
 **Deliverables Directory:** `/Users/student/taltola-game/character_deliverables/`
 
 ---
@@ -30,7 +30,7 @@
 - **Front/Back-Separated Glute Weighting, 16 cm Elbow Blend & 30-Pass Laplacian Smoothing:** Separated anterior fly (`z > 0`) from posterior glutes (`z < 0`, wider 30 cm vertical blend + softer midline carry) over `y ∈ [0.64, 0.98]`, widened elbow hinge blend to `16.0 cm` (`1.230..1.070 m`), and ran 30 passes of Graph-Laplacian weight smoothing across all `21,842` welded body cells. Also guarded `src/character.js`'s legacy runtime Panjabi side-slit hem skin-weight reassignment (`if (!isAAAHero)`) so Shourjo's tailored trouser/glute weights and sorted descending DQS dominant-bone order are never overwritten at runtime.
 - **Phase-Locked `Walk` ("Aura Style") & Athletic `Run` Arms:** Using `'ZXY'` Euler decomposition (pure sagittal swing relative to the ~12° rest A-pose, zero sideways chicken-wing flare):
   - `Run`: replaced skewed asymmetric mocap arm tracks with symmetric sprint arms phase-locked to `LeftUpLeg.x - RightUpLeg.x` (`armX: -40°..+35.5°`, elbows tucked cleanly beside ribs, `foreX: -71°..-90.5°`), softened `Hips.x` (`× 0.82`), and capped extreme `-83°` hip flexion to `-62°`.
-  - `Walk`: lifted tucked-under Mixamo pelvis (`Hips.x: -9° → -2°`) with compensating `Spine.x` (`-0.075 rad`) for a crisp natural rear silhouette while keeping the tall proud Aura neck and natural arm clearance (`armZ: 2.4°..3.2°` above rest A-pose).
+  - `Walk` (`v8walk4k`): replaced the asymmetric, backward-leaning retargeted walk clip with a biomechanically exact 2-stride (`2.16 s`, `129` frames @ 60 fps) `buildNaturalAuraWalkClip()` synthesized directly on Shourjo's `1.80 m` skeleton using periodic Catmull-Rom splines across the 8 Rancho Los Amigos / Winter (2009) gait phases (crisp heel-strike, soft loading knee, dead-flat mid-stance foot roll, smooth toe-off, 50° swing clearance, exact FK `Hips.y` stance-foot grounding, relaxed forward-flowing torso `Spine2 +4.1°` / `Neck +5.1°` / dead-level `Head +3.6°` with zero backward neck lean, pelvis yaw/Trendelenburg roll counter-twisted against the spine, loose shoulders, and 0.14-cycle lagged relaxed elbow/wrist pendulum accounting for the ~12.6° rest forearm bend).
   - All other clips retain 1-DOF elbow hinge (`-116°..-2°`), 45%/65% twist-bone splitting, and 28% clavicle auto-shrug.
 
 ### 1.4 Facial Rig (52 ARKit), 20 Emotions, EN/BN Lip-Sync & Game Integration

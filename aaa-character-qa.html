@@ -39,9 +39,13 @@
       '10_expression_sad':       { label: '10 · Facial Expression: Sadness',                 pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'sadness' },
       '11_expression_talking':   { label: '11 · Real-Time Bengali Lip-Sync (Mid-Viseme)',    pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'relaxed_conversation', talk: true },
       '12_anim_walking':         { label: '12 · Locomotion Animation: Walking',              pos: [1.35, 0.96, 2.55], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.35,emotion: 'neutral' },
-      '12b_walk_side':           { label: '12b · Walk Side (Neck, Sleeve & Hand Pos)',       pos: [2.35, 1.12, 0.25], look: [0.0, 1.05, 0.0], anim: 'Walk',  t: 0.25,emotion: 'neutral' },
-      '12c_walk_front':          { label: '12c · Walk Front (Aura Stance & Hands)',          pos: [0.0, 1.05, 2.75],  look: [0.0, 0.95, 0.0], anim: 'Walk',  t: 0.25,emotion: 'neutral' },
-      '12d_walk_back_glutes':    { label: '12d · Walk Back-3/4 Glutes & Polo',               pos: [0.85, 0.96, -1.85],look: [0.0, 0.88, 0.0], anim: 'Walk',  t: 0.35,emotion: 'neutral' },
+      '12b_walk_side':           { label: '12b · Walk Side (p=0.12 Left Load)',            pos: [-3.45, 0.96, 0.0], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.13,emotion: 'neutral' },
+      '12c_walk_front':          { label: '12c · Walk Front (Aura Stance & Hands)',          pos: [0.0, 1.02, 3.25],  look: [0.0, 0.92, 0.0], anim: 'Walk',  t: 0.00,emotion: 'neutral' },
+      '12d_walk_back_glutes':    { label: '12d · Walk Back-3/4 Glutes & Polo',               pos: [0.85, 0.96, -1.85],look: [0.0, 0.88, 0.0], anim: 'Walk',  t: 0.27,emotion: 'neutral' },
+      '12e_walk_p00':            { label: '12e · Walk Right-Side p=0.00 (Heel Strike)',      pos: [-3.45, 0.96, 0.0], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.00,emotion: 'neutral' },
+      '12f_walk_p25':            { label: '12f · Walk Right-Side p=0.25 (Mid-Stance)',       pos: [-3.45, 0.96, 0.0], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.27,emotion: 'neutral' },
+      '12g_walk_p50':            { label: '12g · Walk Right-Side p=0.50 (Right Heel Strike)',pos: [-3.45, 0.96, 0.0], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.54,emotion: 'neutral' },
+      '12h_walk_p75':            { label: '12h · Walk Right-Side p=0.75 (Passing)',          pos: [-3.45, 0.96, 0.0], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.81,emotion: 'neutral' },
       '13_anim_running':         { label: '13 · Locomotion Animation: Running',              pos: [1.45, 0.96, 2.65], look: [0.0, 0.90, 0.0], anim: 'Run',   t: 0.25,emotion: 'confidence' },
       '13b_run_armpit':          { label: '13b · Run Left Armpit & Elbow Close-Up',          pos: [0.95, 1.22, 1.05], look: [0.14, 1.24, 0.0],anim: 'Run',   t: 0.25,emotion: 'neutral' },
       '13c_run_back':            { label: '13c · Run Back-3/4 Sleeve & Armpit',              pos: [1.15, 1.24, -1.15],look: [0.12, 1.26, 0.0],anim: 'Run',   t: 0.25,emotion: 'neutral' },
@@ -102,7 +106,7 @@
     scene.add(floor);
 
     const loader = new GLTFLoader();
-    loader.load('./assets/player-aaa-hero.glb?v=v7opt4k', (gltf) => {
+    loader.load('./assets/player-aaa-hero.glb?v=v8walk4k', (gltf) => {
       const model = gltf.scene;
       scene.add(model);
 
