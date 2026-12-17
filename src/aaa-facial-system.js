@@ -189,7 +189,7 @@ export function textToVisemeTimeline(text = '', wordsPerSec = 2.6) {
 export function applyAAASkinShader(mat, { useDQS = false } = {}) {
   if (!mat || mat.userData?._aaaSkinApplied) return;
   mat.userData = { ...(mat.userData || {}), _aaaSkinApplied: true, _aaaUseDQS: Boolean(useDQS) };
-  mat.customProgramCacheKey = () => (useDQS ? 'aaa_skin_sss_dqs_v1' : 'aaa_skin_sss_v1');
+  mat.customProgramCacheKey = () => (useDQS ? 'aaa_skin_sss_dqs_v3' : 'aaa_skin_sss_v3');
   const prevCompile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     if (typeof prevCompile === 'function') prevCompile(shader, renderer);
@@ -238,56 +238,89 @@ export function applyAAASkinShader(mat, { useDQS = false } = {}) {
       shader.vertexShader = shader.vertexShader.replace(
         '#include <skinnormal_vertex>',
         `#ifdef USE_SKINNING
-          vec4 aaaR0 = aaaMat4ToQuat(boneMatX);
-          vec4 aaaR1 = aaaMat4ToQuat(boneMatY);
-          vec4 aaaR2 = aaaMat4ToQuat(boneMatZ);
-          vec4 aaaR3 = aaaMat4ToQuat(boneMatW);
-          float aaaS1 = dot(aaaR0, aaaR1) < 0.0 ? -1.0 : 1.0;
-          float aaaS2 = dot(aaaR0, aaaR2) < 0.0 ? -1.0 : 1.0;
-          float aaaS3 = dot(aaaR0, aaaR3) < 0.0 ? -1.0 : 1.0;
-          aaaR1 *= aaaS1; aaaR2 *= aaaS2; aaaR3 *= aaaS3;
-          vec4 aaaD0 = aaaTransToDual(boneMatX[3].xyz, aaaR0);
-          vec4 aaaD1 = aaaTransToDual(boneMatY[3].xyz, aaaR1);
-          vec4 aaaD2 = aaaTransToDual(boneMatZ[3].xyz, aaaR2);
-          vec4 aaaD3 = aaaTransToDual(boneMatW[3].xyz, aaaR3);
-          vec4 aaaRb = aaaR0 * skinWeight.x + aaaR1 * skinWeight.y + aaaR2 * skinWeight.z + aaaR3 * skinWeight.w;
-          vec4 aaaDb = aaaD0 * skinWeight.x + aaaD1 * skinWeight.y + aaaD2 * skinWeight.z + aaaD3 * skinWeight.w;
-          float aaaInvLen = 1.0 / max(length(aaaRb), 1e-6);
-          aaaRb *= aaaInvLen;
-          aaaDb *= aaaInvLen;
-          vec3 aaaTb = 2.0 * (aaaRb.w * aaaDb.xyz - aaaDb.w * aaaRb.xyz + cross(aaaRb.xyz, aaaDb.xyz));
+          bool aaaRigid = skinWeight.x > 0.985;
+          vec4 aaaRb = vec4(0.0, 0.0, 0.0, 1.0);
+          vec3 aaaTb = vec3(0.0);
           vec3 aaaBindN = (bindMatrix * vec4(objectNormal, 0.0)).xyz;
-          objectNormal = normalize((bindMatrixInverse * vec4(aaaQuatRot(aaaRb, aaaBindN), 0.0)).xyz);
-          #ifdef USE_TANGENT
-            vec3 aaaBindT = (bindMatrix * vec4(objectTangent, 0.0)).xyz;
-            objectTangent = normalize((bindMatrixInverse * vec4(aaaQuatRot(aaaRb, aaaBindT), 0.0)).xyz);
-          #endif
+          if (aaaRigid) {
+            objectNormal = normalize((bindMatrixInverse * vec4(mat3(boneMatX) * aaaBindN, 0.0)).xyz);
+            #ifdef USE_TANGENT
+              vec3 aaaBindT = (bindMatrix * vec4(objectTangent, 0.0)).xyz;
+              objectTangent = normalize((bindMatrixInverse * vec4(mat3(boneMatX) * aaaBindT, 0.0)).xyz);
+            #endif
+          } else {
+            vec4 aaaR0 = aaaMat4ToQuat(boneMatX);
+            aaaRb = aaaR0 * skinWeight.x;
+            vec4 aaaDb = aaaTransToDual(boneMatX[3].xyz, aaaR0) * skinWeight.x;
+            if (skinWeight.y > 0.002) {
+              vec4 aaaR1 = aaaMat4ToQuat(boneMatY);
+              if (dot(aaaR0, aaaR1) < 0.0) aaaR1 = -aaaR1;
+              aaaRb += aaaR1 * skinWeight.y;
+              aaaDb += aaaTransToDual(boneMatY[3].xyz, aaaR1) * skinWeight.y;
+            }
+            if (skinWeight.z > 0.002) {
+              vec4 aaaR2 = aaaMat4ToQuat(boneMatZ);
+              if (dot(aaaR0, aaaR2) < 0.0) aaaR2 = -aaaR2;
+              aaaRb += aaaR2 * skinWeight.z;
+              aaaDb += aaaTransToDual(boneMatZ[3].xyz, aaaR2) * skinWeight.z;
+            }
+            if (skinWeight.w > 0.002) {
+              vec4 aaaR3 = aaaMat4ToQuat(boneMatW);
+              if (dot(aaaR0, aaaR3) < 0.0) aaaR3 = -aaaR3;
+              aaaRb += aaaR3 * skinWeight.w;
+              aaaDb += aaaTransToDual(boneMatW[3].xyz, aaaR3) * skinWeight.w;
+            }
+            float aaaInvLen = 1.0 / max(length(aaaRb), 1e-6);
+            aaaRb *= aaaInvLen;
+            aaaDb *= aaaInvLen;
+            aaaTb = 2.0 * (aaaRb.w * aaaDb.xyz - aaaDb.w * aaaRb.xyz + cross(aaaRb.xyz, aaaDb.xyz));
+            objectNormal = normalize((bindMatrixInverse * vec4(aaaQuatRot(aaaRb, aaaBindN), 0.0)).xyz);
+            #ifdef USE_TANGENT
+              vec3 aaaBindT = (bindMatrix * vec4(objectTangent, 0.0)).xyz;
+              objectTangent = normalize((bindMatrixInverse * vec4(aaaQuatRot(aaaRb, aaaBindT), 0.0)).xyz);
+            #endif
+          }
         #endif`,
       );
       shader.vertexShader = shader.vertexShader.replace(
         '#include <skinning_vertex>',
         `#ifdef USE_SKINNING
           vec4 skinVertex = bindMatrix * vec4(transformed, 1.0);
-          vec3 aaaDqsPos = aaaQuatRot(aaaRb, skinVertex.xyz) + aaaTb;
-          vec3 aaaLbsPos = (
-            boneMatX * skinVertex * skinWeight.x +
-            boneMatY * skinVertex * skinWeight.y +
-            boneMatZ * skinVertex * skinWeight.z +
-            boneMatW * skinVertex * skinWeight.w
-          ).xyz;
-          vec3 aaaBlendedPos = mix(aaaLbsPos, aaaDqsPos, 0.85);
-          transformed = (bindMatrixInverse * vec4(aaaBlendedPos, 1.0)).xyz;
+          if (aaaRigid) {
+            transformed = (bindMatrixInverse * (boneMatX * skinVertex)).xyz;
+          } else {
+            vec3 aaaDqsPos = aaaQuatRot(aaaRb, skinVertex.xyz) + aaaTb;
+            vec3 aaaLbsPos = (
+              boneMatX * skinVertex * skinWeight.x +
+              boneMatY * skinVertex * skinWeight.y +
+              boneMatZ * skinVertex * skinWeight.z +
+              boneMatW * skinVertex * skinWeight.w
+            ).xyz;
+            vec3 aaaBlendedPos = mix(aaaLbsPos, aaaDqsPos, 0.85);
+            transformed = (bindMatrixInverse * vec4(aaaBlendedPos, 1.0)).xyz;
+          }
         #endif`,
       );
     }
 
-    // Warm dermal wrap-diffuse subsurface scattering approximation on skin tones (keeps hair & dark clothing unaffected)
+    // Warm dermal wrap-diffuse SSS on skin tones + subtle grazing Fresnel cotton sheen on dark Body_Mesh polo fabric
+    // so black cotton pique shows crisp folds & shoulder contours even in outdoor open-world shadows (never flat #000000!)
+    const clothSheenGlsl = useDQS ? `
+      float aaaMaxC = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+      float aaaClothMask = (1.0 - smoothstep(0.035, 0.11, aaaMaxC)) * (1.0 - step(0.15, metalnessFactor));
+      vec3 aaaVN = normalize(normal);
+      float aaaNdotV = clamp(abs(dot(aaaVN, normalize(vViewPosition))), 0.0, 1.0);
+      float aaaSheen = pow(1.0 - aaaNdotV, 2.5) * 0.032 + (0.5 + 0.5 * aaaVN.y) * 0.008;
+      float aaaLitScale = clamp(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)) * 2.5 + 0.25, 0.25, 0.85);
+      gl_FragColor.rgb += vec3(0.90, 0.92, 0.96) * aaaClothMask * aaaSheen * aaaLitScale;
+    ` : '';
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <dithering_fragment>',
       `
       float aaaSkinMask = smoothstep(0.18, 0.45, diffuseColor.r) * smoothstep(0.02, 0.18, diffuseColor.r - diffuseColor.b);
       vec3 aaaSssTint = vec3(0.95, 0.36, 0.22) * aaaSkinMask * 0.055;
       gl_FragColor.rgb += aaaSssTint * diffuseColor.rgb;
+      ${clothSheenGlsl}
       #include <dithering_fragment>
       `,
     );
@@ -342,8 +375,10 @@ export function createAAAFacialController(characterRoot) {
     state.emotionIntensity = THREE.MathUtils.clamp(Number(intensity) || 1.0, 0, 1.3);
   }
 
-  function speak(text, { lang = 'bn', emotion = 'relaxed_conversation', useTTS = true } = {}) {
-    const timeline = textToVisemeTimeline(text, lang === 'bn' ? 2.4 : 2.7);
+  function speak(text, { lang = 'bn', emotion = 'relaxed_conversation', useTTS = true, speakTTS } = {}) {
+    const isBn = String(lang || 'bn').toLowerCase().startsWith('bn');
+    const doTTS = speakTTS !== undefined ? Boolean(speakTTS) : Boolean(useTTS);
+    const timeline = textToVisemeTimeline(text, isBn ? 2.4 : 2.7);
     if (!timeline.length) return;
     state.speechTimeline = timeline;
     state.speechClock = 0;
@@ -351,11 +386,11 @@ export function createAAAFacialController(characterRoot) {
     state.speaking = true;
     state.speechEmotion = AAA_EMOTION_PRESETS[emotion] ? emotion : 'relaxed_conversation';
 
-    if (useTTS && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (doTTS && typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = lang === 'bn' ? 'bn-BD' : 'en-US';
+        utter.lang = isBn ? 'bn-BD' : 'en-US';
         utter.rate = 0.96;
         utter.pitch = 0.92;
         window.speechSynthesis.speak(utter);
@@ -391,9 +426,11 @@ export function createAAAFacialController(characterRoot) {
       if (idx !== undefined) targetWeights[idx] = Math.max(targetWeights[idx], v * emoMult);
     }
 
-    // Subtle organic brow/cheek micro-motion so face is never frozen
-    const microWave = Math.sin(state.microClock * 0.85) * 0.04 + Math.sin(state.microClock * 2.1) * 0.02;
-    if (dict.browInnerUp !== undefined) targetWeights[dict.browInnerUp] = Math.max(0, targetWeights[dict.browInnerUp] + Math.max(0, microWave));
+    // Subtle organic brow micro-motion when expressive/speaking (skip during idle neutral so Three.js runs 0 active morphs!)
+    if (state.speaking || state.emotion !== 'neutral') {
+      const microWave = Math.sin(state.microClock * 0.85) * 0.04 + Math.sin(state.microClock * 2.1) * 0.02;
+      if (dict.browInnerUp !== undefined) targetWeights[dict.browInnerUp] = Math.max(0, targetWeights[dict.browInnerUp] + Math.max(0, microWave));
+    }
 
     // 2. Real-Time Speech & Lip Synchronization (English + Bengali 16-Viseme Timeline + Live Audio Level)
     let speechJaw = 0;
@@ -481,23 +518,28 @@ export function createAAAFacialController(characterRoot) {
       eyeRBone.rotation.y = state.curEyeYaw;
       eyeRBone.rotation.x = state.curEyePitch;
     }
-    // Couple subtle eyelid follow to eye look direction
-    if (state.curEyePitch > 0.05) {
-      const d = Math.min(0.4, state.curEyePitch * 1.2);
+    // Couple subtle eyelid follow to significant eye pitch (small micro-saccades stay purely bone-driven for 0 morph GPU cost!)
+    if (state.curEyePitch > 0.11) {
+      const d = Math.min(0.4, (state.curEyePitch - 0.06) * 1.25);
       if (dict.eyeLookDownLeft !== undefined) targetWeights[dict.eyeLookDownLeft] = Math.max(targetWeights[dict.eyeLookDownLeft], d);
       if (dict.eyeLookDownRight !== undefined) targetWeights[dict.eyeLookDownRight] = Math.max(targetWeights[dict.eyeLookDownRight], d);
-    } else if (state.curEyePitch < -0.05) {
-      const u = Math.min(0.4, -state.curEyePitch * 1.2);
+    } else if (state.curEyePitch < -0.11) {
+      const u = Math.min(0.4, (-state.curEyePitch - 0.06) * 1.25);
       if (dict.eyeLookUpLeft !== undefined) targetWeights[dict.eyeLookUpLeft] = Math.max(targetWeights[dict.eyeLookUpLeft], u);
       if (dict.eyeLookUpRight !== undefined) targetWeights[dict.eyeLookUpRight] = Math.max(targetWeights[dict.eyeLookUpRight], u);
     }
 
-    // 5. Smoothly damp all 52 ARKit blendshapes & synchronize Jaw bone rotation for Internal Teeth + Tongue
+    // 5. Smoothly damp all 52 ARKit blendshapes (snap tiny residuals < 0.004 to exact 0.0 to skip idle GPU morph passes!)
     const blendRate = state.speaking ? 18 : 9;
     const alpha = 1 - Math.exp(-safeDt * blendRate);
     for (let i = 0; i < influences.length; i++) {
-      currentWeights[i] += (targetWeights[i] - currentWeights[i]) * alpha;
-      influences[i] = currentWeights[i];
+      const tgt = targetWeights[i];
+      const cur = currentWeights[i];
+      if (cur === 0 && tgt === 0) continue;
+      let next = cur + (tgt - cur) * alpha;
+      if (tgt === 0 && Math.abs(next) < 0.004) next = 0;
+      currentWeights[i] = next;
+      influences[i] = next;
     }
 
     if (jawBone) {

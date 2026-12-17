@@ -1,7 +1,7 @@
 # AAA Photorealistic Digital Human — Implementation Report
 
 **Project:** Khulna Open-World 3D (`/Users/student/taltola-game`)  
-**Playable Hero ID:** `aaa_hero` (`Arafat · AAA Digital Human`, asset `?v=v6aaa4k`)  
+**Playable Hero ID:** `aaa_hero` (`Shourjo · AAA Digital Human`, asset `?v=v7opt4k`)  
 **Deliverables Directory:** `/Users/student/taltola-game/character_deliverables/`
 
 ---
@@ -14,25 +14,30 @@
 - Stripped all white crew-neck T-shirt pixels from `FACE`, measured `BODY`'s exact 36-angle polar neck radius `r(θ)` (Gaussian-smoothed), morphed `FACE`'s lower neck (eliminating the +21 mm back-of-neck trapezius flare) cleanly into `BODY`'s real neck surface, and tucked the lower neck edge ~3 cm deep inside the polo collar and front V-placket with zero gap, zero ledge, and zero double-skin sliver.
 - Recomputed **area-weighted position-welded smooth vertex normals** on both `Head_Mesh` and `Body_Mesh`.
 
-### 1.2 Physically Calibrated Native 4K PBR Textures (Zero Plastic Skin)
-- Raw Tripo ORM maps contained overly glossy skin/cloth values (`BODY` arm roughness `82/255 = 0.32`, pants `124/255 = 0.49`, `FACE` skin `117/255 = 0.46`). Generated calibrated 4K (`4096×4096`) `FACE_ORM_calibrated_4K.jpg` and `BODY_ORM_calibrated_4K.jpg` plus skin-tone RGB alignment so `material.roughness = 1.0` reads physically accurate values 1:1:
+### 1.2 Physically Calibrated PBR Textures & Open-World Black Cotton Polo (Zero Plastic Skin)
+- Raw Tripo ORM maps contained overly glossy skin/cloth values (`BODY` arm roughness `82/255 = 0.32`, pants `124/255 = 0.49`, `FACE` skin `117/255 = 0.46`). Generated calibrated 4K source maps (`FACE_ORM_calibrated_4K.jpg`, `BODY_ORM_calibrated_4K.jpg`) and embedded a balanced 60 FPS VRAM tier in `player-aaa-hero.glb` (**~167 MB** GPU VRAM with mipmaps, down from **~536 MB** — 3.2× reduction): `4096×4096` Face Color, `2048×2048` Body Color & Head/Body Normals, and `1024×1024` Head/Body ORM (`material.roughness = 1.0`, `normalScale = 0.95` on body).
   - Face, neck, and arm skin: matte `~0.83` (`212/255`), `metalness = 0`, matched RGB skin tone within ±1 unit, shared `applyAAASkinShader` warm wrap-diffuse SSS.
   - Lips: subtly dewy `~0.56`. Hair & beard: soft matte `~0.89`.
-  - Black polo cotton: matte `~0.93`. Beige chino trousers: matte `~0.88`. White sneakers: `~0.73`.
+  - Black polo cotton: gently lifted crushed `[8, 8, 10]` pixels (`12 + c * 0.84`) with calibrated matte roughness `~0.88` (`224/255`) plus subtle grazing Fresnel cotton sheen (`0.032 / 0.008`, `Body_Mesh` only so hair stays unaffected) — rich deep jet-black in studio light while keeping shoulder and back folds clearly legible in open-world daylight shadows.
+  - Beige chino trousers: matte `~0.88`. White sneakers: `~0.73`.
   - Wristwatch (left wrist) & single metal bracelet (right wrist): UV-mask-isolated brushed stainless steel (`roughness = 0.24`, `metalness = 0.88`) and glossy watch crystal (`roughness = 0.11`).
+  - Inner-armpit crease mask: upgraded to `2048×2048` **exact barycentric point-in-triangle rasterization** strictly limited to `y ∈ [1.214, 1.240], |x| ∈ [0.155, 0.172], z ∈ [-0.052, 0.012]` — completely removes the stray bounding-box black triangle notch under the right sleeve hem.
 
-### 1.3 Mesh-Measured 72-Bone Skeleton (with 4 Twist Bones), Laplacian Skinning, GPU DQS & Retargeting
-- Upgraded `Body_Mesh` to `LOD0_Ultra` (`89,996` tris; total `137,573` tris, `48.49 MB`) for ultra-smooth shoulders, polo sleeves, armpits, elbows, forearms, and trousers.
-- Fitted **72 bones** (`65` Mixamo humanoid bones including 30 fingers + `4` anatomical twist bones `LeftArmRoll`, `RightArmRoll`, `LeftForeArmRoll`, `RightForeArmRoll` + `Eye_L`, `Eye_R`, `Jaw`) to exact anatomical pivots (glenohumeral shoulder ball-and-socket `±0.183 m, 1.376 m`; posterior-third elbow hinge `±0.238 m, 1.148 m, -0.030 m`).
-- **GPU Dual-Quaternion Skinning (Kavan 2007, 85/15 DQS/LBS anti-bulge blend):** Implemented inside `applyAAASkinShader(mat, { useDQS: true })` on `Body_Mesh` to preserve 100% of round muscular bicep, forearm, elbow, and polo-sleeve volume during extreme bends & sprints (zero candy-wrapper collapse or flat pinched sleeves).
-- **Diagonal Anatomical Armhole Seam + 24-Pass Graph-Laplacian Smoothing:** Replaced planar shoulder cuts with a diagonal armhole curve locking the polo sleeve cuff and underlying bicep together, tightly masked the occluded inner-armpit fused crease (`y ∈ [1.202, 1.240], |x| ∈ [0.155, 0.176]`) to shadowed charcoal polo cloth, and ran 24 passes of Graph-Laplacian weight smoothing across all `44,542` welded body cells (keeping hands, feet, and neck/collar rim locked).
-- **1-DOF Anatomical Elbow Hinge, Clavicle Auto-Shrug & Proud "Aura Style" Walk:** Across all 36 clips, enforced single-axis elbow hinge flexion (`-116°..-2°`, eliminating sideways elbow dislocation), distributed `45%` upper-arm and `65%` forearm axial twist into the 4 twist bones, transferred `28%` arm elevation into the clavicles (`LeftShoulder`/`RightShoulder`), straightened forward spine/neck slouch in `Walk` (tall upright neck + level head + symmetric phase-locked Aura-style arm swing at `6°–7°` clearance) and `Run`, and kept the wide 28 cm confident breathing `Idle` / `IdleLook` stance with smooth pelvis/crotch cross-blend skinning.
+### 1.3 Smart 60 FPS Topology (Conformal PN-Subdivision), 72-Bone Skeleton, GPU DQS & Retargeting
+- **Crack-Free Conformal PN-Triangle Subdivision:** Because Tripo's adaptive mesh placed 55–62 mm flat triangles across smooth elbows/forearms while spending 14.5K tris on sneakers, `v7opt4k` simplifies `Body_Mesh` from `89,996 → 28,000` tris (`LockBorder`) and `Head_Mesh` from `45,581 → 31,885` tris, then executes 2 passes of conformal 1-2-3-4 midpoint subdivision (`7,599` edges split) with Vlachos Phong/PN-triangle curvature strictly on elbows/forearms (`≤ 14 mm`), outer sleeves (`≤ 19 mm`), glutes/lower back (`≤ 16.5 mm`), and knees (`≤ 22 mm`), keeping bitwise-identical 3D midpoints across UV seams (zero T-junctions or cracks). Final active gameplay mesh: **`77,033` tris** (`34.21 MB` GLB, down from `137,573` tris / `48.49 MB` — 1.78× lighter total, yet dramatically rounder elbows, forearms, and glutes).
+- Fitted **72 bones** (`65` Mixamo humanoid bones including 30 fingers + `4` anatomical twist bones `LeftArmRoll`, `RightArmRoll`, `LeftForeArmRoll`, `RightForeArmRoll` + `Eye_L`, `Eye_R`, `Jaw`) to exact anatomical pivots (glenohumeral shoulder `±0.183 m, 1.376 m`; posterior-third elbow hinge `±0.236 m, 1.150 m, -0.030 m`; posterior femoral-head hips `±0.098 m, 0.880 m, -0.020 m`).
+- **Optimized GPU Dual-Quaternion Skinning (Kavan 2007, 85/15 DQS/LBS anti-bulge blend):** Implemented inside `applyAAASkinShader(mat, { useDQS: true })` on `Body_Mesh` (`aaa_skin_sss_dqs_v3`) with a single-bone rigid fast-path (`skinWeight.x > 0.985`, **21.6%** of vertices) and per-slot `> 0.002` skip (**44.6%** of `mat4 → quat` conversions eliminated, ~3.75× fewer total conversions alongside the 2.08× body triangle reduction).
+- **Front/Back-Separated Glute Weighting, 16 cm Elbow Blend & 30-Pass Laplacian Smoothing:** Separated anterior fly (`z > 0`) from posterior glutes (`z < 0`, wider 30 cm vertical blend + softer midline carry) over `y ∈ [0.64, 0.98]`, widened elbow hinge blend to `16.0 cm` (`1.230..1.070 m`), and ran 30 passes of Graph-Laplacian weight smoothing across all `21,842` welded body cells. Also guarded `src/character.js`'s legacy runtime Panjabi side-slit hem skin-weight reassignment (`if (!isAAAHero)`) so Shourjo's tailored trouser/glute weights and sorted descending DQS dominant-bone order are never overwritten at runtime.
+- **Phase-Locked `Walk` ("Aura Style") & Athletic `Run` Arms:** Using `'ZXY'` Euler decomposition (pure sagittal swing relative to the ~12° rest A-pose, zero sideways chicken-wing flare):
+  - `Run`: replaced skewed asymmetric mocap arm tracks with symmetric sprint arms phase-locked to `LeftUpLeg.x - RightUpLeg.x` (`armX: -40°..+35.5°`, elbows tucked cleanly beside ribs, `foreX: -71°..-90.5°`), softened `Hips.x` (`× 0.82`), and capped extreme `-83°` hip flexion to `-62°`.
+  - `Walk`: lifted tucked-under Mixamo pelvis (`Hips.x: -9° → -2°`) with compensating `Spine.x` (`-0.075 rad`) for a crisp natural rear silhouette while keeping the tall proud Aura neck and natural arm clearance (`armZ: 2.4°..3.2°` above rest A-pose).
+  - All other clips retain 1-DOF elbow hinge (`-116°..-2°`), 45%/65% twist-bone splitting, and 28% clavicle auto-shrug.
 
 ### 1.4 Facial Rig (52 ARKit), 20 Emotions, EN/BN Lip-Sync & Game Integration
 - **52 / 52 non-empty geometric ARKit morph targets** centered on the aligned `S = 0.365` facial landmarks (`ARKit_52_Blendshapes_Manifest.json`).
 - Recessed translucent corneal catchlight domes (`Eye_L_Mesh`, `Eye_R_Mesh`) + internal mouth (`Internal_Mouth_Upper`, `Internal_Mouth_Lower_Jaw`).
 - Real-time facial controller (`src/aaa-facial-system.js`): 20 smoothly blended emotions, 16 speech visemes with English & Bengali Unicode parsing, Web Speech TTS / `VOICE_BUS` amplitude coupling, variable-interval auto-blinking, micro-saccades, and camera-aware gaze tracking.
-- Integrated as default hero `aaa_hero` (`Arafat (AAA)`) in `src/character.js`, `src/main.js`, and `index.html` alongside `sabit` and `kurta_blue`.
+- Integrated as default hero `aaa_hero` (**`Shourjo` / শৌর্য**) in `src/character.js`, `src/main.js`, and `index.html` alongside `sabit` and `kurta_blue`. Added `syncActiveHeroVisibility()` in `src/main.js` so all 3 heroes appear side-by-side in Character Studio while the unused 3rd hero is hidden (`root.visible = false`) in the open world, and skipped redundant legacy `applyProceduralHeadAndFace` when `aaaFacial` is active.
 
 ---
 

@@ -2988,6 +2988,21 @@ function buildStudioEnvironment() {
   return group;
 }
 
+function syncActiveHeroVisibility() {
+  const targetProfile = CHARACTER_ROSTER.find((c) => c.id === selectedCharacterId) || CHARACTER_ROSTER[0];
+  const partnerProfile = CHARACTER_ROSTER.find((c) => c.id !== targetProfile.id) || CHARACTER_ROSTER[1];
+  for (const [id, actor] of Object.entries(characterActors)) {
+    if (!actor?.root) continue;
+    if (inStudio) {
+      actor.root.visible = true;
+    } else {
+      // Keep only the active player hero and active autonomous partner visible in the open world;
+      // hide the unused 3rd hero so it doesn't waste GPU skinning or shadow-map triangles!
+      actor.root.visible = (id === targetProfile.id || id === partnerProfile.id);
+    }
+  }
+}
+
 function selectActiveCharacter(charId, { triggerGreeting = true, refreshCam = true } = {}) {
   const targetProfile = CHARACTER_ROSTER.find((c) => c.id === charId) || CHARACTER_ROSTER[0];
   const partnerProfile = CHARACTER_ROSTER.find((c) => c.id !== targetProfile.id) || CHARACTER_ROSTER[1];
@@ -3039,6 +3054,7 @@ function selectActiveCharacter(charId, { triggerGreeting = true, refreshCam = tr
     ring.material.color.setHex(active ? 0xd9ed9c : 0x455852);
     ring.scale.setScalar(active ? 1.04 : 0.96);
   }
+  syncActiveHeroVisibility();
   if (inStudio && refreshCam) {
     studioOrbit.dragging = false;
     setStudioCameraPreset(currentStudioCamPreset);
@@ -3131,6 +3147,7 @@ function setMode(studioMode) {
     if (studioToggleButton) studioToggleButton.innerHTML = 'CHARACTER STUDIO <span>★</span>';
 
     applyQuality(quality);
+    syncActiveHeroVisibility();
     camHideMeshState = false;
     isThirdPersonEyeFallback = false;
     smoothedCamDist = 1.95;
@@ -5968,7 +5985,7 @@ studioEmotionSelect?.addEventListener('change', () => {
 studioSpeakBnBtn?.addEventListener('click', () => {
   if (!playerCharacter) return;
   playerCharacter.speakDialogue?.(
-    'আসসালামু আলাইকুম, আমি আরাফাত। খুলনা শহরে স্বাগতম, চলো আজকে শহরটা ঘুরে দেখি!',
+    'আসসালামু আলাইকুম, আমি শৌর্য। খুলনা শহরে স্বাগতম, চলো আজকে শহরটা ঘুরে দেখি!',
     { lang: 'bn-BD', emotion: 'happiness', emotionIntensity: 0.55, speakTTS: true },
   );
 });
@@ -5976,7 +5993,7 @@ studioSpeakBnBtn?.addEventListener('click', () => {
 studioSpeakEnBtn?.addEventListener('click', () => {
   if (!playerCharacter) return;
   playerCharacter.speakDialogue?.(
-    'Welcome to Khulna! My facial rig has fifty-two ARKit blendshapes with real-time lip sync.',
+    'Hey, I am Shourjo! Welcome to Khulna. My facial rig has fifty-two ARKit blendshapes with real-time lip sync.',
     { lang: 'en-US', emotion: 'confidence', emotionIntensity: 0.5, speakTTS: true },
   );
 });
@@ -9628,7 +9645,7 @@ function animateFrame() {
       })
     ));
     const partnerActorMoving = Object.values(characterActors || {}).some(
-      (a) => a && a !== playerCharacter && Math.abs(a.state?.speed || 0) > 0.08,
+      (a) => a && a !== playerCharacter && a.root?.visible && Math.abs(a.state?.speed || 0) > 0.08,
     );
     const isHeroMoving = (
       horizontalVelocity.lengthSq() > 0.005

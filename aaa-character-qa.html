@@ -41,9 +41,14 @@
       '12_anim_walking':         { label: '12 · Locomotion Animation: Walking',              pos: [1.35, 0.96, 2.55], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.35,emotion: 'neutral' },
       '12b_walk_side':           { label: '12b · Walk Side (Neck, Sleeve & Hand Pos)',       pos: [2.35, 1.12, 0.25], look: [0.0, 1.05, 0.0], anim: 'Walk',  t: 0.25,emotion: 'neutral' },
       '12c_walk_front':          { label: '12c · Walk Front (Aura Stance & Hands)',          pos: [0.0, 1.05, 2.75],  look: [0.0, 0.95, 0.0], anim: 'Walk',  t: 0.25,emotion: 'neutral' },
+      '12d_walk_back_glutes':    { label: '12d · Walk Back-3/4 Glutes & Polo',               pos: [0.85, 0.96, -1.85],look: [0.0, 0.88, 0.0], anim: 'Walk',  t: 0.35,emotion: 'neutral' },
       '13_anim_running':         { label: '13 · Locomotion Animation: Running',              pos: [1.45, 0.96, 2.65], look: [0.0, 0.90, 0.0], anim: 'Run',   t: 0.25,emotion: 'confidence' },
-      '13b_run_armpit':          { label: '13b · Run Armpit & Sleeve Close-Up',              pos: [0.95, 1.22, 0.95], look: [0.18, 1.28, 0.0],anim: 'Run',   t: 0.25,emotion: 'neutral' },
+      '13b_run_armpit':          { label: '13b · Run Left Armpit & Elbow Close-Up',          pos: [0.95, 1.22, 1.05], look: [0.14, 1.24, 0.0],anim: 'Run',   t: 0.25,emotion: 'neutral' },
       '13c_run_back':            { label: '13c · Run Back-3/4 Sleeve & Armpit',              pos: [1.15, 1.24, -1.15],look: [0.12, 1.26, 0.0],anim: 'Run',   t: 0.25,emotion: 'neutral' },
+      '13d_run_back_glutes':     { label: '13d · Run Back-3/4 Glutes & Arms',                pos: [0.85, 0.96, -1.85],look: [0.0, 0.88, 0.0], anim: 'Run',   t: 0.25,emotion: 'neutral' },
+      '13e_run_front':           { label: '13e · Run Front (Both Arms & Elbows)',            pos: [0.0, 1.08, 2.55],  look: [0.0, 0.96, 0.0], anim: 'Run',   t: 0.25,emotion: 'confidence' },
+      '13f_run_front_opp':       { label: '13f · Run Front Opposite Phase',                  pos: [0.0, 1.08, 2.55],  look: [0.0, 0.96, 0.0], anim: 'Run',   t: 0.50,emotion: 'confidence' },
+      '13g_run_elbow_r':         { label: '13g · Run Right Armpit & Elbow Close-Up',         pos: [-0.95, 1.22, 1.05],look: [-0.14, 1.24, 0.0],anim: 'Run',  t: 0.25,emotion: 'neutral' },
       '14_anim_jumping':         { label: '14 · Locomotion Animation: Jumping',              pos: [1.45, 1.06, 2.75], look: [0.0, 0.96, 0.0], anim: 'Jump',  t: 0.32,emotion: 'excitement' },
       '15_fight_combo':          { label: '15 · Fight Combo (Elbow Bend Close-Up)',          pos: [0.85, 1.26, 1.45], look: [0.0, 1.20, 0.05],anim: 'Combo', t: 0.45,emotion: 'anger' },
       '16_fight_punch':          { label: '16 · Fight PunchL (Elbow & Shoulder)',            pos: [-0.95, 1.26, 1.45],look: [0.0, 1.20, 0.05],anim: 'PunchL',t: 0.30,emotion: 'anger' },
@@ -97,7 +102,7 @@
     scene.add(floor);
 
     const loader = new GLTFLoader();
-    loader.load('./assets/player-aaa-hero.glb?v=qa', (gltf) => {
+    loader.load('./assets/player-aaa-hero.glb?v=v7opt4k', (gltf) => {
       const model = gltf.scene;
       scene.add(model);
 
@@ -119,8 +124,8 @@
         } else if (n.includes('aaa_body')) {
           m.metalness = 1.0;
           m.roughness = 1.0;
-          m.envMapIntensity = 0.42;
-          if (m.normalScale) m.normalScale.set(0.85, 0.85);
+          m.envMapIntensity = 0.44;
+          if (m.normalScale) m.normalScale.set(0.95, 0.95);
           m.side = THREE.DoubleSide;
           applyAAASkinShader(m, { useDQS: true });
         } else if (n.includes('eyeball')) {
@@ -152,7 +157,7 @@
       if (facial) {
         facial.setEmotion(cfg.emotion, 1.0);
         if (cfg.talk) {
-          facial.speak('আসসালামু আলাইকুম আমি আরাফাত', { lang: 'bn', emotion: 'relaxed_conversation', useTTS: false });
+          facial.speak('আসসালামু আলাইকুম আমি শৌর্য', { lang: 'bn', emotion: 'relaxed_conversation', useTTS: false });
         }
         // Step facial damping 60 ticks (~1s) so expression / viseme reaches full target cleanly
         const stepCount = cfg.talk ? 22 : 60;
