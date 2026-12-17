@@ -51,7 +51,7 @@ export const CHARACTER_ROSTER = [
     name: 'Arafat · AAA Digital Human',
     shortName: 'Arafat (AAA)',
     subtitle: 'Black Polo · 52 ARKit · EN/BN Lip-Sync',
-    modelUrl: './assets/player-aaa-hero.glb?v=v2aaa4k',
+    modelUrl: './assets/player-aaa-hero.glb?v=v3neck4k',
     studioX: 0.0,
     studioYaw: 0.0,
   },
