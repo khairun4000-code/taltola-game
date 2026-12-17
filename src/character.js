@@ -387,6 +387,7 @@ export function createPlayerCharacter(scene, manager, options = {}) {
   const phoneHoldTarget = new THREE.Vector3();
   const phoneCurrTarget = new THREE.Vector3();
   const phoneRestWristPos = new THREE.Vector3();
+  const phoneGazeTarget = new THREE.Vector3();
   const phoneGripFingersR = [];
   let leftThumb1 = null;
   let leftThumb2 = null;
@@ -4314,12 +4315,11 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       phonePocketPos.addScaledVector(ikRight, -0.19).addScaledVector(ikFwd, 0.06);
       phonePocketPos.y -= 0.07;
 
-      // Natural GTA V chest-height smartphone hold: slightly lower & relaxed out to right for Shourjo so phone sits
-      // comfortably in front of chest/chin with relaxed elbow instead of blocking his nose/eyes!
+      // Comfortable upright chest-level smartphone hold along a straight elbow->forearm->wrist line (zero bent wrist!)
       spine2Bone.getWorldPosition(phoneHoldTarget);
       if (isAAAHero) {
-        phoneHoldTarget.addScaledVector(ikFwd, 0.34).addScaledVector(ikRight, -0.11);
-        phoneHoldTarget.y -= 0.07;
+        phoneHoldTarget.addScaledVector(ikFwd, 0.36).addScaledVector(ikRight, -0.14);
+        phoneHoldTarget.y -= 0.02;
       } else {
         phoneHoldTarget.addScaledVector(ikFwd, 0.34).addScaledVector(ikRight, -0.07);
         phoneHoldTarget.y += 0.03;
@@ -4342,9 +4342,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         phoneCurrTarget.addScaledVector(ikFwd, 0.045 * arcOut);
       }
 
-      // Natural relaxed elbow pole slightly out to the right & down
-      ikPole.copy(phoneCurrTarget).addScaledVector(ikRight, -0.26).addScaledVector(ikFwd, -0.16);
-      ikPole.y -= 0.36;
+      // Relaxed natural elbow beside right torso so forearm slopes smoothly up (~43 deg) into wrist (zero crooked wrist!)
+      if (isAAAHero) {
+        ikPole.copy(spine2Bone.getWorldPosition(ikPole)).addScaledVector(ikRight, -0.25).addScaledVector(ikFwd, 0.04);
+        ikPole.y -= 0.36;
+      } else {
+        ikPole.copy(phoneCurrTarget).addScaledVector(ikRight, -0.26).addScaledVector(ikFwd, -0.16);
+        ikPole.y -= 0.36;
+      }
       solveTwoBoneIK(rightArm, rightForeArm, rightHand, phoneCurrTarget, ikPole);
 
       // Orient RightHand in TRUE WORLD SPACE using exact calibrated rightHandLocalBasisInv
@@ -4356,22 +4361,25 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         rightHand.updateMatrixWorld(false);
         rightHand.parent.getWorldQuaternion(_hgParentQ);
 
-        // Hold phone NATURALLY in the cupped fold of the right palm (relaxed ~18-deg wrist continuation off forearm):
-        // Pinky side (+wX) -> character's left (+ikRight) turned naturally inward toward chest center
         if (isAAAHero) {
-          _hgX.copy(ikRight).multiplyScalar(0.78).addScaledVector(ikFwd, 0.54).addScaledVector(ikUp, -0.30).normalize();
-          _hgZ.copy(ikFwd).multiplyScalar(0.62).addScaledVector(ikRight, -0.42).addScaledVector(ikUp, -0.66);
+          // Lock +wY (wrist -> fingertips) almost colinear with the forearm so there is ZERO crooked wrist kink,
+          // and angle OLED screen (-wZ) up-back-inward cleanly toward Shourjo's eyes!
+          _hgY.copy(ikUp).multiplyScalar(0.68).addScaledVector(ikFwd, 0.72).addScaledVector(ikRight, 0.12).normalize();
+          _hgZ.copy(ikFwd).multiplyScalar(0.66).addScaledVector(ikRight, -0.48).addScaledVector(ikUp, -0.58);
+          _hgZ.addScaledVector(_hgY, -_hgZ.dot(_hgY)).normalize();
+          _hgX.crossVectors(_hgY, _hgZ).normalize();
         } else {
+          // Pinky side (+wX) -> character's left (+ikRight) turned naturally inward toward chest center
           _hgX.copy(ikRight).multiplyScalar(0.90).addScaledVector(ikFwd, 0.42).normalize();
           // Back of hand (+wZ) -> mostly forward (+0.88) & slightly down (-0.46) so phone stands UPRIGHT (~63 deg)
           // with glowing screen (-wZ) facing cleanly back & slightly up into the character's eyes!
           _hgZ.copy(ikFwd).multiplyScalar(0.88);
           _hgZ.y -= 0.46;
+          _hgZ.addScaledVector(_hgX, -_hgZ.dot(_hgX)).normalize();
+          // Wrist -> fingertips (+wY) = wZ × wX -> diagonal-upward toward eyes!
+          _hgY.crossVectors(_hgZ, _hgX).normalize();
+          _hgZ.crossVectors(_hgX, _hgY).normalize();
         }
-        _hgZ.addScaledVector(_hgX, -_hgZ.dot(_hgX)).normalize();
-        // Wrist -> fingertips (+wY) = wZ × wX -> diagonal-upward toward eyes!
-        _hgY.crossVectors(_hgZ, _hgX).normalize();
-        _hgZ.crossVectors(_hgX, _hgY).normalize();
 
         if (isAAAHero && hasRightForeArmBack) {
           alignForearmTwistToHand(rightForeArm, rightHand, _hgZ, rightForeArmBackLocal, 0.86 * smoothW, rightForeArmRoll);
@@ -4424,12 +4432,17 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         }
       }
 
-      // Direct world-space downward gaze directly at the glowing iPhone 18 Pro Max screen (zero sideways tilt!)
+      // Subtle natural downward glance (~10 deg total nod on Shourjo so jawline & facial likeness stay 100% sharp!)
       const gazeW = THREE.MathUtils.clamp((phoneDrawBlend - 0.15) / 0.65, 0, 1);
       const gazeSmooth = gazeW * gazeW * (3 - 2 * gazeW);
       if (gazeSmooth > 0.01) {
-        applyWorldBoneDelta(neckBone, restNeckQ, h, 0.25 * gazeSmooth, -0.08 * gazeSmooth, 0);
-        applyWorldBoneDelta(headBone, restHeadQ, h, 0.34 * gazeSmooth, -0.10 * gazeSmooth, 0);
+        if (isAAAHero) {
+          applyWorldBoneDelta(neckBone, restNeckQ, h, 0.06 * gazeSmooth, -0.05 * gazeSmooth, 0);
+          applyWorldBoneDelta(headBone, restHeadQ, h, 0.11 * gazeSmooth, -0.07 * gazeSmooth, 0);
+        } else {
+          applyWorldBoneDelta(neckBone, restNeckQ, h, 0.25 * gazeSmooth, -0.08 * gazeSmooth, 0);
+          applyWorldBoneDelta(headBone, restHeadQ, h, 0.34 * gazeSmooth, -0.10 * gazeSmooth, 0);
+        }
       }
     } else if (prevDraw > 0 && !phoneAnimActive) {
       // Cleanly restore right thumb & finger bones on the frame stowing completes
@@ -4452,8 +4465,14 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         applyProceduralHeadAndFace(dt, Boolean(isRidingRickshaw || isRidingBike || isDrivingCar || isVehicleAnim || phoneAnimActive || customPose));
       } else {
         const voiceLvl = Math.max(VOICE_BUS?.getLevel?.() || 0, state.talking ? 0.35 : 0);
+        let phoneLookPos = null;
+        if (phoneAnimActive && phoneDrawBlend > 0.35 && handheldPhoneMesh) {
+          handheldPhoneMesh.getWorldPosition(phoneGazeTarget);
+          phoneLookPos = phoneGazeTarget;
+        }
         aaaFacial.update(dt, {
           camera: activeCamera,
+          lookTargetWorld: phoneLookPos,
           audioLevel: voiceLvl,
         });
       }
