@@ -189,7 +189,7 @@ export function textToVisemeTimeline(text = '', wordsPerSec = 2.6) {
 export function applyAAASkinShader(mat, { useDQS = false } = {}) {
   if (!mat || mat.userData?._aaaSkinApplied) return;
   mat.userData = { ...(mat.userData || {}), _aaaSkinApplied: true, _aaaUseDQS: Boolean(useDQS) };
-  mat.customProgramCacheKey = () => (useDQS ? 'aaa_skin_sss_dqs_v6' : 'aaa_skin_sss_v6');
+  mat.customProgramCacheKey = () => (useDQS ? 'aaa_skin_sss_dqs_v7' : 'aaa_skin_sss_v7');
   const prevCompile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     if (typeof prevCompile === 'function') prevCompile(shader, renderer);
@@ -292,15 +292,16 @@ export function applyAAASkinShader(mat, { useDQS = false } = {}) {
           if (aaaRigid) {
             transformed = (bindMatrixInverse * (boneMatX * skinVertex)).xyz;
           } else {
-            // Pose-Space Deformation (PSD) on bare bicep/elbow skin (bind-space): when elbow flexes during Run/Fight/Flex,
-            // use full 95% DQS (zero LBS paper-straw collapse!) + subtle outward fleshy muscle-volume swell along bind normal
-            // so the inner bicep/elbow crease stays thick, round, and muscular instead of pinching flat!
+            // Pose-Space Deformation (PSD) on bare bicep/elbow skin (bind-space): preserves crisp front-crease muscle volume
+            // at moderate Run bends (45-65deg, 96% DQS) while tapering back outer/side swell and blending DQS 0.96 -> 0.78
+            // at deep 90-115deg fight/flex bends so elbows stay athletic instead of ballooning (Kavan DQS bulge)!
             float aaaArmMask = smoothstep(0.168, 0.195, abs(skinVertex.x))
               * smoothstep(1.060, 1.115, skinVertex.y)
               * smoothstep(1.245, 1.190, skinVertex.y);
-            float aaaElbowFlex = smoothstep(0.015, 0.19, aaaJointBend) * aaaArmMask;
-            float aaaFrontFace = smoothstep(-0.35, 0.55, normalize(aaaBindN).z);
-            float aaaSwell = aaaElbowFlex * (0.0035 + aaaFrontFace * 0.0085);
+            float aaaElbowFlex = smoothstep(0.015, 0.16, aaaJointBend) * aaaArmMask;
+            float aaaDeepBend = smoothstep(0.16, 0.34, aaaJointBend);
+            float aaaFrontFace = smoothstep(-0.15, 0.65, normalize(aaaBindN).z);
+            float aaaSwell = aaaElbowFlex * (0.0012 * (1.0 - 0.8 * aaaDeepBend) + aaaFrontFace * 0.0062 * (1.0 - 0.35 * aaaDeepBend));
             vec3 aaaPosedSrc = skinVertex.xyz + normalize(aaaBindN) * aaaSwell;
             vec3 aaaDqsPos = aaaQuatRot(aaaRb, aaaPosedSrc) + aaaTb;
             vec3 aaaLbsPos = (
@@ -309,7 +310,8 @@ export function applyAAASkinShader(mat, { useDQS = false } = {}) {
               boneMatZ * skinVertex * skinWeight.z +
               boneMatW * skinVertex * skinWeight.w
             ).xyz;
-            float aaaDqsW = mix(0.75, 0.96, aaaArmMask);
+            float aaaArmDqs = mix(0.96, 0.78, aaaDeepBend);
+            float aaaDqsW = mix(0.75, aaaArmDqs, aaaArmMask);
             vec3 aaaBlendedPos = mix(aaaLbsPos, aaaDqsPos, aaaDqsW);
             transformed = (bindMatrixInverse * vec4(aaaBlendedPos, 1.0)).xyz;
           }
