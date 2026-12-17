@@ -51,7 +51,7 @@ export const CHARACTER_ROSTER = [
     name: 'Arafat · AAA Digital Human',
     shortName: 'Arafat (AAA)',
     subtitle: 'Black Polo · 52 ARKit · EN/BN Lip-Sync',
-    modelUrl: './assets/player-aaa-hero.glb?v=v3neck4k',
+    modelUrl: './assets/player-aaa-hero.glb?v=v5final4k',
     studioX: 0.0,
     studioYaw: 0.0,
   },
@@ -867,19 +867,21 @@ export function createPlayerCharacter(scene, manager, options = {}) {
         srcMat.metalness = 0.0;
       }
       if (isAAAHeadMat) {
-        // Photorealistic matte human skin shading with subtle warm subsurface wrap scattering (zero waxy/plastic glare!)
+        // Use calibrated 4K ORM map 1:1 (roughnessFactor=1.0) so skin pores stay matte ~0.83, lips subtly dewy ~0.56, hair ~0.89
         if ('metalness' in srcMat) srcMat.metalness = 0.0;
         if ('metalnessMap' in srcMat) srcMat.metalnessMap = null;
-        if ('roughness' in srcMat) srcMat.roughness = 0.84;
-        if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.20;
-        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.14;
+        if ('roughness' in srcMat) srcMat.roughness = 1.0;
+        if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.28;
+        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.32;
         applyAAASkinShader(srcMat);
       } else if (isAAABodyMat) {
-        // Matte cotton polo, beige trousers, and natural arm skin while preserving subtle metallic sheen on wristwatch & bracelet
-        if ('metalness' in srcMat) srcMat.metalness = 0.16;
-        if ('roughness' in srcMat) srcMat.roughness = 0.78;
-        if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.36;
-        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.28;
+        // Use calibrated 4K ORM map 1:1: matte skin arms (~0.83 matching face!), matte cotton polo (~0.93),
+        // matte chinos (~0.88), and brushed stainless steel wristwatch & single bracelet ONLY (metalness ~0.88)!
+        if ('metalness' in srcMat) srcMat.metalness = 1.0;
+        if ('roughness' in srcMat) srcMat.roughness = 1.0;
+        if ('envMapIntensity' in srcMat) srcMat.envMapIntensity = 0.42;
+        if ('specularIntensity' in srcMat) srcMat.specularIntensity = 0.38;
+        applyAAASkinShader(srcMat);
       } else if (isKurtaBodyMat) {
         // Keep clean textile fabric detail on Panjabi/Kurta models while eliminating metallic sheen artifacts
         if ('metalnessMap' in srcMat) srcMat.metalnessMap = null;
@@ -922,9 +924,9 @@ export function createPlayerCharacter(scene, manager, options = {}) {
       }
       if ('normalScale' in srcMat && srcMat.normalScale) {
         if (isAAAHeadMat) {
-          srcMat.normalScale.set(0.35, 0.35);
+          srcMat.normalScale.set(0.78, 0.78);
         } else if (isAAABodyMat) {
-          srcMat.normalScale.set(0.68, 0.68);
+          srcMat.normalScale.set(0.85, 0.85);
         } else if (isKurtaBodyMat) {
           srcMat.normalScale.set(isPoliceAlt ? 0.72 : 0.44, isPoliceAlt ? 0.72 : 0.44);
         } else if (isHeadMat) {

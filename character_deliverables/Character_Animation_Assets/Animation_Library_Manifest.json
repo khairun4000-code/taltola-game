@@ -174,13 +174,13 @@
     },
     {
       "name": "IdleLook",
-      "durationSec": 15.63,
-      "channels": 66
+      "durationSec": 6,
+      "channels": 15
     },
     {
       "name": "Idle",
-      "durationSec": 15.38,
-      "channels": 66
+      "durationSec": 4,
+      "channels": 15
     }
   ]
 }

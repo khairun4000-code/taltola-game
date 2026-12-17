@@ -26,19 +26,21 @@
 
     const SHOTS = {
       '01_front_fullbody':       { label: '01 · Front Full-Body (Neutral · Idle)',           pos: [0.0, 0.96, 3.25],  look: [0.0, 0.90, 0.0], anim: 'Idle',  t: 0.4, emotion: 'neutral' },
-      '02_left_side':            { label: '02 · Left Side Profile (Wristwatch)',             pos: [-3.10, 0.96, 0.15],look: [0.0, 0.90, 0.0], anim: 'Idle',  t: 0.4, emotion: 'neutral' },
-      '03_right_side':           { label: '03 · Right Side Profile (Metal Bracelet)',        pos: [3.10, 0.96, 0.15], look: [0.0, 0.90, 0.0], anim: 'Idle',  t: 0.4, emotion: 'neutral' },
+      '02_left_side':            { label: '02 · Left Side Profile (Wristwatch)',             pos: [3.10, 0.96, 0.15], look: [0.0, 0.90, 0.0], anim: 'Idle',  t: 0.4, emotion: 'neutral' },
+      '03_right_side':           { label: '03 · Right Side Profile (Metal Bracelet)',        pos: [-3.10, 0.96, 0.15],look: [0.0, 0.90, 0.0], anim: 'Idle',  t: 0.4, emotion: 'neutral' },
       '04_back_view':            { label: '04 · Back Full-Body View',                        pos: [0.0, 0.96, -3.25], look: [0.0, 0.90, 0.0], anim: 'Idle',  t: 0.4, emotion: 'neutral' },
-      '05_face_closeup_neutral': { label: '05 · Face Close-Up (Neutral · SSS Skin)',         pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'neutral' },
-      '06_eye_neck_closeup':     { label: '06 · Eyes & Neck-to-Polo Seam Close-Up (3/4)',    pos: [0.26, 1.59, 0.48], look: [0.0, 1.56, 0.02],anim: 'Idle',  t: 0.4, emotion: 'neutral' },
-      '07_accessories_closeup':  { label: '07 · Clothing, Polo Collar & Wrist Accessories',  pos: [0.0, 1.08, 1.25],  look: [0.0, 1.02, 0.02],anim: 'Idle',  t: 0.4, emotion: 'neutral' },
+      '05_face_closeup_neutral': { label: '05 · Face Close-Up (4K Matte Skin · Neutral)',     pos: [0.01, 1.63, 0.56], look: [0.01, 1.61, 0.02],anim: 'Idle',  t: 0.2, emotion: 'neutral' },
+      '05b_back_neck_closeup':   { label: '05b · Back & Side Neck-to-Collar Close-Up',       pos: [-0.36, 1.59, -0.46],look: [0.0, 1.54, -0.02],anim: 'Idle', t: 0.2, emotion: 'neutral' },
+      '05c_back_neck_straight':  { label: '05c · Straight Back Neck-to-Collar Close-Up',     pos: [0.0, 1.59, -0.52], look: [0.0, 1.54, -0.02],anim: 'Idle',  t: 0.2, emotion: 'neutral' },
+      '06_eye_neck_closeup':     { label: '06 · Front 3/4 Face & V-Neck Collar Close-Up',    pos: [0.28, 1.58, 0.52], look: [0.01, 1.56, 0.02],anim: 'Idle',  t: 0.2, emotion: 'neutral' },
+      '07_accessories_closeup':  { label: '07 · Arms, Hands, Watch, Bracelet & Trousers',    pos: [0.0, 0.88, 1.35],  look: [0.0, 0.86, 0.0],  anim: 'Idle',  t: 0.2, emotion: 'neutral' },
       '08_expression_smiling':   { label: '08 · Facial Expression: Happiness / Smiling',       pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'happiness' },
       '09_expression_angry':     { label: '09 · Facial Expression: Anger',                   pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'anger' },
       '10_expression_sad':       { label: '10 · Facial Expression: Sadness',                 pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'sadness' },
       '11_expression_talking':   { label: '11 · Real-Time Bengali Lip-Sync (Mid-Viseme)',    pos: [0.0, 1.63, 0.56],  look: [0.0, 1.61, 0.03],anim: 'Idle',  t: 0.4, emotion: 'relaxed_conversation', talk: true },
-      '12_anim_walking':         { label: '12 · Locomotion Animation: Walking',              pos: [1.55, 1.02, 2.15], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.35,emotion: 'neutral' },
-      '13_anim_running':         { label: '13 · Locomotion Animation: Running',              pos: [1.65, 1.02, 2.15], look: [0.0, 0.90, 0.0], anim: 'Run',   t: 0.25,emotion: 'confidence' },
-      '14_anim_jumping':         { label: '14 · Locomotion Animation: Jumping',              pos: [1.55, 1.12, 2.25], look: [0.0, 0.98, 0.0], anim: 'Jump',  t: 0.32,emotion: 'excitement' },
+      '12_anim_walking':         { label: '12 · Locomotion Animation: Walking',              pos: [1.35, 0.96, 2.55], look: [0.0, 0.90, 0.0], anim: 'Walk',  t: 0.35,emotion: 'neutral' },
+      '13_anim_running':         { label: '13 · Locomotion Animation: Running',              pos: [1.45, 0.96, 2.65], look: [0.0, 0.90, 0.0], anim: 'Run',   t: 0.25,emotion: 'confidence' },
+      '14_anim_jumping':         { label: '14 · Locomotion Animation: Jumping',              pos: [1.45, 1.06, 2.75], look: [0.0, 0.96, 0.0], anim: 'Jump',  t: 0.32,emotion: 'excitement' },
     };
 
     const cfg = SHOTS[shot] || SHOTS['01_front_fullbody'];
@@ -63,8 +65,8 @@
     camera.position.set(...cfg.pos);
     camera.lookAt(...cfg.look);
 
-    // 3-point studio photography rig
-    const keyLight = new THREE.DirectionalLight(0xfff5e8, 2.35);
+    // 3-point studio photography rig (balanced key so 4K skin pores & warm tone never blow out)
+    const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.80);
     keyLight.position.set(2.2, 3.4, 2.8);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
@@ -102,15 +104,18 @@
         if (n.includes('aaa_head')) {
           m.metalness = 0;
           m.metalnessMap = null;
-          m.roughness = 0.84;
-          m.envMapIntensity = 0.20;
-          if (m.normalScale) m.normalScale.set(0.35, 0.35);
+          m.roughness = 1.0;
+          m.envMapIntensity = 0.28;
+          if (m.normalScale) m.normalScale.set(0.78, 0.78);
           m.side = THREE.DoubleSide;
           applyAAASkinShader(m);
         } else if (n.includes('aaa_body')) {
-          m.envMapIntensity = 0.45;
-          if (m.normalScale) m.normalScale.set(0.65, 0.65);
+          m.metalness = 1.0;
+          m.roughness = 1.0;
+          m.envMapIntensity = 0.42;
+          if (m.normalScale) m.normalScale.set(0.85, 0.85);
           m.side = THREE.DoubleSide;
+          applyAAASkinShader(m);
         } else if (n.includes('eyeball')) {
           m.transparent = true;
           m.depthWrite = false;
@@ -128,6 +133,12 @@
         const act = mixer.clipAction(clip);
         act.play();
         mixer.setTime(cfg.t);
+        // Strip horizontal root motion so Walk/Run/Jump stay dead-center in frame
+        const hips = model.getObjectByName('mixamorigHips') || model.getObjectByName('mixamorig:Hips');
+        if (hips && cfg.anim !== 'Idle') {
+          hips.position.x = 0.002;
+          hips.position.z = -0.014;
+        }
       }
 
       const facial = createAAAFacialController(model);
