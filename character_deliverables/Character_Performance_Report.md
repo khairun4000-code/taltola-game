@@ -2,7 +2,7 @@
 
 **Project:** Khulna Open-World 3D (`/Users/student/taltola-game`)  
 **Engine:** Three.js (WebGL2, ACES Filmic Tone Mapping, PMREM IBL, PCFSoft Shadows)  
-**Character Asset:** `Character_GameReady_Rigged.glb` → `public/assets/player-aaa-hero.glb` (`v11arm4k` · `Shourjo`)  
+**Character Asset:** `Character_GameReady_Rigged.glb` → `public/assets/player-aaa-hero.glb` (`v12arm4k` · `Shourjo`)  
 **Date:** 2026-12-17
 
 ---
@@ -16,7 +16,7 @@
 | `Character_Master_HighPoly.glb` | 179,942 | 199,999 | 379,941 | 18.07 MB | 4K Albedo + 2K Normal/ORM |
 | `Character_LOD_Assets/LOD0_Ultra.glb` | 84,924 | 89,996 | 174,920 | 12.01 MB | 4K Albedo + 2K Normal/ORM |
 | `Character_LOD_Assets/LOD1_High.glb` | 45,581 | 51,998 | 97,579 | 9.64 MB | 4K Albedo + 2K Normal/ORM |
-| **`Character_GameReady_Rigged.glb` (Active Gameplay · `v11arm4k`)** | **31,885** | **43,196** (+1,948 Eyes/Mouth) | **77,029** | **34.21 MB** | **4K Face Color, 2K Body Color & Normals, 1K ORM (~167 MB VRAM)** |
+| **`Character_GameReady_Rigged.glb` (Active Gameplay · `v12arm4k`)** | **31,885** | **43,196** (+1,948 Eyes/Mouth) | **77,029** | **34.21 MB** | **4K Face Color, 2K Body Color & Normals, 1K ORM (~167 MB VRAM)** |
 | `Character_LOD_Assets/LOD2_Medium.glb` | 21,996 | 23,999 | 45,995 | 5.14 MB | 2K PBR Maps |
 | `Character_LOD_Assets/LOD3_Low.glb` | 21,327 | 9,499 | 30,826 | 1.88 MB | 1K Albedo |
 | `Character_LOD_Assets/LOD4_Distant.glb` | 21,345 | 2,399 | 23,744 | 1.35 MB | 512px Albedo |
