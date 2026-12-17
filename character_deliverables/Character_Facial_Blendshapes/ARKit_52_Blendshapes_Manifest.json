@@ -137,25 +137,25 @@
     {
       "index": 22,
       "name": "jawForward",
-      "activeVerts": 669,
+      "activeVerts": 740,
       "maxDisplacementMm": 9.3
     },
     {
       "index": 23,
       "name": "jawLeft",
-      "activeVerts": 669,
+      "activeVerts": 740,
       "maxDisplacementMm": 9.3
     },
     {
       "index": 24,
       "name": "jawOpen",
-      "activeVerts": 808,
-      "maxDisplacementMm": 24.41
+      "activeVerts": 900,
+      "maxDisplacementMm": 24.4
     },
     {
       "index": 25,
       "name": "jawRight",
-      "activeVerts": 669,
+      "activeVerts": 740,
       "maxDisplacementMm": 9.3
     },
     {

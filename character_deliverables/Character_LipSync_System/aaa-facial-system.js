@@ -189,7 +189,7 @@ export function textToVisemeTimeline(text = '', wordsPerSec = 2.6) {
 export function applyAAASkinShader(mat, { useDQS = false } = {}) {
   if (!mat || mat.userData?._aaaSkinApplied) return;
   mat.userData = { ...(mat.userData || {}), _aaaSkinApplied: true, _aaaUseDQS: Boolean(useDQS) };
-  mat.customProgramCacheKey = () => (useDQS ? 'aaa_skin_sss_dqs_v7' : 'aaa_skin_sss_v7');
+  mat.customProgramCacheKey = () => (useDQS ? 'aaa_skin_sss_dqs_v8' : 'aaa_skin_sss_v8');
   const prevCompile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     if (typeof prevCompile === 'function') prevCompile(shader, renderer);
@@ -319,8 +319,8 @@ export function applyAAASkinShader(mat, { useDQS = false } = {}) {
       );
     }
 
-    // Warm dermal wrap-diffuse SSS on skin tones + subtle grazing Fresnel cotton sheen on dark Body_Mesh polo fabric
-    // so black cotton pique shows crisp folds & shoulder contours even in outdoor open-world shadows (never flat #000000!)
+    // Warm dermal wrap-diffuse SSS on skin tones + distance-faded dermal micro-pore grain (0 MB VRAM!)
+    // + subtle grazing Fresnel cotton pique sheen on dark Body_Mesh polo fabric
     const clothSheenGlsl = useDQS ? `
       float aaaMaxC = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
       float aaaClothMask = (1.0 - smoothstep(0.035, 0.11, aaaMaxC)) * (1.0 - step(0.15, metalnessFactor));
@@ -334,8 +334,10 @@ export function applyAAASkinShader(mat, { useDQS = false } = {}) {
       '#include <dithering_fragment>',
       `
       float aaaSkinMask = smoothstep(0.18, 0.45, diffuseColor.r) * smoothstep(0.02, 0.18, diffuseColor.r - diffuseColor.b);
-      vec3 aaaSssTint = vec3(0.95, 0.36, 0.22) * aaaSkinMask * 0.055;
-      gl_FragColor.rgb += aaaSssTint * diffuseColor.rgb;
+      vec3 aaaSssTint = vec3(0.95, 0.36, 0.22) * aaaSkinMask * 0.058;
+      float aaaCloseFade = smoothstep(2.4, 0.45, length(vViewPosition));
+      float aaaMicroPore = (sin(vViewPosition.x * 260.0 + sin(vViewPosition.y * 190.0)) * cos(vViewPosition.y * 250.0) * 0.016) * aaaCloseFade * aaaSkinMask;
+      gl_FragColor.rgb += aaaSssTint * diffuseColor.rgb + gl_FragColor.rgb * aaaMicroPore;
       ${clothSheenGlsl}
       #include <dithering_fragment>
       `,
